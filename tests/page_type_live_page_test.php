@@ -115,3 +115,45 @@ function test_social_signup_needs_an_entrance_page_outside_the_bin()
 	pg_assert_same(true, $run(array(), array('registration')), 'a designed registration page');
 	pg_assert_same(true, $run(array(), array('membership')), 'a designed membership page');
 }
+
+// The sign-in link of a page's comment form and of the Comments widget leads
+// to the live entrance page; with none outside the bin, to the fallback.
+function test_comment_sign_in_links_skip_the_bin()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	pg_assert_true(strpos($page, "pg_page_type_live_row('registration entrance')") !== false, 'the comment form of a page');
+	pg_assert_false(strpos($page, "WHERE page_type = 'registration entrance'") !== false, 'the comment form of a page, raw lookup gone');
+
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
+	pg_assert_false(strpos($widget, "WHERE page_type = 'registration entrance'") !== false, 'the Comments widget, raw lookup gone');
+	preg_match('/function pg_comments_widget_login_url\([^)]*\)\s*\{(.*?)\n\}/s', $widget, $m);
+	pg_assert_true(isset($m[1]) && (strpos($m[1], 'pg_page_type_live_row(') !== false), 'the Comments widget asks the live lookup');
+	if (!isset($m[1]) || (strpos($m[1], 'pg_page_type_live_row(') === false)) {
+		return;
+	}
+
+	// The function as it stands, over the live entrance page.
+	$body = str_replace(
+		array('pg_page_type_live_row(', 'get_page_name(', 'pg_sw_sign_in_url(', 'OUTPUT_PATH', 'OUTPUT_SOFTWARE_DIRECTORY'),
+		array('$live(', '$name(', '$fallback_url(', "'/'", "'pinegrap'"),
+		$m[1]
+	);
+	$url = eval('return function ($page_id, $back, $live, $name, $fallback_url) {' . $body . '};');
+	$run = function ($entrance) use ($url) {
+		return $url(
+			5,
+			'/post#c-1',
+			function ($type) use ($entrance) {
+				return ($type === 'registration entrance') ? $entrance : null;
+			},
+			function ($id) {
+				return 'entrance-' . $id;
+			},
+			function ($back, $fallback) {
+				return $fallback;
+			}
+		);
+	};
+	pg_assert_same('/entrance-9?send_to=%2Fpost%23c-1', $run(array('page_id' => '9')), 'a live entrance page');
+	pg_assert_same('/pinegrap/registration_entrance.php?send_to=%2Fpost%23c-1', $run(null), 'no entrance page outside the bin');
+}

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/tools/bs6_switch.php');
 
 function test_bs6_switch_tokens_declarations_and_rules()
@@ -69,7 +70,7 @@ function test_bs6_switch_drawer_default_floats()
 {
 	$block = bs6_switch_token_bridge_block();
 	$drawer = substr($block, strpos($block, "/* v6 declares the drawer's variables"));
-	$sheet = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$sheet = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
 
 	pg_assert_contains('  --bs-drawer-inset: var(--pg-drawer-inset, 12px);', $drawer, 'a drawer stands 12 px off the edge');
 	pg_assert_contains('    --bs-drawer-inset: var(--pg-drawer-inset, 8px);', $drawer, '8 px on a phone');
@@ -98,7 +99,7 @@ function test_bs6_switch_token_bridge()
 
 function test_bs6_switch_bridge_names_exist_in_dist()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/lib/bootstrap-6/css/bootstrap.css');
+	$css = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/lib/bootstrap-6/css/bootstrap.css');
 	preg_match_all('/^  (--bs-[a-z0-9-]+):/m', bs6_switch_token_bridge_block(), $names);
 
 	foreach ($names[1] as $name) {

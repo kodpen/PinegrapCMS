@@ -6,8 +6,8 @@
  * islands. A home page with the routes, the latest travel notices, what is
  * on board and the News; the routes with a page per route (the two ports,
  * the crossing time, the ship, the sailings and the fares as words), the
- * ports (check-in, parking, how to get there), the timetables per route
- * and season, the fares per kind (foot passengers, cars, motorcycles,
+ * ports (check-in, parking, how to get there, a map of them), the
+ * timetables per route and season, the fares per kind (foot passengers, cars, motorcycles,
  * campervans and vans, bicycles, cabins), what is on board, travelling
  * with us, the about page and the questions; the Travel Notices collection
  * (disruptions, timetable changes, weather, port works) with a filter by
@@ -16,7 +16,7 @@
  * office's answers; a contact page whose messages become conversations,
  * the News (the blog) with its post page, a newsletter, the sign-in and
  * account pages, a staff area (the new notice form, the two request lists,
- * the blog and staff directory forms), a help that searches the whole site
+ * the blog, staff directory and map place forms), a help that searches the whole site
  * and the e-mails. Built on Bootstrap 5.
  * Read by pg_design_templates() (includes/fn/designer.php).
  *
@@ -181,6 +181,11 @@ $ferry_css = implode("\n", array(
     // the brand may shrink in the open bar, and on a phone it leaves room
     // for the menu button on the same line.
     '.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}',
+    // From 1200 px the name, the links and the button share one row: below
+    // 1400 px the links are smaller and closer, so the Turkish menu fits
+    // beside the name. A longer name moves the links under it.
+    '@media (min-width:1200px) and (max-width:1399.98px){.pfy-nav{--bs-nav-link-font-size:.875rem;--bs-navbar-nav-link-padding-x:.25rem}.pfy-brand{letter-spacing:.04em}}',
+    '@media (min-width:1400px){.pfy-nav{--bs-nav-link-font-size:.9375rem}}',
     // A palette's text colour is made readable on the page background only:
     // on the tertiary bands (the account bar, the page headers, the grey
     // sections) Coral, Amber and Electric fall just under 4.5:1 in the light
@@ -209,11 +214,14 @@ $ferry_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ferry'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
+    // What Publish offers to switch on: the request forms, and the ports
+    // page's map (its keyless layer).
+    'features'    => array('forms', 'maps'),
     'order'       => 117,
     'icon'        => 'bi-water',
-    'description' => lang('A ferry line: routes between the mainland and the islands with a page per route, the ports, the timetables per season, the fares as words for foot passengers, vehicles and cabins, what is on board, travel notices with a page each, booking requests and group enquiries the traveller follows from their account with the booking office\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A ferry line: routes between the mainland and the islands with a page per route, the ports on a map, the timetables per season, the fares as words for foot passengers, vehicles and cabins, what is on board, travel notices with a page each, booking requests and group enquiries the traveller follows from their account with the booking office\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -230,7 +238,7 @@ return array(
     // every template shares.
     'highlights'  => array(
         lang('Routes between the mainland and the islands with a page per route: the ports, the crossing time, the ship, the sailings and the fares as words.'),
-        lang('Timetables per route and season, fares for foot passengers, vehicles and cabins, the ports and what is on board.'),
+        lang('Timetables per route and season, fares for foot passengers, vehicles and cabins, the ports on a map and what is on board.'),
         lang('Travel notices as a collection: a page per notice, a list by route, and samples the staff replace from a form.'),
         lang('Booking requests and group enquiries, each with its own page, status and the booking office\'s answers, followed from the traveller\'s account.'),
     ),
@@ -271,10 +279,10 @@ return array(
         'email_footer' => array('name' => lang('Ferry E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the ferry blocks' rules its pages place and
-    // its pfy- rules in one User Styles entry, and its two fonts.
+    // The template's own look: the rules of the ferry blocks and the map its
+    // pages place and its pfy- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('ferry-departures', 'ferry-timetable', 'ferry-crossings', 'ferry-fares'), $ferry_css),
+        'css'   => pg_design_template_user_styles(array('ferry-departures', 'ferry-timetable', 'ferry-crossings', 'ferry-fares', 'locations-map'), $ferry_css),
         'fonts' => json_encode($ferry_fonts),
     ),
 );

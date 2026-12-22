@@ -88,11 +88,17 @@ function test_podcast_public_links_name_template_pages()
 }
 
 // The home places the newest episodes, the featured podcasts and the news,
-// the widgets the collections and the standard parts define; this part
-// defines none.
+// the widgets the collections and the standard parts define, and this
+// part's own: the listeners' latest comments.
 function test_podcast_public_home_widgets()
 {
-	pg_assert_same(array(), _test_ppdp_load()['part']['widgets'], 'no widget of its own');
+	$own = _test_ppdp_load()['part']['widgets'];
+	pg_assert_same(array('home_comments'), array_keys($own), 'the comments are this part\'s');
+	$c = $own['home_comments']['config'];
+	pg_assert_same(array('comments', 'recent', 'published'), array($c['regionType'], $c['mode'], $c['recent_show']), 'the newest published comments');
+	pg_assert_same(array('{{tab:episode}}'), $c['recent_page_ids'], 'the ones under the episodes');
+	pg_assert_same((int)$c['recent_limit'], pg_comments_recent_options($c)['limit'], 'the widget takes the limit it is given');
+	pg_assert_contains('has_comments', json_encode($own['home_comments']['tree']), 'no band before the first comment');
 	$widgets = array();
 	foreach (_test_ppdp_pages() as $key => $p) {
 		$nodes = array();
@@ -101,7 +107,7 @@ function test_podcast_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_episodes', 'home_podcasts', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_episodes', 'home_podcasts', 'home_comments', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home leads with the newest featured episode, once as its h1; the

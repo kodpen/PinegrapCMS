@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function walk_in_queue_tickets_test_place($settings = array())
 {
 	return array(
@@ -158,8 +160,8 @@ function test_walk_in_queue_tickets_link()
 
 function test_walk_in_queue_tickets_wiring()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php');
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 
 	pg_assert_true(strpos(substr($waf, $start, strpos($waf, "\n}\n", $start) - $start), "'queue.php'") !== false, 'counted on the sensitive allowance');
@@ -222,7 +224,7 @@ function test_walk_in_queue_tickets_page_shows_the_new_number_after_a_transfer()
 	}
 
 	pg_assert_same('B-004', $page['number']);
-	pg_assert_contains('data-pg-queue-field="number"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php'), 'the number is a field the read fills');
+	pg_assert_contains('data-pg-queue-field="number"', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue.php'), 'the number is a field the read fills');
 }
 
 function test_walk_in_queue_tickets_page_offers_leave_again_when_the_number_waits_again()
@@ -258,8 +260,8 @@ function test_walk_in_queue_tickets_a_second_press_gets_the_number_just_taken()
 	pg_assert_false(pg_waiting_take_repeated($kept, 's1', $now + PG_WAITING_REPEAT_SECONDS + 10), 'taken a while ago: a new number on purpose');
 	pg_assert_false(pg_waiting_take_repeated(null, 's1', $now));
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php');
-	$kiosk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_kiosk.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue.php');
+	$kiosk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue_kiosk.php');
 	pg_assert_contains('pg_waiting_take_repeated(', $page);
 	pg_assert_contains('pg_waiting_take_repeated(', $kiosk);
 }
@@ -303,7 +305,7 @@ function test_walk_in_queue_tickets_page_opened_while_called_still_has_leave_and
 	// A page opened while the number was called drew neither form, so after
 	// Not here moved the number back (or it was sent to another service) the
 	// 15-second read had no Leave the queue or I'm on my way to show.
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue.php');
 
 	pg_assert_contains('data-pg-queue-leave="\' . h(lang(\'Leave the queue? Your number is given up.\')) . \'"\' . (($qu_status[\'state\'] === \'waiting\') ? \'\' : \' hidden\')', $page, 'Leave the queue is drawn hidden while the number is not waiting');
 	pg_assert_contains('data-pg-queue-on-way\' . ($qu_status[\'on_way\'] ? \'\' : \' hidden\')', $page, 'I\'m on my way is drawn hidden while not offered');

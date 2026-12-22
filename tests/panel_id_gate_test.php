@@ -18,13 +18,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // No panel screen casts the request id without checking it is one value.
 function test_panel_id_gate_no_bare_int_cast()
 {
 	$found = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/*.php') as $file) {
-		if (preg_match('/\(int\)\s*\(\s*\$_REQUEST\[\'id\'\]\s*\?\?\s*0\s*\)/', file_get_contents($file))) {
+		if (preg_match('/\(int\)\s*\(\s*\$_REQUEST\[\'id\'\]\s*\?\?\s*0\s*\)/', pg_test_read_source($file))) {
 			$found[] = basename($file);
 		}
 	}
@@ -38,7 +40,7 @@ function test_panel_id_gate_scalar_on_listed_screens()
 	$screens = array('edit_zone', 'view_visitor', 'print_order', 'edit_erp_invoice', 'get_erp_invoice_pdf', 'approve_affiliate');
 
 	foreach ($screens as $screen) {
-		pg_assert_contains("is_scalar(\$_REQUEST['id'] ?? null) ? (int) \$_REQUEST['id'] : 0", file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
+		pg_assert_contains("is_scalar(\$_REQUEST['id'] ?? null) ? (int) \$_REQUEST['id'] : 0", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
 	}
 }
 
@@ -58,21 +60,21 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 	);
 
 	foreach ($screens as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		pg_assert_contains("is_scalar(\$_REQUEST['id'] ?? null) ? (int) \$_REQUEST['id'] : 0", $source, $screen);
 		pg_assert_contains("output_error(lang('Record not found.')", $source, $screen);
 	}
 
 	// edit_page.php checks the id its handler reads, never $_REQUEST.
-	pg_assert_contains('is_scalar($requested_page_id) ? (int) $requested_page_id : 0', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'edit_page');
+	pg_assert_contains('is_scalar($requested_page_id) ? (int) $requested_page_id : 0', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'), 'edit_page');
 
 	// edit_menu_item.php too (test_menu_item_form_edit_screen_acts_on_checked_id).
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
 	pg_assert_contains('is_scalar($requested_menu_item_id) ? (int) $requested_menu_item_id : 0', $source, 'edit_menu_item');
 	pg_assert_contains("output_error(lang('Record not found.')", $source, 'edit_menu_item');
 
 	// edit_contact_group.php too (test_panel_id_gate_edit_contact_group_checks_handler_id).
-	pg_assert_contains("output_error(lang('Record not found.')", file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php'), 'edit_contact_group');
+	pg_assert_contains("output_error(lang('Record not found.')", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php'), 'edit_contact_group');
 }
 
 // Outside the ERP screens (tests/erp_request_values_test.php), no root screen
@@ -87,7 +89,7 @@ function test_panel_id_gate_get_id_cast_after_gate()
 			continue;
 		}
 
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		if (!preg_match_all('/\(int\)\s*\(?\s*\$_GET\[\'id\'\]/', $source, $casts, PREG_OFFSET_CAPTURE)) {
 			continue;
@@ -114,7 +116,7 @@ function test_panel_id_gate_on_get_id_screens()
 	// The record screens stop on "Record not found." (edit_offer still
 	// creates without an id).
 	foreach (array('duplicate_offer', 'duplicate_style', 'edit_offer') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		pg_assert_contains("if (isset(\$_GET['id']) && !is_scalar(\$_GET['id'])) {\n    output_error(lang('Record not found.')", $source, $screen);
 	}
 
@@ -129,12 +131,12 @@ function test_panel_id_gate_on_get_id_screens()
 	);
 
 	foreach ($screens as $screen => $variable) {
-		pg_assert_contains($variable . "is_scalar(\$_GET['id'] ?? null) ? (int) \$_GET['id'] : 0;", file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
+		pg_assert_contains($variable . "is_scalar(\$_GET['id'] ?? null) ? (int) \$_GET['id'] : 0;", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
 	}
 
 	// edit_offer's ?duplicate= source and the iCalendar export of a calendar event page.
-	pg_assert_contains("is_scalar(\$_GET['duplicate'] ?? null) ? (int) \$_GET['duplicate'] : 0", file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'edit_offer duplicate');
-	pg_assert_contains("is_scalar(\$_GET['id'] ?? null) ? get_calendar_event(\$_GET['id'], 0) : false", file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php'), 'get_page icalendar');
+	pg_assert_contains("is_scalar(\$_GET['duplicate'] ?? null) ? (int) \$_GET['duplicate'] : 0", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'edit_offer duplicate');
+	pg_assert_contains("is_scalar(\$_GET['id'] ?? null) ? get_calendar_event(\$_GET['id'], 0) : false", pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php'), 'get_page icalendar');
 }
 
 // The token-checked actions that copy, optimize, remove or send one record
@@ -150,7 +152,7 @@ function test_panel_id_gate_on_token_action_screens()
 	);
 
 	foreach ($screens as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		$gate = strpos($source, "\$id = is_scalar(\$_GET['id'] ?? null) ? (int) \$_GET['id'] : 0;\nif ((\$id < 1) || ((int) db_value(\"SELECT COUNT(*) FROM ");
 
 		pg_assert_true($gate !== false, $screen . ': no record gate');
@@ -181,7 +183,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 	foreach ($screens as $screen => $expected) {
 		list($variable, $extension) = $expected;
 
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		$gate = strpos($source, "WHERE (id = '\" . \$id . \"') AND (design = '1')");
 		$not_found = strpos($source, "output_error(lang('Record not found.')");
 		$get_branch = strpos($source, 'if (!$_POST) {');
@@ -201,7 +203,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 	// the posted name names neither the file nor its copy, and code sent as
 	// an array or not at all counts as not given (nothing written).
 	foreach (array('edit_theme_css', 'edit_javascript', 'editor_edit_file') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_true(strpos($source, "\$_POST['name']") === false, $screen . ' does not read the posted name');
 		pg_assert_contains("\$new_file_name = prepare_file_name(\$file_name);", $source, $screen . ' copy named after the stored file');
@@ -211,7 +213,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 
 	// The CSS copy opens in Edit Theme or in the file window, never in a
 	// script named by the posted value.
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
 	pg_assert_contains("if (((\$_POST['from'] ?? '') === 'edit_theme_file') || !empty(\$file['theme'])) {", $css, 'edit_theme_css from');
 	pg_assert_contains("\$copy_url = PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . \$new_theme_id . '&window=1';", $css, 'edit_theme_css copy in the file window');
 	pg_assert_true(strpos($css, "'/' . \$_POST['from'] . '.php") === false, 'edit_theme_css names no script from the posted value');
@@ -220,7 +222,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 	// and Save replaces it through pg_file_write_whole(), which deletes the
 	// old file only when it is there: no PHP warning.
 	foreach (array('edit_theme_css', 'edit_javascript', 'editor_edit_file') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_contains("if (is_file(FILE_DIRECTORY_PATH . '/' . \$file_name)) {\n        \$code = file_get_contents(", $source, $screen . ' reads only a file on the disk');
 		pg_assert_contains("lang('The file is recorded here but is not on the disk.')", $source, $screen . ' missing file note');
@@ -228,12 +230,12 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 	}
 
 	// The design files list's quick edit renames only a file on the disk.
-	pg_assert_contains("if ((\$name !== \$stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . \$stored_name)) {\n        if (!@rename(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php'), 'the design file rename moves only a file on the disk');
+	pg_assert_contains("if ((\$name !== \$stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . \$stored_name)) {\n        if (!@rename(", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php'), 'the design file rename moves only a file on the disk');
 
 	// The theme screen renames only a file on the disk and says when the file
 	// is missing, on the screen and in the themes list after Save.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
-	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 	pg_assert_contains("\$theme_file_missing = !is_file(FILE_DIRECTORY_PATH . '/' . \$original_name);", $save, 'the theme save looks for the file on the disk');
 	pg_assert_contains("(\$name !== \$original_name)\n        && !\$theme_file_missing\n        && !@rename(", $save, 'the theme save renames only a file on the disk');
 	pg_assert_contains("\$theme_file_missing = \$saved['missing'];", $source, 'edit_theme_file reads the missing file from the save');
@@ -243,7 +245,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 	// remove_form() takes no argument: the JS and text editors clear their
 	// own form, and the call says so.
 	foreach (array('edit_javascript', 'editor_edit_file') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		pg_assert_true(strpos($source, "remove_form('edit_design_file')") === false, $screen . ' does not name another form in remove_form()');
 	}
 }
@@ -252,7 +254,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 // a submit, $_GET for the form), never on $_REQUEST.
 function test_panel_id_gate_edit_user_checks_handler_id()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 
 	pg_assert_contains('$requested_user_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'edit_user id source');
 	pg_assert_contains('is_scalar($requested_user_id) ? (int) $requested_user_id : 0', $source, 'edit_user id gate');
@@ -263,7 +265,7 @@ function test_panel_id_gate_edit_user_checks_handler_id()
 // its delete and save act on, never $_REQUEST.
 function test_panel_id_gate_edit_contact_checks_handler_id()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact.php');
 
 	pg_assert_contains('$requested_contact_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'edit_contact id source');
 	pg_assert_contains('is_scalar($requested_contact_id) ? (int) $requested_contact_id : 0', $source, 'edit_contact id gate');
@@ -276,7 +278,7 @@ function test_panel_id_gate_edit_contact_checks_handler_id()
 // delete and save act on, never $_REQUEST.
 function test_panel_id_gate_edit_contact_group_checks_handler_id()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 
 	pg_assert_contains('$requested_contact_group_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'edit_contact_group id source');
 	pg_assert_contains('is_scalar($requested_contact_group_id) ? (int) $requested_contact_group_id : 0', $source, 'edit_contact_group id gate');
@@ -308,7 +310,7 @@ function test_panel_id_gate_record_screens_read_one_id()
 	);
 
 	foreach ($screens as $screen => $record) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		$variable = '$requested_' . $record . '_id';
 
 		pg_assert_contains($variable . " = \$_POST ? (\$_POST['id'] ?? '') : (\$_GET['id'] ?? '');", $source, $screen . ' id source');
@@ -320,8 +322,8 @@ function test_panel_id_gate_record_screens_read_one_id()
 	}
 
 	// edit_calendar checks the user's calendar access on that id.
-	pg_assert_contains('validate_calendar_access($id)', file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar.php'), 'edit_calendar access on the gated id');
+	pg_assert_contains('validate_calendar_access($id)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar.php'), 'edit_calendar access on the gated id');
 
 	// view_order's handlers read the gated id, not the id the form left in the session.
-	pg_assert_same(false, strpos(file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), "\$liveform->get('id')"), 'view_order reads no session id');
+	pg_assert_same(false, strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), "\$liveform->get('id')"), 'view_order reads no session id');
 }

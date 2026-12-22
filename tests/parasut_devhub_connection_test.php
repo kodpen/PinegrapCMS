@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of a source file, read from the source.
 function parasut_devhub_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -173,7 +175,7 @@ function test_parasut_devhub_page_boxes()
 	pg_assert_contains('pg_connect_disconnect(', $disconnect);
 	pg_assert_contains('_parasut_token_cache_write(array())', $disconnect);
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_contains("\$provider['listed'] === false", $screen, 'no row of Account providers');
 	pg_assert_contains('parasut_devhub_after_connect(', $screen, 'the company is read on return');
 }

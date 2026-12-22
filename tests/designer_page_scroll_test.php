@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_page_scroll_src()
 {
 	return '/pinegrap/assets/js/pg_page_scroll.js?v=1';
@@ -27,7 +29,7 @@ function _test_page_scroll_src()
 
 function _test_page_scroll_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The two builders cut out of the editor's source and run under Node with
@@ -100,7 +102,7 @@ function test_page_scroll_inject()
 	$out = pg_page_scroll_inject($text, $src);
 	pg_assert_same(strrpos($out, $tag) + strlen($tag), strrpos($out, '</body>'), 'the script sits right before the last </body>');
 	pg_assert_contains('src="/x.js?a=1&amp;b=2"', pg_page_scroll_inject('<a data-pg-to-top="">x</a>', '/x.js?a=1&b=2'), 'the address is escaped');
-	pg_assert_contains('pg_page_scroll_inject($content)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for the script');
+	pg_assert_contains('pg_page_scroll_inject($content)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for the script');
 }
 
 function test_page_scroll_preview_pattern()
@@ -167,7 +169,7 @@ function test_page_scroll_back_to_top_moves_focus()
 		pg_assert_true(true, 'Node is not installed: the run is skipped');
 		return;
 	}
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_page_scroll.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_page_scroll.js');
 	$start = strpos($js, 'function focusTop(');
 	$end = ($start === false) ? false : strpos($js, "document.addEventListener('click'", $start);
 	pg_assert_true($start !== false && $end !== false, 'focusTop() is found in the script');

@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of pgBindTitlePopovers() in backend.src.js.
 function title_popover_test_binder()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, 'function pgBindTitlePopovers(');
 	pg_assert_true($start !== false, 'pgBindTitlePopovers() is in backend.src.js');
 	$end = strpos($source, "\n}\n", $start);
@@ -38,14 +40,14 @@ function test_title_popover_binder_ties_html_to_content()
 
 function test_title_popover_min_bundle_follows()
 {
-	$min = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js');
+	$min = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js');
 
 	pg_assert_true(strpos($min, 'hasAttribute("data-bs-content")') !== false || strpos($min, "hasAttribute('data-bs-content')") !== false, 'backend.min.js is rebuilt');
 }
 
 function test_title_popover_view_fields_information_title_is_text()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php');
 
 	pg_assert_true(strpos($source, "title=\"' . h(pg_liveform_message_text(\$text)) . '\"") !== false, 'information preview title is its text, entities resolved once');
 	pg_assert_true(strpos($source, 'h(strip_tags(') === false, 'no strip_tags() title left');

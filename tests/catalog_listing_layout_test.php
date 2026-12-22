@@ -32,8 +32,9 @@ function test_catalog_row_flags()
 		'catalog_item_has_image' => true,
 		'catalog_item_has_short_description' => false,
 		'catalog_item_has_price' => true,
+		'catalog_item_is_featured' => false,
 	), pg_catalog_row_flags(array('__image_url' => '/a.jpg', '__short_description' => '', '__price_formatted' => '$4.00')));
-	pg_assert_same(array(false, false, false), array_values(pg_catalog_row_flags(array())), 'a group with nothing');
+	pg_assert_same(array(false, false, false, false), array_values(pg_catalog_row_flags(array())), 'a group with nothing');
 }
 
 function test_catalog_listing_flags()

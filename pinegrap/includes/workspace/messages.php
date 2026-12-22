@@ -2798,6 +2798,11 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     db("UPDATE ws_messages SET body = '', file_id = 0, file_name = '', deleted_at = '" . time() . "' WHERE id = '" . (int) $message['id'] . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . (int) $message['id'] . "'");
 
+    // The copies a forward carries go too (forward.php).
+    if (function_exists('ws_forward_message_deleted')) {
+        ws_forward_message_deleted((int) $message['id']);
+    }
+
     // A table's card goes with the message; the table stays in Data
     // (wtable_card.php).
     if (function_exists('ws_wtable_card_message_deleted')) {

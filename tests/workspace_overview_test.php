@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_overview_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -74,7 +75,7 @@ function test_workspace_overview_panel_heading_follows_the_view()
 	pg_assert_true(strpos(workspace_overview_test_method('showHome'), "screenHeading('home');") !== false, 'Today sets its heading');
 	pg_assert_true(strpos(workspace_overview_test_method('showScheduled'), "screenHeading(staff ? 'scheduled_actions' : 'scheduled_messages');") !== false, 'the scheduled lists set theirs');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace.php');
 	pg_assert_true(strpos($page, "'headings'     => \$headings,") !== false, 'the screen hands the headings to the script');
 }
 
@@ -154,7 +155,7 @@ function test_workspace_overview_cards_act_from_the_page()
 	pg_assert_contains('feature.homeRows(data, self, helpers, list)', $waiting, 'approvals and read receipts draw their own rows');
 
 	foreach (array('workspace_approvals.js', 'workspace_acks.js') as $file) {
-		pg_assert_contains('homeRows: homeRows', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file . ' gives the overview its rows');
+		pg_assert_contains('homeRows: homeRows', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file . ' gives the overview its rows');
 	}
 }
 
@@ -195,7 +196,7 @@ function test_workspace_overview_due_reads_today_apart_from_the_overdue()
 
 function test_workspace_overview_waiting_badge_counts_all_that_is_asked()
 {
-	$home = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+	$home = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 	$draw = workspace_overview_test_method('drawHome');
 
 	pg_assert_contains("'waiting_asked' => count(\$approvals) + count(\$acks) + count(\$questions),", $home, 'the server counts every approval, read receipt and question waiting, as the lead does');

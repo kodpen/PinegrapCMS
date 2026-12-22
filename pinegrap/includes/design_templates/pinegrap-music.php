@@ -34,7 +34,7 @@
  * (_pg_tpl_contact_groups()); the band sends its news to it by hand. With
  * the shop on it also gets the Merch group and its products and the gift
  * cards ('catalog', _pg_tpl_catalog()); only the shop pages need the shop,
- * and the shared parts never link them. The press kit's files are kept in
+ * and the shared parts link them only while it is on. The press kit's files are kept in
  * a public 'press' folder of their own, so a journalist downloads them
  * without an account.
  *
@@ -54,8 +54,9 @@
  * with stars beside their words. The home page carries the band's reviews
  * on Google (the Google Reviews widget), which show once Google Reviews is
  * set up under Site Settings and Google returns reviews. Publish switches
- * on what the template needs ('features'): the forms, the calendars and
- * the tickets.
+ * on what the template needs ('features'): the forms, the calendars, the
+ * shop and the tickets; it also makes sample events for the show
+ * calendar while the site has none to come ('events').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -218,12 +219,28 @@ $music_css = implode("\n", array(
 
 return array(
     'name'        => lang('Music Artist'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 91,
     'icon'        => 'bi-music-note-beamed',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'calendars', 'tickets'),
+    'features'    => array('forms', 'calendars', 'commerce', 'tickets'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'      => array(
+        'calendar' => lang('Band Events'),
+        'items'    => array(
+            array('name' => lang('Acoustic Set at the Record Shop'), 'day' => 6, 'start' => '18:00', 'minutes' => 60,
+                'description' => lang('Five songs without amplifiers among the shelves, then we sign records.')),
+            array('name' => lang('Album Listening Session'), 'day' => 13, 'start' => '19:00', 'minutes' => 90,
+                'description' => lang('The whole record from the first track to the last, with the stories behind the songs.')),
+            array('name' => lang('Songwriting Workshop'), 'day' => 20, 'start' => '14:00', 'minutes' => 120,
+                'description' => lang('Bring a verse or a chord sequence; we finish one song together.')),
+            array('name' => lang('Open Rehearsal'), 'day' => 27, 'start' => '17:00', 'minutes' => 90,
+                'description' => lang('Watch us work on the set for the next shows and ask us anything.')),
+        ),
+    ),
     'description' => lang('A band or a solo artist: tour dates from today on with a page per show and its ticket link, a show calendar whose events sell dated tickets, the discography with a page per release, its track list, listening links and the fans\' star ratings, the band\'s Google reviews, the band and the videos, a press kit with downloads, booking enquiries promoters follow from their account, merch and gift cards with the shop on, the News, a mailing list, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
@@ -242,6 +259,7 @@ return array(
         lang('Shows and releases as collections: tour dates from today on with a country filter and past shows, a page per show with its venue, doors and ticket link, and a page per release with its track list, credits and listening links.'),
         lang('A press kit with the biography in three lengths, quotes and downloadable press files, and booking enquiries promoters follow with their status and the band\'s answers.'),
         lang('The band, the videos, the questions and the fans\' words on each release.'),
+        lang('Favourites that keep the merch a fan saves, parcel tracking without an account, and sample events in the show calendar.'),
         lang('Merch and gift cards with the shop on, the News, a mailing list, an inbox, a staff area and a help page.'),
         lang('A month calendar of shows and events whose places come as dated tickets, fans\' star ratings on each release, and the band\'s Google reviews on the home page.'),
     ),

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A text, a formatted text, a number, a date and a picture are edited in place; the rest stays on the item's screen.
 function test_record_edit_control()
 {
@@ -174,7 +176,7 @@ function test_record_edit_options_out()
 // The writer takes a field of rows as a list, and a choice's values are checked against its options before it writes.
 function test_record_edit_save_writes_rows()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 	$liveform = substr($source, strpos($source, 'function pg_rec_edit_liveform('));
 	$liveform = substr($liveform, 0, strpos($liveform, "\n}\n"));
 	pg_assert_true(strpos($liveform, 'pg_rec_edit_value_rows(') !== false, 'the liveform holds a field of rows as a list');
@@ -220,7 +222,7 @@ function test_record_edit_http_status()
 // The save checks rights, approval and conflicts before it writes, and writes in the edit screen's order.
 function test_record_edit_save_order()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 
 	$save = substr($source, strpos($source, 'function pg_rec_edit_save_locked('));
 	$save = substr($save, 0, strpos($save, "\n}\n"));
@@ -332,7 +334,7 @@ function test_record_edit_value_refusal()
 // Two saves of one item run one after the other, so a field checked against its base is not written over meanwhile.
 function test_record_edit_save_locks_the_item()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 	$save = substr($source, strpos($source, 'function pg_rec_edit_save('));
 	$save = substr($save, 0, strpos($save, "\n}\n"));
 
@@ -348,7 +350,7 @@ function test_record_edit_save_locks_the_item()
 // A record whose collection is in the Recycle Bin, and a picture in the bin, are not written in place.
 function test_record_edit_refuses_the_recycle_bin()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 
 	foreach (array('function pg_rec_edit_record(', 'function pg_rec_edit_picture_refusal(') as $name) {
 		$body = substr($source, strpos($source, $name));
@@ -399,7 +401,7 @@ function test_record_edit_open_out()
 // The canvas row's question is open to the content roles and keeps the page cache.
 function test_record_edit_open_sub_action_listed()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_true(strpos($src, "case 'preview_record_open':") !== false, 'the designer action answers it');
 	pg_assert_true((bool) preg_match("/\\\$content_ok\\[\\] = 'preview_record_open';/", $src), 'content roles may ask');
 	$subs = pg_page_cache_panel_sub_actions();
@@ -421,7 +423,7 @@ function test_record_edit_picture_file_ok()
 	pg_assert_false(pg_rec_edit_picture_file_ok($ok, true, false), 'in the Recycle Bin');
 	pg_assert_false(pg_rec_edit_picture_file_ok($ok, false, true), 'a team chat attachment');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 	$body = substr($source, strpos($source, 'function pg_rec_edit_picture_refusal('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 	pg_assert_contains('SELECT name, folder, attachment, design FROM files', $body);
@@ -468,7 +470,7 @@ function test_record_edit_publish_action()
 // Publish runs under the item's lock, checks rights and approval first, then completes the record by the list's own rule with the designer as the source.
 function test_record_edit_publish_order()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 	$publish = substr($source, strpos($source, 'function pg_rec_edit_publish('));
 	$publish = substr($publish, 0, strpos($publish, "\n}\n"));
 

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_date_adjustment_list_edit.php');
@@ -108,7 +109,7 @@ function test_ship_date_adjustment_quick_saved_answers_every_cell()
 
 function test_ship_date_adjustment_quick_edit_answers_before_the_screen()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_ship_date_adjustments.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_ship_date_adjustments.php');
 	pg_assert_true(strpos($src, 'pg_list_edit_request($quick_edit') < strpos($src, 'validate_ecommerce_access($user);'), 'a refusal is JSON');
 	pg_assert_contains("'edit' => array('url' => 'view_ship_date_adjustments.php', 'columns' => \$quick_edit)", $src);
 }
@@ -123,6 +124,6 @@ function test_ship_date_adjustment_quick_edit_days_box_lets_a_phone_type_minus()
 	$columns = pg_ship_date_adjustment_quick_edit_columns(ship_date_adjustment_list_edit_test_methods());
 	pg_assert_true($columns['adjustment']['min'] < 0, 'earlier is negative');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table_edit.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table_edit.js');
 	pg_assert_contains("if ((def.type === 'integer') && !(Number(def.min) < 0)) {\n                control.inputMode = 'numeric';", $js);
 }

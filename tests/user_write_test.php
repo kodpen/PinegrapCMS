@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 function test_user_write_role_writable()
@@ -51,7 +52,7 @@ function test_user_write_page_types()
 // The page types GET /users reads (includes/api/resources/users.php).
 function api_user_page_types_for_test()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
 	$start = strpos($source, 'function api_user_page_types()');
 	preg_match_all("/'([a-z_]+)'/", substr($source, $start, strpos($source, '}', $start) - $start), $match);
 
@@ -70,18 +71,18 @@ function test_user_write_problem_messages()
 function test_user_write_screens_use_the_module()
 {
 	foreach (array('add_user.php' => 'pg_user_create(', 'edit_user.php' => 'pg_user_update(', 'delete_users.php' => 'pg_user_delete(') as $file => $call) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("/includes/fn/user_write.php'", $source, $file . ' loads the module');
 		pg_assert_contains($call, $source, $file . ' writes through ' . $call);
 		pg_assert_false(strpos($source, 'INSERT INTO user ') !== false || strpos($source, "UPDATE user\n            SET\n                user_username") !== false, $file . ' has no account write of its own');
 	}
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains('pg_user_delete($audit_user_id, (int) $user[\'id\'])', $edit, 'the edit screen deletes through the module');
 
 	foreach (array('add_user.php', 'edit_user.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_user_role_writable($user[\'role\']', $source, $file . ' checks the role the shared way');
 		pg_assert_contains('pg_user_write_problem($_POST[\'username\'], $_POST[\'email\']', $source, $file . ' checks the username and e-mail the shared way');
 	}
@@ -91,7 +92,7 @@ function test_user_write_screens_use_the_module()
 // not from $_POST, so the API can write them.
 function test_user_write_rights_read_the_given_fields()
 {
-	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$write = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 	pg_assert_false(strpos($write, '$_POST') !== false, 'the module never reads $_POST');
 	pg_assert_contains("pg_user_permission_ws_sql('set', \$fields)", $write);
@@ -105,12 +106,12 @@ function test_user_write_rights_read_the_given_fields()
 // signs in to the old owner's Drive, calendar or notes.
 function test_user_delete_ends_personal_connections()
 {
-	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$write = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 	$delete = substr($write, (int) strpos($write, 'function pg_user_delete('));
 
 	pg_assert_contains('pg_connect_forget_user($user_id)', $delete, 'pg_user_delete() ends the account\'s connections');
 
-	$connect = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/connect.php');
+	$connect = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/connect.php');
 	$forget = substr($connect, (int) strpos($connect, 'function pg_connect_forget_user('));
 	$forget = substr($forget, 0, (int) strpos($forget, "\n}\n"));
 

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_designer_page_name_length()
 {
 	pg_assert_true(function_exists('pg_designer_page_name_error'), 'the designer checks a page name for its address');
@@ -51,7 +53,7 @@ function test_designer_page_name_address_characters()
 
 function test_designer_save_page_asks_the_name_rules()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$from = strpos($source, 'function pg_designer_save_page(');
 	$to = ($from !== false) ? strpos($source, "\nfunction ", $from + 10) : false;
 	pg_assert_true(($from !== false) && ($to !== false), 'the save function is found');
@@ -65,7 +67,7 @@ function test_designer_save_page_asks_the_name_rules()
 
 function test_designer_page_name_router_addresses_taken()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$from = strpos($source, 'function pg_designer_page_name_taken_elsewhere(');
 	$to = ($from !== false) ? strpos($source, "\nfunction ", $from + 10) : false;
 	pg_assert_true(($from !== false) && ($to !== false), 'the name check is found');

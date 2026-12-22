@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The sdToast() and _dismissToast() source, from the function to the next
 // section banner.
 function bs6_designer_toast_source()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
 	$start = strpos($source, 'function sdToast(msg, type, duration)');
 	pg_assert_true($start !== false, 'sdToast() keeps its signature');
 	$end = strpos($source, '// =========================', (int) $start);
@@ -30,7 +32,7 @@ function bs6_designer_toast_source()
 
 function bs6_designer_toast_css()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$start = strpos($css, 'TOAST NOTIFICATIONS');
 	pg_assert_true($start !== false, 'toast section in style_designer.css');
 	$end = strpos($css, '/* =========================', (int) $start + 30);
@@ -64,7 +66,7 @@ function test_bs6_designer_toast_uses_pgui()
 // Close, the roles and the removal are pgToast()'s (backend.src.js).
 function test_bs6_designer_toast_accessible()
 {
-	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 	$start = strpos($js, 'function pgToastMake(');
 	pg_assert_true($start !== false, 'pgToastMake() is there');
 	$js = substr($js, (int) $start, 9000);

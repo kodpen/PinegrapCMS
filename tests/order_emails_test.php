@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A file's source with its comments blanked out.
 function order_emails_test_code($file)
 {
 	$code = '';
-	foreach (token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
+	foreach (token_get_all((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
 		if (is_array($token)) {
 			$code .= in_array($token[0], array(T_COMMENT, T_DOC_COMMENT), true) ? preg_replace('/[^\n]/', ' ', $token[1]) : $token[1];
 		} else {
@@ -110,13 +112,16 @@ function test_order_emails_payment_method_label()
 {
 	$plain = order_emails_test_code('get_order_receipt_in_plain_text.php');
 	pg_assert_same(false, strpos($plain, '$output_payment_method = $payment_method;'), 'plain text: raw method');
-	pg_assert_true(strpos($plain, 'pg_payment_method_label($payment_method)') !== false, 'plain text: method label');
+	pg_assert_true(strpos($plain, 'pg_order_payment_name_of($order_id, $payment_method)') !== false, 'plain text: method label');
 
 	$html = order_emails_test_code('get_order_receipt.php');
 	pg_assert_same(false, strpos($html, 'h($payment_method);'), 'HTML: raw method');
 	pg_assert_same(false, strpos($html, '$payment_method_label = $payment_method;'), 'HTML layout: raw method');
 	pg_assert_same(false, strpos($html, "'Card Type: '"), 'HTML: English card type label');
-	pg_assert_true(substr_count($html, 'pg_payment_method_label($payment_method)') >= 2, 'HTML: method label in both drawings');
+	pg_assert_true(substr_count($html, 'pg_order_payment_name_of($order_id, $payment_method)') >= 2, 'HTML: method label in both drawings');
+
+	$name = order_emails_test_function('includes/fn/payments.php', 'pg_order_payment_name');
+	pg_assert_true(strpos($name, 'return pg_payment_method_label($payment_method);') !== false, 'the name is the translated label');
 }
 
 // The cancellation e-mail names the total in the currency the order was

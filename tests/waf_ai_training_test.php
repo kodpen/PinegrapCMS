@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // The user agents the crawlers send.
@@ -135,7 +136,7 @@ function test_waf_ai_training_on_keeps_the_other_rules()
 // is never verified; IS_BOT keeps it out of the visitor counts.
 function test_waf_ai_training_handled_as_a_visitor()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($source, 'function waf_handle_bot(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	$branch = strpos($body, "\$bot['class'] === 'training'");

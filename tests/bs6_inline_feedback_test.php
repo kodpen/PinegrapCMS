@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_inline_feedback_test_backend()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 }
 
 // The placement code of backend.src.js: from the wrapper list to the
@@ -328,17 +330,17 @@ function test_bs6_inline_feedback_script_marks()
 
 function test_bs6_inline_feedback_forms()
 {
-	$short = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+	$short = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 	$at = strpos($short, "'placeholder'=>lang('Short Link Name')");
 	$group_end = strpos($short, '</div>', (int) $at);
 	pg_assert_true($at !== false && strpos(substr($short, $at, $group_end - $at), 'invalid-feedback') === false, 'short link name: no message inside its group');
 
-	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/account_quick.php');
+	$quick = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/account_quick.php');
 	$lookup_end = strpos($quick, "(\$lookup ? '</div>' : '')");
 	$message = strpos($quick, 'data-erp-quick-error="tax_number"');
 	pg_assert_true($lookup_end !== false && $message > $lookup_end, 'tax number message after the lookup group');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_account_quick.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_account_quick.js');
 	pg_assert_contains("feedback.classList.add('d-block')", $js);
 	pg_assert_contains("node.classList.remove('d-block')", $js);
 }
@@ -351,7 +353,7 @@ function test_bs6_toasts_and_notifications_menu()
 	$toast = strpos($js, 'function pgToastMake(');
 	pg_assert_true($toast !== false && strpos($js, 'pgUI.hostLayer(container)', $toast) !== false, 'pgToast hosts its container in the top dialog');
 
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("container: document.getElementById('explorer_toasts')", $folders, 'explorer toast hosted in the top dialog by pgToast()');
 
 	pg_assert_contains("pgUI.drawer.toggle('#notifications');", $js, 'Ctrl+Q toggles the drawer');

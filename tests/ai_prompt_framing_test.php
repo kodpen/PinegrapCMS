@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -231,7 +233,7 @@ function test_ai_prompt_framing_briefing_text()
 function ai_prompt_framing_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
@@ -322,7 +324,7 @@ function test_ai_prompt_framing_design_brief_element()
 function test_ai_prompt_framing_design_start_uses_brief()
 {
 	$reflection = new ReflectionFunction('pg_design_ai_start');
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 	$source = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 
 	pg_assert_contains('pg_design_ai_brief(', $source, 'pg_design_ai_start builds the message with the brief');

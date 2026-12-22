@@ -14,9 +14,9 @@
  *                             (.php, .phtml, .phar, a double extension)
  *   - file_picture_php        PHP tags inside a picture in the upload folders
  *   - file_server_config      a new or changed .htaccess / .user.ini
- *   - file_shell_mark         a known web shell mark (eval(base64_decode(,
- *                             assert($_ ...) in a PHP file outside the
- *                             release reference
+ *   - file_shell_mark         a known web shell mark (eval of decoded text,
+ *                             assert of a request value ...) in a PHP file
+ *                             outside the release reference
  *
  * The scan only reads: it never deletes, moves or blocks a file. It runs from
  * the scheduled task inside a time budget and carries on where it stopped
@@ -313,6 +313,48 @@ function pg_security_place_in_reference_scope($place)
 }
 
 /**
+ * The place a file has in the package an update, a repair or a rollback
+ * unpacked: the part after data/temp/update_stage_<12 hex>/
+ * (pg_extract_archive()), '' for every other place. The folder is there while
+ * the files are replaced, and stays when the server stopped half way.
+ *
+ * @param string $place
+ * @return string
+ */
+function pg_security_stage_place($place)
+{
+    return (preg_match('#^data/temp/update_stage_[0-9a-f]{12}/(.+)$#Ds', (string) $place, $match) === 1) ? $match[1] : '';
+}
+
+/**
+ * The place a package's file takes in the software folder ("pinegrap/" in
+ * every package), '' for a file of the web root.
+ *
+ * @param string $entry From pg_security_stage_place()
+ * @return string
+ */
+function pg_security_stage_software_place($entry)
+{
+    return (strpos((string) $entry, 'pinegrap/') === 0) ? substr((string) $entry, 9) : '';
+}
+
+/**
+ * The PHP files an update package carries outside what the integrity
+ * reference covers, by their place in the package.
+ *
+ * @return string[]
+ */
+function pg_security_stage_shipped_outside_reference()
+{
+    return array(
+        'index.php',
+        'download_assistant.php',
+        'pinegrap/data/config(default).php',
+        'pinegrap/install/index.php',
+    );
+}
+
+/**
  * The upload area a place is in: 'files' (data/files/), 'layouts'
  * (data/layouts/) or '' for the software folder.
  *
@@ -332,18 +374,20 @@ function pg_security_place_area($place)
 
 /**
  * The web shell marks: name => pattern. Only looked for in PHP files outside
- * the release reference, where nothing of this software uses them.
+ * the release reference, where nothing of this software uses them. A name is
+ * written in two parts, so this file holds no mark itself: an unpacked update
+ * is read for them (pg_security_stage_place()).
  *
  * @return array<string, string>
  */
 function pg_security_shell_marks()
 {
     return array(
-        'eval(base64_decode(' => '/\beval\s*\(\s*base64_decode\s*\(/i',
-        'eval(gzinflate(' => '/\beval\s*\(\s*(gzinflate|gzuncompress|str_rot13)\s*\(/i',
-        'eval($_' => '/\beval\s*\(\s*\$_(GET|POST|REQUEST|COOKIE|SERVER)\b/i',
-        'assert($_' => '/\bassert\s*\(\s*\$_(GET|POST|REQUEST|COOKIE|SERVER)\b/i',
-        'system($_' => '/\b(system|passthru|shell_exec|exec|popen|proc_open)\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)\b/i',
+        'eval' . '(base64_decode(' => '/\beval\s*\(\s*base64_decode\s*\(/i',
+        'eval' . '(gzinflate(' => '/\beval\s*\(\s*(gzinflate|gzuncompress|str_rot13)\s*\(/i',
+        'eval' . '($_' => '/\beval\s*\(\s*\$_(GET|POST|REQUEST|COOKIE|SERVER)\b/i',
+        'assert' . '($_' => '/\bassert\s*\(\s*\$_(GET|POST|REQUEST|COOKIE|SERVER)\b/i',
+        'system' . '($_' => '/\b(system|passthru|shell_exec|exec|popen|proc_open)\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)\b/i',
     );
 }
 
@@ -451,7 +495,8 @@ function pg_security_config_denies_only($place, $text)
  * 'generated' (a generated data file's content, pg_security_php_generated_kind()).
  *
  * @param string $place
- * @param bool|null $in_reference Whether the release reference lists it; null when no reference could be read
+ * @param bool|null $in_reference Whether the release reference lists it; null when no reference could be read.
+ *                                For a file of an unpacked update: pg_security_stage_in_reference()
  * @return string[]
  */
 function pg_security_file_reads($place, $in_reference)
@@ -469,6 +514,16 @@ function pg_security_file_reads($place, $in_reference)
 
     if (pg_security_php_generated_kind($place) !== '') {
         $reads[] = 'generated';
+    }
+
+    // A file of an unpacked update that is not proven to be the release's is
+    // read, without a reference too.
+    if (pg_security_stage_place($place) !== '') {
+        if (pg_security_name_is_php($place) && ($in_reference !== true)) {
+            $reads[] = 'shell';
+        }
+
+        return $reads;
     }
 
     if (pg_security_name_is_php($place) || (($area !== '') && (pg_security_name_executable($place) !== ''))) {
@@ -498,6 +553,7 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
 {
     $kinds = pg_security_file_kinds();
     $area = pg_security_place_area($place);
+    $stage = pg_security_stage_place($place);
     $found = array();
 
     if ($area === 'files') {
@@ -518,8 +574,9 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
     } elseif (pg_security_name_is_php($place)) {
         // A generated data file passes by its name and its content: an
         // unread one, or one whose content is not the software's, is
-        // reported as any unknown PHP file.
-        $unknown = pg_security_place_in_reference_scope($place)
+        // reported as any unknown PHP file. A file of an unpacked update was
+        // judged by pg_security_stage_in_reference().
+        $unknown = (($stage !== '') || pg_security_place_in_reference_scope($place))
             ? ($in_reference === false)
             : (!pg_security_php_known_outside_reference($place)
                 || ((pg_security_php_generated_kind($place) !== '') && empty($facts['generated'])));
@@ -530,7 +587,7 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
         // and a retired name can be a planted file; its content is read for
         // shell marks as any file outside the reference.
         if ($unknown) {
-            $found[pg_clean_up_place_listed($place) ? 'file_php_retired' : 'file_php_unknown'] = '';
+            $found[pg_clean_up_place_listed(($stage !== '') ? pg_security_stage_software_place($stage) : $place) ? 'file_php_retired' : 'file_php_unknown'] = '';
         }
     }
 
@@ -838,8 +895,9 @@ function pg_security_files_last_unjudged()
 }
 
 /**
- * The places the release reference lists, as place => true, and which
- * reference it is. Only what check_directory_file_integrity() already keeps
+ * The places the release reference lists, as place => digest (SHA-256 in the
+ * dev machine's own, git blob SHA-1 in a GitHub tree), and which reference it
+ * is. Only what check_directory_file_integrity() already keeps
  * is read: the dev machine's own reference when stamped for this host and
  * version, else the cached GitHub tree of the build installed
  * (pg_security_files_reference_pick()) when it describes the files on disk
@@ -956,7 +1014,9 @@ function pg_security_working_copy($folder)
  * The open findings a reference that no longer counts leaves behind: an
  * unknown, retired or shell-marked PHP file at the root or under includes/.
  * They were opened by a tree that does not describe the disk, so they may
- * name the software's own files.
+ * name the software's own files. An unknown or retired one that has such a
+ * place in an unpacked update is among them; a shell mark there is not, since
+ * it is looked for without a reference too.
  *
  * @param array $rows Rows with id, kind and place
  * @return int[]
@@ -966,10 +1026,16 @@ function pg_security_files_unjudgeable_ids(array $rows)
     $ids = array();
 
     foreach ($rows as $row) {
-        if (
-            in_array((string) $row['kind'], array('file_php_unknown', 'file_php_retired', 'file_shell_mark'), true)
-            && pg_security_place_in_reference_scope((string) $row['place'])
-        ) {
+        $place = (string) $row['place'];
+        $kinds = array('file_php_unknown', 'file_php_retired', 'file_shell_mark');
+        $stage = pg_security_stage_place($place);
+
+        if ($stage !== '') {
+            $place = pg_security_stage_software_place($stage);
+            $kinds = array('file_php_unknown', 'file_php_retired');
+        }
+
+        if (($place !== '') && in_array((string) $row['kind'], $kinds, true) && pg_security_place_in_reference_scope($place)) {
             $ids[] = (int) $row['id'];
         }
     }
@@ -989,9 +1055,10 @@ function pg_security_files_unjudgeable_ids(array $rows)
  * @param string $version
  * @param string $host pg_integrity_host()
  * @param string $git_ref pg_integrity_build_ref()
- * @return array source ('local', 'github' or ''), key (the build judged by), places (place => true),
+ * @return array source ('local', 'github' or ''), key (the build judged by), places (place => digest),
  *               build_places (place => true: listed only by another build of the version, for the
- *               Quarantine guard; the scan judges by places alone)
+ *               Quarantine guard; the scan judges by places alone, and by the digest in an
+ *               unpacked update)
  */
 function pg_security_files_reference_pick($local, $github, $version, $host, $git_ref)
 {
@@ -1010,7 +1077,7 @@ function pg_security_files_reference_pick($local, $github, $version, $host, $git
         $files = pg_integrity_reference_files($local);
 
         if (!empty($files)) {
-            return array('source' => 'local', 'key' => 'local:' . $version, 'places' => array_fill_keys(array_keys($files), true));
+            return array('source' => 'local', 'key' => 'local:' . $version, 'places' => $files);
         }
     }
 
@@ -1020,7 +1087,7 @@ function pg_security_files_reference_pick($local, $github, $version, $host, $git
         return array(
             'source' => 'github',
             'key' => pg_integrity_reference_key($version, $git_ref),
-            'places' => array_fill_keys(array_keys($github['files']), true),
+            'places' => $github['files'],
             'build_places' => array_fill_keys($others, true),
         );
     }
@@ -1034,7 +1101,7 @@ function pg_security_files_reference_pick($local, $github, $version, $host, $git
  * lists. Left open they would offer the product's own files to Quarantine.
  *
  * @param array $rows Rows with id, kind and place
- * @param array $places The reference's places (place => true)
+ * @param array $places The reference's places (place => digest)
  * @return int[]
  */
 function pg_security_files_cleared_ids(array $rows, array $places)
@@ -1303,6 +1370,69 @@ function pg_security_files_read($path, array $reads, $place = '')
 }
 
 /**
+ * Is a file on disk the one a reference's digest names: SHA-256 as the dev
+ * machine's reference keeps it, or a git blob SHA-1, line endings aside as in
+ * check_directory_file_integrity()? Anything but a digest is no match.
+ *
+ * @param string $path
+ * @param mixed $digest
+ * @return bool
+ */
+function pg_security_file_matches($path, $digest)
+{
+    $digest = is_string($digest) ? $digest : '';
+
+    if (preg_match('/^[0-9a-f]{64}$/D', $digest) === 1) {
+        return (@hash_file('sha256', $path) === $digest) || (pg_integrity_hash_file($path) === $digest);
+    }
+
+    return (preg_match('/^[0-9a-f]{40}$/D', $digest) === 1) && pg_integrity_git_blob_matches($path, $digest);
+}
+
+/**
+ * Is a PHP file of an unpacked update the software's own? The hourly
+ * integrity check does not look into that folder, so the content counts here
+ * and not the place alone.
+ *
+ * - A place the reference covers: the file must be the one it lists.
+ * - One of the four files a package carries outside it: the file must equal
+ *   the site's own; without one (the install folder deleted after the setup)
+ *   it cannot be judged.
+ * - Any other place: not the software's.
+ *
+ * @param string $place The file's place, under data/temp/update_stage_<12 hex>/
+ * @param string $path Its path on disk, ending in the place
+ * @param array|null $places The reference's places (place => digest), null when the run has none
+ * @return bool|null null when it cannot be judged
+ */
+function pg_security_stage_in_reference($place, $path, $places)
+{
+    $entry = pg_security_stage_place($place);
+    $software_place = pg_security_stage_software_place($entry);
+
+    if (($software_place !== '') && pg_security_place_in_reference_scope($software_place)) {
+        if (!is_array($places)) {
+            return null;
+        }
+
+        return isset($places[$software_place]) && pg_security_file_matches($path, $places[$software_place]);
+    }
+
+    if (!in_array($entry, pg_security_stage_shipped_outside_reference(), true)) {
+        return false;
+    }
+
+    $software = substr($path, 0, -strlen($place) - 1);
+    $live = ($software_place !== '') ? $software . '/' . $software_place : dirname($software) . '/' . $entry;
+
+    if (!is_array($places) || !is_file($live)) {
+        return null;
+    }
+
+    return (@filesize($live) === @filesize($path)) && (@sha1_file($live) === @sha1_file($path));
+}
+
+/**
  * Check one file: the reads its place needs, then its sightings. A server
  * settings file also gives its digest for the run's baseline.
  *
@@ -1322,6 +1452,16 @@ function pg_security_files_check($place, $path, $in_reference, $baseline)
     }
 
     $sightings = pg_security_file_sightings($place, $in_reference, $facts);
+
+    // A running update moves its files out of the folder while the walk is in
+    // it: one that is gone was not looked at.
+    if (!empty($sightings) && (pg_security_stage_place($place) !== '')) {
+        clearstatcache(true, $path);
+
+        if (!is_file($path)) {
+            $sightings = array();
+        }
+    }
 
     // A finding carries the file's digest, so an ignored one opens again
     // when the file changes (pg_security_finding_merge()). Only a file with
@@ -1344,7 +1484,7 @@ function pg_security_files_check($place, $path, $in_reference, $baseline)
  *
  * @param array $state From pg_security_files_state()
  * @param array<string, string> $roots From pg_security_files_roots()
- * @param array|null $places The reference's places (place => true), null when the run has none
+ * @param array|null $places The reference's places (place => digest), null when the run has none
  * @param callable $stop Asked before each file
  * @param callable $found Given each sighting
  * @return array state, stopped (bool), files (checked this call)
@@ -1369,7 +1509,13 @@ function pg_security_files_advance(array $state, array $roots, $places, callable
                 return array('state' => $state, 'stopped' => true, 'files' => $files);
             }
 
-            $check = pg_security_files_check($place, $path, is_array($places) ? isset($places[$place]) : null, $state['baseline']);
+            $in_reference = is_array($places) ? isset($places[$place]) : null;
+
+            if ((pg_security_stage_place($place) !== '') && pg_security_name_is_php($place)) {
+                $in_reference = pg_security_stage_in_reference($place, $path, $places);
+            }
+
+            $check = pg_security_files_check($place, $path, $in_reference, $state['baseline']);
 
             if ($check['digest'] !== '') {
                 $state['configs'][pg_security_place_storable($place)] = $check['digest'];
@@ -1427,7 +1573,7 @@ function pg_security_finding_record(array $sighting, $now)
  * finding at the root or under includes/ is closed
  * (pg_security_files_unjudgeable_ids()).
  *
- * @param array|null $places The reference's places (place => true)
+ * @param array|null $places The reference's places (place => digest)
  * @return void
  */
 function pg_security_files_clear_listed($places)

@@ -14,7 +14,7 @@ module: widgets_wishlist
 
 ## Which tokens and flags?
 - Row (loop_area), the catalog cards' names: `__id`, `__name`, `__short_description`, `__detail_url` (`pg_sw_catalog_detail_page_name()`, `#` without one), `__image_url`, `__image_alt`, `__price`, `__price_formatted` (offer price from `get_discounted_product_prices()`, strike block), `__original_price_formatted` (raw: money is markup), `__discount_percent`, `__reference_price`, `__reference_label` (read once per list); `__out_of_stock_label`; and `__added_date`.
-- Static: `__wishlist_count`, `__login_url` (`_pg_acct_page_url()`: `login_page_id`, else the first page with a Login widget, else the legacy sign-in page, else the software root; `?send_to=` this page; every link bound to it gets `rel="nofollow"` from `pg_sw_stamp_nofollow()`), `__shop_url` (`shop_page_id`, else the first page with a catalog widget, else the legacy catalog page; the link drops when empty).
+- Static: `__wishlist_count`, `__login_url` (`_pg_acct_page_url()`: `login_page_id`, else the first page with a Login widget, else the legacy sign-in page, else the software root; `?send_to=` this page; every link bound to it gets `rel="nofollow"` from `pg_sw_stamp_nofollow()`), `__shop_url` (`shop_page_id`, else the first page with a catalog widget, else the live legacy catalog page; dropped when empty).
 - Flags: `has_items`, `no_items`, `is_signed_in`, `is_signed_out`; row: `item_in_stock`, `item_out_of_stock`, `item_has_discount`. Static flags go on the static tree after the split; a row gets its flags and the list's.
 
 ## How do Remove and Add to Cart post?
@@ -27,6 +27,6 @@ module: widgets_wishlist
 
 ## Where is it linked?
 - My Account: `__my_account_wishlist_url` (`pg_wishlist_widget_page_url()`: a page with the widget the visitor may open, of the drawn design first, then the published one, like the other account links, #4897). Starter link, `SW_MY_ACCOUNT_TOKEN_GROUPS`.
-- Store, boutique, bookshop, hello, market, gallery templates: page `favourites` (public folder, `requires` ecommerce, noindex like the cart), an account card or link, and a footer link `{{page:favourites}}`: a guest's way in, as their My Account link is empty and that page asks them to sign in.
+- Store, boutique, bookshop, hello, market, gallery, sportsclub: page `favourites` (public, `requires` ecommerce, noindex as the cart), an account card or link, and a footer link `{{page:favourites}}`: a guest's way in, as their My Account link is empty and that page asks them to sign in.
 
 Related: docs/memory/commerce/wishlist.md, docs/memory/designer/system-widget-bindings.md

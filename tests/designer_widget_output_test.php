@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // -- address placeholders in preview and ghost HTML ----------------------------
 
 function test_designer_widget_output_resolves_path()
@@ -49,7 +51,7 @@ function test_designer_widget_output_without_placeholders()
 // from its answer are resolved as well.
 function test_designer_widget_output_preview_resolves()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains('$out[(int)$sid] = pg_designer_resolve_output_placeholders((string)$html);', $source);
 }
 
@@ -92,7 +94,7 @@ function test_designer_widget_output_fluid_alias_leaves_the_rest()
 // catalog detail starter binds it to a div, never to a paragraph.
 function test_designer_widget_output_description_in_a_div()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(preg_match("/createNode\('semantic', \{ tag: 'div'[^}]*\n\s*customName: _sdT\('Description'\),\n\s*_bindings: \{ text: '__description' \} \}\)/", $source) === 1, 'a div');
 	pg_assert_true(preg_match("/contentType: 'paragraph',[^}]*\n[^}]*_bindings: \{ text: '__description' \}/", $source) === 0, 'no paragraph');
 }
@@ -102,11 +104,11 @@ function test_designer_widget_output_description_in_a_div()
 // every design template's own.
 function test_designer_widget_output_account_toggle_is_a_button()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(preg_match("/createNode\('semantic', \{ tag: 'button', cssClass: 'btn btn-link [^']*dropdown-toggle',\n\s*customName: _sdT\('Account Button'\),\n\s*_attrs: \[\{ name: 'type', value: 'button' \}, \{ name: 'data-bs-toggle', value: 'dropdown' \}/", $source) === 1, 'starter layout');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
-		$template = (string) file_get_contents($file);
+		$template = (string) pg_test_read_source($file);
 		if (strpos($template, "lang('Account Button')") === false) continue;
 		pg_assert_false(strpos($template, "\$el('a', 'd-flex align-items-center gap-2 link-body-emphasis text-decoration-none dropdown-toggle") !== false, basename($file) . ': no link toggle');
 		pg_assert_true(preg_match("/\\\$el\('button', 'btn btn-link [^']*dropdown-toggle[^']*', lang\('Account Button'\)/", $template) === 1, basename($file) . ': a button');
@@ -131,7 +133,7 @@ function test_designer_widget_output_calendar_empty_message()
 // The editor writes and shows the same default, through its twin.
 function test_designer_widget_output_calendar_empty_message_editor()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(0, substr_count($source, "_sdT('There are no events this month.')"), 'the month sentence is not written any more');
 	pg_assert_contains("if (cfg.empty_message === undefined) cfg.empty_message = _sdT('There are no events to show.');", $source);
 	pg_assert_contains("var _cvNoEvents   = _swCalendarEmptyMessage(_cfg.empty_message);", $source);
@@ -150,15 +152,15 @@ function test_designer_widget_output_carousel_image_label()
 // and where the variant chooser rebuilds them.
 function test_designer_widget_output_carousel_links_named()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_same(0, substr_count($php, 'aria-label="Slide '), 'no English slide label');
 	pg_assert_same(3, substr_count($php, "aria-label=\"' . h(pg_carousel_image_label(\$_si + 1, count("), 'slide link, thumbnail link, indicator');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	pg_assert_same(0, substr_count($js, 'aria-label="Slide '), 'no English slide label in the variant chooser');
 	pg_assert_same(3, substr_count($js, "aria-label=\"' + escAttr(imageLabel(i, gallery.length)) + '\""), 'the variant chooser names the same three');
 
-	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$catalog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_contains("'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),", $catalog, 'the words reach the script');
 }
 
@@ -166,7 +168,7 @@ function test_designer_widget_output_carousel_links_named()
 // pass, outside an e-mail (after the finish pass, widgets_finish.php).
 function test_designer_widget_output_fluid_alias_on_widgets()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains('$out = $email ? pg_sw_finish_widget_html($out, $scope)', $source);
 	pg_assert_contains(': pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));', $source);
 }

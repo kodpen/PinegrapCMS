@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a named function in a file, from its signature to the closing
 // brace at the start of a line; '' when it is not there.
 function order_completion_test_function_text($path, $name)
@@ -27,7 +29,7 @@ function order_completion_test_function_text($path, $name)
 		return '';
 	}
 
-	$source = file_get_contents($path);
+	$source = pg_test_read_source($path);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -43,7 +45,7 @@ function order_completion_test_function_text($path, $name)
 // the body of each completion function put where submit_order() calls it.
 function order_completion_test_tail()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$tail = substr($source, (int) strpos($source, 'pg_payment_checkout_driver('));
 	$module = PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php';
 
@@ -70,7 +72,7 @@ function order_completion_test_completion_text()
 // submit_order() itself, so one call completes the whole order.
 function order_completion_test_assert_staged($name, $label = '')
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$label = ($label === '') ? $name : $label;
 
 	pg_assert_same(0, substr_count($source, $name . '('), $label . ': not called by submit_order()');
@@ -170,7 +172,7 @@ function test_order_completion_number_written_once()
 
 function test_order_completion_submit_order_calls_the_function()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_same(1, substr_count($source, 'pg_order_complete('), 'submit_order() completes through the function');
 	pg_assert_same(0, substr_count($source, "status = 'complete',"), 'no completing UPDATE of its own');
@@ -180,7 +182,7 @@ function test_order_completion_submit_order_calls_the_function()
 
 function test_order_completion_function_reads_no_session_or_form()
 {
-	$text = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$text = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$code = '';
 
 	foreach (token_get_all((string) $text) as $token) {
@@ -254,7 +256,7 @@ function test_order_completion_columns_cover_the_checkout()
 
 function test_order_completion_submit_order_calls_the_stage_functions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	order_completion_test_assert_staged('pg_order_complete_receipt', 'the receipt e-mail');
 	order_completion_test_assert_staged('pg_order_complete_ship_dates', 'the ship dates');
@@ -311,7 +313,7 @@ function test_order_completion_ship_date_adjustment()
 
 function test_order_completion_submit_order_calls_the_line_functions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	foreach (array('pg_order_complete_line_stock', 'pg_order_complete_line_reservation', 'pg_order_complete_line_membership', 'pg_order_complete_line_folder_access') as $name) {
 		order_completion_test_assert_staged($name);
@@ -355,7 +357,7 @@ function test_order_completion_folder_access_extends()
 
 function test_order_completion_submit_order_issues_gift_cards_through_the_function()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	order_completion_test_assert_staged('pg_order_complete_line_gift_cards', 'one call in the product loop');
 	pg_assert_same(0, substr_count($source, 'INSERT INTO gift_cards'), 'no gift card write of its own');
@@ -402,7 +404,7 @@ function test_order_completion_gift_card_send_time()
 
 function test_order_completion_submit_order_prepares_line_fields_through_the_functions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	foreach (array('pg_order_line_variable_fields', 'pg_order_line_product_form_fields', 'pg_order_complete_line_form_update') as $name) {
 		order_completion_test_assert_staged($name);
@@ -486,7 +488,7 @@ function test_order_completion_product_form_number()
 
 function test_order_completion_submit_order_creates_forms_through_the_function()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	foreach (array('pg_order_line_watcher', 'pg_order_complete_line_form_create', 'pg_order_complete_line_watcher') as $name) {
 		order_completion_test_assert_staged($name);
@@ -533,7 +535,7 @@ function test_order_completion_form_admin_addresses()
 
 function test_order_completion_submit_order_adds_comments_and_pages_through_the_functions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	foreach (array('pg_order_complete_campaigns', 'pg_order_complete_line_comments', 'pg_order_complete_line_email_page', 'pg_order_complete_line_campaigns') as $name) {
 		order_completion_test_assert_staged($name);
@@ -593,7 +595,7 @@ function test_order_completion_email_page_bcc()
 
 function test_order_completion_submit_order_finishes_through_the_stage_functions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	foreach (array('pg_order_line_reward_points', 'pg_order_complete_private_access', 'pg_order_complete_rewards', 'pg_order_complete_contact_groups', 'pg_order_complete_abandoned_campaigns', 'pg_order_complete_visitor', 'pg_order_complete_announce', 'pg_order_complete_key_code', 'pg_order_complete_gift_cards', 'pg_order_complete_commission') as $name) {
 		order_completion_test_assert_staged($name);
@@ -648,7 +650,7 @@ function test_order_completion_line_reward_points()
 
 function test_order_completion_writes_before_the_lock_moved_behind_it()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$lock = strpos($source, 'pg_order_complete(');
 
 	$completion = order_completion_test_completion_text();
@@ -788,14 +790,14 @@ function test_order_completion_payment_started_query()
 
 function test_order_completion_checkout_page_column_guarded()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_same(1, substr_count($source, "pg_schema_has('orders', 'checkout_page_id')"), 'the completing UPDATE asks by exact name');
 	pg_assert_contains("array_filter(array('checkout_page_id', 'legal_acceptance'), function (\$column) {\n                        return pg_schema_has('orders', \$column);", $source, 'the redirect asks for each column by exact name');
 	pg_assert_contains("array('checkout_page_id' => pg_order_checkout_page_id(\$page_id))", $source, 'the completing UPDATE writes the page');
 	pg_assert_true(in_array('checkout_page_id', pg_order_complete_columns(), true), 'a column the completion may write');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains("upgrade_2026_11_0_order_checkout_page();    // 11.0.120", $migration, 'called in the open version, label 11.0.120');
 	pg_assert_contains("install_add_column('orders', 'checkout_page_id', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $migration, 'through the idempotent helper');
 	pg_assert_contains("upgrade_2026_11_0_order_legal_acceptance(); // 11.0.121", $migration, 'the legal acceptance, label 11.0.121');
@@ -850,7 +852,7 @@ function test_order_completion_checkout_type_value_and_page_sql()
 	pg_assert_contains('order_preview_pages.auto_registration,', pg_order_checkout_page_sql('order_preview'));
 	pg_assert_contains('order_preview_pages.order_receipt_email_page_id,', pg_order_checkout_page_sql('order_preview'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	pg_assert_contains('$query = pg_order_checkout_page_sql($type_value);', $source, 'submit_order() reads its page with the same query');
 
 	$completion = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
@@ -937,7 +939,7 @@ function test_order_completion_legal_acceptance()
 	$complete = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete');
 	pg_assert_contains("\$legal['ip'] ?? null,", $complete, 'the visitor\'s path leaves them to the store');
 
-	$store = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+	$store = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 	pg_assert_contains('function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, $agent = null, $at = null)', $store);
 }
 
@@ -1024,7 +1026,7 @@ function test_order_completion_shipping_less_step()
 // the recipient twice.
 function test_order_completion_shipping_less_checkout()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_true(strpos($source, 'shipping_cost = shipping_cost -') === false, 'no relative decrement in the checkout');
 	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $source) === 1, 'the checkout writes only while the row still holds the cost it read');
@@ -1062,7 +1064,7 @@ function test_order_completion_gift_card_redeem_take()
 // took the card, which the submit then removed.
 function test_order_preview_gift_card_door_skips_saved_lines()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/order_preview.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/order_preview.php');
 	$door = substr($source, strpos($source, "if (\$liveform->get_field_value('gift_card_code') != '')"), 900);
 
 	pg_assert_contains('pg_order_item_active_sql()', $door, 'the saved-for-later lines are left out');

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 function test_designer_ai_console_clean_keeps_known_rows()
@@ -122,7 +123,7 @@ function test_designer_ai_console_every_page_tool_reaches_the_editor()
 {
 	// Pinegrap AI's tool router sends every page tool to the editor's
 	// runner, also the names without page_ in front.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_true(strpos($source, 'array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array(\'draw_picture\'))') !== false, 'the router lists every page tool');
 
@@ -263,7 +264,7 @@ function test_designer_ai_console_one_waits_the_other_moves()
 
 function test_designer_ai_console_loop_hooks()
 {
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	$step = substr($ai, strpos($ai, 'function ws_ai_step('), 12000);
 
 	pg_assert_contains("if (function_exists('pg_design_ai_wait_step') && (pg_design_ai_wait_step(\$row, \$state) === 'held')) {\n        return 'step';", $step, 'a held step goes on to the next request, never held for the queue');
@@ -275,7 +276,7 @@ function test_designer_ai_console_loop_hooks()
 	$watch = substr($ai, strpos($ai, 'function ws_ai_watchdog('), 1200);
 	pg_assert_contains('ws_edit_hold_free_sql()', $watch, 'the watchdog leaves a held request alone');
 
-	$console = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
+	$console = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
 	pg_assert_contains("held_until = 0, claimed_at = '\" . \$now . \"'", $console, 'an answer ends the hold and is not stale');
 
 	// The panel action runs before the Workspace is loaded: the answer
@@ -286,7 +287,7 @@ function test_designer_ai_console_loop_hooks()
 
 function test_designer_ai_console_studio_answers()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 
 	pg_assert_contains("post('ai_console_result'", $js, 'the Studio answers the wait');
 	pg_assert_contains("outcome: 'closed'", $js, 'a closed Studio says so');
@@ -294,7 +295,7 @@ function test_designer_ai_console_studio_answers()
 	pg_assert_contains('var consoleGrant = { session: false };', $js, 'the grant is the page\'s memory');
 	pg_assert_contains("console_json: JSON.stringify(rows)", $js, 'the rows go with a request');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("'ai_console_result'", $panel, 'the action is routed');
 }
 

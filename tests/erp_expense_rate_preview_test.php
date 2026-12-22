@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 
 // rate() as the form's script defines it.
 function erp_expense_rate_preview_test_function()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
 
 	if (!preg_match('/\n    function rate\(value\) \{.*?\n    }\n/s', $source, $match)) {
 		return '';

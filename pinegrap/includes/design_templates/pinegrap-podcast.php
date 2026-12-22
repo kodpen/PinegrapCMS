@@ -12,9 +12,11 @@
  * account, with the status and the network's answers; supporters' tiers
  * with a supporters' area and its bonus episodes, sold with the Friend
  * tier renewed monthly as a subscription the supporter follows from My
- * Account and with gift memberships when the shop is on; a contact page whose messages become
- * conversations, the News with its post page, a newsletter, the sign-in
- * and account pages, a staff area (the new podcast, episode, News and
+ * Account, with gift memberships and with a one-off gift of any amount
+ * when the shop is on; the listeners' latest comments on the home page; a
+ * contact page whose messages become conversations, the News with its post
+ * page, a newsletter with notifications of new episodes, the sign-in and
+ * account pages, a staff area (the new podcast, episode, News and
  * staff directory forms, the enquiries and the pitches), a help page that
  * searches the whole site and the e-mails. Built on Bootstrap 5. Read by
  * pg_design_templates() (includes/fn/designer.php).
@@ -32,10 +34,10 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
- * Supporters groups with the tiers, the tier renewed monthly and the gift
- * memberships ('catalog',
- * _pg_tpl_catalog()). Only the shop pages need the shop; the shared parts
- * never link them, and the support page stands without it.
+ * Supporters groups with the tiers, the tier renewed monthly, the gift
+ * memberships and the one-off gift ('catalog', _pg_tpl_catalog()). Only
+ * the shop pages need the shop; the shared parts never link them, and the
+ * support page stands without it.
  *
  * A podcast and an episode are records of collection forms: the staff add
  * one on the new podcast or new episode page and the lists show it at
@@ -232,11 +234,11 @@ $podcast_css = implode("\n", array(
 
 return array(
     'name'        => lang('Podcast Network'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 141,
     'icon'        => 'bi-mic',
-    'description' => lang('A podcast network: podcasts by category with a page each, episodes with a player, notes, chapters, a transcript and the listeners\' comments, the hosts and where to listen, sponsorship enquiries and guest pitches the sender follows from their account, supporters\' tiers with bonus episodes and gift memberships when the shop is on, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'description' => lang('A podcast network: podcasts by category with a page each, episodes with a player, notes, chapters, a transcript and the listeners\' comments, the hosts and where to listen, sponsorship enquiries and guest pitches the sender follows from their account, supporters\' tiers with bonus episodes, gift memberships and one-off gifts when the shop is on, News, a newsletter with new-episode notifications, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -248,18 +250,20 @@ return array(
     'looks'       => array('bold', 'pill'),
 
     // What Publish switches on when it is off: the shop (the tiers, the
-    // tier renewed monthly and the gift memberships) and the designed forms
-    // (the podcasts, the episodes, the sponsorship enquiries and the guest
-    // pitches).
-    'features'    => array('commerce', 'forms'),
+    // tier renewed monthly, the gift memberships and the one-off gift), the
+    // designed forms (the podcasts, the episodes, the sponsorship enquiries
+    // and the guest pitches) and the visitors' notifications (the
+    // newsletter page's Notify Me).
+    'features'    => array('commerce', 'forms', 'site_push'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Podcasts by category with a page each, and episodes with a player, notes, guests, chapters, a transcript and the listeners\' comments; the staff add both from a form.'),
         lang('Sponsorship with the audience and the packages, and sponsorship enquiries and guest pitches with their own page, status and the network\'s answers.'),
-        lang('A supporters\' area with bonus episodes, opened by a supporter\'s tier; with the shop on, the tiers and gift memberships are sold.'),
+        lang('A supporters\' area with bonus episodes, opened by a supporter\'s tier; with the shop on, the tiers, gift memberships and one-off gifts of any amount are sold.'),
         lang('Listeners rate each episode with one to five stars beside their comment; with the shop on, the Friend tier renewed monthly by card until the supporter pauses or cancels it from My Account.'),
+        lang('A notification on the listener\'s device when a new episode is out, and the listeners\' latest comments on the home page.'),
         lang('The hosts, where to listen, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
     ),
 

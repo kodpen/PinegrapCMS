@@ -479,6 +479,8 @@ function _pg_design_variable_color_tokens($key, $light_hex, $dark_hex)
         // A line or a mark the palette set for a pale colour would outlive
         // it: the colour itself is the line unless the role says otherwise.
         $l += array('--pg-' . $role . '-line' => _pg_theme_hex($lc), '--pg-' . $role . '-line-rgb' => _pg_theme_rgb_list($lc));
+        // So would the palette's shade for its own soft band.
+        $l += array('--pg-' . $role . '-on-subtle-rgb' => 'initial');
         if ($role === 'primary' && !isset($l['--pg-check-mark'])) {
             foreach (_pg_theme_control_marks('#ffffff') as $name => $image) $l['--pg-' . $name . '-mark'] = $image;
         }

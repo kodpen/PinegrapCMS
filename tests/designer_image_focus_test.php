@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Values read: [typed value, what it reads as (formatted) or null].
 function designer_image_focus_test_parse_cases()
 {
@@ -154,7 +156,7 @@ function test_image_focus_js_twin()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    function _sdFocusParse(');
 	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
 	pg_assert_true(($from !== false) && ($to !== false), 'the designer has the twins');
@@ -225,7 +227,7 @@ function test_image_focus_js_twin()
 // The editor's HTML and canvas write the image focus through the twins.
 function test_image_focus_editor_writers()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("var style = _sdFocusImageStyle(p) ? ' style=\"' + esc(_sdFocusImageStyle(p)) + '\"' : '';", $source, 'toHTML');
 	pg_assert_contains('_sdFocusImageClass(p)', $source, 'the class');
 	pg_assert_contains("_inlineBase = (_inlineBase ? _inlineBase + ';' : '') + _sdFocusImageStyle(node.props);", $source, 'the canvas style');
@@ -248,7 +250,7 @@ function test_image_focus_background_without_position_keeps_top_left()
 	if ($code !== 0) {
 		return;
 	}
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    function _sdFocusParse(');
 	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
 	$file = tempnam(sys_get_temp_dir(), 'pgfocus');
@@ -283,7 +285,7 @@ function test_image_focus_css_url()
 		'none' => '',
 		'' => '',
 	);
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    function _sdFocusParse(');
 	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
 	$file = tempnam(sys_get_temp_dir(), 'pgfocus');

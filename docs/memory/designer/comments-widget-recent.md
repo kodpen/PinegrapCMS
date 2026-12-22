@@ -9,7 +9,7 @@ module: widgets_comments_recent
 - The newest comments of up to five source pages, each linked to its page; every placement of a row shows the same list. Source pages and who sees which comment: [[comments-widget-recent-gates]]; editor: [[comments-widget-recent-editor]]; statements, cost, cache: [[comments-widget-recent-reads]].
 
 ## Which options does it read?
-- `pg_comments_recent_options()`: `recent_show` published (default) | mine | pending; `recent_page_ids` ints > 0, each once, first five (`tab:x`, 0, signs, fractions dropped); `recent_limit` 5 | 10 | 20 | 50; `recent_order` newest | oldest (mine, pending).
+- `pg_comments_recent_options()`: `recent_show` published (default) | mine | pending; `recent_page_ids` ints > 0, each once, first five (`tab:x`, 0, signs, fractions dropped); `recent_limit` 5 (default) | 3 | 4 | 6 | 10 | 20 | 50; `recent_order` newest | oldest (mine, pending).
 - `recent_filters` (#1679): rows as a form list stores them, held after the view's own filters to the list's one record source (`pg_sw_list_record_filter_clause()`; an address value such as `?board=` from the page that shows the list, left out when absent). A filtered list over a page's own thread or more than one page draws nothing (decision `filters`, [[comments-widget-recent-gates]]). A `filters` key carried from another kind is never read, so none applies unseen. The thread's options stay for the way back.
 
 ## What does it never do?

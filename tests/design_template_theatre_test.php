@@ -54,8 +54,6 @@ function _test_th_load()
 	}
 	foreach (array_keys($genres) as $key) $cards['genre'][$key] = $genre_card($key);
 	foreach (array_keys($access_types) as $key) $cards['access'][$key] = $access_card($key);
-	foreach (array_keys($tickets) as $key) $cards['ticket'][$key] = $ticket_card($key);
-	foreach (array_keys($tiers) as $key) $cards['tier'][$key] = $tier_card($key);
 	foreach (array_keys($youth_groups) as $key) $cards['group'][$key] = $group_card($key);
 	foreach (array_keys($workshops) as $key) $cards['workshop'][$key] = $workshop_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
@@ -84,7 +82,6 @@ function _test_th_load()
 		'figures'         => $figures,
 		'testimonials'    => $testimonials,
 		'details_text'    => $details_text,
-		'price_texts'     => array($ticket_price_text('stalls'), $tier_price_text('friend')),
 		'words'           => $words,
 		'lists'           => array(
 			'production_statuses'     => $production_statuses,
@@ -150,7 +147,7 @@ function _test_th_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 }
 
@@ -176,7 +173,6 @@ function test_theatre_data_hangs_together()
 		pg_assert_true(trim($t['title']) !== '' && trim($t['who']) !== '', "tier $key: title and who");
 		pg_assert_same(4, count($t['benefits']), "tier $key: four benefits");
 	}
-	foreach ($d['price_texts'] as $text) pg_assert_true((bool)preg_match('/[0-9]/', $text), 'a price is written with its figure');
 	pg_assert_same(2, count($d['stages']), 'two stages');
 	pg_assert_same(6, count($d['genres']), 'six genres');
 	pg_assert_same(6, count($d['productions']), 'six sample productions');

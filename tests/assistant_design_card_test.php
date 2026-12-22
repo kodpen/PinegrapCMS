@@ -132,6 +132,7 @@ function test_assistant_design_card()
 
 	pg_assert_same('1920 × 1080', $one['size']);
 	pg_assert_true(!$one['pending']);
+	pg_assert_same('deck.png', ws_talk_design_card(array('file_id' => 7), 'pgbin_7_deck.png', $doc, 1, '/pg/', '/')['name'], 'a file in the Recycle Bin, under its own name');
 	pg_assert_same(null, ws_talk_design_card(array('file_id' => 7), '', $doc, 1, '/pg/', '/'), 'the file is gone');
 	pg_assert_same(null, ws_talk_design_card(array('file_id' => 7), 'x.png', null, 1, '/pg/', '/'), 'no canvas');
 }

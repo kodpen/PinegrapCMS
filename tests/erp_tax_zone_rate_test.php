@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
 
 // A country is drawn by state only while no zone covers the whole country.
@@ -52,7 +53,7 @@ function test_erp_account_rate_without_a_known_state()
 // counts the zones that cover the whole country.
 function test_erp_readers_answer_as_the_checkout()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
 	$start = strpos($source, 'function erp_zone_state(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 

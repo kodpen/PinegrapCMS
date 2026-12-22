@@ -4,20 +4,21 @@
  *
  * Design template "Bakery": an artisan bakery and patisserie. A home page
  * with the daily bake, the cakes, the baking classes and the Journal; the
- * daily bake by kind with its prices, the celebration cakes with their
+ * daily bake by kind from the shop, the celebration cakes with their
  * sizes, sponges and fillings, ordering and collecting, wholesale, the
- * visit page, about and the questions; custom cake orders and wholesale
- * enquiries the visitor follows from their account, with the status and
- * the bakery's answers; baking classes with a page each and a place
- * request, and the workshop calendar with a page per date; bread,
- * pastries, cakes, gift boxes and class places sold in a pickup shop when
- * the shop is on, each product with its reviews; a contact page whose messages become
- * conversations, the Journal with its post page, a newsletter, the sign-in
- * and account pages, a staff area (the new class, Journal and staff
- * directory forms, the cake orders, the class place requests and the
- * wholesale enquiries), a help page that searches the whole site and the
- * e-mails. Built on Bootstrap 5. Read by pg_design_templates()
- * (includes/fn/designer.php).
+ * visit page with the map of the bakery's places, about and the questions;
+ * custom cake orders and wholesale enquiries the visitor follows from
+ * their account, with the status and the bakery's answers; baking classes
+ * with a page each and a place request, and the workshop calendar with a
+ * page per date; bread, pastries, cakes, gift boxes and class places
+ * (tickets with a code) sold in a pickup shop when the shop is on, each
+ * product with its reviews and a page of favourites; a contact page whose
+ * messages become conversations, the Journal with its post page, a
+ * newsletter, the sign-in and account pages, a staff area (the new class,
+ * Journal, place and staff directory forms, the cake orders, the class
+ * place requests and the wholesale enquiries), a help page that searches
+ * the whole site and the e-mails. Built on Bootstrap 5. Read by
+ * pg_design_templates() (includes/fn/designer.php).
  *
  * The pages are built in includes/design_templates/pinegrap-bakery/ (not
  * read as templates of their own): parts.php holds the node builders, the
@@ -34,8 +35,8 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the Bakery
  * Shop groups with their products ('catalog', _pg_tpl_catalog()). Only
- * the shop pages need the shop; the shared parts never link them, and the
- * order and collect page links the shop only while it is on.
+ * the shop's pages and listings need the shop; the footer and the order and
+ * collect page link them only while it is on.
  *
  * A custom cake order, a class place request and a wholesale enquiry are
  * records of their own forms, requests and never sales: a visitor without
@@ -208,11 +209,11 @@ $bakery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bakery'),
-    'version'     => '1.2.1',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 139,
     'icon'        => 'bi-cake2',
-    'description' => lang('An artisan bakery and patisserie: the daily bake with its prices, celebration cakes with their sizes and flavours, ordering ahead and collecting, custom cake orders and wholesale enquiries the visitor follows from their account, baking classes with a page each, a place request and a workshop calendar, bread, pastries, cakes, gift boxes and class places in a pickup shop when it is on with reviews under every product, the Journal, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'description' => lang('An artisan bakery and patisserie: the daily bake from its shop, celebration cakes with their sizes and flavours, ordering ahead and collecting, custom cake orders and wholesale enquiries the visitor follows from their account, baking classes with a page each, a place request and a workshop calendar, bread, pastries, cakes, gift boxes and class places in a pickup shop when it is on with reviews under every product, the Journal, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -225,18 +226,20 @@ return array(
     'looks'       => array('organic', 'pill'),
 
     // What Publish switches on when it is off: the calendars (the workshop
-    // dates), the shop (its pages and the product reviews) and the designed
-    // forms (the classes, the cake orders, the place requests and the
-    // wholesale enquiries).
-    'features'    => array('calendars', 'commerce', 'forms'),
+    // dates), the shop (its pages, the listings and the product reviews), the
+    // designed forms (the classes, the cake orders, the place requests and
+    // the wholesale enquiries), Tickets (a code for each class place sold)
+    // and Maps (the visit page's places).
+    'features'    => array('calendars', 'commerce', 'forms', 'tickets', 'maps'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
-        lang('The daily bake by kind with its prices, celebration cakes with their sizes, sponges and fillings, and how ordering ahead and collecting work.'),
+        lang('The daily bake by kind from the shop, celebration cakes with their sizes, sponges and fillings, and how ordering ahead and collecting work.'),
         lang('Custom cake orders and wholesale enquiries with their own page, status and the bakery\'s answers.'),
         lang('Baking classes with a page each and a place request, sample classes the staff replace from a form, and a workshop calendar with a page per date.'),
         lang('With the shop on, bread, pastries, cakes, gift boxes and class places collected on the day the customer chooses, with reviews and stars under every product.'),
+        lang('A ticket with its code for every class place sold, a page of favourites and a map of the bakery\'s places the staff add to.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -249,6 +252,23 @@ return array(
     ),
 
     'catalog'        => $shop_part['catalog'],
+
+    // The workshop calendar's sample events, dated from the day of
+    // publishing and made only while the site has no event ahead
+    // (pg_design_template_publish_setups()).
+    'events'         => array(
+        'calendar' => lang('Baking Workshops'),
+        'items'    => array(
+            array('name' => lang('Open Oven Morning'), 'day' => 5, 'start' => '09:00', 'minutes' => 90,
+                'description' => lang('Watch the first loaves come out of the oven and taste them warm with the bakers.')),
+            array('name' => lang('Sourdough Starter Clinic'), 'day' => 12, 'start' => '18:00', 'minutes' => 60,
+                'description' => lang('Bring your starter, or take some of ours home, and learn to keep it lively.')),
+            array('name' => lang('Decorate a Cake Together'), 'day' => 19, 'start' => '14:00', 'minutes' => 120,
+                'description' => lang('A cake, a piping bag and a decorator beside you; the cake goes home in a box.')),
+            array('name' => lang('Bread and Cheese Evening'), 'day' => 26, 'start' => '19:00', 'minutes' => 120,
+                'description' => lang('Five loaves, five cheeses and the baker who made the bread at your table.')),
+        ),
+    ),
 
     'contact_groups' => array(
         'newsletter' => array(
@@ -280,7 +300,7 @@ return array(
     // The template's own look: the rules of the blocks its pages place and
     // its pbk- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('bakery-hero', 'bakery-cakes'), $bakery_css),
+        'css'   => pg_design_template_user_styles(array('bakery-hero', 'bakery-cakes', 'locations-map'), $bakery_css),
         'fonts' => json_encode($bakery_fonts),
     ),
 );

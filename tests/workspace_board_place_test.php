@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -113,7 +115,7 @@ function test_workspace_board_place_api_position()
 
 function test_workspace_board_place_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	$place = substr($js, strpos($js, 'function place(self, item, fromIndex, toIndex, after, before)'), 2000);
 
 	pg_assert_contains("k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before })", $place, 'one save writes the column and the place');
@@ -121,17 +123,17 @@ function test_workspace_board_place_wiring()
 	pg_assert_contains("return !!(self.data && self.data.can_place) && (!self.source || !!self.source.place);", $js, 'a source places cards only where it can write the place');
 	pg_assert_contains("t('cb_move_up')", $js, 'a phone moves a card with its menu');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 	pg_assert_contains("'ws_task_stage', 'ws_task_place',", $actions, 'the panel routes it');
 
-	$board = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php');
+	$board = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php');
 	pg_assert_contains("'can_place' => (\$group_by === 'status') && ws_board_place_ready(),", $board, 'only "By status" takes a drop between cards');
 
 	// A move by a flow or the API stands first in its new column.
-	pg_assert_contains('board_position = 0,', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php'));
-	pg_assert_contains("', board_position = 0'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_stages.php'));
+	pg_assert_contains('board_position = 0,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php'));
+	pg_assert_contains("', board_position = 0'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_stages.php'));
 
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains("install_add_column('ws_tasks', 'board_position', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step);
 	pg_assert_contains("install_add_column('ws_task_assignees', 'position', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step);
 }

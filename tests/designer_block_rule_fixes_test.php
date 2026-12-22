@@ -155,7 +155,7 @@ function designer_block_rule_fixes_test_run($tables, $budgets)
 	$script = @tempnam(sys_get_temp_dir(), 'pgrules');
 	$state = @tempnam(sys_get_temp_dir(), 'pgrulesdb');
 
-	file_put_contents($state, json_encode(array('tables' => $tables, 'updates' => array(), 'said' => array())));
+	file_put_contents($state, json_encode(array('tables' => $tables, 'updates' => array(), 'said' => array(), 'bumps' => array())));
 
 	$body = <<<'PHP'
 define('DB_DATABASE', 'pg_test_block_rules_' . getmypid_of_parent());
@@ -201,6 +201,7 @@ function install_pass_seconds() { return ($GLOBALS['budget'] && ($GLOBALS['reads
 function install_pause($note) { throw new FakePause($note); }
 function install_ran($text) { $GLOBALS['fake']['said'][] = 'ran: ' . $text; }
 function install_skipped($text) { $GLOBALS['fake']['said'][] = 'skipped: ' . $text; }
+function pg_page_cache_bump() { $GLOBALS['fake']['bumps'][] = count($GLOBALS['fake']['updates']); return true; }
 
 require $pg_dir . '/includes/fn/designer.php';
 require $pg_dir . '/includes/fn/output.php';
@@ -289,6 +290,27 @@ function test_designer_block_rule_fixes_walk_goes_on_after_a_pause()
 	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $result['updates'], 'every row once over three passes');
 	pg_assert_same(array('paused', 'paused'), array_slice($result['said'], 0, 2), 'two passes ran out of time');
 	pg_assert_contains('(designs: 2, pages: 0, design templates: 1)', $result['said'][2], 'the last pass counts the rows of all three');
+}
+
+function test_designer_block_rule_fixes_walk_makes_stored_pages_old()
+{
+	$tables = designer_block_rule_fixes_test_tables();
+	$result = designer_block_rule_fixes_test_run($tables, array(0));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['failed'], 'the walk ran without a message');
+	// The number is how many designs were written by then: a pass that is cut
+	// short later has done it, and the run after it may find nothing to change.
+	pg_assert_same(array(1, 3), $result['bumps'], 'raised at the first change of each table');
+
+	$again = designer_block_rule_fixes_test_run($result['tables'], array(0));
+	pg_assert_same(array(), $again['bumps'], 'a run that changes nothing leaves the stored pages');
+
+	$paused = designer_block_rule_fixes_test_run($tables, array(1, 1, 0));
+	pg_assert_same(array(1, 3), $paused['bumps'], 'the same over three passes');
 }
 
 function test_designer_block_rule_fixes_step_calls_the_runner()

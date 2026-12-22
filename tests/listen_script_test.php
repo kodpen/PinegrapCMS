@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
 
 // Runs $script with the script's exports as L and the fixture helpers, and
@@ -404,9 +405,9 @@ function test_listen_labels_cannot_end_the_script()
 	pg_assert_same($labels, json_decode($json, true), 'the same labels');
 	pg_assert_contains('Dinleyin', pg_listen_labels_json(array('Listen' => 'Dinleyin')), 'letters stay unescaped');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
 	pg_assert_contains("'<script>window.pgListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';</script>'", $page, 'the published page');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor');
 }
 
@@ -415,7 +416,7 @@ function test_listen_labels_cannot_end_the_script()
 // The editor's _sdPreviewListenLabels(), from its declaration to its end.
 function _listen_preview_labels_js()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, "\n    function _sdPreviewListenLabels(");
 	$end = $start === false ? false : strpos($js, "\n    }\n", $start);
 	pg_assert_true($start !== false && $end !== false, 'the editor holds _sdPreviewListenLabels()');
@@ -450,21 +451,21 @@ console.log(JSON.stringify({
 	pg_assert_true((bool) preg_match('~<script>window\.pgListenLabels = (\{.*?\});</script>~', $page, $m));
 	pg_assert_same(pg_listen_labels(), json_decode($m[1], true));
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("_pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src=\"' + esc(src) + '\" defer><\\/script>\\n';", $core, 'the Preview writes them before the script');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');", $screen);
 	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor gets pg_listen_labels()');
 }
 
 function test_listen_wiring()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains("if (!\$email && stripos(\$content, 'data-pg-listen') !== false) {", $page, 'not in an e-mail');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');", $page);
 	pg_assert_contains('$content = pg_listen_inject($content);', $page);
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_listen.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_listen.js');
 	foreach (array('XMLHttpRequest', 'fetch(', 'cookie', 'localStorage', 'sessionStorage') as $never) {
 		pg_assert_false(strpos($js, $never) !== false, 'no ' . $never);
 	}

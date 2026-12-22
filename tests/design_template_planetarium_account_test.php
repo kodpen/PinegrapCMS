@@ -60,7 +60,7 @@ function test_planetarium_account_pages_and_widgets()
 	$folders = array('login' => 'public', 'register' => 'public', 'forgot_password' => 'public', 'set_password' => 'public', 'logout' => 'public',
 		'my_account' => 'registration', 'profile' => 'registration', 'change_password' => 'registration', 'email_preferences' => 'registration',
 		'address_book' => 'registration', 'staff_directory' => 'registration', 'staff' => 'private', 'blog_new' => 'private',
-		'staff_entry' => 'private', 'email_account_welcome' => 'private', 'email_password_reset' => 'private');
+		'place_entry' => 'private', 'staff_entry' => 'private', 'email_account_welcome' => 'private', 'email_password_reset' => 'private');
 	pg_assert_same(array_keys($folders), array_keys($d['pages']));
 	$known = array_flip(_test_planetarium_page_keys());
 	foreach ($d['pages'] as $key => $p) {
@@ -73,7 +73,7 @@ function test_planetarium_account_pages_and_widgets()
 		pg_assert_false($p['search'] ?? true, "$key stays out of the search");
 		if ($p['folder'] === 'private') pg_assert_true(!empty($p['noindex']), "$key: not indexed");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry') as $key) {
+	foreach (array('staff', 'blog_new', 'place_entry', 'staff_entry') as $key) {
 		pg_assert_contains('"templateShared":"staff_bar"', json_encode($d['pages'][$key]['tree']), "$key carries the staff bar");
 	}
 	foreach ($d['widgets'] as $key => $w) {
@@ -137,7 +137,7 @@ function test_planetarium_account_links()
 	pg_assert_contains('"eo_visible_if":"is_staff"', json_encode($d['widgets']['my_account']['tree']), 'the staff link only for the staff');
 	pg_assert_contains('"section":"order_history"', json_encode($d['widgets']['my_account']['tree']), 'tickets and memberships among the orders');
 	$staff = _test_plac_links($d['pages']['staff']['tree']);
-	foreach (array('staff_visits', 'show_new', 'night_new', 'blog_new', 'inbox', 'staff_entry') as $page) {
+	foreach (array('staff_visits', 'show_new', 'night_new', 'blog_new', 'inbox', 'place_entry', 'staff_entry') as $page) {
 		pg_assert_true(in_array($page, $staff, true), "the staff area links $page");
 	}
 	$known = array_flip(_test_planetarium_page_keys());

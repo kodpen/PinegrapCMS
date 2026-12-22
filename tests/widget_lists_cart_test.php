@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Lines in the cart widget's item shape: two to recipient 5, one to none.
 function _widget_cart_items()
 {
@@ -88,7 +90,7 @@ function test_widget_lists_cart_link_end_to_end()
 // cart widget does, or every amount is converted a second time.
 function test_widget_lists_cart_link_prints_in_the_cart_currency()
 {
-	$src = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
+	$src = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
 	$start = strpos($src, 'function _render_system_widget_cart_link(');
 	pg_assert_true($start !== false, 'the cart link renderer');
 	$body = substr($src, $start);

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
@@ -25,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
 // The body of one function of a Workspace file.
 function workspace_join_leave_lines_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . '() is in ' . $file);
@@ -127,7 +128,7 @@ function test_workspace_channel_department_line()
 	pg_assert_same('The department “Sales” brought <@user:2>, <@user:6> into this channel.', ws_channel_department_line('Sales', array(2, 6)));
 	pg_assert_same('', ws_channel_department_line('Sales', array()));
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
 	$start = strpos($save, 'function ws_settings_department_save(');
 	$save = substr($save, $start, strpos($save, "\n}\n", $start) - $start);
 
@@ -149,7 +150,7 @@ function test_workspace_channel_lines_ring_nobody_count_nothing_wake_no_agent()
 
 	pg_assert_contains("'system', 0, 'system'", $system);
 
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 
 	pg_assert_contains("msg.deleted_at = 0 AND msg.sender_kind <> 'system'", $channels, 'the unread count leaves system lines out');
 }

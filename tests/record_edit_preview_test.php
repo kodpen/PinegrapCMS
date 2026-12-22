@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function record_edit_preview_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The function `name` of the editor's source, cut out whole.

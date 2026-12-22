@@ -49,7 +49,7 @@ function test_translate_api_writes_can_be_rehearsed()
 		'translations.write' => array('translate_api_write', 'log_activity('),
 		'translations.refresh' => array('translate_api_refresh', 'pg_tr_scope_extract('),
 		'translations.status' => array('translate_api_status', 'log_activity('),
-		'translations.glossary.save' => array('translate_api_glossary_save', 'INSERT INTO translation_glossary'),
+		'translations.glossary.save' => array('translate_api_glossary_save', 'pg_tr_glossary_save('),
 		'translations.jobs.claim' => array('translate_api_jobs_claim', 'UPDATE translation_jobs'),
 		'translations.jobs.results' => array('translate_api_jobs_results', 'pg_tr_job_close_if_complete('),
 		'translations.jobs.fail' => array('translate_api_jobs_fail', 'pg_tr_job_fail('),

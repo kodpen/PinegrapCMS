@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/privacy.php');
 
@@ -120,7 +121,7 @@ function test_privacy_request_link_state()
 // The page: one sentence with 410 for every failure, no-store, noindex, a download.
 function test_privacy_request_link_page()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_download.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_download.php');
 
 	pg_assert_contains("lang('This link has ended. Ask the site for a new one.')", $page, 'the one sentence');
 	pg_assert_same(1, substr_count($page, 'http_response_code('), 'one answer for every failure');
@@ -136,7 +137,7 @@ function test_privacy_request_link_page()
 // The answer carries the link under its text and no attachment; the link stays out of the kept answer.
 function test_privacy_request_link_mail()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 	$start = strpos($source, 'function pg_privacy_request_send(');
 	$send = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -163,7 +164,7 @@ function test_privacy_request_link_not_in_api()
 function privacy_request_form_link_test_sensitive_scripts()
 {
 	if (!function_exists('waf_sensitive_scripts')) {
-		$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+		$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 		$start = strpos($waf, 'function waf_sensitive_scripts()');
 		$body = substr($waf, $start, strpos($waf, "\n}\n", $start) - $start);
 		preg_match_all("/'([a-z_]+\\.php)'/", $body, $match);
@@ -189,13 +190,13 @@ function test_privacy_request_link_ends_with_erasure()
 
 	pg_assert_true(function_exists('_pg_privacy_erase_apply_privacy_requests'), 'the erasure has its own step for requests');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 	$start = strpos($source, 'function _pg_privacy_erase_apply_privacy_requests(');
 	$body = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'pg_privacy_link_delete(') !== false, 'it deletes the files');
 	pg_assert_true(strpos($body, 'pg_privacy_link_delete(') < strpos($body, '_pg_privacy_erase_write('), 'before the rows lose what finds them');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_download.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_download.php');
 	pg_assert_contains('SELECT id, kind, status, email FROM privacy_requests', $page, 'the page reads the address');
 }
 
@@ -221,7 +222,7 @@ function test_privacy_request_link_resend_keeps_old_until_sent()
 		@rmdir($dir);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_link.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_link.php');
 	$start = strpos($source, 'function pg_privacy_link_prepare(');
 	$prepare = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_false(strpos($prepare, 'pg_privacy_link_delete(') !== false, 'preparing deletes no earlier file');

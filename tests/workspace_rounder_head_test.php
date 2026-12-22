@@ -19,14 +19,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_rounder_head_js($file = 'workspace.js')
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 }
 
 function workspace_rounder_head_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of a method of the screen object in workspace.js, any arguments.
@@ -57,7 +59,7 @@ function test_workspace_rounder_head_name_over_members_line()
 	pg_assert_contains("t('head_online', online)", $title, 'and, when any, those online');
 	pg_assert_contains("member.presence === 'online'", $title, 'online is the members\' presence');
 
-	$strings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$strings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_contains("'head_members'           => ws_js_template('{var:1} members', 1),", $strings, 'the words reach the script translated');
 	pg_assert_contains("'head_online'            => ws_js_template('{var:1} online', 1),", $strings);

@@ -133,7 +133,7 @@ foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_type =
     $ap_form_ids[] = (int) $ap_form['page_id'];
     $ap_form_chosen = in_array((int) $ap_form['page_id'], array_map('intval', isset($ap_publish['forms']) ? (array) $ap_publish['forms'] : array()), true);
     $ap_form_count += $ap_form_chosen ? 1 : 0;
-    $ap_form_options .= '<option value="' . (int) $ap_form['page_id'] . '"' . ($ap_form_chosen ? ' selected="selected"' : '') . '>' . h($ap_form['page_name']) . '</option>';
+    $ap_form_options .= '<option value="' . (int) $ap_form['page_id'] . '"' . ($ap_form_chosen ? ' selected="selected"' : '') . '>' . h(pg_row_own_name($ap_form['page_name'], $ap_form['page_id'])) . '</option>';
 }
 
 $ap_folder_options = '';
@@ -150,7 +150,7 @@ foreach ((array) db_items("SELECT folder_id, folder_name FROM folder WHERE folde
     // A chosen folder that is not public publishes nothing, so the row
     // does not count it.
     $ap_folder_count += (isset($ap_open[$ap_folder_id]) && in_array($ap_folder_id, $ap_chosen_folders, true)) ? 1 : 0;
-    $ap_folder_options .= '<option value="' . $ap_folder_id . '"' . (in_array($ap_folder_id, $ap_chosen_folders, true) ? ' selected="selected"' : '') . '>' . h($ap_folder['folder_name']) . (isset($ap_open[$ap_folder_id]) ? '' : ' ' . lang('(not public: not published)')) . '</option>';
+    $ap_folder_options .= '<option value="' . $ap_folder_id . '"' . (in_array($ap_folder_id, $ap_chosen_folders, true) ? ' selected="selected"' : '') . '>' . h(pg_row_own_name($ap_folder['folder_name'], $ap_folder_id)) . (isset($ap_open[$ap_folder_id]) ? '' : ' ' . lang('(not public: not published)')) . '</option>';
 }
 
 $ap_parts['fediverse-publish'] = array('html' => $ap_card('pgset-fediverse-publish', lang('What is published'), '

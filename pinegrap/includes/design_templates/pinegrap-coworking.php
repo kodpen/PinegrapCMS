@@ -7,16 +7,16 @@
  * space, the plans, the amenities, the coming community events and what
  * members say; the spaces by kind with a page each, meeting rooms booked
  * by the hour at a free time, the membership plans and the day pass, the
- * amenities, the about page, the questions and getting here; a tour
+ * amenities, the about page, the questions and getting here with its map; a tour
  * request and a private office enquiry the visitor follows from their
  * account, with the status and the front desk's answers; community events
  * from today on with a sign-up request, and the event calendar with a page
- * per date; memberships and day passes sold in the shop when the shop is
+ * per date and guest tickets sold as e-tickets; memberships and day passes sold in the shop when the shop is
  * on, one membership renewed every month as a subscription, which open a
  * members' area with the house guide and the perks; a contact page whose messages become
  * conversations, the blog with its post page, a newsletter, the sign-in
  * and account pages, a staff area (the new space and new event forms, the
- * three request lists, the blog and staff directory forms), a help center
+ * three request lists, the blog, staff directory and map place forms), a help center
  * that searches the whole site and the e-mails. Built on Bootstrap 5.
  * Read by pg_design_templates() (includes/fn/designer.php).
  *
@@ -34,11 +34,13 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
- * Memberships and Day Passes groups with their products ('catalog',
- * _pg_tpl_catalog()); a product renews the buyer's membership, which opens
+ * Memberships, Day Passes and Event Tickets groups with their products
+ * ('catalog', _pg_tpl_catalog()); a product renews the buyer's membership, which opens
  * the members folder. Publish switches on what the template needs
- * ('features'): the calendars, the shop and the designed forms. Only the shop pages need the shop, and the shared
- * parts never link them.
+ * ('features'): the calendars, the shop, the designed forms, the map and
+ * the tickets, and gives a site with no event to come the sample calendar
+ * ('events'). Only the shop pages and the listings need the shop, and the
+ * shared parts never link them.
  *
  * A space and an event are records of collection forms: the staff add one
  * on the new space or new event page and the lists show it at once, the
@@ -176,6 +178,13 @@ $coworking_css = implode("\n", array(
     '.pcw-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pcw-lift:hover,.pcw-lift:focus-visible,.pcw-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pcw-lift{transition:none}.pcw-lift:hover,.pcw-lift:focus-visible,.pcw-lift:focus-within{transform:none}}',
+    // A long site name ends with an ellipsis on a phone, where it leaves room
+    // for the menu button on the same line, instead of widening the page.
+    '.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}',
+    // From 1200 px the name, the links and the button share one row: below
+    // 1400 px the links are smaller and closer, so the Turkish menu fits
+    // beside the name. A longer name moves the links under it.
+    '@media (min-width:1200px) and (max-width:1399.98px){.pcw-nav{--bs-nav-link-font-size:.875rem;--bs-navbar-nav-link-padding-x:.375rem}}',
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and
@@ -199,7 +208,7 @@ $coworking_css = implode("\n", array(
 
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -216,10 +225,24 @@ return array(
             5 => array(array('08:00', '18:00')),
         )),
     ),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times. An event of the Events page keeps the
+    // day it has there ($event_in_days, events.php); by date.
+    'events'      => array(
+        'calendar' => lang('Community Calendar'),
+        'items'    => array(
+            array('name' => $events['breakfast']['title'], 'day' => $event_in_days($events['breakfast']), 'start' => '08:30', 'minutes' => 60, 'description' => $events['breakfast']['summary']),
+            array('name' => $events['office']['title'], 'day' => $event_in_days($events['office']), 'start' => '16:00', 'minutes' => 90, 'description' => $events['office']['summary']),
+            array('name' => $events['talk']['title'], 'day' => $event_in_days($events['talk']), 'start' => '12:30', 'minutes' => 60, 'description' => $events['talk']['summary']),
+            array('name' => lang('Workshop: A Proposal That Wins'), 'day' => $event_in_days(array('in_days' => 14)), 'start' => '14:00', 'minutes' => 180,
+                'description' => lang('Bring a real proposal and rewrite it with a member who reads fifty a month. Guests come in with a ticket.')),
+        ),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 119,
     'icon'        => 'bi-laptop',
-    'description' => lang('A coworking space: hot desks, fixed desks, private offices and meeting rooms with a page each, meeting rooms booked by the hour, membership plans and day passes, tour requests and office enquiries the visitor follows from their account, community events with sign-ups and an event calendar, memberships sold in the shop with a monthly renewing plan and a members\' area, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A coworking space: hot desks, fixed desks, private offices and meeting rooms with a page each, meeting rooms booked by the hour, membership plans and day passes, tour requests and office enquiries the visitor follows from their account, community events with sign-ups, guest tickets and an event calendar, a map of the ways here, memberships sold in the shop with a monthly renewing plan and a members\' area, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -233,9 +256,10 @@ return array(
     'looks'       => array('modern-sharp', 'layered'),
 
     // What Publish switches on when it is off: the calendars (the event
-    // calendar), the shop (the memberships and the monthly subscription)
-    // and the designed forms (the spaces, the events and the requests).
-    'features'    => array('calendars', 'commerce', 'forms'),
+    // calendar), the shop (the memberships and the monthly subscription),
+    // the designed forms (the spaces, the events and the requests), the
+    // Getting Here page's map (its keyless layer) and the guest tickets.
+    'features'    => array('calendars', 'commerce', 'forms', 'maps', 'tickets'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -243,7 +267,7 @@ return array(
         lang('Hot desks, fixed desks, private offices and meeting rooms with a page each, and sample spaces the staff replace from a form.'),
         lang('Tour requests and private office enquiries with their own page, status and the front desk\'s answers, and meeting rooms booked at a free time.'),
         lang('Membership plans and day passes; with the shop on, memberships that open a members\' area with the house guide and the perks, and one renewed every month that the member pauses or cancels from their account.'),
-        lang('Community events with sign-ups and an event calendar with a page per date, a blog, a newsletter, an inbox, a staff area and a help center.'),
+        lang('Community events with sign-ups, guest tickets and an event calendar with a page per date, a map of the ways here, a blog, a newsletter, an inbox, a staff area and a help center.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -289,7 +313,7 @@ return array(
     // plans and amenities pages place, and its pcw- rules, in one User
     // Styles entry; and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('coworking-hero', 'locations-spaces', 'locations-floors'), $coworking_css),
+        'css'   => pg_design_template_user_styles(array('coworking-hero', 'locations-spaces', 'locations-floors', 'locations-map'), $coworking_css),
         'fonts' => json_encode($coworking_fonts),
     ),
 );

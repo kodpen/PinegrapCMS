@@ -13,7 +13,7 @@ module: design_themes
 - `--bs-<role>-border-subtle`: 40% of the same line. 1.28 to 1.65:1 against the background, 1.53:1 or more against the body. 35% would fall to 1.20:1 against the background; 45% takes body text on a part filled with the border colour under 4:1 (Silver).
 - `--bs-<role>-text-emphasis`: lifted to 4.5:1 on the new background.
 - `--pg-<role>-fg`, its RGB and hover twins and the link colour: lifted to 4.5:1 on whichever of #2b3035 and the new background is lighter (always the background today).
-- Architect (2026-12-22): the 20% share is not made smaller to keep a text shade; the text is lifted instead. The light block stays byte for byte the same.
+- Architect (2026-12-22): the 20% share is not made smaller to keep a text shade; the text is lifted instead. The dark rule changes nothing in the light block.
 - The two lifted text shades are measured as written, in whole numbers (`_pg_theme_readable(…, true)`): rounding alone took Crimson's emphasis to 4.48:1.
 
 ## Which designs change?
@@ -22,8 +22,9 @@ module: design_themes
 
 ## What was left as it is?
 - One role's text on the other role's band is not measured by the rule: `.text-secondary` on `.bg-primary-subtle` is under 4.5:1 in four palettes (Silver 3.91, the others 4.44 to 4.49), `.text-primary` on `.bg-secondary-subtle` in six (Electric Blue 3.88, the others 4.41 to 4.49).
+- Light mode has a rule of its own for links and coloured text on the colour's soft band: [[design-theme-light-soft-band]].
 
 ## What guards it?
-- `tests/design_themes_catalog_test.php`: all 68 colours for the background, its border and the three texts on it, and one hash over the light blocks.
+- `tests/design_themes_catalog_test.php`: all 68 colours for the background, its border and the three texts on it, and one hash over the light blocks (without the soft band's shade).
 
 Related: docs/memory/designer/design-theme-dark-lines.md, docs/memory/designer/design-theme-dark-filled-parts.md, docs/memory/designer/design-theme-pale-colours.md

@@ -19,12 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_mail_blocks_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function test_workspace_mail_blocks_step_is_called_once_under_a_label_of_its_own()
@@ -38,7 +39,7 @@ function test_workspace_mail_blocks_step_is_called_once_under_a_label_of_its_own
 
 	pg_assert_same(count($labels[1]), count(array_unique($labels[1])), 'every label of the call list is used once');
 	pg_assert_same(1, substr_count(workspace_mail_blocks_test_source('install/index.php'), "\t\t'ws_mail_blocks',\n"), 'the table is on get_tables() once');
-	pg_assert_true(strpos(substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_mail_blocks')), 'db(') === false, 'only the runner helpers');
+	pg_assert_true(strpos(strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_mail_blocks'), "\n}\n", true), 'db(') === false, 'only the runner helpers');
 }
 
 // Runs the step twice in a child process: the fake db layer answers the
@@ -355,7 +356,7 @@ function test_workspace_mail_blocks_wiring()
 	$card = workspace_mail_blocks_test_source('includes/workspace/mail_settings.php');
 	pg_assert_true(strpos($card, 'ws_mail_blocks_html($blocks, $form)') > strpos($card, 'ws_mail_account_row($viewer, $provider'), 'the list is a row of the pane, after the accounts\' row');
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".ws-mail-block .pg-seg-item {\n  height: auto;", $css, 'a choice wraps on a phone');
 	pg_assert_contains(".ws-mail-blocks .pg-list-row-title {\n  white-space: normal;", $css, 'a blocked value breaks onto a second line');
 	pg_assert_true(ws_mail_ingest_message(array('status' => 'blocked', 'reason' => ''))['notice'], 'an .eml of a blocked sender is told');

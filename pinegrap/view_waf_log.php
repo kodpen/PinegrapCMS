@@ -224,7 +224,15 @@ $summary_result = db_q(
      FROM waf_log WHERE " . $condition['sql'],
     $condition['params']
 );
-$summary = ($summary_result ? mysqli_fetch_assoc($summary_result) : null) ?: array('total' => 0, 'blocked' => 0, 'would_block' => 0, 'bans' => 0, 'addresses' => 0, 'rows_stored' => 0);
+
+// The query always answers one row; null means that the database did not
+// finish it (a statement time limit, a lost connection). A zero would read as
+// the period's, so a figure that was not read is a dash.
+$summary = $summary_result ? mysqli_fetch_assoc($summary_result) : null;
+
+$figure = function ($key) use ($summary) {
+    return ($summary === null) ? '&mdash;' : pg_format_number((int) $summary[$key], 0);
+};
 
 $mode = function_exists('waf_mode') ? waf_mode() : 'off';
 
@@ -275,6 +283,10 @@ if ($flag_result) {
     $flagged = mysqli_fetch_items($flag_result);
 }
 
+// False once any read behind the verdict failed: the addresses found still
+// count, but nothing may be said about the others.
+$suspects_read = (bool) $flag_result;
+
 if ($flagged) {
     $quoted = array();
     $quoted_v4 = array();
@@ -290,26 +302,31 @@ if ($flagged) {
     $in_list = implode(',', $quoted);
     $seen    = array('token' => array(), 'activity' => array(), 'order' => array());
 
-    // Silenced: the table arrived in 2026.4.4 and an install that has not run
-    // the upgrade simply contributes no sign.
-    $token_result = @mysqli_query(
-        db::$con,
-        "SELECT DISTINCT ip_address FROM auth_tokens
-         WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")"
-    );
+    // The table arrived in 2026.4.4 and an install that has not run the
+    // upgrade simply contributes no sign.
+    if (pg_schema_has('auth_tokens')) {
+        $token_result = mysqli_query(
+            db::$con,
+            "SELECT DISTINCT ip_address FROM auth_tokens
+             WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")"
+        );
 
-    if ($token_result) {
-        foreach (mysqli_fetch_items($token_result) as $row) {
-            $seen['token'][$row['ip_address']] = true;
+        if ($token_result) {
+            foreach (mysqli_fetch_items($token_result) as $row) {
+                $seen['token'][$row['ip_address']] = true;
+            }
+        } else {
+            $suspects_read = false;
         }
     }
 
     // Anonymous activity is recorded under the translated word for unknown,
     // so both the source string and its current translation are excluded.
-    $top_row = mysqli_fetch_assoc(mysqli_query(db::$con, "SELECT MAX(log_id) AS top FROM log"));
-    $floor   = max(0, (int) $top_row['top'] - 20000);
+    $top_result = mysqli_query(db::$con, "SELECT MAX(log_id) AS top FROM log");
+    $top_row    = $top_result ? mysqli_fetch_assoc($top_result) : null;
+    $floor      = $top_row ? max(0, (int) $top_row['top'] - 20000) : 0;
 
-    $activity_result = mysqli_query(
+    $activity_result = !$top_row ? false : mysqli_query(
         db::$con,
         "SELECT DISTINCT log_ip FROM log
          WHERE log_id > " . $floor . "
@@ -322,14 +339,17 @@ if ($flagged) {
         foreach (mysqli_fetch_items($activity_result) as $row) {
             $seen['activity'][$row['log_ip']] = true;
         }
+    } else {
+        $suspects_read = false;
     }
 
     // orders.ip_address is INET_ATON() of the address, so IPv4 only.
     if (defined('ECOMMERCE') && ECOMMERCE && $quoted_v4) {
-        $top_row = mysqli_fetch_assoc(mysqli_query(db::$con, "SELECT MAX(id) AS top FROM orders"));
-        $floor   = max(0, (int) $top_row['top'] - 20000);
+        $top_result = mysqli_query(db::$con, "SELECT MAX(id) AS top FROM orders");
+        $top_row    = $top_result ? mysqli_fetch_assoc($top_result) : null;
+        $floor      = $top_row ? max(0, (int) $top_row['top'] - 20000) : 0;
 
-        $order_result = @mysqli_query(
+        $order_result = !$top_row ? false : mysqli_query(
             db::$con,
             "SELECT DISTINCT INET_NTOA(ip_address) AS ip FROM orders
              WHERE id > " . $floor . "
@@ -342,6 +362,8 @@ if ($flagged) {
             foreach (mysqli_fetch_items($order_result) as $row) {
                 $seen['order'][$row['ip']] = true;
             }
+        } else {
+            $suspects_read = false;
         }
     }
 
@@ -376,11 +398,11 @@ if ($flagged) {
 
 $verdict = '';
 
-if ($suspect_count > 0) {
+if ($suspects_read && $suspect_count > 0) {
     $verdict = ($mode === 'block')
         ? lang(array('string' => '{var:1} blocked addresses also show signed-in activity or a completed order. See Possible False Positives below.', 'vars' => pg_format_number($suspect_count, 0)))
         : lang(array('string' => '{var:1} of the flagged addresses also show signed-in activity or a completed order. Review them below before switching to Block.', 'vars' => pg_format_number($suspect_count, 0)));
-} elseif ($flagged && $mode === 'monitor') {
+} elseif ($suspects_read && $flagged && $mode === 'monitor') {
     $verdict = lang(array('string' => 'None of the {var:1} flagged addresses in this period shows signed-in activity or a completed order.', 'vars' => pg_format_number(count($flagged), 0)));
 }
 
@@ -401,7 +423,7 @@ if ($mode === 'off') {
         . '<span>' . lang('Monitor mode: these requests were recorded but allowed through, except addresses you banned by hand, which are refused in every mode. Review the rest, and when nothing legitimate appears here, switch the firewall to Block.') . $verdict . '</span>'
         . '</div>';
 } else {
-    $mode_banner = '<div class="alert theme-' . ($suspect_count > 0 ? 'warning' : 'success') . ' d-flex align-items-center">'
+    $mode_banner = '<div class="alert theme-' . (($suspect_count > 0 || !$suspects_read) ? 'warning' : 'success') . ' d-flex align-items-center">'
         . '<i class="bi bi-shield-check me-3"></i>'
         . '<span>' . lang('Blocking mode: attacking requests are being rejected.') . $verdict . '</span>'
         . '</div>';
@@ -410,6 +432,7 @@ if ($mode === 'off') {
 // ---- Active automatic bans -------------------------------------------------
 
 $auto_bans = array();
+$bans_read = true;
 
 if (waf_table_has_column('banned_ip_addresses', 'source')) {
     $ban_result = db_q(
@@ -423,8 +446,16 @@ if (waf_table_has_column('banned_ip_addresses', 'source')) {
 
     if ($ban_result) {
         $auto_bans = mysqli_fetch_items($ban_result);
+    } else {
+        $bans_read = false;
     }
 }
+
+// Made once every read it speaks of has run. The events card names its own
+// failure.
+$unread_notice = ($summary === null || !$suspects_read || !$bans_read)
+    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
+    : '';
 
 // ---- Content Security Policy reports -------------------------------------
 //
@@ -444,6 +475,16 @@ $csp_mode    = function_exists('waf_setting') ? (string) waf_setting('security_c
 
 $list_sort = pg_waf_log_list_sort();
 $list_query = array_filter(array('range' => $range, 'category' => $category, 'search' => $search), 'strlen');
+
+// The list is left out only when the summary counted no rows. A summary that
+// was not read says nothing about the period: the list's own count does.
+$no_events = ($summary !== null && (int) $summary['rows_stored'] === 0);
+$list_source = $no_events ? null : pg_waf_log_list_source($user, array('filters' => array('range' => $range, 'category' => $category, 'search' => $search)));
+$list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
+
+if ($summary === null) {
+    $no_events = ($list_page !== false && (int) $list_page['total'] === 0);
+}
 
 // ---- Output ----------------------------------------------------------------
 
@@ -485,7 +526,7 @@ $clear_menu = '<div class="pg-menu-wrap">
 echo pg_screen_toolbar(array(
     'grow'   => '<span class="small fg-secondary">' . lang(array(
         'string' => 'Identical events within five minutes share one row. {var:1} requests are stored as {var:2} rows.',
-        'vars'   => array(pg_format_number((int) $summary['total'], 0), pg_format_number((int) $summary['rows_stored'], 0)),
+        'vars'   => array($figure('total'), $figure('rows_stored')),
     )) . '</span>',
     'search' => '<form method="get" action="view_waf_log.php" class="pg-toolbar-filter disable_shortcut d-inline-flex flex-wrap row-gap-2 gap-2 align-items-center">
         <div class="input-group input-group-sm w-auto flex-nowrap">
@@ -502,12 +543,13 @@ echo pg_screen_toolbar(array(
         </div>
         <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-funnel" aria-hidden="true"></i>' . lang('Filter') . '</button>
     </form>',
-    'view'   => ((int) $summary['rows_stored'] === 0) ? '' : pg_list_sort_menu('view_waf_log.php', $list_sort['sort_columns'], $list_sort['sort_levels'], $list_sort['sort_default'], $list_query),
+    'view'   => $no_events ? '' : pg_list_sort_menu('view_waf_log.php', $list_sort['sort_columns'], $list_sort['sort_levels'], $list_sort['sort_default'], $list_query),
     'overflow' => $clear_menu,
 ), array('class' => 'mb-7'));
 
 echo $liveform->output_errors();
 echo $liveform->output_notices();
+echo $unread_notice;
 echo $mode_banner;
 
 // Summary cards.
@@ -515,26 +557,26 @@ echo '<div class="row g-5 mb-7">
     <div class="col-6 lg:col-3">
         <div class="card h-100"><div class="card-body">
             <div class="fg-secondary small text-uppercase">' . lang('Logged events') . '</div>
-            <div class="h3 mb-0">' . pg_format_number((int) $summary['total'], 0) . '</div>'
-            . (((int) $summary['bans'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => 'Bans: {var:1}', 'vars' => pg_format_number((int) $summary['bans'], 0))) . '</div>' : '') . '
+            <div class="h3 mb-0">' . $figure('total') . '</div>'
+            . (($summary !== null && (int) $summary['bans'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => 'Bans: {var:1}', 'vars' => pg_format_number((int) $summary['bans'], 0))) . '</div>' : '') . '
         </div></div>
     </div>
     <div class="col-6 lg:col-3">
         <div class="card h-100"><div class="card-body">
             <div class="fg-secondary small text-uppercase">' . lang('Blocked') . '</div>
-            <div class="h3 mb-0 fg-danger">' . pg_format_number((int) $summary['blocked'], 0) . '</div>
+            <div class="h3 mb-0 fg-danger">' . $figure('blocked') . '</div>
         </div></div>
     </div>
     <div class="col-6 lg:col-3">
         <div class="card h-100"><div class="card-body">
             <div class="fg-secondary small text-uppercase">' . lang('Would block') . '</div>
-            <div class="h3 mb-0 fg-warning">' . pg_format_number((int) $summary['would_block'], 0) . '</div>
+            <div class="h3 mb-0 fg-warning">' . $figure('would_block') . '</div>
         </div></div>
     </div>
     <div class="col-6 lg:col-3">
         <div class="card h-100"><div class="card-body">
             <div class="fg-secondary small text-uppercase">' . lang('Distinct Addresses') . '</div>
-            <div class="h3 mb-0">' . pg_format_number((int) $summary['addresses'], 0) . '</div>
+            <div class="h3 mb-0">' . $figure('addresses') . '</div>
         </div></div>
     </div>
 </div>';
@@ -551,7 +593,7 @@ if ($suspects) {
     echo '<div class="card mb-7 border-subtle-warning">
         <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
             <h2 class="pg-title-section">' . lang('Possible False Positives') . '</h2>
-            <span class="badge bg-subtle-warning fg-emphasis-warning border border-subtle-warning">' . pg_format_number($suspect_count, 0) . '</span>
+            <span class="badge bg-subtle-warning fg-emphasis-warning border border-subtle-warning">' . ($suspects_read ? pg_format_number($suspect_count, 0) : '&mdash;') . '</span>
         </div>
         <div class="card-body">
             <p class="fg-secondary small">' . lang('These addresses were flagged by the firewall in this period and also look like real people: a signed-in user, a "remember me" sign-in, a named entry in the activity log or a completed order came from the same address.') . ' '
@@ -595,6 +637,11 @@ if ($suspects) {
     }
 
     echo '</tbody></table></div></div></div>';
+} elseif (!$suspects_read) {
+    echo '<div class="card mb-7">
+        <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Possible False Positives') . '</h2>
+        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+    </div>';
 }
 
 // Active automatic bans.
@@ -635,6 +682,11 @@ if ($auto_bans) {
     }
 
     echo '</tbody></table></div></div></div>';
+} elseif (!$bans_read) {
+    echo '<div class="card mb-7">
+        <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Active Automatic Bans') . '</h2>
+        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+    </div>';
 }
 
 // Content Security Policy reports.
@@ -702,15 +754,12 @@ echo '<div class="card mb-7">
     </div>
     <div class="card-body">';
 
-if ((int) $summary['rows_stored'] === 0 && ($category !== '' || $search !== '')) {
+if ($no_events && ($category !== '' || $search !== '')) {
     // The filter found nothing; the period itself may hold many events.
     echo '<p class="fg-secondary mb-0">' . lang('No events match the filter.') . ' <a href="' . h(pg_waf_log_list_url(array('range' => $range))) . '">' . lang('Clear the filter') . '</a></p>';
-} elseif ((int) $summary['rows_stored'] === 0) {
+} elseif ($no_events) {
     echo '<p class="fg-secondary mb-0">' . lang('No firewall events were recorded in this period.') . '</p>';
 } else {
-    $list_source = pg_waf_log_list_source($user, array('filters' => array('range' => $range, 'category' => $category, 'search' => $search)));
-    $list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
-
     if ($list_page === false) {
         echo '<p class="fg-danger mb-0">' . lang('Query failed.') . '</p>';
     } else {

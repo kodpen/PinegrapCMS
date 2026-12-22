@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/team.php');
@@ -125,8 +126,8 @@ function test_dashboard_v2_team_overloaded_part()
 // rule.
 function test_dashboard_v2_team_overloaded_read_only_when_on()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/team.php');
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_30.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/team.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_30.php');
 
 	pg_assert_contains("if (!empty(\$parts['overloaded']))", $card);
 	pg_assert_contains("pg_dashboard_team_overloaded(\$board['rows'], \$me)", $card);
@@ -157,7 +158,7 @@ function test_dashboard_v2_firewall_turn_on_link()
 // opens it, a role 3 reader never gets the card at all.
 function test_dashboard_v2_firewall_link_gate()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
 
 	pg_assert_contains("\$may_open = pg_settings_may_open('firewall', \$user);", $card);
 	pg_assert_contains("if ((int) \$user['role'] >= 3) {\n        return array('status' => 'denied');", $card, 'the card itself is a manager\'s');

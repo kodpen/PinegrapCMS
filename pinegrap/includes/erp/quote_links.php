@@ -342,10 +342,22 @@ function erp_quote_link_issue($quote_id, $user_id, $replace = true)
 }
 
 /**
+ * What a signing form posts back of the quote it showed, as one hash: what
+ * the signature binds, the notes printed above the form included.
+ *
+ * @param array $quote  From erp_quote()
+ * @return string  64 hex characters
+ */
+function erp_quote_shown_hash(array $quote)
+{
+    return erp_signature_document_hash_quote($quote);
+}
+
+/**
  * Whether the quote the page showed is the quote as it stands now: the page
- * posts back the signature hash of what it printed, and a line, a price or
- * a date changed on the panel since then makes them differ. Pure but for
- * erp_signature_document_hash_quote().
+ * posts back the hash of what it printed (erp_quote_shown_hash()), and a
+ * line, a price, a date or the notes changed on the panel since then make
+ * them differ.
  *
  * @param mixed $shown_hash  The posted hash
  * @param array $quote       From erp_quote()
@@ -357,7 +369,7 @@ function erp_quote_link_shown_matches($shown_hash, array $quote)
         return false;
     }
 
-    return hash_equals(erp_signature_document_hash_quote($quote), $shown_hash);
+    return hash_equals(erp_quote_shown_hash($quote), $shown_hash);
 }
 
 /**
@@ -400,7 +412,7 @@ function erp_quote_signature_undo($stored)
  * @param int    $quote_id
  * @param string $png          From pg_signature_png_from_data_url()
  * @param string $signer_name
- * @param string $shown_hash   erp_signature_document_hash_quote() of the quote the screen showed
+ * @param string $shown_hash   erp_quote_shown_hash() of the quote the screen showed
  * @param int    $user_id
  * @return array ['success' => bool, 'error' => string, 'record' => array|null]
  */
@@ -484,7 +496,7 @@ function erp_quote_panel_sign($quote_id, $png, $signer_name, $shown_hash, $user_
  * @param string $token
  * @param string $png          From pg_signature_png_from_data_url()
  * @param string $signer_name
- * @param string $shown_hash   erp_signature_document_hash_quote() of the quote the page printed
+ * @param string $shown_hash   erp_quote_shown_hash() of the quote the page printed
  * @return array ['success' => bool, 'error' => string]
  */
 function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)

@@ -4,7 +4,8 @@
  *
  * Design template "Coworking", its shop and members' area: the catalog
  * (the Memberships group with a product for each monthly plan of $plans,
- * the Day Passes group with the day pass), the memberships page, the
+ * the Day Passes group with the day pass, the Event Tickets group with the
+ * guest tickets of $event_tickets), the memberships page, the
  * product, cart, checkout and order pages, the order receipt e-mail, and
  * the members' pages (the members' home with the partners' perks and the
  * house guide) in the membership folder. Included after parts.php and
@@ -12,14 +13,17 @@
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Every shop page and widget needs the shop: the shared parts never link
- * them, so a site without the shop has none of them and no dead link; the
- * plans page keeps its tour request there.
+ * them, so a site without the shop has none of them and no dead link. The
+ * plans page (plans_catalog, plans_day_pass) and the events page
+ * (ticket_catalog) place listings of this part, left out without the shop.
  *
  * A plan's product renews the buyer's membership by the plan's days once
  * its order is paid (membership_days: 1 for the day pass, 30 for a monthly
  * plan, the Flex Ten's ten days included), and is not shipped. The Open
  * Membership, Renewed Monthly is the same plan as a subscription charged
- * every month (31 days a charge) until the member cancels it. The
+ * every month (31 days a charge) until the member cancels it. A guest
+ * ticket gives a ticket with its code per seat ('gives_tickets', while
+ * Tickets is on under Site Settings, Features) and no membership. The
  * members' pages sit in the members folder, whose access is the
  * membership: a member reads them, anybody else is asked to sign in or to
  * buy a plan. The prices are $plans' own (parts.php): the cards write
@@ -40,8 +44,8 @@ $member_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Memberships and Day Passes groups under the site's top group, each
-// product found again by its SKU. A one-day plan is a day pass.
+// Memberships, Day Passes and Event Tickets groups under the site's top
+// group, each product found again by its SKU. A one-day plan is a day pass.
 $membership_products = array();
 $day_pass_products = array();
 $n = 0;
@@ -79,12 +83,27 @@ $membership_products[] = array(
     'sort_order'      => ++$n,
     'keywords'        => lang('coworking membership, monthly subscription, auto-renew, pay monthly'),
 );
+$ticket_products = array();
+foreach ($event_tickets as $t) {
+    $ticket_products[] = array(
+        'sku'           => $t['sku'],
+        'title'         => $t['title'],
+        'description'   => $t['text'],
+        'price'         => $t['price'],
+        'shippable'     => false,
+        'gives_tickets' => true,
+        'featured'      => false,
+        'sort_order'    => ++$n,
+        'keywords'      => lang('event ticket, guest ticket, talk, workshop, coworking'),
+    );
+}
 $catalog = array(
     'folder'  => 'pinegrap_coworking_catalog',
     // The Details tab of every product's page.
     'details' => array(
         lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
         lang('Say your name at the front desk on your first day; it gives you the Wi-Fi password and shows you round.'),
+        lang('A guest ticket comes by e-mail with its own code: show it at the front desk on the day of the event.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -99,6 +118,12 @@ $catalog = array(
             'title'       => lang('Day Passes'),
             'description' => lang('A day at any free hot desk, coffee included.'),
             'products'    => $day_pass_products,
+        ),
+        'event_tickets' => array(
+            'parent'      => 'root',
+            'title'       => lang('Event Tickets'),
+            'description' => lang('Guest seats at the lunch talks and workshops of the coworking space.'),
+            'products'    => $ticket_products,
         ),
     ),
 );
@@ -353,20 +378,30 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A plan's card of a listing: its icon, its name (the link to its page),
-// its price and Add to cart.
-$membership_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $plans, $plan_price) {
-    $p = $plans[$sample_key];
+// A product's card of a listing: its icon, its name (the link to its
+// page), its line, its price with the lowest one of the last thirty days
+// under it when it is on sale, and Add to cart. $item is the plan or the
+// ticket the canvas shows, $price its price as written.
+$product_card = function ($item, $price) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm pcw-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($p['icon'], 'align-self-start mb-3'),
+                $icon_tile($item['icon'], 'align-self-start mb-3'),
                 $el('h3', 'pcw-display h5 mb-2 position-static', lang('Product Name'), array(
-                    $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                    $link($item['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $item['text']), $bind('__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($plan_price($sample_key), 'pcw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $el('div', '', lang('Amount'), array(
+                            $span($price, 'pcw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        )),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, 'pcw-price', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -375,11 +410,11 @@ $membership_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $
     ), '6', '4');
 };
 
-// A listing of one group's products on the memberships page. The notice
-// after an add links this shop's cart.
-$plan_listing = function ($group, $slug, $sample_key, $empty) use ($widget_root, $row, $loop, $membership_card) {
+// A listing of one group's products on a page. $sample is the card the
+// canvas shows. An add goes on to this shop's cart.
+$product_listing = function ($page_key, $group, $slug, $sample, $empty) use ($widget_root, $row, $loop) {
     return array(
-        'page'     => 'memberships',
+        'page'     => $page_key,
         'requires' => 'ecommerce',
         'slug'     => $slug,
         'config'   => array(
@@ -395,7 +430,7 @@ $plan_listing = function ($group, $slug, $sample_key, $empty) use ($widget_root,
             'empty_message'            => $empty,
         ),
         'tree'     => $widget_root(array(
-            $row(array($loop(array($membership_card($sample_key)))), '4'),
+            $row(array($loop(array($sample))), '4'),
         )),
     );
 };
@@ -408,11 +443,19 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+$plan_sample = function ($key) use ($product_card, $plans, $plan_price) {
+    return $product_card($plans[$key], $plan_price($key));
+};
 $member_widgets = array(
 
-    // The monthly plans and the day pass on sale.
-    'membership_catalog' => $plan_listing('memberships', lang('catalog'), 'open', lang('No memberships on sale right now. Book a tour and your first day is free.')),
-    'day_pass_catalog'   => $plan_listing('day_passes', lang('day-passes'), 'day', lang('No day passes on sale right now. Ask at the front desk.')),
+    // The monthly plans and the day pass on sale, on the memberships page
+    // and on the plans page, and the guest tickets on the events page.
+    'membership_catalog' => $product_listing('memberships', 'memberships', lang('catalog'), $plan_sample('open'), lang('No memberships on sale right now. Book a tour and your first day is free.')),
+    'day_pass_catalog'   => $product_listing('memberships', 'day_passes', lang('day-passes'), $plan_sample('day'), lang('No day passes on sale right now. Ask at the front desk.')),
+    'plans_catalog'      => $product_listing('plans', 'memberships', lang('catalog'), $plan_sample('open'), lang('No memberships on sale right now. Book a tour and your first day is free.')),
+    'plans_day_pass'     => $product_listing('plans', 'day_passes', lang('day-passes'), $plan_sample('day'), lang('No day passes on sale right now. Ask at the front desk.')),
+    'ticket_catalog'     => $product_listing('events', 'event_tickets', lang('catalog'), $product_card($event_tickets['talk'], $money($event_tickets['talk']['price'])),
+        lang('No guest tickets on sale right now. Guests pay at the door.')),
 
     // The way to the cart, beside the login region; left out without the
     // shop.

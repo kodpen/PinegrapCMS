@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source with its comments blanked out and every lang('...') key folded.
 function order_pages_lang_code($file)
 {
 	$code = '';
-	foreach (token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
+	foreach (token_get_all((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
 		if (is_array($token)) {
 			$code .= in_array($token[0], array(T_COMMENT, T_DOC_COMMENT), true) ? preg_replace('/[^\n]/', ' ', $token[1]) : $token[1];
 		} else {

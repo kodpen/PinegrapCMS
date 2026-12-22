@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
@@ -126,10 +127,10 @@ function test_let_widget_name_by_kind()
 function test_let_wiring()
 {
 	pg_assert_same(PG_FUNCTIONS_DIR . '/data/temp/legacy_to_designer_starters.json', pg_ltd_starters_path());
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	pg_assert_same(true, strpos($screen, 'hash_equals(') < strpos($screen, 'pg_designer_i18n_map()'), 'the texts are given after the token check');
 	pg_assert_same(true, strpos($screen, 'validate_token_field()') < strpos($screen, 'pg_ltd_starters_clean('), 'the posted trees after the form token');
-	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_same(true, strpos($run, '_validate_and_clean_tree_json(json_encode($tree))') !== false, 'each starter passes the editor\'s tree check');
 	pg_assert_same(true, strpos($run, "@unlink(pg_ltd_starters_path());\n") !== false, 'the starters go when the run ends');
 	pg_assert_same(true, strpos(pg_ltd_convert_script(), 'StyleDesigner.starterTree(') !== false);

@@ -59,6 +59,11 @@
         });
     }
 
+    // A text with a count in it: its singular (`one`, the same key) for one.
+    function counted(group, one, key, n, values) {
+        return fill((n === 1 && one && one[key]) || group[key], values || [n]);
+    }
+
     function esc(value) {
         return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
@@ -89,6 +94,12 @@
             return false;
         }
         if (kind !== row.kind) {
+            // The kind left keeps its words as corrected, for a way back.
+            row.fits.forEach(function (f) {
+                if (f.kind === row.kind) {
+                    f.items = row.items;
+                }
+            });
             row.items = copy(fit.items);
             row.kind = kind;
         }
@@ -222,11 +233,24 @@
         return out;
     }
 
-    // The shorter text taken: the row's words become its paragraphs.
+    // The shorter text taken: the row's words become its paragraphs, its
+    // pictures stand under them.
     function shorten(row, text) {
+        var pictures = row.items.filter(function (item) { return item.src; });
         row.items = String(text).split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
             return {type: 'paragraph', text: s};
-        });
+        }).concat(pictures);
+    }
+
+    // A row's proposals after its kind was chosen: no other kind, and a
+    // shorter text only for a row of running text.
+    function settle(prop, row) {
+        if (prop) {
+            delete prop.kind;
+            if (row.kind !== 'text' && row.kind !== 'intro') {
+                delete prop.short;
+            }
+        }
     }
 
     // How many proposal lines are waiting.
@@ -243,7 +267,7 @@
         var R = o.reader;
         var box = o.box;
         var foot = o.foot;
-        var st = {text: '', file: null, answer: null, paragraphs: null, rows: null, open: '', dirty: false, busy: false, warned: false,
+        var st = {text: '', file: null, answer: null, paragraphs: null, rows: null, open: '', dirty: false, busy: false, warned: false, asked: 0,
             props: {}, sorting: false, sortEnd: '', sortMsg: '', sortOff: !o.sort};
         var ts = t.sort || {};
         var live = document.createElement('div');
@@ -330,13 +354,18 @@
             syncRead();
         }
 
+        // Another file, or none: the answer of the one being read is dropped.
         function pick(file) {
+            st.asked++;
+            st.busy = false;
             st.file = file;
             st.warned = false;
             drawForm();
         }
 
         function unpick() {
+            st.asked++;
+            st.busy = false;
             st.file = null;
             drawForm();
         }
@@ -395,7 +424,11 @@
             var b = foot.querySelector('.pg-doc-read');
             b.textContent = t.reading;
             syncRead();
+            var asked = ++st.asked;
             o.readFile(st.file).then(function (answer) {
+                if (asked !== st.asked) {
+                    return;
+                }
                 st.busy = false;
                 if (!answer || answer.status !== 'success') {
                     drawForm(alertHtml('danger', (answer && answer.title) || t.network, (answer && answer.message) || ''));
@@ -403,6 +436,9 @@
                 }
                 show(answer);
             }, function () {
+                if (asked !== st.asked) {
+                    return;
+                }
                 st.busy = false;
                 drawForm(alertHtml('danger', t.network, ''));
             });
@@ -417,6 +453,8 @@
             st.warned = false;
             st.props = {};
             st.sortEnd = '';
+            // A press still waiting was for the rows read before.
+            st.sorting = false;
             drawRows();
         }
 
@@ -480,7 +518,7 @@
                     ['quiet', ts.accept, function () {
                         choose(row, p.kind);
                         st.dirty = true;
-                        delete p.kind;
+                        settle(p, row);
                     }],
                     ['ghost', ts.leave, function () { delete p.kind; }]
                 ]);
@@ -524,7 +562,7 @@
             // A field being typed in keeps its focus over a redraw (the
             // proposals may arrive meanwhile).
             var act = document.activeElement;
-            var focus = (act && act.id && box.contains(act) && act.tagName === 'INPUT') ? [act.id, act.selectionStart, act.selectionEnd] : null;
+            var focus = (act && act.id && box.contains(act) && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA')) ? [act.id, act.selectionStart, act.selectionEnd] : null;
             st.mode = 'rows';
             var rows = st.rows;
             var kept = rows.filter(function (r) { return !r.out; }).length;
@@ -534,19 +572,19 @@
             var proposals = proposalCount(st.props);
             var notes = '';
             if (a.cut && a.read) {
-                notes += alertHtml('warning', '', fill(t.cut, [a.read.paragraphs, a.read.percent]));
+                notes += alertHtml('warning', '', counted(t, t.one, 'cut', a.read.paragraphs, [a.read.paragraphs, a.read.percent]));
             }
             if (a.pictures.length || a.pictures_lost) {
-                notes += alertHtml('primary', '', fill(t.pictures, [a.pictures.length]) + (a.pictures_lost ? '. ' + fill(t.picturesLost, [a.pictures_lost]) : ''));
+                notes += alertHtml('primary', '', counted(t, t.one, 'pictures', a.pictures.length) + (a.pictures_lost ? '. ' + counted(t, t.one, 'picturesLost', a.pictures_lost) : ''));
             }
             if (rows.length <= 1 && !rows.some(function (r) { return r.heading; })) {
                 notes += alertHtml('primary', t.noHeadings, t.noHeadingsText);
             }
             // The panel's stylesheet gives another part's .pg-doc-head a fixed
             // height; this one wraps on a phone, so it grows with its lines.
-            box.innerHTML = notes + '<div class="pg-doc-head h-auto pb-4"><strong>' + esc(kept === rows.length ? fill(t.sections, [rows.length]) : fill(t.sectionsOf, [kept, rows.length])) + '</strong>'
-                + '<span class="pg-text-meta">' + esc(a.name ? fill(t.from, [a.name, wordCount]) : fill(t.fromPaste, [wordCount])) + '</span>'
-                + (proposals ? '<span class="pg-pill pg-doc-pill-ai">' + esc(fill(ts.proposals, [proposals])) + '</span>'
+            box.innerHTML = notes + '<div class="pg-doc-head h-auto pb-4"><strong>' + esc(kept === rows.length ? counted(t, t.one, 'sections', rows.length) : counted(t, t.one, 'sectionsOf', rows.length, [kept, rows.length])) + '</strong>'
+                + '<span class="pg-text-meta">' + esc(a.name ? counted(t, t.one, 'from', wordCount, [a.name, wordCount]) : counted(t, t.one, 'fromPaste', wordCount)) + '</span>'
+                + (proposals ? '<span class="pg-pill pg-doc-pill-ai">' + esc(counted(ts, t.one, 'proposals', proposals)) + '</span>'
                     : (unsure ? '<span class="pg-pill pg-tone-amber">' + esc(fill(t.toCheck, [unsure])) + '</span>' : ''))
                 + (st.sortOff ? '' : '<button type="button" class="pg-button pg-button-quiet pg-button-sm pg-doc-sort"' + (st.sorting ? ' disabled' : '') + '>'
                     + (st.sorting ? '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + esc(ts.busy) : '<i class="bi bi-stars me-2" aria-hidden="true"></i>' + esc(ts.button)) + '</button>')
@@ -589,7 +627,7 @@
                 + '<span class="pg-doc-words">' + (row.heading ? '<strong>' + esc(row.heading) + '</strong>' : '')
                 + (row.unsure ? '<small class="pg-doc-why"><span class="pg-doc-q" aria-hidden="true">?</span>' + esc(fill(t[row.reason] || t.mixed, row.options.map(function (k) { return t.kinds[k]; }))) + '</small>'
                     : '<small>' + esc(preview(row)) + '</small>') + '</span>'
-                + '<span class="pg-doc-count pg-text-meta">' + esc(fill(t.counts[c[0]], [c[1]])) + '</span>'
+                + '<span class="pg-doc-count pg-text-meta">' + esc(counted(t.counts, t.one && t.one.counts, c[0], c[1])) + '</span>'
                 + '<span class="pg-doc-acts"></span></div>';
             var acts = li.querySelector('.pg-doc-acts');
             var openBtn = btn('pg-button pg-button-ghost pg-button-icon', '<i class="bi bi-chevron-' + (st.open === row.id ? 'up' : 'down') + '" aria-hidden="true"></i>', st.open === row.id ? t.close : t.open);
@@ -622,11 +660,14 @@
             wrap.className = 'pg-doc-fields';
             fields(row).forEach(function (f, n) {
                 var id = 'pg-doc-f-' + row.id + '-' + n;
+                // A one-line field would drop the breaks of a card or an
+                // answer of several paragraphs.
+                var lines = String(f[2] == null ? '' : f[2]).split('\n').length;
                 var div = document.createElement('div');
                 div.className = 'pg-doc-field';
                 div.innerHTML = '<label class="pg-field-label" for="' + id + '">' + esc(f[1] === 'heading' ? t.heading : t.fields[f[1]] || f[1]) + '</label>'
-                    + '<input type="text" class="pg-input" id="' + id + '">';
-                var input = div.querySelector('input');
+                    + (lines > 1 ? '<textarea class="pg-input" id="' + id + '" rows="' + Math.min(lines + 1, 8) + '"></textarea>' : '<input type="text" class="pg-input" id="' + id + '">');
+                var input = div.querySelector('input, textarea');
                 input.value = f[2] == null ? '' : f[2];
                 input.addEventListener('input', function () {
                     set(row, f[0], input.value);
@@ -665,9 +706,7 @@
                 b.addEventListener('click', function () {
                     choose(row, k);
                     st.dirty = true;
-                    if (st.props[row.id]) {
-                        delete st.props[row.id].kind;
-                    }
+                    settle(st.props[row.id], row);
                     closeMenu();
                     drawRows();
                 });
@@ -700,6 +739,9 @@
                 var items = Array.prototype.slice.call(el.querySelectorAll('[role="menuitemradio"]'));
                 var i = items.indexOf(document.activeElement);
                 if (e.key === 'Escape') {
+                    // The window is a native dialog: the key's own action
+                    // would close it, whether the event bubbles or not.
+                    e.preventDefault();
                     e.stopPropagation();
                     closeMenu();
                     opener.focus();
@@ -713,6 +755,9 @@
 
         // A row moved by its handle: dragged (a line shows where it lands)
         // or with the up and down arrows, the new place read out.
+        // Anything else dragged over a row is none of its business.
+        var dragged = null;
+
         function wireMove(li, at) {
             var grip = li.querySelector('.pg-doc-grip');
             grip.addEventListener('keydown', function (e) {
@@ -731,17 +776,28 @@
             grip.addEventListener('dragstart', function (e) {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', String(at));
+                dragged = at;
                 li.classList.add('is-dragging');
             });
-            grip.addEventListener('dragend', function () { li.classList.remove('is-dragging'); });
+            grip.addEventListener('dragend', function () {
+                dragged = null;
+                li.classList.remove('is-dragging');
+            });
             li.addEventListener('dragover', function (e) {
+                if (dragged === null) {
+                    return;
+                }
                 e.preventDefault();
                 li.classList.add('is-drop');
             });
             li.addEventListener('dragleave', function () { li.classList.remove('is-drop'); });
             li.addEventListener('drop', function (e) {
+                if (dragged === null) {
+                    return;
+                }
                 e.preventDefault();
-                var from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                var from = dragged;
+                dragged = null;
                 if (move(st.rows, from, at)) {
                     st.dirty = true;
                     drawRows();
@@ -769,18 +825,26 @@
             });
         }
 
-        // A file dropped anywhere on the window is taken.
+        // A file dropped anywhere on the window is taken by the form; over
+        // the rows it is refused, or the browser would open it in the page's
+        // place.
         var area = o.dropArea || box;
         var over = function (e) {
-            if (st.mode === 'form' && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1) {
+            if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1) {
                 e.preventDefault();
+                if (st.mode !== 'form') {
+                    e.dataTransfer.dropEffect = 'none';
+                }
             }
         };
         var dropped = function (e) {
-            if (st.mode !== 'form' || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files[0]) {
+            if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files[0]) {
                 return;
             }
             e.preventDefault();
+            if (st.mode !== 'form') {
+                return;
+            }
             var f = e.dataTransfer.files[0];
             pick({file: f, name: f.name, size: f.size});
         };

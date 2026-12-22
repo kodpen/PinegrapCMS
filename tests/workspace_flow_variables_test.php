@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // A small flow: a start, a post box whose text is given, an end.
@@ -200,7 +201,7 @@ function test_workspace_flow_variable_add_took()
 	pg_assert_false(ws_flow_variable_add_took(true, 0, array('kind' => 'text')), 'a text');
 	pg_assert_false(ws_flow_variable_add_took(false, 0, array('kind' => 'number')), 'the UPDATE failed');
 
-	$engine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php');
+	$engine = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php');
 	$add = substr($engine, strpos($engine, 'function ws_flow_variable_add('));
 	$add = substr($add, 0, strpos($add, "\n}\n"));
 
@@ -213,21 +214,21 @@ function test_workspace_flow_variable_add_took()
 // and publishing declares the live version's variables.
 function test_workspace_flow_variables_source()
 {
-	$engine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php');
+	$engine = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php');
 
 	pg_assert_true(strpos($engine, 'SET num_value = num_value + ?') !== false, 'Add is one UPDATE');
 	pg_assert_true(strpos($engine, "AND kind = 'number'") !== false, 'Add touches numbers only');
 	pg_assert_true(strpos($engine, 'SELECT num_value') === false, 'Add never reads the value before writing it');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($migration, "upgrade_2026_11_0_ws_flow_variables();       // 11.0.328") !== false, 'the step is called');
 	pg_assert_true(strpos($migration, "install_create_table('ws_flow_variables'") !== false, 'the step creates the table');
 	pg_assert_true(strpos($migration, 'UNIQUE KEY uq_flow_name (flow_id, name)') !== false, 'one row a variable');
 
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), "'ws_flow_variables',") !== false, 'listed in get_tables()');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), "'ws_flow_variables',") !== false, 'listed in get_tables()');
 
-	$flows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$flows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$publish = substr($flows, strpos($flows, 'function ws_flow_publish('));
 	$publish = substr($publish, 0, strpos($publish, "\n}\n"));
 

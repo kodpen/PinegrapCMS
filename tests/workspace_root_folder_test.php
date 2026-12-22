@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 
 // An empty folder, or one holding only the Workspace's own channel and notes
@@ -39,7 +40,7 @@ function test_ws_root_folder_not_reusable_with_site_content()
 // The take-over query asks the rule above before it flips a folder private.
 function test_ws_root_folder_id_asks_the_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 	$from = strpos($source, 'function ws_root_folder_id(');
 	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 

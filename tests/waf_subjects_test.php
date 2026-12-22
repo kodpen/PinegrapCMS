@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // A private, link-local, loopback or unspecified address (the ranges PHP's
@@ -49,7 +50,7 @@ function test_waf_subjects_private_or_reserved_addresses()
 // Every per-address counter asks the one question.
 function test_waf_subjects_counters_ask_whether_the_address_counts()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 
 	foreach (array('waf_handle_rate_global', 'waf_handle_rate_sensitive', 'waf_handle_rate_api', 'waf_handle_inflight', 'waf_register_offence') as $name) {
 		$start = strpos($waf, 'function ' . $name . '(');
@@ -76,7 +77,7 @@ function test_waf_subjects_root_index_is_the_router()
 	pg_assert_same('index.php', waf_script_name_from('/pinegrap/index.php', 'C:\\inetpub\\wwwroot\\pinegrap\\index.php', 'c:/inetpub/wwwroot/pinegrap'), 'Windows paths, case and slashes');
 	pg_assert_same('', waf_script_name_from('', '', $software), 'nothing');
 
-	$root = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/index.php');
+	$root = (string) pg_test_read_source(dirname(PG_FUNCTIONS_DIR) . '/index.php');
 	pg_assert_true((bool) preg_match('/^<\?php\s+require\(\'pinegrap\/router\.php\'\);\s*$/', $root), 'the web root index.php only requires the router');
 }
 
@@ -91,7 +92,7 @@ function test_waf_subjects_credential_endpoints()
 	pg_assert_true(waf_names_script_in('/pinegrap/workspace_guest.php', '/pinegrap/workspace_guest.php', $api), 'a guest room');
 	pg_assert_false(waf_names_script_in('/pinegrap/index.php', '/pinegrap/index.php/shipworks.php', $api), 'the name as PATH_INFO claims nothing');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	pg_assert_contains("'marketplace_webhook.php', 'workspace_guest.php', 'payment_callback.php', 'carrier_webhook.php', 'mail_webhook.php', 'ap_inbox.php', 'flow_start.php', 'github_webhook.php', 'whatsapp_webhook.php', 'sms_webhook.php', 'ebay_account_deletion.php');", $waf, 'the guest room in waf_is_api_request()');
 	pg_assert_contains("if (waf_schema_ready() && ((int) waf_setting('login_throttle', 1) === 1)) {\n            \$names[] = 'shipworks.php';", $waf, 'ShipWorks only while the sign-in throttle counts its password');
 	pg_assert_contains("\$answer = waf_request_names_script(array('api.php'));", $waf, 'api.php alone keeps the site allowance');
@@ -110,7 +111,7 @@ function test_waf_subjects_credential_endpoints()
 // firewall's counters, so one shared address cannot lock everybody out.
 function test_waf_subjects_sign_in_throttle_counts_the_same_addresses()
 {
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($auth, 'function pg_login_throttle_subjects(');
 	$body = substr($auth, (int) $start, (int) strpos($auth, "\n}\n", (int) $start) - (int) $start);
 
@@ -122,7 +123,7 @@ function test_waf_subjects_sign_in_throttle_counts_the_same_addresses()
 // limit and the in-flight cap do, not merely whether there is one.
 function test_waf_subjects_api_allowance_exempts_staff_only()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_handle_rate_api(');
 	$body = substr($waf, (int) $start, (int) strpos($waf, "\n}\n", (int) $start) - (int) $start);
 
@@ -134,7 +135,7 @@ function test_waf_subjects_api_allowance_exempts_staff_only()
 // resolves to a private address: a proxy in front of the site is not listed.
 function test_waf_subjects_settings_warn_about_an_unlisted_proxy()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/firewall.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/firewall.php');
 
 	pg_assert_contains("\$waf_own_address = function_exists('waf_client_ip') ? (string) waf_client_ip() : '';", $screen);
 	pg_assert_contains("waf_ip_is_private_or_reserved(\$waf_own_address) && !waf_ip_in_any(\$waf_own_address, array('127.0.0.0/8', '::1/128'))", $screen, 'loopback is the operator on the server itself');

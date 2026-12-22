@@ -427,3 +427,42 @@ function test_document_rows_head_grows() {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_document_rows.js');
 	pg_assert_contains('<div class="pg-doc-head h-auto pb-4">', $source, 'the head grows with its lines');
 }
+
+// The paragraphs of one card or answer stay on lines of their own.
+function test_document_start_page_lines_apart()
+{
+	$result = document_start_test_node('var o = {make: make, node: n, src: function () { return ""; }};'
+		. 'out = [{id: "a", kind: "cards", heading: "Rooms", items: [{title: "Single", text: "One bed.\nA < B."}]}, {id: "b", kind: "questions", heading: "FAQ", items: [{question: "Parking?", answer: "Yes.\nIt is free."}]}]'
+		. '.map(function (r) { return texts({children: P.build([r], o)}, []); });');
+
+	if ($result !== null) {
+		pg_assert_same(array(array('Rooms', 'Single', 'One bed.<br>A &lt; B.'), array('FAQ', 'Parking?', 'Yes.<br>It is free.')), $result, 'a line each');
+	}
+}
+
+// A quotation without a name has no line for one (Bootstrap puts a dash
+// before it).
+function test_document_start_page_quote_without_a_name()
+{
+	$result = document_start_test_node('var o = {make: make, node: n, src: function () { return ""; }};'
+		. 'function lines(q) { var all = 0; (function go(x) { if (x.props && x.props.tag === "figcaption") all++; (x.children || []).forEach(go); })({children: P.build([{id: "a", kind: "testimonial", heading: "Guests", items: [q]}], o)}); return all; }'
+		. 'out = [lines({quote: "Lovely.", name: "", role: ""}), lines({quote: "Lovely.", name: "Ann", role: ""}), lines({quote: "Lovely.", name: "", role: "Guest"})];');
+
+	if ($result !== null) {
+		pg_assert_same(array(0, 1, 1), $result, 'no name, no line');
+	}
+}
+
+// A sample link of a starter is a link element with its words in its own
+// `text` (services-icon-cards' "Learn more"): it goes too, while the
+// contact section's own links stay.
+function test_document_start_page_sample_link_elements()
+{
+	$result = document_start_test_node('function linked(type) { var root = make(type); (function go(x) { if (x.type === "row") x.children[0].children.push(n("semantic", {tag: "a", href: "#", text: "Learn more", cssClass: "stretched-link"})); else x.children.forEach(go); })(root); return root; }'
+		. 'function links(r) { var all = []; (function go(x) { if (x.props && (x.props.tag === "a" || x.props.contentType === "link")) all.push(x.props.text); (x.children || []).forEach(go); })({children: P.build([r], {make: linked, node: n, src: function () { return ""; }})}); return all; }'
+		. 'out = [links({id: "a", kind: "cards", heading: "Rooms", items: [{title: "Single", text: "One bed."}, {title: "Double", text: "Two beds."}]}), links({id: "b", kind: "contact", heading: "", items: [{type: "email", value: "hi@lake.com"}]})];');
+
+	if ($result !== null) {
+		pg_assert_same(array(array(), array('hi@lake.com')), $result, 'no sample link on a card');
+	}
+}

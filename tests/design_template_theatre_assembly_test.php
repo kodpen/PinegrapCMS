@@ -52,14 +52,14 @@ function test_theatre_assembly_template_offered()
 	pg_assert_true(!isset($all['parts']) && !isset($all['productions']) && !isset($all['hire']), 'the parts folder is not read as a template');
 	$tpl = _test_th_asm_tpl();
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised for the calendar, tickets, gift cards, gifts and reviews');
-	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars and Tickets');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars, Tickets and Maps');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-ticket-perforated', $tpl['icon']);
 	pg_assert_same(107, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(array('tickets', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('tickets', 'seats', 'concessions', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);
 	pg_assert_same('crimson', $tpl['palette'], 'the palette the e-mails\' crimson is made for');
@@ -173,7 +173,7 @@ function _test_th_asm_threads()
 	return array(
 		'post_comments' => array('page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true,
 			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false)),
-		'production_comments' => array('page' => 'production', 'view' => 'production_performances', 'reply' => true, 'watch' => true,
+		'production_comments' => array('page' => 'production', 'view' => 'production_seats', 'reply' => true, 'watch' => true,
 			'options' => array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false)),
 		'hire_messages' => array('page' => 'hire_view', 'view' => 'hire_detail') + $request,
 		'school_group_messages' => array('page' => 'school_group_view', 'view' => 'school_group_detail') + $request,
@@ -364,4 +364,44 @@ function test_theatre_assembly_pages_on_theatre_blocks()
 	$detail = json_encode($tpl['widgets']['production_detail']['tree'], JSON_UNESCAPED_SLASHES);
 	pg_assert_contains('"src":"photo_1"', $detail, 'the production\'s photo is on the stage');
 	pg_assert_contains('"effect":"slide-left"', $detail, 'the drapes draw back on the production\'s page');
+}
+
+// The visit page: the Map of places block, then the places list it reads,
+// which is the page's first form list; the staff's form writes the samples.
+function test_theatre_assembly_visit_map()
+{
+	$tpl = _test_th_asm_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$visit = json_encode($pages['visit']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_contains('"' . $a . '"', $visit, "the block's $a");
+	}
+	pg_assert_contains('"templateWidget":"theatre_places"', $visit, 'the places list');
+	pg_assert_contains('.pg-map-list', $tpl['assets']['css'], 'the block\'s rules ship');
+	pg_assert_same('{{tab:place_entry}}', $tpl['widgets']['theatre_places']['config']['custom_form_page_id']);
+	$entry = $pages['place_entry'];
+	pg_assert_same(array('private', 1), array($entry['folder'], $entry['form']['collection']), 'a collection only the staff write');
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach ($entry['form']['sample_records'] as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ': has its coordinates');
+		foreach (array_keys($r) as $field) pg_assert_contains('"value":"' . $field . '"', $form, "the form asks for $field");
+	}
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links it');
+	pg_assert_contains('{{page:visit}}#th-getting-here', json_encode($tpl['shared']['footer']['tree'], JSON_UNESCAPED_SLASHES), 'the footer\'s address opens the map');
+}
+
+// The calendar opens with sample events, and every product card has the
+// reference price line.
+function test_theatre_assembly_sample_events_and_reference_price()
+{
+	$tpl = _test_th_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'the version is raised');
+	pg_assert_same(array(), pg_design_template_events_problems($tpl));
+	pg_assert_same(4, count(pg_design_template_events($tpl)['items']));
+	foreach (array('ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog', 'home_seats', 'production_seats', 'visit_seats', 'visit_concessions', 'support_friends') as $key) {
+		$json = json_encode($tpl['widgets'][$key]['tree']);
+		pg_assert_contains('"__reference_label"', $json, "$key: the reference price's label");
+		pg_assert_contains('"__reference_price"', $json, "$key: the reference price");
+	}
 }

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -135,7 +137,7 @@ function test_ai_prompt_stable_start_wiring()
 function ai_prompt_stable_start_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }

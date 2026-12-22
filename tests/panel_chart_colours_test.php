@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_chart_colours_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function panel_chart_colours_assert_inked($path, $scales)
@@ -70,7 +72,7 @@ function test_panel_chart_colours_view_orders()
 	pg_assert_contains('var primary = color("--pg-primary", ', $source, 'view_orders.php resolves the sparkline colour');
 	pg_assert_false(strpos($source, 'color("--bs-') !== false, 'view_orders.php reads no Bootstrap 5 colour name for the charts');
 	// Summary's bars are markup in the panel's tokens, not a canvas.
-	pg_assert_contains("background: color-mix(in srgb, var(--pg-primary) 70%, transparent);", pg_css_bundle_text('assets/css/backend.min.css'), 'Summary bars in the primary token');
+	pg_assert_contains("background: color-mix(in srgb, var(--pg-primary) 70%, transparent);", pg_test_css_bundle_text('assets/css/backend.min.css'), 'Summary bars in the primary token');
 	pg_assert_false(
 		(bool) preg_match('/getPropertyValue\(\s*["\']--pg-/', $source),
 		'view_orders.php hands no --pg-* custom property text to Chart.js');

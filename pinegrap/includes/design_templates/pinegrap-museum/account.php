@@ -142,6 +142,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-calendar-plus', lang('New Event'), lang('Publish a talk, a tour, a workshop or a family day on the events page.'), '{{page:event_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a post; it appears under News as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Put the museum, its store or a car park on the visit page\'s map.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory signed-in visitors see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
@@ -227,6 +228,21 @@ $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use
         )),
     );
 };
+// The map's places: the coordinates come from the two number fields, the
+// rest from the fields' names (name, address, hours, phone). The sample
+// places are written in when the form is made, so the map does not open
+// empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the visit page. Give its latitude and longitude to mark it on the map too.'), 'place_form',
+    array(
+        'form_name'            => lang('Museum Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the visit page now.'),
+        'confirmation_page_id' => '{{tab:visit}}',
+        'sample_records'       => $map_places,
+    ));
+
 $account_pages[] = $staff_form_page('blog_new', lang('new-article'), lang('New Article'),
     lang('Write the post; it appears under News as soon as you send it.'), 'blog_form',
     array(
@@ -584,6 +600,30 @@ $account_widgets = array(
             $field('mz-post-cover', lang('Cover Image'), pg_cf_with_role($file('mz-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('mz-post-content', lang('Content'), $textarea('mz-post-content', 'content', 14)),
             $submit(lang('Publish')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('mz-place-name', lang('Name'), $input('mz-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('mz-place-phone', lang('Phone'), $input('mz-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('mz-place-address', lang('Address'), $input('mz-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('mz-place-hours', lang('Opening Hours'), $input('mz-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('mz-place-lat', lang('Latitude'), $input('mz-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('mz-place-lng', lang('Longitude'), $input('mz-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('mz-place-way', lang('How to get here'), $textarea('mz-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

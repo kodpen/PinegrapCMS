@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A hold row as the module reads it.
 function stock_holds_test_row($order_id, $quantity, $expires_at)
 {
@@ -145,7 +147,7 @@ function test_stock_holds_minutes()
 // The source of a file under pinegrap/.
 function stock_holds_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The places outside the module that know the holds.
@@ -416,7 +418,7 @@ function test_stock_holds_order_needs_bundle_without_backorder()
 	$alone = array(array('product_id' => 4, 'quantity' => 2), array('product_id' => 50, 'quantity' => 1, 'backorder' => false, 'components' => $components));
 	pg_assert_same(array(1 => 1, 4 => 2), pg_stock_hold_order_needs($alone, stock_holds_test_stock()), 'the component bought alone still takes back orders and is not held');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_holds.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_holds.php');
 	pg_assert_contains("\$line['backorder'] = ((string) \$row['backorder'] === '1');", $source, 'the cart read passes the bundle\'s cached backorder');
 }
 

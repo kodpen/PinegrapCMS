@@ -118,3 +118,47 @@ function test_workspace_narrow_picture_and_name_keep_the_column()
 	pg_assert_true(strpos($link, 'max-width: 100%') !== false, 'a picture message is never wider than its column');
 	pg_assert_true(strpos(workspace_narrow_rule($css, '.ws-image-link .ws-image-name'), 'max-width: min(26rem, 100%)') !== false, 'the file name is cut at the column');
 }
+
+// A record's name in a talk (a tag, a tag's card, a link button, a
+// proposal's card) is cut inside its line and never widens the talk.
+function test_workspace_narrow_record_names_stay_inside()
+{
+	$css = workspace_narrow_css();
+
+	foreach (array('.pg-assistant-card', '.pg-assistant-steps') as $grid) {
+		pg_assert_contains('grid-template-columns: minmax(0, 1fr)', workspace_narrow_rule($css, $grid), $grid . ': the one column is the box, not its longest name');
+	}
+
+	pg_assert_contains('min-width: 0', workspace_narrow_rule($css, '.pg-assistant-card-title > span'), 'the title gives way to its line');
+	pg_assert_contains('overflow-wrap: anywhere', workspace_narrow_rule($css, '.pg-assistant-card-title'), 'a long word of a title wraps');
+	pg_assert_contains('max-width: 100%', workspace_narrow_rule($css, '.ws-chip'), 'a tag is at most its line');
+	pg_assert_contains('max-width: 100%', workspace_narrow_rule($css, '.pg-assistant-links > .pg-button'), 'a link button is at most its line');
+
+	foreach (array('.ws-chip > span', '.ws-tag-card-head span', '.pg-assistant-links > .pg-button > span') as $name) {
+		pg_assert_contains('text-overflow: ellipsis', workspace_narrow_rule($css, $name), $name . ': cut with an ellipsis');
+	}
+
+	// From the keyboard the whole name is read in place.
+	foreach (array('a.ws-chip:focus-visible', 'a.ws-tag-card-head:focus-visible span', '.pg-assistant-links > .pg-button:focus-visible') as $focused) {
+		pg_assert_contains('white-space: normal', workspace_narrow_rule($css, $focused), $focused . ': the name wraps whole');
+	}
+
+	// The person's bubble draws its links in its own ink, but a tag's card
+	// there keeps the card's, on the card's own surface.
+	pg_assert_contains('color: inherit', workspace_narrow_rule($css, '.pg-assistant-me a:not(.ws-tag-card-head)'), 'a card\'s name is not drawn in the bubble\'s ink');
+}
+
+function test_workspace_narrow_link_button_says_its_whole_name()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+	$at = strpos($js, 'function links(items)');
+	$links = substr($js, $at, strpos($js, 'return row;', $at) - $at);
+
+	pg_assert_contains('link.title = item.text;', $links, 'the whole name on hover');
+	pg_assert_contains('link.appendChild(el("span", "", item.text));', $links, 'the name in a part of its own, which the ellipsis needs');
+}
+
+function test_workspace_struck_tag_is_struck()
+{
+	pg_assert_contains('text-decoration: line-through', workspace_narrow_rule(workspace_narrow_css(), 'del .ws-chip > span'), 'the line reaches the name inside the tag');
+}

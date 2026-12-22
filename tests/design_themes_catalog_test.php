@@ -158,6 +158,12 @@ function design_themes_catalog_test_raw($css, $selector, $var)
 	return $m[1];
 }
 
+// The body of the first rule with exactly this selector.
+function design_themes_catalog_test_rule($css, $selector)
+{
+	return preg_match('~(?:^|[}/]\s*\n)' . preg_quote($selector, '~') . ' \{([^}]*)\}~', $css, $m) ? $m[1] : '';
+}
+
 function test_design_themes_catalog_pale_colour_draws_its_lines_in_the_readable_shade()
 {
 	$white   = array(255, 255, 255);
@@ -260,7 +266,8 @@ function test_design_themes_catalog_subtle_background_is_lighter_than_the_dark_p
 }
 
 // The dark side never moves a colour of a light page: the light blocks of all
-// built-in palettes and of a few extreme pairs are held to the byte.
+// built-in palettes and of a few extreme pairs are held to the byte. The shade
+// for a soft band stands beside them in a variable of its own.
 function test_design_themes_catalog_light_blocks_do_not_change()
 {
 	$pairs = array(array('#000000', '#ffffff'), array('#ffff00', '#0000ff'), array('#777777', '#abc'));
@@ -272,7 +279,73 @@ function test_design_themes_catalog_light_blocks_do_not_change()
 		$css = pg_design_palette_css($pair[0], $pair[1], '', isset($pair[2]) ? $pair[2] : '', isset($pair[3]) ? $pair[3] : '');
 		$light .= substr($css, 0, strpos($css, '[data-bs-theme=dark] {'));
 	}
+	$light = preg_replace('/^    --pg-(?:primary|secondary)-on-subtle-rgb: [0-9, ]+;\n/m', '', $light);
 	pg_assert_same('82758872b193658916df30a2c3e22738', md5($light), 'the light blocks are the same, byte for byte');
+}
+
+// In light mode a link, the colour's text class and their hover and focus
+// shades read at 4.5:1 on the colour's own soft band. A colour whose readable
+// shade does so already keeps it and writes nothing for the band.
+function test_design_themes_catalog_text_reads_on_its_own_soft_band()
+{
+	$light = ":root,\n[data-bs-theme=light]";
+	$dark  = '[data-bs-theme=dark]';
+	$kept  = 0;
+	$own   = 0;
+	foreach (pg_design_palettes() as $key => $p) {
+		$css = pg_design_palette_css($p['primary'], $p['secondary'], $p['name']);
+		foreach (array('primary', 'secondary') as $role) {
+			$name  = $key . '/' . $role;
+			$bg    = design_themes_catalog_test_var($css, $light, '--bs-' . $role . '-bg-subtle');
+			$fg    = design_themes_catalog_test_var($css, $light, '--pg-' . $role . '-fg');
+			$list  = design_themes_catalog_test_raw($css, $light, '--pg-' . $role . '-on-subtle-rgb');
+			$shade = ($list === null) ? $fg : array_map('intval', explode(', ', $list));
+			pg_assert_true(_pg_theme_contrast($shade, $bg) >= 4.5, $name . ': the text reads at 4.5:1 on its soft band');
+			$hover = array_map('intval', explode(', ', (string)design_themes_catalog_test_raw($css, $light, '--pg-' . $role . '-hover-rgb')));
+			pg_assert_true(_pg_theme_contrast($hover, $bg) >= 4.5, $name . ': and so does its hover and focus shade');
+			pg_assert_true(design_themes_catalog_test_raw($css, $dark, '--pg-' . $role . '-on-subtle-rgb') === null, $name . ': the dark block has no shade for the band');
+			if (_pg_theme_contrast($fg, $bg) >= 4.5) {
+				$kept++;
+				pg_assert_true($list === null, $name . ': a shade that reads there is not written again');
+				continue;
+			}
+			$own++;
+			pg_assert_true(_pg_theme_luminance($shade) < _pg_theme_luminance($fg), $name . ': the shade for the band is a darker one');
+			// The first of the steps of 5% that reads, not a darker one.
+			$exact = _pg_theme_readable(_pg_theme_rgb($p[$role]), array(255, 255, 255), 4.5, false);
+			for ($i = 1; $i <= 20; $i++) {
+				$step = _pg_theme_rgb(_pg_theme_hex(_pg_theme_shade($exact, $i * 0.05)));
+				if (_pg_theme_contrast($step, $bg) >= 4.5) break;
+			}
+			pg_assert_same(implode(', ', $step), $list, $name . ': it is the first shade that reads');
+		}
+	}
+	pg_assert_same(42, $kept, 'colours that keep their shade');
+	pg_assert_same(26, $own, 'colours with a shade for their soft band');
+}
+
+// The bridge draws that shade inside the colour's own band or alert only: a
+// surface of another background and a dark section take the usual shade back.
+function test_design_themes_catalog_bridge_reads_the_shade_of_a_soft_band()
+{
+	$bridge = (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css');
+	$light  = design_themes_catalog_test_rule($bridge, ":root,\n[data-bs-theme=light]");
+	$dark   = strpos($bridge, "    --pg-primary-soft-rgb: initial;\n    --pg-secondary-soft-rgb: initial;");
+	pg_assert_true($dark !== false && $dark > strpos($bridge, '--pg-primary-soft-rgb: var('), 'dark mode has no shade for the band, and comes after the light rule');
+	$reset = strpos($bridge, '    --pg-primary-band-rgb: initial;');
+	foreach (array('primary', 'secondary') as $role) {
+		pg_assert_contains('--pg-' . $role . '-soft-rgb: var(--pg-' . $role . '-on-subtle-rgb);', $light, 'the light block reads the palette for ' . $role);
+		$band = design_themes_catalog_test_rule($bridge, ':where(.bg-' . $role . '-subtle, .alert-' . $role . ':not([class*="bg-"]))');
+		pg_assert_contains('--pg-' . $role . '-band-rgb: var(--pg-' . $role . '-soft-rgb);', $band, 'the band and the alert of ' . $role . ' take it');
+		pg_assert_true(strpos($bridge, ':where(.bg-' . $role . '-subtle, ') > $reset, 'the band of ' . $role . ' comes after the surfaces that take it back');
+		$usual = 'var(--pg-' . $role . '-band-rgb, var(--pg-' . $role . '-fg-rgb, var(--bs-' . $role . '-rgb)))';
+		pg_assert_contains('color: RGBA(' . $usual . ', var(--bs-text-opacity, 1)) !important;', $bridge, '.text-' . $role . ' reads it first');
+		pg_assert_contains('color: RGBA(' . $usual . ', var(--bs-link-opacity, 1)) !important;', $bridge, '.link-' . $role . ' reads it first');
+	}
+	pg_assert_contains('color: rgba(var(--pg-primary-band-rgb, var(--bs-link-color-rgb)), var(--bs-link-opacity, 1));', design_themes_catalog_test_rule($bridge, 'a'), 'a link reads it first');
+	pg_assert_contains('color: rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1));', design_themes_catalog_test_rule($bridge, 'a:where(:hover)'), 'a hovered link keeps its hover shade');
+	pg_assert_contains('--bs-btn-color: var(--pg-primary-band, var(--bs-link-color));', $bridge, 'a link button reads it');
+	pg_assert_contains('--bs-nav-link-color: var(--pg-primary-band, var(--bs-link-color));', $bridge, 'a nav link reads it');
 }
 
 function test_design_themes_catalog_focus_is_seen_on_white()

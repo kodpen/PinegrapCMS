@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_error_page_flags_for_a_missing_page()
 {
 	pg_assert_same(
@@ -85,7 +87,7 @@ function test_error_page_title()
 // <title> tag, and only while an error is being shown.
 function test_error_page_title_is_asked_by_the_page_renderer()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	$asked = strpos($source, 'pg_sw_error_title(');
 	$written = strpos($source, "if (\$page_title != '') {\n        \$content = pg_head_title_replace(");
@@ -156,7 +158,7 @@ function test_error_panel_card_keeps_the_message_and_the_way_back()
 // way back too.
 function test_output_error_draws_a_panel_error_in_the_panel()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 	$body = pg_test_error_page_function_body($source, 'output_error');
 	$panel = strpos($body, "if (\$panel_link !== '') {\n            echo pg_error_panel_screen(\$error_message, \$panel_link);\n            exit();");
 
@@ -197,7 +199,7 @@ function test_error_page_back_url()
 // from it, and they led to the error page's own address instead.
 function test_error_page_canonical_is_the_requested_address()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = REQUEST_URL;/', $source) === 1, 'the requested address on every error screen');
 }

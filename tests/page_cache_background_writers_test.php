@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
 
 /**
@@ -27,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
  */
 function pg_test_pcbw_function_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -88,7 +89,7 @@ function test_page_cache_legacy_to_designer_marks_dirty()
 // its stored page only once the lifetime ran out.
 function test_page_cache_scheduled_comments_mark_dirty()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	$start = (int) strpos($source, '$comments_published = 0;');
 	$block = substr($source, $start, (int) strpos($source, 'pg_review_refresh_products($reviewed_products);', $start) - $start);
 

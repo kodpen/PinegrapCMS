@@ -248,12 +248,12 @@ function test_ws_ref_customer_history_lists_notes_and_rows()
 // own, and the customer card gives their history entries an icon each.
 function test_ws_ref_screens_draw_notes_and_rows()
 {
-	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$drawer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("[['notes', t('notes'), 'bi-journal-text'], ['rows', t('wtables'), 'bi-table']]", $drawer, 'the two groups');
-	pg_assert_contains("'wtables'                => lang('Data')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the group\'s name');
+	pg_assert_contains("'wtables'                => lang('Data')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the group\'s name');
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
 
 	pg_assert_contains("note: 'bi-journal-text'", $card, 'a note\'s icon');
 	pg_assert_contains("wtable_row: 'bi-table'", $card, 'a row\'s icon');
@@ -299,18 +299,18 @@ function test_ws_ref_backfill_runs_from_the_general_job()
 	pg_assert_true(strpos($run, "\$cursor['done']") < strpos($run, 'db_items('), 'nothing is read once through');
 	pg_assert_contains('ws_ref_source_write($cursor[\'source\'], $tags)', $run, 'each batch replaced as a save replaces it');
 	pg_assert_contains('microtime(true)', $run, 'under a time budget');
-	pg_assert_contains('ws_ref_sources_backfill_run(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the general job runs it');
+	pg_assert_contains('ws_ref_sources_backfill_run(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'), 'the general job runs it');
 }
 
 // The step is called once, under its label, and needs no heavy-table note.
 function test_ws_ref_sources_schema_step_is_called_under_its_label()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($migration, "\tupgrade_2026_11_0_workspace_ref_sources();"), 'called once from upgrade_to_2026_11_0()');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_workspace_ref_sources\(\); +// 11\.0\.116\n~', $migration), 'under 11.0.116');
 	pg_assert_contains("install_modify_column('ws_refs', 'source_type', \"VARCHAR(20) NOT NULL DEFAULT 'message'\")", $migration);
-	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php'), "'ws_refs'") !== false, 'no install_heavy_tables() entry');
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php'), "'ws_refs'") !== false, 'no install_heavy_tables() entry');
 }
 
 // Runs the step against an in-memory schema in a PHP process of its own

@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comment_author_index_schema_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 }
 
 // The body of the step function, from its signature to the closing brace at
@@ -74,7 +76,7 @@ function test_comment_author_index_schema_step_pauses_once_the_pass_is_spent()
 
 function test_comment_author_index_schema_comments_stay_a_heavy_table_of_the_version()
 {
-	$runner = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
+	$runner = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
 
 	pg_assert_true(preg_match("/'2026\\.11\\.0' => array\\([^)]*'comments'/", $runner) === 1, 'the preflight warning names comments for 2026.11.0');
 }

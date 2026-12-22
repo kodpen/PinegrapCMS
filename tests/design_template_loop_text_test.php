@@ -34,22 +34,13 @@ function _test_dtlt_min_words()
 // bound or cut to a label; nothing is ever added.
 function _test_dtlt_known()
 {
-	$card = 'one product\'s description printed on every product card';
-	return array(
-		'pinegrap-museum|gift_catalog|Any amount, typed in the cart'                     => $card,
-		'pinegrap-museum|membership_catalog|Two adults at the same address'              => $card,
-		'pinegrap-planetarium|membership_catalog|Two adults and their children under'    => $card,
-		'pinegrap-theatre|friends_catalog|Two people at the same address'                => $card,
-		'pinegrap-theatre|gift_card_catalog|Two seats in the stalls for'                 => $card,
-		'pinegrap-theatre|gift_catalog|A gift towards the free and'                      => $card,
-		'pinegrap-theatre|ticket_catalog|Every seat on the ground floor'                 => $card,
-	);
+	return array();
 }
 
 // How many entries the list holds; lowered each time one leaves.
 function _test_dtlt_known_start()
 {
-	return 9;
+	return 0;
 }
 
 // The words of a node's own text: tags stripped, entities decoded, a piece

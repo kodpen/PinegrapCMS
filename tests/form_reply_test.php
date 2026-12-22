@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
 // The mark: no page, the submission's item type, a submission id.
@@ -194,7 +195,7 @@ function test_form_reply_readers_leave_replies_out()
 {
 	foreach (form_reply_test_classes() as $path => $class) {
 		if ($class === 'leaves_out') {
-			pg_assert_contains('pg_form_reply_out_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path), $path);
+			pg_assert_contains('pg_form_reply_out_sql(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path), $path);
 		}
 	}
 
@@ -202,15 +203,15 @@ function test_form_reply_readers_leave_replies_out()
 	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/dashboard/widgets/widget_7.php', 'pg_dashboard_activity_kinds'), 'Activity card (count and list share $comment_where)');
 	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/api/resources/comments.php', 'api_comment_load_or_fail'), 'API by id');
 	pg_assert_contains('$where = array(pg_form_reply_out_sql());', form_reply_test_function('includes/api/resources/comments.php', 'api_comments_list'), 'API list');
-	pg_assert_contains("' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php'), 'pipeline spans and count');
-	pg_assert_contains('$since . " AND " . pg_form_reply_out_sql()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php'), 'comments figure');
-	pg_assert_contains('(id = \'" . $id . "\') AND " . pg_form_reply_out_sql()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_comment.php'), 'Edit Comment');
+	pg_assert_contains("' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php'), 'pipeline spans and count');
+	pg_assert_contains('$since . " AND " . pg_form_reply_out_sql()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php'), 'comments figure');
+	pg_assert_contains('(id = \'" . $id . "\') AND " . pg_form_reply_out_sql()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_comment.php'), 'Edit Comment');
 }
 
 // One function's source read from its file, without loading the file.
 function form_reply_test_function($path, $function)
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	$start = strpos($code, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -231,7 +232,7 @@ function test_form_reply_mark_written_once()
 			continue;
 		}
 
-		pg_assert_false((bool) preg_match('/page_id\s*=\s*0\)\s*AND\s*\(\w+\.item_type\s*=\s*\'submitted_form\'/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)), $path . ' writes the reply mark by hand');
+		pg_assert_false((bool) preg_match('/page_id\s*=\s*0\)\s*AND\s*\(\w+\.item_type\s*=\s*\'submitted_form\'/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path)), $path . ' writes the reply mark by hand');
 	}
 }
 
@@ -312,7 +313,7 @@ function test_form_reply_check_refuses_the_text_first()
 // these helpers: GET /comments keeps leaving them out (sorted above).
 function test_form_reply_api_reply_routes_use_the_helpers()
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/form_reply.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/form_reply.php');
 
 	pg_assert_false((bool) preg_match('/\b(FROM|JOIN)\s+`?comments`?\b/', $code), 'no query of its own on comments');
 	pg_assert_contains('api_form_submission_replies_for(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_replies'), 'the route answers the shared list');

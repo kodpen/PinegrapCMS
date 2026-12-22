@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function tr_district_box_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // escape() reads db::$con; no test here has a connection.

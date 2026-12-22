@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of the visual editor's source, or ''.
 function _test_preview_play_js_function($name)
 {
-	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
 	$start = strpos($js, "\n    function " . $name . '(');
 	if ($start === false) {
 		return '';

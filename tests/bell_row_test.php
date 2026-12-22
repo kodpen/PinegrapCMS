@@ -18,12 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The module file holds functions only; loading it runs nothing.
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 function bell_row_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // One function of a file, up to the next top-level one.
@@ -245,7 +247,7 @@ function test_bell_row_short_titles_say_what_happened()
 function test_bell_row_tile_tone_names_the_module()
 {
 	$tile = bell_row_function('assets/js/backend.src.js', 'pg_bell_tile');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("{ shop: 'teal', erp: 'amber', content: 'rose', team: 'blue', system: 'gray' }", $tile, 'the look\'s module tones');
 	pg_assert_contains('class="pg-icon-tile pg-tone-', $tile, 'the recipe\'s tile');
@@ -290,7 +292,7 @@ function test_bell_row_script_draws_the_row()
 	pg_assert_contains("lang('Show {var:1} more')", $fold, 'Show N more');
 	pg_assert_contains('pg-gather-toggle', $fold, 'the recipe\'s toggle');
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$at = strpos($css, "\n#notifications .pg-bell-excerpt {");
 	$excerpt = ($at === false) ? '' : substr($css, $at, strpos($css, '}', $at) - $at);
 	pg_assert_contains('overflow-wrap: anywhere;', $excerpt, 'the text wraps a long word');
@@ -320,7 +322,7 @@ function test_bell_row_short_time_tint_and_sticky_days()
 	$row = bell_row_function('assets/js/backend.src.js', 'pg_bell_row');
 	$run = bell_row_function('assets/js/backend.src.js', 'pg_bell_run');
 	$time = bell_row_function('assets/js/backend.src.js', 'pg_bell_time');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// The endpoint sends the short time, the full one and the moment.
 	pg_assert_contains("'time' => pg_notification_short_time(", $endpoint, 'the short time');
@@ -390,8 +392,8 @@ function test_bell_row_title_name_split()
 // theirs.
 function test_bell_row_title_name_split_reaches_the_row()
 {
-	$display = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/notifications.php');
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$display = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 
 	pg_assert_contains("\$display['short']       = pg_notification_title_name((string) (\$described['short'] ?? ''), (string) (\$described['who'] ?? ''));", $display);
 	pg_assert_contains("'who'   => (string) (\$described['who'] ?? ''),", $notify);

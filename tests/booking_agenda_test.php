@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
 // Unix time of a wall-clock moment in a zone.
@@ -199,7 +200,7 @@ function test_booking_agenda_contact_error()
 	pg_assert_same(lang('Enter an e-mail address or a phone number.'), pg_booking_agenda_contact_error(' ', ' '), 'neither');
 	pg_assert_same(lang('Enter a valid e-mail address.'), pg_booking_agenda_contact_error('ayse@', '555'), 'a bad address with a phone');
 
-	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'), 'a change to a booking applies it (pg_booking_agenda_change_errors())');
+	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'), 'a change to a booking applies it (pg_booking_agenda_change_errors())');
 }
 
 function test_booking_agenda_source_label()
@@ -263,7 +264,7 @@ function test_booking_agenda_ws_ranges_leave_out_skipped_days()
 		'a day left out takes no time');
 
 	$reflection = new ReflectionFunction('pg_booking_agenda_ws_busy');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("pg_schema_has('ws_events', 'skipped')", $source, 'the agenda reads ws_events.skipped where it exists');
 }
 
@@ -284,7 +285,7 @@ function test_booking_agenda_ws_busy_holds_yearly_holidays()
 		'1 January 2027 is taken by the yearly holiday only');
 
 	$reflection = new ReflectionFunction('pg_booking_agenda_ws_busy');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains('pg_booking_ws_yearly(', $source, 'the agenda adds the later years of yearly holidays');
 	pg_assert_contains("pg_schema_has('ws_events', 'yearly')", $source, 'the agenda reads ws_events.yearly where it exists');
 }
@@ -328,7 +329,7 @@ function test_booking_agenda_free_slots_keep_the_booked_buffers()
 
 	// The day's query reads each booking with its service's buffers.
 	$reflection = new ReflectionFunction('pg_booking_agenda_free_slots');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains('COALESCE(booking_services.buffer_before, 0) AS buffer_before', $source, 'the bookings carry their buffer before');
 	pg_assert_contains('COALESCE(booking_services.buffer_after, 0) AS buffer_after', $source, 'the bookings carry their buffer after');
 	pg_assert_contains('LEFT JOIN booking_services ON booking_services.id = bookings.service_id', $source, 'joined to their service');
@@ -361,7 +362,7 @@ function test_booking_agenda_list_columns_and_row()
 // (0 alone is a new booking).
 function test_booking_agenda_edit_loads_any_non_zero_id()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 
 	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = db_item("SELECT * FROM bookings', $source, 'a negative id is looked up too');
 	pg_assert_false(strpos($source, '$booking_id > 0') !== false, 'no branch reads only the ids above zero');
@@ -384,7 +385,7 @@ function test_booking_agenda_change_errors_spare_a_hold_without_customer()
 	pg_assert_same(array('name', 'email'), array_keys(pg_booking_agenda_change_errors($booked, 'cancelled', ' ', '', '')), 'a booking with a customer keeps them');
 	pg_assert_same(array(), pg_booking_agenda_change_errors($booked, 'done', 'Ayşe', '', '555'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone)', $source, 'the edit screen applies it');
 }
 
@@ -393,7 +394,7 @@ function test_booking_agenda_change_errors_spare_a_hold_without_customer()
 // when no name (posted by every form) waits in the session.
 function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	$at = strpos($source, '// An existing booking.');
 
 	pg_assert_true($at !== false, 'the existing booking part is there');
@@ -432,7 +433,7 @@ function test_booking_agenda_status_sets()
 	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'done'));
 	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'no_show'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 	pg_assert_contains('pg_booking_agenda_status_sets((string) $booking[\'status\'], (string) $status)', $source, 'the status write uses it');
 }
 
@@ -451,7 +452,7 @@ function test_booking_agenda_form_stale()
 	pg_assert_true(pg_booking_agenda_form_stale('abc', $booking), 'not a time');
 	pg_assert_true(pg_booking_agenda_form_stale(array('1700000500'), $booking), 'a list');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('name="updated_at"', $page, 'the form carries it');
 	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
 }
@@ -465,7 +466,7 @@ function test_booking_agenda_write_error()
 	pg_assert_same('The booking could not be saved.', pg_booking_agenda_write_error(1406));
 	pg_assert_same('The booking was changed meanwhile. Check it and save again.', pg_booking_agenda_write_error(0));
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_agenda_write_error(mysqli_errno(db::$con))', $page, 'the screen uses it');
 }
 

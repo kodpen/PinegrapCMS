@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function photo_gallery_pfc_lightbox_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/lightbox/jquery.lightbox-0.5.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/lib/lightbox/jquery.lightbox-0.5.js');
 }
 
 // Runs a JavaScript expression over ___fit_image_to_window(); null without Node.
@@ -109,14 +111,14 @@ function test_photo_gallery_lightbox_box_sized_from_the_fit()
 // taller than the picture. frontend.min.js is patched by hand, so both.
 function test_photo_gallery_classic_album_frames_sized_on_load()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	$from = strpos($src, 'function software_init_photo_gallery(');
 	pg_assert_true($from !== false, 'frontend.src.js has software_init_photo_gallery()');
 	$body = substr($src, $from, strpos($src, "\nfunction ", $from + 10) - $from);
 	pg_assert_contains("if (image.complete && image.naturalWidth) {\n                size_album_frames();\n            } else {\n                software_\$(image).one('load', size_album_frames);\n            }", $body, 'sized on the load');
 	pg_assert_same(0, substr_count($body, 'setTimeout'), 'no timed guess');
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	pg_assert_contains('a.complete&&a.naturalWidth?e():software_$(a).one("load",e)', $min, 'frontend.min.js sized on the load');
 	pg_assert_same(0, substr_count($min, '.find("#album_frame_1")[0]).css("height"'), 'frontend.min.js has no timed guess');
 }
@@ -125,7 +127,7 @@ function test_photo_gallery_classic_album_frames_sized_on_load()
 // album has a picture, so the starter's "not empty" condition holds.
 function test_photo_gallery_widget_canvas_draws_its_picture()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("'__gallery_item_image_url': _sdSamplePictureUri(0, 0),", $source, 'the sample album has a picture');
 	pg_assert_contains("if (String(node.props.tag || '').toLowerCase() === 'img' && node.props._bindings && node.props._bindings.src && _semBP.src) {\n                    sem.setAttribute('src', _semBP.src);", $source, 'a bound <img> element draws the sample picture');
 }
@@ -135,7 +137,7 @@ function test_photo_gallery_widget_canvas_draws_its_picture()
 // below the picture and the box was three pictures tall.
 function test_photo_gallery_classic_album_frames_out_of_the_flow()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
 	pg_assert_contains('<div id="album_frame_1" class="album_frame" style="position: absolute; top: 1px; left: 1px; z-index: 2"></div>', $source, 'first frame placed');
 	pg_assert_contains('<div id="album_frame_2" class="album_frame" style="position: absolute; top: 4px; left: 4px; z-index: 1"></div>', $source, 'second frame placed');
 	pg_assert_contains('<div class="thumbnail" style="position: relative;">', $source, 'inside the picture\'s box');

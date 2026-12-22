@@ -511,7 +511,8 @@ function pg_panel_push_pending($request, $action)
         $quiet = (int) ws_quiet_hours_delay($user['id']);
     }
 
-    foreach (pg_notification_unread_rows($user['id'], true) as $notification) {
+    // The rows that only carry a banner first: no bell shows them.
+    foreach (array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true)) as $notification) {
 
         if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)) {
             continue;

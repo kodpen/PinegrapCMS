@@ -25,6 +25,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function canvas_inline_gaps_sem($tag, $text = '', $children = array())
 {
 	$props = array('tag' => $tag, 'cssClass' => '');
@@ -82,7 +84,7 @@ function test_designer_canvas_inline_gaps()
 	@exec('node --version 2>&1', $out, $status);
 	if ($status !== 0) return;
 
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
 	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdOwnTextFirst') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');
@@ -148,7 +150,7 @@ function test_designer_canvas_gap_redraw_and_inline_edit()
 	@exec('node --version 2>&1', $out, $status);
 	if ($status !== 0) return;
 
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = canvas_inline_gaps_cut($source, array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns',
 		'_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdCanvasGapText', '_sdCanvasIsGap', '_sdCanvasDrawsGaps',
 		'_sdOwnTextFirst', '_sdCanvasNodeGaps', '_sdCanvasGapSync', '_sdCanvasGapSet', '_sdInlineOwnRun', '_sdInlineEditValue', '_sdInlinePlainText'));

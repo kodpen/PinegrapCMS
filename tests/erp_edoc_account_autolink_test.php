@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_erp_edoc_accounts_autolink_takes_active_cards_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/account_sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/account_sync.php');
 	$from = strpos($source, 'function erp_edoc_accounts_autolink(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 

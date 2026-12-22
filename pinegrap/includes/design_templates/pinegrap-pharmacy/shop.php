@@ -4,13 +4,14 @@
  *
  * Design template "Pharmacy", its shop: the catalog (the Health Products
  * group with a group per product range), the shop page, the product page
- * with its reviews (stars), the cart, checkout and order pages, the order
- * receipt e-mail and the cart link of the account bar. Included after parts.php and mail.php in the same
- * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * with its reviews (stars), the cart, checkout, order and Favourites pages,
+ * the order receipt e-mail and the cart link of the account bar. Included
+ * after parts.php and mail.php in the same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Everything here needs the shop: a site without it keeps the services,
  * the requests and the ranges on the home page, which never link to these
- * pages. The shop sells health products only, never prescription
+ * pages; the footer and the account menu link Favourites only while the
+ * shop is on. The shop sells health products only, never prescription
  * medicine: the shop and product pages send a prescription to the
  * prescription request, which is handed over against the original
  * prescription.
@@ -255,6 +256,14 @@ $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), array($w
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), array($widget('checkout')));
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), array($widget('order_view')));
 
+// Favourites: the products saved with the hearts of the shop and the
+// product page. Every visitor can open it: one who is not signed in keeps a
+// list in this browser until they sign in, and the footer's link is their
+// way in. The widget brings its own title and container.
+$shop_pages[] = $shop_page('favourites', lang('favourites'), lang('Favourites'), array(
+    $el('section', 'py-4', lang('Favourites'), array($widget('wishlist'))),
+));
+
 // The order receipt, sent to the billing address when an order is placed.
 $shop_pages[] = array_merge($mail_settings, array(
     'key'      => 'email_order',
@@ -360,6 +369,19 @@ $shop_widgets = array(
             'reply'     => true,
             'watch'     => true,
         )),
+    ),
+    // The visitor's saved products, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:shop}}',
+        ),
+        'tree'     => 'starter',
     ),
     'cart' => array(
         'page'     => 'cart',

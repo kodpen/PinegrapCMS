@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function order_list_summary_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_order_list_summary_bars_follow_the_largest()
@@ -95,7 +97,7 @@ function test_order_list_one_bar_holds_the_period()
 	pg_assert_true($sort > $grow, 'Sort and the selects at the right');
 	pg_assert_same(1, substr_count($source, '$output_period_navigator . \''), 'the navigator printed once');
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("@media (max-width: 1279.98px) {\n  .pg-orders-bar-rule {\n    flex-basis: 100%;", $css, 'under 1280 px the navigator starts the second row');
 	pg_assert_contains(".pg-figure-strip {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;", $css, 'four cells and the button');
 

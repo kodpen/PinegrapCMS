@@ -207,7 +207,7 @@ function pg_visitors_clicks_page_rows(array $pages, array $period, $device)
     $rows = array();
 
     foreach ($pages as $page) {
-        $name = ((string) $page['page_name'] !== '') ? (string) $page['page_name'] : lang('Untitled page');
+        $name = ((string) $page['page_name'] !== '') ? pg_row_own_name((string) $page['page_name'], $page['page_id'] ?? 0) : lang('Untitled page');
         $top = isset($page['top']) && is_array($page['top']) ? $page['top'] : null;
         $note = $top
             ? lang(array('string' => 'Most clicked: {var:1} ({var:2})', 'vars' => array(pg_visitors_clicks_name($top), pg_visitors_clicks_share($top['share']))))
@@ -362,7 +362,7 @@ function pg_visitors_clicks_page(array $period, $page_id, $device)
     }
 
     $figures = pg_page_clicks_page($page_id, $period['from'], $period['to'], $device);
-    $title = '<h3 class="pg-visitors-subtitle pg-visitors-clicks-page">' . h($name) . '</h3>';
+    $title = '<h3 class="pg-visitors-subtitle pg-visitors-clicks-page">' . h(pg_row_own_name($name, $page_id)) . '</h3>';
 
     if ($figures['views'] <= 0) {
         return $back . $title . pg_visitors_empty(lang('No page views were counted on this page in this period.'));

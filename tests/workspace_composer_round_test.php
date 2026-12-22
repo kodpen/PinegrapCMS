@@ -19,15 +19,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_composer_round_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of composer() in workspace.js.
 function workspace_composer_round_test_composer()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$from = strpos($js, '        composer: function () {');
 	pg_assert_true($from !== false, 'composer() is in workspace.js');
 

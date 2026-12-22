@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
@@ -223,14 +224,14 @@ function test_erp_invoice_due_date_follows_a_new_date()
 
 function test_erp_invoice_due_date_is_checked_on_save_and_issue()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
 	foreach (array('function erp_invoice_draft_save(', 'function erp_invoice_issue(') as $name) {
 		$from = strpos($source, $name);
 		$body = substr($source, $from, strpos($source, "\nfunction ", $from + 10) - $from);
 		pg_assert_contains('erp_invoice_due_before_issue(', $body, $name . ' refuses a due date before the invoice date');
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice_draft.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice_draft.php');
 	pg_assert_contains('erp_invoice_due_date_redated(', $screen, 'the draft screen moves a worked-out due date');
 }
 

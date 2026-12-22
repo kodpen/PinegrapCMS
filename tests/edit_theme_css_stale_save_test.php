@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_file_changed_since_opened_compares_the_digest()
 {
 	$folder = sys_get_temp_dir() . '/pg_stale_' . bin2hex(random_bytes(4));
@@ -52,7 +54,7 @@ function test_file_changed_since_opened_compares_the_digest()
 
 function test_edit_theme_css_refuses_a_stale_save()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
 
 	pg_assert_contains('<input type="hidden" name="opened_digest" value="\' . h(pg_file_opened_digest(FILE_DIRECTORY_PATH . \'/\' . $file_name)) . \'">', $source, 'the form carries the digest of the file on the disk');
 
@@ -70,7 +72,7 @@ function test_edit_theme_css_refuses_a_stale_save()
 // and an error page instead of the editor or the save.
 function test_edit_theme_css_send_to_and_from_are_single_values()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
 	$single = strpos($source, "pg_request_single_values(array('send_to', 'from'));");
 
 	pg_assert_true($single !== false, 'send_to and from count as not given when sent as a list');
@@ -83,7 +85,7 @@ function test_edit_theme_css_send_to_and_from_are_single_values()
 // digest as a missing file), so Save wrote the empty or typed text over it.
 function test_edit_theme_css_does_not_open_an_unreadable_file()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
 	$read = strpos($source, "\$code = file_get_contents(FILE_DIRECTORY_PATH . '/' . \$file_name);");
 	$stop = strpos($source, "if (!is_string(\$code)) {\n            output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h(\$file_name))) . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');");
 
@@ -96,7 +98,7 @@ function test_edit_theme_css_does_not_open_an_unreadable_file()
 // Design File and Edit JS do, so it is "Record not found." (404).
 function test_edit_theme_css_leaves_the_recycle_bin_out()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
 
 	pg_assert_contains("db_item(\"SELECT id, name, folder, description, theme FROM files WHERE (id = '\" . \$id . \"') AND (design = '1')\" . pg_design_files_bin_where())", $source, 'the record gate leaves the bin and its sub-folders out');
 	pg_assert_true(strpos($source, 'pg_design_files_bin_where()') < strpos($source, 'if (!$_POST)'), 'both opening and saving are gated');

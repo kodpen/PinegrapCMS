@@ -14,7 +14,7 @@ description: How a ready-made designer block writes a dark navbar, a hero on a p
 - The scrim is the section's only, in-flow child: section `d-flex … pg-hero-tall` with the photo in its style, overlay `d-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom` + `data-bs-theme="dark"`, the container inside the overlay (`hero-image-bg`). An absolute overlay leaves the text over the bare photo, and an absolute content box is cut by `overflow-hidden` when a translation runs long.
 
 ## Which buttons and links stay readable on a tinted or primary surface?
-- Outline buttons and link text use the palette's readable shade, made for 4.5:1 on white and on the dark `bg-body-tertiary` (`design-theme-dark-lines.md`), not on `bg-primary-subtle`, an alert or a scrim (3.8–4.4:1).
+- Outline buttons and link text use the palette's readable shade, made for 4.5:1 on white and on the dark `bg-body-tertiary` (`design-theme-dark-lines.md`), not on a scrim or (the button) a soft band (3.8–4.4:1); links: [[design-theme-light-soft-band]].
 - There a second action is a solid `btn-secondary` (`cta-simple`, `booking-cta`, `hero-image-bg`), or a `btn-link` with `text-reset` on an alert or a `text-bg-primary` band (`alert-warning-actions`, `cta-gradient`). A row of links moves to `bg-body` (`error-404-search`, `breadcrumbs-with-header`).
 - Small primary text sits on `bg-body` (`team-leadership` card): on `bg-body-tertiary` even `text-primary-emphasis` measured 3.85:1 in dark mode.
 - Status headers: `bg-danger-subtle text-danger-emphasis` (`compare-vs`); `bg-danger bg-opacity-10 text-danger` measured 3.1:1.

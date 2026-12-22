@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_today_plan_test_task($id, $due)
@@ -62,7 +63,7 @@ function test_workspace_today_due_more_today_than_room()
 
 function test_workspace_today_card_tells_the_rest_and_keeps_the_badge_apart()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(preg_match('/\n        homeDue: function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match) === 1, 'homeDue found');
 	pg_assert_contains("t('home_tasks_more'", $match[1], 'a row for the tasks not shown');
@@ -72,7 +73,7 @@ function test_workspace_today_card_tells_the_rest_and_keeps_the_badge_apart()
 
 function test_workspace_today_old_overview_rules_gone()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($css, '.ws-home-') !== false, 'no old Overview rule left in the panel stylesheet');
 	pg_assert_true(preg_match('/\n\.ws-home \{[^}]*overflow-y: auto;/', $css) === 1, 'the scroll area keeps its rule');
@@ -80,7 +81,7 @@ function test_workspace_today_old_overview_rules_gone()
 
 function test_workspace_today_about_tiles_fit_a_phone()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 
 	pg_assert_contains('minmax(min(100%, 13rem), 1fr)', $css, 'one tile column never wider than the page');
 }
@@ -103,7 +104,7 @@ function test_workspace_plan_day_state()
 function test_workspace_plan_texts_never_print_the_marker()
 {
 	foreach (array('includes/workspace/commands.php', 'includes/workspace/schedule.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('ws_plan_day_state(', $source, $file . ' reads the day state');
 	}
 }

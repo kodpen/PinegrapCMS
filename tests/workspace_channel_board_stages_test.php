@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -136,7 +138,7 @@ function test_workspace_channel_board_stages_default_and_options()
 
 function test_workspace_channel_board_stages_script()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 
 	foreach (array('ws_channel_stage_add', 'ws_channel_stage_change', 'ws_channel_stage_move', 'ws_channel_stage_delete', 'ws_task_stage') as $action) {
 		pg_assert_true(strpos($js, "'" . $action . "'") !== false, $action . ' is written by the board');
@@ -151,7 +153,7 @@ function test_workspace_channel_board_stages_script()
 	$close = substr($js, strpos($js, 'function stageMenuClose('), 800);
 	pg_assert_true(strpos($close, 'open.flush()') !== false && strpos($close, 'open.flush()') < strpos($close, 'open.layer.remove()'), 'the menu saves the limit before it goes');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 	pg_assert_contains("'ws_channel_stage_add', 'ws_channel_stage_change', 'ws_channel_stage_move', 'ws_channel_stage_delete', 'ws_task_stage'", $actions, 'the panel routes them');
 }

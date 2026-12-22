@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // -- the page: an asset row's address ------------------------------------------
 
 function test_design_asset_address_fills_the_placeholders()
@@ -58,7 +60,7 @@ function test_design_asset_address_path_is_literal()
 // address is escaped once when it is printed.
 function test_design_asset_address_wired_into_the_page()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains("\$_url = pg_design_asset_address(isset(\$_cf['content']) ? \$_cf['content'] : '', PATH, SOFTWARE_DIRECTORY);", $src);
 	pg_assert_contains("\$_url = pg_design_asset_address(isset(\$_jf['content']) ? \$_jf['content'] : '', PATH, SOFTWARE_DIRECTORY);", $src);
 	pg_assert_same(0, substr_count($src, "strpos(\$_url, '/') === 0"), 'the address check lives in pg_design_asset_address()');
@@ -83,7 +85,7 @@ function _dapp_node($script, $fns, $prelude = '')
 	if ($code !== 0) {
 		return null;
 	}
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code_js = $prelude . "\n";
 	foreach ($fns as $fn) {
 		$body = _dapp_js_fn($js, $fn);
@@ -204,7 +206,7 @@ JS
 // CSS rows; the code view and the save read the rows and the tree as written.
 function test_design_asset_path_canvas_wired()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$props = _dapp_js_fn($js, '_propsWithBindings');
 	pg_assert_true(substr_count($props, 'return _sdPathProps(') === 2, 'both answers of _propsWithBindings() are filled');
 	$attrs = _dapp_js_fn($js, '_sdApplyNodeAttrs');

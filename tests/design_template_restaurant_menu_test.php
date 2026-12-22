@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Restaurant design template's menu and events
- * (includes/design_templates/pinegrap-restaurant/menu.php): the six pages
+ * (includes/design_templates/pinegrap-restaurant/menu.php): the eight pages
  * of the plan, the menu with a tab per course each listing the Menu form's
  * dishes of that course, the Menu and Events forms as collections with
  * their sample records (dishes in the form's own answers, events still to
@@ -84,7 +84,7 @@ function test_restaurant_menu_pages_are_the_plans()
 {
 	$part = _test_rtm_load()['part'];
 	pg_assert_same(array('pages', 'widgets'), array_keys($part), 'the part returns pages and widgets');
-	pg_assert_same(array('menu', 'dish', 'dish_new', 'events', 'event', 'event_new'), array_keys(_test_rtm_pages()), 'the six pages');
+	pg_assert_same(array('menu', 'dish', 'dish_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new'), array_keys(_test_rtm_pages()), 'the eight pages');
 	foreach (_test_rtm_pages() as $key => $p) {
 		foreach (array('name', 'folder', 'title', 'tree') as $field) pg_assert_true(isset($p[$field]) && $p[$field] !== '', "$key has $field");
 		pg_assert_false(isset($p['requires']), "$key stands without the shop");
@@ -218,7 +218,7 @@ function test_restaurant_events_form_lists_and_links()
 function test_restaurant_menu_links_ids_and_classes()
 {
 	$known = array_flip(array(
-		'home', 'tasting', 'wine', 'about', 'faq', 'location', 'menu', 'dish', 'dish_new', 'events', 'event', 'event_new',
+		'home', 'tasting', 'wine', 'about', 'faq', 'location', 'menu', 'dish', 'dish_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new',
 		'reserve', 'my_reservations', 'book_online', 'private_dining', 'private_enquiry', 'privacy', 'contact', 'blog',
 		'newsletter', 'my_account', 'staff', 'staff_reservations', 'staff_enquiries', 'blog_new', 'inbox',
 	));

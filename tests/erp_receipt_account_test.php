@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
 function test_erp_receipt_account_row_refusal()
@@ -27,7 +28,7 @@ function test_erp_receipt_account_row_refusal()
 
 function test_erp_post_receipt_check_reads_the_account()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$start = strpos($source, 'function erp_post_receipt_check(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_design_page_transition_clean()
 {
 	pg_assert_same(null, pg_design_page_transition_clean(null), 'nothing');
@@ -198,7 +200,7 @@ function test_design_page_transition_name_every_declaration()
 // easing, as the site's var(--pg-ease, ease) does; a chosen one is kept.
 function test_design_page_transition_figure_follows_the_look()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pagetrans.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pagetrans.js');
 	$start = strpos($src, 'function play(host, page) {');
 	$end = ($start === false) ? false : strpos($src, 'function bind(host, page) {', $start);
 	pg_assert_true($start !== false && $end !== false, 'play() is found');

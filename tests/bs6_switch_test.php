@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/tools/bs6_switch.php');
 
 function bs6_switch_test_head()
@@ -49,7 +50,7 @@ function test_bs6_switch_head()
 
 function test_bs6_switch_layer_order_matches_dist()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/lib/bootstrap-6/css/bootstrap.css');
+	$css = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/lib/bootstrap-6/css/bootstrap.css');
 	preg_match('/@layer ([a-z, ]+);/', $css, $m);
 	pg_assert_same(str_replace(' vendor,', '', BS6_SWITCH_LAYER_ORDER), $m[1], 'Bootstrap 6 order with vendor before custom');
 }
@@ -125,7 +126,7 @@ function test_bs6_switch_plan_finds_every_place()
 		list($path, $fix, $function) = $step;
 
 		if (!isset($sources[$path])) {
-			$sources[$path] = (string) @file_get_contents($root . '/' . $path);
+			$sources[$path] = (string) @pg_test_read_source($root . '/' . $path);
 		}
 
 		$result = $function($sources[$path]);

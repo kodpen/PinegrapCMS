@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The POST branch drops every array field before liveform copies the request
 // into the session, so no array reaches escape() or the filter loop.
 function test_report_request_values_post_fields_single()
@@ -29,7 +31,7 @@ function test_report_request_values_post_fields_single()
 	// The visitor report reads its parts in pg_visitor_report_requested_range()
 	// (visitor_report_presets_test.php).
 	foreach (array('view_order_report') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 		$post_branch = strpos($source, 'validate_token_field();');
 		$call = strpos($source, 'pg_request_single_values(array_keys($_GET + $_POST));', (int) $post_branch);
 		$session = strpos($source, '$liveform->add_fields_to_session();', (int) $post_branch);
@@ -47,19 +49,19 @@ function test_report_request_values_date_parts()
 	// The visitor report reads its parts in pg_visitor_report_requested_range()
 	// (visitor_report_presets_test.php).
 	foreach (array('view_order_report') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_true(strpos($source, 'is_scalar($_GET[$date_part] ?? null) ? (int) $_GET[$date_part] : 0') !== false, $screen . ': date part not checked');
 		pg_assert_false(strpos($source, '(int) ($_GET[$date_part] ?? 0)') !== false, $screen . ': array date part read as 1');
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
 	pg_assert_true(strpos($source, "is_scalar(\$_GET['detail_page'] ?? null)") !== false, 'view_visitor_report: detail_page not checked');
 }
 
 function test_report_request_values_visitor_report_link()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor.php');
 	$check = strpos($source, "is_scalar(\$_GET['visitor_report_id'] ?? null)");
 	$output = strpos($source, "h(\$_GET['visitor_report_id'])");
 
@@ -70,7 +72,7 @@ function test_report_request_values_visitor_report_link()
 // Only a real Y-m-d date and one of the three statuses reach the session.
 function test_report_request_values_shipping_report_filters()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 	$store = strpos($source, "\$_SESSION['software']['ecommerce']['view_shipping_report'][\$key] = \$value;");
 
 	pg_assert_true($store !== false, 'view_shipping_report: request values not stored');

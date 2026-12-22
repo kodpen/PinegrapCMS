@@ -30,6 +30,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script under Node and returns its JSON answer; null without Node.
 function designer_paste_target_test_node($script)
 {
@@ -292,7 +294,7 @@ function test_designer_paste_target_function_names_are_declared_once()
 // that only counts.
 function designer_paste_target_test_run($cases, $history = false)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code = '';
 
 	// Every declaration of each name, in file order, so a second
@@ -579,7 +581,7 @@ function test_designer_paste_target_paste_event_goes_by_selection()
 // saved with the next save. No paste path places clipboard nodes on its own.
 function test_designer_paste_target_repeated_paste_duplicates()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(0, substr_count($source, 'clipboardNodes.forEach('), 'no paste path copies clipboardNodes into the tree itself');
 	pg_assert_same(4, substr_count($source, '_sdPasteNodes(clipboardNodes)'), 'the context-menu Paste, Ctrl+V in the designer and in the canvas, and the paste event\'s fallback paste through _sdPasteNodes()');
 

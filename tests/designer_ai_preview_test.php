@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -85,7 +87,7 @@ function _designer_ai_preview_ops()
 function _designer_ai_preview_source($name)
 {
 	$fn = new ReflectionFunction($name);
-	$lines = file($fn->getFileName());
+	$lines = pg_test_read_source_lines($fn->getFileName());
 	$code = implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 	$out = '';
 
@@ -269,7 +271,7 @@ function test_designer_ai_preview_shares_the_plan_and_writes_nothing()
 	pg_assert_contains('pg_design_ai_apply_plan(', $read_only['ai_preview_page']);
 
 	// The API's dry run reads the same plan.
-	$api = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$api = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
 	$start = strpos($api, 'function api_design_proposals_apply(');
 	pg_assert_contains('pg_design_ai_apply_plan(', substr($api, $start, strpos($api, 'api_dry_run_stop(', $start) - $start));
 }
@@ -277,7 +279,7 @@ function test_designer_ai_preview_shares_the_plan_and_writes_nothing()
 // The panel lets the preview actions in, as clean actions.
 function test_designer_ai_preview_actions_are_routed()
 {
-	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("'ai_preview', 'ai_preview_page'", $panel);
 
 	$subs = pg_page_cache_panel_sub_actions();

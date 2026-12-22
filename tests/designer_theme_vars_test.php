@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // User Styles texts: name => CSS.
 function designer_theme_vars_test_css()
 {
@@ -131,7 +133,7 @@ function designer_theme_vars_test_js()
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _findRuleBlock(');
 	$to = ($from !== false) ? strpos($source, '// Read the current value of a single theme var', $from) : false;
 	$theme = strpos($source, 'function _sdThemeCssFromUserStyles(');

@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
@@ -115,7 +116,7 @@ function test_translate_own_words_custom_html_node()
 // The finished-page pass counts what it swaps apart from the verdict.
 function test_translate_own_words_database_pass_is_data()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
 	$start = strpos($source, 'function pg_tr_render_db_texts(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 
@@ -127,7 +128,7 @@ function test_translate_own_words_database_pass_is_data()
 // page's own (a record view) or one of a list's.
 function test_translate_own_words_record_lists_carry_the_scope()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	pg_assert_contains("array('translate' => !empty(\$cfg['translate_records']), 'own' => true)", $source, 'the record view publishes its record as its own');
 	pg_assert_contains("\$custom = pg_tr_record_fields(\$custom, true);", $source, 'the record view counts its fields as its own');

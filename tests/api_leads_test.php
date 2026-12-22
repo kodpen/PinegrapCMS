@@ -192,6 +192,10 @@ function test_api_leads_sources()
 	pg_assert_same(null, api_lead_source_present('campaign', array('share' => null) + $group, true)['share'], 'no lead, no share');
 	pg_assert_same(array_keys(api_lead_source_schema()), array_keys($present), 'schema and presenter match');
 
+	// Both groups have the key '': only this tells them apart.
+	pg_assert_same(false, $present['gone'], 'a visit without a campaign');
+	pg_assert_same(true, api_lead_source_present('campaign', array('key' => '', 'gone' => true) + $group, true)['gone'], 'the visit was trimmed by the keep period');
+
 	$report = api_lead_sources_report_present(array('first' => '2026-11-01', 'last' => '2026-11-24'), 'last', 'campaign',
 		array('leads' => 4, 'converted' => 1, 'customers' => 2, 'revenue' => 5000, 'share' => 25), true, false, 'EUR');
 

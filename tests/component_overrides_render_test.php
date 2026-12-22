@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once __DIR__ . '/component_overrides_test.php';
 
 // A promo card as the editor stores it: a title, a picture, a button link,
@@ -211,7 +212,7 @@ function test_component_overrides_render_twin()
 // and kept out of the core bundle.
 function test_component_overrides_editor_wiring()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('_sdPlaceDraw(node, cached.tree, buildNodeEl)', $src, 'the canvas draws a place with its values');
 	pg_assert_contains('_sdPlaceDraw(n, _prCached.tree, function (t) {', $src, 'the Preview and the code view too');
 	pg_assert_contains("_sdPartLoad('overrides')", $src, 'the model loads on first use');

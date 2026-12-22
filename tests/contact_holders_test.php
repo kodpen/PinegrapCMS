@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // table => column names, from the CREATE TABLE statements of the stock dumps
 // and the migrations, and the columns the migrations add.
 function contact_holders_test_schema()
@@ -41,7 +43,7 @@ function contact_holders_test_schema()
 	$sources = array_merge($sources, glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php'));
 
 	foreach ($sources as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z0-9_]+)`? \((.*?)\n\s*\)\s*(?:ENGINE|;|")/s', $source, $tables, PREG_SET_ORDER);
 

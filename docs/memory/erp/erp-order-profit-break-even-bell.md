@@ -17,7 +17,7 @@ description: Break-even price per product and channel and the "Sold at a loss" b
 - `erp_alert_profit_loss()` (`includes/erp/alerts.php`), called by `erp_order_profit_job.php` when the pass has caught up (`reason` done), at most once a day.
 - Reads the last 30 days (`erp_profitability_report()`, every channel). A product and channel with net profit below zero is announced once; it is forgotten when its net is 0 or more, so a later loss is announced again. One with no sales in the 30 days stays remembered. Lines without a product are left out (`erp_alert_profit_loss_plan()`).
 - One bell row a run: action `erp_profit_loss`, title "Sold at a loss"; title column = count, `product_id` = the biggest loss (named when alone), `order_total` = its channel's name. The link opens Profitability on those 30 days. Nobody's own action caused it, so everyone with access is told.
-- Kept in `config_text` `erp_profit_loss_alert`: JSON day of the last run and the remembered keys (`product_id|channel`), at most 2,000. No table or column was added.
+- Kept in `config_text` `erp_profit_loss_alert`: JSON day of the last run and the remembered keys (`product_id|channel`), at most 2,000 (those at a loss now first; one not remembered is not announced, #17658: past the bound the same products rang every day). No table or column was added.
 
 ## Who sees it?
 - The bell row: `ERP_ENABLED` and `manage_erp`, as the other ERP rows (`includes/notifications.php`); the API names its subject as the product. With Accounting off or before the tables of 11.0.250 nothing is read or written.

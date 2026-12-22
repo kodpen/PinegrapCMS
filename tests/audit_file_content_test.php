@@ -15,6 +15,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A content change of the same size still differs; the digest is kept in clear.
 function test_audit_file_content_same_size_differs()
 {
@@ -56,7 +58,7 @@ function test_audit_view_record_name_settings_category()
 // The registry names every category key a settings save stores.
 function test_audit_view_settings_names_cover_the_save_modules()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/settings/*.save.php') as $module) {
 		$key = basename($module, '.save.php');

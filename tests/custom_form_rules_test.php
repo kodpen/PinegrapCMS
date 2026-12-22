@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_cf_rules_source($path)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The rules a control of a widget tree is derived with, by field name.
@@ -177,7 +179,7 @@ function test_custom_form_rules_staff_paths_exempt()
 	$end = strpos($coll, "\nfunction ", $start + 10);
 	pg_assert_true(strpos(substr($coll, $start, $end === false ? strlen($coll) : $end - $start), 'rules') === false, 'pg_coll_check_field() applies no rule');
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/fn/api*.php') as $f) {
-		pg_assert_true(strpos((string)file_get_contents($f), 'pg_cf_check_rules') === false, basename($f));
+		pg_assert_true(strpos((string)pg_test_read_source($f), 'pg_cf_check_rules') === false, basename($f));
 	}
 }
 

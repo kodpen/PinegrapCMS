@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 function contact_photo_file_row()
@@ -124,12 +125,12 @@ function test_contact_photo_posts_the_fields_the_save_reads()
 
 	// Replace draws the pick through software_image_picker() under the
 	// same names: file_id, and image_url beside file_id 0 for Unsplash.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains("if (properties.SingleImage) {\n                    \$tile.find('.pg-pic-tools-start').remove();", $js, 'the pick drops the grip');
 	pg_assert_contains('$tile.append(_image_url_input);', $js, 'and posts an Unsplash address');
 	pg_assert_contains("_image_url_input = '<input type=\"hidden\" name=\"image_url\" value=\"' + h(properties.image_name) + '\"/>';", $js, 'under image_url');
 
-	$driver = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js');
+	$driver = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js');
 	pg_assert_contains("file_input_name: 'file_id',", $driver, 'Replace and Choose post the pick as file_id');
 	pg_assert_contains('SingleImage: true,', $driver, 'one picture, the old one emptied out');
 	pg_assert_contains('$item.detach();', $driver, 'Remove takes the inputs out with the tile');
@@ -137,8 +138,8 @@ function test_contact_photo_posts_the_fields_the_save_reads()
 
 function test_contact_photo_screens_hand_over_the_contact()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_contact.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact.php');
 
 	pg_assert_contains('pg_contact_form_picture_card($values)', $add, 'Add Contact keeps a pick after a refused save');
 	pg_assert_contains('pg_contact_form_picture_card($row, $avatar)', $edit, 'Edit Contact hands over the contact and its letters');
@@ -161,7 +162,7 @@ function test_contact_photo_js_pure()
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js') . "\n"
 		. "var P = window.pgContactPhoto.pure;\n"
 		. 'process.stdout.write(JSON.stringify([P.readableBytes(512), P.readableBytes(655360), P.readableBytes(2936013), '
 		. 'P.versioned("/a.jpg", 5), P.versioned("/a.jpg?v=3", 5), P.versioned("/a.jpg?v=3&x=1", 5)]));';

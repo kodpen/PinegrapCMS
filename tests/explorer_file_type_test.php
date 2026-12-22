@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 function test_explorer_file_type_comes_from_the_name()
@@ -31,7 +32,7 @@ function test_explorer_file_type_comes_from_the_name()
 
 function test_explorer_file_type_feeds_the_payload_and_the_editor_lists()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	$start = strpos($source, 'function pg_explorer_file_payload(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

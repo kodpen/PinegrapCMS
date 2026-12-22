@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // A token signed now verifies once a person had time to fill the form.
@@ -335,7 +336,7 @@ function test_form_protection_captcha_section_added()
 	pg_cf_apply_section_bindings($bare, array('captcha' => '<div class="captcha">What is 1 + 2 ?</div>'));
 	pg_assert_contains('What is 1 + 2 ?', $bare['children'][1]['children'][0]['props']['html'], 'filled by the section binding');
 
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$ensure = strpos($widgets, "pg_cf_ensure_section(\$tree_decoded, 'captcha');");
 	pg_assert_true(($ensure !== false) && ($ensure < strpos($widgets, 'pg_cf_apply_section_bindings($tree_decoded, $cf_sections);')), 'the form widget adds the section before filling it');
 	$register = strpos($widgets, "if (\$captcha !== '') pg_cf_ensure_section(\$tree, 'captcha');");
@@ -354,6 +355,6 @@ function test_form_protection_retry_noted()
 	pg_assert_true(!pg_cf_retry_noted(true, false, 'ok'), 'no error: nothing to note');
 	pg_assert_true(!pg_cf_retry_noted(false, true, 'ok'), 'staff or saving for later: unprotected');
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
 	pg_assert_contains("if (pg_cf_retry_noted(\$form_protected, \$liveform->check_form_errors(), \$form_issued)) {", $form, 'custom_form.php notes the retry through the rule');
 }

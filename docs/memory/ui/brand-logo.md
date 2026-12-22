@@ -24,7 +24,7 @@ description: The Pinegrap logo (the squirrel's space window, the single-line wor
 - Below 768px the mascot alone, at every phone width down to 320px; the account button gives up its chevron to leave it room (#13273, `ui/panel-top-bar-phone.md`).
 
 ## What does private label change?
-- With `PRIVATE_LABEL` the header and the theme designer show `LOGO_URL` and the curtain the dots alone, as before.
+- With `PRIVATE_LABEL` the header and the theme designer show `LOGO_URL` and the curtain the dots alone, as before. The fallback favicon and the home screen icon are `LOGO_URL` too (`private-label-hunt.md`).
 
 ## What was removed?
 - The old lockup's path list (an icon and "Pinegrap™"), the very old "PineGrap™" app icons and `icon_image_editor.png` (the previous image editor's logo), which `clean_up.php` deletes from installed sites.

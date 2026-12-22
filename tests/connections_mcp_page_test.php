@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
@@ -83,7 +84,7 @@ function test_connections_mcp_page_card_before_add()
 // from the source.
 function test_connections_mcp_page_card_branches()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 	$at = strpos($source, 'function ws_mcp_connection_card_html(');
 	pg_assert_true($at !== false, 'the card');
 	$card = substr($source, $at, strpos($source, "\n}\n", $at) - $at);
@@ -95,11 +96,11 @@ function test_connections_mcp_page_card_branches()
 	pg_assert_contains("'mcp_disconnect', \$id", $card, 'Disconnect while connected');
 	pg_assert_contains('ws_mcp_settings_script(false)', $card, 'the sign-in kind\'s fields switch');
 
-	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+	$form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 	pg_assert_contains('<form method="post" action="\' . h($self_url) . \'" class="ws-dept-form" data-ws-mcp-form>', $form, 'the form posts to the page it is drawn on');
 	pg_assert_contains('<input type="hidden" name="ws_action" value="mcp_save">', $form, 'as mcp_save');
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_contains("in_array(\$ws_action, array('mcp_save', 'mcp_catalogue_add', 'mcp_connect', 'mcp_disconnect'), true)", $screen, 'the four writes of the page');
 	pg_assert_contains("pg_connections_screen_mcp_connector(\$_GET['service'])", $screen, 'the page named by the form\'s address');
 	pg_assert_contains("(\$mcp_page !== '') && connections_mcp_may_manage(\$user)", $screen, 'under the row\'s gate');
@@ -125,7 +126,7 @@ function test_connections_mcp_page_settings_lines_lead_there()
 	pg_assert_contains('href="connections.php?service=mcp_sentry&amp;from=workspace_assistants%2Fpgset-ws-mcp">' . h(lang('Manage in Connections')), $line, 'Manage in Connections, in the same tab');
 	pg_assert_contains(h(lang('Open in Connections')), ws_mcp_connections_line_html('', 'x'), 'Open in Connections for the list');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 	pg_assert_contains("if (\$form !== null) {\n        \$catalogue = function_exists('ws_mcp_connections_line_html')\n            ? ws_mcp_connections_line_html('',", $source, 'Add a server leads to the connectors in Site Settings');
 	pg_assert_same(2, substr_count($source, "ws_mcp_connections_line_html('', lang('The ready-made connectors are added, and their address and sign-in kept, on their pages in Connections.'))"), 'the card and Add a server say where the connectors are');
 

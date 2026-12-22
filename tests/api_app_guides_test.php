@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -187,7 +189,7 @@ function test_api_app_guides_for_starting_points()
 
 function api_app_guides_test_view()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
 }
 
 function test_api_app_drawer_head_and_tabs()

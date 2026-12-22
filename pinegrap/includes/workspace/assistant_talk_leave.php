@@ -141,6 +141,12 @@ function ws_talk_leave_kinds()
         'campaign'       => 'asks',
         'contact_group'  => 'may',
         'event_location' => 'may',
+        // A glossary term goes back as it came (a delete is asked). An
+        // update sends the texts to an engine; members who move are
+        // announced and start flows (ai_content_more_kinds.php).
+        'glossary_term'         => 'may',
+        'translation_update'    => 'asks',
+        'group_members' => 'asks',
         // A file posted in a channel or a message's file edited reaches the
         // channel's members at once (ai_file_kinds.php).
         'channel_file'   => 'asks',

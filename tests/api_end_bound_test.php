@@ -104,3 +104,41 @@ function test_api_time_parse_takes_only_the_documented_forms()
 		pg_assert_same(null, api_time_parse_end_bound($bad), 'refused as an end bound: ' . $bad);
 	}
 }
+
+// Date.now() in JavaScript is a timestamp in milliseconds. Read as seconds it
+// named a day of the year 58967, which a date column keeps as 0000-00-00.
+function test_api_time_parse_refuses_a_moment_past_the_year_9999()
+{
+	$zone = date_default_timezone_get();
+
+	foreach (array('UTC', 'Europe/Istanbul', 'America/New_York') as $site_zone) {
+		date_default_timezone_set($site_zone);
+
+		$last = api_time_parse_end_bound('9999-12-31');
+		$last_day = ($last === null) ? '' : date('Y-m-d H:i:s', $last);
+		$last_stamp = api_time_parse((string)$last);
+		$read = array();
+
+		foreach (array('1798675200000', '1798675200000000', '99999999999999999999999', (string)((int)$last + 1)) as $far) {
+			$read[$far] = array(api_time_parse($far), api_time_parse_end_bound($far));
+		}
+
+		date_default_timezone_set($zone);
+
+		pg_assert_same('9999-12-31 23:59:59', $last_day, $site_zone . ': the last day is read');
+		pg_assert_same($last, $last_stamp, $site_zone . ': its last second as a unix stamp');
+
+		foreach ($read as $far => $values) {
+			pg_assert_same(array(null, null), $values, $site_zone . ': refused: ' . $far);
+		}
+	}
+
+	date_default_timezone_set('Europe/Istanbul');
+
+	// Already the year 10000 in the site's zone.
+	$zoned = api_time_parse('9999-12-31T23:30:00Z');
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same(null, $zoned, 'a written time past the last day of the site zone');
+}

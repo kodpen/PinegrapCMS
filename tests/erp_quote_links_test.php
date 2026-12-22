@@ -173,7 +173,7 @@ function test_erp_quote_link_mail_rotates_after_the_send()
 	pg_assert_contains("WHERE id = '", $drop, 'one row');
 	pg_assert_contains("AND quote_id = '", $drop, 'of this quote');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	$start = strpos($page, "if (\$action === 'mail') {");
 	$branch = substr($page, $start, strpos($page, "go(\$self_url);", $start) - $start);
 	$send = strpos($branch, 'erp_quote_mail_send(');
@@ -199,7 +199,7 @@ function test_erp_quote_link_accept_path()
 
 function test_erp_quote_links_migration_step()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$start = strpos($file, 'function upgrade_2026_11_0_erp_quote_links()');
 
 	pg_assert_true($start !== false, 'the step exists');
@@ -229,14 +229,14 @@ function test_erp_quote_links_migration_step()
 
 function test_erp_quote_links_in_get_tables()
 {
-	pg_assert_contains("\t\t'erp_quote_links',\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+	pg_assert_contains("\t\t'erp_quote_links',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
 }
 
 function test_erp_quote_page_is_sensitive_and_offers_no_payment()
 {
 	pg_assert_true(in_array('erp_quote.php', waf_sensitive_scripts(), true), 'on the sensitive allowance');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
 
 	pg_assert_contains('noindex', $page);
 	pg_assert_contains('validate_token_field()', $page, 'the POST carries the form token');
@@ -252,9 +252,9 @@ function test_erp_quote_link_refuses_a_signed_quote()
 	pg_assert_contains('erp_quote_link_quote($quote_id)', $issue, 'issue reads the signature');
 	pg_assert_true(strpos($issue, "!empty(\$quote['signed'])") < strpos($issue, 'pg_short_link_new_token()'), 'a signed quote is refused before a token is made');
 	pg_assert_contains('erp_quote_link_quote(', pg_test_function_source('erp_quote_link_accept'), 'accept reads the signature');
-	pg_assert_contains('erp_quote_link_quote(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php'), 'the page reads the signature');
+	pg_assert_contains('erp_quote_link_quote(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php'), 'the page reads the signature');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	pg_assert_contains("\$can_link = (\$state === 'open') && (\$signature === null) && erp_quote_links_ready();", $page);
 	pg_assert_contains("' . (\$can_link ? '", $page, 'the e-mail switch');
 	pg_assert_contains("if (\$can_link) {\n        \$guest_buttons .= \$action_button('guest_link'", $page, 'the create button');
@@ -262,14 +262,14 @@ function test_erp_quote_link_refuses_a_signed_quote()
 
 function test_erp_quote_screen_texts_and_phone_facts()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	pg_assert_contains("lang('Mark as accepted')", $page);
 	pg_assert_contains("lang('Mark as rejected')", $page);
 	pg_assert_contains("\$action_button('guest_link_revoke', lang('Stop the link')", $page);
 	pg_assert_contains("(\$state === 'invoiced')\n                    ? lang('The quote was turned into an invoice; changes are made on the invoice.')", $page);
 	pg_assert_contains("implode('</span><span>', \$facts)", $page, 'status, account and date in the page body');
 
-	pg_assert_contains('table-responsive position-relative', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quotes.php'), 'the hidden Signed text stays inside the scroll box');
+	pg_assert_contains('table-responsive position-relative', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quotes.php'), 'the hidden Signed text stays inside the scroll box');
 }
 
 // The customer signs the quote the page showed, not the one that is stored
@@ -283,12 +283,13 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 		'line_data' => '[{"description":"Desk","quantity":1,"unit_price":10000}]',
 		'subtotal' => 10000, 'grand_total' => 12000, 'currency' => 'TRY', 'full_number' => 'PGFT2026000000007',
 	));
-	$shown = erp_signature_document_hash_quote($quote);
+	$shown = erp_quote_shown_hash($quote);
 
 	pg_assert_true(erp_quote_link_shown_matches($shown, $quote), 'unchanged quote');
 
 	$changed = array_merge($quote, array('line_data' => '[{"description":"Desk","quantity":1,"unit_price":20000}]', 'grand_total' => 24000));
 	pg_assert_false(erp_quote_link_shown_matches($shown, $changed), 'price changed after the page was opened');
+	pg_assert_false(erp_quote_link_shown_matches($shown, array_merge($quote, array('notes' => 'Payment up front, no refund.'))), 'the notes, where the terms stand, changed after the page was opened');
 	pg_assert_false(erp_quote_link_shown_matches('', $quote), 'nothing posted');
 	pg_assert_false(erp_quote_link_shown_matches(array($shown), $quote), 'an array');
 	pg_assert_false(erp_quote_link_shown_matches(strtoupper($shown), $quote), 'not the stored shape');
@@ -297,8 +298,8 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 	pg_assert_true(strpos($accept, 'erp_quote_link_shown_matches($shown_hash, $quote)') !== false
 		&& strpos($accept, 'erp_quote_link_shown_matches(') < strpos($accept, 'SET used_at = UNIX_TIMESTAMP()'), 'checked before the link is claimed');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
-	pg_assert_contains('name="d" value="\' . h(erp_signature_document_hash_quote($quote)) . \'"', $page, 'the form carries what it showed');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	pg_assert_contains('name="d" value="\' . h(erp_quote_shown_hash($quote)) . \'"', $page, 'the form carries what it showed');
 	pg_assert_contains("erp_quote_link_accept(\$token, \$png, \$signer_name, \$shown_hash)", $page);
 }
 
@@ -307,7 +308,7 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 // link was made keeps the link row live, yet the page refuses it.
 function test_erp_quote_guest_link_card_reads_the_link_state()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 
 	pg_assert_contains("erp_quote_link_state(\$live_link, array_merge(\$quote, array('signed' => (\$signature !== null) ? 1 : 0)), time()) === 'open'", $page);
 	pg_assert_contains("\$runs_until = erp_quote_link_runs_until(\$quote);", $page, 'the date the link runs to now');
@@ -321,12 +322,23 @@ function test_erp_quote_signing_an_empty_pad()
 {
 	pg_assert_false(pg_signature_png_from_data_url(''), 'an empty pad posts nothing usable');
 
-	$guest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	$guest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
 	pg_assert_true(strpos($guest, "if (\$drawn === '') {") !== false
 		&& strpos($guest, "if (\$drawn === '') {") < strpos($guest, 'erp_quote_link_accept($token'), 'the guest page');
 	pg_assert_contains("lang('Draw the signature in the box before signing.')", $guest);
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	pg_assert_true(strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") !== false
 		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, '$stored = erp_quote_panel_sign('), 'Edit Sales Quote');
+}
+
+// Sign and accept pressed twice: the second request finds the link used by
+// the first, and the page thanks the customer without a refusal above it.
+// Once the link takes no signature the state's own sentence is the answer.
+function test_erp_quote_page_shows_an_error_only_over_the_form()
+{
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
+
+	pg_assert_contains("if ((\$error !== '') && (\$state === 'open')) {", $page);
+	pg_assert_same(1, substr_count($page, "h(\$error)"), 'drawn in that one place');
 }

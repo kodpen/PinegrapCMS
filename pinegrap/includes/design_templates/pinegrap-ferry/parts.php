@@ -180,6 +180,15 @@ $ports = array(
         'points'      => array(lang('Terminal building with a booking desk'), lang('Taxis at every arrival'), lang('Island buses from the square'), lang('Shops a short walk away'))),
 );
 
+// The first records of the Ferry Ports collection, the map of the ports
+// page: each port at its coordinates, with the way to it.
+$port_places = array();
+foreach ($ports as $p) {
+    list($lat, $lon) = array_map('trim', explode(',', $p['coordinates']));
+    $port_places[] = array('name' => $p['title'], 'address' => $p['address'], 'hours' => $line['opening'], 'phone' => $line['phone'],
+        'latitude' => $lat, 'longitude' => $lon, 'getting_here' => $p['transport']);
+}
+
 // The seasons. Timetables change with them; the dates are words, since the
 // line sets the exact dates each year and writes them on the timetables page.
 $seasons = array(
@@ -589,7 +598,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
         // The bar opens out from 1200 px: from 992 px the brand, the links
         // and the button overflowed the container in Turkish.
         $el('nav', 'navbar navbar-expand-xl py-3', lang('Navbar'), array(
-            $el('div', 'container', lang('Navbar Container'), array(
+            $el('div', 'container flex-xl-wrap', lang('Navbar Container'), array(
                 $el('a', 'navbar-brand d-flex align-items-center gap-2', lang('Brand'), array(
                     $icon('bi-water', 'fs-4 text-primary'),
                     $span('{{site_name}}', 'pfy-brand fs-4 text-truncate', lang('Name')),
@@ -605,9 +614,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ms-xl-auto me-xl-3 column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pfy-nav ms-xl-auto me-xl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-ticket-perforated'),
                             $span(lang('Request a Booking'), '', lang('Link Text')),
                         ), array('href' => '{{page:booking_request}}')),
@@ -1269,6 +1278,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_groups', lang('Group Enquiries')),
                 $item('notice_new', lang('New Travel Notice')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

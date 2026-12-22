@@ -345,6 +345,10 @@ $public_pages[] = array(
             )),
         )),
 
+        // What listeners wrote under the episodes; the band is not there
+        // before the first comment.
+        $widget('home_comments'),
+
         $support_band(),
 
         $el('section', 'py-5', lang('From the News'), array(
@@ -501,7 +505,45 @@ $public_pages[] = array(
 
 // The home page's lists: its episodes (home_episodes) and podcasts
 // (home_podcasts) come with the collections, its news (home_posts) with
-// the standard pages; this part places no widget of its own.
-$public_widgets = array();
+// the standard pages. This part places the listeners' latest comments: the
+// five newest published under the episodes a visitor may open, each
+// opening its episode at the comment.
+$public_widgets = array(
+    'home_comments' => array(
+        'page'   => 'home',
+        'slug'   => lang('recent-comments'),
+        'config' => array(
+            'regionType'      => 'comments',
+            'mode'            => 'recent',
+            'recent_show'     => 'published',
+            'recent_page_ids' => array('{{tab:episode}}'),
+            'recent_limit'    => '5',
+        ),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5', lang('Latest Comments'), array(
+                $container(array(
+                    $section_header(lang('Listeners'), lang('What listeners say')),
+                    $row(array($loop(array(
+                        $col(array(
+                            $el('article', 'h-100 p-4 rounded-4 border position-relative', lang('Comment'), array(
+                                $el('p', 'mb-3', lang('Excerpt'), array(), array_merge(array('text' => lang('Comment text')), $bind('__comment_excerpt'))),
+                                $el('p', 'small text-body-secondary mb-2', lang('Name Line'), array(
+                                    $span(lang('Name'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
+                                    $el('span', 'pg-hide-if-empty ms-2', lang('Time'), array(
+                                        $span(lang('2 hours ago'), 'pg-field-value', lang('Value'), $bind('__comment_date')),
+                                    )),
+                                )),
+                                $el('h3', 'ppd-display h6 mb-0 position-static', lang('Episode'), array(
+                                    $link($episodes['kitchen-12']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                                        array('_bindings' => array('href' => '__comment_url', 'text' => '__comment_thread_title'))),
+                                )),
+                            )),
+                        ), '6', '4'),
+                    ))), '4', 'center'),
+                )),
+            ), $show_when('has_comments')),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

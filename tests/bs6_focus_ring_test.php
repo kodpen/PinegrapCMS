@@ -18,13 +18,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function bs6_focus_ring_test_css($path)
 {
 	if (isset(pg_css_bundles()['assets/css/' . $path])) {
-		return pg_css_bundle_text('assets/css/' . $path);
+		return pg_test_css_bundle_text('assets/css/' . $path);
 	}
 
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/' . $path);
 }
 
 // The source text of the declarations with the comments taken out.
@@ -74,7 +76,7 @@ function bs6_focus_ring_test_rule($css, $selector)
 // $color, the token offset out, and no shadow halo.
 function bs6_focus_ring_test_assert_ring($css, $selector, $color, $label)
 {
-	$body = bs6_focus_ring_test_rule($css, $selector);
+	$body = bs6_focus_ring_test_rule($css, pg_test_lf($selector));
 	pg_assert_true($body !== '', $label . ': rule found');
 	pg_assert_true(preg_match('/outline:\s*var\(--pg-focus-ring-width\) solid ' . preg_quote($color, '/') . '( !important)?;/', $body) === 1, $label . ': token-wide outline');
 	pg_assert_true(preg_match('/outline-offset:\s*var\(--pg-focus-ring-offset\);/', $body) === 1, $label . ': token offset');

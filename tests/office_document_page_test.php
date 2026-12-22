@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs a Node script after the view's source with a small stand-in for the
 // DOM (text nodes, elements with a class, br); its JSON output, or null
 // when Node cannot run.
@@ -60,7 +62,7 @@ function TAB() { return E('span', 'office-tabchar', [T(' ')]); }
 var D = window.pgOfficeView.docText;
 JS;
 
-	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
+	file_put_contents($file, "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
 		. "\n" . $dom . "\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -175,7 +177,7 @@ JS
 // both themes.
 function test_office_document_page_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 	$start = strpos($source, '    function renderDocument(');
 	$body = substr($source, $start, strpos($source, "\n    function renderCsv(", $start) - $start);
 
@@ -194,7 +196,7 @@ function test_office_document_page_source()
 	pg_assert_contains('steps.clear();', $body, 'dropping every change empties the list');
 	pg_assert_same(0, preg_match('/\bvar (select|enter|follow|refuse|oneChange|capture|restore|typedRun)\b/', $body), 'no variable hides a function of the view');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('max-width: 816px;', $css, 'the sheet is a page wide at most');
 

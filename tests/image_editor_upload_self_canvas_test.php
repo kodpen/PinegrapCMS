@@ -18,12 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Where an upload lands for a named file: the project's own row when it
 // is an animation saved as its own canvas (ERP documents refused), the
 // picture check otherwise; the folder's bin and edit right after both.
 function test_image_editor_upload_self_canvas_folder()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 	$at = strpos($php, 'function pg_image_editor_upload_place(');
 	$place = ($at === false) ? '' : substr($php, $at, strpos($php, "\n}\n", $at) - $at);
 	$at = strpos($php, 'function pg_image_editor_upload_folder(');

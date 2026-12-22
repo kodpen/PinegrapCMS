@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a named function in a file, from its signature to the closing
 // brace at the start of a line; '' when it is not there.
 function order_completion_account_test_function_text($path, $name)
 {
-	$source = (string) file_get_contents($path);
+	$source = (string) pg_test_read_source($path);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -92,7 +94,7 @@ function test_order_auto_register_is_session_free()
 // for a new account and a visitor who is not ghosting.
 function test_order_auto_register_checkout_signs_the_visitor_in()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$call = strpos($source, '$registration = pg_order_auto_register($billing_email_address, $contact_id);');
 	$sign_in = strpos($source, "pg_session_sign_in(\$registration['user_id'], \$registration['username']);");
 
@@ -152,5 +154,5 @@ function test_order_receipt_draws_the_handed_account()
 	pg_assert_true(strpos($body, 'pg_order_receipt_new_account(false);') > strpos($body, 'get_page_content('), 'cleared after it');
 
 	pg_assert_contains("'new_account' => \$registration['account'],", order_completion_account_test_function_text($path, 'pg_order_complete_from_payment'), 'the payment message hands its account');
-	pg_assert_contains("'new_account' => \$registration['account'],", (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php'), 'the checkout hands its account');
+	pg_assert_contains("'new_account' => \$registration['account'],", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'the checkout hands its account');
 }

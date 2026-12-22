@@ -2772,7 +2772,7 @@ function ws_scheduled_action_text($viewer, $action)
                 $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $action['page_id'] . "'");
 
                 return lang(array('string' => 'E-mail the page {var:1} to {var:2}', 'vars' => array(
-                    is_array($page) ? '“' . $page['page_name'] . '”' : '#' . (int) $action['page_id'], $to)));
+                    is_array($page) ? '“' . pg_row_own_name($page['page_name'], $action['page_id']) . '”' : '#' . (int) $action['page_id'], $to)));
             }
 
             return lang(array('string' => 'E-mail “{var:1}” to {var:2}', 'vars' => array($action['subject'], $to)));
@@ -3210,7 +3210,7 @@ function ws_scheduled_form_data($viewer, $row)
         }
 
         if ((($action['type'] ?? '') === 'email') && ((int) ($action['page_id'] ?? 0) > 0)) {
-            $action['page_label'] = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $action['page_id'] . "'");
+            $action['page_label'] = pg_row_own_name((string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $action['page_id'] . "'"), $action['page_id']);
         }
 
         return $action;
@@ -4427,7 +4427,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 }
 
                 if ($subject === '') {
-                    $subject = ((string) ($page['page_title'] ?? '') !== '') ? (string) $page['page_title'] : (string) $page['page_name'];
+                    $subject = ((string) ($page['page_title'] ?? '') !== '') ? (string) $page['page_title'] : pg_row_own_name((string) $page['page_name'], (int) $page['page_id']);
                 }
             }
 

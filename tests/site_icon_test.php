@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_site_icon_kind()
 {
 	pg_assert_same('png', pg_site_icon_kind('logo.png'));
@@ -99,10 +101,10 @@ function test_site_icon_manifest()
 // validator, so a switch changes a cached manifest's answer.
 function test_site_icon_manifest_app_mode_wiring()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_site_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_site_icon.php');
 	pg_assert_contains('pg_site_push_app_display(pg_site_push_app_mode())', $php);
 	pg_assert_contains('$site_icon_stamp, $site_icon_display)', $php);
-	pg_assert_contains("(\$display === 'standalone') ? '-app' : ''", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php'));
+	pg_assert_contains("(\$display === 'standalone') ? '-app' : ''", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php'));
 }
 
 // The engine draws every size from a large PNG and keeps a small one as it
@@ -212,12 +214,12 @@ function test_site_icon_failure_mark()
 // which reads the mark before it draws; only the save asks for a retry.
 function test_site_icon_failure_not_retried_per_request()
 {
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
 	$start = strpos($fn, 'function pg_site_icon_generate(');
 	$body = substr($fn, $start, strpos($fn, "\nfunction ", $start + 10) - $start);
 	pg_assert_contains('pg_site_icon_failed(', $body, 'generate reads the failure mark first');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.save.php');
 	pg_assert_contains('pg_site_icon_generate($site_icon_input, true)', $save, 'the save draws again');
 
 	$head_start = strpos($fn, 'function pg_site_icon_page_head(');
@@ -229,16 +231,16 @@ function test_site_icon_failure_not_retried_per_request()
 // files table is asked; the page head adds the links outside e-mail.
 function test_site_icon_wiring()
 {
-	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$router = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
 	$hook = strpos($router, "&& router_site_icon_set()");
 	pg_assert_true($hook !== false, 'the router asks whether an icon is set');
 	pg_assert_true($hook < strpos($router, '// Check if item is a file.'), 'before the files table');
 	pg_assert_contains("SELECT value FROM config_text WHERE name = 'site_icon'", $router);
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains("if ((\$email != TRUE) && (stripos(\$content, '</head>') !== false) && function_exists('pg_site_icon_page_head')) {", $page);
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.save.php');
 	pg_assert_contains("pg_config_text_save('site_icon', \$site_icon_input);", $save);
 }
 
@@ -266,6 +268,6 @@ function test_site_icon_draw_temp_names_differ()
 	pg_assert_same(0, strpos($first, '/data/site_icon/icon-48.'), 'kept in the folder, named after the size');
 	pg_assert_same(1, preg_match('/\.draw\.png$/', $first), 'still a .draw.png, so a left-over copy is recognised');
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
 	pg_assert_contains('$temporary = pg_site_icon_draw_temp($directory, $size);', $php);
 }

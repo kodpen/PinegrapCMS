@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs each [cssClass, newClass] through deduplicateCssClass(), or [a, b, 'same']
 // through _sdClassSameFamily() (the Attributes panel's conflict mark); null without Node.
 function designer_class_dedupe_test_run($cases)
@@ -30,7 +32,7 @@ function designer_class_dedupe_test_run($cases)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$list_from = strpos($source, '    var CLASS_MUTEX_PREFIXES = [');
 	$from = strpos($source, '    function _sdClassFamily(');
 	pg_assert_true($list_from !== false && $from !== false, 'the designer has the prefix list, _sdClassFamily() and deduplicateCssClass()');

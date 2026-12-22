@@ -98,5 +98,5 @@ function test_data_tables_menu_row_lights_on_the_data_screen()
 	pg_assert_same('wtables', ws_side_screen('/pinegrap/workspace_wtables.php'), 'the list still knows the screen');
 
 	// The Workspace list keeps its own Data entry.
-	pg_assert_contains("'url' => \$base . 'workspace_wtables.php'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php'), 'the list\'s Data entry stays');
+	pg_assert_contains("'url' => \$base . 'workspace_wtables.php'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php'), 'the list\'s Data entry stays');
 }

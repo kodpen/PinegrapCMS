@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_canvas_bar_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // One function of style_designer.js, from its declaration to its closing
@@ -164,7 +166,7 @@ function test_designer_canvas_bar_fit_scales_the_frame()
 	pg_assert_contains('rect.left + e.clientX * fs', $js, 'the canvas context menu takes the scale');
 	pg_assert_contains('* _sdFitScale();', designer_canvas_bar_fn($js, '_positionSizeBadge'), 'the size badge takes the scale');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('.sd-canvas-fitted .sd-resize-handle,', '.sd-canvas-fitted .sd-icon-fs-handle') as $sel) {
 		pg_assert_contains($sel, $css, 'hidden while fitted: ' . $sel);
 	}
@@ -268,7 +270,7 @@ function test_designer_canvas_bar_prototype_mode()
 	pg_assert_contains("_sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } }", $problems, '"Suggest targets" is the head action of "Links without a target"');
 	pg_assert_contains("if (e.target.closest && e.target.closest('#sd-proto, .sd-bp-bar.sd-bp-proto')) return;", designer_canvas_bar_fn($js, 'initKeyboard'), 'the editor\'s shortcuts keep off the bar\'s Prototype controls');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		'.sd-bp-bar .sd-bp-pv,',
 		'.sd-bp-bar.sd-bp-proto .sd-bp-canvas,',
@@ -315,7 +317,7 @@ function test_designer_canvas_bar_prototype_screen()
 		}
 	}
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('#sd-components', '#sd-panel-right', '#sd-rail-left', '#sd-rail-right', '#sd-ctx-bar', '#sd-bottom-panel', '#sd-dock-backdrop') as $part) {
 		pg_assert_contains('body.sd-proto-on ' . $part, $css, 'not drawn in Prototype mode: ' . $part);
 	}
@@ -370,7 +372,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains("_sdProtoSide('comments', true, false);", designer_canvas_bar_fn($js, '_sdProtoCommentsOpen'), 'the view opened with the Comments tab');
 	pg_assert_contains("[role=\"menuitemcheckbox\"], [role=\"menuitem\"]", designer_canvas_bar_fn($js, '_sdCanvasBarWatch'), 'the arrow keys reach the item');
 
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
 	pg_assert_true(strpos($part, 'sd-main-undo') === false, 'the button left the top bar');
 	pg_assert_true(strpos($part, 'document.body.appendChild(S.panel)') === false, 'the floating box is gone');
 	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());', $part, 'the part hands the core the count, the unread mark and the counts a page');
@@ -380,7 +382,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains('K._sdProtoCommentsFrame(parseInt(found.page.page_id, 10) || 0);', $part, 'a thread\'s row selects its page\'s frame');
 	pg_assert_contains('K._sdProtoClose();', $part, '"Open in the editor" closes the view first');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('.sd-bp-pc-badge {', '.sd-bp-pc-badge.sd-bp-pc-new {', '.sd-proto-tab-count.sd-bp-pc-new {', '.sd-proto-side-head {', '.sd-proto-comments {', '.sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
@@ -443,7 +445,7 @@ function test_designer_canvas_bar_prototype_menus()
 	$share = designer_canvas_bar_fn($js, '_pgPrototypeShareDialog');
 	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';", $share, 'the dialog wears the chrome');
 	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(':is(.dialog, .sd-theme-drawer).sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
@@ -467,7 +469,7 @@ function test_designer_canvas_bar_zoom_shown()
 // it holds the way back to Design, Problems, the zoom, Play and Share.
 function test_designer_canvas_bar_prototype_view_mode_keeps_bar()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,', $css, 'the bar hides in view mode outside the Prototype view');
 	pg_assert_true(strpos($css, "\n.sd-readonly .sd-bp-bar,") === false, 'no rule hides the bar in the Prototype view');
 }
@@ -503,7 +505,7 @@ function test_designer_canvas_bar_prototype_view_only_follows_lock()
 // buttons white on pale orange.
 function test_designer_canvas_bar_view_mode_strip_ground()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg));', $css, 'an opaque ground under the tint');
 }
 
@@ -514,7 +516,7 @@ function test_designer_canvas_bar_view_mode_strip_phone()
 {
 	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
 	pg_assert_contains("'<span class=\"sd-vm-text\">' +", designer_canvas_bar_fn($js, '_collabSetMode'), 'the words have their own class');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-viewmode-bar .sd-vm-text { flex: 1 1 16rem; min-width: 0; }', $css, 'the words take a line of their own when narrow');
 	pg_assert_contains('.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; }', $css, 'the buttons wrap');
 }

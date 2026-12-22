@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
 // The starting sites' classic styles (_test_dil_starting_styles()).
@@ -26,7 +28,7 @@ require_once(__DIR__ . '/designer_import_legacy_test.php');
 // The class names a stylesheet defines.
 function _test_lbs_sheet_classes($file)
 {
-	preg_match_all('/\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)/', preg_replace('#/\*.*?\*/#s', '', (string)file_get_contents($file)), $m);
+	preg_match_all('/\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)/', preg_replace('#/\*.*?\*/#s', '', (string)pg_test_read_source($file)), $m);
 	return array_flip($m[1]);
 }
 

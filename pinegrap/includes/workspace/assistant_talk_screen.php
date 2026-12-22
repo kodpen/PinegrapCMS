@@ -287,7 +287,7 @@ function ws_talk_screen_page($viewer, $id)
     $base = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) ? URL_SCHEME . HOSTNAME_SETTING . PATH : '/';
 
     return array(
-        'name'     => (string) $page['page_name'],
+        'name'     => pg_row_own_name((string) $page['page_name'], $page['page_id']),
         'address'  => $base . (function_exists('encode_url_path') ? encode_url_path((string) $page['page_name']) : rawurlencode((string) $page['page_name'])),
         'language' => function_exists('pg_tr_source_language') ? pg_tr_source_language() : '',
     );

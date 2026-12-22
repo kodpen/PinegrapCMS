@@ -45,6 +45,24 @@ function test_site_log_list_sort()
 	pg_assert_same('log_user asc, log_id asc', pg_site_log_list_sort()['order_by'], 'ties keep the logged order in the first level\'s direction');
 }
 
+// MySQL orders a long text by its first max_sort_length bytes (1,024 unless
+// set) while the keyset compares whole values: past that length the two
+// disagree and a batch edge loses rows or shows them twice.
+function test_site_log_list_description_sorts_by_its_start()
+{
+	unset($_SESSION['software']['list_state']['view_log']);
+	$source = pg_site_log_list_source(array('id' => 1, 'role' => 0), array('start_time' => '100', 'stop_time' => '200'));
+	$source = pg_list_table_apply_sort($source, 'description:desc');
+	$start = $source['columns']['description']['sort'];
+
+	pg_assert_same(1, preg_match('/^LEFT\(log_description, ([0-9]+)\)$/', $start, $m), 'the description is ordered by its start');
+	pg_assert_true((int) $m[1] * 8 <= 1024, 'the start is compared whole, at up to eight bytes a letter');
+	pg_assert_same($start . ' desc, log_id desc', pg_list_table_order_sql($source));
+
+	$keyset = pg_list_table_keyset_where($source, array('values' => array('Metin'), 'id' => '7'));
+	pg_assert_contains($start . ' < ?', $keyset['sql'], 'the next batch starts after the same value');
+}
+
 function site_log_list_test_html(array $row)
 {
 	return pg_list_table_row_html($row, pg_list_table_columns(pg_site_log_list_columns()));

@@ -21,10 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The controls' pure helpers of the editor source; '' when they are not there.
 function designer_options_controls_test_block()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    // ── The Options panel controls: pure helpers');
 	$to = ($from === false) ? false : strpos($source, '    // ── end of the Options panel controls', $from);
 

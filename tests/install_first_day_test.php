@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
@@ -48,7 +49,7 @@ function test_install_writes_new_site_state()
 
 function test_install_restore_keeps_site_addresses()
 {
-	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	$start = strpos($installer, '$settings_email_address = $liveform->get_field_value(\'admin_email_address\');');
 	$guard = strpos($installer, 'if (pg_install_writes_new_site_state($install_new_site_language) == true) {', (int) $start);
@@ -60,7 +61,7 @@ function test_install_restore_keeps_site_addresses()
 
 function test_install_restore_keeps_row_times()
 {
-	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	$start = strpos($installer, 'last_modified_timestamp = UNIX_TIMESTAMP()");');
 	$rewrite = strpos($installer, 'submitted_timestamp = UNIX_TIMESTAMP(),', (int) $start);
@@ -78,7 +79,7 @@ function test_install_encryption_key()
 	pg_assert_same('NEWKEY', pg_install_encryption_key('', null, 'NEWKEY'));
 	pg_assert_same('NEWKEY', pg_install_encryption_key('en', 'OLDKEY0123456789', 'NEWKEY'), 'a new site starts with a new key');
 
-	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("}, pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));", $installer, 'the installer writes the key the helper chooses');
 }
@@ -122,10 +123,10 @@ function test_install_site_name_values()
 
 function test_install_site_name_installer_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');", $source);
-	pg_assert_contains("'name' => 'site_name',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the field');
+	pg_assert_contains("'name' => 'site_name',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the field');
 	pg_assert_contains("pg_install_site_name_refusal(", $source, 'its check');
 	pg_assert_contains("pg_install_site_name_values(", $source, 'its values');
 	pg_assert_true(strpos($source, 'pg_install_site_name_values(') > strpos($source, 'pg_schema_cache_clear();'), 'written after the starter is loaded');
@@ -161,11 +162,11 @@ function test_install_first_sign_in_user()
 
 function test_install_first_sign_in_installer_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())", $source, 'the created administrator has no home page');
 	pg_assert_true(strpos($source, "'294', UNIX_TIMESTAMP()") === false, 'no staff-home start page');
-	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+	$owed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
 	pg_assert_contains('pg_dashboard_v2_set_enabled($user_id, true);', $owed, 'the new dashboard on, as a last step');
 	pg_assert_contains("'admin_dashboard' => !empty(\$owed['admin_created'])", $owed, 'for the administrator the installer created');
@@ -179,7 +180,7 @@ function test_install_first_sign_in_installer_calls()
 	pg_assert_contains("lang('View site')", $source, 'the quiet one');
 	pg_assert_contains("\$_GET['install_action'] === 'first_sign_in'", $source);
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_first_sign_in.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install_first_sign_in.php');
 
 	pg_assert_true(strpos($endpoint, "unset(\$_SESSION['software']['install']['first_sign_in']);") < strpos($endpoint, 'pg_install_first_sign_in_user('), 'the grant is taken before it is checked');
 	pg_assert_true(strpos($endpoint, "!== 'POST'") < strpos($endpoint, 'unset($_SESSION'), 'a GET leaves the grant');
@@ -231,9 +232,9 @@ function test_install_order_shipped_profile()
 
 function test_install_new_site_installer_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+	$owed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
 	pg_assert_contains("'new_site_mark' => \$starter,", $owed, 'the marker on a starter site only');
 	pg_assert_contains('pg_install_mark_new_site(time()) == true', $owed, 'written by the last steps');
@@ -242,7 +243,7 @@ function test_install_new_site_installer_calls()
 	pg_assert_true(strpos($owed, "case 'shipping_mail':") > strpos($owed, "case 'design_template':"), 'after the note decides');
 	pg_assert_true(strpos($owed, "case 'shipping_mail':") > strpos($owed, "case 'site_name':"), 'from the site\'s name');
 
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
 
 	pg_assert_true(strpos($template, 'pg_install_order_shipped_mail(') > strpos($template, '$idt_removed = pg_idt_remove_starter('), 'once the starter\'s pages are gone');
 }
@@ -251,12 +252,12 @@ function test_install_new_site_dashboard_default()
 {
 	pg_assert_same('new_installation', pg_session_new_installation_name());
 
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
 	pg_assert_contains("INSERT INTO dashboard_layout (user_id, role, signed_in_at, enabled)", $auth, 'the first sign-in row carries the default');
 	pg_assert_contains("ON DUPLICATE KEY UPDATE signed_in_before = signed_in_at, signed_in_at = VALUES(signed_in_at)\");", $auth, 'a row that is there keeps its switch');
 
-	$layout = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+	$layout = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 
 	pg_assert_contains("INSERT INTO dashboard_layout (user_id, role, enabled, layout, look, updated_at, updated_by)", $layout);
 	pg_assert_true(strpos($layout, 'enabled = VALUES(enabled), updated_at') !== false, 'only the switch itself writes enabled on a row that is there');
@@ -269,7 +270,7 @@ function test_install_new_site_dashboard_default()
 // the button then submitted the installer again instead of signing in.
 function test_install_first_sign_in_buttons_open_no_form()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	$start = strpos($source, '$output_install_buttons = pg_install_ui_result_actions(');
 	$buttons = substr($source, $start, strpos($source, '} else {', $start) - $start);
 
@@ -292,7 +293,7 @@ function test_install_url_scheme()
 	pg_assert_same('http://', pg_install_url_scheme('http://'), 'the classic sample site keeps its own');
 	pg_assert_same('https://', pg_install_url_scheme('https://'), 'a backup in Secure Mode keeps it');
 
-	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
 	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"))', $installer);
 }
@@ -308,7 +309,7 @@ function test_install_unfinished_restore_hint()
 	pg_assert_contains('Choose the same backup', $backup);
 	pg_assert_true(strpos($new_site, 'backup') === false, 'a new site names no backup');
 	pg_assert_contains('with a design template or with the design chosen later', $new_site);
-	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
 }
 
 function test_install_admin_problems()
@@ -324,15 +325,15 @@ function test_install_admin_problems()
 
 function test_install_admin_problems_installer_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains('pg_install_admin_problems(', $source, 'the server checks the administrator');
-	pg_assert_contains("'maxlength' => (string) pg_install_admin_max_length(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the username field stops at the column');
+	pg_assert_contains("'maxlength' => (string) pg_install_admin_max_length(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the username field stops at the column');
 }
 
 function test_install_forgets_replaced_site_health_caches()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	$swap = strpos($source, "lang('Put the loaded tables in place of the old ones')");
 	$forget = strpos($source, 'pg_db_forget_health_caches();');
 
@@ -348,7 +349,7 @@ function test_install_posted_from_screen()
 	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => array('2e30b4b0ea2cb18a'))));
 	pg_assert_true(!pg_install_posted_from_screen(null));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	$back = strpos($source, 'function return_to_form()');
 
 	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');

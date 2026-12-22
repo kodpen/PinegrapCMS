@@ -3681,7 +3681,7 @@ function pg_account_menu($user, $options = array())
     if (!empty($person['contact_file_id']) && !empty($person['file_name'])) {
         $picture = pg_file_stamped_address(PATH, $person['file_name'], $person['file_timestamp'] ?? 0);
     } elseif (!empty($person['contact_image'])) {
-        $picture = (string) $person['contact_image'];
+        $picture = pg_contact_image_address($person['contact_image']);
     }
 
     $has_photo = ($picture !== '');
@@ -7526,11 +7526,11 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
         }
 
         if ($next_page_id !== NULL) {
-            $facts[] = pg_page_fact_page(lang('Next Page'), get_page_name($next_page_id), OUTPUT_PATH);
+            $facts[] = pg_page_fact_page(lang('Next Page'), get_page_name($next_page_id), OUTPUT_PATH, $next_page_id);
         }
 
         if (isset($page_type_properties['skip_button_next_page_id']) && ($page_type_properties['skip_button_next_page_id'] != 0)) {
-            $facts[] = pg_page_fact_page(lang('Skip Page'), get_page_name($page_type_properties['skip_button_next_page_id']), OUTPUT_PATH);
+            $facts[] = pg_page_fact_page(lang('Skip Page'), get_page_name($page_type_properties['skip_button_next_page_id']), OUTPUT_PATH, $page_type_properties['skip_button_next_page_id']);
         }
     }
 
@@ -7658,14 +7658,16 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
  * A page panel fact naming another page: its name, linked to the page. The
  * name is encoded for the path, since a page name may hold "#", "?" or "%".
  * A page that is not set or no longer exists reads "[Not Set]" with no link.
- * Pure.
+ * A page in the Recycle Bin reads its own name; the address keeps the stored
+ * one. Pure.
  *
  * @param string      $label
  * @param string|null $page_name get_page_name() of the page, '' when none
  * @param string      $path      site path the page names sit under
+ * @param int         $page_id   the page's id
  * @return array label / text / url
  */
-function pg_page_fact_page($label, $page_name, $path)
+function pg_page_fact_page($label, $page_name, $path, $page_id)
 {
     $page_name = (string) $page_name;
 
@@ -7673,7 +7675,7 @@ function pg_page_fact_page($label, $page_name, $path)
         return array('label' => $label, 'text' => '[' . lang('Not Set') . ']');
     }
 
-    return array('label' => $label, 'text' => $page_name, 'url' => $path . encode_url_path($page_name));
+    return array('label' => $label, 'text' => pg_row_own_name($page_name, $page_id), 'url' => $path . encode_url_path($page_name));
 }
 
 /**
@@ -8126,7 +8128,7 @@ function pg_page_info_block($page_id, $style_id, $user, $send_to = null)
     $html =
         '<div class="pg_pi_name" title="' . h($icon_title) . '">'
             . $icon
-            . '<span class="pg_pi_nametext">' . h($row['page_name']) . '</span>'
+            . '<span class="pg_pi_nametext">' . h(pg_row_shown_name($row['page_name'], $page_id, $row['page_folder'], pg_recycle_bin_folder_id())) . '</span>'
             . $archived .
         '</div>'
         . $preview['html'];

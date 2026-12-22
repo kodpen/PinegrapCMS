@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
@@ -79,7 +80,7 @@ function test_workspace_channel_board_rules_archived_graph_channels()
 // before it queues a flow.
 function test_workspace_channel_board_rules_archived_paths()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
 	$set = substr($source, strpos($source, 'function ws_board_rule_set('));
 	$set = substr($set, 0, strpos($set, "\n}\n"));
 	$for = substr($source, strpos($source, 'function ws_board_rules_for('));
@@ -89,14 +90,14 @@ function test_workspace_channel_board_rules_archived_paths()
 	pg_assert_true(strpos($set, 'ws_board_rules_frozen(') < strpos($set, 'ws_board_rule_flows('), 'before the rules are read');
 	pg_assert_true(strpos($for, "'archived'") !== false, 'the list tells the screen');
 
-	$watch = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
+	$watch = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
 	$start = substr($watch, strpos($watch, 'function ws_events_start('));
 	$start = substr($start, 0, strpos($start, "\n}\n"));
 
 	pg_assert_true(strpos($start, 'ws_board_rule_stopped(') !== false, 'the event start asks');
 	pg_assert_true(strpos($start, 'ws_board_rule_stopped(') < strpos($start, 'INSERT INTO ws_scheduled_queue'), 'before it queues');
 
-	$flows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$flows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$save = substr($flows, strpos($flows, 'function ws_flow_save_check('));
 	$save = substr($save, 0, strpos($save, "\n}\n"));
 
@@ -106,7 +107,7 @@ function test_workspace_channel_board_rules_archived_paths()
 // The screen offers no switch, answer or new rule on an archived channel.
 function test_workspace_channel_board_rules_archived_screen()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 
 	pg_assert_true(strpos($js, 'rules.archived') !== false, 'the drawer reads it');
 	pg_assert_true(strpos($js, "t('cb_auto_archived')") !== false, 'the drawer says why');

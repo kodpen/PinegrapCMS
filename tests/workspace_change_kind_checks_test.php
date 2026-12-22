@@ -32,6 +32,7 @@ function test_workspace_change_kind_checks_are_asked()
 		'ws_ai_wf_check'       => array('channel_file', 'message_file'),
 		'ws_ai_pk_check'       => array('own_status', 'own_quiet_hours'),
 		'ws_ai_campaign_check' => array('campaign', 'contact_group', 'event_location'),
+		'ws_ai_cm_check'       => array('glossary_term', 'translation_update', 'group_members'),
 	);
 
 	foreach ($checks as $function => $kinds) {

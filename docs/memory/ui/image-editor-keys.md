@@ -1,6 +1,6 @@
 ---
 name: image-editor-keys
-description: The Artifact Canvas's keys: shortcuts, Escape on keydown, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
+description: The Artifact Canvas's keys: shortcuts, Escape on keydown, Cancel in the file chooser, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
 module: image_editor
 ---
 
@@ -14,6 +14,7 @@ module: image_editor
 - Escape closes the help sheet, the unsaved-changes question or the save menu, else cancels the crop, else clears the layers the tool outlines, else the selected area (marching ants), else layers the tool holds unseen (`image-editor-area-deselect.md`, #7994), else leaves full screen, else closes (asking first when the document changed). The layer keys (arrows, Delete, Ctrl+D, Ctrl+C, Ctrl+A): `image-editor-layers.md`. Delete or Backspace after a click on a scene's card (its panel showing, no layer selected) deletes that scene, the last one staying (#6613).
 - The eyedropper, when on, takes Escape before all of these (`image-editor-eyedropper.md`).
 - It is handled on `keydown` with `preventDefault()` (PR #4324). Chromium cannot hold a second dialog `cancel` without a click between, so a `cancel`-only handler let the second Escape close the window unasked and the editor hung until a reload (#4212). The `cancel` listener stays for other close requests (a back gesture).
+- It takes only a `cancel` whose target is the dialog. Cancel in the computer's file chooser sends the file input's own, which bubbles there and closed the canvas (`tests/image_editor_file_chooser_cancel_test.php`). The input stays in the canvas; `el()` hides it inline, as a site theme outranks `hidden`.
 - A `close` the editor did not make (`finish()` sets `finished`) reopens the dialog with its state, the question too; where that fails it ends as unsaved, so the promise settles and `open()` works again.
 
 ## When do Enter and Space reach a button?

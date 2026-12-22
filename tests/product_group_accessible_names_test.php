@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function product_group_accessible_names_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // The body of a top-level function in backend.src.js, up to the next one.
@@ -67,7 +69,7 @@ function test_product_group_accessible_names_option_label_and_default_option()
 	pg_assert_contains('<div class="input-group pg-attribute-default">', $group);
 
 	// Below 576px the add-on hides so the select keeps its width (#4448).
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".pg-attribute-default > .pg-attribute-default-label {\n    display: none;", $css);
 }
 

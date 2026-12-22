@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_mail_later_parse_reads_the_writers_zone()
@@ -54,7 +55,7 @@ function test_workspace_mail_later_parse_refuses()
 
 function workspace_mail_later_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function test_workspace_mail_later_step_is_called_once_under_a_label_of_its_own()
@@ -68,7 +69,7 @@ function test_workspace_mail_later_step_is_called_once_under_a_label_of_its_own(
 
 	pg_assert_same(count($labels[1]), count(array_unique($labels[1])), 'every label of the call list is used once');
 
-	$step = substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_mail_send_later'));
+	$step = strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_mail_send_later'), "\n}\n", true);
 	pg_assert_contains("install_add_column('ws_mail_items', 'send_at', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step, 'the column as the owner approved it');
 	pg_assert_contains("install_add_index('ws_mail_items', 'idx_later', \"INDEX idx_later (send_state, send_at)\");", $step, 'and its index');
 	pg_assert_true(strpos($step, 'db(') === false, 'only the runner helpers');

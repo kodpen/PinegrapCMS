@@ -157,8 +157,100 @@ function pg_image_editor_design_redrawn($type, $picture)
 }
 
 /**
+ * The Exif segments of a JPEG's bytes, in file order. The walk ends at the
+ * start of the image data, or at bytes that are no segment. Pure.
+ *
+ * @param string $jpeg
+ * @return array [{at, length, orientation}]: where the segment starts, its
+ *               length with the marker, and its orientation, 1 to 8, or 0
+ *               when it cannot be read (pg_image_exif_tiff_orientation())
+ */
+function pg_image_editor_design_jpeg_exif($jpeg)
+{
+    $found = array();
+    $end = strlen($jpeg);
+    $at = 2;
+
+    while (($at + 4 <= $end) && ($jpeg[$at] === "\xFF")) {
+        $code = ord($jpeg[$at + 1]);
+
+        // A fill byte before a marker.
+        if ($code === 0xFF) {
+            $at++;
+            continue;
+        }
+
+        // RSTn and TEM stand alone, without a length.
+        if ((($code >= 0xD0) && ($code <= 0xD7)) || ($code === 0x01)) {
+            $at += 2;
+            continue;
+        }
+
+        $length = 2 + (ord($jpeg[$at + 2]) << 8) + ord($jpeg[$at + 3]);
+
+        if (($code === 0xDA) || ($code === 0xD9) || ($length < 4) || ($at + $length > $end)) {
+            break;
+        }
+
+        if (($code === 0xE1) && (substr($jpeg, $at + 4, 5) === "Exif\x00")) {
+            $found[] = array('at' => $at, 'length' => $length, 'orientation' => pg_image_exif_tiff_orientation(substr($jpeg, $at + 10, max(0, $length - 10))));
+        }
+
+        $at += $length;
+    }
+
+    return $found;
+}
+
+/**
+ * A JPEG that every reader shows as its pixels are stored: an Exif segment
+ * that turns it, or whose orientation cannot be read, is taken out and every
+ * other byte stays, so nothing is compressed again and the colour profile is
+ * kept. A presentation says in its drawing how a photo is turned and means
+ * the stored pixels; with the tag left in, a phone photo is turned twice.
+ * Pure.
+ *
+ * @param string $jpeg
+ * @return string
+ */
+function pg_image_editor_design_as_stored($jpeg)
+{
+    // From the last to the first, so the places before stay right.
+    foreach (array_reverse(pg_image_editor_design_jpeg_exif($jpeg)) as $exif) {
+        if ($exif['orientation'] !== 1) {
+            $jpeg = substr($jpeg, 0, $exif['at']) . substr($jpeg, $exif['at'] + $exif['length']);
+        }
+    }
+
+    return $jpeg;
+}
+
+/**
+ * The colour profile GD's copy of a picture needs to show the same colours:
+ * GD keeps the pixels' values and drops the profile.
+ *
+ * @param string $bytes the picture GD reads
+ * @param string $out   'png' or 'jpg', what it writes
+ * @return string '' when there is none to carry (pg_image_gd_icc_plan())
+ */
+function pg_image_editor_design_profile($bytes, $out)
+{
+    $file = @tempnam(sys_get_temp_dir(), 'pg_design_picture_');
+
+    if (!is_string($file) || ($file === '')) {
+        return '';
+    }
+
+    $icc = (@file_put_contents($file, $bytes) === strlen($bytes)) ? pg_image_icc_profile($file) : '';
+    @unlink($file);
+
+    return (pg_image_gd_icc_plan($icc, $out) === 'embed') ? $icc : '';
+}
+
+/**
  * A picture's pixels cut and flipped with GD: a JPEG stays a JPEG, any
- * other type becomes a PNG with its transparency.
+ * other type becomes a PNG with its transparency. The colour profile is
+ * kept, an Exif orientation is not (pg_image_editor_design_as_stored()).
  *
  * @param string $bytes
  * @param string $type    pg_image_editor_design_picture_type()
@@ -200,14 +292,21 @@ function pg_image_editor_design_redraw($bytes, $type, $picture)
     $result = (string) ob_get_clean();
     pg_image_destroy($cut);
 
-    return ($written && ($result !== '')) ? array($result, $out) : null;
+    if (!$written || ($result === '')) {
+        return null;
+    }
+
+    $icc = pg_image_editor_design_profile((string) $bytes, $out);
+    $profiled = ($icc !== '') ? pg_image_embed_icc($result, $icc) : false;
+
+    return array(is_string($profiled) ? $profiled : $result, $out);
 }
 
 /**
  * A picture of a page taken out of the package, through the checks of a
  * picture from this computer: within the part's bound, a PNG, JPEG, GIF or
  * WebP by its bytes that reads as a picture, cut and flipped as the file
- * shows it.
+ * shows it, its pixels the way up they are stored.
  *
  * @param ZipArchive $zip
  * @param array      $picture pg_pptx_canvas_slide()'s: part, crop, flip_h, flip_v
@@ -224,7 +323,7 @@ function pg_image_editor_design_picture_bytes($zip, $picture)
     }
 
     if (!pg_image_editor_design_redrawn($type, $picture)) {
-        return array($bytes, $type);
+        return array(($type === 'jpg') ? pg_image_editor_design_as_stored($bytes) : $bytes, $type);
     }
 
     if ((int) $size[0] * (int) $size[1] > PG_IMAGE_EDITOR_DESIGN_MAX_PIXELS) {

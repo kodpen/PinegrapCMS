@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of drawFiles() in workspace.js, or ''.
 function workspace_files_tab_test_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        drawFiles: function \(\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -49,7 +50,7 @@ function test_workspace_files_tab_row_meta_stays_on_one_line()
 {
 	pg_assert_true(strpos(workspace_files_tab_test_body(), "'fg-secondary ws-grow ws-file-meta'") !== false, 'the sender and time carry the one-line class');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*white-space: nowrap;[^}]*\}/', $css), 'the class keeps one line');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'and cuts it short');
 	// The sender and time take only what the name leaves: a long sender
@@ -60,7 +61,7 @@ function test_workspace_files_tab_row_meta_stays_on_one_line()
 
 function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains('var FILE_PAGE = 60;', $source, 'a page is 60 pictures');
 
 	$body = workspace_files_tab_test_body();
@@ -72,7 +73,7 @@ function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()
 	pg_assert_contains("img.decoding = 'async';", $body, 'a picture is decoded off the main thread');
 	pg_assert_contains("img.loading = 'lazy';", $body, 'and loaded when it comes near');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.ws-gallery-tile \{[^}]*aspect-ratio: 4 \/ 3;/', $css), 'a tile keeps its size before its picture arrives');
 
 	$strings = ws_file_edit_js_strings();
@@ -81,13 +82,13 @@ function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()
 
 function test_workspace_files_tab_shows_its_count()
 {
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 	preg_match('/\nfunction ws_channel_tab_counts\(\$channel\)\n\{\n(.*?)\n\}\n/s', $channels, $match);
 	$counts = $match[1] ?? '';
 	pg_assert_contains("'files'     => (int) db_value(\"SELECT COUNT(*) FROM ws_messages", $counts, 'the server counts the channel\'s files');
 	pg_assert_contains("file_id > 0 AND deleted_at = 0", $counts, 'as the Files tab reads them');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("['files', counts.files, 'tab_files_count']", $source, 'the Files tab carries the mark');
 
 	$strings = ws_file_edit_js_strings();
@@ -105,7 +106,7 @@ function test_workspace_files_tab_tiles_ask_a_small_copy()
 	pg_assert_same('/files/a.jpg?w=960', ws_file_thumb_url('/files/a.jpg?w=960'), 'a width already asked stays');
 	pg_assert_same(320, ws_file_thumb_width(), 'the copy get_file.php makes for a workspace file');
 
-	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 	pg_assert_contains("&& ((\$workspace_file === false) || isset(\$_GET['w']))", $get_file, 'get_file.php makes a workspace file\'s copy');
 	pg_assert_contains("\$derivative_request = array('width' => 320, 'format' => '');", $get_file, 'only at 320 px in its own format');
 
@@ -113,7 +114,7 @@ function test_workspace_files_tab_tiles_ask_a_small_copy()
 	pg_assert_contains('img.src = message.file.thumb || message.file.url;', $body, 'a tile draws the small copy');
 	pg_assert_contains('return { src: message.file.url,', $body, 'the viewer opens the original');
 
-	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$messages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	pg_assert_contains("'thumb'    => (\$kind === 'image') ? ws_file_thumb_url(", $messages, 'a picture\'s payload carries the copy\'s address');
 }
 
@@ -139,7 +140,7 @@ function test_workspace_files_tab_reads_the_server_a_page_at_a_time()
 	pg_assert_same(0, $empty['before'], 'and no cursor');
 	pg_assert_same(200, ws_channel_files_page_size(), 'a page is 200 files');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_channel_files_page(\$viewer, \$channel['id'], (int) (\$request['before'] ?? 0))", $actions, 'the tab\'s action reads a page');
 
 	$body = workspace_files_tab_test_body();

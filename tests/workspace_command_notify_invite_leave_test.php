@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
@@ -29,7 +30,7 @@ function workspace_command_nil_test_channel($kind = 'public')
 
 function workspace_command_nil_test_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -139,7 +140,7 @@ function test_workspace_command_notify_invite_leave_rights()
 	pg_assert_contains('ws_channel_membership($channel[\'id\'], $viewer[\'id\'])', workspace_command_nil_test_body('ws_command_gate_invite'), 'a member elsewhere');
 	pg_assert_contains('ws_command_gate_invite($viewer, \'invite\', $channel)', workspace_command_nil_test_body('ws_command_run_invite'), 'refused when run anyway');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$add = substr($actions, strpos($actions, "case 'ws_channel_members_add':"), 700);
 
 	pg_assert_contains("(\$channel['kind'] !== 'public') && !ws_channel_membership(\$channel['id'], \$viewer['id'])", $add, 'the rule /invite keeps is Add people\'s');

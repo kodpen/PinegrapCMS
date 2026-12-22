@@ -101,6 +101,10 @@ function test_assistant_picture_card()
 	pg_assert_same('/admin/view_folders.php?file=41&send=1', $card['send']);
 	pg_assert_false($card['pending']);
 
+	$binned = ws_talk_picture_card(array('file_id' => 41), 'pgbin_41_mug.png', '/admin/', '/');
+	pg_assert_same('mug.png', $binned['name'], 'a file in the Recycle Bin, under its own name');
+	pg_assert_same('/pgbin_41_mug.png', $binned['url'], 'the address stays the stored one');
+
 	pg_assert_same(null, ws_talk_picture_card(array('file_id' => 41), '', '/admin/', '/'), 'a file gone');
 	pg_assert_same(null, ws_talk_picture_card(array('file_id' => 0), 'x.png', '/admin/', '/'), 'no file');
 }

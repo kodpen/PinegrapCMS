@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 
 // Who did what, and the channel apart from it.
@@ -63,10 +64,10 @@ function test_bell_drawer_short_title_falls_back()
 // sends it as the row's title, and the push banner keeps the sentence.
 function test_bell_drawer_short_title_reaches_the_row()
 {
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
-	$agent = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_agent.php');
-	$display = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/notifications.php');
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$agent = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_agent.php');
+	$display = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
 
 	pg_assert_contains("\$short = ws_bell_title(\$kind, (string) (\$described['who'] ?? ''), \$described['place'] ?? null);", $notify);
 	pg_assert_contains("'short' => \$short['title'],", $notify);
@@ -93,7 +94,7 @@ function bell_drawer_js_part($js, $start)
 // the head's place, then the filters, the list and the push line.
 function test_bell_drawer_markup()
 {
-	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$at = strpos($output, "\$output_bell_drawer = '");
 	$drawer = ($at === false) ? '' : substr($output, $at, strpos($output, '</dialog>', $at) - $at);
 
@@ -141,7 +142,7 @@ function test_bell_drawer_markup()
 // opening, the bell's show class and the 20 s poll on the drawer's state.
 function test_bell_drawer_open_and_close()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$open = bell_drawer_js_part($js, 'window.pgBellOpen = function');
 	$poll = bell_drawer_js_part($js, 'function check_unread_notifications(');
 	$filter = bell_drawer_js_part($js, 'function pg_bell_filter_apply(');
@@ -185,7 +186,7 @@ function test_bell_drawer_open_and_close()
 // Only the list scrolls; the drawer is 30rem, the whole width on a phone.
 function test_bell_drawer_only_the_list_scrolls()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		$at = strpos($css, "\n" . $selector . ' {');
 		pg_assert_true($at !== false, $selector . ' rule is there');
@@ -205,7 +206,7 @@ function test_bell_drawer_only_the_list_scrolls()
 // the panel's thin one.
 function test_bell_drawer_head_title_size_and_bar()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		$at = strpos($css, "\n" . $selector . ' {');
 		pg_assert_true($at !== false, $selector . ' rule is there');
@@ -224,7 +225,7 @@ function test_bell_drawer_head_title_size_and_bar()
 // Which state the list shows (pg_bell_state()), run in node when it is there.
 function test_bell_drawer_state_choice()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$fn = bell_drawer_js_part($js, 'function pg_bell_state(') . "\n}";
 	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
 

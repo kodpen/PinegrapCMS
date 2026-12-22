@@ -24,9 +24,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_canvas_chips_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of the named function, up to the next function at the same indentation.
@@ -163,7 +165,7 @@ function test_designer_canvas_chip_and_band_rules()
 
 	// The red section warning only where the page replaces the children.
 	pg_assert_contains('var _SD_SECTION_KEEPS_CHILDREN = { recipient_picker: 1, comment_watchers: 1, form_step_nav: 1, password_rules: 1, guest: 1 };', $source, 'sections whose children the page keeps');
-	pg_assert_contains('if (_hasChildren && (_SD_SECTION_KEEPS_CHILDREN[_sec] || _SD_BOOKING_KEEPS_CHILDREN[_sec])) {', $source, 'no warning on a section that keeps its children');
+	pg_assert_contains('if (_hasChildren && (_SD_SECTION_KEEPS_CHILDREN[_sec] || _SD_BOOKING_KEEPS_CHILDREN[_sec] || (_sec === \'data_view\' && _sdDataViewKeepsChildren(node)))) {', $source, 'no warning on a section that keeps its children');
 	pg_assert_contains("_hint.title = _sdT('The child elements here are replaced with BACKEND HTML at render time');", $source, 'the warning says in its title what is wrong');
 }
 

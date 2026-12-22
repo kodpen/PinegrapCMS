@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_feed_layout_item_page_name()
 {
 	pg_assert_same('blog-post', pg_sw_feed_layout_item_page_name('<a href="{path}blog-post?r=^^reference_code^^">x</a>'), 'link in the layout');
@@ -41,7 +43,7 @@ function test_comment_form_signed_in()
 // so a layout without the link or a page that is gone leaves no warning.
 function test_feed_item_page_lookup_guarded()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
 	pg_assert_contains('$form_item_view_page_name = pg_sw_feed_layout_item_page_name($layout);', $src, 'helper used');
 	pg_assert_contains("isset(\$row['page_id']) ? \$row['page_id'] : ''", $src, 'missing row is no page');
 	pg_assert_same(false, strpos($src, '$form_item_view_page_name = $matches[2];') !== false, 'bare match read gone');
@@ -49,7 +51,7 @@ function test_feed_item_page_lookup_guarded()
 
 function test_comment_form_uses_signed_in_check()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains('$comment_form_signed_in = pg_comment_form_signed_in(isset($_SESSION[\'sessionusername\']), $user);', $src, 'flag set');
 	pg_assert_same(false, strpos($src, "(isset(\$_SESSION['sessionusername']) == FALSE)\n                            || ((\$user['role'] != '')") !== false, 'old session-only test gone');
 }

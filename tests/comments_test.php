@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The decision table. Each row: page type, record view widget on the page,
 // posted item type, expected refusal ('' = accepted). The posted id is 12, the
 // widget shows record 12 to this visitor and the page shows item 12, so only
@@ -251,7 +253,7 @@ function test_comments_thread_verify_without_page()
 // and the typed text must not turn up on another record's form.
 function test_comments_thread_add_comment_wiring()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_comment.php');
 
 	$verify = strpos($add, 'pg_comment_thread_verify($page_id, $page_type, $item_type, $item_id)');
 	$gates = array(
@@ -360,5 +362,5 @@ function test_comments_watcher_queries_escape_the_address()
 	pg_assert_same(array(), $raw, 'USER_EMAIL_ADDRESS quoted into SQL without escape()');
 	// The scan above passes as well when the handler stops matching by
 	// address at all, so the escaped match must still be there.
-	pg_assert_true((bool) preg_match('/email_address\s*=\s*\'"\s*\.\s*(?:e|escape)\(\s*USER_EMAIL_ADDRESS\s*\)\s*\.\s*"\'/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php')), 'the handler still matches the member by address');
+	pg_assert_true((bool) preg_match('/email_address\s*=\s*\'"\s*\.\s*(?:e|escape)\(\s*USER_EMAIL_ADDRESS\s*\)\s*\.\s*"\'/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php')), 'the handler still matches the member by address');
 }

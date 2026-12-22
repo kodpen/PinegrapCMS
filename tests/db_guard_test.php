@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
 
 // A fresh, empty state directory; the guard reads it from the override.
@@ -246,8 +247,8 @@ function test_db_guard_unavailable_bodies()
 // and its text (user name, host) stays off the public page.
 function test_db_guard_hard_failure_is_logged_not_shown()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
-	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	$router = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
 
 	pg_assert_false(strpos($core, "h(\$err)") !== false, 'db_connect() prints no mysqli error text');
 	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$connect_errno", $core);

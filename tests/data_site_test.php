@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function data_site_test_table($levels = array())
 {
 	return array_merge(array(
@@ -217,7 +219,7 @@ function test_data_site_rules_limits_captcha_and_events()
 
 function data_site_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function data_site_test_step()
@@ -456,7 +458,7 @@ function test_data_site_access_tab_on_the_share_window()
 {
 	$screen = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php'));
 	$module = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site_tab.php'));
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/data_site_tab.php'));
 
 	pg_assert_true(in_array('site_save', ws_wtable_actions_without_workspace(), true), 'the save answers with the Workspace off');
 	pg_assert_contains("case 'site_save':", $screen, 'the screen saves the tab');

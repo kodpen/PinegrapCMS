@@ -528,7 +528,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoices_document',
             'returns' => 'ErpDocument',
             'summary' => 'The invoice as a PDF',
-            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. A draft has no document until it is issued and answers 404.',
+            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. It is the copy kept when the invoice was issued; a cancelled invoice prints with its cancellation mark. A draft has no document until it is issued and answers 404, and so does a purchase invoice: its document is the supplier\'s.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

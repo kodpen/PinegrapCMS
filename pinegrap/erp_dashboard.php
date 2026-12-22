@@ -114,16 +114,11 @@ if ($low_stock_count > 0) {
         'bi-box-seam', 'erp_stock_minimums.php?show=low', 'fg-danger', 'amber');
 }
 
-$over_limit_accounts = function_exists('erp_credit_over_accounts') ? erp_credit_over_accounts(100) : array();
+$over_limit = function_exists('erp_credit_over_summary') ? erp_credit_over_summary() : array('count' => 0, 'total' => 0);
 
-if (!empty($over_limit_accounts)) {
-    $over_total = 0;
-    foreach ($over_limit_accounts as $over_account) {
-        $over_total += (int) $over_account['over_by'];
-    }
-
-    $cards_month[] = $card(lang('Over their credit limit'), (string) count($over_limit_accounts),
-        lang(array('string' => '{var:1} over in all', 'vars' => erp_money_out($over_total))),
+if ($over_limit['count'] > 0) {
+    $cards_month[] = $card(lang('Over their credit limit'), (string) $over_limit['count'],
+        lang(array('string' => '{var:1} over in all', 'vars' => erp_money_out($over_limit['total']))),
         'bi-speedometer2', 'erp_accounts.php?filter=over_limit', 'fg-danger', 'rose');
 }
 

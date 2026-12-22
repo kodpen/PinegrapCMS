@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A product with no history yet gets its first row, whatever the price.
 function test_price_history_changes_first_row()
 {
@@ -747,7 +749,7 @@ function test_price_history_window_sql_reads_currency()
 // does not leave the price changes of every product after it out.
 function test_price_history_record_goes_on_after_a_failed_chunk()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
 	$start = strpos($source, 'function pg_price_history_record(');
 	$end = strpos($source, 'function &pg_price_history_queue_state(');
 

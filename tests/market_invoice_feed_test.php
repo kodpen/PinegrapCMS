@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of the order invoice writer, up to its closing brace.
 function market_invoice_feed_test_writer()
 {
@@ -94,7 +96,7 @@ function test_market_invoice_writer_uses_the_order_currency()
 // credit's own.
 function test_market_invoice_gift_card_currency()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
 	pg_assert_contains("\$amount_base = \$foreign ? erp_to_base(\$amount, \$exchange_rate) : \$amount;", $source, 'the credit converts at the given rate');
 	pg_assert_contains("'amount_base' => (int) \$credit['amount_base'],", $source, 'the reversal takes back the same base value');
@@ -181,6 +183,6 @@ function test_market_feed_setup()
 
 	pg_assert_true(pg_product_feed_error_text('no_market') !== pg_product_feed_error_text('unknown_code'), 'no_market has its own text');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.save.php');
 	pg_assert_contains("pg_product_feed_posted_market(post_value('product_feed_market_id'), pg_product_feed_market_choices())", $save, 'the save checks the posted market');
 }

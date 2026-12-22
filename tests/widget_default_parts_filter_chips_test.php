@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The attributes the listing read, as the renderer keeps them.
 function _parts_fc_attrs()
 {
@@ -194,7 +196,7 @@ function test_widget_parts_filter_chips_match_the_old_markup()
 	)), _parts_fc_rows(), true, $clear);
 	pg_assert_contains('Colour: Red &amp; Blue', $new, 'a label escaped once');
 	pg_assert_true(strpos($new, 'style=') === false, 'no inline style: the look is in the stylesheet');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
 	pg_assert_contains('.pg-sw-attr-active-filters > .badge{font-weight:normal}', $css, 'the weight');
 	pg_assert_contains('.pg-sw-attr-active-filters > .badge > .bi-x-lg{font-size:.7em}', $css, 'the cross');
 }
@@ -215,7 +217,7 @@ function test_widget_parts_filter_chips_placed_and_retired()
 		pg_assert_false(isset($raw[$t]), $t . ' not raw');
 	}
 	pg_assert_false(in_array('__filter_chips', pg_sw_cond_denied_tokens(), true), 'a condition may name it: nothing looks for it');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	foreach (array('__filter_chips', '__filter_chips_inner_html', '__active_filters_html', '__active_filters_inner_html', 'filter_chips', 'active_filters') as $t) {
 		pg_assert_false((bool)preg_match("/'" . $t . "'\\s*=>/", $src), $t . ' not filled, no section map entry');
 	}
@@ -232,7 +234,7 @@ function test_widget_parts_filter_chips_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));

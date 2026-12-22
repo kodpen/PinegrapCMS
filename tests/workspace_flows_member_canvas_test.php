@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_member.php');
@@ -36,7 +37,7 @@ function ws_flows_member_canvas_test_source($path)
 	static $read = array();
 
 	if (!isset($read[$path])) {
-		$read[$path] = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$read[$path] = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	}
 
 	return $read[$path];

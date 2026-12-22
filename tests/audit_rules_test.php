@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
 require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
@@ -211,7 +212,7 @@ function test_check_audit_rules_names_a_checker_without_a_row()
 // finished is recorded as the job's run.
 function test_audit_run_takes_the_job_lock()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/audit_run.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/audit_run.php');
 
 	pg_assert_same(1, preg_match("/\\\$job = \\(\\\$pass === 'a11y'\\) \\? 'seo_a11y_job' : 'seo_analyze_job';/", $source), 'the job of each pass');
 	pg_assert_same(1, preg_match("/if \\(!pg_cron_claim\\(\\\$job\\)\\) \\{.*?Another run of this pass is going.*?go\\(\\\$return\\);\\s*\\}\\s*register_shutdown_function\\('pg_cron_release', \\\$job\\);/s", $source), 'claimed, refused with a notice, released at shutdown');
@@ -239,7 +240,7 @@ function test_editor_audit_empty_control_goes_under_one_concept()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _sdAuditIssueFitsConcept(');
 	pg_assert_true($from !== false, '_sdAuditIssueFitsConcept() is in the designer');
 	$to = strpos($source, "\n    }\n", $from);

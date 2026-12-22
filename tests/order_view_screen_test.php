@@ -21,10 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The lists the totals and the layout read are set before either layout runs.
 function test_order_view_screen_defaults_before_layouts()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
 	$layouts = strpos($source, "if (\$layout_type == 'system' || !\$layout_type) {");
 
 	foreach (array("\$recurring_products_exist = false;", "\$applied_offers = array();", "\$output_recurring_products = '';") as $default) {
@@ -43,14 +45,14 @@ function test_order_view_screen_defaults_before_layouts()
 // The layout shows the tracking line only when the ship to has a number.
 function test_order_view_layout_tracking_line()
 {
-	pg_assert_contains("<?php if (\$status != 'incomplete' and \$recipient['shipping_tracking_numbers']):?>", file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/view_order.php'));
+	pg_assert_contains("<?php if (\$status != 'incomplete' and \$recipient['shipping_tracking_numbers']):?>", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/view_order.php'));
 }
 
 // The order history actions answer through lang().
 function test_order_history_messages_translated()
 {
 	foreach (array('order_history_retrieve_order', 'order_history_reorder', 'order_history_delete_order') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_contains("output_error(lang('The order could not be found.') . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');", $source, $screen);
 		pg_assert_same(0, preg_match("/output_error\('The order|output_error\('You do not/", $source), $screen . ': English-only message');
@@ -62,7 +64,7 @@ function test_order_history_messages_translated()
 // ownership check and outside the custom layout, once prepare() has run.
 function test_order_view_screen_returns()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
 	$owner = strpos($source, 'if (!pg_order_view_owner_matches($order_user_id, $user_id)) {');
 	// The whole gate: USER_ID owns the order, and the page is not an e-mail.
 	$visible = strpos($source, "if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, \$order_user_id, !empty(\$render_context['email']))) {");
@@ -78,7 +80,7 @@ function test_order_view_screen_returns()
 	$answer = strpos($source, "new liveform('order_receipt')");
 	pg_assert_true(($answer !== false) && ($answer > $visible) && ($answer < $block), 'the answer is read for the owner');
 	pg_assert_true(strpos($source, '$return_answer->remove();', (int) $answer) !== false, 'and cleared');
-	pg_assert_contains("new liveform('order_receipt')", file_get_contents(PG_FUNCTIONS_DIR . '/order_return.php'), 'the endpoint answers there');
+	pg_assert_contains("new liveform('order_receipt')", pg_test_read_source(PG_FUNCTIONS_DIR . '/order_return.php'), 'the endpoint answers there');
 
 	pg_assert_contains('$output_return_messages . $output . $output_returns', $source, 'system layout');
 	pg_assert_contains('$output_return_messages . $content . $output_returns', $source, 'custom layout');

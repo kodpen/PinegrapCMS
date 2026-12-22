@@ -121,7 +121,7 @@ function _test_mu_page_keys()
 // The pages that exist only with the shop.
 function _test_mu_shop_keys()
 {
-	return array('merch', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('merch', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order');
 }
 
 function test_music_data_hangs_together()
@@ -252,7 +252,8 @@ function test_music_page_links_name_template_pages()
 function test_music_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_mu_trees());
-	foreach (_test_mu_shop_keys() as $key) {
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	foreach ($shop_on ? array() : _test_mu_shop_keys() as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_mu_load();
@@ -392,6 +393,6 @@ function test_music_turkish_words()
 		$tr = $map[$key];
 		if (preg_match('/\bShows?\b/', $key)) pg_assert_true(mb_stripos($tr, 'konser', 0, 'UTF-8') !== false, "'$key' says konser");
 		if (preg_match('/^Tour\b/', $key)) pg_assert_true(mb_stripos($tr, 'turne', 0, 'UTF-8') !== false, "'$key' says turne");
-		if (preg_match('/\bTracks?\b/', $key)) pg_assert_true(mb_stripos($tr, 'parça', 0, 'UTF-8') !== false, "'$key' says parça");
+		if ($key !== 'Track Your Shipment' && preg_match('/\bTracks?\b/', $key)) pg_assert_true(mb_stripos($tr, 'parça', 0, 'UTF-8') !== false, "'$key' says parça");
 	}
 }

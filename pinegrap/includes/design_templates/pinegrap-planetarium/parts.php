@@ -159,6 +159,16 @@ $planetarium = array(
     'hours'   => lang('Open Tuesday to Sunday, 10:00 to 18:00'),
     'nights'  => lang('Telescope nights from dusk on clear Fridays and Saturdays'),
     'darksky' => lang('A dark-sky site forty minutes out of town for the star parties'),
+    // The places of the visit page's map, the first records of the Add a
+    // Place form. The coordinates are samples.
+    'places'  => array(
+        array('name' => lang('The planetarium'), 'address' => lang('Observatory Hill, Starlight Road'),
+            'hours' => lang('Open Tuesday to Sunday, 10:00 to 18:00'), 'phone' => '+90 555 000 00 00', 'latitude' => '41.0632', 'longitude' => '29.0605',
+            'getting_here' => lang('Buses stop at the foot of the hill; from there the path climbs five minutes to the dome.')),
+        array('name' => lang('The dark-sky site'), 'address' => lang('Heather Moor, North Road'),
+            'hours' => lang('Open on star party nights only'), 'phone' => '', 'latitude' => '41.1874', 'longitude' => '29.3216',
+            'getting_here' => lang('Forty minutes by car from the planetarium: turn in at the wooden gate and leave only your side lights on.')),
+    ),
 );
 
 // The opening hours, line by line (the visit page and the footer say them
@@ -274,10 +284,9 @@ $telescopes = array(
 
 // ── Tickets and memberships with their prices ───────────────────────────
 
-// The tickets. With the shop each is a product of the Tickets group; the
-// tickets page lists them with their prices. One table of prices feeds
-// both, so the page and the cart show one figure. A ticket is shown at the
-// door from the receipt.
+// The tickets. Each is a product of the Tickets group, which the tickets
+// and the buy tickets page list. A ticket is shown at the door from the
+// receipt.
 $tickets = array(
     'dome_adult'  => array('title' => lang('Dome Show Ticket, Adult'), 'who' => lang('Ages 16 and over')),
     'dome_child'  => array('title' => lang('Dome Show Ticket, Child'), 'who' => lang('Ages 3 to 15; under 3 free on a lap')),
@@ -291,8 +300,8 @@ $ticket_prices = array(
     'night'       => array('USD' => 12, 'EUR' => 11, 'GBP' => 9, 'TRY' => 400),
 );
 
-// The memberships: a year of the sky. With the shop each is a product of
-// the Memberships group; the memberships page lists them.
+// The memberships: a year of the sky. Each is a product of the Memberships
+// group, which the memberships and the buy tickets page list.
 $memberships = array(
     'single' => array('title' => lang('Single Membership'), 'who' => lang('One adult'),
         'benefits' => array(lang('Free dome shows for a year'), lang('Half price at telescope nights'), lang('The members\' sky letter each month'), lang('10% off in the shop'))),
@@ -307,6 +316,17 @@ $membership_prices = array(
     'patron' => array('USD' => 400, 'EUR' => 370, 'GBP' => 320, 'TRY' => 13500),
 );
 
+// The gifts to the observatory: donation products, whose amount the giver
+// types in the cart; the price is only the amount the cart suggests.
+$observatory_gifts = array(
+    'open_night' => array('title' => lang('Keep a Telescope Night Free'),
+        'text'  => lang('A gift towards the evenings when anyone may climb the hill and look through a telescope without a ticket.'),
+        'price' => array('USD' => 20, 'EUR' => 20, 'GBP' => 15, 'TRY' => 600)),
+    'school'     => array('title' => lang('Bring a Class Under the Dome'),
+        'text'  => lang('A gift towards the seats and the bus of a class whose school cannot pay for the visit.'),
+        'price' => array('USD' => 50, 'EUR' => 45, 'GBP' => 40, 'TRY' => 1500)),
+);
+
 // A price of the template as the shop writes it: the figure for the site's
 // base currency, USD's figure for a currency not listed (the same choice
 // _pg_tpl_catalog() makes for a product), with the base currency's symbol.
@@ -314,10 +334,6 @@ $base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENC
 $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
-};
-// A membership's "… a year" words.
-$membership_price_text = function ($key) use ($membership_prices, $money) {
-    return sprintf(lang('%s a year'), $money($membership_prices[$key]));
 };
 
 // ── School visits and the astronomers ───────────────────────────────────

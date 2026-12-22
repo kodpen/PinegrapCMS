@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -122,7 +124,7 @@ function test_marketplace_listing_articles_search_folds_turkish_letters_and_acce
 // 'İnterkomlar' and 'ışık' finds 'Işık'.
 function test_google_taxonomy_search_folds_turkish_letters_and_accents()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 	$start = strpos($source, 'function pg_pb_google_taxonomy_search(');
 
@@ -266,7 +268,7 @@ function test_marketplace_listing_articles_read_time_reset_rule()
 
 function marketplace_listing_articles_test_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	if (!preg_match('/^function upgrade_2026_11_0_mp_category_attributes_read\(\) \{\n(.*?)\n\}\n/ms', $source, $match)) {
 		return '';
@@ -277,7 +279,7 @@ function marketplace_listing_articles_test_step()
 
 function test_marketplace_listing_articles_schema_step_is_called_once_under_its_label()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337\n"), 'called once from upgrade_to_2026_11_0()');
 	pg_assert_same(1, substr_count($source, '// 11.0.337'), 'the label is its own');

@@ -359,17 +359,22 @@ if ($_POST) {
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-recurring');
     }
 
+    // The page lands on the e-mail card, so the answer is drawn in that card
+    // (see $mail_result below), not at the page top out of sight.
     if (($_POST['erp_action'] ?? '') === 'mail') {
 
         $sent = erp_mail_invoice_send($invoice_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''),
             (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
 
-        if ($sent['success']) {
-            $liveform->add_notice($sent['official']
+        $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] = array(
+            'type' => $sent['success'] ? 'notice' : 'error',
+            'text' => !$sent['success'] ? (string) $sent['error'] : ($sent['official']
                 ? lang('The invoice was e-mailed, with the official copy of the e-document.')
-                : lang('The invoice was e-mailed.'));
-        } else {
-            $liveform->mark_error($sent['field'], h($sent['error']));
+                : lang('The invoice was e-mailed.')),
+            'field' => (string) ($sent['field'] ?? ''),
+        );
+
+        if (!$sent['success']) {
             $_SESSION['software']['erp_mail_draft'][$invoice_id] = array(
                 'to' => (string) ($_POST['mail_to'] ?? ''),
                 'subject' => (string) ($_POST['mail_subject'] ?? ''),
@@ -1303,6 +1308,17 @@ $has_own_pdf = erp_archive_keeps_rendering((string) $invoice['direction']);
 // already went out in.
 $output_mail = '';
 $output_mail_button = '';
+$output_mail_result = '';
+$mail_result = $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] ?? null;
+unset($_SESSION['software']['erp_invoice_mail_result'][$invoice_id]);
+$mail_to_invalid = is_array($mail_result) && (($mail_result['field'] ?? '') === 'mail_to');
+
+if (is_array($mail_result)) {
+    $mail_error = (($mail_result['type'] ?? '') === 'error');
+    $output_mail_result = '<div id="erp-mail-result" class="alert theme-' . ($mail_error ? 'danger' : 'success') . ' d-flex align-items-start gap-3" role="' . ($mail_error ? 'alert' : 'status') . '">'
+        . '<i class="bi ' . ($mail_error ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill') . '" aria-hidden="true"></i><div class="flex-grow-1 min-w-0">' . h((string) ($mail_result['text'] ?? '')) . '</div></div>';
+}
+
 $mail_invoice = function_exists('erp_mail_invoice') ? erp_mail_invoice($invoice_id) : null;
 
 if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && erp_mail_ready()) {
@@ -1324,7 +1340,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap" data-sort="' . (int) $mail['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break">' . h((string) $mail['to_address']) . '
+                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address']) . '
                     ' . (((string) $mail['attachments'] !== '') ? '<div class="small fg-secondary"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h((string) $mail['attachments']) . '</div>' : '') . '
                     ' . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . (((string) $mail['mode'] === 'auto') ? lang('On its own') : h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—')) . '</td>
@@ -1349,7 +1365,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                 <input type="hidden" name="erp_action" value="mail" />
                 <div class="col-12 md:col-6">
                     <label class="form-label" for="mail_to">' . lang('Recipient e-mail') . '</label>
-                    <input type="text" class="form-control" id="mail_to" name="mail_to" value="' . h((string) $mail_defaults['to']) . '" maxlength="500" inputmode="email" spellcheck="false" autocapitalize="off" autocomplete="off" required />
+                    <input type="text" class="form-control' . ($mail_to_invalid ? ' is-invalid' : '') . '" id="mail_to" name="mail_to" value="' . h((string) $mail_defaults['to']) . '" maxlength="500" inputmode="email" spellcheck="false" autocapitalize="off" autocomplete="off" required' . ($mail_to_invalid ? ' aria-invalid="true" aria-describedby="erp-mail-result"' : '') . ' />
                     <div class="form-text">' . (((string) $mail_defaults['to'] === '')
                         ? lang('The account has no e-mail address. Type one, or add it to the account.')
                         : lang('More than one address: separate them with commas.')) . '</div>
@@ -1379,7 +1395,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     ' . lang('E-mail to the customer') . '
                 </div>
                 <div class="card-body">
-                    ' . $output_mail_form . '
+                    ' . $output_mail_result . $output_mail_form . '
                     ' . (($mail_rows !== '') ? '
                     <div class="table-responsive mt-5">
                         <table class="table table-sm align-middle mb-0" data-pg-sort>
@@ -1540,6 +1556,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . (($output_mail === '') ? $output_mail_result : '') . '
 
             ' . $output_toolbar . '
         </div>

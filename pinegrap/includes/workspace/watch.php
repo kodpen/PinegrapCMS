@@ -1112,7 +1112,7 @@ function ws_events_forms()
         INNER JOIN page p ON p.page_id = c.page_id
         ORDER BY c.form_name, p.page_name
         LIMIT 300") as $row) {
-        $name = ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'];
+        $name = ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : pg_row_own_name((string) $row['page_name'], $row['page_id']);
         $out[(int) $row['page_id']] = $name;
     }
 

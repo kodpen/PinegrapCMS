@@ -80,6 +80,83 @@ function test_assistant_screen_links_panel_gates()
 	pg_assert_same('Pages', $all['view_pages.php']['english']);
 }
 
+// What helpers/assistant_screens_run.php gives for rows of the user table:
+// a row of its own id for each, with no right but those in $rows.
+function assistant_screen_links_test_run($rows)
+{
+	$sent = array();
+
+	foreach (array_values($rows) as $index => $row) {
+		$sent[] = $row + array(
+			'user_id'                  => (string) ($index + 1),
+			'user_role'                => '3',
+			'user_disabled_at'         => '0',
+			'user_create_pages'        => '0',
+			'user_manage_visitors'     => 'no',
+			'user_manage_forms'        => 'no',
+			'user_manage_emails'       => 'no',
+			'user_manage_ecommerce'    => 'no',
+			'manage_ecommerce_reports' => '0',
+			'user_manage_contacts'     => 'no',
+			'user_manage_calendars'    => 'no',
+		);
+	}
+
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/assistant_screens_run.php') . ' ' . escapeshellarg(json_encode($sent)) . ' 2>&1');
+	$parts = explode('@@RESULT@@', $output);
+	$results = isset($parts[1]) ? json_decode($parts[1], true) : null;
+
+	pg_assert_true(is_array($results), 'the helper answered: ' . $output);
+
+	return is_array($results) ? array_combine(array_keys($rows), $results) : array();
+}
+
+// The panel screens of a talk are the ones the person's own Ctrl+K list
+// offers: each role, and a basic user with one right at a time.
+function test_assistant_screen_links_follow_the_persons_own_rights()
+{
+	$results = assistant_screen_links_test_run(array(
+		'administrator' => array('user_role' => '0'),
+		'designer'      => array('user_role' => '1'),
+		'manager'       => array('user_role' => '2'),
+		'basic'         => array(),
+		'create pages'  => array('user_create_pages' => '1'),
+		'visitors'      => array('user_manage_visitors' => 'yes'),
+		'forms'         => array('user_manage_forms' => 'yes'),
+		'emails'        => array('user_manage_emails' => 'yes'),
+		'store'         => array('user_manage_ecommerce' => 'yes'),
+		'reports'       => array('manage_ecommerce_reports' => '1'),
+		'contacts'      => array('user_manage_contacts' => 'yes'),
+		'calendars'     => array('user_manage_calendars' => 'yes'),
+	));
+
+	foreach ($results as $who => $result) {
+		pg_assert_same($result['signed_in'], $result['offered'], $who . ': the screens of the signed-in person');
+		pg_assert_same(array(), $result['warnings'], $who . ': no PHP warning');
+	}
+
+	pg_assert_true(in_array('view_menus.php', $results['designer']['offered'], true), 'a designer is offered the menus');
+	pg_assert_false(in_array('view_menus.php', $results['manager']['offered'], true), 'a manager is not');
+	pg_assert_true(in_array('view_users.php', $results['manager']['offered'], true), 'a manager is offered the users');
+	pg_assert_false(in_array('view_users.php', $results['basic']['offered'], true), 'a basic user is not');
+
+	foreach (array('create pages', 'visitors', 'forms', 'emails', 'store', 'reports', 'contacts', 'calendars') as $right) {
+		pg_assert_true(count($results[$right]['offered']) > count($results['basic']['offered']), $right . ': the right opens its screens');
+	}
+}
+
+// An account with no role stored, or a disabled one, is offered no screen.
+function test_assistant_screen_links_no_role_opens_nothing()
+{
+	foreach (assistant_screen_links_test_run(array(
+		'no role'  => array('user_role' => null),
+		'disabled' => array('user_role' => '0', 'user_disabled_at' => '1700000000'),
+	)) as $who => $result) {
+		pg_assert_same(array(), $result['offered'], $who);
+		pg_assert_same(array(), $result['warnings'], $who . ': no PHP warning');
+	}
+}
+
 // find_screen: the screens holding most of the words, best first, in any
 // letters of Turkish.
 function test_assistant_screen_links_find()

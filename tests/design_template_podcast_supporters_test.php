@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template, the shop's pages and the node
 // walk.
 require_once(__DIR__ . '/design_template_podcast_test.php');
@@ -71,7 +73,7 @@ function test_podcast_supporters_pages_and_widgets()
 	$folders = array('support' => 'public', 'supporters_home' => 'supporters', 'bonus_outtakes' => 'supporters', 'bonus_askus' => 'supporters',
 		'bonus_live' => 'supporters', 'product' => 'public', 'cart' => 'public', 'checkout' => 'public', 'order' => 'public', 'email_order' => 'private');
 	pg_assert_same(array_keys($folders), array_keys($d['pages']));
-	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_monthly', 'buy_gift', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'),
+	pg_assert_same(array('buy_tiers', 'buy_monthly', 'buy_gift', 'buy_once', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'),
 		array_keys($d['widgets']));
 	$known = array_flip(_test_ppd_page_keys());
 	$shop = _test_ppd_shop_keys();
@@ -94,19 +96,21 @@ function test_podcast_supporters_pages_and_widgets()
 	}
 }
 
-// A group per tier holds its one product, which renews the membership; the
-// gift has no membership days (it would renew the buyer's own).
+// The tiers' group holds the three tiers, each renewing the membership; the
+// gift has no membership days (it would renew the buyer's own), and the
+// one-off gift is a donation that opens none.
 function test_podcast_supporters_catalog()
 {
 	$d = _test_ppdu_load();
 	$groups = $d['catalog']['groups'];
 	pg_assert_same('root', $groups['supporters']['parent'], 'the Supporters group sits under the top group');
 	$skus = array();
-	foreach ($d['tiers'] as $key => $t) {
-		$g = $groups['support_' . $key];
-		pg_assert_same('supporters', $g['parent'], "$key: under Supporters");
-		pg_assert_same(1, count($g['products']), "$key: one product, so its buy box lists it alone");
-		$p = $g['products'][0];
+	$g = $groups['support_tiers'];
+	pg_assert_same('supporters', $g['parent'], 'the tiers: under Supporters');
+	pg_assert_same(count($d['tiers']), count($g['products']), 'the tiers\' group lists every tier');
+	foreach (array_keys($d['tiers']) as $n => $key) {
+		$t = $d['tiers'][$key];
+		$p = $g['products'][$n];
 		pg_assert_same($t['sku'], $p['sku'], "$key: the tier's SKU");
 		pg_assert_same($t['price'], $p['price'], "$key: the tier's prices");
 		pg_assert_same($d['membership_days'], $p['membership_days'], "$key: renews the membership");
@@ -133,32 +137,46 @@ function test_podcast_supporters_catalog()
 	pg_assert_false(isset($gift['membership_days']), 'the gift does not renew the buyer\'s membership');
 	pg_assert_false($gift['shippable'], 'the gift is not shipped');
 	$skus[] = $gift['sku'];
+	pg_assert_same(1, count($groups['support_once']['products']), 'the one-off gift: one product, so its buy box lists it alone');
+	$once = $groups['support_once']['products'][0];
+	pg_assert_true($once['donation'], 'the giver types the amount of the one-off gift');
+	pg_assert_false(isset($once['membership_days']), 'the one-off gift opens no membership');
+	pg_assert_false($once['shippable'], 'the one-off gift is not shipped');
+	$skus[] = $once['sku'];
 	pg_assert_same(count($skus), count(array_unique($skus)), 'every SKU is its own');
 	foreach ($skus as $sku) pg_assert_true(strpos($sku, 'PODCAST-') === 0, "$sku names the template");
 	foreach ($d['widgets'] as $key => $w) {
 		if (strpos($key, 'buy_') !== 0) continue;
 		$group = substr($key, 4);
 		pg_assert_same('{{product_group:support_' . $group . '}}', $w['config']['product_group_id'], "$key lists its group");
-		pg_assert_same(1, $w['config']['max_results'], "$key lists one product");
+		if ($key === 'buy_tiers') pg_assert_true($w['config']['max_results'] >= count($d['tiers']), 'the tiers\' listing has room for every tier');
+		else pg_assert_same(1, $w['config']['max_results'], "$key lists one product");
+		$tree = json_encode($w['tree']);
+		foreach (array('__price_formatted', '__reference_price', '__reference_label', 'catalog_add_to_cart') as $token) {
+			pg_assert_contains('"' . $token . '"', $tree, "$key carries $token");
+		}
+		pg_assert_contains('"ppd-price ', $tree, "$key sets the price in the template's look");
 		pg_assert_same('{{tab:cart}}', $w['config']['add_to_cart_next_page_id'], "$key opens the cart");
 	}
 	pg_assert_same('{{tab:support}}', $d['widgets']['product_detail']['config']['catalog_listing_page_id'], 'the product page leads back to the support page');
 	pg_assert_same('{{tab:email_order}}', $d['widgets']['checkout']['config']['order_receipt_email_page_id'], 'the checkout sends the receipt');
 }
 
-// Every tier is on the support page with its price, its buy box and the
-// contact page beside it; the gift has its own buy box.
+// The support page places the tiers' listing and the buy boxes and names
+// every tier in words, with the contact page beside them. It writes no
+// price of its own: each comes from the catalog, so an offer or a price
+// changed in the shop shows.
 function test_podcast_supporters_support_page()
 {
 	$d = _test_ppdu_load();
 	$tree = $d['pages']['support']['tree'];
 	$json = json_encode($tree);
 	foreach ($d['tiers'] as $key => $t) {
-		pg_assert_contains(json_encode($t['title']), $json, "$key is on the support page");
-		pg_assert_contains(json_encode($d['money']($t['price'])), $json, "$key: its price as the shop writes it");
+		pg_assert_false(strpos($json, trim(json_encode($d['money']($t['price'])), '"')) !== false, "$key: its price is the catalog's");
 	}
-	pg_assert_contains(json_encode($d['money']($d['gift_memberships']['gift']['price'])), $json, 'the gift\'s price');
-	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_monthly', 'buy_gift'), _test_ppdu_widgets_placed($tree), 'a buy box per tier, the monthly tier and the gift');
+	pg_assert_false(strpos($json, trim(json_encode($d['money']($d['gift_memberships']['gift']['price'])), '"')) !== false, 'the gift\'s price is the catalog\'s');
+	foreach (array('Listener', 'Friend', 'Patron') as $word) pg_assert_contains($word, $json, "the page names $word without the shop");
+	pg_assert_same(array('buy_tiers', 'buy_monthly', 'buy_gift', 'buy_once'), _test_ppdu_widgets_placed($tree), 'the tiers, the monthly tier, the gift and the one-off gift');
 	// The monthly tier's band: found by the site search, fading in.
 	$band = null;
 	foreach ($tree['children'] as $top) {
@@ -215,7 +233,7 @@ function test_podcast_supporters_receipt()
 		pg_assert_contains('"' . $token . '"', $json, "the receipt reads $token");
 	}
 	pg_assert_true(in_array('supporters_home', _test_ppdu_links($tree), true), 'the receipt leads into the supporters\' area');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	preg_match_all('/#[0-9a-f]{6}\b/i', $src, $colors);
 	foreach (array_unique($colors[0]) as $hex) {
 		pg_assert_true(in_array(strtolower($hex), array('#c2410c', '#fed7aa', '#fff7ed', '#ffffff', '#1f2937', '#4b5563'), true), "e-mail colour $hex is the template's");
@@ -250,7 +268,7 @@ function test_podcast_supporters_links_ids_and_classes()
 
 function test_podcast_supporters_no_fixed_dates()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $src), 'no month in the sample');
@@ -264,7 +282,7 @@ function test_podcast_supporters_turkish_words()
 	$d = _test_ppdu_load();
 	$names = array();
 	foreach ($d['pages'] as $p) $names[$p['name']] = true;
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

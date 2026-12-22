@@ -17,13 +17,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/account_sync.php');
 
 // The body of one function of a file, for the checks that read the code.
 function erp_account_sync_hunt_test_section($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$from = strpos($source, 'function ' . $function . '(');
 
 	return ($from === false) ? '' : substr($source, $from, strpos($source, "\n}\n", $from) - $from);
@@ -45,7 +46,7 @@ function test_erp_account_sync_align_refuses_an_empty_source()
 	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align');
 	pg_assert_contains('erp_edoc_account_empty_source_refusal($field, $value)', $align, 'the alignment refuses an empty value in both directions');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');
 	pg_assert_contains('erp_edoc_account_empty_source_refusal($field, $card_value)', $screen, 'the provider side is not offered when it is empty');
 	pg_assert_contains('erp_edoc_account_empty_source_refusal($field, $erp_value)', $screen, 'the ERP side is not offered when it is empty');
 }
@@ -55,7 +56,7 @@ function test_erp_account_sync_unread_write_is_said()
 	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align');
 	pg_assert_contains("'unchecked' => \$unchecked", $align, 'the alignment says when the card could not be read back');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');
 	pg_assert_contains("!empty(\$result['unchecked'])", $screen, 'the screen warns when the write was not checked');
 }
 
@@ -70,6 +71,6 @@ function test_erp_account_sync_push_runs_once_per_account()
 
 function test_erp_account_sync_bulk_aside_failure_is_said()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_sync.php');
 	pg_assert_contains("\$failed[] = lang('The choice could not be saved.');", $source, 'accounts whose mark was not saved are named as failed');
 }

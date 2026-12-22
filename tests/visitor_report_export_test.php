@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function visitor_report_export_source()
 {
-	return (string) file_get_contents(__DIR__ . '/../pinegrap/view_visitor_report.php');
+	return (string) pg_test_read_source(__DIR__ . '/../pinegrap/view_visitor_report.php');
 }
 
 // The export block alone, from its request check to its exit.

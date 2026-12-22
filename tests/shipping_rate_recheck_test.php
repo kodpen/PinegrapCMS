@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _shipping_rate_recheck_block()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/shopping_cart.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/shopping_cart.php');
 	$start = strpos($src, '/* begin: update completed ship tos');
 	$end = strpos($src, '/* end: update completed ship tos */');
 	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the re-check block is found');
@@ -63,7 +65,7 @@ function test_shipping_cart_recheck_resets_destination_answer()
 // zone rates, as shipping_method.php charges a forced method.
 function test_shipping_method_screen_resets_zone_rates_per_method()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_method.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_shipping_method.php');
 	$parts = explode('foreach ($shipping_methods as $shipping_method_id) {', $src);
 	$listing = 0;
 	foreach ($parts as $i => $part) {
@@ -83,7 +85,7 @@ function test_shipping_method_screen_resets_zone_rates_per_method()
 
 function _shipping_rate_function_source($name)
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", $start + 10);

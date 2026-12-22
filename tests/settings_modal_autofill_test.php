@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function settings_modal_autofill_test_dialog()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($js, "var STORE = 'pg_settings_last_pane';");
 
 	pg_assert_true($from !== false, 'the settings dialog is in backend.src.js');
@@ -122,7 +124,7 @@ function test_settings_modal_autofill_code_field_edit_is_the_operators()
 	pg_assert_contains('if (control && (control.form === form)) {', $adopt, 'a control of the pane that is not held (a code field\'s textarea) is adopted too');
 	pg_assert_contains('review();', $adopt, 'and the pane is reviewed, so Save follows');
 
-	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
+	$seo = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
 	$block = strpos($seo, 'function pgRobotsNoIndex() {');
 	pg_assert_contains('window.pgSettingsAdopt([textarea]);', substr($seo, (int) $block, 2500), 'Block All Search Engines says the rule it wrote is the operator\'s');
 }

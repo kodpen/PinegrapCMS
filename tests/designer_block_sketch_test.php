@@ -23,11 +23,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_block_sketch_test_core()
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	return $js;
 }
@@ -82,7 +84,7 @@ function designer_block_sketch_test_run()
 		. designer_block_sketch_test_cut('    // ── Palette item info: hover card and search words', '    function _sdPalTipHide()')
 		. "var StyleDesigner = { registerBlockFamily: _sdRegisterBlockFamily };\n";
 	foreach (array_slice(pg_designer_js_sources(), 1) as $family) {
-		$script .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $family) . "\n";
+		$script .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $family) . "\n";
 	}
 	$script .= <<<'JS'
 var _cfp = createFromPalette;

@@ -141,6 +141,7 @@ $ac_pages[] = array(
                     $ac_shortcut('bi-person-badge', lang('New Player'), lang('Add a player with a photo, a position and a shirt number; they appear in the squad at once.'), '{{page:player_new}}'),
                     $ac_shortcut('bi-calendar-event', lang('New Club Event'), lang('Add a quiz night, an awards evening or an open day to Club Events.'), '{{page:event_new}}'),
                     $ac_shortcut('bi-journal-text', lang('New Article'), lang('Write for Club News; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
+                    $ac_shortcut('bi-geo-alt', lang('Add a Place'), lang('Put the ground, a car park or an away meeting point on the map of the ground\'s page.'), '{{page:place_entry}}'),
                     $ac_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $ac_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a coach or a volunteer to the directory members see.'), '{{page:staff_entry}}'),
                 ), '4'),
@@ -228,6 +229,20 @@ $ac_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($
         )),
     );
 };
+// The map's places: the coordinates come from the two number fields, the
+// rest from the fields' names (name, address, hours, phone). The sample
+// places are written in when the form is made, so the map does not open
+// empty.
+$ac_pages[] = $ac_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the ground\'s page. Give its latitude and longitude to mark it on the map too.'), 'place_form',
+    array(
+        'form_name'            => lang('Club Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the ground\'s page now.'),
+        'confirmation_page_id' => '{{tab:ground}}',
+        'sample_records'       => $map_places,
+    ));
 $ac_pages[] = $ac_form_page('blog_new', lang('new-article'), lang('New Article'),
     lang('Write the article; it appears in Club News as soon as you send it.'), 'blog_form',
     array(
@@ -311,6 +326,7 @@ $ac_account_links = array(
 if ($ac_shop) $ac_account_links[] = $ac_account_link('bi-shield-check', lang('Members\' Area'), '{{page:members}}');
 $ac_account_links[] = $ac_account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}');
 $ac_account_links[] = $ac_account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url');
+if ($ac_shop) $ac_account_links[] = $ac_account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
 if ($ac_shop) $ac_account_links[] = $ac_account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
 $ac_account_links[] = $ac_account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $ac_account_links[] = $ac_account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
@@ -561,6 +577,30 @@ $ac_widgets = array(
             $field('sp-post-cover', lang('Cover Image'), pg_cf_with_role($file('sp-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('sp-post-content', lang('Content'), $textarea('sp-post-content', 'content', 14)),
             $submit(lang('Publish')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('sp-place-name', lang('Name'), $input('sp-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('sp-place-phone', lang('Phone'), $input('sp-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('sp-place-address', lang('Address'), $input('sp-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('sp-place-hours', lang('Opening Hours'), $input('sp-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('sp-place-lat', lang('Latitude'), $input('sp-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('sp-place-lng', lang('Longitude'), $input('sp-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('sp-place-way', lang('How to get here'), $textarea('sp-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

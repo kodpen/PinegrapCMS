@@ -24,6 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
@@ -38,7 +39,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 function ws_flow_run_events_test_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	return (string) preg_replace('~^\s*(//|\*|/\*).*$~m', '', $source);
@@ -500,7 +501,7 @@ function test_workspace_flow_run_events_other_moves_announce_nothing()
 	$callers = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		if (basename($file) !== 'flow_run_events.php') {
 			pg_assert_same(0, preg_match("~pg_announce\\(\\s*'workspace\\.flow\\.run\\.~", $source), basename($file) . ' does not announce a run event');

@@ -5,7 +5,8 @@ module: commission_list
 ---
 
 ## How do the commission lists find the affiliate's name?
-- `pg_commission_affiliate_join($code_column)` (`includes/fn/commission_list.php`): a derived table of `MIN(id)` per non-empty `contacts.affiliate_code`, then `contacts` by that id. Used by `pg_commission_list_from()` and `pg_commission_profile_list_from()`. The oldest contact wins, as in the API (`api_commission_affiliates()`).
+- `pg_commission_affiliate_join($code_column)` (`includes/fn/commission_list.php`): a derived table of `MIN(id)` per non-empty `contacts.affiliate_code`, then `contacts` by that id. Used by `pg_commission_list_from()`, `pg_commission_profile_list_from()` and the API's `api_commission_select()` and `api_commission_recurring_profile_select()`. The oldest contact wins.
+- The database compares the codes, never PHP: the collation calls `ipek` and `İpek`, `ayse` and `Ayşe` equal, checkout pays the affiliate on such a match and the commission keeps the order's spelling. The API matched in PHP before and answered `affiliate_name` and `affiliate_contact_id` null for them.
 - Symptom fixed: two contacts sharing a code (imported before the importer refused a taken code, #7042) gave a list row per contact, so each commission or profile was listed twice.
 
 ## Where do the totals above the Commissions list come from?

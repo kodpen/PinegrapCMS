@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function civ_reviews_test_el($tag, $class, $children = array(), $extra = array())
 {
 	return array('type' => 'semantic', 'props' => array_merge(array('tag' => $tag, 'cssClass' => $class), $extra), 'children' => $children);
@@ -152,13 +154,13 @@ function test_civ_drop_comments_frame_bare_region()
 // renderer leaves out its frame when it will draw nothing.
 function test_civ_reviews_wiring()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_true(strpos($page, '$comments_page_type = pg_comment_thread_page_type($system_region_properties[\'page_id\'], $comments_page_type);') !== false, 'the block asks for the thread page type');
 	pg_assert_true(strpos($page, "(\$comments_page_type == 'catalog detail')") !== false, 'the item pick tests the thread page type');
 	pg_assert_true(strpos($page, "pg_comment_address_item('catalog detail', pg_comment_address_item_facts(") !== false, 'the product is picked as the widget picks it');
 	pg_assert_true(strpos($page, "lang('No reviews yet.')") !== false, 'the empty state');
 
-	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$catalog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	$start = strpos($catalog, 'function _render_system_widget_catalog_item_view(');
 	$body = substr($catalog, $start, 30000);
 	$drop = strpos($body, '_pg_civ_drop_comments_frame($tree_decoded)');
@@ -177,7 +179,7 @@ function civ_reviews_test_node($names, $script)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code_js = '';
 	foreach ($names as $name) {
 		$start = strpos($js, "\n    function " . $name . '(');

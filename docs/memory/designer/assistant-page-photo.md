@@ -16,7 +16,7 @@ module: designer_ai_photo
 
 ## What is written, and when?
 - Nothing before Apply: the operation leaves the tree as it is and gives the Studio a place `{kind: 'picture'}`. Only the Studio applies it ("This change puts a photo or a drawing on the page: …").
-- At Apply `_sdAiPictureAll()` (`style_designer.src.js`) posts `designer/ai_photo_keep` for each: a photo is kept as a run keeps its own (`pg_site_photos_keep()`), a drawing as the banner (`pg_site_banner_keep()`), in the public folder "Photos". The address, alt and, where the image has none, its size go into the image, on the page it was applied to whichever tab is open by then.
+- At Apply `_sdAiPictureAll()` (`style_designer.src.js`) posts `designer/ai_photo_keep` for each: a photo is kept as a run keeps its own (`pg_site_photos_keep()`, 2,560 px at most), a drawing as the banner (`pg_site_banner_keep()`), in the public folder "Photos". The address, alt and, where the image has none, its size go into the image, on the page it was applied to whichever tab is open by then.
 
 ## What does the card show?
 - "Free photo “…”" with its source, or "Picture drawn by Pinegrap AI", each with the picture itself (`preview`: Openverse's small copy built from the id, or the cleaned SVG as a data address), its alternative text and "When applied".

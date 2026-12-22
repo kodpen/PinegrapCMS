@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template, the shop's pages and the node
 // walk.
 require_once(__DIR__ . '/design_template_podcast_test.php');
@@ -37,7 +39,7 @@ function _test_ppdt_load()
 	$part = include $dir . '/standard.php';
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
-	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'network' => $network);
+	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'network' => $network, 'footer' => $footer());
 	return $out;
 }
 
@@ -145,7 +147,7 @@ function test_podcast_standard_links_ids_and_classes()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'pd-') === 0, "id $id is the template's");
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
 	preg_match_all('/#[0-9a-f]{6}\b/i', $src, $colors);
 	foreach (array_unique($colors[0]) as $hex) {
 		pg_assert_true(in_array(strtolower($hex), array('#c2410c', '#fed7aa', '#fff7ed', '#ffffff', '#1f2937', '#4b5563'), true), "e-mail colour $hex is the template's");
@@ -154,7 +156,7 @@ function test_podcast_standard_links_ids_and_classes()
 
 function test_podcast_standard_no_fixed_dates()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $src), 'no month in the sample');
@@ -168,7 +170,7 @@ function test_podcast_standard_turkish_words()
 	$d = _test_ppdt_load();
 	$names = array();
 	foreach ($d['pages'] as $p) $names[$p['name']] = true;
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/standard.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);
@@ -184,4 +186,17 @@ function test_podcast_standard_turkish_words()
 		if (preg_match('/\b[Ee]pisodes?\b/', $key)) pg_assert_true(mb_stripos($tr, 'bölüm', 0, 'UTF-8') !== false, "'$key' says bölüm");
 		if (preg_match('/\b[Gg]uests?\b/', $key)) pg_assert_true((bool)preg_match('/konu[kğ]/iu', $tr), "'$key' says konuk");
 	}
+}
+
+// The newsletter page carries the Notify Me block under its form: hidden
+// until the browser and the site can send, with the block's own states.
+function test_podcast_standard_notify_me()
+{
+	$d = _test_ppdt_load();
+	$json = json_encode($d['pages']['newsletter']['tree']);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $json, "the block has $mark");
+	}
+	pg_assert_contains('"id":"notify"', $json, 'the footer\'s #notify');
+	pg_assert_contains('{{page:newsletter}}#notify', str_replace('\\/', '/', json_encode($d['footer'])), 'the footer links it');
 }

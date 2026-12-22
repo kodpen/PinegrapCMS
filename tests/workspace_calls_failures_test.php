@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Runs the script after workspace_calls.js under node and returns what it
@@ -42,7 +43,7 @@ function workspace_calls_failures_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -199,22 +200,22 @@ function test_workspace_calls_failures_texts()
 
 function test_workspace_calls_failures_the_relay_link_only_for_the_card_s_people()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($source, "'relay' => ws_calls_settings_allowed(\$viewer) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('workspace_channels', 'pgset-ws-calls') : ''") !== false, 'the screen\'s config names the Calls card only to who may open it');
 	pg_assert_true(ws_calls_settings_allowed(array('member' => 1, 'settings' => 1)), 'a member with the settings right reads the link');
 	pg_assert_false(ws_calls_settings_allowed(array('member' => 1, 'settings' => 0)), 'a member without it does not');
 
-	$guest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$guest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
 	pg_assert_true(strpos($guest, 'relay') === false, 'the guest page never gives the call a link to the Calls card');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_true(strpos($js, "relay: (CFG.calls && CFG.calls.relay) || ''") !== false, 'the Workspace hands the link to the call');
 }
 
 function test_workspace_calls_failures_browser_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, "return asked('voice', true).then(function (got) {") !== false, 'a video call without its camera asks again for the voice alone');
 	pg_assert_true(strpos($js, "held.cam = pc.addTransceiver('video', { direction: 'recvonly' });") !== false, 'joined with the voice, its offer keeps the camera\'s line, so the screen\'s stays second');
@@ -230,7 +231,7 @@ function test_workspace_calls_failures_browser_wiring()
 	pg_assert_true(strpos($js, "askDraw({ title: t('call_unmade_title'), text: t('call_unmade_why'), relay: true });") !== false, 'a call that could not connect says why, with the relay\'s line for who may open the card');
 
 	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {
-		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_css_bundle_text('assets/css/' . $sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
+		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_test_css_bundle_text('assets/css/' . $sheet) : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call-hear {') !== false, $sheet . ' places "Tap to hear" over the tiles');
 		pg_assert_true(strpos($css, '.ws-call-ask-wrap {') !== false, $sheet . ' draws the call\'s dialog');

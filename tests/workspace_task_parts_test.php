@@ -46,7 +46,7 @@ function workspace_task_parts_test_route($id)
 
 function workspace_task_parts_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);

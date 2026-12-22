@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -25,7 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
 
 function settings_commerce_rows_hunt_test_pane()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 }
 
 function test_settings_commerce_rows_first_unconnected_method()
@@ -82,7 +84,7 @@ function test_settings_commerce_rows_gateway_rows_drawn_while_store_off()
 	// and Surcharge follow the Cards switch and the gateway alone. Before,
 	// prep.php drew them all hidden with the store off, and only a click on
 	// Cards showed them.
-	$prep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
+	$prep = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
 	$start = strpos($prep, "\$ecommerce_surcharge_percentage_row_style = 'display: none';");
 	$end = strpos($prep, 'if ($forms == 1)', (int) $start);
 	$block = substr($prep, (int) $start, (int) $end - (int) $start);
@@ -92,7 +94,7 @@ function test_settings_commerce_rows_gateway_rows_drawn_while_store_off()
 	pg_assert_contains('if ($ecommerce_credit_debit_card == 1)', $block, 'the Cards switch decides');
 
 	// The script shows Surcharge with Cards as prep.php draws it.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($js, 'function show_or_hide_ecommerce_payment_gateway()');
 	$function = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
 	pg_assert_contains("getElementById('ecommerce_surcharge_percentage_row')", $function, 'Surcharge follows the Cards switch');

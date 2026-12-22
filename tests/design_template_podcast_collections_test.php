@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template and the shop's pages.
 require_once(__DIR__ . '/design_template_podcast_test.php');
 
@@ -343,7 +345,7 @@ function test_podcast_collections_links_ids_and_classes()
 function test_podcast_collections_no_fixed_dates()
 {
 	foreach (array('podcasts', 'episodes') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/' . $file . '.php');
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/' . $file . '.php');
 		$src = preg_replace('/@copyright[^\n]*/', '', $src);
 		pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), "$file: no year in the sample");
 		pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $src), "$file: no month in the sample");
@@ -356,7 +358,7 @@ function test_podcast_collections_turkish_words()
 {
 	$map = pg_test_language_map('tr');
 	foreach (array('podcasts', 'episodes') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/' . $file . '.php');
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/' . $file . '.php');
 		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 		foreach (array_unique($m[1]) as $raw) {
 			$key = stripslashes($raw);

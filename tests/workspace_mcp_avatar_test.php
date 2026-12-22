@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_ask.php');
@@ -138,7 +139,7 @@ function workspace_mcp_avatar_test_delegate_icons($tasks)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_delegate.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_delegate.js');
 	$start = strpos($source, "\n    function delegateIcon(");
 	pg_assert_true($start !== false, 'delegateIcon() is found');
 	$end = strpos($source, "\n    }\n", (int) $start);

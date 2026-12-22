@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_reserve_calendar_event_condition_without_calendar_is_null()
 {
 	pg_assert_same(null, pg_calendar_event_view_calendar_condition(array()), 'no calendar gives no condition');
@@ -40,7 +42,7 @@ function test_reserve_calendar_event_condition_lists_calendars()
 
 function test_reserve_calendar_event_endpoint_uses_condition()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 
 	pg_assert_true(strpos($source, 'pg_calendar_event_view_calendar_condition(') !== false, 'endpoint does not build the condition with the helper');
 	pg_assert_false(strpos($source, '" . $where_calendars . "') !== false, 'endpoint still joins an empty calendar list into WHERE ()');
@@ -51,7 +53,7 @@ function test_reserve_calendar_event_endpoint_uses_condition()
 // and the visitor got "Query failed." instead of "not allowed in this view".
 function test_calendar_event_view_screen_uses_calendar_condition()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_event_view_screen_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_calendar_event_view_screen_content.php');
 	pg_assert_contains('pg_calendar_event_view_calendar_condition(', $source, 'the view screen builds the condition with the shared helper');
 	pg_assert_false(strpos($source, '$where_calendar_id') !== false, 'the hand-built OR list is gone');
 }
@@ -102,7 +104,7 @@ function test_reserve_calendar_event_occurrence_no_repeat_count()
 
 function test_reserve_calendar_event_endpoint_checks_occurrence()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains('pg_calendar_reserve_occurrence_ok(', $source, 'the endpoint checks the occurrence');
 }
 
@@ -117,7 +119,7 @@ function test_reserve_calendar_event_line_uses_places_occurrence()
 	pg_assert_same(0, pg_stock_notify_event_date(array('recurrence' => 1, 'separate_reservations' => 0), '3'), 'shared places book number 0');
 	pg_assert_same(3, pg_stock_notify_event_date(array('recurrence' => 1, 'separate_reservations' => 1), '3'), 'separate places book the occurrence');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains('$recurrence_number = pg_stock_notify_event_date($calendar_event, $recurrence_number);', $source, 'the line takes the occurrence the places are read on');
 	pg_assert_false(strpos($source, "(\$calendar_event['total_recurrence_number'] == 0)") !== false, 'the old repeat count no longer decides the line');
 }
@@ -127,7 +129,7 @@ function test_reserve_calendar_event_line_uses_places_occurrence()
 // sent on to the next page as if the place were in the cart.
 function test_reserve_calendar_event_refuses_disabled_product()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains("\$calendar_event['product_enabled'] != 1", $source, 'a disabled product is refused');
 	pg_assert_contains('$order_item_id === false', $source, 'a refused line does not send the visitor on');
 }
@@ -136,7 +138,7 @@ function test_reserve_calendar_event_refuses_disabled_product()
 // and a completed order takes no place, so a posted Reserve form is refused.
 function test_reserve_calendar_event_refuses_calendars_off()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains("(!defined('CALENDARS') || (CALENDARS != true))", $source, 'calendars off refuses the reservation');
 }
 
@@ -158,7 +160,7 @@ function test_reserve_calendar_event_cart_date_gone()
 
 function test_reserve_calendar_event_cart_check_reads_removed_dates()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($source, 'function check_reservations(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 

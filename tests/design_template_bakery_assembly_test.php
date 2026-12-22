@@ -56,7 +56,8 @@ function test_bakery_assembly_template_offered()
 	pg_assert_same(139, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('calendars', 'commerce', 'forms', 'tickets', 'maps'), $tpl['features']);
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'inspiration photos stay private');
 	pg_assert_same('organic', $tpl['look']);
@@ -144,6 +145,8 @@ function test_bakery_assembly_shop_links()
 		if (in_array($p['key'], $shop, true) || $p['key'] === 'how_to_order') continue;
 		$json = json_encode($p['tree']);
 		foreach (_test_bk_shop_keys() as $key) {
+			// The account's Favourites link is written while the shop is on.
+			if ($key === 'favourites' && $p['key'] === 'my_account' && defined('ECOMMERCE') && ECOMMERCE) continue;
 			pg_assert_true(strpos($json, '{{page:' . $key . '}}') === false, $p['key'] . ': no link to ' . $key . ' without the shop');
 		}
 	}
@@ -272,7 +275,7 @@ function test_bakery_assembly_home()
 // pg- class's rule ships in the template's User Styles, every interaction
 // is one pg_fx keeps as written, and each page moves the way it is meant
 // to. The hero's times are machine-readable, the counter's tabs open
-// their own panes and list every bake once, the hours card greys the
+// their own panes, each a listing of its kind, the hours card greys the
 // closed day, and every cake size is drawn.
 function test_bakery_assembly_home_and_cakes_on_blocks()
 {
@@ -285,16 +288,8 @@ function test_bakery_assembly_home_and_cakes_on_blocks()
 		'cakes' => array('scale/view', 'fade/view', 'slide-up/view', 'slide-left/view'),
 		'bakes' => array('slide-up/view'),
 	);
-	$bake_names = 0;
 	$pages = array();
-	foreach ($tpl['pages'] as $p) {
-		$pages[$p['key']] = $p;
-		if ($p['key'] !== 'bakes') continue;
-		$nodes = array();
-		_test_bk_asm_nodes($p['tree'], $nodes);
-		foreach ($nodes as $n) if (($n['props']['_label'] ?? '') === lang('Bake Name')) $bake_names++;
-	}
-	pg_assert_true($bake_names > 0, 'the daily bake names its bakes');
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
 	foreach ($want as $key => $effects_wanted) {
 		$nodes = array();
 		_test_bk_asm_nodes($pages[$key]['tree'], $nodes);
@@ -338,7 +333,7 @@ function test_bakery_assembly_home_and_cakes_on_blocks()
 	$targets = array();
 	$panes = array();
 	$active = array();
-	$items = 0;
+	$counter = array();
 	$hours = array();
 	foreach ($nodes as $n) {
 		$class = ' ' . ($n['props']['cssClass'] ?? '') . ' ';
@@ -361,13 +356,13 @@ function test_bakery_assembly_home_and_cakes_on_blocks()
 			pg_assert_same('tabpanel', $attrs($n)['role'] ?? null, 'home: a pane is a tab panel');
 			if (strpos($class, ' show active ') !== false) pg_assert_same(array($n['props']['id']), $active, 'home: the first tab shows its pane');
 		}
-		if ($label === lang('Item Head')) $items++;
+		if (strpos($n['props']['templateWidget'] ?? '', 'counter_') === 0) $counter[] = $n['props']['templateWidget'];
 		if (strpos($class, ' list-group-item ') !== false && $label !== '') $hours[$label] = strpos($class, ' text-body-secondary ') !== false;
 	}
 	pg_assert_same(5, $times, 'home: the lighting, three batches, the last order');
 	pg_assert_same($targets, $panes, 'home: a pane per tab, in order');
 	pg_assert_same(1, count($active), 'home: one tab open');
-	pg_assert_same($bake_names, $items, 'home: the counter lists every bake once');
+	pg_assert_same(count($panes), count(array_unique($counter)), 'home: a pane per kind lists its bakes');
 	pg_assert_same(array(false, false, true), array_values($hours), 'home: the closed day is greyed');
 
 	// The cakes page: four sizes, each drawn; the two tiers in two layers.

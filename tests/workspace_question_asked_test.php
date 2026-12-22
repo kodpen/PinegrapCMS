@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
 
@@ -54,7 +55,7 @@ function test_ws_question_ring_pick_without_a_reader_check()
 // left, and picks with the reader check.
 function test_ws_question_asked_ids_filters_before_it_picks()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
 	$body = substr($source, strpos($source, 'function ws_question_asked_ids('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 

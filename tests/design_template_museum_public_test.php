@@ -32,12 +32,7 @@ function _test_mzp_load()
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-museum/parts.php';
 	$public_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-museum/pages_public.php';
-	$admission_texts = array();
-	foreach (array_keys($admission) as $key) $admission_texts[$key] = $admission_price_text($key);
-	$tier_texts = array();
-	foreach (array_keys($tiers) as $key) $tier_texts[$key] = $tier_price_text($key);
-	$out = array('part' => $public_part, 'admission' => $admission, 'tiers' => $tiers, 'departments' => $departments,
-		'admission_texts' => $admission_texts, 'tier_texts' => $tier_texts, 'opening_hours' => $opening_hours, 'objects' => $objects);
+	$out = array('part' => $public_part, 'departments' => $departments, 'opening_hours' => $opening_hours, 'objects' => $objects);
 	return $out;
 }
 
@@ -106,10 +101,10 @@ function test_museum_public_links_name_template_pages()
 
 // The home places the current exhibitions, the coming events, the Google
 // reviews and the news, the widgets the other parts define; this part
-// defines none.
+// defines the visit page's map places only.
 function test_museum_public_home_widgets()
 {
-	pg_assert_same(array(), _test_mzp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('museum_places'), array_keys(_test_mzp_load()['part']['widgets']), 'the map\'s places are its only widget');
 	$widgets = array();
 	foreach (_test_mzp_pages() as $key => $p) {
 		$nodes = array();
@@ -118,26 +113,20 @@ function test_museum_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_exhibitions', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_exhibitions', 'home_events', 'google_reviews', 'home_posts'),
+		'visit' => array('visit_tickets', 'museum_places'), 'support' => array('support_memberships')), $widgets, 'the widgets each page places');
 }
 
-// The visit page lists every ticket with the price the shop shows and the
-// opening hours day by day; the support page lists every tier the same way.
+// The visit page places the shop's own ticket listing and shows the opening
+// hours day by day; the support page places the memberships' listing.
 function test_museum_public_prices_are_the_shops()
 {
 	$d = _test_mzp_load();
 	$pages = _test_mzp_pages();
 	$visit = _test_mzp_texts($pages['visit']['tree']);
-	foreach ($d['admission'] as $key => $a) {
-		pg_assert_true(in_array($a['title'], $visit, true), "visit: the $key ticket");
-		pg_assert_true(in_array($d['admission_texts'][$key], $visit, true), "visit: the $key price");
-	}
+	pg_assert_contains('"templateWidget":"visit_tickets"', json_encode($pages['visit']), 'the visit page lists the tickets on sale');
 	foreach ($d['opening_hours'] as $h) pg_assert_true(in_array($h['days'], $visit, true), 'visit: the hours of ' . $h['days']);
-	$support = _test_mzp_texts($pages['support']['tree']);
-	foreach ($d['tiers'] as $key => $t) {
-		pg_assert_true(in_array($t['title'], $support, true), "support: the $key tier");
-		pg_assert_true(in_array($d['tier_texts'][$key], $support, true), "support: the $key price");
-	}
+	pg_assert_contains('"templateWidget":"support_memberships"', json_encode($pages['support']), 'the support page lists the memberships on sale');
 	pg_assert_contains('{{page:book_online}}', json_encode($pages['visit']), 'the visit page books a timed entry');
 }
 
@@ -195,6 +184,8 @@ function test_museum_public_ids_and_classes()
 function test_museum_public_no_fixed_dates()
 {
 	$json = json_encode(_test_mzp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The map picture's namespace is no year.
+	$json = str_replace('www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(1[5-9]|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

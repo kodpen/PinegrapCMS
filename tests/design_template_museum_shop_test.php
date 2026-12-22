@@ -99,7 +99,7 @@ function test_museum_shop_widgets_point_at_each_other()
 {
 	$d = _test_mzs_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'gift_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'visit_tickets', 'support_memberships', 'gift_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -107,12 +107,14 @@ function test_museum_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		// The visit and support pages are pages_public.php's own.
+		if ($def['page'] !== '' && !in_array($wk, array('visit_tickets', 'support_memberships'), true)) pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
 	pg_assert_same(count($w) - 1, count($slugs), 'every other slug is its own');
-	$listings = array('ticket_catalog' => array('admission', $d['admission_prices']['adult']), 'membership_catalog' => array('membership', $d['tier_prices']['joint']));
+	$listings = array('ticket_catalog' => array('admission', $d['admission_prices']['adult']), 'membership_catalog' => array('membership', $d['tier_prices']['joint']),
+		'visit_tickets' => array('admission', $d['admission_prices']['adult']), 'support_memberships' => array('membership', $d['tier_prices']['joint']));
 	foreach ($listings as $wk => list($group, $price)) {
 		$c = $w[$wk]['config'];
 		pg_assert_same('catalog_listing', $c['regionType']);

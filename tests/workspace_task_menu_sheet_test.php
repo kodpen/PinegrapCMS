@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One "function name(" of workspace.js up to its closing brace at its indent.
 function workspace_task_menu_sheet_function($name)
 {
@@ -105,7 +107,7 @@ function test_workspace_task_menu_sheet_marks()
 {
 	$menu = workspace_task_menu_sheet_function('taskMenu');
 	$ctx = workspace_task_menu_sheet_function('ctxMenu');
-	$read = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$read = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
 
 	pg_assert_true(strpos($menu, 'task.title, sheet: true }') !== false, 'the task menu asks for the sheet');
 	pg_assert_same(6, substr_count($menu, 'step: true'), 'start, waiting, done, a day, a week and reopen are steps');

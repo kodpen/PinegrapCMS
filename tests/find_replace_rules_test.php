@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_find_replace_rules_scope_none_is_none()
 {
 	$allowed = array('style' => array(), 'pregion' => array(), 'comments' => array());
@@ -83,7 +85,7 @@ function test_find_replace_rules_too_long()
 
 function test_find_replace_rules_screen_pins()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 
 	pg_assert_false(strpos($source, 'REGEXP BINARY') !== false, 'no REGEXP BINARY (MySQL 8 refuses it on utf8mb4)');
 	pg_assert_false(strpos($source, "array_keys(\$all_table_defs)") !== false, 'no posted scope never means every table');
@@ -117,7 +119,7 @@ function test_find_replace_rules_records_merge_by_key()
 
 function test_find_replace_rules_screen_pins_results()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 
 	pg_assert_contains('INNER JOIN page ON pregion.pregion_page = page.page_id', $source, 'a region whose page is gone is not searched');
 	pg_assert_contains('pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)', $source, 'regions of binned pages are left out');
@@ -134,7 +136,7 @@ function test_find_replace_rules_screen_pins_results()
 // only the styles whose code is their own.
 function test_find_replace_rules_page_styles_leave_out_designs()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 	$start = strpos($source, "'style' => [");
 	$end = strpos($source, "'pregion' => [");
 	$def = substr($source, (int) $start, (int) $end - (int) $start);
@@ -162,7 +164,7 @@ function test_find_replace_rules_record_ids_once_each()
 // revision of a collection item taken before the first write.
 function test_find_replace_rules_submission_revision_and_last_modified()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 	$before = strpos($source, 'pg_record_revision_before(');
 	$write = strpos($source, 'list($def, $item) = $update;');
 	$after = strpos($source, "pg_record_revision_after(");
@@ -176,7 +178,7 @@ function test_find_replace_rules_submission_revision_and_last_modified()
 // not once per field row the replace changed in it.
 function test_find_replace_rules_items_count_submissions()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 
 	pg_assert_contains('$number_of_items += count($submission_before);', $source, 'submissions are counted once each');
 	pg_assert_contains("if (\$def['table'] !== 'form_data') {\n                \$number_of_items++;", $source, 'a field row is not an item');
@@ -186,7 +188,7 @@ function test_find_replace_rules_items_count_submissions()
 // saves trace it: the row read before the update, the line written after.
 function test_find_replace_rules_shared_component_audit()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/tree_search.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/tree_search.php');
 	$start = strpos($source, 'function pg_tree_search_save_component(');
 	$body = substr($source, (int) $start, (int) strpos($source, 'function pg_tree_search_components(') - (int) $start);
 	$read = strpos($body, "pg_audit_fetch('shared_components', \$component_id)");

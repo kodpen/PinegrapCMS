@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // PATH_INFO after a script is cut off; the script's own path stays.
@@ -127,7 +128,7 @@ function test_waf_list_gate_asks_the_block_list_only_when_not_allowed()
 // still skips them; the exclusion is asked nowhere else in it.
 function test_waf_run_asks_the_gate_before_the_inspections()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($source, "\nfunction waf_run(");
 	$end = strpos($source, "\nfunction ", $start + 1);
 	$body = substr($source, $start, $end - $start);

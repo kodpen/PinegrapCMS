@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/personal.php');
@@ -413,6 +414,6 @@ function test_dashboard_v2_goal_told_query()
 	pg_assert_same(substr_count($sql, '?'), count($params), 'one value a placeholder');
 
 	// The card asks the guard before it writes a line.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
 	pg_assert_true(strpos($source, "pg_dashboard_v2_goal_told_before(\$user, \$goal, \$span['start'], \$target)\n                || pg_dashboard_v2_goal_bell(") !== false, 'guard before the bell');
 }

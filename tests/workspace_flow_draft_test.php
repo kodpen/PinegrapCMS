@@ -234,7 +234,7 @@ function test_ws_flow_draft_card_heading()
 	pg_assert_false(stripos($strings['fd_drafts_claude'], 'scheduled') !== false, 'Claude\'s flows are no scheduled actions');
 	pg_assert_contains('{1}', $strings['fd_waiting'], 'names who asked');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("(byAi ? 'fd_drafts_ai' : 'fd_drafts_claude')", $js, 'heading by who drafted');
 	pg_assert_contains("change.type === 'flow'", $js, 'flow cards told apart');
 	pg_assert_contains("'fd_waiting'", $js, 'waiting line of a flow card');
@@ -987,11 +987,11 @@ function test_ws_flow_card_graph_wiring()
 	pg_assert_contains("'window'", $entry, 'the card says when it draws the flow');
 	pg_assert_contains('$asker', substr($entry, strpos($entry, "'window'"), 200), 'for the asker only');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = strpos($actions, "case 'ws_flow_draft_graph':");
 	pg_assert_true($case !== false, 'the panel action is there');
 	pg_assert_contains('ws_flow_draft_card_graph_read(', substr($actions, (int) $case, 300), 'and reads it');
-	pg_assert_contains("'ws_flow_draft_graph'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'the panel lets it through');
+	pg_assert_contains("'ws_flow_draft_graph'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'the panel lets it through');
 }
 
 // The read-only canvas of the card draws the graph at its real places,
@@ -1113,8 +1113,8 @@ function test_ws_flow_card_view_wiring()
 	pg_assert_contains('ws_flow_embed_lists(', $config, 'labels only');
 	pg_assert_true(strpos($config, 'ws_flow_templates_for') === false, 'without the gallery');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 	foreach (array('ws_flow_draft_view' => 'ws_flow_draft_card_view_read(', 'ws_flow_embed_config' => 'ws_flow_embed_config(') as $action => $reads) {
 		$case = strpos($actions, "case '" . $action . "':");
@@ -1129,8 +1129,8 @@ function test_ws_flow_card_view_wiring()
 // post, approval or check-in box read "No channel chosen".
 function test_ws_flow_card_embed_names_channels()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains('BOOT = { people: boot.people || [], channels: boot.channels || [], departments: boot.departments || [] };', $flow);
 	pg_assert_same(1, substr_count($js, 'window.PGWsFlow.embed('), 'one embedded drawing, the draft card');
@@ -1146,7 +1146,7 @@ function test_ws_flow_kinds_not_offered()
 {
 	pg_assert_same(array('start_action'), ws_flow_kinds_not_offered());
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var PALETTE = \[.*?\];$/ms', $source, $palette);
 	pg_assert_true(!empty($palette), 'the palette is declared');
 
@@ -1367,9 +1367,9 @@ function test_ws_flow_ai_sketch_action()
 // only, never published by this path.
 function test_ws_flow_ai_sketch_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("case 'ws_flow_ai_sketch':", $actions, 'action case');
-	pg_assert_contains("'ws_flow_ai_sketch'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'panel action row');
+	pg_assert_contains("'ws_flow_ai_sketch'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'panel action row');
 
 	$code = workspace_flow_draft_code('ws_action_flow_ai_sketch');
 	pg_assert_contains('ws_flow_ai_sketch(', $code, 'drafted by the server function');
@@ -1386,7 +1386,7 @@ function test_ws_flow_ai_sketch_wiring()
 	pg_assert_contains("'ai_sketch'", $config, 'flag in the screen config');
 	pg_assert_contains('ws_flow_ai_sketch_ready(', $config, 'shown only when ready');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_contains("K.api('ws_flow_ai_sketch'", $js, 'card asks the route');
 	pg_assert_contains('FL.ai_sketch', $js, 'card behind the flag');
 }
@@ -1419,7 +1419,7 @@ function test_ws_flow_card_threads_with_a_fallback()
 // page's own background with no grid, darker than the canvas in dark mode.
 function test_ws_flow_card_pane_looks_like_the_canvas()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$block = function ($selector) use ($css) {
 		return preg_match('/\n' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $match) ? $match[1] : '';
 	};

@@ -143,6 +143,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-binoculars', lang('New Telescope Night'), lang('Add a night with its target and place; change its status on its own page when the sky decides.'), '{{page:night_new}}'),
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the news; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the visit page: the dome, the dark-sky site, a bus stop.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a member of the team to the directory signed-in visitors see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
@@ -204,7 +205,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the news and the staff directory.
+// The staff's forms: the news, the places of the map and the staff
+// directory.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -242,6 +244,16 @@ $account_pages[] = $staff_form_page('blog_new', lang('new-article'), lang('New A
         'sample_records'       => $sample_posts,
         // The cover is the articles' share image (pg_cf_share_image_field_id()).
         'share_image_field'    => 'cover_image',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the visit page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Planetarium Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the visit page.'),
+        'confirmation_page_id' => '{{tab:visit}}',
+        'sample_records'       => $planetarium['places'],
     ));
 $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang('Add to the Staff Directory'),
     lang('Signed-in visitors see the directory from their account.'), 'staff_form',
@@ -563,6 +575,29 @@ $account_widgets = array(
             $field('plm-post-cover', lang('Cover Image'), pg_cf_with_role($file('plm-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('plm-post-content', lang('Content'), $textarea('plm-post-content', 'content', 14)),
             $submit(lang('Publish')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the visit page's map; the coordinates put its marker on
+    // it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('plm-place-name', lang('Name'), $input('plm-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('plm-place-phone', lang('Phone'), $input('plm-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('plm-place-address', lang('Address'), $input('plm-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('plm-place-hours', lang('Hours'), $input('plm-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('plm-place-lat', lang('Latitude'), $input('plm-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('plm-place-lng', lang('Longitude'), $input('plm-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('plm-place-way', lang('How to get here'), $textarea('plm-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

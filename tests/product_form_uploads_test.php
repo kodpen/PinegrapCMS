@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 function pfu_test_upload($name, $size = 1000, $error = UPLOAD_ERR_OK)
@@ -155,7 +156,7 @@ function test_product_form_uploads_removed_line_takes_its_file()
 function test_product_form_uploads_every_removal_path_calls_the_one_function()
 {
 	$root = PG_FUNCTIONS_DIR;
-	$ecommerce = (string) file_get_contents($root . '/includes/fn/ecommerce.php');
+	$ecommerce = (string) pg_test_read_source($root . '/includes/fn/ecommerce.php');
 
 	foreach (array('remove_order_item' => 'pg_pfu_remove_line_files(', 'pg_order_drop_saved_lines' => 'pg_pfu_remove_line_files(') as $function => $call) {
 		$start = strpos($ecommerce, 'function ' . $function . '(');
@@ -166,11 +167,11 @@ function test_product_form_uploads_every_removal_path_calls_the_one_function()
 		pg_assert_true(($call_at !== false) && ($call_at < $delete_at), $function . ' deletes the answers without their files');
 	}
 
-	$remove = (string) file_get_contents($root . '/remove_item_from_cart.php');
+	$remove = (string) pg_test_read_source($root . '/remove_item_from_cart.php');
 	pg_assert_true(strpos($remove, 'pg_pfu_remove_line_files(') < strpos($remove, 'DELETE FROM form_data WHERE (order_item_id'), 'remove_item_from_cart.php deletes the answers without their files');
 	pg_assert_true(strpos($remove, 'pg_pfu_remove_line_files(') !== false, 'remove_item_from_cart.php does not call the function');
 
-	$delete = (string) file_get_contents($root . '/delete_order.php');
+	$delete = (string) pg_test_read_source($root . '/delete_order.php');
 	pg_assert_true(strpos($delete, 'pg_pfu_remove_order_files(') !== false, 'delete_order.php does not call the function');
 	pg_assert_true(strpos($delete, 'pg_pfu_remove_order_files(') < strpos($delete, 'DELETE FROM form_data'), 'delete_order.php deletes the answers without their files');
 }
@@ -246,10 +247,10 @@ function test_product_form_uploads_sweep_runs_once_a_day_and_resumes()
 	pg_assert_true(pg_pfu_sweep_due_at(array('after_id' => 0, 'done_at' => $now - 86400), $now), 'a day-old sweep is not due');
 	pg_assert_true(pg_pfu_sweep_due_at(array('after_id' => 12, 'done_at' => $now - 60), $now), 'a sweep under way does not carry on');
 
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_true(strpos($job, 'pg_pfu_sweep_run(') !== false, 'the general job does not run the sweep');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 	$start = strpos($module, 'function pg_pfu_sweep_run(');
 	pg_assert_true(($start !== false) && (strpos(substr($module, $start, 4000), 'pg_pfu_remove_files_where(') !== false), 'the sweep does not delete through the one remove function');
 }
@@ -296,7 +297,7 @@ function test_product_form_uploads_kept_file()
 
 function test_product_form_uploads_cart_action_paths()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 	$init = strpos($src, "include('init.php');");
 	$discarded = strpos($src, 'if (pg_post_body_discarded())');
 	pg_assert_true(($discarded !== false) && ($discarded > $init) && ($discarded < strpos($src, 'validate_token_field();')), 'the discarded body is not read before the token');
@@ -306,7 +307,7 @@ function test_product_form_uploads_cart_action_paths()
 	pg_assert_contains('pg_pfu_cart_save(', $src);
 	pg_assert_contains('pg_pfu_drop_units_above($iid, $q)', $src, 'a lowered quantity keeps its files');
 
-	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_same(1, preg_match('/class="pg-cart-update-form"/', $cart));
 	pg_assert_contains('enctype="multipart/form-data" class="pg-cart-update-form"', $cart, 'the cart form is not multipart');
 	pg_assert_same(2, substr_count($cart, 'enctype="multipart/form-data" class="pg-eo-form"'), 'an express order form is not multipart');
@@ -314,7 +315,7 @@ function test_product_form_uploads_cart_action_paths()
 
 function test_product_form_uploads_keep_writes_the_new_answer_before_the_old_goes()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 	$start = strpos($src, 'function pg_pfu_keep(');
 	$body = substr($src, $start, strpos($src, "\n}\n", $start) - $start);
 	$insert = strpos($body, 'INSERT INTO form_data');
@@ -333,7 +334,7 @@ function test_product_form_uploads_keep_writes_the_new_answer_before_the_old_goe
 
 function test_product_form_uploads_cart_action_text_answer_takes_a_file_it_replaces()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 	$upsert = strpos($src, 'Upsert: DELETE then INSERT');
 	pg_assert_true($upsert !== false, 'the text answer upsert is missing');
 	$part = substr($src, $upsert, 1200);

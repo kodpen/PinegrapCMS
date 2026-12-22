@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
 if (!defined('BASE_CURRENCY_SYMBOL')) {
@@ -147,7 +148,7 @@ function test_shipping_method_form_time_help()
 // from the source.
 function test_shipping_method_form_cards_times()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
 	pg_assert_contains('name="start_time" id="start_time" class="form-control" autocomplete="off" data-pg-datetime', $source, 'the start time has no maxlength: the value is 19 characters');
 	pg_assert_contains('name="end_time" id="end_time" class="form-control" autocomplete="off" data-pg-datetime', $source, 'the end time has no maxlength');
@@ -261,7 +262,7 @@ function test_shipping_method_service_field()
 	pg_assert_contains('<option value="ups_ground" selected="selected">', $html, 'selected inside its group');
 	pg_assert_false(strpos($html, '<script') !== false, 'no script picks the value');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_false(strpos($source, '$("#service").val(') !== false, 'the inline selection script is gone');
 }
 
@@ -371,7 +372,7 @@ function test_shipping_method_form_columns_refuse_invalid_time()
 function test_shipping_method_screens_use_shared_form()
 {
 	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/shipping_method_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_shipping_method_form_cards(', $source, $file . ' prints the shared cards');
@@ -411,7 +412,7 @@ function test_shipping_method_form_errors_numbers_and_times()
 	pg_assert_true(pg_shipping_method_form_amount_valid('1.234,56'), 'group and decimal separators');
 	pg_assert_false(pg_shipping_method_form_amount_valid(array('1')), 'a list is no amount');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_same(2, substr_count($source, 'data-inputmask-alias="integer" data-inputmask-allowMinus="false"'), 'the day boxes take whole numbers only');
 	pg_assert_false(strpos($source, 'data-inputmask-alias="decimal"') !== false, 'no decimal mask left on a day box');
 }
@@ -424,12 +425,12 @@ function test_shipping_method_no_zone_notice()
 	pg_assert_same('', pg_shipping_method_no_zone_notice(array('3')), 'a zone: nothing to say');
 
 	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains("(new liveform('view_shipping_methods'))->add_warning(", $source, $screen . ' leaves the warning for the list');
 		pg_assert_true(strpos($source, 'pg_shipping_method_save(') < strpos($source, 'pg_shipping_method_no_zone_notice('), $screen . ' warns after the save, never instead of it');
 	}
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
 	pg_assert_contains('$liveform->get_warnings()', $list, 'the list prints the warning');
 	pg_assert_contains('$liveform->remove_form();', $list, 'and clears it once drawn');
 }
@@ -450,7 +451,7 @@ function test_shipping_method_zone_warning()
 	$empty = pg_shipping_method_zone_warning(pg_shipping_method_zone_options(array(), array()));
 	pg_assert_contains('<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>', $empty, 'a site with no zone is led to Create Zone');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_contains('pg_shipping_method_zone_warning($zone_options)', $source, 'the line stands under the picker');
 	pg_assert_contains("jQuery(document).on(\\'change\\', \\'#allowed_zones\\'", $source, 'and follows its change');
 }
@@ -465,7 +466,7 @@ function test_shipping_method_fee_help()
 		pg_assert_true(trim($text) !== '', $key . ' has a line');
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_contains("lang('Skip the first item')", $source, 'the first-item switches read Skip the first item');
 	pg_assert_false(strpos($source, 'apply to first item') !== false, 'the old wording is gone');
 
@@ -478,7 +479,7 @@ function test_shipping_method_fee_help()
 	pg_assert_contains("h(\$fee_help['sum'])", $source, 'the card ends with the whole sum');
 
 	// The help says what the sum does: if the sum changes, the words do too.
-	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php');
+	$shipping = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipping.php');
 	pg_assert_contains("(\$order_item['primary_weight_points'] * \$shipping_method_primary_weight_rate * \$shipping_method_primary_weight_rate_quantity)", $shipping, 'primary rate × points × quantity');
 	pg_assert_contains("(\$shipping_method_item_rate * \$shipping_method_item_rate_quantity)", $shipping, 'item rate × quantity');
 	pg_assert_contains("AND (products.free_shipping = '0')", $shipping, 'only items without free shipping');
@@ -491,7 +492,7 @@ function test_shipping_method_fee_help()
 	pg_assert_contains('delivery address', $help['first_item'], 'one unit for each delivery address');
 	pg_assert_contains('$shipping_cost += $zone_base_rate;', $shipping, 'the zone\'s rates on top');
 
-	$filter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$filter = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("((USER_ROLE == 3) and empty(\$_SESSION['software']['logged_in_as_different_user']))", $filter, 'a protected method is hidden from role 3 unless logged in as another user');
 }
 
@@ -499,7 +500,7 @@ function test_shipping_method_delete_is_not_held_by_the_form_checks()
 {
 	// The name is required: an emptied name must not stop Delete in the
 	// browser, as on Edit Zone.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_shipping_method.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_shipping_method.php');
 	pg_assert_contains('name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate', $source);
 }
 
@@ -550,6 +551,6 @@ function test_shipping_method_form_errors_amount_limits()
 	$errors = pg_shipping_method_form_errors(array('variable_base_rate' => '') + $bands + array('item_rate' => '') + $post);
 	pg_assert_same(array(), $errors, 'switch off: the bands are not saved, so not checked');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_same(4, substr_count($source, 'data-inputmask-max="\' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . \'"'), 'each amount box stops at the column\'s largest amount');
 }

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_widget_placement_keys()
 {
 	pg_assert_same(array('filters', 'max_results', 'order_by_field', 'order_by_direction'), pg_sw_placement_keys('form_list_view'), 'form list');
@@ -155,7 +157,7 @@ function test_widget_placement_editor_twin()
 	if ($code !== 0) {
 		return;
 	}
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$fn = function ($name) use ($source) {
 		$from = strpos($source, "\n    function " . $name . '(');
 		pg_assert_true($from !== false, 'the designer has ' . $name . '()');

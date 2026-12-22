@@ -196,10 +196,23 @@ if ($_POST) {
         $link_url = '';
         $link_id = 0;
 
+        // An e-mail that did not go gives back what was typed, the guest
+        // link switch included: sent again without it, the customer would
+        // get a quote with no way to accept it.
+        $keep_mail_draft = function () use ($quote_id) {
+            $_SESSION['software']['erp_quote_mail_draft'][$quote_id] = array(
+                'to' => mb_substr((string) ($_POST['mail_to'] ?? ''), 0, 500),
+                'subject' => mb_substr((string) ($_POST['mail_subject'] ?? ''), 0, 255),
+                'message' => mb_substr((string) ($_POST['mail_message'] ?? ''), 0, 5000),
+                'link' => !empty($_POST['mail_guest_link']),
+            );
+        };
+
         if (!empty($_POST['mail_guest_link'])) {
             $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
 
             if (!$issued['success']) {
+                $keep_mail_draft();
                 $liveform->mark_error('_error', h($issued['error']));
                 $go_card('mail');
             }
@@ -214,11 +227,7 @@ if ($_POST) {
             if ($link_id > 0) {
                 erp_quote_link_drop($quote_id, $link_id);
             }
-            $_SESSION['software']['erp_quote_mail_draft'][$quote_id] = array(
-                'to' => mb_substr((string) ($_POST['mail_to'] ?? ''), 0, 500),
-                'subject' => mb_substr((string) ($_POST['mail_subject'] ?? ''), 0, 255),
-                'message' => mb_substr((string) ($_POST['mail_message'] ?? ''), 0, 5000),
-            );
+            $keep_mail_draft();
             $liveform->mark_error('_error', h($sent['error']) . (($link_id > 0) ? ' ' . h(lang('No new guest link was made; the earlier guest link, if any, still works.')) : ''));
             $go_card('mail');
         }
@@ -431,7 +440,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                 ' . ($can_link ? '
                 <div class="col-12">
                     <div class="form-field">
-                        <div class="switch"><input type="checkbox" id="mail_guest_link" name="mail_guest_link" value="1" /></div>
+                        <div class="switch"><input type="checkbox" id="mail_guest_link" name="mail_guest_link" value="1"' . (!empty($defaults['link']) ? ' checked' : '') . ' /></div>
                         <label for="mail_guest_link">' . lang('Add a guest link to accept and sign the quote online') . '</label>
                     </div>
                     <div class="form-text">' . lang('A new guest link is made for this e-mail; an earlier one stops working.') . '</div>
@@ -468,7 +477,7 @@ $output_signature_icon = '';
 
 if ($signature !== null) {
     $record_intact = erp_signature_verify($signature) && erp_signature_image_matches($signature);
-    $document_matches = erp_signature_document_matches($signature, erp_signature_document_hash_quote($quote));
+    $document_matches = erp_signature_document_matches($signature, $quote);
     $check = function ($ok, $good, $bad) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };
@@ -510,7 +519,7 @@ if ($signature !== null) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $quote_id . '" />
                         <input type="hidden" name="erp_action" value="sign" />
-                        <input type="hidden" name="d" value="' . h(erp_signature_document_hash_quote($quote)) . '" />
+                        <input type="hidden" name="d" value="' . h(erp_quote_shown_hash($quote)) . '" />
                         <div class="col-12">
                             <div class="form-text mt-0">' . lang('The customer signs below, on this screen or a tablet showing it. The quote is then accepted, and the signature is printed on it.') . '</div>
                         </div>

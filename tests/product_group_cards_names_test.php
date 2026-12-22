@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The source of pg_product_group_form_cards(), up to the next function.
  *
@@ -26,7 +28,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function pg_test_product_group_cards_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 	$start = strpos($source, 'function pg_product_group_form_cards(');
 	pg_assert_true($start !== false, 'pg_product_group_form_cards() not found');
 	$end = strpos($source, "\nfunction ", $start + 1);
@@ -79,7 +81,7 @@ function test_product_group_cards_folds_open_on_a_stored_value()
 	pg_assert_contains("'meta_keywords_fold', \$meta_keywords_filled)", $cards, 'web browser keywords fold, open when filled');
 	pg_assert_contains("strip_tags((string) \$v['details'], '<img><iframe><video><embed><object>')", $cards, 'an editor holding only a picture counts as filled');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 	pg_assert_contains('<div class="collapse mt-3" id="enable_attributes_row">', $edit, 'attributes open in the card, not a popover');
 	pg_assert_false(strpos($edit, 'bs-popover-bottom') !== false, 'no popover left on Edit Product Group');
 }

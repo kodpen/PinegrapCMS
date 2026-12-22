@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
 function iys_sms_test_answer($status, $data)
@@ -27,7 +28,7 @@ function iys_sms_test_answer($status, $data)
 
 function iys_sms_test_function_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	pg_assert_true($start !== false, $function . ' exists');
 	$end = strpos($source, "\nfunction ", $start + 1);
@@ -39,7 +40,7 @@ function iys_sms_test_function_source($file, $function)
 // in the shape of iys_email_status, and the step is called.
 function test_iys_sms_migration_step()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_contact_iys_sms_status();', $file, 'the step is called');
 
 	$step = iys_sms_test_function_source('includes/migrations/2026.11.0.php', 'upgrade_2026_11_0_contact_iys_sms_status');

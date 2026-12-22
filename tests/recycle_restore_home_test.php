@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_home.php');
 
@@ -54,7 +55,7 @@ function test_recycle_home_pending_taken_once()
 // after writing it; drop_home remembers the pages before it clears them.
 function test_recycle_home_mark_kept_on_every_path()
 {
-	$names = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+	$names = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
 	$drop = substr($names, strpos($names, 'function pg_recycle_drop_home('));
 	pg_assert_true(strpos($drop, 'pg_recycle_home_pending(') < strpos($drop, "UPDATE page SET page_home = 'no'"), 'remembered before cleared');
 
@@ -67,7 +68,7 @@ function test_recycle_home_mark_kept_on_every_path()
 	);
 
 	foreach ($paths as $file => $call) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 		$at = strpos($source, $call);
 		pg_assert_true($at !== false, $file . ' keeps the mark');
 		$insert = strrpos(substr($source, 0, (int) $at), 'INSERT INTO recycle_bin');
@@ -101,7 +102,7 @@ function test_explorer_pick_home_offer()
 // the one claim every other save uses.
 function test_explorer_restore_does_not_move_home()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
 	$start = strpos($handler, 'function pg_explorer_handle_recycle_restore(');
 	$restore = substr($handler, $start, strpos($handler, 'function pg_explorer_name_holder(') - $start);
 
@@ -116,12 +117,12 @@ function test_explorer_restore_does_not_move_home()
 	pg_assert_contains("((int) \$user['role'] >= 3)", $make, 'role checked');
 	pg_assert_contains('check_edit_access($page[\'page_folder\'])', $make, 'folder access checked');
 
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	pg_assert_contains("case 'explorer_make_home':\n            pg_explorer_handle_make_home(\$type, \$request, \$user);", $explorer, 'dispatched');
-	pg_assert_contains("case 'explorer_make_home':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php'), 'routed');
-	pg_assert_contains("'explorer_make_home'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php'), 'clears the page cache');
+	pg_assert_contains("case 'explorer_make_home':", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php'), 'routed');
+	pg_assert_contains("'explorer_make_home'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php'), 'clears the page cache');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("api({ type: 'explorer_make_home', page_id: offer.id }", $screen, 'button sends it');
 }
 
@@ -153,5 +154,5 @@ function test_designer_home_stays_note()
 {
 	pg_assert_same('The home page ana-sayfa stays on the site and the site root still opens it.', pg_designer_home_stays_note(array('ana-sayfa')), 'named');
 	pg_assert_same('The home page stays on the site.', pg_designer_home_stays_note(array()), 'no name');
-	pg_assert_contains("pg_designer_home_stays_note(\$dp['home_names'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'used by design_publish');
+	pg_assert_contains("pg_designer_home_stays_note(\$dp['home_names'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'used by design_publish');
 }

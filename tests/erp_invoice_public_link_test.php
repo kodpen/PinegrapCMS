@@ -47,7 +47,7 @@ function erp_invoice_public_link_test_row(array $over = array())
 
 function erp_invoice_public_link_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function test_erp_invoice_public_token_is_64_hex_and_new_each_time()

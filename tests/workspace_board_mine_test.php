@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -47,7 +49,7 @@ function board_mine_ids($cards)
 // The text of a function in a file of the module.
 function board_mine_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$start = (int) strpos($source, 'function ' . $name . '(');
 
 	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -75,7 +77,7 @@ function test_workspace_board_mine_leaves_the_other_views()
 	pg_assert_same(array(0, 1, 2, 3), array_column($board['columns'][0]['items'], 'rank'));
 	pg_assert_same(array(0, 0, 0, 0), array_column($board['columns'][0]['items'], 'board_position'), 'no place read');
 
-	pg_assert_contains("(\$filters['scope'] === 'mine') && ws_board_mine_ready()", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains("(\$filters['scope'] === 'mine') && ws_board_mine_ready()", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
 }
 
 function test_workspace_board_mine_drops()
@@ -108,7 +110,7 @@ function test_workspace_board_mine_writes_the_readers_rows_alone()
 	pg_assert_contains("\"user_id = '\" . \$me . \"'\"", $mine);
 	pg_assert_same(false, strpos($mine, 'UPDATE ws_tasks'), 'the channel\'s place is not touched');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks_board.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks_board.js');
 	pg_assert_contains("h.api('ws_task_place', { task_id: item.id, stage: drop, after: after, before: before, mine: 1 })", $js);
 	pg_assert_contains('extra.concat(places || [])', $js, 'a phone\'s Move up and Move down');
 }

@@ -106,7 +106,7 @@ function test_erp_quote_template_form_data_round_trip()
 // "From template" on the new quote screen fills the lines and nothing else.
 function test_erp_quote_template_fills_only_the_lines()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
 	$start = strpos($screen, "if (\$template_action === 'apply')");
 
 	pg_assert_true($start !== false, 'the screen fills from a template');
@@ -122,7 +122,7 @@ function test_erp_quote_template_fills_only_the_lines()
 // One migration step brings the table and the follow-up column.
 function test_erp_quote_templates_migration_step()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$start = strpos($file, 'function upgrade_2026_11_0_erp_quote_templates()');
 
 	pg_assert_true($start !== false, 'the step exists');
@@ -152,7 +152,7 @@ function test_erp_quote_templates_migration_step()
 // A reinstall drops it with the other tables.
 function test_erp_quote_templates_in_get_tables()
 {
-	pg_assert_contains("\t\t'erp_quote_templates',\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'listed in get_tables()');
+	pg_assert_contains("\t\t'erp_quote_templates',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'listed in get_tables()');
 }
 
 // A name is the same template whatever its letter case, Turkish I and İ
@@ -207,7 +207,7 @@ function test_erp_quote_template_save_check_reports_stored_name()
 // template) and the fill button asks before it replaces anything.
 function test_erp_quote_enter_never_fills_the_lines()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
 	$start = strpos($js, "var editorForm = root.closest('form');");
 	pg_assert_true($start !== false, 'a form-wide Enter guard');
 	$guard = substr($js, $start, 1200);
@@ -304,7 +304,7 @@ function test_erp_quote_template_fill_prices_by_currency()
 // through the currency rule.
 function test_erp_quote_screen_reads_the_template_currency()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
 
 	pg_assert_contains('erp_quote_template_fill_prices(', $screen, 'the fill compares the currencies');
 	pg_assert_contains("\$read['data']['currency']", $screen, 'the save passes the quote\'s currency');

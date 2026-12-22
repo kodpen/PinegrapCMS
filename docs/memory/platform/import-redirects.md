@@ -12,7 +12,9 @@ module: importers
 - The name is the old path through `pg_short_link_name_from_address($address, '/')`: the old host dropped, decoded, stored form, so a visitor's `/2020/01/post/` finds it (`short-link-names.md`).
 
 ## Where does it lead?
-- Page: destination page (it follows a later rename; an imported page is a draft until it is published). Product: destination product on the site's first `catalog detail` page; none is skipped with a reason. Record: a URL to its address on the form's first record page (pretty name, else `?r=<code>`), with the site's `PATH` in front: a short link's `/x` is read from the host's root, and before #15156 a site at `/cms/` sent it out of the site. An incomplete record gets no redirect.
+- Page: destination page (it follows a later rename; an imported page is a draft until it is published).
+- Product: destination product on the site's first `catalog detail` page outside the Recycle Bin; with none it is skipped with a reason.
+- Record: a URL to its address on the form's first record page outside the bin (pretty name, else `?r=<code>`), with the site's `PATH` in front: a short link's `/x` is read from the host's root, and before #15156 a site at `/cms/` sent it out of the site. An incomplete record gets no redirect.
 - 301, link mode permanent, `created_user_id` the importing person.
 
 ## When is none added?

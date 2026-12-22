@@ -52,7 +52,7 @@ function test_bakery_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	pg_assert_same('pinegrap_bakery_catalog', $d['shop']['catalog']['folder']);
 	$groups = $d['shop']['catalog']['groups'];
-	pg_assert_same(array('bakery_shop', 'bk_breads', 'bk_pastries', 'bk_cakes', 'bk_boxes', 'bk_classes'), array_keys($groups));
+	pg_assert_same(array('bakery_shop', 'bk_breads', 'bk_pastries', 'bk_slices', 'bk_tarts', 'bk_cakes', 'bk_boxes', 'bk_classes'), array_keys($groups));
 	pg_assert_same('root', $groups['bakery_shop']['parent'], 'under the site\'s top group');
 	pg_assert_false(isset($groups['bakery_shop']['products']), 'the top group holds groups only');
 	$orders = array();
@@ -68,11 +68,12 @@ function test_bakery_shop_catalog_follows_the_data()
 			pg_assert_true(trim($p['title']) !== '' && trim($p['description']) !== '', $p['sku'] . ': title and description');
 			pg_assert_true(_test_bk_price_ok($p['price']), $p['sku'] . ': a price in every currency');
 			pg_assert_same($gk !== 'bk_classes', $p['shippable'], $p['sku'] . ($gk === 'bk_classes' ? ': a class place is never collected' : ': collected at the counter'));
+			pg_assert_same($gk === 'bk_classes', !empty($p['gives_tickets']), $p['sku'] . ': only a class place is a ticket');
 			$skus[] = $p['sku'];
 			$titles[$gk][] = $p['title'];
 		}
 	}
-	pg_assert_same(range(1, 5), $orders, 'the groups in order');
+	pg_assert_same(range(1, 7), $orders, 'the groups in order');
 	pg_assert_same(count($skus), count(array_unique($skus)), 'no SKU twice');
 	// Every bake once, in the group of its kind, at its own price.
 	$bake_titles = array();
@@ -80,7 +81,7 @@ function test_bakery_shop_catalog_follows_the_data()
 		foreach ((array)($g['products'] ?? array()) as $p) {
 			foreach ($d['bakes'] as $key => $b) {
 				if ($p['sku'] !== 'BAKERY-' . strtoupper($key)) continue;
-				$want = array('bread' => 'bk_breads', 'pastry' => 'bk_pastries', 'tart' => 'bk_pastries', 'cake' => 'bk_cakes');
+				$want = array('bread' => 'bk_breads', 'pastry' => 'bk_pastries', 'tart' => 'bk_tarts', 'cake' => 'bk_slices');
 				pg_assert_same($want[$b['category']], $gk, "$key in its kind's group");
 				pg_assert_same($b['price'], $p['price'], "$key: the daily bake's price");
 				$bake_titles[] = $key;
@@ -144,7 +145,8 @@ function test_bakery_shop_widgets_point_at_each_other()
 		foreach ($m[1] as $k) $placed[$k] = $p['key'];
 	}
 	foreach ($w as $wk => $def) {
-		if ($def['page'] === '') continue;
+		// The listings stand on the public pages (the public test places them).
+		if ($def['page'] === '' || in_array($def['page'], array('home', 'bakes', 'cakes'), true)) continue;
 		pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 	}
 	pg_assert_true(isset($w['cart_link']), 'the account bar\'s cart link');
@@ -245,4 +247,42 @@ function test_bakery_shop_product_reviews()
 	pg_assert_same('comments', $w['config']['regionType'], 'a comments widget');
 	pg_assert_same('newest', $w['config']['order'], 'newest first');
 	pg_assert_true(strpos(json_encode($w['tree']), lang('Customer reviews')) !== false, 'in review words');
+}
+
+// The listings the home, the daily bake and the cakes page place: each
+// reads one group, opens the product page, and shows the old price and
+// the reference line beside the price.
+function test_bakery_shop_listings_read_the_catalog()
+{
+	$d = _test_bks_load();
+	$w = $d['shop']['widgets'];
+	$group = array('bread' => 'bk_breads', 'pastry' => 'bk_pastries', 'cake' => 'bk_slices', 'tart' => 'bk_tarts');
+	$want = array('whole_cakes' => array('cakes', 'bk_cakes'));
+	foreach ($group as $kind => $gk) {
+		$want['bakes_' . $kind] = array('bakes', $gk);
+		$want['counter_' . $kind] = array('home', $gk);
+	}
+	foreach ($want as $key => $def) {
+		pg_assert_true(isset($w[$key]), "listing $key");
+		pg_assert_same($def[0], $w[$key]['page'], "$key: its page");
+		$c = $w[$key]['config'];
+		pg_assert_same('catalog_listing', $c['regionType'], "$key: a catalog listing");
+		pg_assert_same('{{product_group:' . $def[1] . '}}', $c['product_group_id'], "$key: its group");
+		pg_assert_same('{{tab:product}}', $c['detail_page_id'], "$key: opens the product");
+		$tree = json_encode($w[$key]['tree']);
+		foreach (array('__reference_price', '__reference_label') as $token) pg_assert_contains('"' . $token . '"', $tree, "$key: $token");
+	}
+	$sizes = array();
+	foreach ($want as $key => $def) $sizes[$key] = count($d['shop']['catalog']['groups'][$def[1]]['products']);
+	foreach ($sizes as $key => $n) pg_assert_true($n > 0, "$key: has products to list");
+}
+
+// Favourites: a page and a wishlist widget of its own, out of the index.
+function test_bakery_shop_favourites()
+{
+	$d = _test_bks_load();
+	$w = $d['shop']['widgets']['wishlist'];
+	pg_assert_same('favourites', $w['page']);
+	pg_assert_same('wishlist', $w['config']['regionType']);
+	pg_assert_true(_test_bks_page('favourites')['noindex'], 'favourites is not indexed');
 }

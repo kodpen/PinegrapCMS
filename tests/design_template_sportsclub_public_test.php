@@ -111,10 +111,10 @@ function test_sportsclub_public_links_name_template_pages()
 
 // The home places the next matches, the last results, the Google reviews
 // and the news, the widgets the matches and the standard parts define;
-// this part defines none.
+// this part defines only the ground page's list of places.
 function test_sportsclub_public_home_widgets()
 {
-	pg_assert_same(array(), _test_spp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('club_places'), array_keys(_test_spp_load()['part']['widgets']), 'only the ground page\'s places');
 	$widgets = array();
 	foreach (_test_spp_pages() as $key => $p) {
 		$nodes = array();
@@ -123,7 +123,7 @@ function test_sportsclub_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_fixtures', 'home_results', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_fixtures', 'home_results', 'home_events', 'google_reviews', 'home_posts'), 'ground' => array('club_places')), $widgets, 'the home\'s widgets and the ground page\'s places');
 }
 
 // A team page opens its fixtures and results filtered on the team; an

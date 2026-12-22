@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -33,7 +35,7 @@ function api_comments_test_function_source($name)
 	}
 
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -121,7 +123,7 @@ function test_api_comments_delete_takes_answers()
 
 	pg_assert_contains("if (api_comment_kind(\$row) === 'question') {\n\n\t\tpg_product_question_delete_answers(\$id);", $delete, 'the API deletes the answers');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_comment.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_comment.php');
 
 	pg_assert_contains("if (\$comment_kind === 'question') {\n            pg_product_question_delete_answers(\$comment_id);", $edit, 'the screen uses the same helper');
 

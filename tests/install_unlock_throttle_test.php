@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The source of the install screen.
  *
@@ -25,7 +27,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function install_unlock_throttle_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 }
 
 // The unlock form asks the throttle before it looks at the password and
@@ -64,7 +66,7 @@ function test_install_screen_loads_the_firewall_functions_before_the_lock_screen
 	pg_assert_true(($loaded === 1) && ($locked !== false) && ($match[0][1] < $locked), 'before the lock screen runs');
 
 	// What pg_login_throttle_ready() looks for is defined there.
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 
 	foreach (array('waf_table_has_column', 'waf_rate_record', 'waf_rate_hits') as $name) {
 		pg_assert_contains('function ' . $name . '(', $waf, $name);

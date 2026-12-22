@@ -9,8 +9,9 @@ description: A design template's own data and looks: catalog and contact groups 
 - A product may grant access once its order is paid (`_pg_tpl_product_access()`): `'private_folder' => '<folder key>'` of the template's `folders` (`'private_days'`, 0 = no end), `'membership_days'` (renews the membership). The folders are made before the catalog for it; a folder may have `'access' => 'membership'` (Online Courses template).
 - A product with `'gift_card' => array('subject' => …, 'body' => …)` is a gift card product (`_pg_tpl_gift_card_columns()`): Gift Card on, the plain-text e-mail with `^^code^^`, not shipped, not taxed; the e-mail writes the currency sign as a character, not the setting's entity (Salon 1.3.0).
 - A product with `'recurring' => array('period' => 'Monthly', 'payments' => 0)` is a subscription (`_pg_tpl_recurring_columns()`): Recurring on, the period one of `get_payment_period_options()` (an unknown one makes no subscription), `payments` the charges in all (0: until cancelled), first charge on the order day, not shipped (Magazine, News Portal and Gym).
+- A product with `'bundle'` is a bundle of others: [[design-template-bundles]].
 - `'fees'` in the catalog: hidden fee products a form's `payment` setting names (key => `sku`, `title`, `description`, `price`), found again by SKU or made in no group, not shipped, not taxed (`_pg_tpl_fee_product()`): [[design-template-form-fees]].
-- `'contact_groups'`: one of that name is used, otherwise made (`_pg_tpl_contact_groups()`).
+- `'contact_groups'`: one of that name is used, otherwise made (`_pg_tpl_contact_groups()`). `'ad_regions'`, `'queue_places'`: [[design-template-ads-and-queue]].
 - Placeholders: `{{product_group:<key>}}` (id; `root` = the site's top group, 0 without the shop), `{{product_group_path:<key>}}` (its address on a catalog page), `{{product_group_image:<key>}}` (its picture, a sample photo when none), `{{contact_group:<key>}}`, `{{product:<key>}}` (a fee product's id, 0 without the shop). A value that is only the placeholder becomes a number.
 
 ## How does a template suggest a look?

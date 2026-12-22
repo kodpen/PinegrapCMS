@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The group is listed with the owner type of a picture's texts.
 function test_picture_group_listed()
 {
@@ -55,7 +57,7 @@ function test_picture_group_whole_site_bound()
 	pg_assert_same('', pg_tr_picture_owner_or_sql(false), 'before the table, the whole site leaves pictures out');
 	pg_assert_same(" OR (u.owner_type = 'file' AND u.owner_id IN (SELECT ft.file_id FROM file_translation ft))", pg_tr_picture_owner_or_sql(true));
 
-	$store = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+	$store = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 	pg_assert_contains("return \"u.owner_type NOT IN ('ui', 'file')\" . pg_tr_picture_owner_or();", $store, 'the whole site adds the bounded pictures');
 }
 
@@ -64,7 +66,7 @@ function test_picture_group_whole_site_bound()
 function test_picture_group_callers_wrap_the_condition()
 {
 	foreach (array('includes/translate/jobs.php', 'includes/translate/store.php', 'includes/translate/screen.php', 'includes/translate/api.php', 'translations.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(0, preg_match('/AND \$owner_where(?![\w)])/', $source), $file . ' never appends the condition bare');
 	}
@@ -74,7 +76,7 @@ function test_picture_group_callers_wrap_the_condition()
 // takes it as its third group.
 function test_picture_group_extraction()
 {
-	$extract = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
+	$extract = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
 
 	pg_assert_contains("case 'pictures':\n            return pg_tr_extract_pictures();", $extract);
 	pg_assert_contains("\$groups = array('catalog', 'forms', 'pictures');", $extract, 'the whole site extracts the pictures');
@@ -94,7 +96,7 @@ function test_picture_group_row_files()
 	pg_assert_contains('AND (BOUND)', $sql, 'within the group bound');
 	pg_assert_contains('ORDER BY f.name, f.id', $sql);
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 	pg_assert_contains("\$row_pictures = (\$group === 'pictures') ? pg_tr_picture_files(array_column(\$rows, 'id')) : array();", $screen);
 	pg_assert_contains('data-pg-image-edit="', $screen, 'the picture opens in the Artifact Canvas');
 	pg_assert_contains("(\$row_pictures ? pg_image_editor_includes() : '')", $screen, 'the editor loads only where a picture is listed');
@@ -104,7 +106,7 @@ function test_picture_group_row_files()
 // and All pages leave a chosen group.
 function test_picture_group_one_current_row()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 
 	pg_assert_contains("(\$page_id === 0) && (\$group === ''), 'bi-collection'", $screen, 'All texts is not current while a group is');
 	pg_assert_contains("\$url(array('page_id' => 0, 'group' => '', 'p' => 0))", $screen, 'All pages leaves the group');
@@ -114,7 +116,7 @@ function test_picture_group_one_current_row()
 // The empty group says when a picture is listed, never "press Update".
 function test_picture_group_empty_wording()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 
 	pg_assert_contains("in_array(\$group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')", $screen);
 	pg_assert_contains("lang('No picture yet. A picture made in the Artifact Canvas whose words are text layers is listed here once a page that shows it is saved in the Visual Page Editor or opened in another language.')", $screen);
@@ -133,7 +135,7 @@ function test_picture_group_animation_badge()
 	pg_assert_false(pg_tr_picture_is_animation('banner.webp'), 'a WebP keeps the picture icon');
 	pg_assert_false(pg_tr_picture_is_animation('gif'), 'no extension');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 	pg_assert_contains("\n\$open_picture_label = lang('Edit in Artifact Canvas');\n\$open_animation_label = lang('Edit this animation in the Artifact Canvas');\n", $screen, 'set beside the group\'s label, not inside the queue view');
 	pg_assert_contains("\$picture_moves = pg_tr_picture_is_animation(\$picture['name']);", $screen);
 	pg_assert_contains("(\$picture_moves ? '<i class=\"bi bi-film me-1\" aria-hidden=\"true\"></i>' : '<i class=\"bi bi-image me-1\" aria-hidden=\"true\"></i>')", $screen, 'the film icon in place of the picture icon');

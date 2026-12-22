@@ -179,7 +179,9 @@ function api_cart_quote_state_clause($state, $now) {
 
 // The last moment the link of a new quote works: the end of the day sent, in
 // the site's time zone; no end for an empty value; the screen's default, 30
-// days from today, when nothing is sent.
+// days from today, when nothing is sent. Null for a day pg_cart_quote_until()
+// does not read, such as the far one a timestamp in milliseconds names: as 0
+// it would be a link without an end.
 function api_cart_quote_until_in($params, $now) {
 
 	if (!array_key_exists('valid_until', $params)) {
@@ -194,7 +196,31 @@ function api_cart_quote_until_in($params, $now) {
 
 	}
 
-	return (int)pg_cart_quote_until(date('Y-m-d', (int)$params['valid_until']));
+	return pg_cart_quote_until(date('Y-m-d', (int)$params['valid_until']));
+
+}
+
+// The first field a line of a new quote carries that a line does not have,
+// as 'lines.<field>', '' for none. A price is one: a quote keeps none, and
+// dropped in silence the customer would pay another one than was sent. The
+// fields a line is read with are taken, so a quote's own lines can be sent
+// back. A line that is no object is pg_cart_quote_create_check()'s to
+// refuse. Pure.
+function api_cart_quote_lines_unknown_field($lines) {
+
+	$known = api_cart_quote_line_schema();
+
+	foreach ((array)$lines as $line) {
+
+		foreach (is_array($line) ? array_keys(array_diff_key($line, $known)) : array() as $field) {
+
+			return 'lines.' . mb_substr((string)$field, 0, 60);
+
+		}
+
+	}
+
+	return '';
 
 }
 
@@ -362,6 +388,26 @@ function api_cart_quotes_create($params) {
 	$contact_id = isset($params['contact_id']) ? (int)$params['contact_id'] : 0;
 
 	$until = api_cart_quote_until_in($params, $now);
+
+	if ($until === null) {
+
+		api_fail_validation(lang(array(
+			'string' => '{var:1} must be a date, in ISO-8601 or YYYY-MM-DD form.',
+			'vars'   => 'valid_until'
+		)), 'valid_until');
+
+	}
+
+	$unknown = api_cart_quote_lines_unknown_field($params['lines']);
+
+	if ($unknown !== '') {
+
+		api_fail_validation(lang(array(
+			'string' => 'This endpoint does not take a field called {var:1}.',
+			'vars'   => $unknown
+		)), 'lines');
+
+	}
 
 	$checked = pg_cart_quote_create_check($contact_id, $params['lines'], $until, $now, $app['owner']);
 

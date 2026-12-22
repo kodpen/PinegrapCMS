@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function subscriptions_operator_test_row(array $over = array())
 {
 	return array_merge(array(
@@ -191,7 +193,7 @@ function test_subscription_operator_has_no_cancel_now_path()
 		pg_assert_same(false, in_array('update_card', $actions, true), $status);
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_same(false, strpos($screen, "'ended'") !== false && strpos($screen, 'pg_subscription_set_status') !== false, 'the screen moves no row itself');
 	pg_assert_same(false, strpos($screen, 'pg_subscription_set_status') !== false, 'moves go through pg_subscription_operator_action()');
 	pg_assert_same(false, strpos($screen, 'refund') !== false, 'no refund on this screen');
@@ -199,14 +201,14 @@ function test_subscription_operator_has_no_cancel_now_path()
 
 function test_subscription_operator_screen_gate_and_token()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 
 	pg_assert_true(preg_match('/\$user = validate_user\(\);\s*validate_ecommerce_access\(\$user\);/', $screen) === 1, 'gated like view_orders.php');
 	pg_assert_true(strpos($screen, 'validate_token_field()') !== false, 'every POST checks the form token');
 	pg_assert_true(strpos($screen, 'get_token_field()') !== false, 'the forms carry it');
 	pg_assert_true(strpos($screen, 'pg_subscription_operator_action(') !== false);
 
-	$menu = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$menu = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_true(strpos($menu, "/view_subscriptions.php\\'") !== false, 'an entry in the orders menu');
 	pg_assert_true(strpos($menu, "case 'view_subscriptions.php':") !== false, 'the orders row lights');
 }
@@ -267,7 +269,7 @@ function test_subscription_operator_order_puts_running_rows_first()
 	pg_assert_same("(s.status IN ('active', 'past_due', 'paused') AND s.next_charge_at > 0) DESC, "
 		. "CASE WHEN s.status IN ('active', 'past_due', 'paused') AND s.next_charge_at > 0 THEN s.next_charge_at ELSE 0 END ASC, s.id DESC", $order);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 	pg_assert_true(strpos($source, 'ORDER BY " . pg_subscription_operator_order_sql()') !== false, 'the list orders through the helper');
 	pg_assert_same(false, strpos($source, 'ORDER BY (s.next_charge_at = 0)'), 'no order by the stored date of every status');
 }
@@ -284,7 +286,7 @@ function test_subscription_operator_next_charge_shown_on_the_row_page()
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'cancelled', 'next_charge_at' => $at, 'retry_count' => 2)), 'cancelled while past due: never charged again');
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'ended', 'next_charge_at' => $at, 'retry_count' => 0)), 'ended');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, '$output_date(pg_subscription_operator_next_charge($row))') !== false, 'the row page prints the helper');
 }
 
@@ -297,11 +299,11 @@ function test_subscription_operator_order_cell_names_the_order_number()
 	pg_assert_same('', pg_subscription_operator_order_cell(0, '', false), 'no order');
 	pg_assert_same('<a href="view_order.php?id=3">&lt;b&gt;</a>', pg_subscription_operator_order_cell(3, '<b>', true), 'escaped');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 	pg_assert_true(strpos($source, "COALESCE(o.order_number, '') AS order_number, COALESCE(o.id, 0) AS order_row") !== false, 'the history reads the order number');
 	pg_assert_true(strpos($source, 'LEFT JOIN orders AS o ON o.id = se.order_id') !== false, 'the history joins its order');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "pg_subscription_operator_order_cell(\$event['order_id'], \$event['order_number'], (int) \$event['order_row'] > 0)") !== false, 'the history prints the helper');
 	pg_assert_same(false, strpos($screen, "'\">#' . (int) \$event['order_id']"), 'no internal id as the label');
 
@@ -319,7 +321,7 @@ function test_subscription_operator_order_status_in_the_panel_language()
 	pg_assert_same(lang('Cancelled'), pg_subscription_operator_order_status_label('cancelled'));
 	pg_assert_same('odd', pg_subscription_operator_order_status_label('odd'), 'an unknown code falls back to itself');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "h(pg_subscription_operator_order_status_label((string) \$order['status']))") !== false, 'the renewal orders print the label');
 }
 
@@ -341,7 +343,7 @@ function test_subscription_operator_event_detail_in_the_panel_language()
 	// The stored value is what the move writes: unchanged.
 	pg_assert_same('operator: admin (#118)', pg_subscription_operator_detail(array('id' => 118, 'username' => 'admin')));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "h(pg_subscription_operator_event_detail((string) \$event['kind'], (string) \$event['detail']))") !== false, 'the history prints the label');
 }
 
@@ -352,14 +354,14 @@ function test_subscription_operator_event_label_speaks_to_staff()
 	pg_assert_same(pg_subscription_customer_event_label('renewed'), pg_subscription_operator_event_label('renewed'), 'other kinds as the customer reads them');
 	pg_assert_same('', pg_subscription_operator_event_label('no_such_kind'));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "pg_subscription_operator_event_label((string) \$event['kind'])") !== false, 'the history uses the staff words');
 	pg_assert_true(strpos($screen, "lang('Event type')") !== false, 'the history column has its own key, not the calendar\'s Event');
 }
 
 function test_subscription_operator_missing_row_answers_404_and_shows_its_error_at_once()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "lang('All subscriptions')) . '</a>', 404);") !== false, 'a missing row answers 404');
 	pg_assert_true((bool) preg_match("/if \\(\\\$result\\['result'\\] === 'not_found'\\) \\{\\s*\\\$subscription_id = 0;/", $screen), 'a move on a missing row goes back to the list, which shows and clears the error');
 }
@@ -370,7 +372,7 @@ function test_subscription_operator_moves_fit_a_phone_toolbar()
 	// moves there pushed the second past the screen's edge over the first.
 	// The first move is the primary action, the others go to the tools row,
 	// which scrolls sideways, drawn with the look's buttons.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "pg_screen_toolbar(array('primary' => \$output_primary, 'secondary' => \$output_secondary))") !== false, 'the moves are split over the primary and secondary slots');
 	pg_assert_same(false, strpos($screen, 'btn btn-sm btn-outline'), 'no Bootstrap outline button for a move');
 	pg_assert_true(strpos($screen, "'class' => 'pg-button-danger'") !== false, 'cancel is the danger recipe');

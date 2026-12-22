@@ -134,7 +134,7 @@ function test_workspace_task_read_saves_through_the_drawer_action()
 	pg_assert_contains('drawer.values()', $save, 'every field is sent as it stands, so one change keeps the rest');
 	pg_assert_contains('result.needs_confirm', $save, 'a clash is asked about, as the form asked');
 	pg_assert_contains("h.api('ws_task_get'", $save, 'the page is drawn again from the stored task');
-	pg_assert_contains('why: { key: key', $save, 'a refusal is said under its row');
+	pg_assert_contains('notSaved(ctx, key, refusalText(h, error))', $save, 'a refusal is said under its row');
 }
 
 function test_workspace_task_read_wired_into_the_drawer()
@@ -261,7 +261,7 @@ function test_workspace_task_read_late_answer_draws_nothing()
 {
 	$parts = '';
 
-	foreach (array('redraw', 'busy', 'saveValue') as $name) {
+	foreach (array('wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -280,7 +280,7 @@ function makeCtx(drawer, id) {
 	return { h: h, task: { id: id, title: "T" }, body: new El("div"), drawer: drawer };
 }
 function makeDrawer(id) {
-	return { task: { id: id }, values: function () { return { title: "T" }; }, render: function (task) { drawn.push(task.id); this.task = task; }, changed: function () {} };
+	return { task: { id: id }, node: new El("div"), values: function () { return { title: "T" }; }, render: function (task) { drawn.push(task.id); this.task = task; }, changed: function () {} };
 }
 function flush() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
 function answerAll() { var list = waiting; waiting = []; list.forEach(function (fn) { fn(); }); return flush(); }
@@ -829,6 +829,7 @@ function test_workspace_task_read_refused_cover_draws_nothing_elsewhere()
 
 	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
 var drawn = [];
+var window = { PGWsTaskCover: { choice: function () { return {}; } } };
 function redraw(ctx, task) { drawn.push(task.id); }
 h.api = function () { return Promise.reject(new Error("refused")); };
 var drawer = { task: { id: 5 }, changed: function () {} };
@@ -931,4 +932,236 @@ console.log(JSON.stringify({ repeat: hosted("repeat"), remind: hosted("remind") 
 	pg_assert_same('', $result['repeat']['select'], 'the repeat box opens on how it repeats');
 	pg_assert_same('', $result['remind']['number'], 'the reminder box opens on its number');
 	pg_assert_same(null, $result['remind']['time'], 'not on the due time');
+}
+
+// A file on its way while the page is closed, another task is opened or
+// words are being written: it is posted in the channel already, so it is
+// tagged on its task all the same; the page is drawn again only when it
+// still shows the task and nobody writes on it.
+function test_workspace_task_read_upload_ends_elsewhere()
+{
+	$parts = workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing') . workspace_task_read_test_function('lateFile') . workspace_task_read_test_function('withLateFiles');
+
+	pg_assert_true(strpos($parts, 'function uploadFile(') !== false, 'uploadFile() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node('
+var tagged = [], drawn = [], toasts = [], changed = 0;
+var window = { PGWsTaskCover: { tag: function (h, id, ids) { tagged.push([id, ids]); return Promise.resolve(true); } } };
+function refresh(ctx) { drawn.push(ctx.task.id); ctx.drawer.changed(); }
+function redraw(ctx) { drawn.push(ctx.task.id); }
+var h = {
+	t: function (key, a) { return key + (a !== undefined ? "(" + a + ")" : ""); }, boot: function () { return {}; }, toast: function (text) { toasts.push(text); }, fail: function () {},
+	uploadCard: function () { return { remove: function () {}, progress: function () {} }; },
+	apiUpload: function () { return { done: Promise.resolve({ file_id: 11 }) }; }
+};
+function run(id, shown, writes) {
+	var drawer = { task: shown ? { id: shown } : null, refs: [], node: { querySelector: function () { return writes ? {} : null; } }, changed: function () { changed++; } };
+	uploadFile({ h: h, task: { id: id, number: "T-" + id, channel: { id: 1 } }, drawer: drawer }, { name: "a.pdf", size: 1 });
+	return drawer;
+}
+' . $parts . '
+run(5, 5, false); run(6, 9, false); run(7, 0, false);
+var kept = run(8, 8, true);
+setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: drawn, toasts: toasts, changed: changed, refs: kept.refs.map(function (ref) { return ref.token; }),
+	saved: withLateFiles("My words", kept.lateFiles), there: withLateFiles("A <#file:11>", kept.lateFiles), held: kept.task.description })); }, 20);');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(5, array(11)), array(6, array(11)), array(7, array(11)), array(8, array(11))), $result['tagged'], 'every file sent is tagged on its task');
+	pg_assert_same(array(5), $result['drawn'], 'only the page still showing its task is drawn again');
+	pg_assert_same(array('cv_file_added(T-6)', 'cv_file_added(T-7)', 'cv_file_added(T-8)'), $result['toasts'], 'elsewhere, and while something is written, a toast says it');
+	pg_assert_same(4, $result['changed'], 'the lists behind follow');
+	pg_assert_same(array('<#file:11>'), $result['refs'], 'the form\'s records hold the file');
+	pg_assert_same(array("My words\n<#file:11>", 'A <#file:11>', '<#file:11>'), array($result['saved'], $result['there'], $result['held']), 'the words saved next carry its tag once, and so does the task Cancel goes back to');
+}
+
+// A file's tag taken out of the description takes the file off "Files": the
+// form's own list of records held it, and a file has no other way off.
+function test_workspace_task_read_description_lets_a_file_go()
+{
+	$parts = workspace_task_read_test_function('filesOut');
+
+	pg_assert_true($parts !== '', 'filesOut() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($parts . '
+var old = "Text <#file:1> <#file:12> <#order:3>";
+console.log(JSON.stringify([filesOut(old, "Text <#file:12>"), filesOut(old, old), filesOut("", "<#file:1>"), filesOut(old, "")]));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(1), array(), array(), array(1, 12)), $result, 'the files taken out, records of another kind never');
+	pg_assert_true(strpos(workspace_task_read_test_function('saveValue'), 'data.files_out = filesOut(task.description, data.description)') !== false, 'the page names them with the save');
+}
+
+// Words the task did not take: refused by the store, stopped by a leave, "No"
+// to "Save it anyway?" or a request that never arrived. The page is drawn
+// again with the writing box carried over, its caret and late files with it,
+// and the reason; "Cancel" drops the box, another value refused keeps it.
+function test_workspace_task_read_words_not_saved_stay()
+{
+	$parts = '';
+
+	foreach (array('wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'stillShown', 'saveValue') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var next = null; var saves = 0; var asked = [];
+function closePicker() {}
+h.warningList = function (check) { return check; };
+function flush() { return new Promise(function (resolve) { setTimeout(resolve, 5); }); }
+function run(key, answer, yes, typedTitle) {
+	var words = new El("div"); var box = new El("div"); var input = new El("div");
+	var note = new El("div"); var area = new El("textarea");
+	var body = new El("div"); var node = new El("div"); var drawn = null;
+	input.closest = function () { return box; };
+	input.contains = function (one) { return one === words; };
+	input.scrollTop = 12;
+	area.value = typedTitle || "T";
+	area.wsTrSent = typedTitle || "";
+	body.querySelector = function (selector) {
+		return (selector === "textarea.ws-tr-title") ? area : ((selector === ".ws-tr-desc.is-writing") ? new El("section") : null);
+	};
+	node.querySelector = function (selector) { return (selector === ".drawer-footer .ws-tr-note-write") ? note : null; };
+	h.ask = function (text) { asked.push(text); return Promise.resolve(yes); };
+	h.api = function () { return (answer instanceof Error) ? Promise.reject(answer) : Promise.resolve(answer); };
+	var task = { id: 5, title: "T", description: "Old" };
+	var drawer = { task: task, node: node, lateFiles: ["<#file:3>"], values: function () { return { title: area.value, description: "New" }; },
+		fields: { description: { input: input, rich: { savedRange: { startContainer: words, startOffset: 4, endContainer: words, endOffset: 6 } } } },
+		render: function (shown) { drawn = { task: shown === task, state: next }; }, changed: function () {} };
+	var ctx = { h: h, task: task, body: body, drawer: drawer, reopen: "people" };
+	saveValue(ctx, key);
+	return flush().then(function () {
+		var state = drawn.state;
+		var kept = state.kept;
+		return { task: drawn.task, why: state.why, focus: state.focus, box: kept.box === box, late: kept.late, scroll: kept.scroll, note: kept.note === note,
+			caret: kept.caret && [kept.caret[0] === words, kept.caret[1], kept.caret[2] === words, kept.caret[3]], title: kept.title, sent: kept.sent, reopen: ctx.reopen };
+	});
+}
+var clash = function (hard) { return { needs_confirm: true, check: { hard: hard, may_override: false, items: [{ message: "Ayse is away." }, { message: "Two tasks that day." }] } }; };
+var out = {};
+run("description", new Error("Not in the team.")).then(function (got) { out.refused = got; return run("description", clash(true), true); })
+.then(function (got) { out.leave = got; return run("description", clash(false), false); })
+.then(function (got) { out.no = got; return run("description", new TypeError("Failed to fetch")); })
+.then(function (got) { out.network = got; return run("priority", new Error("Not in the team.")); })
+.then(function (got) { out.priority = got; return run("priority", clash(false), false); })
+.then(function (got) { out.priorityNo = got; return run("title", new Error("Not in the team."), false, "New title"); })
+.then(function (got) { out.title = got; return run("title", new Error("x"), false, " "); })
+.then(function (got) { out.asked = asked; console.log(JSON.stringify(out)); });');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	$reasons = array('refused' => 'Not in the team.', 'leave' => 'Ayse is away. Two tasks that day.', 'no' => 'Ayse is away. Two tasks that day.', 'network' => 'error_generic');
+
+	foreach ($reasons as $case => $text) {
+		pg_assert_true($result[$case]['box'], $case . ': the box stays with its words');
+		pg_assert_same(array(true, 4, true, 6), $result[$case]['caret'], $case . ': the caret is known');
+		pg_assert_same(12, $result[$case]['scroll'], $case . ': so is the box\'s scroll');
+		pg_assert_same(array('<#file:3>'), $result[$case]['late'], $case . ': a file that came in meanwhile still goes with the next save');
+		pg_assert_same(array('key' => 'description', 'text' => $text), $result[$case]['why'], $case . ': the reason is said');
+		pg_assert_same('description', $result[$case]['focus'], $case . ': the focus goes back to the words');
+		pg_assert_true($result[$case]['task'], $case . ': the form is the stored task\'s again');
+		pg_assert_true($result[$case]['note'], $case . ': a note begun stays');
+		pg_assert_same('', $result[$case]['reopen'], $case . ': the next save opens no picker');
+	}
+
+	pg_assert_same(array('leave_blocks', 'save_despite', 'save_despite'), $result['asked'], 'the questions are asked as before');
+	pg_assert_true($result['priority']['box'], 'another value refused keeps the description being written');
+	pg_assert_same('priority', $result['priority']['why']['key'], 'its reason under the chips');
+	pg_assert_same(null, $result['priorityNo']['why'], 'a value given up at the question goes back without a line');
+	pg_assert_same(array('New title', 'New title'), array($result['title']['title'], $result['title']['sent']), 'a title refused stays as typed');
+}
+
+// The drawing puts the carried box where the form's new one would stand and
+// gives its field back to the form, so the next save sends the words.
+function test_workspace_task_read_carried_box_is_put_back()
+{
+	$parts = '';
+
+	foreach (array('why', 'showWriting', 'writeOn', 'caretBack') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . '
+El.prototype.remove = function () { var at = this.parentNode.children.indexOf(this); this.parentNode.children.splice(at, 1); };
+El.prototype.removeAttribute = function (key) { delete this.attrs[key]; };
+El.prototype.focus = function () { focused = this; };
+var focused = null; var selected = null;
+global.window = { getSelection: function () { return { setBaseAndExtent: function (a, b, c, d) { selected = [b, d]; } }; } };
+' . $parts . '
+var part = new El("section"); var heading = new El("div"); var edit = new El("button"); var text = new El("div");
+part.appendChild(heading); heading.appendChild(edit); part.appendChild(text);
+part.querySelector = function () { return edit; };
+var input = new El("div"); var box = new El("div");
+var field = { input: input };
+var kept = { field: field, box: box, late: ["<#file:3>"], scroll: 12, caret: [text, 4, text, 6] };
+var ctx = { h: h, state: { why: { key: "description", text: "Not in the team." } }, drawer: { fields: {}, lateFiles: [] } };
+writeOn(ctx, part, kept);
+caretBack(kept);
+console.log(JSON.stringify({ parts: part.children.map(function (one) { return one === heading ? "heading" : (one === box ? "box" : one.className); }), edit: heading.children.length,
+	field: ctx.drawer.fields.description === field, late: ctx.drawer.lateFiles, described: !!input.getAttribute("aria-describedby"), focused: focused === input, selected: selected, scroll: input.scrollTop }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('heading', 'box', 'ws-tr-why'), $result['parts'], 'the box in the text\'s place, the reason under it');
+	pg_assert_same(0, $result['edit'], '"Edit" is gone while the box is open');
+	pg_assert_true($result['field'], 'the form reads the words from the carried box');
+	pg_assert_same(array('<#file:3>'), $result['late'], 'the late files with it');
+	pg_assert_true($result['described'], 'the box names its reason');
+	pg_assert_true($result['focused'], 'the focus is in the box');
+	pg_assert_same(array(4, 6), $result['selected'], 'at the caret it had');
+	pg_assert_same(12, $result['scroll'], 'scrolled as it was');
+}
+
+// A refused title stays in its box; leaving it does not send it again, Enter
+// does.
+function test_workspace_task_read_refused_title_waits_for_enter()
+{
+	$parts = workspace_task_read_test_function('titlePart') . workspace_task_read_test_function('why');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function saveValue(ctx, key) { saved.push(ctx.drawer.fields.title.value); }
+function draw(kept) {
+	made = [];
+	titlePart({ h: h, task: { title: "T" }, editable: true, state: { kept: kept }, drawer: { fields: { title: {} } } });
+	return made.filter(function (node) { return node.tag === "textarea"; })[0];
+}
+function press(area, key) { area.dispatchEvent({ type: "keydown", key: key, preventDefault: function () {}, stopPropagation: function () {} }); }
+var area = draw({ title: "New", sent: "New" });
+var shown = area.value;
+area.dispatchEvent({ type: "blur" });
+var left = saved.length;
+press(area, "Enter");
+var entered = saved.slice();
+saved = [];
+draw({ title: "New", sent: "" }).dispatchEvent({ type: "blur" });
+console.log(JSON.stringify({ shown: shown, left: left, entered: entered, unsent: saved, stored: draw(undefined).value }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('New', $result['shown'], 'the typed title is shown');
+	pg_assert_same(0, $result['left'], 'leaving a refused title does not send it again');
+	pg_assert_same(array('New'), $result['entered'], 'Enter does');
+	pg_assert_same(array('New'), $result['unsent'], 'one never sent is saved as the box is left');
+	pg_assert_same('T', $result['stored'], 'with nothing carried the stored title is shown');
 }

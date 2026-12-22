@@ -50,6 +50,22 @@ function image_editor_artboard_node($script)
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
 }
 
+// The letters of the width and height fields: the words' first letters, more
+// of them when a language starts both with the same one.
+function test_image_editor_artboard_size_letters()
+{
+	$r = image_editor_artboard_node(
+		'console.log(JSON.stringify([M.sizeLetters("Width", "Height"), M.sizeLetters("Geni\u015flik", "Y\u00fckseklik"),'
+		. ' M.sizeLetters("Ancho", "Altura"), M.sizeLetters("breite", "h\u00f6he"), M.sizeLetters("Same", "Same"), M.sizeLetters("", "")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('W', 'H'), array('G', 'Y'), array('An', 'Al'), array('B', 'H'), array('Same', 'Same'), array('', '')), $r, 'the letters');
+}
+
 // A size names its preset; any other size is custom; sides stay in range.
 function test_image_editor_artboard_presets()
 {

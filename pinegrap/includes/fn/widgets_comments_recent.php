@@ -44,7 +44,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * - page_ids: the source pages, whole numbers above 0 (or strings of
  *   digits), each once, the first five. Anything else ('tab:<key>' before a
  *   save, 0, a sign, a fraction, a list, a bool) is left out.
- * - limit: 5 (default), 10, 20 or 50 comments, after the sources are merged.
+ * - limit: 5 (default), 3, 4, 6, 10, 20 or 50 comments, after the sources are merged.
  * - order: 'newest' (default) or 'oldest' first, for 'mine' and 'pending';
  *   'published' is always read newest first (pg_comments_recent_read()).
  * - filters: the list's record filters (recent_filters, rows as a form
@@ -74,7 +74,7 @@ function pg_comments_recent_options($cfg)
             $number = (int) $value;
         }
 
-        if (in_array($number, array(5, 10, 20, 50), true)) {
+        if (in_array($number, array(3, 4, 5, 6, 10, 20, 50), true)) {
             $limit = $number;
         }
     }

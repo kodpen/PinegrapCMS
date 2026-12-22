@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
 function test_layout_widget_kinds()
@@ -34,7 +35,7 @@ function test_layout_widget_kinds()
 	pg_assert_same('catalog_listing', $kinds['catalog']);
 	pg_assert_same('form_list_view', $kinds['form list view']);
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'layoutWidgets' => pg_layout_widget_offers(\$layout_pages)", $screen, 'the editor gets the offers of its layout pages');
 
 	// Every widget the account module names for a layout type is offered.
@@ -133,7 +134,7 @@ function _layout_widget_js_function($js, $name)
 
 function test_layout_widget_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("_sdLayoutPropsHtml() + _sdLayoutWidgetPropsHtml(n)", $js, 'offered in the system region\'s panel');
 	pg_assert_contains("_sdLegacyRegionOwn(n)) return null;", $js, 'only for the page\'s own region');
 	pg_assert_contains("_sdLayoutWidgetPlace(selectedNode)", $js, 'the offer button is wired');

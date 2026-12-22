@@ -189,10 +189,12 @@ function pg_record_revision_file_pattern($file_id)
  * The ids among the given ones that some place outside form_data holds
  * (pg_record_file_id_uses()).
  *
- * @param array<int,int> $ids
+ * @param array<int,int>       $ids
+ * @param array<string,string> $leaving_uses table => SQL condition matching
+ *                             the rows of it that go with the file
  * @return array<int,int>
  */
-function _pg_record_files_used_elsewhere(array $ids)
+function _pg_record_files_used_elsewhere(array $ids, array $leaving_uses = array())
 {
     $named = array();
 
@@ -210,7 +212,9 @@ function _pg_record_files_used_elsewhere(array $ids)
                 continue;
             }
 
-            foreach (db_values("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $column . " IN (" . $in . ")") as $id) {
+            $stays = (isset($leaving_uses[$table]) && ((string) $leaving_uses[$table] !== '')) ? " AND NOT (" . $leaving_uses[$table] . ")" : '';
+
+            foreach (db_values("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $column . " IN (" . $in . ")" . $stays) as $id) {
                 $named[] = (int) $id;
             }
         }
@@ -234,6 +238,30 @@ function _pg_record_files_used_elsewhere(array $ids)
 }
 
 /**
+ * The ids among the given ones that something still names: a form_data row
+ * outside the ones that go, or another place that holds a file by id.
+ *
+ * @param array<int,int>       $ids
+ * @param string               $leaving      SQL condition on form_data rows that go, '' for none
+ * @param array<string,string> $leaving_uses see _pg_record_files_used_elsewhere()
+ * @return array<int,int>
+ */
+function pg_record_files_named(array $ids, $leaving = '', array $leaving_uses = array())
+{
+    $ids = array_filter(array_map('intval', $ids));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $named = db_values(
+        "SELECT DISTINCT file_id FROM form_data
+        WHERE (file_id IN (" . implode(',', $ids) . "))" . (((string) $leaving !== '') ? " AND NOT (" . $leaving . ")" : ''));
+
+    return array_merge(array_map('intval', $named), _pg_record_files_used_elsewhere($ids, $leaving_uses));
+}
+
+/**
  * The files a record may delete among those its removed rows name: the
  * uploads that no form_data row outside them names and that no other place
  * holds by id. The caller deletes the files row and the file on disk only
@@ -243,9 +271,12 @@ function _pg_record_files_used_elsewhere(array $ids)
  * @param string $leaving  SQL condition on form_data columns matching the
  *                         rows that go (built from integers only); '' when
  *                         the rows are deleted already
+ * @param array<string,string> $leaving_uses table => SQL condition matching
+ *                         rows of another place that go too (an erased
+ *                         person's contacts)
  * @return array<int,array> rows of files (id, name) the record owns
  */
-function pg_record_files_owned(array $file_ids, $leaving = '')
+function pg_record_files_owned(array $file_ids, $leaving = '', array $leaving_uses = array())
 {
     $ids = array();
 
@@ -270,11 +301,7 @@ function pg_record_files_owned(array $file_ids, $leaving = '')
             continue;
         }
 
-        $named = db_values(
-            "SELECT DISTINCT file_id FROM form_data
-            WHERE (file_id IN (" . $in . "))" . (((string) $leaving !== '') ? " AND NOT (" . $leaving . ")" : ''));
-
-        $named = array_merge($named, _pg_record_files_used_elsewhere(array_map('intval', array_keys($files))));
+        $named = pg_record_files_named(array_keys($files), $leaving, $leaving_uses);
 
         foreach (pg_record_file_owned_ids(array_values($files), $named) as $id) {
             $owned[] = array('id' => $id, 'name' => (string) $files[$id]['name']);

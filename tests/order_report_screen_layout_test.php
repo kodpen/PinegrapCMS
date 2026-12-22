@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function order_report_screen_layout_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 }
 
 // The settings (name, levels, filters, Save & Run) sit in one drawer from
@@ -63,7 +65,7 @@ function test_order_report_settings_button_and_open_state()
 	pg_assert_contains("\$open_settings_at_load = ((isset(\$_GET['id']) == false) && (\$ready_report === null)) || \$returned_with_error;", $source);
 	pg_assert_contains("(\$open_settings_at_load ? ' data-pg-open-at-load=\"1\"' : '')", $source);
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
 
 	pg_assert_contains('document.querySelector("dialog[data-pg-open-at-load]")', $script);
 	pg_assert_contains('window.pgUI.drawer.show(drawer);', $script, 'opened through pgUI');

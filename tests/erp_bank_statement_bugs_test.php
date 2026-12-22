@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
 
 function erp_bank_statement_bugs_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_erp_bank_statement_kinds()
@@ -61,6 +62,6 @@ function test_erp_bank_statement_unmatch()
 
 function test_erp_bank_statement_combobox_in_scrolling_table()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".table-responsive {\n  position: relative;\n}", $css, 'scroll box holds the hidden select');
 }

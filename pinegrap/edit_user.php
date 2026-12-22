@@ -724,7 +724,8 @@ if (!$_POST) {
                 $identity_photo = $contact_picture_address;
             }
         } elseif ($contact_image != '') {
-            $identity_photo = $contact_image;
+            // An address as it is, an older bare file name after the site path.
+            $identity_photo = pg_contact_image_address($contact_image);
         }
     }
 

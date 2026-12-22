@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -81,7 +83,7 @@ function test_api_variant_set_rows_a_missing_attribute_is_refused()
 
 function test_api_variant_set_rows_the_route_checks_them()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
 
 	$start = strpos($source, 'function api_product_group_variant_rows(');
 	$end = strpos($source, "\nfunction ", $start + 10);

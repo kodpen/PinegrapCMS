@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_reviewers.php');
 
 function test_application_reviewers_pool_and_categories()
@@ -136,7 +137,7 @@ function test_application_reviewers_plan_keeps_unstarted_review_of_reviewer_of_e
 
 function test_application_reviewers_tab_markup_follows_the_description()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 	$start = strpos($source, '// The Reviewers tab');
 	$tab = substr($source, $start, strpos($source, '$ap_setup_html =') - $start);
 

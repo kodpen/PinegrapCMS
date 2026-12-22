@@ -79,6 +79,19 @@ function erp_archive_file($doc_type, $doc_id)
 }
 
 /**
+ * Whether a kept copy is in the object store and could not be fetched. The
+ * document is there, so nothing may be kept in its place. Pure.
+ *
+ * @param array|null $row   The files row, or null when nothing is kept
+ * @param string     $path  From pg_file_local_copy(), '' when it had none
+ * @return bool
+ */
+function erp_archive_copy_away($row, $path)
+{
+    return is_array($row) && ((string) $path === '') && (pg_file_storage($row) === 's3');
+}
+
+/**
  * Keeps a document's bytes. A document that already has a copy keeps it:
  * the first copy is the one that was issued.
  *
@@ -107,6 +120,20 @@ function erp_archive_store($doc_type, $doc_id, $bytes, $label, $extension = 'pdf
 
     if (($existing !== null) && !$again) {
         return $existing;
+    }
+
+    // The copy exists but the object store does not hand it over now. Today's
+    // rendering, with today's template, logo and address, would take its
+    // place for good; the caller shows it for this request alone. A receipt
+    // or a provider's copy is the same document however often it is fetched.
+    if (($existing === null) && in_array((string) $doc_type, array('invoice', 'waybill'), true)) {
+        $row = db_item("SELECT * FROM files
+            WHERE erp_doc_type = '" . escape((string) $doc_type) . "' AND erp_doc_id = '" . (int) $doc_id . "'
+            ORDER BY id DESC LIMIT 1");
+
+        if (is_array($row) && erp_archive_copy_away($row, pg_file_local_copy((int) $row['id']))) {
+            return null;
+        }
     }
 
     // erp-<type>-<number>-<random>.pdf: the prefix is what get_file.php looks
@@ -238,6 +265,33 @@ function erp_archive_invoice($invoice_id, $user_id = 0)
 }
 
 /**
+ * Lets go of the PDF kept for an issued invoice whose printed content was
+ * corrected before it went to the e-document provider (its date, its buyer),
+ * and asks for a new one at the end of the request. Called once the
+ * correction is committed.
+ *
+ * Every copy goes, not only the newest: two first openings at once keep two,
+ * and the one left behind would be served as the document again.
+ *
+ * @param int $invoice_id
+ * @return void
+ */
+function erp_archive_replace_invoice($invoice_id)
+{
+    if (!erp_archive_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'invoice' AND erp_doc_id = '" . (int) $invoice_id . "'") as $row) {
+        db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = 'invoice'");
+        @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $row['name']));
+        pg_file_cache_forget((int) $row['id']);
+    }
+
+    erp_archive_defer('invoice', (int) $invoice_id);
+}
+
+/**
  * Keeps an issued delivery note's PDF. A cancelled note is not kept: its
  * rendering carries the cancelled mark, the kept copy would not.
  *
@@ -263,6 +317,36 @@ function erp_archive_waybill($waybill_id, $user_id = 0)
     $pdf = ($html !== false) ? erp_invoice_pdf($html) : false;
 
     return ($pdf !== false) ? erp_archive_store('waybill', (int) $waybill_id, $pdf, (string) $waybill['full_number'], 'pdf', $user_id) : null;
+}
+
+/**
+ * The PDF of an issued sales invoice or delivery note as bytes, the one the
+ * panel downloads: the copy kept at issue (kept now when there is none), or a
+ * rendering for this request alone where none can be kept or fetched. A
+ * cancelled document is drawn as it stands, with its mark, and never kept.
+ *
+ * @param string $doc_type  'invoice' | 'waybill'
+ * @param int    $doc_id
+ * @param string $status    The document's own status
+ * @param int    $user_id
+ * @return string|false  false when it could not be made
+ */
+function erp_archive_pdf($doc_type, $doc_id, $status, $user_id = 0)
+{
+    $is_invoice = ((string) $doc_type === 'invoice');
+
+    if ((string) $status !== 'cancelled') {
+        $kept = $is_invoice ? erp_archive_invoice($doc_id, $user_id) : erp_archive_waybill($doc_id, $user_id);
+        $bytes = ($kept !== null) ? @file_get_contents($kept['path']) : false;
+
+        if (is_string($bytes) && ($bytes !== '')) {
+            return $bytes;
+        }
+    }
+
+    $html = $is_invoice ? erp_invoice_html((int) $doc_id) : erp_waybill_html((int) $doc_id);
+
+    return ($html !== false) ? erp_invoice_pdf($html) : false;
 }
 
 /**

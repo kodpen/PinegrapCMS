@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _order_invoice_print_documents_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/order_invoice_print.php');
 }
 
 // Another customer's order and a missing one get the same answer, so order
@@ -116,7 +118,7 @@ function test_order_invoice_print_city_line_helper()
 function test_erp_document_templates_break_long_words()
 {
 	foreach (array('invoice_default.html', 'waybill_default.html') as $file) {
-		$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/templates/' . $file);
+		$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/templates/' . $file);
 
 		pg_assert_true((bool) preg_match('/\.lines td \{[^}]*overflow-wrap: anywhere;/', $template), $file . ': line cells break a long word');
 		pg_assert_true((bool) preg_match('/\.party \{[^}]*overflow-wrap: anywhere;/', $template), $file . ': the buyer block breaks a long word');

@@ -378,6 +378,12 @@ $gift_memberships = array(
         'text'  => lang('Twelve months as a Friend of the Network, for someone who listens.'),
         'price' => array('USD' => 80, 'EUR' => 80, 'GBP' => 70, 'TRY' => 2500)),
 );
+// A gift given once (with the shop): a donation product, whose amount the
+// giver types in the cart; the price is only the amount the cart suggests.
+// It opens no membership.
+$one_off_gift = array('sku' => 'PODCAST-SUPPORT-ONCE', 'icon' => 'bi-cup-hot', 'title' => lang('A One-Off Gift'),
+    'text'  => lang('No tier and no monthly payment: give once, whatever suits you, towards the next recordings.'),
+    'price' => array('USD' => 15, 'EUR' => 15, 'GBP' => 12, 'TRY' => 450));
 // The days a tier's membership runs before it is renewed.
 $membership_days = 30;
 // The Friend tier as a subscription (with the shop): the shop charges the
@@ -685,6 +691,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                         $link(lang('Support Us'), '{{page:support}}', $plain),
                         $link(lang('Support Monthly'), '{{page:support}}#pd-monthly', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
+                        $link(lang('New Episode Alerts'), '{{page:newsletter}}#notify', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
                     )),
@@ -884,26 +891,6 @@ $host_card = function ($key) use ($el, $heading, $para, $image, $col, $attr, $po
             $para($h['bio'], 'small text-body-secondary mb-0'),
         )),
     ), '6', '3');
-};
-
-// A supporters' tier card: what it costs each month and what it gives. The
-// button is the page's own: the shop's product with the shop, the contact
-// page without it ($button).
-$tier_card = function ($key, $button) use ($el, $heading, $para, $span, $col, $icon_tile, $check_list, $tiers, $money) {
-    $t = $tiers[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 p-4 text-center ppd-lift', lang('Tier Card'), array(
-            $icon_tile($t['icon'], 'align-self-center mb-3'),
-            $heading('h3', $t['title'], 'ppd-display h4 mb-1'),
-            $para($t['text'], 'text-body-secondary mb-3'),
-            $el('p', 'mb-3', lang('Price'), array(
-                $span($money($t['price']), 'ppd-price display-6 fw-bold', lang('Value')),
-                $span(lang('a month'), 'small text-body-secondary ms-1', lang('Label')),
-            )),
-            $check_list($t['perks'], 'list-unstyled small text-start mb-4'),
-            $button,
-        )),
-    ), '', '4');
 };
 
 // What a past sponsor says: the quote, the firm and the podcast it

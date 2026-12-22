@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A fixture of the sheet reader (tests/fixtures/sheet_read/).
 function office_xls_test_fixture($name)
 {
@@ -225,21 +227,21 @@ function test_office_xls_writer_book()
 // the File Manager and of a channel, and the view draws the button in both.
 function test_office_xls_doors_offer_the_copy()
 {
-	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 	pg_assert_contains("office.kind === 'xls'", $view, 'the view draws an .xls');
 	pg_assert_contains('options.saveCopy', $view, 'the copy button is the view\'s');
 
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	pg_assert_contains("case 'explorer_office_copy':\n            pg_explorer_handle_office_copy(\$type, \$request, \$user);", $explorer, 'the File Manager copies');
-	pg_assert_true(function_exists('pg_explorer_handle_office_copy') || (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php'), 'function pg_explorer_handle_office_copy(') !== false), 'its handler');
+	pg_assert_true(function_exists('pg_explorer_handle_office_copy') || (strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php'), 'function pg_explorer_handle_office_copy(') !== false), 'its handler');
 
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("'ods', 'xls', ", $folders, 'Quick Look and the file window open it');
 	pg_assert_contains("type: 'explorer_office_copy'", $folders, 'the file window asks for the copy');
 
-	$workspace = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = substr($workspace, (int) strpos($workspace, "case 'ws_file_office_copy':"), 2000);
 	pg_assert_contains('ws_can_post_channel($viewer, $channel)', $case, 'who may post copies');
 	pg_assert_contains("'parent_id' => (int) \$message['id']", $case, 'a new message under the original');
-	pg_assert_contains("api('ws_file_office_copy'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'a channel asks for the copy');
+	pg_assert_contains("api('ws_file_office_copy'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'a channel asks for the copy');
 }

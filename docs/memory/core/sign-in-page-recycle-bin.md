@@ -1,7 +1,7 @@
 ---
 name: sign-in-page-recycle-bin
-description: A single-page type's page (sign-in, account, order, affiliate, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, and social sign-up (#12591, #14923)
-module: content, auth
+description: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
+module: content, auth, widgets_comments
 ---
 
 ## Which page draws the sign-in screen at /pinegrap/?
@@ -27,3 +27,7 @@ module: content, auth
 - No. `pg_google_signup_allowed()` (`includes/fn/auth.php`) asks `pg_page_type_live_row()` for the registration and the membership entrance; one of them outside the bin, or a live page carrying the registration or membership widget, opens sign-up for every provider. Otherwise the failure screen says no account uses the address.
 - Before (issue #17556) it read both types without leaving out the bin, so a site with both pages deleted still made accounts.
 - An existing account signs in either way, by its identity or its proven address.
+
+## Where does the "login or register" link of a comment form lead when the entrance page is in the Recycle Bin?
+- To another registration entrance page outside the bin; with none, to the designed sign-in page, else `registration_entrance.php`. The visitor comes back to `#software_add_comment`. The same for a page's own form (`get_page_content.php`), the Comments widget and its like control (`pg_comments_widget_login_url()`).
+- Before (left over from issue #17556) both read the type alone, so the link named the binned page's parked address (`/pgbin_<id>_…`), which answers 410.

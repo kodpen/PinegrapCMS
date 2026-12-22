@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/gallery.php');
@@ -44,7 +45,7 @@ function test_dashboard_v2_gallery_covers_every_card()
 // SVG markup on the 112 by 56 field, and an unknown kind falls back to rows.
 function test_dashboard_v2_gallery_script_draws_every_sketch()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
 	$kinds = pg_dashboard_v2_sketches();
 
 	pg_assert_same(20, count($kinds));
@@ -100,7 +101,7 @@ function test_dashboard_v2_panel_script_texts_and_bundle()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
 	preg_match_all('/\bS(?:\.([a-z_]+)|\["([a-z_]+)"\])/', $source, $found);
 	$used = array_unique(array_filter(array_merge($found[1], $found[2])));
 	$strings = pg_dashboard_v2_edit_strings() + pg_dashboard_v2_gallery_strings();
@@ -137,7 +138,7 @@ function test_dashboard_v2_gallery_categories_cut_to_visible()
 	pg_assert_same($all['content'], pg_dashboard_v2_gallery_categories($all, $visible)['content']);
 	pg_assert_same(array(), pg_dashboard_v2_gallery_categories($all, array()));
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
 	pg_assert_true(strpos($source, "'categories' => pg_dashboard_v2_gallery_categories(pg_dashboard_v2_categories(), \$visible),") !== false, 'the page sends the cut list');
 }
 
@@ -145,7 +146,7 @@ function test_dashboard_v2_gallery_categories_cut_to_visible()
 // person may see; picked when it goes away, the gallery falls back to All.
 function test_dashboard_v2_gallery_recommended_pill_follows_list()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
 
 	pg_assert_true(strpos($source, 'function syncRecommended(picks)') !== false, 'pill follows the list');
 	pg_assert_true(strpos($source, 'pill.hidden = !picks.length;') !== false, 'hidden without picks');

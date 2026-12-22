@@ -11,13 +11,13 @@ module: designer
 - Learning and What's On: motion only.
 
 ## Where are the builders?
-- `parts.php`, end: `$fx`, `$rise`, `$fade_in`; `$th_eyebrow`, `$th_second`, `$th_time`, `$th_clock` (clock time plus minutes, wraps midnight), `$th_fact`, `$th_stage($picture)`, `$th_curtain()`, `$th_seats($id, $topics, $class)`, `$th_cast()`. `productions.php`: `$th_play()` (a playbill line, needs `$th_page_link`) and `$production_grid`. `$production_card` and `$space_card` are gone.
+- `parts.php`, end: `$fx`, `$rise`, `$fade_in`; `$th_eyebrow`, `$th_second`, `$th_time`, `$th_clock` (clock time plus minutes, wraps midnight), `$th_fact`, `$th_stage($picture)`, `$th_curtain()`, `$th_seats($prices, $id, $topics, $class)`, `$th_cast()`. `productions.php`: `$th_play()` (a playbill line, needs `$th_page_link`) and `$production_grid`. `$production_card` and `$space_card` are gone.
 - Rules ship by `pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast', 'locations-spaces'), …)`; the unused `pth-hero` rule was removed.
 
 ## Where does the data come from?
 - `$company` (cast and creatives as role/name pairs, the director's note, `note_by` an index of `$people`): page content, not the Productions form, whose cast is lines of words.
 - The running order: doors 45 minutes before the first performance's curtain of that production, the interval and curtain down from its `interval` and `minutes`.
-- The seat plan's three levels are `$tickets` stalls, circle, balcony with `$money($ticket_prices[…])`; `$spaces` carries `area`, `layout`, `amenities`.
+- The seat plan's levels are the shop's listing `$prices` names ([[design-template-theatre-shop-prices]]); `$spaces` carries `area`, `layout`, `amenities`.
 - A playbill line's number is `__loop_index` (per printed page; [[widget-loop-position]]).
 
 ## What could the editor or preview not do?

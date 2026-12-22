@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs pg_panel_get_product() for product 7 in a fresh PHP, the database
 // answering $row for the product read and $discounts (product id => price
 // in cents) for the offers. Returns the decoded answer plus the queries,
@@ -31,7 +33,7 @@ function storefront_get_product_run($row, $discounts = array())
 		return null;
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	$start = strpos($source, 'function pg_panel_get_product(');
 	pg_assert_true($start !== false, 'pg_panel_get_product not found');
 	$next = strpos($source, "\nfunction ", $start + 10);

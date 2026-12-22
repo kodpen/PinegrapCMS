@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_my_calendar_month_is_whole_weeks_monday_first()
@@ -121,22 +122,22 @@ function test_workspace_my_calendar_short_label_fits_a_phone_bar()
 
 function test_workspace_my_calendar_screen_is_for_team_members_and_reads_only_the_reader()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/workspace_my_calendar.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_my_calendar.php');
 	pg_assert_contains('$viewer = ws_screen_gate($user);', $screen, 'a guest is no member and is refused');
 
-	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = substr($actions, strpos($actions, "case 'ws_my_calendar':"), 300);
 	pg_assert_contains("ws_my_calendar(\$viewer, \$request['view'] ?? '', \$request['date'] ?? '')", $case);
 	pg_assert_false(strpos($case, 'person_id') !== false, 'no person is taken from the request');
 
-	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+	$module = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
 	pg_assert_false(strpos($module, 'ws_messages') !== false || strpos($module, 'ws_channels') !== false, 'no conversations of the team');
 }
 
 function test_workspace_my_calendar_ways_in()
 {
 	pg_assert_contains('href="workspace_my_calendar.php"', ws_mail_list_my_calendar_html(), 'the E-mails toolbar');
-	pg_assert_contains('ws_mail_list_my_calendar_html($calendar)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php'));
+	pg_assert_contains('ws_mail_list_my_calendar_html($calendar)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php'));
 
 	$groups = ws_nav_groups(array('role' => 3, 'settings' => false), array('base' => '/pg/'));
 	$urls = array_column($groups['tools'], 'url', 'key');
@@ -152,7 +153,7 @@ function test_workspace_my_calendar_ways_in()
 function test_workspace_my_calendar_drawer_builds_from_the_form_parts()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 	};
 	$drawer = $read('workspace_my_calendar.js');
 	$roadmap = $read('workspace_my_calendar_roadmap.js');

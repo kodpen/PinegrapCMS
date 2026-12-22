@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 
 /**
@@ -31,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
  */
 function parasut_order_gates_test_source($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -399,7 +400,7 @@ function test_parasut_order_gates_erp_badge_follows_the_edoc_state()
 // provider; the badges are told whether the conversion was seen to finish.
 function test_parasut_order_gates_order_screen()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	$select = parasut_order_gates_test_at("\$parasut_order = db_item(\"SELECT status, contact_id, custom_field_1, custom_field_2, parasut_shipment_id FROM orders WHERE id = '\$order_id'\");", $source);
 	$status = parasut_order_gates_test_at("\$parasut_status_refusal = parasut_order_status_refusal(\$parasut_order['status'] ?? '', (\$parasut_action === 'e_irsaliye') ? 'shipment' : 'invoice');", $source);

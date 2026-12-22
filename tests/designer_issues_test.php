@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The decoded JSON `$expr` prints after the script is loaded; null without
 // Node.
 function designer_issues_test_eval($expr)
@@ -41,7 +43,7 @@ function designer_issues_test_eval($expr)
 		return null;
 	}
 
-	file_put_contents($file, file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_design_issues.js')
+	file_put_contents($file, pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_design_issues.js')
 		. "\nconsole.log(JSON.stringify(" . $expr . '));');
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -76,9 +78,9 @@ function designer_issues_test_eval_styles($expr)
 
 	$js = PG_FUNCTIONS_DIR . '/assets/js/';
 	file_put_contents($file, "var window = globalThis;\n"
-		. file_get_contents($js . 'pg_user_styles.js') . "\n"
-		. file_get_contents($js . 'pg_custom_style.js') . "\n"
-		. file_get_contents($js . 'pg_design_issues.js')
+		. pg_test_read_source($js . 'pg_user_styles.js') . "\n"
+		. pg_test_read_source($js . 'pg_custom_style.js') . "\n"
+		. pg_test_read_source($js . 'pg_design_issues.js')
 		. "\nconsole.log(JSON.stringify(" . $expr . '));');
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);

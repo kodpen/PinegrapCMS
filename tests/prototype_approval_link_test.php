@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 
@@ -160,7 +161,7 @@ function test_prototype_approval_link_viewer_review_only_for_a_link_asking_appro
 
 function test_prototype_approval_link_door_routes_a_verdict_after_the_gates()
 {
-	$door = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype_comment.php');
+	$door = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype_comment.php');
 	$gates = strpos($door, '$pg_pc_refusal = pg_proto_comment_door($pg_pc_facts);');
 	$ping = strpos($door, 'if (pg_proto_comment_is_ping($_POST))');
 	$verdict = strpos($door, 'if (pg_proto_verdict_is_post($_POST))');
@@ -220,7 +221,7 @@ function test_prototype_approval_link_receipt_carries_the_address_never_the_pass
 	pg_assert_false(pg_proto_verdict_receipt(prototype_approval_link_test_row(array('approver_email' => '')), array('verdict' => 'approved'), 'Home'), 'no address, no mail');
 	pg_assert_false(pg_proto_verdict_receipt(prototype_approval_link_test_row(array('approver_email' => 'nope')), array('verdict' => 'approved'), 'Home'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_verdicts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype_verdicts.php');
 	pg_assert_false(strpos($source, 'password_hash') !== false, 'the receipt never reads a password');
 }
 
@@ -256,7 +257,7 @@ function test_prototype_approval_link_viewer_bar_line()
 		return;
 	}
 
-	$script = "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_comments.js') . "\n"
+	$script = "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_comments.js') . "\n"
 		. 'var S = { approved: "A {date}", requested: "R {date}", changed: "C" }, L = window.PGProtoComments.reviewLine;'
 		. 'console.log(JSON.stringify([L(null, S, "d"), L({ verdict: "approved", older: false }, S, "d"), L({ verdict: "changes_requested", older: false }, S, "d"), L({ verdict: "approved", older: true }, S, "d"), L({ verdict: "x" }, S, "d")]));';
 	$file = @tempnam(sys_get_temp_dir(), 'pgpr');
@@ -298,14 +299,14 @@ function test_prototype_approval_link_verdict_names_the_draft_it_saw()
 	$save = strpos($take, 'pg_proto_verdict_save(');
 	pg_assert_true($seen !== false && $save !== false && $seen < $save, 'the seen draft is checked before the verdict is written');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_comments.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_comments.js');
 	pg_assert_contains("data.append('seen', String(R.fingerprint || ''));", $js, 'the viewer posts the draft it drew');
 }
 
 // The body of a named function in a file under pinegrap/.
 function prototype_approval_link_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Values by field id in field order, a file by its id, empty values dropped.
 function test_record_revisions_values_from_rows()
 {
@@ -124,7 +126,7 @@ function test_record_revisions_source_labels()
 function record_revisions_test_writer_source($name)
 {
 	if (strpos($name, '/') !== false || substr($name, -4) === '.php') {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $name);
 	}
 
 	if (!defined('PG_API_PANEL')) {
@@ -134,7 +136,7 @@ function record_revisions_test_writer_source($name)
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
 	$function = new ReflectionFunction($name);
-	$lines    = file($function->getFileName());
+	$lines    = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -185,7 +187,7 @@ function test_record_revisions_new_record_forgets_reused_id()
 	$inserts = array('includes/fn/custom_form.php' => 2);
 
 	foreach ($paths as $file => $insert_id) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$count = isset($inserts[$file]) ? $inserts[$file] : 1;
 		pg_assert_same($count, preg_match_all('/INSERT\s+INTO\s+forms\s*\(/', $source), $file . ' has ' . $count . ' forms INSERT');
 		pg_assert_same($count, substr_count($source, $insert_id), $file . ' reads the new record id after each INSERT');
@@ -203,7 +205,7 @@ function test_record_revisions_new_record_forgets_reused_id()
 		if (substr($f->getFilename(), -4) !== '.php') {
 			continue;
 		}
-		if (preg_match('/INSERT\s+INTO\s+`?forms`?\s*\(/', (string) file_get_contents($f->getPathname()))) {
+		if (preg_match('/INSERT\s+INTO\s+`?forms`?\s*\(/', (string) pg_test_read_source($f->getPathname()))) {
 			$found[] = str_replace('\\', '/', substr($f->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
 		}
 	}
@@ -252,7 +254,7 @@ function test_record_revisions_erasure()
 
 function _record_revisions_migration_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	return preg_match('/function upgrade_2026_11_0_record_revisions\(\) \{(.*?)\n\}\n/s', $source, $m) ? $m[1] : '';
 }
 
@@ -260,7 +262,7 @@ function _record_revisions_migration_step()
 // reinstall knows it.
 function test_record_revisions_migration_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_record_revisions();       // 11.0.123\n"), 'called once from upgrade_to_2026_11_0()');
 	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
 	preg_match_all('#// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $labels);
@@ -277,6 +279,6 @@ function test_record_revisions_migration_step()
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false && strpos($step, 'db(') === false, 'no raw statement');
 	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'record_revisions',\n", $install, 'listed in get_tables()');
 }

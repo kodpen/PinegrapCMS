@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -127,7 +129,7 @@ function test_workspace_agent_feedback_route()
 	pg_assert_same(array('GET', '/workspace/agent-feedback', 'workspace:read', false), array($found['method'], $found['path'], $found['scope'], $found['mcp']), 'off MCP');
 
 	// The handler takes the caller through the agent-only gate first.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 	$start = strpos($source, 'function ws_api_agent_feedback_get(');
 	pg_assert_true($start !== false);
 	pg_assert_contains('$agent = ws_api_agent_caller();', substr($source, $start, 200), 'any key but the agent\'s own is refused');
@@ -137,11 +139,11 @@ function test_workspace_agent_feedback_route()
 
 function test_workspace_agent_feedback_schema_step()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains('upgrade_2026_11_0_ws_agent_feedback();', $migration, 'the step is called');
 	pg_assert_contains("install_create_table('ws_agent_feedback'", $migration, 'created with the idempotent helper');
-	pg_assert_contains("'ws_agent_feedback',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'listed in get_tables()');
+	pg_assert_contains("'ws_agent_feedback',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'listed in get_tables()');
 }
 
 // Under a reply: only the person who asked and the channel's managers get
@@ -161,7 +163,7 @@ function test_workspace_agent_feedback_offer()
 // The panel action: the one writer and its refusals, '' takes the mark back.
 function test_workspace_agent_feedback_action()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($actions, "case 'ws_agent_feedback':");
 
 	pg_assert_true($start !== false, 'the action is handled');
@@ -170,7 +172,7 @@ function test_workspace_agent_feedback_action()
 	pg_assert_contains('ws_agent_feedback_mark($viewer,', $case, 'through the one writer and its check');
 	pg_assert_contains("(\$verdict === '') ? null : \$verdict", $case, 'an empty verdict takes the mark back');
 	pg_assert_contains('ws_action_error($marked[\'error\'])', $case, 'the writer\'s refusal is the answer');
-	pg_assert_contains("'ws_agent_feedback'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'a listed panel action (CSRF and session checked there)');
+	pg_assert_contains("'ws_agent_feedback'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'a listed panel action (CSRF and session checked there)');
 
 	// The refusals the action answers with, from the writer's check.
 	$r = ws_agent_feedback_test_records();
@@ -178,8 +180,8 @@ function test_workspace_agent_feedback_action()
 	pg_assert_same(404, ws_agent_feedback_check(array('id' => 10, 'member' => true), array('agent' => 'ai') + $r['request'], $r['message'], true, false, 'right', '')['status'], 'not an agent\'s reply');
 	pg_assert_same(422, ws_agent_feedback_check(array('id' => 10, 'member' => true), $r['request'], $r['message'], true, false, 'wrong', str_repeat('a', 301))['status'], 'over 300 characters');
 
-	pg_assert_contains("'feedback'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'the message carries the mark');
-	pg_assert_contains('feedbackNode: function (message)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'drawn under the reply');
+	pg_assert_contains("'feedback'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'the message carries the mark');
+	pg_assert_contains('feedbackNode: function (message)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'drawn under the reply');
 }
 
 function test_workspace_agent_feedback_counts_text()
@@ -206,8 +208,8 @@ function test_workspace_agent_feedback_counts_text()
 	pg_assert_same(array(), ws_agent_feedback_counts_lines(null));
 	pg_assert_same('', ws_agent_feedback_counts_text(array('days_7' => array('right' => 0, 'wrong' => 0), 'days_30' => array('right' => 0, 'wrong' => 0))));
 
-	pg_assert_contains('ws_agent_feedback_counts_text(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php'), 'the Agents card row');
-	pg_assert_contains("'feedback'     =>", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_card.php'), 'the agent card');
+	pg_assert_contains('ws_agent_feedback_counts_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php'), 'the Agents card row');
+	pg_assert_contains("'feedback'     =>", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_card.php'), 'the agent card');
 }
 
 // The person's route: a team devices session only, no MCP tool, the panel's
@@ -236,7 +238,7 @@ function test_workspace_agent_feedback_person_route()
 	pg_assert_same(WS_AGENT_FEEDBACK_REASON_MAX, $params['reason']['max_length']);
 
 	$function = new ReflectionFunction('ws_api_messages_agent_feedback');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 	$at = -1;
 
@@ -253,7 +255,7 @@ function test_workspace_agent_feedback_person_route()
 function test_workspace_agent_feedback_person_route_refusals()
 {
 	$function = new ReflectionFunction('ws_api_agent_feedback_refusal');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	pg_assert_contains('api_fail_not_found(', $source, '404');
@@ -269,7 +271,7 @@ function test_workspace_agent_feedback_on_the_api_message()
 	pg_assert_same('WorkspaceMessageFeedback?', ws_api_message_schema()['feedback']);
 	pg_assert_same(array('verdict' => 'string', 'reason' => 'string'), ws_api_message_feedback_schema());
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	pg_assert_contains("'feedback'       => \$deleted ? null : (\$feedback[(int) \$row['id']] ?? null),", $source, 'null on a deleted message and for other readers');
 	pg_assert_contains('$feedback = function_exists(\'ws_agent_feedback_map\') ? ws_agent_feedback_map($viewer, $ids) : array();', $source, 'one read for a page');
 }
@@ -292,7 +294,7 @@ function test_workspace_agent_feedback_rows_sql_readable_channels()
 	pg_assert_contains("f.marked_at > '500'", $any, 'since the start of the period');
 
 	// The route asks for the readable channels first.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 	$start = strpos($source, 'function ws_api_agent_feedback_get(');
 	pg_assert_contains('ws_agent_feedback_channel_ids(', substr($source, $start, 1500), 'the list is narrowed to readable channels in the query');
 }

@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_totals_minus_test_function()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
 
 	return preg_match('/\n    function subtractedText\(.*?\n    }\n/s', $source, $match) ? $match[0] : '';
 }
@@ -82,8 +84,8 @@ function test_erp_totals_minus_only_in_front_of_an_amount()
 
 function test_erp_totals_minus_not_printed_by_the_page()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
 
 	pg_assert_true(strpos($form, '&minus;<span data-erp-total=') === false, 'the page prints no minus of its own before a figure');
 	pg_assert_contains('data-erp-total="discount_total" data-erp-total-subtracted', $form, 'Discount is marked as taken off');

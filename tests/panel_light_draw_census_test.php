@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Blurs that need no twin beyond the blur going away, by selector.
 function panel_light_draw_census_plain_blurs()
 {
@@ -133,7 +135,7 @@ function panel_light_draw_census_sources(array $words)
 
 	foreach (panel_light_draw_census_files() as $path) {
 		if (!array_key_exists($path, $texts)) {
-			$text = (string) file_get_contents($root . $path);
+			$text = (string) pg_test_read_source($root . $path);
 			$texts[$path] = null;
 
 			foreach (array('infinite', 'Infinity', 'blur(', 'backdrop-filter', 'pg-light-draw') as $word) {

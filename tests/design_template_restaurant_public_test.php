@@ -91,7 +91,7 @@ function test_restaurant_public_links_name_template_pages()
 {
 	$known = array_flip(array(
 		'home', 'tasting', 'wine', 'about', 'faq', 'location',
-		'menu', 'dish', 'dish_new', 'events', 'event', 'event_new',
+		'menu', 'dish', 'dish_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new',
 		'reserve', 'reservation_view', 'my_reservations', 'staff_reservations', 'privacy', 'email_reply', 'book_online',
 		'private_dining', 'private_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

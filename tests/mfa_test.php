@@ -15,6 +15,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The SHA1 seed of the RFC 6238 Appendix B test vectors.
 function mfa_test_rfc_secret()
 {
@@ -323,11 +325,11 @@ function test_mfa_recovery_proof()
 // an account whose only factor is a passkey.
 function test_mfa_password_only_paths_count_passkeys()
 {
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	pg_assert_contains("if (\$api_password_ok && pg_mfa_has_factor(\$cred['user_id']))", $auth, 'api.php password sign-in');
-	$shipworks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+	$shipworks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipworks.php');
 	pg_assert_contains("pg_mfa_has_factor((int) \$user['id'])", $shipworks, 'ShipWorks');
-	$edit_user = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$edit_user = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains("pg_mfa_table_exists() && pg_mfa_has_factor((int) \$_GET['id'])", $edit_user, 'user screen state and reset');
 }
 
@@ -348,7 +350,7 @@ function test_mfa_verify_totp_never_spends_a_recovery_code()
 	pg_assert_same(false, pg_mfa_verify_totp(5, ''), 'nothing typed');
 	pg_assert_same(false, pg_mfa_verify_totp(5, '12345'), 'five digits');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/account_security.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/account_security.php');
 	pg_assert_contains('if (!pg_mfa_verify_totp($user_id, $mfa_code)) {', $endpoint, 'account_security.php asks for a TOTP code only');
 	pg_assert_true(strpos($endpoint, 'pg_mfa_verify_code(') === false, 'account_security.php never calls pg_mfa_verify_code()');
 }
@@ -373,7 +375,7 @@ function test_mfa_setup_keeps_codes_of_a_passkey_account()
 	pg_assert_same(false, pg_mfa_setup_keeps_codes(false, 0), 'no passkey, no codes');
 
 	// mfa.php completes the sign-in when no codes are to be shown.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/mfa.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/mfa.php');
 	pg_assert_contains('if ($codes === array()) {', $screen, 'mfa.php signs in when the codes were kept');
 }
 
@@ -381,7 +383,7 @@ function test_mfa_setup_keeps_codes_of_a_passkey_account()
 // which also ends the device notifications of their browsers.
 function test_mfa_revoke_other_sessions_ends_their_notifications()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mfa.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mfa.php');
 	$start = strpos($source, 'function pg_mfa_revoke_other_sessions(');
 	pg_assert_true($start !== false, 'pg_mfa_revoke_other_sessions() found');
 	$body = substr($source, (int) $start, 2500);

@@ -6,9 +6,8 @@
  * (includes/design_templates/pinegrap-theatre/pages_public.php): the pages
  * with their keys, every page link names a page of the finished template
  * and none a shop page, the widgets the home places are the ones the other
- * parts define, the visit page lists every ticket band and the box office
- * hours and the support page every friends tier with the price the shop
- * will show, the genre cards open the season filtered and the access cards
+ * parts define, the visit page gives the box office hours, no price, ticket
+ * band or friends tier is written by hand, the genre cards open the season filtered and the access cards
  * the performances filtered, search anchors and classes are the template's
  * own, no fixed date, and every literal has its Turkish.
  *
@@ -33,15 +32,10 @@ function _test_thp_load()
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/parts.php';
 	$public_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/pages_public.php';
-	$ticket_texts = array();
-	foreach (array_keys($tickets) as $key) $ticket_texts[$key] = $ticket_price_text($key);
-	// The seat plan writes a level's figure apart from its "a seat".
-	$ticket_amounts = array();
-	foreach (array_keys($tickets) as $key) $ticket_amounts[$key] = $money($ticket_prices[$key]);
-	$tier_texts = array();
-	foreach (array_keys($tiers) as $key) $tier_texts[$key] = $tier_price_text($key);
+	$amounts = array();
+	foreach (array_merge(array_values($ticket_prices), array_values($tier_prices)) as $price) $amounts[] = $money($price);
 	$out = array('part' => $public_part, 'tickets' => $tickets, 'tiers' => $tiers, 'genres' => $genres, 'access_types' => $access_types,
-		'ticket_texts' => $ticket_texts, 'ticket_amounts' => $ticket_amounts, 'tier_texts' => $tier_texts, 'box_office_hours' => $box_office_hours);
+		'amounts' => $amounts, 'box_office_hours' => $box_office_hours);
 	return $out;
 }
 
@@ -109,11 +103,12 @@ function test_theatre_public_links_name_template_pages()
 }
 
 // The home places the productions now playing, the next performances, the
-// Google reviews and the news, the widgets the other parts define; this
-// part defines none.
+// Google reviews and the news, the visit and support pages the shop's
+// price lists: the widgets the other parts define; this
+// part defines only the visit page's list of places.
 function test_theatre_public_home_widgets()
 {
-	pg_assert_same(array(), _test_thp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('theatre_places'), array_keys(_test_thp_load()['part']['widgets']), 'only the visit page\'s places');
 	$widgets = array();
 	foreach (_test_thp_pages() as $key => $p) {
 		$nodes = array();
@@ -122,27 +117,28 @@ function test_theatre_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'home_seats', 'google_reviews', 'home_posts'), 'visit' => array('visit_seats', 'visit_concessions', 'theatre_places'), 'support' => array('support_friends')), $widgets, 'the widgets each page places');
 }
 
-// The visit page lists every ticket band with the price the shop shows (the
-// seat plan's levels as the figure beside "a seat") and
-// the box office hours day by day; the support page lists every friends
-// tier the same way.
-function test_theatre_public_prices_are_the_shops()
+// No page writes a price or draws a band or a tier by hand: that is the
+// shop's listings' to do. The visit page has
+// the box office hours day by day.
+function test_theatre_public_prices_are_left_to_the_shop()
 {
 	$d = _test_thp_load();
 	$pages = _test_thp_pages();
 	$visit = _test_thp_texts($pages['visit']['tree']);
 	foreach ($d['tickets'] as $key => $a) {
-		pg_assert_true(in_array($a['title'], $visit, true), "visit: the $key ticket");
-		pg_assert_true(in_array($d['ticket_texts'][$key], $visit, true) || in_array($d['ticket_amounts'][$key], $visit, true), "visit: the $key price");
+		pg_assert_false(in_array($a['title'], $visit, true), "visit: the $key ticket is not drawn by hand");
 	}
 	foreach ($d['box_office_hours'] as $h) pg_assert_true(in_array($h['days'], $visit, true), 'visit: the hours of ' . $h['days']);
 	$support = _test_thp_texts($pages['support']['tree']);
 	foreach ($d['tiers'] as $key => $t) {
-		pg_assert_true(in_array($t['title'], $support, true), "support: the $key tier");
-		pg_assert_true(in_array($d['tier_texts'][$key], $support, true), "support: the $key price");
+		pg_assert_false(in_array($t['title'], $support, true), "support: the $key tier is not drawn by hand");
+	}
+	foreach ($pages as $key => $p) {
+		$texts = implode("\n", _test_thp_texts($p['tree']));
+		foreach ($d['amounts'] as $amount) pg_assert_false(strpos($texts, $amount) !== false, "$key: $amount is not written by hand");
 	}
 	pg_assert_contains('{{page:whats_on}}', json_encode($pages['visit']), 'the visit page finds a performance');
 }
@@ -203,7 +199,7 @@ function test_theatre_public_ids_and_classes()
 // season a year later.
 function test_theatre_public_no_fixed_dates()
 {
-	$json = json_encode(_test_thp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$json = str_replace('www.w3.org/2000/svg', '', json_encode(_test_thp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 	pg_assert_false((bool)preg_match('/\b(1[5-9]|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_leftovers_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_panel_leftovers_account_menu_pair_a_device()
@@ -53,7 +55,7 @@ function test_panel_leftovers_close_names_translated()
 
 function test_panel_leftovers_turkish_member_id_label()
 {
-	$sql = (string) file_get_contents(pg_test_starter_path('turkish_default', 'sql.sql'));
+	$sql = (string) pg_test_read_source(pg_test_starter_path('turkish_default', 'sql.sql'));
 	$start = strpos($sql, 'INSERT INTO `config` VALUES');
 
 	pg_assert_true($start !== false, 'no config row in the Turkish starter site');
@@ -78,7 +80,7 @@ function test_panel_leftovers_from_to_name_people_only()
 function test_panel_leftovers_work_calendar_today_dark()
 {
 	// White on the dark theme's lilac accent read at 2.4:1.
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/html\[data-bs-theme="dark"\] \.ws-cal-today \.ws-cal-num \{\s*color: var\(--pg-on-accent\);/', $css), 'the dark theme prints today in the accent ink');
 }

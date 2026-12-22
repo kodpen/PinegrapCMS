@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 
 function pg_test_share_image_fields()
@@ -105,7 +106,7 @@ function test_record_share_image_field_id_from_name()
 // open-file check; the chosen field stops at the upload.
 function test_record_share_image_resolver_reads_the_sources()
 {
-	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$seo = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 
 	$start = strpos($seo, 'function pg_resolve_submitted_form_og_image(');
 	$body  = substr($seo, $start, strpos($seo, "\nfunction ", $start + 10) - $start);
@@ -137,7 +138,7 @@ function test_record_share_image_panel_value_checks_the_field()
 	pg_assert_same(0, pg_page_form_share_image_value('-4', 290));
 	pg_assert_same(0, pg_page_form_share_image_value('268', 0));
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains("\$properties['share_image_field_id'] = pg_page_form_share_image_value(\$field('custom_form_share_image_field_id'), \$page_id);", $form);
 	pg_assert_contains("AND (type = 'file upload')", $form);
 }

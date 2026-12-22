@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_mail_sender_name_test_people()
@@ -62,7 +63,7 @@ function test_workspace_message_row_sender_user_mail_and_unknown()
 function test_workspace_message_row_sender_app_and_guest_branches()
 {
 	// Both read the database, so their routing is checked in the source.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$start = strpos($source, 'function ws_message_row_sender(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -74,14 +75,14 @@ function test_workspace_message_row_sender_app_and_guest_branches()
 function test_workspace_pinned_palette_and_home_read_senders_once()
 {
 	foreach (array('pins.php', 'palette.php', 'home.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
 		pg_assert_true(strpos($source, 'ws_message_rows_senders(') !== false, $file . ' reads the senders of its list at once');
 		pg_assert_true(strpos($source, "sender_kind'] === 'guest'") === false, $file . ' keeps no sender branches of its own');
 		pg_assert_true(strpos($source, 'ws_mail_sender(') === false, $file . ' names mail only through ws_message_row_sender()');
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$start = strpos($source, 'function ws_message_rows_senders(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

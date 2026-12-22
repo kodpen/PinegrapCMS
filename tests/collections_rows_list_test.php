@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _collections_rows_list_db_stub()
 {
 	if (!class_exists('db')) {
@@ -94,12 +96,12 @@ function test_collections_rows_list_filter_misplaced()
 
 function test_collections_rows_list_wiring()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("'url parameter', 'shown record', 'shown record rows',", $widgets, 'a known dynamic value');
 	pg_assert_contains('pg_coll_rows_shown_value($custom_form_page_id, $shown_code, $rows_field)', $widgets, 'the shown record\'s field of this form\'s rows');
 	pg_assert_contains("\$order_by_sql = \$filter_sql['order'] . ', ' . \$order_by_sql;", $widgets, 'the list keeps the field\'s order');
 
-	$rows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
+	$rows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
 	pg_assert_contains("form_fields.collection_kind = 'rows'", $rows, 'a rows field only');
 	pg_assert_contains("form_fields.reference_page_id = '\$child_page_id'", $rows, 'whose rows are records of the list\'s form');
 	pg_assert_contains('forms.complete = 1', $rows, 'of a complete record');
@@ -109,7 +111,7 @@ function test_collections_rows_list_wiring()
 // only, and the server reads it.
 function test_collections_rows_list_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true((bool) preg_match('/function _swFilterDynamicOptions\(type, withUrl, field\) \{(.*?)\n    \}/s', $js, $m), 'the dynamic values are found');
 	pg_assert_contains("if (withUrl && field === 'reference_code') o.push(['shown record rows', _sdT('Rows of the shown record')]);", $m[1]);
 	pg_assert_contains("_swFilterDynamicOptions(type, withUrl, field)", $js, 'the row passes its field');
@@ -120,7 +122,7 @@ function test_collections_rows_list_editor()
 // up with the dynamic value on the reference code.
 function test_collections_rows_list_designer_action()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true((bool) preg_match('/function _swRowsListConfig\(childPageId, fieldName\) \{(.*?)\n    \}/s', $js, $m), 'the list\'s config is found');
 	pg_assert_contains("cfg.custom_form_page_id = childPageId;", $m[1]);
 	pg_assert_contains("field: 'reference_code', operator: 'is equal to', value: '', dynamic_value: 'shown record rows', dynamic_value_attribute: fieldName", $m[1]);

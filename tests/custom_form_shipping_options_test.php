@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A value of the list, several values of the list and no value pass.
 function test_custom_form_shipping_options_in_list()
 {
@@ -49,7 +51,7 @@ function test_custom_form_shipping_options_not_checked()
 // submit_custom_form() runs the check.
 function test_custom_form_shipping_options_wired()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($source, 'function submit_custom_form(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 	pg_assert_true($start !== false && strpos(substr($source, $start, $end - $start), 'pg_cf_option_value_error(') !== false, 'submit_custom_form() checks posted options');

@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
 function application_staff_entry_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$body = substr($source, (int) strpos($source, 'function ' . $function . '('));
 
 	return substr($body, 0, (int) strpos($body, "\n}\n"));
@@ -44,9 +45,9 @@ function test_application_staff_entry_create_enters_a_completed_record()
 
 function test_application_staff_entry_paths_write_through_the_create()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
-	$new = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+	$new = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');
 
 	foreach (array('Add Submitted Form' => $add, 'the API' => $api, 'the designer\'s new record' => $new) as $path => $source) {
 		pg_assert_contains('pg_submitted_form_create(', $source, $path . ' writes through the shared create');
@@ -56,7 +57,7 @@ function test_application_staff_entry_paths_write_through_the_create()
 
 function test_application_staff_entry_import_enters_completed_rows()
 {
-	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
 	$entry = strpos($import, "if (\$complete === '1') {\n                    pg_application_entry_record(\$custom_form_page_id, \$submitted_form_id);");
 
 	pg_assert_true($entry !== false, 'a row imported complete enters the open programme');

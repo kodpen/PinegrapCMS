@@ -521,8 +521,83 @@
         return !!(drawer.task && (drawer.task.id === taskId));
     }
 
+    // Whether the description or a note is open to be written: the page is
+    // not drawn again under it by something that ends on its own.
+    function writing(drawer) {
+        return !!drawer.node.querySelector('.is-writing');
+    }
+
+    // A file tagged in the store while words are being written: the task the
+    // page holds gets its tag too, and the description saved next carries it
+    // (withLateFiles()), or that save would take the file off again.
+    function lateFile(drawer, fileId, name) {
+        var token = '<#file:' + fileId + '>';
+        var ref = { token: token, type: 'file', id: fileId, label: name, icon: 'bi-file-earmark' };
+        var text = String(drawer.task.description || '').replace(/\s+$/, '');
+
+        drawer.task.description = text + (text ? '\n' : '') + token;
+        drawer.task.refs = (drawer.task.refs || []).concat([ref]);
+        drawer.refs.push(ref);
+        drawer.lateFiles = (drawer.lateFiles || []).concat([token]);
+    }
+
+    function withLateFiles(description, tokens) {
+        return (tokens || []).reduce(function (text, token) {
+            return (text.indexOf(token) !== -1) ? text : text.replace(/\s+$/, '') + (text ? '\n' : '') + token;
+        }, String(description || ''));
+    }
+
+    // The words on the page no save has stored, carried over a drawing of it:
+    // a title typed, a note begun and, where the state asks for it
+    // (state.writing), the description's open box itself, with its caret, its
+    // tags and the files that came in meanwhile.
+    function wordsKept(ctx, task, state) {
+        var area = ctx.body.querySelector('textarea.ws-tr-title');
+        var typed = area ? area.value.replace(/\s+/g, ' ').trim() : '';
+        var kept = { title: '', sent: '', note: null, box: null };
+
+        if ((typed !== '') && (typed !== ctx.task.title) && (typed !== task.title) && !(state.saved && (state.focus === 'title'))) {
+            kept.title = typed;
+            kept.sent = area.wsTrSent || '';
+        }
+
+        if (state.focus !== 'note') {
+            kept.note = ctx.drawer.node.querySelector('.drawer-footer .ws-tr-note-write');
+        }
+
+        if (state.writing && ctx.body.querySelector('.ws-tr-desc.is-writing')) {
+            var field = ctx.drawer.fields.description;
+            var range = field.rich ? field.rich.savedRange : null;
+
+            // The box leaves the page for a moment, which moves a live range
+            // out of it: its ends are held apart.
+            kept.field = field;
+            kept.box = field.input.closest('.ws-desc-field');
+            kept.late = ctx.drawer.lateFiles || [];
+            kept.scroll = field.input.scrollTop;
+            kept.caret = (range && field.input.contains(range.startContainer) && field.input.contains(range.endContainer))
+                ? [range.startContainer, range.startOffset, range.endContainer, range.endOffset] : null;
+        }
+
+        return kept;
+    }
+
+    // The focus in the carried box, at the caret it had.
+    function caretBack(kept) {
+        var input = kept.field.input;
+
+        input.focus({ preventScroll: true });
+
+        if (kept.caret) {
+            window.getSelection().setBaseAndExtent(kept.caret[0], kept.caret[1], kept.caret[2], kept.caret[3]);
+        }
+
+        input.scrollTop = kept.scroll;
+    }
+
     function redraw(ctx, task, state) {
         state.scroll = ctx.body.scrollTop;
+        state.kept = wordsKept(ctx, task, state);
         next = state;
         closePicker(true);
         ctx.drawer.render(task, {});
@@ -547,6 +622,36 @@
         value.appendChild(ctx.h.el('span', 'ws-tr-spin'));
     }
 
+    // The files whose tags a changed description no longer holds: named with
+    // the save, since the form's list of records still holds them and "Files"
+    // offers no other way to take one off (ws_task_refs_without_files()).
+    function filesOut(before, after) {
+        return (String(before || '').match(/<#file:\d+>/g) || []).filter(function (token) {
+            return String(after || '').indexOf(token) === -1;
+        }).map(function (token) { return parseInt(token.slice(7, -1), 10); });
+    }
+
+    // A save that stored nothing: the page is drawn from the task as it was,
+    // its form with it, and the words being written stay. The next save does
+    // not open the picker this one was chosen in.
+    function notSaved(ctx, key, text) {
+        ctx.reopen = '';
+        redraw(ctx, ctx.task, { why: text ? { key: key, text: text } : null, focus: key, writing: true });
+    }
+
+    // Why words were not saved after a clash question, for the line under
+    // them; a value chosen just goes back, the question has said why.
+    function clashText(key, check) {
+        return ((key === 'title') || (key === 'description'))
+            ? (check.items || []).map(function (item) { return item.message; }).join(' ') : '';
+    }
+
+    // The store's sentence; a request that never arrived has only the
+    // browser's own words, in no language of the panel.
+    function refusalText(h, error) {
+        return (error && error.message && !(error instanceof TypeError)) ? error.message : h.t('error_generic');
+    }
+
     // Saves the hidden form as it stands, the form's way, after one of its
     // fields was written; draws the page again from the stored task.
     function saveValue(ctx, key, shown, force) {
@@ -561,17 +666,13 @@
         var task = ctx.task;
         var data = ctx.drawer.values();
 
-        // A value the page sets itself (a file added under "Files" joins the
-        // description) rides along with the form's.
-        Object.keys(ctx.patch || {}).forEach(function (name) {
-            data[name] = ctx.patch[name];
-        });
-
         if (data.title === '') {
-            redraw(ctx, task, { why: { key: key, text: h.t('title_required') }, focus: key });
+            notSaved(ctx, key, h.t('title_required'));
             return;
         }
 
+        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
+        data.files_out = filesOut(task.description, data.description);
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 
@@ -588,8 +689,11 @@
 
             if (result.needs_confirm) {
                 if (result.check.hard && !result.check.may_override) {
-                    h.ask(h.t('leave_blocks'), h.t('ok'), false, h.warningList(result.check));
-                    redraw(ctx, task, { focus: key });
+                    h.ask(h.t('leave_blocks'), h.t('ok'), false, h.warningList(result.check)).then(function () {
+                        if (current()) {
+                            notSaved(ctx, key, clashText(key, result.check));
+                        }
+                    });
                     return;
                 }
 
@@ -597,7 +701,7 @@
                     if (yes) {
                         saveValue(ctx, key, shown, true);
                     } else if (current()) {
-                        redraw(ctx, task, { focus: key });
+                        notSaved(ctx, key, clashText(key, result.check));
                     }
                 });
                 return;
@@ -612,7 +716,7 @@
             });
         }).catch(function (error) {
             if (current()) {
-                redraw(ctx, task, { why: { key: key, text: (error && error.message) ? error.message : h.t('error_generic') }, focus: key });
+                notSaved(ctx, key, refusalText(h, error));
             }
         });
     }
@@ -778,11 +882,14 @@
         }
 
         var area = h.el('textarea', 'ws-tr-title');
+        var kept = ctx.state.kept || {};
         var done = false;
 
         area.rows = 1;
         area.maxLength = 255;
-        area.value = task.title;
+        area.value = kept.title || task.title;
+        area.wsTrSent = kept.sent || '';
+        wrap.classList.toggle('is-changing', area.value !== task.title);
         area.setAttribute('aria-label', h.t('title'));
         area.setAttribute('data-ws-tr-key', 'title');
 
@@ -796,14 +903,17 @@
             }
         }
 
-        function commit() {
+        // A title the store refused stays as typed; leaving it does not send
+        // it again, Enter does (again).
+        function commit(again) {
             var value = area.value.replace(/\s+/g, ' ').trim();
 
-            if (done || (value === task.title)) {
+            if (done || (value === task.title) || (!again && (value === area.wsTrSent))) {
                 return;
             }
 
             done = true;
+            area.wsTrSent = value;
             ctx.drawer.fields.title.value = value;
             saveValue(ctx, 'title');
         }
@@ -815,11 +925,11 @@
             fit();
         });
         area.addEventListener('focus', fit);
-        area.addEventListener('blur', commit);
+        area.addEventListener('blur', function () { commit(false); });
         area.addEventListener('keydown', function (event) {
             if ((event.key === 'Enter') && !event.isComposing) {
                 event.preventDefault();
-                commit();
+                commit(true);
             } else if (event.key === 'Escape') {
                 // Nothing typed: Esc goes on to close the drawer, as it does
                 // anywhere else on the page; the title takes the focus when
@@ -1150,7 +1260,7 @@
         open.onClose = function () {
             part.classList.remove('ws-tr-hosted');
             home.appendChild(part);
-            redraw(ctx, ctx.task, { focus: key });
+            redraw(ctx, ctx.task, { focus: key, writing: true });
         };
     }
 
@@ -2022,7 +2132,14 @@
         var save = h.button('pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check2');
 
         function giveUp() {
+            // "Files" does not show one added meanwhile yet: read again.
+            var late = (ctx.drawer.lateFiles || []).length > 0;
+
             redraw(ctx, ctx.task, { focus: 'description' });
+
+            if (late) {
+                refresh(ctx, { focus: 'description' });
+            }
         }
 
         cancel.addEventListener('click', giveUp);
@@ -2052,12 +2169,30 @@
             }
         });
 
-        edit.remove();
+        showWriting(part, box, edit);
+        field.input.focus();
+    }
+
+    // The writing box in the text's place, "Edit" gone from the heading.
+    function showWriting(part, box, edit) {
+        if (edit) {
+            edit.remove();
+        }
+
         Array.prototype.slice.call(part.children, 1).forEach(function (node) { node.remove(); });
         part.appendChild(box);
         part.classList.remove('is-empty');
         part.classList.add('is-writing');
-        field.input.focus();
+    }
+
+    // The box carried over a drawing takes the place of the form's new one,
+    // wired as it was; the sentence of a refusal stands under it.
+    function writeOn(ctx, part, kept) {
+        ctx.drawer.fields.description = kept.field;
+        ctx.drawer.lateFiles = kept.late;
+        kept.field.input.removeAttribute('aria-describedby');
+        showWriting(part, kept.box, part.querySelector('[data-ws-tr-key="description"]'));
+        why(ctx, part, 'description', kept.field.input);
     }
 
     // ── The parts under the description ──────────────────────────────────
@@ -2212,7 +2347,7 @@
         var h = ctx.h;
         var task = ctx.task;
 
-        h.api('ws_task_cover', { task_id: task.id, file_id: file.id }).then(function (data) {
+        h.api('ws_task_cover', window.PGWsTaskCover.choice(task.id, file.cover ? -1 : file.id)).then(function (data) {
             if (stillShown(ctx.drawer, task.id)) {
                 redraw(ctx, data.task, { saved: true, focus: 'fold-files' });
             }
@@ -2228,7 +2363,9 @@
     }
 
     // Sent as the channel's writing box sends a file, with the task's tag for
-    // words; then tagged at the end of the description and the task saved.
+    // words; then tagged at the end of the description as it is stored by
+    // then (workspace_task_cover.js), also when another task was opened
+    // meanwhile: the file is in the channel already.
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2246,18 +2383,39 @@
             }
         });
 
-        request = h.apiUpload('ws_attach', { channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
+        request = h.apiUpload('ws_attach', { task_id: task.id, channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
             card.progress(loaded, total);
         });
         request.done.then(function (data) {
             card.remove();
 
-            if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
-                return;
+            if (!data.file_id) {
+                return null;
             }
 
-            ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
-            saveValue(ctx, 'files');
+            return window.PGWsTaskCover.tag(h, task.id, [data.file_id]).then(function (saved) {
+                if (!saved) {
+                    return;
+                }
+
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
+                    refresh(ctx, { saved: true, focus: 'files' });
+                    return;
+                }
+
+                if (stillShown(ctx.drawer, task.id)) {
+                    lateFile(ctx.drawer, data.file_id, file.name);
+                }
+
+                h.toast(h.t('cv_file_added', task.number), 'success');
+                ctx.drawer.changed();
+            }).catch(function (error) {
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
+                    redraw(ctx, ctx.task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'files' });
+                } else {
+                    h.fail(error);
+                }
+            });
         }).catch(function (error) {
             card.remove();
 
@@ -2317,7 +2475,12 @@
             pillBox.appendChild(h.icon('bi-chat-square-text'));
             pillBox.appendChild(h.el('span', '', h.t('tr_write_note')));
             pillBox.addEventListener('click', function () { writeNote(ctx, box, pillBox); });
-            box.appendChild(pillBox);
+
+            // A note begun stays open, as it was, while the page is drawn again.
+            var begun = ctx.state.kept ? ctx.state.kept.note : null;
+
+            box.appendChild(begun || pillBox);
+            box.classList.toggle('is-writing', !!begun);
         }
 
         if (step) {
@@ -2438,7 +2601,7 @@
             if ((notes.length > 2) && !opened.keys.allNotes) {
                 all = partLink(ctx, t('tr_show_all', notes.length), '', function () {
                     opened.keys.allNotes = true;
-                    redraw(ctx, ctx.task, { focus: 'fold-notes', scroll: ctx.body.scrollTop });
+                    redraw(ctx, ctx.task, { focus: 'fold-notes', writing: true });
                 });
             }
 
@@ -2462,11 +2625,14 @@
         var body = node.querySelector('.drawer-body');
         var form = h.el('div', 'ws-tr-form d-none');
         var state = next || {};
+        var kept = state.kept || {};
         var ctx = { drawer: drawer, task: task, h: h, body: body, editable: !!task.can_edit, state: state, reopen: '' };
 
         next = null;
         closePicker(true);
         reset(node);
+
+        drawer.lateFiles = [];
 
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };
@@ -2492,6 +2658,10 @@
 
         if (told) {
             body.appendChild(told);
+        }
+
+        if (told && kept.box) {
+            writeOn(ctx, told, kept);
         }
 
         body.appendChild(folds(ctx, form));
@@ -2529,6 +2699,8 @@
                     search.dispatchEvent(new Event('input'));
                     search.focus();
                 }
+            } else if (kept.box && (state.focus === 'description')) {
+                caretBack(kept);
             } else if (target && !target.disabled) {
                 target.focus({ preventScroll: true });
             }

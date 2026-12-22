@@ -188,6 +188,8 @@ function test_document_sort_words_read_right()
 		pg_assert_same($word[1], $tr[$word[0]] ?? '', $what . ', in Turkish');
 		pg_assert_same($word[2], $de[$word[0]] ?? '', $what . ', in German');
 	}
+	pg_assert_same(array('Yorum', 'Erfahrungsbericht'), array($tr['Testimonial'] ?? '', $de['Testimonial'] ?? ''), 'a testimonial in the templates of any trade');
+	pg_assert_same(array('Hasta yorumu', 'Patientenstimme'), array($tr['Patient testimonial'] ?? '', $de['Patient testimonial'] ?? ''), 'the clinic template has a word of its own');
 	pg_assert_same(array('İzin', 'Urlaub'), array($tr['Leave'] ?? '', $de['Leave'] ?? ''), 'the calendar\'s day off keeps its word');
 }
 

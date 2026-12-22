@@ -77,7 +77,7 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
 * **Mehrsprachige Websites:** Seiten, Shop, Formulare und E-Mails in weiteren Sprachen unter einem Präfix wie `/en/`, eine Übersetzungsansicht mit mehreren Übersetzungsdiensten und automatische Sprachweiterleitung.
 * **Anmeldung und Sicherheit:** Anmeldung mit Google, Microsoft oder Apple, Zwei-Schritt-Anmeldung und Passkeys, Rollen, signierte Software-Updates, Export und Löschung personenbezogener Daten für DSGVO-Anfragen und eine eingebaute Web Application Firewall mit Bot-Kontrolle, Ratenbegrenzung, Länderbeschränkung und Sicherheits-Headern.
 * **Betrieb:** eine Besucherübersicht mit Seitengeschwindigkeit echter Nutzer, ein SEO-Score und ein nächtlicher Barrierefreiheitsbericht (WCAG 2.2); ein eingebauter Seiten-Cache; Systemstatus mit Reparaturen per Klick; geplante Backups mit entfernten Kopien und ein Backup vor jedem Update; ein Wartungsmodus; Updates aus dem Control Panel.
-* **Control Panel:** Englisch, Türkisch und Deutsch, als App installierbar, mit einem Dashboard, das jede Person selbst anordnet, und einer „?“-Schaltfläche auf jeder Ansicht, die deren Dokumentation auf pinegrap.com öffnet.
+* **Control Panel:** Englisch, Türkisch, Deutsch, Spanisch und Französisch, als App installierbar, mit einem Dashboard, das jede Person selbst anordnet, und einer „?“-Schaltfläche auf jeder Ansicht, die deren Dokumentation auf pinegrap.com öffnet.
 
 ### Stolz monolithisch
 

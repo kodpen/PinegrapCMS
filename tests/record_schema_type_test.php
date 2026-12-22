@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Anything that is not one of the four words, '' from a row older than the
 // column included, reads as BlogPosting: the type every record page had.
 function test_record_schema_type_is_read_from_the_stored_word()
@@ -50,7 +52,7 @@ function test_record_schema_type_sets_the_type_of_the_block()
 // The record page reads the form's type and writes no record block for none.
 function test_record_schema_type_none_writes_no_record_block()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains("\$pg_blog_schema_type = pg_form_page_schema_type(\$pg_blog_form['page_id']);", $source, 'the type of the record\'s form is read');
 	pg_assert_contains("if (!empty(\$pg_blog_form_id) && ((\$pg_blog_schema_type ?? 'BlogPosting') !== 'none')) {", $source, 'none writes no record block');
@@ -59,7 +61,7 @@ function test_record_schema_type_none_writes_no_record_block()
 
 function test_record_schema_type_step_adds_the_column_through_the_helper()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, preg_match_all('#^\tupgrade_2026_11_0_record_schema_type\(\); +// 11\.0\.55$#m', $source), 'called once under 11.0.55');
 
@@ -77,11 +79,11 @@ function test_record_schema_type_step_adds_the_column_through_the_helper()
 // there: every key of the posted properties becomes a column of the save.
 function test_record_schema_type_settings_wait_for_the_column()
 {
-	$page_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$page_form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_same(2, substr_count($page_form, 'if (pg_record_schema_type_setting_ready()) {'), 'the classic row and the posted value each wait for the column');
 	pg_assert_contains("\$properties['schema_type'] = pg_record_schema_type(\$field('custom_form_schema_type'));", $page_form, 'the posted type is stored as one of the words');
 
-	$custom_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$custom_form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	pg_assert_contains("(pg_record_schema_type_setting_ready() ? ', schema_type' : '')", $custom_form, 'the designer reads the column once it is there');
 	pg_assert_contains("if (array_key_exists('schema_type', \$settings) && pg_record_schema_type_setting_ready()) {", $custom_form, 'the designer writes it once it is there');
 }
@@ -147,7 +149,7 @@ function test_record_schema_type_item_page_writes_no_article_properties()
 // The record page passes the language and the section to the builder.
 function test_record_schema_type_record_page_passes_language_and_section()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains("\$pg_blog_sections = pg_record_schema_sections(\$pg_blog_form['page_id'], \$submitted_form['id']);", $source, 'the record\'s sections are read');
 	pg_assert_contains("'language'    => function_exists('pg_tr_source_language') ? pg_tr_source_language() : '',", $source, 'the source language is given');
@@ -158,10 +160,10 @@ function test_record_schema_type_record_page_passes_language_and_section()
 // designer's select by its own list.
 function test_record_schema_type_both_settings_offer_item_page()
 {
-	$page_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$page_form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains("lang('Item page')", $page_form, 'the classic row labels ItemPage');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("['BlogPosting', 'Article', 'NewsArticle', 'ItemPage', 'none'].map(function (t) {", $designer, 'the designer offers the same words');
 	pg_assert_contains("_sdT('Item page')", $designer, 'the designer labels ItemPage');
 }

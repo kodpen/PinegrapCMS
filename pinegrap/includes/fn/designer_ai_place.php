@@ -503,6 +503,13 @@ function pg_design_ai_place_fields($component, $fields)
     return array('values' => pg_co_clean_place($values), 'error' => '');
 }
 
+// Whether an operation is place_component, its name in any case, as
+// _pg_dai_op() runs it.
+function _pg_dai_place_is($op)
+{
+    return is_array($op) && is_scalar($op['op'] ?? null) && (strtolower((string) $op['op']) === 'place_component');
+}
+
 /**
  * Whether a list of operations places what only the Studio builds (a
  * palette block, a My library entry, the list widget of a bind_list, the
@@ -531,7 +538,7 @@ function pg_design_ai_place_in_studio($ops)
     }
 
     foreach ((array) pg_design_ai_ops_in($ops) as $op) {
-        if (is_array($op) && (($op['op'] ?? '') === 'place_component') && in_array(pg_design_ai_place_source($op)['kind'], array('block', 'library'), true)) {
+        if (_pg_dai_place_is($op) && in_array(pg_design_ai_place_source($op)['kind'], array('block', 'library'), true)) {
             return true;
         }
     }
@@ -548,7 +555,7 @@ function pg_design_ai_place_in_studio($ops)
 function pg_design_ai_places_any($ops)
 {
     foreach ((array) pg_design_ai_ops_in($ops) as $op) {
-        if (is_array($op) && (($op['op'] ?? '') === 'place_component')) {
+        if (_pg_dai_place_is($op)) {
             return true;
         }
     }

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_return_refund_currency_body($source, $start)
 {
 	$at = strpos($source, $start);
@@ -34,7 +36,7 @@ function test_return_refund_money_text_names_the_order_currency()
 	pg_assert_same(pg_order_money($order, 5000), pg_return_money_text(5000, $order), 'the order\'s own currency');
 	pg_assert_same(pg_return_money_text(5000), pg_return_money_text(5000, $order), 'a base order reads as before');
 
-	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$text = pg_test_return_refund_currency_body($returns, 'function pg_return_money_text(');
 	pg_assert_contains("return pg_order_money(\$order, (int) \$cents);", $text, 'a given order is named in its currency');
 }
@@ -42,7 +44,7 @@ function test_return_refund_money_text_names_the_order_currency()
 // The mail, the screen and the log lines pass the order; credit stays base.
 function test_return_refund_texts_pass_the_order()
 {
-	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 
 	$context = pg_test_return_refund_currency_body($returns, 'function pg_return_mail_context(');
 	pg_assert_contains("(pg_order_charged_ready() ? ', charged_currency' : '')", $context, 'the mail context reads the currency');
@@ -56,7 +58,7 @@ function test_return_refund_texts_pass_the_order()
 	pg_assert_contains("\$plan['order']['order_number'], pg_return_money_text(\$amount, \$plan['order']));", $refund, 'the log line');
 	pg_assert_true(strpos($refund, 'BASE_CURRENCY_SYMBOL') === false, 'no base symbol in the refund');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php');
 	pg_assert_true(strpos($screen, 'BASE_CURRENCY_SYMBOL') === false, 'View Return writes no base symbol');
 	pg_assert_same(4, substr_count($screen, "\$refunded['amount_text']"), 'the four refund notices');
 	pg_assert_contains("pg_return_money_text((int) \$cents, \$refund_plan['order'])", $screen, 'the refund card');
@@ -71,7 +73,7 @@ function pg_test_return_refund_currency_run($call)
 
 	if (!$loaded) {
 		$loaded = true;
-		$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+		$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 		$code = 'namespace PgTestReturnRefundCurrency;'
 			. ' function pg_order_money($order, $cents) { return pg_format_number($cents / 100, 2) . \' \' . $order[\'charged_currency\']; }';
 
@@ -101,7 +103,7 @@ function test_return_refund_failed_lines_name_the_order_currency()
 	pg_assert_contains($amount, $refused, 'the log line of a refused refund');
 	pg_assert_contains('77000001', $refused, 'and the order');
 
-	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$refund = pg_test_return_refund_currency_body($returns, 'function pg_return_refund(');
 	pg_assert_contains("pg_return_refund_unclear_lines(\$return['id'], \$plan['order'], \$amount,", $refund, 'the order goes to the unclear lines');
 	pg_assert_contains("pg_return_refund_refused_line(\$return['id'], \$plan['order'], \$amount,", $refund, 'and to the refused line');
@@ -111,12 +113,12 @@ function test_return_refund_failed_lines_name_the_order_currency()
 // currency, the credit in base. View Return's line price is the order's too.
 function test_return_refund_screens_name_the_order_currency()
 {
-	$order_screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$order_screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_same(2, substr_count($order_screen, "pg_return_money_text(\$refund_credit['amount'], \$refund_row), pg_return_money_text(\$refund_credit['credit'])"), 'both store credit notices');
 	pg_assert_same(0, substr_count($order_screen, "pg_return_money_text(\$refund_credit['amount'])"), 'none under the base symbol');
 	pg_assert_contains("\"SELECT id, order_number, refund_status\" . (pg_order_charged_ready() ? ', charged_currency' : '') . \" FROM orders", $order_screen, 'the row holds the currency');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php');
 	pg_assert_contains("h(pg_return_money_text(\$line['price'], \$order ? \$order : null))", $screen, 'the line price');
 	pg_assert_true(strpos($screen, 'prepare_amount(') === false, 'View Return prints no amount under the base symbol alone');
 }
@@ -125,7 +127,7 @@ function test_return_refund_screens_name_the_order_currency()
 // amount named with it read as base money, though the row was passed on.
 function test_return_refund_plan_keeps_the_order_currency()
 {
-	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$plan = pg_test_return_refund_currency_body($returns, 'function pg_return_refund_plan(');
 
 	pg_assert_contains("'charged_currency' => isset(\$order['charged_currency']) ? (string) \$order['charged_currency'] : ''", $plan, 'the order of the plan');

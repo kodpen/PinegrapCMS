@@ -5,30 +5,32 @@ module: update
 ---
 
 ## How are the files written now?
-- `pg_extract_archive()` (`includes/fn/update.php`), for Software Update, a beta build, Repair Software and the rollback: the package is unpacked into `data/temp/update_stage_<12 hex>` (same disk as the web root), proven there (size and CRC-32 of every entry), and compared with the live tree.
-- Only a file that is new or whose content differs (`pg_update_changed_set()`: size, then SHA-256 of both) is moved into place with `rename()`: a request reads the whole old file or the whole new one, never a cut one. An unchanged file is not touched; its opcache entry stays.
-- Repair compares with the file on the disk, never with a stored list, so a file changed by hand is rewritten.
-- Where a rename is refused (a file held open on Windows) the file is copied over its target as before, counted in `copied` and logged by the replace step.
+- `pg_extract_archive()` (`includes/fn/update.php`), for Software Update, a beta build, Repair Software and the rollback: the package is unpacked into `data/temp/update_stage_<12 hex>`, proven there (size and CRC-32 of every entry), and compared with the live tree.
+- Only a file that is new or whose content differs from the disk's (`pg_update_changed_set()`, never a stored list) is written. An unchanged file and its opcache entry stay.
+- The new files are first all brought next to their targets as `<name>.pg-new` (`pg_extract_archive_beside()`), with the mode of the file they replace, all or none: a full disk there refuses with nothing changed. Then each is renamed over its target in its own folder: a request reads the whole old file or the whole new one.
+- Why two steps: `data/` may be another filesystem (Docker volume, mount, symlink), where PHP's `rename()` silently copies over the live file, truncating it. Never rename from `data/temp` straight onto a live file.
+- Where a rename is refused (a file held open on Windows) the file is copied over its target, counted in `copied` and logged by the replace step.
 
 ## In what order?
-- `pg_update_write_order()`: added files first, changed ones next, entry points last (`pg_update_entry_is_entry_point()`: a file at the package's top, or directly in `pinegrap/`: `init.php`, `functions.php`, every root script). Package order inside each group.
-- A rollback (`'reverse' => true`) walks the same states back: entry points first, then the other files; then the files the update added are deleted in `pg_update_rollback_delete_order()`, the update's order reversed. The old `init.php` is in place before a file only the new one required goes.
+- `pg_update_write_order()`: added files, changed ones, entry points (`pg_update_entry_is_entry_point()`: a file at the package's top or directly in `pinegrap/`), and `includes/migrations/versions.php` last.
+- A rollback (`'reverse' => true`): files missing on the disk, entry points, the other files, `versions.php` last; then the files the update added are deleted in `pg_update_rollback_delete_order()`, the update's order reversed.
+- Why the version list is last both ways: while it is ahead of `config.version` the panel sends every screen to the installer. A cut update keeps the panel, where it is run again, instead of an upgrade offered over a mixed tree; a cut rollback keeps the installer, which offers it again.
 
 ## What is checked before anything is written?
-- Free disk (`pg_update_disk_enough()`): the unpacked package plus a tenth, at least 5 MB, in the folder the staging is made in. Too little refuses with a sentence; nothing changed. An unknown free space (`disk_free_space` disabled) does not refuse.
-- The permission check (`update-package-extraction.md`) runs over the changed set only.
+- Free disk of the staging folder (`pg_update_disk_enough()`): the unpacked package plus a tenth, at least 5 MB. An unknown free space does not refuse.
+- The permission check (`update-package-extraction.md`), over the changed set only.
 
-## How long was the window before, and what did it explain?
-- Before PR #17277 one `extractTo()` wrote every file of the package over the live tree, entry by entry in package order, truncating each and writing it in 8 KB pieces. It lasted 1.3 s on a sandbox (5,594 files); a sampler saw `functions.php` at 8,192 of 30,626 bytes.
-- "Failed opening required `includes/workspace/flow_change_events.php`" in `bootstrap.php` (written 83 entries before the file it requires) and "Call to undefined function pg_development_mode()" (a truncated `development_mode.php` compiles to nothing): the in-place writing. Closed by rename and the order.
-- "Failed opening required `includes/fn/clean_up_tool.php`" in `maintenance_scan_fix.php`: a rollback that deleted the added files in package order before the old entry points were back. Closed by the reverse order.
+## What does a killed run leave, and who removes it?
+- `update_stage_*` or `rollback_*` in `data/temp` and `.pg-new` files. The next `pg_extract_archive()` removes them (`pg_extract_archive_sweep()`): folders older than `PG_UPDATE_REPLACING_MAX` (15 minutes; a younger one may be a run going on), and the `.pg-new` file of every package entry.
+
+## What did the old window explain?
+- Before PR #17277 one `extractTo()` wrote over the live tree, truncating each file: "Failed opening required" for a file not written yet, "Call to undefined function" from a truncated one, and a rollback that deleted added files before the old entry points were back.
 
 ## How was it verified?
-- `tests/update_replace_order_test.php`: the changed set, both orders, the delete order, the disk check, and over a scratch tree that an unchanged file is untouched and a changed one is renamed in.
-- Sandbox (2026-12-21): a package of `pinegrap/` at `development` over a tree of 2026-12-18 (784 of 5,600 files differ), a sampler reading every file in a loop: update, rollback, update again and a Repair with one file changed by hand gave no cut and no missing file; the rollback left the old tree byte for byte. The old `extractTo()` over the same tree gave three cut files.
-- Not run: a full update through the panel with PHP requests on a database.
+- `tests/update_replace_order_test.php`. Sandbox (2026-12-22): a 5,400-file package, `data/temp` on another disk, three files of another user, a sampler reading 780 files in a loop: update and rollback gave no cut and no missing file, and the old tree came back byte for byte.
+- Not run: a full update through the panel, and Windows.
 
 ## What was not taken?
-- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21; the window was found and measured in PR #17237). Dropping errors logged in the window from the problem report: not taken.
+- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21, PR #17237). Dropping errors logged in the window from the problem report.
 
 Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/update-backup-rollback.md, docs/memory/platform/maintenance-mode-health.md

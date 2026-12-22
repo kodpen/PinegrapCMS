@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/direct_move.php');
 
 function workspace_direct_move_test_rights($id, $member)
@@ -123,12 +124,12 @@ function test_workspace_direct_move_messages_of_a_talk()
 
 function test_workspace_direct_move_chat_refuses_the_team()
 {
-	$chat = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	$chat = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 	$start = (int) strpos($chat, 'function pg_chat_can_pair(');
 	$source = substr($chat, $start, (int) strpos($chat, "\n}\n", $start) - $start);
 
 	pg_assert_contains('pg_chat_pair_is_direct($user_a, $user_b)', $source, 'the chat refuses two people of the team');
 
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_ws_direct_chat_move();', $step, 'the step is called');
 }

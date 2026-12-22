@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Every move between the four statuses the column holds: from (row) => to
 // (column) => answer.
 function order_status_move_test_matrix()
@@ -112,7 +114,7 @@ function test_order_status_move_refusal_sentence()
 // cancellation, without a second void, and no status is written by hand.
 function test_order_status_full_refund_cancels_through_the_helper()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	$start = strpos($source, "get_field_value('submit_payment_refund') == 'refund'");
 	$end = ($start === false) ? false : strpos($source, "get_field_value('submit_mark_paid') == 'paid'", $start);

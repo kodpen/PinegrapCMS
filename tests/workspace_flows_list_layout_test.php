@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_flows_list_layout_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // The table goes into a horizontally scrolling box, not straight into the list.
@@ -35,7 +37,7 @@ function test_workspace_flows_list_table_in_scroll_box()
 // The start cell is never a flex box itself; its wrapper is.
 function test_workspace_flows_list_start_cell_stays_table_cell()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(0, preg_match('/(^|\n)\.wsf-flow-start\s*\{[^}]*display:\s*flex/', $css), 'td.wsf-flow-start is not display: flex');
 	pg_assert_same(1, preg_match('/\.wsf-flow-start-in\s*\{[^}]*display:\s*flex/', $css), 'the wrapper inside the start cell is the flex box');
 

@@ -29,6 +29,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_ask.php');
@@ -900,7 +901,7 @@ function test_workspace_mcp_catalogue_entries_are_valid()
 
 function test_workspace_mcp_catalogue_icons_are_bootstrap_icons()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
 
 	foreach (ws_mcp_catalogue() as $key => $entry) {
 		pg_assert_true((bool) preg_match('/^bi-[a-z0-9-]+$/', $entry['icon']), $key . ': an icon class');

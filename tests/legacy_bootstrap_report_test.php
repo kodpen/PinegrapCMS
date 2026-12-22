@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
 // The starting sites' classic styles (_test_dil_starting_styles()).
@@ -179,7 +180,7 @@ function test_lbsr_script_calls()
 	pg_assert_same(array(), pg_lbs_script_calls("// \$('[data-toggle=\"tooltip\"]').tooltip();\n/* \$(a).modal(); */\nbootstrap.Tooltip.getOrCreateInstance(el);\n\$('[data-bs-toggle]');\nmodal(1); \$('.x').flexslider({});\nvar n = 'my-data-toggle';"));
 	pg_assert_same(array(), pg_lbs_script_calls(''));
 	// The starting sites' theme script: the one tooltip line the LB1 trial met.
-	$calls = pg_lbs_script_calls((string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/files/scripts.js'));
+	$calls = pg_lbs_script_calls((string)pg_test_read_source(PG_FUNCTIONS_DIR . '/data/backups/english_default/files/scripts.js'));
 	pg_assert_same(1, $calls['tooltip()'] ?? 0);
 	pg_assert_same(1, $calls['data-toggle'] ?? 0);
 }
@@ -231,7 +232,7 @@ function test_lbsr_sheet_result()
 	pg_assert_same(0, $s['renamed']);
 
 	// The starting sites' activated theme: its bg-* and label rules get renamed.
-	$s = pg_lbs_sheet_result('theme-foundrygreen.css', (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/files/theme-foundrygreen.css'), true);
+	$s = pg_lbs_sheet_result('theme-foundrygreen.css', (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/data/backups/english_default/files/theme-foundrygreen.css'), true);
 	pg_assert_true($s['renamed'] > 100, 'the theme sheet has Bootstrap 3 and taken-over names');
 	pg_assert_true(isset($s['names']['bg-secondary']));
 }
@@ -319,16 +320,16 @@ function test_lbsr_names_html_limit()
 
 function test_lbsr_screen_wiring()
 {
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	// The trial's module loads the report's.
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');", $screen);
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_report.php');", (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php'));
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_report.php');", (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php'));
 	pg_assert_contains("\$bootstrap_open = (int)(\$_GET['bootstrap'] ?? 0);", $screen);
 	pg_assert_contains('$bootstrap_designs = pg_lbs_designs();', $screen);
 	pg_assert_contains('pg_lbs_card_html($bootstrap_designs, $bootstrap_open, $bootstrap_open > 0 ? pg_lbs_design_report($bootstrap_open, $bootstrap_designs) : null, $bootstrap_trials)', $screen);
 	pg_assert_contains('$output_back . $output_bootstrap . $output_classic', $screen);
 	// The report reads only: no write in the module.
-	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_report.php');
+	$module = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_report.php');
 	pg_assert_false((bool)preg_match('/\b(INSERT|UPDATE|DELETE|REPLACE)\s/', $module), 'no SQL write');
 	pg_assert_false(strpos($module, 'file_put_contents') !== false || strpos($module, 'pg_file_write') !== false, 'no file write');
 }

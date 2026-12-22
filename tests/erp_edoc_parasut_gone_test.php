@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
@@ -196,7 +197,7 @@ function test_erp_edoc_parasut_gone_failed_job_is_the_company_s_record()
 // when there is one (a held row writes nothing of the driver's).
 function test_erp_edoc_parasut_gone_poll_reads_the_witnesses()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 	$from = strpos($source, 'function erp_edoc_parasut_poll(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 

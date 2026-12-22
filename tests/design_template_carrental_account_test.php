@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template and the tree helpers.
 require_once __DIR__ . '/design_template_carrental_test.php';
 
@@ -171,7 +173,7 @@ function test_carrental_account_ids_and_classes()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '') pg_assert_same(0, strpos($id, 'cr-'), "id $id is the template's");
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/account.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/account.php');
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), 'no year');
 }
@@ -181,7 +183,7 @@ function test_carrental_account_ids_and_classes()
 function test_carrental_account_turkish_words()
 {
 	$map = pg_test_language_map('tr');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/account.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/account.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	pg_assert_true(count($m[1]) > 100, 'literals found');
 	$words = array('/\b[Bb]ooking/' => '/rezervasyon/iu', '/\b[Dd]eals?\b/' => '/(kampanya|fırsat)/iu', '/\b[Ff]leet\b/' => '/filo/iu');

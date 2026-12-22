@@ -17,24 +17,26 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_workspace_canvas_phone_card()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js');
 
 	pg_assert_true(strpos($js, "'d-none sm:d-flex flex-wrap gap-1 ms-auto'") !== false, 'chips beside the name from 576 px');
 	pg_assert_true(strpos($js, "'d-flex sm:d-none flex-wrap gap-1 mt-2'") !== false, 'chips under the name on a phone');
 	pg_assert_true(strpos($js, "fullButton.dataset.pageFull = '1'") !== false && strpos($js, "stage.querySelector('[data-page-full]')") !== false, 'the foot presses the page card\'s own Full screen');
 	pg_assert_true(strpos($js, "if (opts.bare) {\n            fullButton.classList.add('d-none', 'sm:d-inline-flex');") !== false, 'inside the joined card the page\'s own Full screen gives way to the foot\'s on a phone');
-	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.min.js'), 'data-page-full') !== false, 'the bundle is built');
+	pg_assert_true(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.min.js'), 'data-page-full') !== false, 'the bundle is built');
 	pg_assert_true(strpos($js, "h.el('div', 'pg-seg pg-seg-icons mt-2')") !== false && strpos($js, "h.el('div', 'pg-seg pg-seg-icons mb-3')") !== false, 'the Drawing / Page switch and the Versions filter are icon segments');
 	pg_assert_true(strpos($js, 'btn-group') === false, 'no button group left on the card');
 }
 
 function test_workspace_canvas_phone_data_list()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
-	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	$list = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// Nothing floats over a Workspace list screen (board L1 line 3, #13222):
 	// the bar's round "new" stands in the row under 576 px.
@@ -46,7 +48,7 @@ function test_workspace_canvas_phone_data_list()
 
 	// The bar's phone row (board L1): the search grows, then the select
 	// (as wide as the chosen view) and "⋯"; the grow slot gives way.
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_true(preg_match('/\.ws-bar-list > \.ws-bar-search \{\s*order: 1;\s*flex: 1 1 0;/', $src) === 1, 'the search takes the free width');
 	pg_assert_true(preg_match('/\.ws-bar-list \.ws-bar-views-select \{\s*field-sizing: content;/', $src) === 1, 'the select is as wide as its view');
 	pg_assert_true(preg_match('/\.ws-bar-list > \.ws-more \{\s*order: 3;/', $src) === 1, '"⋯" ends the row');

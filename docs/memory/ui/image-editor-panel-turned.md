@@ -12,11 +12,17 @@ module: image_editor
 
 ## What did the kit gain?
 - `choice(label, items, value, pick, off)`: two to four words of nine letters or fewer as an icon row of words, else the editor's select.
-- `iconRow()` items take `off` (disabled, 0.38), `title` (a tooltip other than the name) and no `icon` (the name shown, a word row). `tabLine()` tabs take `cls`.
+- `iconRow()` items take `off` (disabled, 0.38), `title` (a tooltip other than the name) and no `icon` (the name shown, a word row). Icons with their words (a path's Smooth, Sharp, Closed) add a `<span>` a button: there every item needs an icon, else its word is printed twice (Closed, until 2026-12-22). `tabLine()` tabs take `cls`.
 - `slideRow()` takes `unit` and `off`; `numField()` takes `off`. A long slider name wraps in its column (`image-editor-panel-use.md`); CP5's name above the track (`M.slideHeaded()`, `.pgie-headed`) went in CP6 (#16291).
 - `X.timeRow()` (motion part): a slider row in seconds kept in ms, unit `motionSecondsUnit`; `M.numParse()` reads past a short unit word (s, sn).
 
 ## What does the phone sheet keep?
 - Its place and height. In a body of parts the play bar and the scene strip keep 12 px from the sides, the clip's rows 16 px (`.pgie-pb.pgie-parts > .pgie-mbar` and the rules after it).
+
+## How do long words fit the 304 px panel?
+- Foot bar: the spacer brings no gap and Reset starts 8 px earlier; three words still too long (German) take a second row, the buttons at the right.
+- Mode bar: the closed tabs shrink to 28 px first, then the open one's word ends in an ellipsis (its full name is the button's title); no tab leaves the panel.
+- Canvas: "Fit to content" and "Fit to selection" (`.pgie-boardfits`) take a second line.
+- Symptom: in Spanish and German Apply and "Fit to content" ran past the panel's edge.
 
 Related: docs/memory/ui/image-editor-panel-parts.md, docs/memory/ui/image-editor-panel-use.md

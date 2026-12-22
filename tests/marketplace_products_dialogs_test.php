@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function marketplace_products_dialogs_test_script()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
 }
 
 // The body of one function of the script, up to its closing brace at four
@@ -92,7 +94,7 @@ function test_marketplace_products_attributes_dialog_tells_a_refused_save()
 // a matched count the Listings answer does not have.
 function test_marketplace_products_listings_meter_follows_the_ready_count()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_products.php');
 	$start = strpos($source, 'function mp_products_listings_view(');
 	$view = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
 

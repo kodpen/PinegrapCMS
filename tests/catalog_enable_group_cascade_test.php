@@ -19,11 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 function catalog_enable_group_cascade_test_body($relative, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -82,7 +83,7 @@ function test_catalog_enable_group_goes_through_status_switch()
 // a binned group or product as it is.
 function test_catalog_enable_status_switch_cascades_and_skips_the_bin()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
 
 	pg_assert_contains("get_product_groups(array('id' => \$id, 'live' => true))", $source);
 	pg_assert_contains("pg_catalog_bin_live_sql('products')", $source);

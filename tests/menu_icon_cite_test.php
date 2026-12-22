@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
 
@@ -32,7 +33,7 @@ function test_menu_icon_cite_is_the_rows_drawing_without_a_tile()
 
 function test_menu_icon_cite_has_its_size_and_hides_the_live_part()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("svg.pg-mi-cite {\n  width: 1em;\n  height: 1em;", $css, 'the size of the glyph it replaces');
 	pg_assert_contains(".pg-mi-cite [data-l] {\n  display: none;", $css, 'the flows dot is not drawn');

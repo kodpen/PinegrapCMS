@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 // The labels read as correct, consistent Turkish.
@@ -51,8 +52,8 @@ function test_settings_turkish_labels()
 function test_settings_last_modified_relative_time_mid_sentence()
 {
 	$tr = pg_test_language_map('tr');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
-	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	$registry = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 
 	pg_assert_contains("'string' => 'a moment {var:1}'", $core, 'get_relative_time() has a mid-sentence form');
 	pg_assert_contains("get_relative_time(array('timestamp' => \$timestamp, 'mid_sentence' => true))", $registry, 'the footer asks for it');
@@ -69,7 +70,7 @@ function test_currency_label_turkish_starter_dollar()
 function test_settings_add_language_names_translated()
 {
 	$tr = pg_test_language_map('tr');
-	$languages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.php');
+	$languages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/languages.php');
 
 	pg_assert_contains('h(lang($translation_info[0]))', $languages, 'the option names the language through lang()');
 
@@ -83,8 +84,8 @@ function test_settings_add_language_names_translated()
 function test_settings_section_change_question()
 {
 	$tr = pg_test_language_map('tr');
-	$modal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/modal.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/modal.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains("data-pgswitch=\"' . h(lang('The changes on this screen have not been saved. Leave this section anyway?'))", $modal, 'the modal carries the section question');
 	pg_assert_contains("data-pgswitchdiscard=\"' . h(lang('Switch Without Saving'))", $modal, 'and its button');

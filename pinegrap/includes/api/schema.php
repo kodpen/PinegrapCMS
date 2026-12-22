@@ -1328,7 +1328,7 @@ function api_schema() {
 			'description' => 'Makes a quote and answers it with link: the address to send the customer. The link is answered here only, never again: a lost link is replaced with POST /cart-quotes/{id}/link. The customer\'s button puts the products into the cart at that day\'s prices. Each product must be in the catalogue, switched on and no donation (422 naming lines otherwise). A retry answered from its Idempotency-Key record carries link null.',
 			'details' => 'Works as the new cart quote screen does. Only the link\'s hash is kept. Opening the link shows the products and quantities, never whom the quote is for. A product\'s stock is weighed when the link is used. Announced as cart_quote.created.',
 			'params'  => array(
-				array('name' => 'lines',       'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => PG_CART_QUOTE_MAX_LINES, 'required' => true, 'description' => 'Objects of {product_id, quantity}, at most ' . PG_CART_QUOTE_MAX_LINES . ' products: quantity a whole number from 1 to ' . PG_CART_QUOTE_MAX_QUANTITY . '. A product sent twice is one line with the quantities added up; a quantity or a sum past ' . PG_CART_QUOTE_MAX_QUANTITY . ' is refused, never cut down.'),
+				array('name' => 'lines',       'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => PG_CART_QUOTE_MAX_LINES, 'required' => true, 'description' => 'Objects of {product_id, quantity}, at most ' . PG_CART_QUOTE_MAX_LINES . ' products: quantity a whole number from 1 to ' . PG_CART_QUOTE_MAX_QUANTITY . '. A product sent twice is one line with the quantities added up; a quantity or a sum past ' . PG_CART_QUOTE_MAX_QUANTITY . ' is refused, never cut down. A price or any other field a line does not have is refused; name and short_description, as a quote is read, are taken and not used.'),
 				array('name' => 'contact_id',  'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact the quote is for (GET /customers): for an owner with the user role, one of its contact groups (422 otherwise). Left out, it is made for nobody named.'),
 				array('name' => 'valid_until', 'in' => 'body', 'type' => 'datetime', 'nullable' => true, 'description' => 'The last day the link works, through the end of that day in the site\'s time zone; not a day already over. Left out, 30 days from today; an empty string or null, no end.')
 			)
@@ -3175,7 +3175,7 @@ function api_schema() {
 			'handler' => 'api_commission_recurring_profiles_list',
 			'returns' => array('list' => 'CommissionRecurringProfile'),
 			'summary' => 'Recurring commission profiles',
-			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
+			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). With follows_renewals true (a subscription the store itself renews) one is written per paid renewal order instead, and commission_limit is not read. Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
 			'details' => 'The profile is made by the checkout and switched on its own screen: enabled is switched on the profiles screen; disabled_by_cancel marks one the order\'s cancellation switched off. affiliate_contact_id is the affiliate\'s record under GET /customers/{id}.',
 			'params'  => array(
 				array('name' => 'affiliate_code', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Only the profiles of this affiliate.'),
@@ -3247,7 +3247,7 @@ function api_schema() {
 			'returns' => 'Affiliate',
 			'summary' => 'Approve a contact as an affiliate',
 			'description' => 'Does what the approval link in the affiliate sign-up e-mail does: the contact (id as under GET /customers/{id}) is marked approved, its affiliate code kept or made, a key code for the affiliate group offer given when the site has one, and the welcome e-mail sent. A user-role owner reaches only its contact groups\' customers (404 for the rest). 409 affiliate_already_approved, 409 affiliate_program_off, 422 for a contact without an e-mail address.',
-			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. The commission rate, the name and the code stay the contact screen\'s to write.',
+			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. The commission rate, the name and the code stay the contact screen\'s to write.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3567,11 +3567,11 @@ function api_schema() {
 			'handler' => 'api_calendar_event_tickets',
 			'returns' => array('list' => 'EventTicket', 'counts' => 'EventTicketCounts'),
 			'summary' => 'The tickets of an event',
-			'description' => 'One ticket per place of a placed order that reserved the event, oldest first, cursor paged; made when the order completes while Tickets is on in Site Settings. state: valid, used (checked in at the door) or void (its order was cancelled). guest_name is the name the product form asked for, else the buyer\'s. counts gives sold, checked_in and void for the event, or the repeat asked, whatever the state filter. A ticket\'s code is never answered. 404 for an event on none of the calendars the owner may open.',
-			'details' => 'A used ticket has checked_in_at and checked_in_by, the user who scanned it. sold counts valid and used tickets. 503 service_unavailable before the database update that adds tickets. The ticket.checked_in webhook announces each check-in.',
+			'description' => 'One ticket per place of a placed order that reserved the event, oldest first, cursor paged; made when the order completes while Tickets is on in Site Settings. state: valid, used (checked in at the door) or void (its order was cancelled). guest_name is the name the product form asked for, else the buyer\'s. counts gives sold, checked_in and void for the event, or the repeat asked, whatever the state filter. A series ticket stays valid; its entries are in check_ins. A ticket\'s code is never answered. 404 for an event on none of the calendars the owner may open.',
+			'details' => 'A repeating event whose dates share their places gives one ticket for the whole series: it is checked in once on each date, its state stays valid and check_ins lists its entries (recurrence_number, checked_in_at, checked_in_by), so read those and not state for who came. A used ticket has checked_in_at and checked_in_by, the user who scanned it. sold counts valid and used tickets. 503 service_unavailable before the database update that adds tickets. The ticket.checked_in webhook announces each check-in.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'recurrence_number', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only the tickets of this repeat.'),
+				array('name' => 'recurrence_number', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only the tickets of this repeat. When the event\'s dates share their places, the tickets of the series, with counts.checked_in the entries of this date.'),
 				array('name' => 'state',             'in' => 'query', 'type' => 'enum', 'values' => array('valid', 'used', 'void'), 'description' => 'Only the tickets in this state.'),
 				array('name' => 'limit',             'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',            'in' => 'query', 'type' => 'string', 'max_length' => 200),
@@ -3860,7 +3860,7 @@ function api_schema() {
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
 			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. An application whose owner has the user role reaches only the customers of the contact groups given to that account, 404 for the rest.',
-			'details' => 'For a cancelled subscription the next charge is the day it runs until. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4069,7 +4069,7 @@ function api_schema() {
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this product.'),
 				array('name' => 'order_id',      'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions started by this order.'),
-				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only subscriptions made or changed at or after this moment.'),
+				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only subscriptions made or changed at or after this moment (updated_at).'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.')
@@ -4364,7 +4364,7 @@ function api_schema() {
 			'returns' => array('list' => 'LeadSource', 'report' => 'LeadSourcesReport'),
 			'summary' => 'Lead sources: which channel, campaign or landing page brought leads and customers',
 			'description' => 'The Lead sources report: the contacts that became a lead (a form or a booking) or a customer (a first order or a paid invoice) in the window, grouped by the channel, campaign or landing page of their first or last touch, most leads first. converted counts the leads that became customers, share is that in per cent. revenue is the first orders\' total in minor units, only on a shop and to a key that also holds orders:read. Defaults to the last thirty days; a window is at most 400 days. One page.',
-			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a lead with no visit tied or a visit without that value. report.ready is false before the journey\'s tables are there.',
+			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a visit without that value, or, with gone true, a touch whose visit the keep period removed: two groups, so key alone does not name one. report.ready is false before the journey\'s tables are there.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
@@ -7225,6 +7225,7 @@ function api_schema() {
 			'returns' => 'Booking',
 			'summary' => 'Change a booking\'s status',
 			'description' => 'confirmed (a request or a visitor\'s live hold), no_show or done, as the agenda offers it: cancelled, no_show and done are final, a hold that ran out can only be cancelled, and no_show and done wait for the booking\'s start. 409 booking_state when the booking cannot move there (yet), or was changed meanwhile; 409 slot_taken when a request without its slot (a deposit paid after its hold ran out) is confirmed while another booking sits on its start. A booking becoming confirmed announces booking.confirmed and mails the customer. To cancel, use POST /bookings/{id}/cancel.',
+			'details' => 'A hold is confirmed only once its visitor has entered a name and an e-mail address or a phone; before that it is 409 booking_state.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)
@@ -7312,7 +7313,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'QueueTicket',
 			'summary' => 'Call the next number to a desk',
-			'description' => 'Call next, as on the desk screen: the first number in calling order among the desk\'s services goes to the desk, for the user who has the desk open. 409 desk_not_open when the desk is closed or paused (it is opened on the desk screen); 409 desk_busy while a number is still at it; 409 nobody_waiting when nobody waits for its services. Sends the "called" notice and announces queue.called. Answers the number called.',
+			'description' => 'Call next, as on the desk screen: the first number in calling order among the desk\'s services goes to the desk, for the user who has the desk open. 409 desk_not_open when the desk is closed or paused (it is opened on the desk screen); 409 desk_busy while a number is still at it or another call at it is running; 409 nobody_waiting when nobody waits for its services. Sends the "called" notice and announces queue.called. Answers the number called.',
 			'details' => 'The calling order puts a priority person and a booking within its grace window before the others. Two desks never call one person: when another desk took them a moment earlier, the next one is called. An owner with the user role works only at the desk they have open: another desk is 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)

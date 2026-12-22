@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_web_address_problem_takes_web_addresses_and_site_paths()
 {
 	foreach (array('https://example.com/a?b=1#c', 'http://example.com', 'HTTPS://EXAMPLE.COM', '/newsletter', 'newsletter', '?popup=1', '#top', '  /trimmed  ', 'a/b:c') as $url) {
@@ -65,8 +67,8 @@ function test_address_opens_as_web_reads_the_scheme_as_a_browser_does()
 
 function test_address_opens_as_web_browser_twin_in_both_scripts()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 
 	pg_assert_contains('is_web_address: function(url) {', $src, 'frontend.src.js has the guard');
 	pg_assert_contains("if (!content && !software.is_web_address(url)) {\n            return false;\n        }", $src, 'open_dialog asks it before the iframe, for every dialog but designed content');

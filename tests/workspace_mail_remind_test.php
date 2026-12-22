@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_mail_remind_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function test_workspace_mail_remind_time_in_the_persons_zone()
@@ -112,7 +113,7 @@ function test_workspace_mail_remind_step()
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_mail_reminders();       // 11.0.212\n"), 'called once under 11.0.212');
 
-	$step = substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_mail_reminders'));
+	$step = strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_mail_reminders'), "\n}\n", true);
 	pg_assert_contains("install_create_table('ws_mail_reminders', \"CREATE TABLE ws_mail_reminders (", $step);
 
 	foreach (array('conversation_id INT UNSIGNED', 'user_id         INT UNSIGNED', 'kind            VARCHAR(10)', 'item_id         INT UNSIGNED',

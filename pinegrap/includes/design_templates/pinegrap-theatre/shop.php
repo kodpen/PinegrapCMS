@@ -13,14 +13,15 @@
  * ...).
  *
  * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the visit and support pages say the
- * prices as words), so a site without the shop has none of them and no
- * dead link.
+ * public pages never link the pages, so a site without the shop has none
+ * of them and no dead link. The home, a production, the visit and the
+ * support page place listings of their own (the seat plan's levels, the
+ * concessions, the friends tiers), left out without the shop.
  *
- * The prices are parts.php's own ($ticket_prices, $tier_prices) and the
- * gift cards' and gifts' here: the cards write them with $money(), the
- * products are made from the same figures, so the page and the cart show
- * one amount. A ticket bought online is a seat in its band, not a date: a
+ * The products start with parts.php's prices ($ticket_prices,
+ * $tier_prices) and the gift cards' and gifts' here. No page writes a
+ * price: every one is read from its product, so a price changed in the
+ * shop changes on every page. A ticket bought online is a seat in its band, not a date: a
  * ticket product gives a ticket with its code ('gives_tickets', while
  * Tickets is on under Site Settings, Features), changed for a seat at the
  * box office for any performance of the season. A gift card is sent by
@@ -71,10 +72,11 @@ $theatre_gifts = array(
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Tickets, Friends, Gift Cards and Gifts to the Theatre groups under the
 // site's top group, each product found again by its SKU, in the order of
-// the data.
+// the data. A listing reads one group, so the levels of the seat plan and
+// the concessions are groups inside Tickets that hold the same products.
 $ticket_products = array();
 foreach ($tickets as $key => $t) {
-    $ticket_products[] = array(
+    $ticket_products[$key] = array(
         'sku'         => 'THEATRE-TICKET-' . strtoupper($key),
         'title'       => sprintf(lang('Theatre Ticket: %s'), $t['title']),
         'description' => $t['who'] . '. ' . $t['view'] . '.',
@@ -87,7 +89,7 @@ foreach ($tickets as $key => $t) {
 }
 $friend_products = array();
 foreach ($tiers as $key => $t) {
-    $friend_products[] = array(
+    $friend_products[$key] = array(
         'sku'         => 'THEATRE-FRIEND-' . strtoupper($key),
         'title'       => sprintf(lang('Theatre Friends: %s'), $t['title']),
         'description' => $t['who'] . '. ' . implode(' · ', $t['benefits']) . '.',
@@ -112,7 +114,7 @@ $card_email = array(
 );
 $gift_card_products = array();
 foreach ($gift_cards as $key => $v) {
-    $gift_card_products[] = array(
+    $gift_card_products[$key] = array(
         'sku'         => 'THEATRE-GIFTCARD-' . strtoupper($key),
         'title'       => $v['title'],
         'description' => $v['text'],
@@ -124,7 +126,7 @@ foreach ($gift_cards as $key => $v) {
 }
 $gift_products = array();
 foreach ($theatre_gifts as $key => $g) {
-    $gift_products[] = array(
+    $gift_products[$key] = array(
         'sku'         => 'THEATRE-DONATE-' . strtoupper($key),
         'title'       => $g['title'],
         'description' => $g['text'],
@@ -148,25 +150,39 @@ $catalog = array(
             'parent'      => 'root',
             'title'       => lang('Tickets'),
             'description' => lang('Seats in each part of the house, for any performance of the season.'),
-            'products'    => $ticket_products,
+            'products'    => array_values($ticket_products),
+        ),
+        'seats' => array(
+            'parent'      => 'tickets',
+            'sort_order'  => 1,
+            'title'       => lang('Seats by Level'),
+            'description' => lang('The levels of the seat plan, from the stage back; the pages with the plan list this group.'),
+            'products'    => array($ticket_products['stalls'], $ticket_products['circle'], $ticket_products['balcony']),
+        ),
+        'concessions' => array(
+            'parent'      => 'tickets',
+            'sort_order'  => 2,
+            'title'       => lang('Concessions'),
+            'description' => lang('Seats at a lower price for who you are; the visit page lists this group.'),
+            'products'    => array($ticket_products['concession'], $ticket_products['young']),
         ),
         'friends' => array(
             'parent'      => 'root',
             'title'       => lang('Theatre Friends'),
             'description' => lang('A year of priority booking, no booking fees and a closer part in the theatre\'s work.'),
-            'products'    => $friend_products,
+            'products'    => array_values($friend_products),
         ),
         'gift_cards' => array(
             'parent'      => 'root',
             'title'       => lang('Gift Cards'),
             'description' => lang('An evening at the theatre as a present, sent by e-mail with its code.'),
-            'products'    => $gift_card_products,
+            'products'    => array_values($gift_card_products),
         ),
         'gifts' => array(
             'parent'      => 'root',
             'title'       => lang('Gifts to the Theatre'),
             'description' => lang('Give what you choose towards the theatre\'s work; type the amount in the cart.'),
-            'products'    => $gift_products,
+            'products'    => array_values($gift_products),
         ),
     ),
 );
@@ -318,20 +334,39 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product's card of a listing: an icon, its name (the link to its
-// page), the sample's words, its price and Add to cart.
-$shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
+// The pieces of a product in a listing: its name (the link to its page),
+// its own description, the reference price line a reduced price asks for.
+$shop_name = function ($title, $class) use ($el, $link) {
+    return $el('h3', $class, lang('Product Name'), array(
+        $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+            array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+    ));
+};
+$shop_words = function ($text, $class = '') use ($el, $bind) {
+    return $el('div', trim('pth-words small text-body-secondary ' . $class), lang('Description'), array(), array_merge(array('text' => $text), $bind('__description')));
+};
+$shop_reference = function ($price) use ($el, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+        $span($price, '', lang('Price'), $bind('__reference_price')),
+    ));
+};
+
+// A product's card of a listing on a shop page: an icon, the name, the
+// description, the price and Add to cart. $p is the catalog's product the
+// editor shows as the sample.
+$shop_card = function ($icon_name, $p, $lg) use ($el, $span, $col, $bind, $money, $icon_tile, $shop_button, $shop_name, $shop_words, $shop_reference) {
     return $col(array(
         $el('article', 'card h-100 shadow-sm pth-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
-                $el('h3', 'pth-display h5 mb-1 position-static', lang('Product Name'), array(
-                    $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
-                )),
-                $para($who, 'small text-body-secondary mb-0'),
+                $shop_name($p['title'], 'pth-display h5 mb-1 position-static'),
+                $shop_words($p['description']),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($money($p['price']), 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $shop_reference($money($p['price'])),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -340,9 +375,48 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
     ), '6', $lg);
 };
 
+// A product's card on the visit and support pages: the name, the price for
+// one $unit (a seat, a year) and the description. It is bought on the
+// product's page.
+$price_card = function ($label, $p, $unit, $lg) use ($el, $span, $col, $bind, $money, $shop_name, $shop_words, $shop_reference) {
+    return $col(array(
+        $el('article', 'card h-100 shadow-sm p-4', $label, array(
+            $shop_name($p['title'], 'pth-display h5 mb-2 position-static'),
+            $el('p', 'pth-price h4 fw-bold text-primary mb-2', lang('Price'), array(
+                $span($money($p['price']), '', lang('Amount'), $bind('__price_formatted')),
+                $span($unit, '', lang('Text')),
+            )),
+            $shop_reference($money($p['price'])),
+            $shop_words($p['description']),
+        )),
+    ), '6', $lg);
+};
+
+// A level of the seat plan: its colour in the plan by its place in the
+// list (a fourth one has none), the name, the description and the price of
+// a seat.
+$seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch, $shop_name, $shop_words, $shop_reference) {
+    $swatches = array();
+    foreach (array_keys($th_bands) as $n) {
+        $swatches[] = $th_swatch($n, array('_bindings' => array('show_if' => '__loop_index'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => (string)$n))));
+    }
+    return $el('li', 'position-relative d-flex gap-3 py-3 border-bottom', lang('Level'), array_merge($swatches, array(
+        $el('div', 'flex-grow-1', lang('Text'), array(
+            $shop_name($p['title'], 'h5 mb-1 position-static'),
+            $shop_words($p['description']),
+            $shop_reference($money($p['price'])),
+        )),
+        $el('p', 'text-nowrap text-end mb-0', lang('Price'), array(
+            $span($money($p['price']), 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), $bind('__price_formatted')),
+            $span(lang('a seat'), 'd-block d-sm-inline small text-body-secondary ms-1', lang('Text')),
+        )),
+    )));
+};
+
 // The listing of one group: every product on one page, the notice after an
-// add names this shop's cart.
-$shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
+// add names this shop's cart. $list wraps the repeated $card; a row of
+// columns when left out.
+$shop_listing = function ($page_key, $slug, $group, $empty, $card, $list = null) use ($widget_root, $row, $loop) {
     return array(
         'page'     => $page_key,
         'requires' => 'ecommerce',
@@ -360,7 +434,7 @@ $shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_
             'empty_message'            => $empty,
         ),
         'tree'     => $widget_root(array(
-            $row(array($loop(array($card))), '4'),
+            $list ? $list($loop(array($card))) : $row(array($loop(array($card))), '4'),
         )),
     );
 };
@@ -373,18 +447,39 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+// The seat plan's levels and the concessions, come in as their sections do.
+$seat_list = function ($loop_node) use ($el) {
+    return $el('ul', 'list-unstyled mb-4', lang('Price Bands'), array($loop_node));
+};
+$rising_row = function ($loop_node) use ($row, $rise) {
+    return $rise($row(array($loop_node), '4'));
+};
+$no_tickets = lang('No tickets on sale online right now: book at the box office.');
+$no_friends = lang('No friends tiers on sale online right now: ask at the box office.');
+
 $shop_widgets = array(
+
+    // The seat plan's levels on the three pages that draw it, the
+    // concessions on the visit page and the friends tiers on the support
+    // page, each price its product's.
+    'home_seats'        => $shop_listing('home', lang('home-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
+    'production_seats'  => $shop_listing('production', lang('production-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
+    'visit_seats'       => $shop_listing('visit', lang('visit-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
+    'visit_concessions' => $shop_listing('visit', lang('concession-prices'), 'concessions', $no_tickets,
+        $price_card(lang('Ticket Card'), $ticket_products['concession'], lang('a seat'), '4'), $rising_row),
+    'support_friends'   => $shop_listing('support', lang('friends-prices'), 'friends', $no_friends,
+        $price_card(lang('Friends Card'), $friend_products['best'], lang('a year'), '3')),
 
     // The ticket bands, the friends tiers, the gift cards and the gifts on
     // sale, each group in its own listing.
-    'ticket_catalog'  => $shop_listing('tickets', lang('ticket-catalog'), 'tickets', lang('No tickets on sale online right now: book at the box office.'),
-        $shop_card('bi-ticket-perforated', $tickets['stalls']['title'], $tickets['stalls']['who'], $money($ticket_prices['stalls']), '4')),
+    'ticket_catalog'  => $shop_listing('tickets', lang('ticket-catalog'), 'tickets', $no_tickets,
+        $shop_card('bi-ticket-perforated', $ticket_products['stalls'], '4')),
     'gift_card_catalog' => $shop_listing('tickets', lang('gift-card-catalog'), 'gift_cards', lang('No gift cards on sale right now.'),
-        $shop_card('bi-gift', $gift_cards['two_seats']['title'], $gift_cards['two_seats']['text'], $money($gift_cards['two_seats']['price']), '4')),
+        $shop_card('bi-gift', $gift_card_products['two_seats'], '4')),
     'gift_catalog'    => $shop_listing('friends', lang('gift-catalog'), 'gifts', lang('No gifts can be made online right now: ask at the box office.'),
-        $shop_card($theatre_gifts['doors']['icon'], $theatre_gifts['doors']['title'], $theatre_gifts['doors']['text'], $money($theatre_gifts['doors']['price']), '4')),
-    'friends_catalog' => $shop_listing('friends', lang('friends-catalog'), 'friends', lang('No friends tiers on sale online right now: ask at the box office.'),
-        $shop_card('bi-person-heart', $tiers['best']['title'], $tiers['best']['who'], $money($tier_prices['best']), '3')),
+        $shop_card($theatre_gifts['doors']['icon'], $gift_products['doors'], '4')),
+    'friends_catalog' => $shop_listing('friends', lang('friends-catalog'), 'friends', $no_friends,
+        $shop_card('bi-person-heart', $friend_products['best'], '3')),
 
     // The way to the cart, beside the login region; left out without the
     // shop.

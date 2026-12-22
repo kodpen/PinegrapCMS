@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 
 // One row per address, whatever case or white space it was written with.
@@ -202,7 +203,7 @@ function test_mail_bounce_proving_sources()
 // double opt-in confirmation clears after its granted row.
 function test_mail_bounce_clear_call_sites()
 {
-	$privacy = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	$privacy = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 	$start = strpos($privacy, 'function pg_consent_log_answers(');
 	$body = substr($privacy, $start, strpos($privacy, "\n}\n", $start) - $start);
 
@@ -210,7 +211,7 @@ function test_mail_bounce_clear_call_sites()
 	pg_assert_same(3, substr_count($body, '$proves'), 'set once, both branches gated');
 	pg_assert_contains('pg_consent_log_proving_sources()', $body);
 
-	$fs = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
+	$fs = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
 	$start = strpos($fs, 'function pg_fs_confirm(');
 	$body = substr($fs, $start, strpos($fs, "\n}\n", $start) - $start);
 
