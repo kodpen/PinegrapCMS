@@ -10,9 +10,10 @@ description: Bookings API (BK8): list, get, free slots, staff-made create, statu
 ## Which code do they share with the agenda?
 - Slots: `pg_booking_agenda_free_slots()` per enabled staff member who gives the service (staff rules: no lead time or horizon), so `POST /bookings` accepts exactly the starts the slots route offers; anything else is 409 `slot_taken`, as is `pg_booking_confirm()`'s `'taken'` (unique key hit at the same moment).
 - Create: `pg_booking_agenda_check()` (422 naming the field), then `pg_booking_confirm()` without an id, source `api`; it announces `booking.created` (+ `booking.confirmed`).
-- Status and cancel: `pg_booking_agenda_moves_now()` decides (409 `booking_state`); a live hold confirmed goes through `pg_booking_confirm()` with its id, every other move through `pg_booking_agenda_status_write()` (the agenda's UPDATE, moved out of `edit_booking.php`, WHERE names the status read; 0 rows is 409 `booking_state` "changed meanwhile").
+- Status and cancel: `pg_booking_agenda_moves_now()` decides (409 `booking_state`); a live hold confirmed goes through `pg_booking_confirm()` with its id, every other move through `pg_booking_agenda_status_write()` (the agenda's UPDATE, moved out of `edit_booking.php`, WHERE names the status read; 0 rows is 409 `booking_state` "changed meanwhile", a failed query 500 `server_error`: `api_booking_write_failure()`).
+- A hold with no name, or no e-mail address or phone yet, is not confirmed: 409 `booking_state`, also on a dry run (`api_booking_confirm_blocked()`, the agenda's `pg_booking_agenda_change_errors()`). Before, it became a confirmed booking of nobody.
 - A 1062 in that write is 409 `slot_taken`: a request without its slot (a late deposit's) confirmed while another booking sits on its start (`commerce/booking-deposit-late-payment.md`). A cancel's reason goes into the notes with `pg_booking_cancel_notes()`.
-- Every write leaves the agenda's audit line (`pg_booking_agenda_audit()`). `api_booking_move_event()` (pure) names the event: a request confirmed or a non-hold cancelled calls `pg_booking_changed()`; done and no-show announce nothing. The four `booking.*` events were already in `api_webhook_events()` (BK5).
+- Every write leaves the agenda's audit line (`pg_booking_agenda_audit()`). `pg_booking_agenda_move_announce()` announces the move: a request confirmed, a non-hold cancelled, or done (`booking.completed`); no-show announces nothing. The `booking.*` events are in `api_webhook_events()`.
 
 ## What does a Booking carry?
 - `api_booking_present()` (pure): ids, service and staff names (null when gone), user_id (null without an account), name, e-mail, phone, notes (null when empty), ISO UTC times, status, source, hold_until (only on a hold), order_id, order_number and paid_at of a deposit (null without; `pg_booking_deposit_rows()` reads the number). Never `manage_token` or `slot_at`.
@@ -22,5 +23,8 @@ description: Bookings API (BK8): list, get, free slots, staff-made create, statu
 - 503 `service_unavailable` before the bookings upgrade.
 
 Test: `tests/api_bookings_test.php`. Not run against a dev database.
+
+## What did the bug hunt of 2026-12-22 read clean?
+- Role-3 rows (own bookings only, 404 for others), the list's filters, cursor and sort, free times across clock changes, create's checks and the taken start, dry runs, the deposit fields, no `manage_token` in an answer.
 
 Related: docs/memory/commerce/bookings-model.md, docs/memory/ui/booking-agenda.md, docs/memory/commerce/booking-messages.md

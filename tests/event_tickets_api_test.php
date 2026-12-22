@@ -239,3 +239,19 @@ function test_event_tickets_api_series_checked_in()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
 	pg_assert_contains("\$counts['checked_in'] = (int)api_value(api_event_ticket_series_checked_in_sql(", $source, 'in the place of the used ones, not on top of them');
 }
+
+// A series ticket never becomes used: the route says where its entries are,
+// or a door app reading state=used finds nobody.
+function test_event_tickets_api_route_tells_of_series_tickets()
+{
+	$route = event_tickets_api_test_routes()['calendars.event_tickets'];
+
+	pg_assert_contains('check_ins', $route['description'], 'the field');
+	pg_assert_contains('stays valid', $route['description'], 'its state');
+
+	foreach ($route['params'] as $param) {
+		if ($param['name'] === 'recurrence_number') {
+			pg_assert_contains('share their places', $param['description'], 'the tickets a date of a series reads');
+		}
+	}
+}
