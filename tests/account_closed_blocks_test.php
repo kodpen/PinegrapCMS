@@ -22,6 +22,9 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
 
 // prepare_amount() prints the base currency's symbol: the value the other
 // tests define, as the constant is set once for the whole run.
@@ -60,7 +63,7 @@ function account_blocks_test_run($expr)
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
 		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
-		'_sdSentenceIsMark') as $fn) {
+		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdSentenceIsMark') as $fn) {
 		$script .= account_blocks_test_function($source, $fn) . "\n";
 	}
 	$script .= 'console.log(JSON.stringify(' . $expr . '));';
@@ -466,6 +469,122 @@ function test_account_blocks_subscription_credit_parts()
 		array('store_credit_convert' => ''), array('__store_credit_balance' => h($credit['balance_info'])));
 	pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), 'balance alone');
 	pg_assert_same(false, strpos($new, '<form'), 'no form without points enough');
+}
+
+// Tickets: one order with valid tickets, one whose tickets are used up.
+function account_blocks_test_tickets()
+{
+	return array(
+		array('order_number' => '1042', 'date' => '18.11.2026', 'titles' => 'Jazz & Blues', 'count' => 4, 'count_label' => '4 tickets',
+			'valid' => 4, 'state_label' => '4 valid', 'tone' => 'success', 'url' => '/tickets.php?o=1&t=a'),
+		array('order_number' => '1041<b>', 'date' => '02.10.2026', 'titles' => 'Autumn concert', 'count' => 1, 'count_label' => '1 ticket',
+			'valid' => 0, 'state_label' => 'None valid', 'tone' => 'secondary', 'url' => '/tickets.php?o=2&t=b'),
+	);
+}
+
+// Requests in each state, answered and not.
+function account_blocks_test_requests()
+{
+	$row = array('created_at' => 1700000000, 'last_in_at' => 1700000000);
+
+	return pg_support_request_account_view(array(
+		array('id' => 9, 'subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row,
+		array('id' => 8, 'subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row,
+		array('id' => 7, 'subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row,
+	), str_repeat('k', 64), '/support_request.php', 'd.m.Y');
+}
+
+// The opened tickets and requests say what the sections say, in their classes.
+function test_account_blocks_ticket_request_parts()
+{
+	$tickets = account_blocks_test_tickets();
+	$requests = account_blocks_test_requests();
+	pg_assert_same(3, count($requests), 'the fixture reaches the requests');
+	foreach (array(
+		'tickets' => array(pg_event_tickets_account_html($tickets), pg_sw_list_account_ticket_rows(7, $tickets), pg_sw_list_account_ticket_rows(7, array())),
+		'requests' => array(pg_support_request_account_html($requests), pg_sw_list_account_request_rows(7, $requests), pg_sw_list_account_request_rows(7, array())),
+	) as $section => $case) {
+		list($old, $rows, $none) = $case;
+		$new = account_blocks_test_draw($section, $rows, array('has_' . $section => true));
+		pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), $section . ': the same words');
+		preg_match_all('/class="([^"]*)"/', $old, $m);
+		foreach (array_unique($m[1]) as $class) {
+			pg_assert_same(substr_count($old, 'class="' . $class . '"'), substr_count($new, 'class="' . $class . '"'), $section . ': class ' . $class);
+		}
+		preg_match_all('/href="[^"]*"/', $old, $m);
+		foreach ($m[0] as $href) {
+			pg_assert_contains($href, $new, $section . ': the link, escaped once');
+		}
+		pg_assert_same('', trim(account_blocks_test_draw($section, $none, array('has_' . $section => false))), $section . ': nothing without a row');
+	}
+	pg_assert_contains('Broken &lt;b&gt;mug&lt;/b&gt; &amp; lid', $new, 'the subject escaped once');
+}
+
+// The request rows carry the view's words, raw.
+function test_account_blocks_request_rows()
+{
+	$rows = pg_sw_list_account_request_rows('7', account_blocks_test_requests());
+	pg_assert_same(array(7), array_keys($rows['account.requests']), 'filed under the account');
+	$rows = $rows['account.requests'][7];
+	pg_assert_same(array_column(pg_sw_list_sources()['account.requests']['tokens'], 0), array_keys($rows[0]), 'exactly the source\'s tokens');
+	pg_assert_same(array('#T9', '#T8', '#T7'), array_column($rows, '__request_number'));
+	pg_assert_same('Broken <b>mug</b> & lid', $rows[0]['__request_subject'], 'raw, escaped once by the pass');
+	pg_assert_same(array('15.11.2023', '', '15.11.2023'), array_column($rows, '__request_last_answer'));
+	pg_assert_same(array('waiting', 'open', 'closed'), array_column($rows, '__request_state'));
+	pg_assert_same(array('warning', 'success', 'secondary'), array_column($rows, '__request_tone'));
+}
+
+// The member's requests are filed with the family's other rows, for the
+// member they were read for only, on a site without a shop too.
+function test_account_blocks_requests_filed_with_the_account_rows()
+{
+	$view = account_blocks_test_requests();
+	pg_support_request_account_shown(71, $view);
+	$rows = pg_sw_list_account_rows('71', array(), '', 'd.m.Y');
+	pg_assert_same(array('account.orders', 'account.requests'), array_keys($rows));
+	pg_assert_same(pg_sw_list_account_request_rows(71, $view)['account.requests'], $rows['account.requests']);
+	pg_assert_same(array(72 => array()), pg_sw_list_account_rows(72, array(), '', 'd.m.Y')['account.requests'], 'another member sees none of them');
+	pg_support_request_account_shown(71, array());
+	pg_assert_same(array(71 => array()), pg_sw_list_account_rows(71, array(), '', 'd.m.Y')['account.requests'], 'the last read counts');
+}
+
+// The editor builds the same two parts and draws both sections as the site.
+function test_account_blocks_ticket_request_twins()
+{
+	$tickets = account_blocks_test_tickets();
+	$requests = account_blocks_test_requests();
+	$drawn = account_blocks_test_run('[_sdAccountPart("tickets"), _sdAccountPart("requests"), '
+		. '_sdAccountTicketsHtml(' . json_encode(pg_sw_list_account_ticket_rows(7, $tickets)['account.tickets'][7]) . '), '
+		. '_sdAccountRequestsHtml(' . json_encode(pg_sw_list_account_request_rows(7, $requests)['account.requests'][7]) . ')]');
+	if ($drawn === null) {
+		return;
+	}
+	pg_assert_true(pg_acct_part('tickets') !== array(), 'the tickets open');
+	pg_assert_true(pg_acct_part('requests') !== array(), 'the requests open');
+	pg_assert_same(json_decode(json_encode(pg_acct_part('tickets')), true), $drawn[0], 'the tickets part');
+	pg_assert_same(json_decode(json_encode(pg_acct_part('requests')), true), $drawn[1], 'the requests part');
+	pg_assert_same(pg_event_tickets_account_html($tickets), $drawn[2], 'the tickets section');
+	pg_assert_same(pg_support_request_account_html($requests), $drawn[3], 'the requests section');
+}
+
+// The list is known to the editor, with a card, a second row and a starter.
+function test_account_blocks_request_wiring()
+{
+	$js = account_blocks_test_source();
+	$from = (int) strpos($js, "\n        'account.requests': {");
+	pg_assert_true($from > 0, 'the editor knows the list');
+	$block = substr($js, $from, (int) strpos($js, "\n        },", $from) - $from);
+	foreach (pg_sw_list_sources()['account.requests']['tokens'] as $pair) {
+		pg_assert_contains("['" . $pair[0] . "',", $block, 'the editor offers ' . $pair[0]);
+		pg_assert_contains("\n        " . $pair[0] . ':', $js, 'a sample of ' . $pair[0]);
+	}
+	pg_assert_contains("\n        'account.requests': [", $js, 'a second sample row');
+	pg_assert_contains("extra: { listSource: 'account.requests' }", $js, 'in the palette');
+	pg_assert_contains("if (source === 'account.requests') return _sdAccountPart('requests')[0];", $js, 'a new list is the part');
+	pg_assert_contains("if (source === 'account.tickets') return _sdAccountPart('tickets')[0];", $js);
+	pg_assert_contains("'l:account.requests': {", $js, 'found by its words');
+	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
+	pg_assert_contains('pg_support_request_account_shown($user_id, $view);', $account, 'the account read hands its rows on');
 }
 
 // The list rows carry the views' words, raw; the uses under their card.

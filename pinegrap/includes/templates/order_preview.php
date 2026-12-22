@@ -121,7 +121,7 @@ if (!defined('PG_INIT_LOADED')) {
 
                                                         <?php else: ?>
 
-                                                            <dt><?=$field['label']?></dt>
+                                                            <dt><?=h($field['label'])?></dt>
 
                                                             <dd><?=$field['data_info']?></dd>
 
@@ -386,7 +386,7 @@ if (!defined('PG_INIT_LOADED')) {
 
                                                                 <?php else: ?>
 
-                                                                    <dt><?=$field['label']?></dt>
+                                                                    <dt><?=h($field['label'])?></dt>
 
                                                                     <dd><?=$field['data_info']?></dd>
 
@@ -720,7 +720,7 @@ if (!defined('PG_INIT_LOADED')) {
 
                                                             <?php else: ?>
 
-                                                                <dt><?=$field['label']?></dt>
+                                                                <dt><?=h($field['label'])?></dt>
 
                                                                 <dd><?=$field['data_info']?></dd>
 
@@ -921,7 +921,7 @@ if (!defined('PG_INIT_LOADED')) {
 
                                                                 <?php else: ?>
 
-                                                                    <dt><?=$field['label']?></dt>
+                                                                    <dt><?=h($field['label'])?></dt>
 
                                                                     <dd><?=$field['data_info']?></dd>
 
@@ -1130,7 +1130,7 @@ if (!defined('PG_INIT_LOADED')) {
 
                         <?php else: ?>
 
-                            <dt><?=$field['label']?></dt>
+                            <dt><?=h($field['label'])?></dt>
 
                             <dd><?=$field['data_info']?></dd>
 

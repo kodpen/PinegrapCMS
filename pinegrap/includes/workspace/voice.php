@@ -815,7 +815,7 @@ function ws_voice_settings_card($self_url, $viewer, $form = null)
     }
 
     if ($config['hold_until'] > time()) {
-        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Recordings wait until {var:1}.', 'vars' => date('d.m.Y H:i', $config['hold_until']))));
+        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Recordings wait until {var:1}.', 'vars' => pg_short_time_text($config['hold_until']))));
     }
 
     if ($speech['error'] !== '') {

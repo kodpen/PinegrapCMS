@@ -14819,6 +14819,7 @@ function pg_erp_overdue_badge_count()
 function pg_erp_overdue_badge_sql($today)
 {
     return "SELECT COUNT(*) FROM erp_invoices i
+        " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
 
@@ -14839,9 +14840,9 @@ function pg_erp_overdue_amount_sql($today)
 
     return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
             - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
-            - (SELECT COALESCE(SUM(r.grand_total_base), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "'))), 0)
+            - COALESCE(ret.returned_base, 0))), 0)
         FROM erp_invoices i
+        " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
 
@@ -14858,8 +14859,32 @@ function pg_erp_overdue_day($today)
 }
 
 /**
- * The WHERE of the overdue sales invoices (alias i), shared by the menu
- * count and the overdue amount; see pg_erp_overdue_badge_sql().
+ * The live returns of every invoice, summed once per query and joined to the
+ * invoice (alias i) as ret: returned and returned_base are what was returned
+ * by the day, last_return the date of the newest return whatever its day.
+ * parent_invoice_id has no index, so a subquery an invoice reads the whole
+ * table again for each of them. Pure.
+ *
+ * @param string $day  Y-m-d; anything else reads as today
+ * @return string
+ */
+function pg_erp_returns_join_sql($day)
+{
+    $day = pg_erp_overdue_day($day);
+
+    return "LEFT JOIN (SELECT r.parent_invoice_id,
+                SUM(IF(r.issue_date <= '" . $day . "', r.grand_total, 0)) AS returned,
+                SUM(IF(r.issue_date <= '" . $day . "', r.grand_total_base, 0)) AS returned_base,
+                MAX(r.issue_date) AS last_return
+            FROM erp_invoices r
+            WHERE r.parent_invoice_id > 0 AND r.doc_type = 'return' AND r.status <> 'cancelled'
+            GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id";
+}
+
+/**
+ * The WHERE of the overdue sales invoices (alias i, with the returns of
+ * pg_erp_returns_join_sql() as ret), shared by the menu count and the
+ * overdue amount; see pg_erp_overdue_badge_sql().
  *
  * @param string $today Y-m-d
  * @return string
@@ -14870,11 +14895,10 @@ function pg_erp_overdue_where_sql($today)
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
           AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
-            OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '" . $today . "'))
+            OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "') > 0";
+          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0";
 }
 
 /**

@@ -159,11 +159,13 @@ function get_calendar_event_view_screen_content($properties)
         $output_reserve_form = '';
         
         // if reservations is enabled and reservation product still exists and is enabled
-        // and the event is not in the past, then prepare reservation info.
+        // and the shop that sells it is on and the event is not in the past,
+        // then prepare reservation info.
         if (
             ($calendar_event['reservations'] == 1)
             && ($calendar_event['product_id'] != '')
             && ($calendar_event['product_enabled'] == 1)
+            && !pg_shop_off()
             && (strtotime($calendar_event['end_date_and_time']) >= time())
         ) {
             // if reservations are not limited

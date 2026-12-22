@@ -55,5 +55,14 @@ function test_erp_aging_where_keeps_invoice_paid_by_a_later_return()
 {
 	$sql = erp_aging_where_sql('sales', '2026-12-15', 0, '2026-12-15');
 
-	pg_assert_contains("OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '2026-12-15'))", $sql, 'paid only by a return dated later still scanned');
+	pg_assert_contains("OR ret.last_return > '2026-12-15')", $sql, 'paid only by a return dated later still scanned');
+}
+
+// The returns are joined, summed once for the whole list.
+function test_erp_aging_invoices_read_the_returns_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
+
+	pg_assert_contains('pg_erp_returns_join_sql($as_of)', $source, 'one grouped join');
+	pg_assert_same(false, strpos($source, 'r.parent_invoice_id = i.id'), 'no subquery an invoice');
 }

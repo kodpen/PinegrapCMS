@@ -179,6 +179,10 @@ function test_save_shortcut_marked_button_on_other_names()
 		'edit_erp_purchase_order.php' => 1,
 		'edit_erp_invoice_draft.php' => 1,
 		'add_erp_manual_invoice.php' => 1,
+		'add_cart_quote.php' => 1,
+		'create_file.php' => 1,
+		'erp_expense_categories.php' => 1,
+		'theme_designer.php' => 1,
 	);
 
 	foreach ($screens as $file => $count) {
@@ -191,4 +195,76 @@ function test_save_shortcut_marked_button_on_other_names()
 		$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('name="erp_action" value="draft" data-pg-save-shortcut', $php, $file . ': Save Draft is pressed');
 	}
+}
+
+// Edit Submitted Form names its buttons after the record's state, so Save,
+// or Save for Later on an incomplete record, carries the mark: the key saves
+// and never moves the record between complete and incomplete. Add Submitted
+// Form marks Save for Later, the button Return already pressed.
+function test_save_shortcut_submitted_form_keeps_the_state()
+{
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
+
+	pg_assert_same(2, substr_count($edit, 'data-pg-save-shortcut'), 'one mark in each state\'s buttons');
+	pg_assert_same(1, preg_match('/<button[^>]* name="save_button"[^>]* data-pg-save-shortcut>/', $edit), 'a complete record: Save');
+	pg_assert_same(1, preg_match('/<button[^>]* name="save_for_later_button"[^>]* data-pg-save-shortcut>/', $edit), 'an incomplete record: Save for Later');
+	pg_assert_same(1, substr_count($add, 'data-pg-save-shortcut'), 'one mark on Add Submitted Form');
+	pg_assert_same(1, preg_match('/<button[^>]* name="save_for_later_button"[^>]* data-pg-save-shortcut>/', $add), 'a new record: Save for Later');
+}
+
+// The screens whose save bar has a Save or Create button the shortcut does
+// not find: no button inside its form is named submit_save or submit_create
+// or marked. A button tied to its form from outside (form="...") is not found
+// either, as the lookup reads the buttons inside the form.
+function save_shortcut_test_unfound_screens()
+{
+	$found = array();
+	$files = array_merge(
+		glob(PG_FUNCTIONS_DIR . '/*.php'),
+		glob(PG_FUNCTIONS_DIR . '/includes/forms/*.php'),
+		glob(PG_FUNCTIONS_DIR . '/includes/templates/*.php')
+	);
+
+	foreach ($files as $file) {
+		$pieces = explode('<button', (string) pg_test_read_source($file));
+		$saves = false;
+		$reached = false;
+
+		foreach (array_slice($pieces, 1) as $piece) {
+			$button = explode('</button>', $piece)[0];
+
+			if (strpos($button, 'type="submit"') === false) {
+				continue;
+			}
+
+			if ((strpos($button, ' form="') === false) && preg_match('/name="submit_(save|create)"|data-pg-save-shortcut/', $button)) {
+				$reached = true;
+			}
+
+			if ((strpos($button, 'class="btn my-1') !== false) && preg_match('/lang\((?:array\(\s*\'string\'\s*=>\s*)?\'(?:Save|Create)\b/', $button)) {
+				$saves = true;
+			}
+		}
+
+		if ($saves && !$reached) {
+			$found[] = substr($file, strlen(PG_FUNCTIONS_DIR) + 1);
+		}
+	}
+
+	sort($found);
+
+	return $found;
+}
+
+// Every screen with a Save in its save bar is reached by the key, but for
+// two whose buttons sit outside their form and the ERP export, which makes a
+// download and stores nothing.
+function test_save_shortcut_reaches_every_save_bar()
+{
+	pg_assert_same(
+		array('erp_export.php', 'erp_stock_count.php', 'view_system_style_source.php'),
+		save_shortcut_test_unfound_screens(),
+		'only the bars outside their form and the download are left'
+	);
 }

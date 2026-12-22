@@ -25,7 +25,7 @@ function test_waf_log_screen_unread_summary_is_no_zero()
 	$source = waf_log_screen_test_source();
 
 	pg_assert_false(strpos($source, "'rows_stored' => 0") !== false, 'no zeros stand in for a failed summary');
-	pg_assert_contains("(\$summary === null) ? '&mdash;' : pg_format_number((int) \$summary[\$key], 0)", $source, 'a figure not read is a dash');
+	pg_assert_contains("(\$summary === null) ? '—' : pg_format_number((int) \$summary[\$key], 0)", $source, 'a figure not read is a dash');
 
 	foreach (array('total', 'rows_stored', 'blocked', 'would_block', 'addresses') as $key) {
 		pg_assert_contains("\$figure('" . $key . "')", $source, 'the figure ' . $key . ' goes through it');

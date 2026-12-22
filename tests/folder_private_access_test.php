@@ -95,6 +95,21 @@ function test_folder_private_access_every_chain()
 	pg_assert_same(array(), $wrong, 'chains answered wrongly');
 }
 
+// The Site API's reader list (api_folder_readers_walk()) names the user exactly
+// when the page opens for them.
+function test_folder_private_access_api_reader_list_agrees()
+{
+	$wrong = array();
+
+	foreach (_folder_private_access_run()['chains'] as $chain => $answer) {
+		if (($answer['api'] !== $answer['folder']['access']) || ($answer['api_below'] !== $answer['below']['access'])) {
+			$wrong[] = $chain;
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'chains the API answers differently');
+}
+
 // Rows below, beside or of somebody else open nothing.
 function test_folder_private_access_unrelated_rows_open_nothing()
 {

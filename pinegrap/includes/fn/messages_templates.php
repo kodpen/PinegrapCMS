@@ -25,8 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The SMS texts as rows: every event the SMS Messages card offers (an ERP
- * event while the module is on, a booking event once bookings are set up),
- * in the card's order. A row's text is its own when one is saved, the
+ * event while the module is on, a booking event once bookings are set up, an
+ * order or stock event while the shop is on), in the card's order. A row's text is its own when one is saved, the
  * built-in one otherwise, marked so. Pure.
  *
  * @param array $definitions pg_sms_message_events()
@@ -34,14 +34,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param bool  $erp_on
  * @param bool  $booking_on
  * @param array $kinds       kind => label (pg_sms_queue_list_kinds())
+ * @param bool|null $shop_on null reads the site's switch
  * @return array list of event, label, kind, on, own, text
  */
-function pg_messages_template_sms_rows(array $definitions, array $settings, $erp_on, $booking_on, array $kinds)
+function pg_messages_template_sms_rows(array $definitions, array $settings, $erp_on, $booking_on, array $kinds, $shop_on = null)
 {
     $rows = array();
 
     foreach ($definitions as $event => $definition) {
-        if (!pg_sms_message_event_shown($definition, $erp_on, $booking_on)) {
+        if (!pg_sms_message_event_shown($definition, $erp_on, $booking_on, $shop_on)) {
             continue;
         }
 

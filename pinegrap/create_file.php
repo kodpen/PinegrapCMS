@@ -129,7 +129,7 @@ if (!$_POST) {
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
-                            <button type="submit" class="btn my-1 btn-solid theme-success">
+                            <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success">
                                 <span class="bi bi-plus-circle me-5" aria-hidden="true"></span>
                                 <span class="pg-btn-label">' . lang('Create File') . '</span>
                             </button>

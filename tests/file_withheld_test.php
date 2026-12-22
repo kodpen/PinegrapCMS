@@ -78,7 +78,7 @@ function test_file_withheld_is_asked_by_the_file_doors()
 		'function pg_explorer_handle_rename('     => '@rename(',
 		'function pg_explorer_handle_paste('      => '@copy(',
 		'function pg_explorer_handle_zip_create(' => '->addFile(',
-		'function pg_explorer_copy_folder('         => '@copy(',
+		'function pg_explorer_copy_folder('         => 'pg_file_copy_new(',
 		'function pg_explorer_zip_add_folder('      => '->addFile('
 	);
 

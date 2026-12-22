@@ -308,6 +308,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 
+// A backup restored on another address.
+require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -5616,12 +5619,28 @@ else {
 			$result = db_q("UPDATE config SET software_language = ?", array((string) $liveform->get_field_value('default_software_language'))) or exit(mysqli_error(db::$con));
 		}
 
+		// The address a restored backup was taken on, read before it is replaced.
+		$install_old_address = db_q("SELECT hostname, path FROM config");
+		$install_old_address = $install_old_address ? mysqli_fetch_assoc($install_old_address) : null;
+
 		// The site's host name and path. The starter dump carries the path it was
 		// made on (/dev/); init.php corrects it on the first web request, but a job
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
 		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+
+		// A backup restored on another address: its campaigns waiting to be sent hold the
+		// address they were made on in their stored links.
+		$install_address_moved = (pg_install_writes_new_site_state($install_new_site_language) == false)
+			&& is_array($install_old_address)
+			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH);
+
+		if ($install_address_moved == true) {
+
+			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
+
+		}
 
 		
 		// if a settings e-mail address was passed, then use it
@@ -6514,6 +6533,15 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		// A backup restored on another address: what still holds the old one.
+		$install_result_moved = array();
+
+		if ($install_address_moved == true) {
+
+			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
+
+		}
+
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
 		$output_install_result = pg_install_ui_result(
@@ -6521,10 +6549,10 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_details,
 			$install_admin_message,
 			$output_install_buttons,
-			array(
+			array_merge($install_result_moved, array(
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
-			)
+			))
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,

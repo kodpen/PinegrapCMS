@@ -1162,36 +1162,85 @@ function ws_parse_date_word_lower($word, $today)
     if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[.\/]([0-9]{2,4}))?$/', $word, $match)) {
         $day = (int) $match[1];
         $month = (int) $match[2];
-        $year = isset($match[3]) ? (int) $match[3] : (int) date('Y', $base);
 
-        if ($year < 100) {
-            $year += 2000;
+        if (isset($match[3])) {
+            $year = (int) $match[3];
+
+            if ($year < 100) {
+                $year += 2000;
+            }
+
+            return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
         }
 
-        if (!checkdate($month, $day, $year)) {
-            return '';
+        // Without a year: the first one from this year on that has the day
+        // and in which it has not gone by. 29 February can be eight years
+        // away, across a century year without it.
+        $this_year = (int) date('Y', $base);
+
+        for ($year = $this_year; $year <= $this_year + 8; $year++) {
+            $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
+
+            if (checkdate($month, $day, $year) && ($date >= $today)) {
+                return $date;
+            }
         }
-
-        $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
-
-        // A day and a month without a year that already went by this year
-        // mean next year's.
-        if (!isset($match[3]) && ($date < $today)) {
-            $date = sprintf('%04d-%02d-%02d', $year + 1, $month, $day);
-        }
-
-        return $date;
     }
 
     return '';
 }
 
 /**
+ * The first and the last day of a range when both are a day and a month
+ * without a year ("27.2" and "29.2"): the first year in which both days
+ * exist, the last one in the same year or, across the new year, in the next.
+ * Read one by one, a 29 February would stand years away from the other day.
+ * Pure.
+ *
+ * @param string $first
+ * @param string $last
+ * @param string $today Y-m-d
+ * @param bool   $begun whether a range that began before today still counts,
+ *                      as long as its last day has not gone by
+ * @return string[]|null first and last day as Y-m-d, null when either word is
+ *                       something else or no year has the day
+ */
+function ws_parse_date_pair($first, $last, $today, $begun)
+{
+    $pattern = '/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[\'’]\p{L}{1,4})?[.,;]*$/u';
+
+    if (!preg_match($pattern, (string) $first, $from) || !preg_match($pattern, (string) $last, $to)) {
+        return null;
+    }
+
+    $from = array((int) $from[2], (int) $from[1]);
+    $to = array((int) $to[2], (int) $to[1]);
+    $next = ($to < $from) ? 1 : 0;
+    $this_year = (int) substr($today, 0, 4);
+
+    for ($year = $this_year - 1; $year <= $this_year + 8; $year++) {
+        if (!checkdate($from[0], $from[1], $year) || !checkdate($to[0], $to[1], $year + $next)) {
+            continue;
+        }
+
+        $start = sprintf('%04d-%02d-%02d', $year, $from[0], $from[1]);
+        $end = sprintf('%04d-%02d-%02d', $year + $next, $to[0], $to[1]);
+
+        if (($begun ? $end : $start) >= $today) {
+            return array($start, $end);
+        }
+    }
+
+    return null;
+}
+
+/**
  * A range of days written as one word ("25.09-27.09", "30.12-2.1"), as
- * /task and /away read it. A first day without a year that already went by
- * is moved to next year on its own; when that puts it past the last day,
- * the range has begun: its first day is the latest one on or before the
- * last ("15.12-18.12" typed on the 16th). Pure.
+ * /task and /away read it. Two days without a year are read together
+ * (ws_parse_date_pair()), so a range that has begun keeps its first day
+ * ("15.12-18.12" typed on the 16th). A first day without a year before a
+ * last day with one is the latest one on or before that last day when read
+ * alone it falls past it. Pure.
  *
  * @param string $word
  * @param string $today Y-m-d
@@ -1202,6 +1251,12 @@ function ws_parse_date_range_word($word, $today)
 {
     if (!preg_match('/^([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)-([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)$/', rtrim((string) $word, '.,;'), $match)) {
         return null;
+    }
+
+    $pair = ws_parse_date_pair($match[1], $match[2], $today, true);
+
+    if ($pair !== null) {
+        return $pair;
     }
 
     $from = ws_parse_date_word($match[1], $today);
@@ -1218,10 +1273,12 @@ function ws_parse_date_range_word($word, $today)
             $earlier = ws_parse_date_word($match[1] . $separator . $year, $today);
 
             if (($earlier !== '') && ($earlier <= $to)) {
-                $from = $earlier;
-                break;
+                return array($earlier, $to);
             }
         }
+
+        // 29 February before a last day in a year without one.
+        return null;
     }
 
     return array($from, $to);
@@ -4279,10 +4336,14 @@ function ws_command_away_data($text, $today = null)
 
     // A range written as one word ("22.12-26.12"), as /task reads it.
     $range = ws_parse_date_range_word($words[0] ?? '', $today);
+    $pair = ($range === null) ? ws_parse_date_pair($words[0] ?? '', $words[1] ?? '', $today, false) : null;
 
     if ($range !== null) {
         list($start, $end) = $range;
         $taken = 1;
+    } elseif ($pair !== null) {
+        list($start, $end) = $pair;
+        $taken = 2;
     } else {
         $start = ws_parse_date_word($words[0] ?? '', $today);
         $end = ($start !== '') ? ws_parse_date_word($words[1] ?? '', $start) : '';

@@ -1052,10 +1052,11 @@ function pg_img_height_given($tag)
  * have derivatives: a JPEG, PNG or WebP that is not an ERP document. '' for
  * anything else. Host names and path come from this request.
  *
- * @param string $src the address as written, without a fragment
+ * @param string $src        the address as written, without a fragment
+ * @param array  $extensions the formats asked for
  * @return string
  */
-function pg_img_file_name($src)
+function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'))
 {
     $hosts = array();
 
@@ -1076,7 +1077,7 @@ function pg_img_file_name($src)
     // ERP documents and attachments get no derivatives (get_file.php); a GIF
     // may be animated, which the engine leaves as it is. An animated PNG or
     // WebP is told by its bytes in pg_img_responsive().
-    if (!in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true) || (strncasecmp($name, 'erp-', 4) === 0)) {
+    if (!in_array($extension, $extensions, true) || (strncasecmp($name, 'erp-', 4) === 0)) {
         return '';
     }
 
@@ -1111,7 +1112,7 @@ function pg_img_file_rows($names)
 
     if ($missing) {
         foreach (array_chunk($missing, 200) as $chunk) {
-            $found = db_items("SELECT id, name, attachment FROM files WHERE name IN (" . implode(', ', $chunk) . ")");
+            $found = db_items("SELECT id, name, type, attachment, image_width, image_height FROM files WHERE name IN (" . implode(', ', $chunk) . ")");
 
             foreach ((array) $found as $row) {
                 if (array_key_exists($row['name'], $rows)) {
@@ -1136,15 +1137,16 @@ function pg_img_file_rows($names)
  * pg_img_responsive() calls that follow ask the database nothing more: a
  * catalog page of 24 products is one query, not 24.
  *
- * @param array $srcs addresses as written
+ * @param array $srcs       addresses as written
+ * @param array $extensions the formats asked for (pg_img_file_name())
  * @return void
  */
-function pg_img_prefetch($srcs)
+function pg_img_prefetch($srcs, $extensions = array('jpg', 'jpeg', 'png', 'webp'))
 {
     $names = array();
 
     foreach ($srcs as $src) {
-        $name = pg_img_file_name(preg_replace('/#.*$/s', '', trim((string) $src)));
+        $name = pg_img_file_name(preg_replace('/#.*$/s', '', trim((string) $src)), $extensions);
 
         if ($name !== '') {
             $names[$name] = true;
@@ -1539,6 +1541,280 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 }
 
 
+/* ---------------------------------------------------------------------------
+ * The place of a picture that has no width and height
+ *
+ * A picture without them is 0 px tall until its file arrives, and then moves
+ * the text under it. width and height attributes would keep the place, but
+ * they stay after the load and change the layout wherever the site's CSS sets
+ * only one side. Here the file's size stands in custom properties of the tag,
+ * read by two rules of a stylesheet of the page's head:
+ *   - aspect-ratio: auto W / H keeps the place of a picture whose width the
+ *     CSS gives; "auto" means the picture's own ratio once it is loaded;
+ *   - contain-intrinsic-size gives a picture of automatic width the size its
+ *     file has. It needs size containment, which must end with the load, so
+ *     it is on only while the head's script runs, and the script takes both
+ *     properties off a picture when it has loaded or failed.
+ * The rules stand in the first cascade layer of the page and have no
+ * specificity: every rule of the site outranks them.
+ *
+ * Done on the finished page, not where a picture's markup is drawn: a classic
+ * page's HTML and lists pass no picture writer, a designed page's body is
+ * stored, and a replaced file's new size counts at once.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The stylesheet and the script that read --pg-ratio and --pg-size, for the
+ * start of the page's head. The script takes the properties out of the
+ * attribute's text, so what the site wrote in it stays letter for letter.
+ *
+ * After the window's load only lazy pictures still wait: a copy a slider
+ * made and loaded outside the document fires no event the script hears, so
+ * the size rule stops for every other picture then.
+ *
+ * @return string
+ */
+function pg_img_place_head()
+{
+    return '<style data-pg-place>@layer pg-place{'
+        . ':where(img[style*="--pg-ratio"]){aspect-ratio:auto var(--pg-ratio)}'
+        . '@supports (contain-intrinsic-size:1px 1px){'
+        . ':where(html[data-pg-place=""] img[style*="--pg-size"],html[data-pg-place="lazy"] img[loading="lazy"][style*="--pg-size"])'
+        . '{contain:size;contain-intrinsic-size:var(--pg-size)}}}</style>'
+        . '<script data-pg-place>(function(d,h){'
+        . 'function done(i){if(!i||i.nodeName!=="IMG"||!i.style.getPropertyValue("--pg-ratio"))return;'
+        . 'var s=i.getAttribute("style").replace(/--pg-(ratio|size):[^;]*;?\\s*/g,"");'
+        . 'if(s)i.setAttribute("style",s);else i.removeAttribute("style");}'
+        . 'function heard(e){done(e.target);}'
+        . 'h.setAttribute("data-pg-place","");'
+        . 'd.addEventListener("load",heard,true);d.addEventListener("error",heard,true);'
+        . 'window.addEventListener("load",function(){for(var a=d.images,n=a.length;n--;)if(a[n].complete)done(a[n]);h.setAttribute("data-pg-place","lazy");});'
+        . '})(document,document.documentElement);</script>';
+}
+
+
+/**
+ * The attributes of a tag in order, the first of a name winning as in a
+ * browser: name (lower case) => value as written, its quote and the offset
+ * of the value in the tag. An attribute name inside another one's value is
+ * not one.
+ *
+ * @param string $tag
+ * @return array name => array(value, quote, offset)
+ */
+function pg_img_tag_attrs($tag)
+{
+    $attrs = array();
+
+    preg_match_all('~([^\s"\'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?~', $tag, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE, 4);
+
+    foreach ($matches as $match) {
+
+        $name = strtolower($match[1][0]);
+
+        if (isset($attrs[$name])) {
+            continue;
+        }
+
+        $attrs[$name] = array('', '', 0);
+
+        foreach (array(2 => '"', 3 => "'", 4 => '') as $group => $quote) {
+            if (isset($match[$group]) && ($match[$group][1] >= 0)) {
+                $attrs[$name] = array($match[$group][0], $quote, $match[$group][1]);
+            }
+        }
+    }
+
+    return $attrs;
+}
+
+
+/**
+ * The displayed size of the file an image address shows, or null: a JPEG,
+ * PNG, WebP or GIF of this site whose size is known. The files row comes from
+ * pg_img_file_rows(), which pg_img_place_html() fills with one query; a row
+ * never measured is read from the file and not written back, so a page view
+ * writes nothing.
+ *
+ * @param string $src the address as written, entities decoded
+ * @return array|null width, height
+ */
+function pg_img_place_size($src)
+{
+    static $sizes = array();
+
+    $name = pg_img_file_name($src, array('jpg', 'jpeg', 'png', 'webp', 'gif'));
+
+    if ($name === '') {
+        return null;
+    }
+
+    if (!array_key_exists($name, $sizes)) {
+
+        $rows = pg_img_file_rows(array($name));
+        $row = $rows[$name];
+        $sizes[$name] = null;
+
+        if ($row) {
+            unset($row['id']);
+            list($width, $height) = pg_file_image_dimensions($row);
+
+            if (($width > 0) && ($height > 0)) {
+                $sizes[$name] = array((int) $width, (int) $height);
+            }
+        }
+    }
+
+    return $sizes[$name];
+}
+
+
+/**
+ * The custom properties that keep a picture's place, or '' when its markup
+ * or its file says nothing sure.
+ *
+ * With a srcset of w descriptors the browser takes the width sizes names as
+ * the picture's own: of the lists pg_img_sizes() writes that width is known,
+ * of any other list only the ratio is.
+ *
+ * @param array    $attrs   pg_img_tag_attrs()
+ * @param callable $size_of address => array(width, height) or null
+ * @return string
+ */
+function pg_img_place_style($attrs, $size_of)
+{
+    if (!isset($attrs['src']) || isset($attrs['width']) || isset($attrs['height'])) {
+        return '';
+    }
+
+    if (isset($attrs['style']) && (($attrs['style'][1] === '') || preg_match('/aspect-ratio|contain|--pg-ratio/i', $attrs['style'][0]))) {
+        return '';
+    }
+
+    $sizes = '';
+
+    if (isset($attrs['srcset'])) {
+
+        // Another file's candidates may have another ratio.
+        $file = preg_replace('/[?#].*$/s', '', trim($attrs['src'][0]));
+
+        foreach (preg_split('/,\s+/', trim($attrs['srcset'][0])) as $candidate) {
+            if (!preg_match('/^([^\s?]+)(?:\?\S*)?\s+[0-9]+w$/', trim($candidate), $match) || ($match[1] !== $file)) {
+                return '';
+            }
+        }
+
+        $sizes = isset($attrs['sizes']) ? strtolower(trim($attrs['sizes'][0])) : '100vw';
+
+        // auto has size containment of its own.
+        if (strpos($sizes, 'auto') === 0) {
+            return '';
+        }
+    }
+
+    $size = call_user_func($size_of, html_entity_decode($attrs['src'][0], ENT_QUOTES, 'UTF-8'));
+
+    if (!$size) {
+        return '';
+    }
+
+    list($width, $height) = $size;
+    $style = '--pg-ratio:' . $width . '/' . $height;
+
+    if ($sizes === '') {
+        return $style . ';--pg-size:' . $width . 'px ' . $height . 'px';
+    }
+
+    if (preg_match('/^\(max-width:\s*([0-9]+)px\)\s*100vw,\s*\1px$/', $sizes, $match)) {
+        $own = 'min(100vw,' . $match[1] . 'px)';
+    } elseif (preg_match('/^(?:[0-9]+px|100vw)$/', $sizes)) {
+        $own = $sizes;
+    } else {
+        return $style;
+    }
+
+    return $style . ';--pg-size:' . $own . ' calc(' . $own . '*' . $height . '/' . $width . ')';
+}
+
+
+/**
+ * A finished page whose pictures keep their place before their files arrive.
+ *
+ * Every <img> of a file of this site gets the file's size as custom
+ * properties in its style; the head gets the rules and the script that use
+ * them, when at least one picture does. A tag that has a width or height, an
+ * SVG, a file of unknown size, a ^^token^^, an address elsewhere, a <picture>
+ * written by hand and the text of a script, style, textarea or comment stay
+ * as they are, and so does HTML without a head.
+ *
+ * @param string   $html
+ * @param callable $size_of address => array(width, height) or null
+ * @return string
+ */
+function pg_img_place_html($html, $size_of = 'pg_img_place_size')
+{
+    $head = '~<!--.*?-->(*SKIP)(*F)|<head\b[^>]*>(?:\s*<meta\s[^>]*charset[^>]*>)?~is';
+
+    if (!is_string($html) || (stripos($html, '<img') === false) || !preg_match($head, $html)) {
+        return $html;
+    }
+
+    $pattern = '~<script\b.*?</script\s*>|<style\b.*?</style\s*>|<textarea\b.*?</textarea\s*>|<!--.*?-->|<picture\b(?![^>]*\bdata-pg-picture\b).*?</picture\s*>|<img\b[^>]*>~is';
+
+    if (!preg_match_all($pattern, $html, $tags)) {
+        return $html;
+    }
+
+    $srcs = array();
+
+    foreach ($tags[0] as $tag) {
+        if (strncasecmp($tag, '<img', 4) === 0) {
+            $srcs[] = pg_img_tag_attr($tag, 'src');
+        }
+    }
+
+    pg_img_prefetch($srcs, array('jpg', 'jpeg', 'png', 'webp', 'gif'));
+
+    $kept = 0;
+
+    $out = preg_replace_callback($pattern, function ($match) use ($size_of, &$kept) {
+
+        $tag = $match[0];
+
+        if ((strncasecmp($tag, '<img', 4) !== 0) || !pg_img_tag_quotes_closed($tag)) {
+            return $tag;
+        }
+
+        $attrs = pg_img_tag_attrs($tag);
+        $style = pg_img_place_style($attrs, $size_of);
+
+        if ($style === '') {
+            return $tag;
+        }
+
+        $kept++;
+
+        if (isset($attrs['style'])) {
+            return substr_replace($tag, $style . ((trim($attrs['style'][0]) === '') ? '' : ';'), $attrs['style'][2], 0);
+        }
+
+        return substr($tag, 0, 4) . ' style="' . $style . '"' . substr($tag, 4);
+
+    }, $html);
+
+    // A page past the regular expression limits is served as written.
+    if (!is_string($out) || ($kept === 0)) {
+        return $html;
+    }
+
+    $placed = preg_replace_callback($head, function ($match) {
+        return $match[0] . pg_img_place_head();
+    }, $out, 1);
+
+    return is_string($placed) ? $placed : $html;
+}
+
+
 /**
  * Give every <img> of a piece of HTML that carries the Bootstrap 3 class
  * img-responsive the Bootstrap 5 class img-fluid as well.
@@ -1590,14 +1866,15 @@ function pg_img_fluid_alias($html)
  * Mail programs do not choose between candidates the way a browser does, and
  * the e-mail pass makes only src addresses absolute: a <source> or a srcset
  * would send a reader's mail program after a relative address. The <img> in a
- * <picture> written here stays, and every srcset and sizes goes.
+ * <picture> written here stays, and every srcset and sizes goes, and so do
+ * the custom properties of pg_img_place_html().
  *
  * @param string $html
  * @return string
  */
 function pg_img_strip_responsive($html)
 {
-    if ((stripos($html, 'srcset') === false) && (stripos($html, 'data-pg-picture') === false)) {
+    if ((stripos($html, 'srcset') === false) && (stripos($html, 'data-pg-picture') === false) && (strpos($html, '--pg-ratio') === false)) {
         return $html;
     }
 
@@ -1606,7 +1883,8 @@ function pg_img_strip_responsive($html)
     }, $html);
 
     return preg_replace_callback('~<img\b[^>]*>~i', function ($match) {
-        return preg_replace('~\s(?:srcset|sizes)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $match[0]);
+        $tag = preg_replace('~\s(?:srcset|sizes)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $match[0]);
+        return preg_replace(array('~--pg-(?:ratio|size)\s*:[^;"\']*;?\s*~', '~\sstyle\s*=\s*(?:""|\'\')~i'), '', $tag);
     }, $html);
 }
 

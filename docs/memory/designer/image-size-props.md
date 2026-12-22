@@ -18,7 +18,7 @@ description: How the Image element's size is written: whole-number width/height 
 - The `<img>`, the element the operator selected, keeps its id, the Attributes panel's entries, its `style` (font, `object-position`, user style), its classes and the Sizing panel's classes. The editor and the canvas used to put them on the box.
 
 ## Which writers follow it?
-- The page: the image case of `_render_content_html()` (`includes/fn/designer.php`), so also shared components and system widgets. The e-mail pass (`pg_img_strip_responsive()`) drops only `srcset`/`sizes`/`<source>`.
+- The page: the image case of `_render_content_html()` (`includes/fn/designer.php`), so also shared components and system widgets. The e-mail pass (`pg_img_strip_responsive()`) drops only `srcset`/`sizes`/`<source>` and the place properties (`picture-place-kept.md`).
 - The editor's HTML (code view, preview, SEO check, revision diff): `CONTENT.image.toHTML()` writes the tags and attributes, `addGlobalAttrs()` the style.
 - The canvas: `CONTENT.image.render()`, then `_sdApplyNodeAttrs()` from `buildNodeEl()`. A percentage width, min-width or max-width makes the wrapper a block (`_sdImgWrapperIsBlock()`), else it resolves against the shrunk wrapper.
 - `tests/designer_image_size_test.php` runs the editor's and the canvas's functions (a DOM stand-in) under Node, skipped without it, against the page's markup.

@@ -210,12 +210,13 @@ function test_workspace_task_cover_menu_places()
 {
 	$main = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$board = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$mine = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
 	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace.txt');
 
 	pg_assert_true(strpos($main, 'PGWsTaskCover.rows(') !== false, 'taskMenu() takes its two rows from PGWsTaskCover.rows()');
 	pg_assert_true(strpos($board, 'ws-cb-more') !== false, 'the Board card draws its "⋯"');
-	pg_assert_true(strpos($board, 'can_edit: item.can_edit') !== false, 'the Board card hands the menu whether the task may be changed');
+	pg_assert_true((strpos($board, 'PGWsMyTasks.parts.menuTask(item)') !== false) && (strpos($mine, 'can_edit: item.can_edit') !== false), 'the Board card hands the menu whether the task may be changed');
 	pg_assert_true(strpos($read, 'noEase') !== false, 'the drawer\'s "⋯" leaves the two rows out');
 	pg_assert_true(strpos($list, 'assets/js/workspace_task_cover.js') !== false, 'the module is in the Workspace bundle');
 }

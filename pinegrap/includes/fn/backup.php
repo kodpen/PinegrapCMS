@@ -1081,8 +1081,9 @@ function pg_backup_remote_types()
 /**
  * One remote destination's settings with every key present and typed.
  *
- * A cloud destination keeps only which connected account it uses and the
- * folder; the permission itself stays with the account.
+ * A cloud destination keeps only which connected account it uses, the folder
+ * and, for an empty folder box, the names pg_backup_cloud_folder_change()
+ * compares; the permission itself stays with the account.
  *
  * @param string $type a remote type
  * @param mixed $values
@@ -1099,11 +1100,16 @@ function pg_backup_remote_normalize($type, $values)
     if (pg_backup_cloud_is_type($type)) {
 
         $connection_id = isset($values['connection_id']) && is_scalar($values['connection_id']) ? (int) $values['connection_id'] : 0;
-        $folder = isset($values['folder']) ? pg_backup_cloud_folder($values['folder']) : '';
+
+        $folder = function ($key) use ($values) {
+            return isset($values[$key]) ? (string) pg_backup_cloud_folder($values[$key]) : '';
+        };
 
         return array(
             'connection_id' => max(0, $connection_id),
-            'folder'        => ($folder === null) ? '' : $folder,
+            'folder'        => $folder('folder'),
+            'known_folder'  => $folder('known_folder'),
+            'sent_folder'   => $folder('sent_folder'),
         );
     }
 
@@ -1130,6 +1136,23 @@ function pg_backup_remote_normalize($type, $values)
         'secret_key' => $text('secret_key'),
         'path_style' => !empty($values['path_style']),
     );
+}
+
+
+/**
+ * The settings that say where the copies go, without the folder names kept
+ * beside them: two equal ones are the same destinations. Pure.
+ *
+ * @param array $remote remote type => that destination's settings
+ * @return array
+ */
+function pg_backup_remote_destinations(array $remote)
+{
+    foreach ($remote as $type => $config) {
+        unset($remote[$type]['known_folder'], $remote[$type]['sent_folder']);
+    }
+
+    return $remote;
 }
 
 
@@ -1398,14 +1421,19 @@ function pg_backup_run_auto()
 
     if (($zip_path !== '') && ($settings['backup_remote_type'] !== '')) {
 
-        $sent = pg_backup_remote_send($zip_path);
+        list($type, $config) = pg_backup_remote_config();
+
+        $sent = pg_backup_remote_send($zip_path, $type, $config);
 
         pg_backup_remote_record($sent);
 
-        // The bucket or cloud folder keeps as many weeks as data/backups does.
-        if ($sent['ok'] && (($settings['backup_remote_type'] === 's3') || pg_backup_cloud_is_type($settings['backup_remote_type']))) {
+        if ($sent['ok'] && pg_backup_cloud_is_type($type)) {
+            pg_backup_cloud_folder_record($type, $config);
+        }
 
-            list($type, $config) = pg_backup_remote_config();
+        // The bucket or cloud folder keeps as many weeks as data/backups does.
+        if ($sent['ok'] && (($type === 's3') || pg_backup_cloud_is_type($type))) {
+
             $pruned = ($type === 's3')
                 ? pg_backup_s3_prune($config, $settings['backup_keep'])
                 : pg_backup_cloud_prune($type, $config, $settings['backup_keep']);

@@ -34,7 +34,7 @@ foreach (pg_list_table_definitions() as $list_view_export_rows_definition) {
 	require_once(PG_FUNCTIONS_DIR . '/' . $list_view_export_rows_definition['file']);
 }
 
-foreach (array('waf.php', 'seo.php', 'product_builder.php', 'includes/fn/mail_queue.php', 'includes/fn/lead_score.php', 'includes/fn/kb_votes.php', 'includes/fn/messages_area.php', 'includes/fn/audit_view.php', 'includes/fn/content_review.php', 'includes/fn/report_view.php', 'includes/fn/customer_rhythm_pass.php', 'includes/fn/designer.php') as $list_view_export_rows_file) {
+foreach (array('waf.php', 'seo.php', 'product_builder.php', 'includes/fn/mail_queue.php', 'includes/fn/lead_score.php', 'includes/fn/kb_votes.php', 'includes/fn/messages_area.php', 'includes/fn/audit_view.php', 'includes/fn/content_review.php', 'includes/fn/report_view.php', 'includes/fn/customer_rhythm_pass.php', 'includes/fn/designer.php', 'includes/erp/bootstrap.php', 'includes/erp/drawer.php', 'includes/erp/list_export.php') as $list_view_export_rows_file) {
 	require_once(PG_FUNCTIONS_DIR . '/' . $list_view_export_rows_file);
 }
 
@@ -280,6 +280,17 @@ function list_view_export_rows_repricing_log()
 	return array('columns' => mp_repricing_log_list_columns(), 'cells' => mp_repricing_log_list_row($entry)['cells']);
 }
 
+function list_view_export_rows_erp_accounts()
+{
+	$account = array(
+		'id' => '12', 'kind' => 'both', 'title' => 'Yıldız Ltd', 'is_person' => '0', 'tax_number' => '1234567890', 'tax_office' => '', 'email' => '', 'phone' => '',
+		'address' => '', 'district' => '', 'city' => 'İzmir', 'country_code' => 'TR', 'postcode' => '', 'status' => 'passive', 'currency' => 'TRY',
+		'balance' => '-125050', 'balance_fc' => '0', 'live_contact_id' => null,
+	);
+
+	return array('columns' => pg_erp_account_list_columns(false, 'Tax number'), 'cells' => pg_erp_account_list_rows(array($account), array('role' => 0), true, '/erp_accounts.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -300,6 +311,7 @@ function list_view_export_rows_builders()
 		'view_content_review' => 'list_view_export_rows_content_review',
 		'marketplace_repricing' => 'list_view_export_rows_repricing',
 		'marketplace_repricing_log' => 'list_view_export_rows_repricing_log',
+		'erp_accounts' => 'list_view_export_rows_erp_accounts',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }

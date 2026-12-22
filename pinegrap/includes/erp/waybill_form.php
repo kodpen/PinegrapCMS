@@ -236,7 +236,8 @@ function erp_waybill_form_editor_attributes()
 }
 
 /**
- * The cards of the form.
+ * The cards of the form. The screen prints pg_picker_script() for the
+ * account field.
  *
  * @param liveform $liveform
  * @param array    $options  lines (display rows), order (the orders row when
@@ -257,14 +258,6 @@ function erp_waybill_form_cards($liveform, $options = array())
     $with_aside = !isset($options['aside']) || $options['aside'];
     $wrap = !isset($options['wrap']) || $options['wrap'];
 
-    $account_options = array();
-    $account_options[lang('Choose an account')] = '';
-    // liveform prints option labels as-is; account titles come from names typed at checkout.
-    // Keyed by id with the title as the label, so two accounts of the same name stay two options.
-    foreach (erp_accounts(array('status' => 'active')) as $account) {
-        $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
-    }
-
     $output_rows = '';
     foreach (array_values($lines) as $index => $line) {
         $output_rows .= erp_waybill_form_line_row($liveform, $index, $line);
@@ -283,10 +276,8 @@ function erp_waybill_form_cards($liveform, $options = array())
         <div class="card-body">
             <div class="row">' . $output_order . '
                 <div class="col-12 md:col-6 my-3">
-                    <label for="account_id" class="form-label">' . lang('Account') . '</label>
-                    ' . $liveform->output_field(array(
-                        'type' => 'select', 'id' => 'account_id', 'name' => 'account_id',
-                        'class' => 'form-control', 'data-pg-combobox' => '', 'options' => $account_options)) . '
+                    <label for="account_id_search" class="form-label">' . lang('Account') . '</label>
+                    ' . pg_picker_erp_account_field($liveform->get_field_value('account_id'), $liveform->check_field_error('account_id')) . '
                     ' . erp_account_quick_link('#account_id', 'customer') . '
                 </div>
                 <div class="col-12 md:col-3 my-3">

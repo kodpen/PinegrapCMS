@@ -388,6 +388,40 @@ function pg_order_parasut_line_discounts($discount, $line_totals)
 }
 
 /**
+ * How an order's amounts go into the Paraşüt export. The workbook reads an
+ * invoice with no DÖVİZ CİNSİ (column D) as lira, and names USD, EUR and GBP
+ * with the rate in DÖVİZ KURU (column E). An order charged in one of the
+ * three on a lira store keeps its amounts and names its currency; one in any
+ * other currency than the base has its amounts put in base at its own rate.
+ * An order in the base currency goes as it is. Pure.
+ *
+ * @param array  $order charged_currency, charged_rate
+ * @param string $base  BASE_CURRENCY_CODE
+ * @return array currency (column D, '' for none), rate (column E, 0.0 for
+ *               none), factor (what each amount is multiplied by)
+ */
+function pg_order_parasut_currency($order, $base)
+{
+    $base = pg_order_currency_code($base);
+    $code = pg_order_amount_currency($order, $base);
+    $rate = (float) ($order['charged_rate'] ?? 0);
+
+    if (($code === $base) || ($code === '') || ($rate <= 0)) {
+        // With no rate known the currency is still named, so Paraşüt asks
+        // for the rate instead of taking the amounts as lira.
+        $named = ($code !== $base) && in_array($code, array('USD', 'EUR', 'GBP'), true);
+
+        return array('currency' => $named ? $code : '', 'rate' => 0.0, 'factor' => 1.0);
+    }
+
+    if (($base === 'TRY') && in_array($code, array('USD', 'EUR', 'GBP'), true)) {
+        return array('currency' => $code, 'rate' => $rate, 'factor' => 1.0);
+    }
+
+    return array('currency' => '', 'rate' => 0.0, 'factor' => $rate);
+}
+
+/**
  * The card number cell of the orders CSV exports. The '#' keeps a number from
  * being read as a number by a spreadsheet; an order without one gets an
  * empty cell.
@@ -980,6 +1014,20 @@ function pg_order_list_customer_html($text)
 }
 
 /**
+ * A product's name (products.short_description) as plain text, unescaped. An
+ * old name may carry a text editor's markup, which goes; any other "<" is
+ * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
+ * would drop it with everything after it. Pure.
+ *
+ * @param string|null $title
+ * @return string
+ */
+function pg_product_title_text($title)
+{
+    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
+}
+
+/**
  * The Items cell: the first line's product and "+N more" for the others,
  * cut with an ellipsis when it is long.
  *
@@ -992,8 +1040,7 @@ function pg_order_list_items_html($line)
         return '';
     }
 
-    // short_description may carry markup from the product editor.
-    $name = trim(strip_tags((string) ($line['product_name'] ?? '')));
+    $name = pg_product_title_text($line['product_name'] ?? '');
     $html = h($name);
     $title = $name;
     $others = (int) ($line['line_count'] ?? 0) - 1;

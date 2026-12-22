@@ -32,3 +32,5 @@ No. `pg_pb_save_new_product()` writes every column; on a new row the post's
 empty values are the defaults anyway. A new gated block on the product
 screen adds its columns to `pg_pb_drop_undrawn_columns()`
 (`tests/product_builder_kept_columns_test.php`).
+
+Related: docs/memory/commerce/product-price-edit-was.md (columns the screen draws but nobody changed)

@@ -693,7 +693,7 @@ function ws_agents_settings_summary($agent)
     } else {
         // Keys of their own: "Poll" is a vote and "Handle" a user name elsewhere.
         $door = ($agent['door_kind'] === 'push') ? lang('Push door') : lang('Poll door');
-        $parts[] = ((int) $agent['door_last_knock'] > 0) ? $door . ', ' . lang(array('string' => 'last {var:1}', 'vars' => date('d.m.Y H:i', (int) $agent['door_last_knock']))) : $door;
+        $parts[] = ((int) $agent['door_last_knock'] > 0) ? $door . ', ' . lang(array('string' => 'last {var:1}', 'vars' => pg_short_time_text((int) $agent['door_last_knock']))) : $door;
     }
 
     if ((int) $agent['wake_every'] > 0) {

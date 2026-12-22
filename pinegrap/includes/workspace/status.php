@@ -130,7 +130,8 @@ function ws_status_facts($viewer, $channel)
         return array(
             'id'    => (int) $row['id'],
             'title' => (string) $row['title'],
-            'due'   => ((string) ($row['due_date'] ?? '') !== '') && ($row['due_date'] !== '0000-00-00') ? date('d.m.Y', strtotime($row['due_date'])) : '',
+            'due'   => ((string) ($row['due_date'] ?? '') !== '') && ($row['due_date'] !== '0000-00-00') ? pg_short_time_text(strtotime($row['due_date']), 'date') : '',
+            'due_date' => ((string) ($row['due_date'] ?? '') !== '') && ($row['due_date'] !== '0000-00-00') ? (string) $row['due_date'] : '',
             'days'  => isset($row['touched']) ? max(0, (int) floor(($now - (int) $row['touched']) / 86400)) : 0,
         );
     };
@@ -246,6 +247,28 @@ function ws_status_ai_messages($data, $language)
 }
 
 /**
+ * The tasks of ws_status_facts() as Pinegrap AI reads them: the due day
+ * always day.month.year, never in the site's own date order, which the
+ * model is not told. Pure.
+ *
+ * @param array[] $tasks id, title, due, due_date, days
+ * @return array[] id, title, due, days
+ */
+function ws_status_ai_tasks($tasks)
+{
+    return array_map(function ($task) {
+        $day = (string) ($task['due_date'] ?? '');
+
+        return array(
+            'id'    => (int) $task['id'],
+            'title' => (string) $task['title'],
+            'due'   => ($day !== '') ? date('d.m.Y', strtotime($day)) : '',
+            'days'  => (int) $task['days'],
+        );
+    }, (array) $tasks);
+}
+
+/**
  * Pinegrap AI's draft of the update, from the channel's figures and the
  * latest check-in's answers. One call, as the bulk text writer makes; an
  * empty string when it is not allowed or does not answer.
@@ -282,9 +305,9 @@ function ws_status_ai_draft($viewer, $channel, $facts)
     $data = array(
         'channel'   => (string) $channel['name'],
         'counts'    => $facts['counts'],
-        'overdue'   => $facts['overdue'],
-        'stale'     => $facts['stale'],
-        'finished'  => $facts['done'],
+        'overdue'   => ws_status_ai_tasks($facts['overdue']),
+        'stale'     => ws_status_ai_tasks($facts['stale']),
+        'finished'  => ws_status_ai_tasks($facts['done']),
         'decisions' => $facts['decisions'],
         'check_in'  => is_array($checkin) ? array('question' => (string) $checkin['question'], 'answers' => $answers) : null,
     );

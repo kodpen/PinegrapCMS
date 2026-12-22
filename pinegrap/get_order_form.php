@@ -1003,8 +1003,11 @@ function get_order_form($properties) {
 
         $skip_button_url = '';
 
-        if (($skip_button_label != '') and $skip_button_next_page_id) {
-            $skip_button_url = PATH . encode_url_path(get_page_name($skip_button_next_page_id));
+        // No button to a page that was deleted or lies in the Recycle Bin.
+        $skip_button_page_name = ($skip_button_label != '') ? pg_live_page_name($skip_button_next_page_id) : '';
+
+        if ($skip_button_page_name != '') {
+            $skip_button_url = PATH . encode_url_path($skip_button_page_name);
         }
 
         $currency = false;

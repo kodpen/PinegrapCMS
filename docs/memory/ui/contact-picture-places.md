@@ -9,7 +9,7 @@ module: contacts
 - `pg_contact_image_address($image, $base)`: outside the panel pass `OUTPUT_PATH` as the base.
 
 ## Which places are these?
-- Panel: Edit Contact, the Contacts list, the panel search, Edit User (`$identity_photo`), the order view, the header's account menu (`pg_account_menu()`).
+- Panel: Edit Contact, the Contacts list, the panel search, Edit User (`$identity_photo`) and its "Connected records" card (both `pg_person_contact_photo()`), the order view, the header's account menu (`pg_account_menu()`).
 - ERP: the "Linked Contact" card of Add Account and Edit Account, from `erp_contact_summary()['picture']`. The side drawer of the Accounts list uses the same summary for the name only.
 - Faces: `pg_chat_avatar_src()` (chat, Who is online on both dashboards), `ws_avatar_url()` (Workspace).
 - Site: the account widgets (`widgets.php` `^^avatar_url^^`, `widgets_account.php`) and the comments widget.

@@ -29,9 +29,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param liveform $liveform
  * @param string|null $id  The auto dialog being edited, null on create
+ * @param array $stored    Its stored row (audience), empty on create
  * @return void
  */
-function pg_auto_dialog_form_validate($liveform, $id)
+function pg_auto_dialog_form_validate($liveform, $id, $stored = array())
 {
     $liveform->validate_required_field('name', lang(array('string'=>'{var:1} is required.','vars'=>lang('Name'))));
 
@@ -79,6 +80,12 @@ function pg_auto_dialog_form_validate($liveform, $id)
     // that is not offered (a changed page) is refused rather than stored.
     foreach (pg_auto_dialog_form_open_problems($liveform) as $field => $problem) {
         $liveform->mark_error($field, $problem);
+    }
+
+    $audience_problem = pg_auto_dialog_form_audience_problem($liveform->get_field_value('audience'), $stored['audience'] ?? '');
+
+    if ($audience_problem !== '') {
+        $liveform->mark_error('audience', $audience_problem);
     }
 
     if (!$liveform->check_field_error('name')) {
@@ -237,6 +244,39 @@ function pg_auto_dialog_form_open_fields()
             lang('Corner') => 'corner',
         )),
     );
+}
+
+/**
+ * The open fields as a form offers them: with the shop switched off there is
+ * no cart, so "Visitors with a cart" is left out, but for a dialog that
+ * already has it.
+ *
+ * @param array     $fields  pg_auto_dialog_form_open_fields()
+ * @param string    $stored  the stored dialog's audience, '' for a new dialog
+ * @param bool|null $shop_on null reads the site's switch
+ * @return array
+ */
+function pg_auto_dialog_form_offered_fields(array $fields, $stored, $shop_on = null)
+{
+    $fields['audience'][1] = pg_shop_choices($fields['audience'][1], array('cart'), $stored, $shop_on);
+
+    return $fields;
+}
+
+/**
+ * What is wrong with the audience sent while the shop is switched off, or ''
+ * when it can be saved. Asked by the screens and the external API.
+ *
+ * @param mixed     $audience
+ * @param string    $stored  the stored dialog's audience, '' for a new dialog
+ * @param bool|null $shop_on null reads the site's switch
+ * @return string
+ */
+function pg_auto_dialog_form_audience_problem($audience, $stored, $shop_on = null)
+{
+    $audience = is_string($audience) ? trim($audience) : $audience;
+
+    return pg_shop_choice_refused($audience, array('cart'), $stored, $shop_on) ? lang('E-commerce is not enabled on this site.') : '';
 }
 
 /**

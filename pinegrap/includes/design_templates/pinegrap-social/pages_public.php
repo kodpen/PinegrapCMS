@@ -341,7 +341,7 @@ $public_pages[] = array(
 $pub_about_values = array(
     array('icon' => 'bi-people', 'title' => lang('People before numbers'), 'text' => lang('No counters to chase: a post is here to be seen and talked about, not scored.')),
     array('icon' => 'bi-chat-quote', 'title' => lang('Pictures with a story'), 'text' => lang('A caption that says what happened turns a nice photo into one people remember.')),
-    array('icon' => 'bi-shield-heart', 'title' => lang('Looked after by people'), 'text' => lang('Moderators read every report, and the guidelines are short enough to read in a minute.')),
+    array('icon' => 'bi-person-heart', 'title' => lang('Looked after by people'), 'text' => lang('Moderators read every report, and the guidelines are short enough to read in a minute.')),
 );
 
 $public_pages[] = array(

@@ -31,7 +31,7 @@ description: Support requests (help centre) as a whole: a support-box mail conve
 ## What is left out, to ask before building?
 - The external API and MCP neither read nor write priority or source; the resolve-by time is not on the channel card, the API or any notice or rule.
 - No rule action sets a priority; a mail rule assigns and closes only (`mail-rules.md`).
-- No `account.requests` list source for the designer; a request made for someone else's address reaches no account.
+- A request made for someone else's address reaches no account.
 - How many sites keep a support box was not counted (the code holds no such figure).
 
 ## How is a part added?

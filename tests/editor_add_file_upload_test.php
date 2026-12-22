@@ -36,7 +36,7 @@ function test_editor_add_file_refusals_come_before_the_file_is_read()
 	$no_file   = strpos($src, 'UPLOAD_ERR_NO_FILE');
 	$refusal   = strpos($src, "pg_upload_file_refusal(\$_FILES['upload']");
 	$name      = strpos($src, "pg_upload_name_blocked(\$_FILES['upload']['name'])");
-	$copy      = strpos($src, 'copy($file_temp_name');
+	$copy      = strpos($src, 'pg_file_copy_new($file_temp_name');
 
 	pg_assert_true($discarded !== false, 'no discarded-body check');
 	pg_assert_contains("pg_upload_body_discarded_message(\$upload_limits['post_max'])", $src, 'discarded body not named with post_max_size');
@@ -54,7 +54,7 @@ function test_editor_add_file_row_and_success_follow_a_successful_copy()
 {
 	$src = editor_add_file_upload_source();
 
-	$copy = strpos($src, 'if (!@copy($file_temp_name');
+	$copy = strpos($src, 'if (!pg_file_copy_new($file_temp_name');
 	pg_assert_true($copy !== false, 'copy() result not checked');
 
 	$failure = substr($src, (int) $copy, 400);

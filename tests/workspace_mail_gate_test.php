@@ -51,13 +51,14 @@ function test_workspace_mail_gate_without_the_tables()
 // is on, and only then.
 function test_workspace_mail_gate_every_action()
 {
-	preg_match_all("/case '((ws_mail_|ws_whatsapp_reply)[a-z_]*)':/", workspace_mail_gate_test_file('includes/workspace/actions.php'), $cases);
+	preg_match_all("/case '((ws_mail_|ws_whatsapp_reply|ws_sms_reply)[a-z_]*)':/", workspace_mail_gate_test_file('includes/workspace/actions.php'), $cases);
 	preg_match_all("/api\\('(ws_[a-z_]+)'/", workspace_mail_gate_test_file('assets/js/workspace_mail.js'), $sent);
 
 	$actions = array_unique(array_merge($cases[1], $sent[1]));
 	$listed = ws_mail_actions_without_workspace();
 
 	pg_assert_true(count($cases[1]) >= 12, 'the mail actions are found');
+	pg_assert_true(in_array('ws_sms_reply_form', $cases[1], true) && in_array('ws_sms_reply', $cases[1], true), 'Reply by SMS is among them');
 
 	foreach ($actions as $action) {
 		pg_assert_true(in_array($action, $listed, true), $action . ' is in ws_mail_actions_without_workspace()');

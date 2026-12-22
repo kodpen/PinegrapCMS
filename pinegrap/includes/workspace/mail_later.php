@@ -423,7 +423,7 @@ function ws_mail_later_cancel($viewer, $item_id)
 /**
  * A waiting mail's time as the panel writes dates: the site's date order
  * and 12/24-hour clock, in the person's zone (get_absolute_time()), as
- * plain text for a lang() var. Falls back to day.month.year where that
+ * plain text for a lang() var. Falls back to the short digits where that
  * function is not loaded.
  *
  * @param int $time
@@ -435,7 +435,7 @@ function ws_mail_later_time_text($time)
         return strip_tags((string) get_absolute_time(array('timestamp' => (int) $time, 'format' => 'plain_text')));
     }
 
-    return date('d.m.Y H:i', (int) $time);
+    return pg_short_time_text((int) $time);
 }
 
 /**

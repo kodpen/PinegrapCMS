@@ -3499,7 +3499,7 @@ function pg_comments_watcher_count_text($count, $is_watcher, $label_lower)
     $label = is_scalar($label_lower) ? (string) $label_lower : '';
 
     if (($n === 1) && !$is_watcher) {
-        return lang(array('string' => '{var:1} {var:2} will be notified when a {var:3} is added.', 'vars' => array('1', lang('person'), $label)));
+        return lang(array('string' => '{var:1} person will be notified when a {var:2} is added.', 'vars' => array('1', $label)));
     }
 
     if ($n > 1) {

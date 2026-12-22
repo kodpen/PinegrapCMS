@@ -47,23 +47,27 @@ function erp_account_csv_roundtrip_keys($from, $to)
 }
 
 /**
- * A key and its Turkish wording.
+ * A key and its wording in every panel language.
  *
  * @param string $key
  * @return array
  */
 function erp_account_csv_roundtrip_wordings($key)
 {
-	$tr = pg_test_language_map('tr');
-	pg_assert_true(isset($tr[$key]), 'the Turkish shards hold ' . $key);
+	$wordings = array($key);
 
-	return array($key, $tr[$key]);
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		$map = pg_test_language_map($code);
+		pg_assert_true(isset($map[$key]), 'the ' . $code . ' shards hold ' . $key);
+		$wordings[] = $map[$key];
+	}
+
+	return $wordings;
 }
 
-// Every heading the accounts file writes, but the balance and the record
-// number, names its field in English and in Turkish, whatever the language
-// of the importing site.
-function test_erp_account_csv_headings_load_back_in_both_languages()
+// Every heading the accounts file writes, but the balance, names its field in
+// every panel language, whatever the language of the importing site.
+function test_erp_account_csv_headings_load_back_in_every_language()
 {
 	$expected = array(
 		'Name' => 'title', 'Type' => 'kind', 'Taxpayer' => 'is_person', 'Tax Office' => 'tax_office',
@@ -71,9 +75,10 @@ function test_erp_account_csv_headings_load_back_in_both_languages()
 		'City' => 'city', 'State / Province' => 'state', 'Postal Code' => 'postcode', 'Country' => 'country_code',
 		'Currency' => 'currency', 'Status' => 'status', 'Notes' => 'notes', 'Payment Term (days)' => 'payment_days',
 		'Reminder threshold (days)' => 'overdue_notify_days', 'Remind the customer' => 'overdue_notify_customer',
+		'Account ID' => 'account_id',
 	);
 
-	$keys = array_values(array_diff(erp_account_csv_roundtrip_keys("case 'csv_accounts':", 'case '), array('Balance', 'Account ID')));
+	$keys = array_values(array_diff(erp_account_csv_roundtrip_keys("case 'csv_accounts':", 'case '), array('Balance')));
 	pg_assert_same(array_keys($expected), $keys, 'the test knows every heading the accounts file writes');
 
 	// The tax id heading comes from erp_tax_id_label(), by country.
@@ -100,9 +105,9 @@ function test_erp_account_csv_headings_load_back_in_both_languages()
 	}
 }
 
-// The kind, taxpayer and status words the file writes parse back, in
-// English and in Turkish.
-function test_erp_account_csv_words_load_back_in_both_languages()
+// The kind, taxpayer and status words the file writes parse back, in every
+// panel language.
+function test_erp_account_csv_words_load_back_in_every_language()
 {
 	$keys = erp_account_csv_roundtrip_keys('function erp_export_account_words()', "\n}\n");
 	pg_assert_same(array('Customer', 'Supplier', 'Customer and supplier', 'Person', 'Company', 'Active', 'Passive'), $keys, 'the test knows every word the accounts file writes');

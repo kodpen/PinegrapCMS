@@ -15,7 +15,7 @@ description: Decisions made, product part 254 (2026-12-18): the Artifact Canvas'
 ## What follows from it?
 - Architect (2026-12-18): for the item to mean something on a canvas, Crop and Adjust work on a picture layer there; Redact and Select area stay an opened photo's. Built by #16527 (the Photos mode, `ui/image-editor-photos-mode.md`), #16536 (Crop, `ui/image-editor-canvas-crop.md`) and #16571 (Adjust, `ui/image-editor-canvas-adjust.md`).
 - It adds to the decision of 2026-11-04 (`decisions-made-product-27.md`): the Image item stays off the rail and Import stays; the Photo group is what every canvas shows.
-- Unsplash stays as it is, offered only where a site typed its key. No key is asked of a site for photos.
+- No key is asked of a site for photos. A site that typed its own Unsplash key keeps it; since 2026-12-22 Unsplash may also reach a site through the Kodpen API's photos route (`decisions-made-product-285.md`).
 - The assistants' part is built: Pinegrap AI and Claude search the free photos and add one to a canvas (`workspace/assistant-canvas-photos.md`).
 
 Related: docs/memory/ui/image-editor-photos-mode.md, docs/memory/ui/image-editor-rail.md, docs/memory/ui/image-editor-openverse.md

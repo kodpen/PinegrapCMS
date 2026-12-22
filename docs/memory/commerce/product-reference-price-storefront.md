@@ -8,7 +8,7 @@ description: Reference price on the storefront: __reference_price / __reference_
 - Built by `pg_price_reference_tokens()`. Labels (`pg_price_reference_label()`): `lowest` "Lowest price of the last {var:1} days", `current` "Current price", `manual` "Regular price".
 - The variant payload (`$vproducts`) carries `reference_price` / `reference_label`, so `pg_civ_variants.js` swaps them with the rest.
 - Designer: "Price" group of `SW_CATALOG_TOKEN_GROUPS` and `SW_CATALOG_ITEM_TOKEN_GROUPS`; samples: currency and text.
-- In a `pg-hide-if-empty` box under the price in the product page's gallery starters (`_pg_st_product_price()`) and in the default layout of the product page and the listing's card (`_buildStarterTree()`); not in the listing's gallery starters.
+- In a `pg-hide-if-empty` box under the price in the product page's gallery starters (`_pg_st_product_price()`) and in the default layout of the product page and the listing's card (`_buildStarterTree()`); listing: [[catalog-starter-reference-price]].
 
 ## When does a product get one?
 - `lowest_*`: only while the price shown is reduced by an offer (the rules ask for the price before an advertised discount); a regular price gets none.

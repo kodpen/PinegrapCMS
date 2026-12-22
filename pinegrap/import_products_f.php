@@ -470,11 +470,13 @@ function pg_products_import_xlsx_column($reference)
     return ($number > 0) ? ($number - 1) : 0;
 }
 
-// A day count as the date the importer's columns are written in.
-function pg_products_import_xlsx_date($serial)
+// A .xlsx cell's day count as the date the importer's columns are written in.
+// A workbook counting from 1904 keeps its days as they are.
+function pg_products_import_xlsx_date($serial, $date1904 = false)
 {
-    // Day 0 is 30 December 1899 -- the offset carries the 1900 leap year that
-    // the format has been wrong about since Lotus 1-2-3.
+    // Day 0 is 30 December 1899. Excel's days before 1 March 1900 are moved to
+    // that count, as the sheet reader moves them.
+    $serial = $date1904 ? $serial : pg_sheet_excel_serial($serial);
     $stamp = ((float) $serial - 25569) * 86400;
 
     return gmdate(((((float) $serial) == floor((float) $serial)) ? 'Y-m-d' : 'Y-m-d H:i:s'), (int) round($stamp));
@@ -504,6 +506,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comm
     $zero_styles = pg_sheet_xlsx_zero_styles($zip, pg_sheet_xlsx_part($zip, 'styles', 'xl/styles.xml'));
 
     $strings_part = pg_sheet_xlsx_part($zip, 'sharedstrings', 'xl/sharedStrings.xml');
+    $date1904 = pg_office_xlsx_date1904((string) pg_zip_entry_contents($zip, pg_sheet_xlsx_workbook($zip)['part'], PG_OFFICE_MAX_DOM, $unread));
 
     $zip->close();
 
@@ -617,7 +620,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comm
                     if (($value != '') && (is_numeric($value))) {
 
                         if (isset($date_styles[$style])) {
-                            $value = pg_products_import_xlsx_date($value);
+                            $value = pg_products_import_xlsx_date($value, $date1904);
                         } elseif (isset($zero_styles[$style])) {
                             // A code or barcode shown with leading zeros.
                             $padded = pg_sheet_zero_pad(array('t' => 'n', 'v' => (string) $value), $zero_styles[$style]);

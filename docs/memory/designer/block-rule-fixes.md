@@ -28,8 +28,8 @@ module: designer_block_rule_fixes
 
 ## Which corrections are in the first list?
 - `pg-museum-no` (#17457); `pg-restaurant-plate`, `-menu`, `-counter`, `-evening`, `pg-wedding-invite`, `pg-wedding-rule`, `pg-photo-strip`, `-sheet`, `-exif` (#17474).
-- Not in it: `pg-wedding-quote` and `pg-photo-step`, which were added, and App Studio's `pg-appstudio-switch` (#17457), whose saved copies still read 3.43:1 in dark mode without a palette.
-- Missing: seven rules corrected before the list existed, `pg-campsite-marker` and `pg-cn-stages` first (#17717).
+- Not in it: `pg-wedding-quote` and `pg-photo-step`, which were added.
+- Eight rules corrected earlier came with the second step, 11.0.343: `block-rule-fixes-earlier.md`.
 
 ## How is it tested?
 - `tests/designer_block_rule_fixes_test.php`: every row, a changed rule, text that is no rule, the walk, a pause, a second run, the page cache.

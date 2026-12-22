@@ -53,7 +53,7 @@ if (pg_image_settings_ready()) {
 
         // The good lines are saved; a line that makes no entry is named
         // rather than dropped without a word.
-        $search_promoted_rejected = pg_search_promoted_rejected(post_value('search_promoted'));
+        $search_promoted_rejected = pg_search_promoted_rejected(post_value('search_promoted'), PATH);
 
         if ($search_promoted_rejected) {
             $liveform->add_warning(h(lang(array(

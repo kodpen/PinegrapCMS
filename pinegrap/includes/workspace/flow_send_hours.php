@@ -199,7 +199,7 @@ function ws_flow_hours_key_until($key)
  */
 function ws_flow_hours_moment($until)
 {
-    return date('d.m.Y H:i', (int) $until);
+    return pg_short_time_text((int) $until);
 }
 
 /* ---------------------------------------------------------------------------

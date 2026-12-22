@@ -59,7 +59,7 @@ function designer_exit_target_node($search, $exit_url)
 		. 'var _design = ' . json_encode(($exit_url === null) ? null : array('exitUrl' => $exit_url)) . ';' . "\n"
 		. 'var _suppressUnloadWarn = false;' . "\n"
 		. 'function _pgExit(url) { result = url; }' . "\n"
-		. 'function isDirty() { return false; }' . "\n"
+		. 'function _pgLeaveAsks() { return false; }' . "\n"
 		. 'function _sdT(s) { return s; }' . "\n"
 		. '(function () {' . "\n" . substr($js, $a, $b - $a) . "\n" . '}})();' . "\n"
 		. 'window._sdExitDesigner();' . "\n"

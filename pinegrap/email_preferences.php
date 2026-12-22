@@ -121,6 +121,10 @@ if (!$_POST) {
     $posted_sig = (isset($_POST['sig']) && is_string($_POST['sig'])) ? $_POST['sig'] : '';
 
     $liveform->validate_required_field('email_address', lang('Email is required.'));
+
+    // An address longer than its column would be stored cut, as another
+    // address, on the account, its username and the contacts.
+    pg_member_text_lengths($liveform, array('email' => 'email_address'));
     
     // The site's e-mail preferences page, if it has one outside the Recycle
     // Bin: a deleted page keeps its type there and answers as not found.

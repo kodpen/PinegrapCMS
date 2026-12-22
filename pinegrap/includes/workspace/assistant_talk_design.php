@@ -367,7 +367,7 @@ function ws_talk_document_pdf($document)
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
-    $dompdf->loadHtml(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html), 'UTF-8');
+    $dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html)), 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');
     $dompdf->render();
 

@@ -655,10 +655,10 @@ $file = function ($id, $name, $folder, $accept = 'image/*', $required = false) u
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -2430,7 +2430,7 @@ $widgets = array(
                     $el('div', 'card h-100 border-0 shadow-sm rounded-4', lang('Person Card'), array(
                         $el('div', 'card-body d-flex align-items-start gap-3', lang('Card Body'), array(
                             $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                                'https://picsum.photos/seed/pinegrap-person/128/128', lang('Photo')),
+                                'https://picsum.photos/seed/pinegrap-person/128/128', lang('Photo'), array('width' => '64', 'height' => '64')),
                             $el('div', 'min-w-0', lang('Details'), array(
                                 $heading('h2', lang('Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                                 $para(lang('Customer Support'), 'small text-body-secondary mb-2', $bind('job_title')),

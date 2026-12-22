@@ -552,7 +552,7 @@ function ws_seen_ago_words($timestamp, $now)
         return lang(array('string' => '{var:1} h ago', 'vars' => (int) floor($age / 3600)));
     }
 
-    return date('d.m.Y H:i', $timestamp);
+    return pg_short_time_text($timestamp);
 }
 
 /**

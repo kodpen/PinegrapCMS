@@ -98,8 +98,36 @@ function ws_flow_mail_person_source($subject_type, $subject_id, $context)
 }
 
 /**
+ * Whether the record's person is the buyer of an order a marketplace sold
+ * (orders.type 'marketplace'). The marketplace tells its own buyer, and the
+ * address and phone on the order may be its relay, so the e-mail, SMS and
+ * WhatsApp boxes write nothing to them, as the shop's own mails do not
+ * (pg_order_cancellation_mails_customer()). Pure.
+ *
+ * @param string     $kind ws_flow_mail_person_source() kind
+ * @param array|null $row  the record's row; an order's with its type
+ * @return bool
+ */
+function ws_flow_marketplace_buyer($kind, $row)
+{
+    return ((string) $kind === 'order') && is_array($row) && !pg_order_cancellation_mails_customer($row);
+}
+
+/**
+ * Why nothing went to such a buyer, as the run and a try say it in each of
+ * the three boxes.
+ *
+ * @return string
+ */
+function ws_flow_marketplace_buyer_line()
+{
+    return lang('A marketplace sold this order and tells its buyer itself, so nothing was sent.');
+}
+
+/**
  * The person of a run's record the flow's owner may reach: their address
- * and contact, or null with why not.
+ * and contact, or none with why not (the buyer of an order a marketplace
+ * sold among them).
  *
  * @param array $owner the flow's owner, on the staff
  * @param array $run   ws_flow_runs row
@@ -133,7 +161,12 @@ function ws_flow_mail_person($owner, $run)
 
         switch ($kind) {
             case 'order':
-                $row = db_item("SELECT billing_email_address AS email, contact_id FROM orders WHERE id = '" . (int) $id . "'");
+                $row = db_item("SELECT billing_email_address AS email, contact_id, type FROM orders WHERE id = '" . (int) $id . "'");
+
+                if (ws_flow_marketplace_buyer($kind, $row)) {
+                    return array('error' => ws_flow_marketplace_buyer_line()) + $none;
+                }
+
                 break;
 
             case 'form':

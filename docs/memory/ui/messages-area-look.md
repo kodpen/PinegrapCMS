@@ -13,7 +13,7 @@ module: messages_area
 - A notice is `pg_messages_note()`: an inner card row with a tone tile, the sentence and a quiet button to fix it, always under the strip, never above it. Campaigns' "SMS is not set up" (button "Set up SMS" for role <= 2), Sends' PHP mail() warning.
 
 ## How does Sends look?
-- Figures are the report screens' figure cards (`pg_messages_sends_figures_html()`, `.pg-report-figs`), each with its tone tile: Queued blue, Sending violet, Sent teal, Failed rose, Outcome unknown amber.
+- Figures are the report screens' figure cards (`pg_report_figures_html()`, `.pg-report-figs`), each with its tone tile: Queued blue, Sending violet, Sent teal, Failed rose, Outcome unknown amber.
 - States are look A pills (`pg_messages_sends_pill()`: info violet, success teal, danger rose, warning amber, else gray); a row's channel is its tile and name; Retry and Delete are small icon buttons; Run now is a quiet button at the toolbar's right. The status column and filter read "Status": `lang('State')` is the geographic state in Turkish.
 
 ## How is a campaign's result drawn?

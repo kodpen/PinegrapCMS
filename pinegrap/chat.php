@@ -3220,7 +3220,8 @@ function pg_chat_render_site_widget()
         $config['strings'] = array_merge(pg_chat_panel_strings(), array(
             'title' => (defined('TITLE') && TITLE != '') ? TITLE : $widget_label,
             'subtitle' => $widget_label,
-            'unavailable' => lang('Chat is not available right now.')
+            'unavailable' => lang('Chat is not available right now.'),
+            'connection' => lang('Could not be sent. Check your internet connection and try again.')
         ));
     } else {
         $config['name'] = $identity['name'];
@@ -3245,6 +3246,7 @@ function pg_chat_render_site_widget()
             'typing' => lang('Typing'),
             'closed' => lang('This conversation is closed.'),
             'unavailable' => lang('Chat is not available right now.'),
+            'connection' => lang('Could not be sent. Check your internet connection and try again.'),
             'attach' => lang('Attach File'),
             'file_too_big' => lang('File is too large.'),
             'file_type' => lang('This file type is not allowed.'),

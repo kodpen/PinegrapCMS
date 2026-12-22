@@ -156,8 +156,9 @@ $general_parts['server'] = array('html' => '
                 <div class="row gy-5">
                     <div class="pg-f-lg">
                         <label for="hostname" class="form-label">' . lang('Hostname') . '</label>
-                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="hostname" id="hostname" maxlength="255" class="form-control" value="' . h($hostname) . '" aria-describedby="hostname_ip"/>
+                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="hostname" id="hostname" maxlength="255" class="form-control" value="' . h($hostname) . '" aria-describedby="hostname_ip hostname_move"/>
                         <div class="pg-text-meta mt-2" id="hostname_ip">' . h(lang(array('string' => 'This server\'s IP: {var:1}', 'vars' => $server_addr))) . '</div>
+                        <div class="form-text" id="hostname_move">' . h(lang('When the site moves to a new address, change it here. After the save this screen says what still holds the old one.')) . '</div>
                     </div>
                     <div class="col-12">
                         <div class="pg-card-inner">' . $general_site_values . '

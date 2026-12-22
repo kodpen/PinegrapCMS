@@ -203,7 +203,7 @@ function test_skiresort_data_hangs_together()
 		pg_assert_same(4, count($p['benefits']), "season pass $key: four benefits");
 	}
 	foreach ($d['rental'] as $key => $r) {
-		foreach (array('icon', 'title', 'includes') as $f) pg_assert_true(trim($r[$f]) !== '', "rental $key: $f");
+		foreach (array('image', 'title', 'includes') as $f) pg_assert_true(trim($r[$f]) !== '', "rental $key: $f");
 	}
 	$levels = array();
 	$ages = array();

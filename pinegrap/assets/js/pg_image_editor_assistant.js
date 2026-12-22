@@ -28,7 +28,10 @@
  * (change_canvas, assistant_talk_canvas.php). Only the canvas that sent
  * the line runs them: the talk tells it each line it sent (opts.sent) and
  * an answer names the line it answers (asked), so a second canvas open on
- * the same talk draws the answer but never runs it. They run at once on the
+ * the same talk draws the answer but never runs it. They run with the
+ * scope and the layers chosen of that line, on the scene it was sent from:
+ * another scene opened meanwhile stays open and as it is, and a scene
+ * deleted since refuses them. They run at once on the
  * document as it stands now, each through editor.change() as one undo
  * step (M.assistApply()); nothing is saved until Save, and closing
  * without Save drops them with the person's own. Under the answer each
@@ -108,8 +111,9 @@
     };
 
     // The fields a line sent from here carries: the outline of the open
-    // document in the scope chosen. The scope and the layers chosen are
-    // kept for the answer's steps.
+    // document in the scope chosen. The scope, the layers chosen and the
+    // scene are kept for the answer's steps (assistAsked, then by the
+    // line's id in assistSent).
     Editor.prototype.assistExtra = function () {
         var self = this, scope = this.assistScope();
         var outline = M.assistOutline(this.doc, {
@@ -120,15 +124,143 @@
             layerName: function (l) { return self.layerName(l); }
         });
 
-        this.assistAsked = { scope: scope, sel: (scope === 'selection') ? this.sel.slice() : [] };
+        this.assistAsked = this.assistLine(scope);
 
         // The picture of the whole open scene, also with Selection: the
-        // layers chosen are read against it.
-        if (this.assistPic) {
+        // layers chosen are read against it. One drawn of another scene (a
+        // line sent right after a scene opened) is left out.
+        if (this.assistPic && (this.assistPicScene === this.assistAsked.scene)) {
             outline.picture = this.assistPic;
         }
 
         return { canvas: JSON.stringify(outline) };
+    };
+
+    // ---- which scene and layers a line meant ----
+
+    // A scene's id and a layer's id are given again once theirs is deleted
+    // (a new "s2", a new "l3"), and a document of one scene names none. So
+    // each scene and layer has a mark, a number never given twice, kept
+    // beside the document and not in it: a WeakMap from a document (the
+    // live one and the history's snapshots, so Undo brings the marks back)
+    // to [{ id, mark, list, layers: { layer id: mark } }], a scene each.
+    // Followed at every change(), one step at a time: within one step an id
+    // that stays is the same scene or layer.
+    Editor.prototype.assistMarks = function (doc) {
+        var self = this, was = this.assistDocs.get(doc) || this.assistMarked, file = this.opts.fileId || 0, now, scenes;
+
+        // A new history with another file is another canvas opened here.
+        if ((this.history !== this.assistHistory) && (file !== this.assistFile)) {
+            was = [];
+        }
+
+        this.assistHistory = this.history;
+        this.assistFile = file;
+        scenes = M.sceneList(doc);
+
+        now = scenes.map(function (s) {
+            var old = was.filter(function (o) { return o.id === s.id; })[0], layers = {};
+
+            // One scene became several or the other way: the scene is known
+            // by its list of layers, which moves with it.
+            if (!old && ((s.id === '') || ((was.length === 1) && (was[0].id === '')))) {
+                old = was.filter(function (o) { return o.list === s.layers; })[0];
+            }
+
+            s.layers.forEach(function (l) {
+                layers[l.id] = (old && old.layers[l.id]) || ++self.assistMarkLast;
+            });
+
+            return { id: s.id, mark: old ? old.mark : ++self.assistMarkLast, list: s.layers, layers: layers };
+        });
+
+        this.assistDocs.set(doc, now);
+        this.assistMarked = now;
+
+        return now;
+    };
+
+    // The marks' entry of the open scene, or of the scene marked mark
+    // (null when the document no longer holds it).
+    Editor.prototype.assistScene = function (mark) {
+        var marks = this.assistMarks(this.doc);
+
+        if (mark === undefined) {
+            return marks[Math.max(0, M.sceneIndex(this.doc))];
+        }
+
+        return marks.filter(function (s) { return s.mark === mark; })[0] || null;
+    };
+
+    Editor.prototype.assistSceneMark = function () {
+        return this.assistScene().mark;
+    };
+
+    // What a line sent now goes with: its scope, the layers chosen, its
+    // scene (mark and name) and the marks of that scene's layers.
+    Editor.prototype.assistLine = function (scope) {
+        var scene = this.assistScene(), at = Math.max(0, M.sceneIndex(this.doc));
+
+        return {
+            scope: scope,
+            sel: (scope === 'selection') ? this.sel.slice() : [],
+            scene: scene.mark,
+            sceneName: M.sceneList(this.doc)[at].name || t('sceneName').replace('{n}', String(at + 1)),
+            layers: scene.layers
+        };
+    };
+
+    // The talk tells a line it sent: its answer runs here, with line.
+    Editor.prototype.assistLineSent = function (id, line) {
+        if ((id > 0) && line) {
+            this.assistSent[id] = line;
+        }
+    };
+
+    // Every change follows the marks, and its undo step keeps those before
+    // it. The language view works on a document and a history of its own.
+    var change = Editor.prototype.change;
+
+    Editor.prototype.change = function (mutate, key, viewOnly) {
+        var self = this, was, out, top;
+
+        if (this.lv) {
+            return change.apply(this, arguments);
+        }
+
+        was = this.assistMarks(this.doc);
+        out = change.call(this, function (doc) {
+            mutate(doc);
+            self.assistMarks(doc);
+        }, key, viewOnly);
+        top = this.history.past[this.history.past.length - 1];
+
+        if (top && !this.assistDocs.has(top)) {
+            this.assistDocs.set(top, was);
+        }
+
+        return out;
+    };
+
+    // Undo and Redo: the document left, the newest snapshot of the other
+    // side, keeps its marks for the way back.
+    var restore = Editor.prototype.restore;
+
+    Editor.prototype.restore = function (snapshot) {
+        var self = this, was;
+
+        if (snapshot && !this.lv) {
+            was = this.assistMarks(this.doc);
+            [this.history.past, this.history.future].forEach(function (list) {
+                var left = list[list.length - 1];
+
+                if (left && !self.assistDocs.has(left)) {
+                    self.assistDocs.set(left, was);
+                }
+            });
+        }
+
+        return restore.apply(this, arguments);
     };
 
     // ---- the canvas's picture a line carries ----
@@ -193,7 +325,7 @@
     // the editor's own export: { data, scale, x, y }, x and y the canvas
     // point at its top left. A newer drawing wins; a failed one leaves none.
     Editor.prototype.assistPictureDraw = function () {
-        var self = this, doc = this.doc, view, box, size, turn;
+        var self = this, doc = this.doc, view, box, size, turn, scene;
 
         if (!this.ready || !doc || (typeof this.renderFrame !== 'function')) {
             return;
@@ -203,6 +335,7 @@
         box = M.saveBox(view);
         size = M.assistPictureSize(box);
         turn = this.assistPicTurn = (this.assistPicTurn || 0) + 1;
+        scene = this.assistSceneMark();
 
         this.assistPictureBase().then(function (base) {
             var lent = self.animBase;
@@ -250,6 +383,7 @@
                 return flat.toDataURL('image/jpeg', quality);
             });
             self.assistPic = data ? { data: data, scale: size.scale, x: Math.round(box.x || 0), y: Math.round(box.y || 0) } : null;
+            self.assistPicScene = scene;
         }).catch(function () {
             // A picture that cannot be read (a foreign image) is left out;
             // the line goes with its outline.
@@ -393,7 +527,7 @@
     // The talk read and drawn into the holder, the first time the tab opens
     // and after the picker chose another assistant.
     Editor.prototype.assistLoad = function () {
-        var self = this, parts = this.assistParts(), request = { action: 'assistant_talk_open' };
+        var self = this, parts = this.assistParts(), request = { action: 'assistant_talk_open' }, line = null;
 
         if (settings().off) {
             this.assistNote();
@@ -426,13 +560,16 @@
                 // The saved file names the place; a canvas not saved yet is
                 // the canvas alone.
                 placeId: function () { return self.opts.fileId || 0; },
-                extra: function () { return self.assistExtra(); },
-                // The lines this canvas sent: only their answers run here.
-                sent: function (id) {
-                    if (id > 0) {
-                        self.assistSent[id] = true;
-                    }
+                extra: function () {
+                    var fields = self.assistExtra();
+
+                    line = self.assistAsked;
+
+                    return fields;
                 },
+                // The lines this canvas sent, each with what it went with:
+                // only their answers run here. The talk sends one at a time.
+                sent: function (id) { self.assistLineSent(id, line); },
                 // Lines asked in the panel, the Studio or the Workspace fold.
                 here: 'canvas',
                 // Under an answer: the steps it ran on this canvas.
@@ -615,11 +752,38 @@
         return t(key || 'assistRefused').replace('{name}', r.name || t('assistLayer'));
     }
 
+    // Runs fn on doc with the scene id open, then opens again the scene that
+    // was: the person's scene stays theirs. Answers fn's answer, and in
+    // answer.scene the scene open at its end (a new one, when it added one).
+    // Without other scenes, or with id open already, doc stays as fn leaves
+    // it. The scene gets a new list of layers, by which the strip knows its
+    // kept thumbnail is old.
+    function onScene(doc, id, fn) {
+        var open = doc.scene, away = !!id && (id !== open), out;
+
+        if (away) {
+            M.sceneOpen(doc, id);
+        }
+
+        out = fn(doc);
+        out.scene = doc.scene || '';
+        doc.layers = (doc.layers || []).slice();
+
+        if (away) {
+            M.sceneOpen(doc, open);
+        }
+
+        return out;
+    }
+
     // Runs an answer's operations on the document as it stands now, each one
-    // undo step; a refused one changes nothing and the rest go on. Answers
-    // the job: its rows, how many ran and the history's last step then.
-    Editor.prototype.assistRun = function (ops) {
-        var self = this, request = this.assistAsked || { scope: 'canvas', sel: [] }, rows = [], n = 0;
+    // undo step; a refused one changes nothing and the rest go on. line is
+    // what the line it answers went with (assistLine()): its scope, its
+    // chosen layers and its scene, also when another one is open now.
+    // Answers the job: its rows, how many ran and the history's last step
+    // then.
+    Editor.prototype.assistRun = function (ops, line) {
+        var self = this, rows = [], n = 0, scene, at, request;
         var make = { name: function (l) { return self.layerName(l); } };
 
         if (this.newText) {
@@ -645,9 +809,27 @@
         }
 
         this.history.key = null;
+        line = line || this.assistLine('canvas');
+        scene = this.assistScene(line.scene);
+        at = scene ? scene.id : '';
+
+        // Whether the layer the line knew by this id is another one now.
+        var other = function (id) {
+            var mark = Object.prototype.hasOwnProperty.call(line.layers, id) ? line.layers[id] : 0, entry = self.assistScene(line.scene);
+
+            return !!mark && !!entry && (entry.layers[id] !== undefined) && (entry.layers[id] !== mark);
+        };
 
         ops.slice(0, JOB_MAX).forEach(function (op) {
-            var r;
+            var r, live = self.doc, away = !!at && (at !== live.scene);
+
+            // The line's scene was deleted since: nothing else is changed
+            // in its place.
+            if (!scene) {
+                rows.push({ ok: false, text: rowText({ ok: false, reason: 'gone', name: line.sceneName }) });
+
+                return;
+            }
 
             // A photo whose pixels could not be read is not added.
             if (op && op.photo && (!op.src || op.sizeFailed)) {
@@ -663,18 +845,48 @@
                 return;
             }
 
+            // A layer deleted since, its id a new layer's now: not the one
+            // meant, nor one of those chosen.
+            if (op && op.layer && other(op.layer)) {
+                rows.push({ ok: false, text: rowText({ ok: false, reason: 'gone', name: op.layer }) });
+
+                return;
+            }
+
+            request = { scope: line.scope, sel: line.sel.filter(function (id) { return !other(id); }) };
+
             // Tried on a copy first, so a refused one leaves no empty step.
-            r = M.assistApply(M.clone(self.doc), op, request, make);
+            // The copy is the document meanwhile: a layer's name counts the
+            // layers of its kind there.
+            self.doc = M.clone(live);
+
+            try {
+                r = onScene(self.doc, at, function (doc) { return M.assistApply(doc, op, request, make); });
+            } finally {
+                self.doc = live;
+            }
 
             if (r.ok) {
                 self.change(function (doc) {
-                    M.assistApply(doc, op, request, make);
+                    onScene(doc, at, function () {
+                        var before = { scene: doc.scene, layers: M.clone(doc.layers || []) }, did = M.assistApply(doc, op, request, make);
 
-                    if (op.photo) {
-                        photoCarry(doc, op);
-                    }
+                        if (op.photo) {
+                            photoCarry(doc, op);
+                        }
+
+                        // change() carries the open scene's followers alone.
+                        if (away) {
+                            M.attachKeep(before, doc, self.attachFit.bind(self));
+                        }
+
+                        return did;
+                    });
                 }, null, true);
                 n++;
+
+                // The steps after a new scene go on it.
+                at = r.scene;
             }
 
             rows.push({ ok: r.ok, text: rowText(r) });
@@ -704,6 +916,7 @@
         }
 
         snap = M.clone(this.doc);
+        this.assistDocs.set(snap, this.assistMarks(this.doc));
 
         for (var i = 0; i < job.n; i++) {
             snap = this.history.undo(snap);
@@ -727,9 +940,9 @@
     // answer to a line sent from here is drawn, then its rows and the quiet
     // line, drawn again with every redraw of the talk.
     Editor.prototype.assistUnder = function (item) {
-        var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], box, steps, quiet, undo;
+        var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], line = this.assistSent[Number(item && item.asked) || 0], box, steps, quiet, undo;
 
-        if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen) && this.assistMine(item)) {
+        if (!job && item && Array.isArray(item.canvas) && item.canvas.length && (id > this.assistSeen) && this.assistMine(item)) {
             if (item.canvas.some(stepWaits)) {
                 // Its photos' pixels and its pictures' sizes first; the job
                 // runs once they are read.
@@ -741,7 +954,7 @@
                         return;
                     }
 
-                    job = self.assistJobs[id] = self.assistRun(ops);
+                    job = self.assistJobs[id] = self.assistRun(ops, line);
 
                     if (waited && waited.parentNode) {
                         var done = self.assistUnder(item);
@@ -753,7 +966,7 @@
                     }
                 });
             } else {
-                job = this.assistJobs[id] = this.assistRun(item.canvas);
+                job = this.assistJobs[id] = this.assistRun(item.canvas, line);
             }
         }
 
@@ -906,14 +1119,24 @@
         // What the Layers tab showed at the last panel drawing
         // (assistFollow()).
         this.assistSeenPanel = null;
-        // The newest line read when the talk was drawn, the lines this
-        // canvas sent (by id) and the jobs run, by their answer's line.
+        // The marks of the scenes and layers (assistMarks()): by document,
+        // the last ones read, the last number given, and the history and
+        // the file they were read with.
+        this.assistDocs = new WeakMap();
+        this.assistMarked = [];
+        this.assistMarkLast = 0;
+        this.assistHistory = null;
+        this.assistFile = 0;
+        // The newest line read when the talk was drawn, what each line this
+        // canvas sent went with (by its id) and the jobs run, by their
+        // answer's line.
         this.assistSeen = 0;
         this.assistSent = {};
         this.assistJobs = {};
-        // The canvas's picture drawn last (assistPictureDraw()), the
-        // drawing under way, its timer and the photo's base it drew on.
+        // The canvas's picture drawn last (assistPictureDraw()) and its
+        // scene's mark, the drawing under way, its timer and the photo's base it drew on.
         this.assistPic = null;
+        this.assistPicScene = 0;
         this.assistPicTurn = 0;
         this.assistPicTimer = 0;
         this.assistBase = null;

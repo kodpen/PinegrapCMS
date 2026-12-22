@@ -280,7 +280,7 @@ if ($next_page_id <= 0) {
 }
 
 // send user to next page
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($next_page_id)));
+header('Location: ' . URL_SCHEME . HOSTNAME . pg_cart_next_page_path($next_page_id));
 
 $liveform->remove_form();
 ?>

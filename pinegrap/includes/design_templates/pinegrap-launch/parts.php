@@ -239,21 +239,22 @@ $phone_sku = function ($model, $gb) {
     return 'ORBIT-' . strtoupper($model) . '-' . $gb;
 };
 
-// The accessories the shop sells beside the phone, with their prices.
+// The accessories the shop sells beside the phone, with their prices and
+// their pictures (drawings of this folder, one for each).
 $accessories = array(
-    'case'    => array('sku' => 'ORBIT-ACC-CASE', 'icon' => 'bi-phone-flip', 'title' => lang('Orbit Soft Case'),
+    'case'    => array('sku' => 'ORBIT-ACC-CASE', 'image' => 'launch-accessory-case.jpg', 'title' => lang('Orbit Soft Case'),
         'text'  => lang('A thin case of recycled silicone, in every colour of the phone.'),
         'price' => array('USD' => 39, 'EUR' => 39, 'GBP' => 35, 'TRY' => 1999)),
-    'charger' => array('sku' => 'ORBIT-ACC-CHARGER', 'icon' => 'bi-plug', 'title' => lang('65 W Charger'),
+    'charger' => array('sku' => 'ORBIT-ACC-CHARGER', 'image' => 'launch-accessory-charger.jpg', 'title' => lang('65 W Charger'),
         'text'  => lang('Half a battery in fifteen minutes; charges a laptop too.'),
         'price' => array('USD' => 49, 'EUR' => 49, 'GBP' => 45, 'TRY' => 2499)),
-    'pad'     => array('sku' => 'ORBIT-ACC-PAD', 'icon' => 'bi-broadcast-pin', 'title' => lang('Wireless Charging Stand'),
+    'pad'     => array('sku' => 'ORBIT-ACC-PAD', 'image' => 'launch-accessory-pad.jpg', 'title' => lang('Wireless Charging Stand'),
         'text'  => lang('25 W standing charger that turns the phone into a bedside clock.'),
         'price' => array('USD' => 59, 'EUR' => 59, 'GBP' => 55, 'TRY' => 2999)),
-    'buds'    => array('sku' => 'ORBIT-ACC-BUDS', 'icon' => 'bi-earbuds', 'title' => lang('Orbit Buds'),
+    'buds'    => array('sku' => 'ORBIT-ACC-BUDS', 'image' => 'launch-accessory-buds.jpg', 'title' => lang('Orbit Buds'),
         'text'  => lang('Noise-cancelling earbuds that switch to the phone the moment it rings.'),
         'price' => array('USD' => 129, 'EUR' => 129, 'GBP' => 119, 'TRY' => 6499)),
-    'glass'   => array('sku' => 'ORBIT-ACC-GLASS', 'icon' => 'bi-shield-check', 'title' => lang('Screen Glass, Pack of Two'),
+    'glass'   => array('sku' => 'ORBIT-ACC-GLASS', 'image' => 'launch-accessory-glass.jpg', 'title' => lang('Screen Glass, Pack of Two'),
         'text'  => lang('Tempered glass with a fitting frame, so it goes on straight the first time.'),
         'price' => array('USD' => 25, 'EUR' => 25, 'GBP' => 22, 'TRY' => 1299)),
 );

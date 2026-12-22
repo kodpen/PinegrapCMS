@@ -951,9 +951,12 @@ function pg_site_push_url_path($url, array $hosts)
  *
  * @param array    $input  title, body, url
  * @param string[] $hosts  the site's own host names
+ * @param string   $base   the site's base path (PATH), put in front of a path
+ *                         typed without it: the worker opens only what is
+ *                         inside its scope
  * @return array|string  title, body, url; or an error code: title, body, url
  */
-function pg_site_push_message_check(array $input, array $hosts)
+function pg_site_push_message_check(array $input, array $hosts, $base = '/')
 {
     $clean = function ($value) {
         $value = is_string($value) ? preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $value) : '';
@@ -975,6 +978,12 @@ function pg_site_push_message_check(array $input, array $hosts)
     $url = pg_site_push_url_path(isset($input['url']) ? $input['url'] : '', $hosts);
 
     if ($url === '') {
+        return 'url';
+    }
+
+    $url = pg_site_path_in_folder($url, $base);
+
+    if (strlen($url) > 500) {
         return 'url';
     }
 
@@ -1061,7 +1070,7 @@ function pg_site_push_message_send(array $input, $kind, $created_by, $subscripti
         return 'kind';
     }
 
-    $checked = pg_site_push_message_check($input, pg_site_push_hosts());
+    $checked = pg_site_push_message_check($input, pg_site_push_hosts(), defined('PATH') ? PATH : '/');
 
     if (!is_array($checked)) {
         return $checked;

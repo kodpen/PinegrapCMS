@@ -151,7 +151,7 @@ if (!$_POST) {
 
     // Otherwise the user selected to save the auto dialog, so save it.
     } else {
-        pg_auto_dialog_form_validate($liveform, (string) $id);
+        pg_auto_dialog_form_validate($liveform, (string) $id, $auto_dialog);
 
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors()) {

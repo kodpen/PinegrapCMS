@@ -15,7 +15,7 @@ module: designer
 - A theatre ticket has no date: its code is shown at the box office to choose the performance. A dated ticket comes from a calendar event's reservation while Tickets is on.
 
 ## Where are the shop's features linked?
-- Footer, only while `ECOMMERCE` is on when the template opens (`$shop_on` in `$footer`): Tickets and Gift Cards under Your Visit, Make a Gift under The Theatre. Theatre Calendar is linked on every site. The header is unchanged.
+- Footer, only with the shop ([[design-template-shop-answer]]; `$shop_on` in `$footer`): Tickets and Gift Cards under Your Visit, Make a Gift under The Theatre. Theatre Calendar is linked on every site. The header is unchanged.
 
 ## What is not built?
 - 2.1.0 added the sample events and the map: [[design-template-theatre-map-events]].
