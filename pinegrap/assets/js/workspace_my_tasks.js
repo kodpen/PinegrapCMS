@@ -81,16 +81,27 @@
 
                 event.stopPropagation();
                 node.disabled = true;
-                h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+
+                function again() {
                     if (focused) {
-                        refocus = { at: rowPlace(node), until: Date.now() + 10000 };
+                        refocus = { at: rowPlace(node), until: Date.now() + 10000, noticed: !!node.closest('.ws-mt-noticed') };
                     }
 
-                    h.toast(h.t('task_saved'), 'success');
                     onChange();
+                }
+
+                h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+                    h.toast(h.t('task_saved'), 'success');
+                    again();
                 }).catch(function (error) {
                     node.disabled = false;
                     h.fail(error);
+
+                    // The server's refusal (its errors carry a field): the
+                    // task is not what the row says any more.
+                    if (error && ('field' in error)) {
+                        again();
+                    }
                 });
             });
 
@@ -122,14 +133,19 @@
 
     // After a Mark done: the focus, lost with the old rows, goes to the row
     // that took the done one's place (the last one when it was the last).
-    // Only while nothing else has taken the focus meanwhile.
-    function restoreFocus(box) {
+    // Only while nothing else has taken the focus meanwhile. inNoticed says
+    // the rows are those of "With a notification", which keep their own.
+    function restoreFocus(box, inNoticed) {
         var wanted = refocus;
         var active = document.activeElement;
 
+        if (!wanted || (wanted.noticed !== inNoticed)) {
+            return;
+        }
+
         refocus = null;
 
-        if (!wanted || (wanted.at < 0) || (Date.now() > wanted.until) || (active && (active !== document.body) && document.body.contains(active))) {
+        if ((wanted.at < 0) || (Date.now() > wanted.until) || (active && (active !== document.body) && document.body.contains(active))) {
             return;
         }
 
@@ -296,6 +312,7 @@
                 var rows = box.querySelector('.ws-mt-rows');
                 var count = box.querySelector('.pg-group-label-count');
 
+                passFocus(node, id);
                 node.parentNode.removeChild(node);
 
                 if (count) {
@@ -321,7 +338,7 @@
             });
         });
 
-        Array.prototype.forEach.call(document.querySelectorAll('[data-ws-cb-card="task:' + id + '"] .ws-cb-dot'), function (dot) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-ws-cb-card="task:' + id + '"] .pg-unread-dot'), function (dot) {
             dot.parentNode.removeChild(dot);
         });
     }
@@ -385,7 +402,7 @@
                 box.appendChild(row(task, h, parts, onChange));
             });
             container.appendChild(box);
-            restoreFocus(box);
+            restoreFocus(box, false);
 
             return;
         }
@@ -414,7 +431,7 @@
         });
 
         container.appendChild(box);
-        restoreFocus(box);
+        restoreFocus(box, false);
     }
 
     // The group "With a notification" over the list, in List and in Board:
@@ -423,6 +440,8 @@
     // opens at first. With none, the pane is hidden: no heading, no text.
     function noticed(pane, tasks, h, parts, onChange) {
         h.clear(pane);
+        // The round look of the list's card, with its touch sizes on a phone.
+        pane.classList.add('pg-round');
         pane.hidden = !(tasks && tasks.length);
 
         if (pane.hidden) {
@@ -433,6 +452,25 @@
 
         box.appendChild(group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed));
         pane.appendChild(box);
+        restoreFocus(box, true);
+    }
+
+    // A row of the group is about to go while it holds the focus: the next
+    // row of the group takes it, else the one before, else the task's own
+    // row or card under the group, so closing the task comes back there.
+    function passFocus(node, id) {
+        if (!node.contains(document.activeElement)) {
+            return;
+        }
+
+        var next = node.nextElementSibling || node.previousElementSibling
+            || Array.prototype.filter.call(document.querySelectorAll('.ws-mt-row[data-ws-task="' + id + '"], [data-ws-cb-card="task:' + id + '"]'), function (other) {
+                return (other !== node) && (other.offsetParent !== null);
+            })[0];
+
+        if (next) {
+            next.focus({ preventScroll: true });
+        }
     }
 
     // The line above the groups that adds a task: a title and Enter make a
@@ -449,6 +487,7 @@
         // the focus.
         var note = h.el('div', 'ws-mt-add-note');
         var busy = false;
+        var lostTitle = false;
 
         hint.id = h.nextId('ws-mt-add-hint-');
         note.id = h.nextId('ws-mt-add-note-');
@@ -467,12 +506,19 @@
         node.appendChild(hint);
         node.appendChild(note);
 
-        function refuse(message) {
+        // lost: the line names a title that is not in the field any more, so
+        // it stays while the next one is typed.
+        function refuse(message, lost) {
             h.clear(note);
+            lostTitle = !!lost;
 
             if (message) {
                 note.appendChild(h.el('div', 'pg-field-help pg-field-error', message));
-                input.setAttribute('aria-invalid', 'true');
+
+                if (!lost) {
+                    input.setAttribute('aria-invalid', 'true');
+                }
+
                 node.classList.add('is-refused');
             } else {
                 input.removeAttribute('aria-invalid');
@@ -480,7 +526,8 @@
             }
         }
 
-        // The title sent is cleared only if nothing new was typed meanwhile.
+        // A title saved from the drawer is cleared only if nothing new was
+        // typed meanwhile.
         function done(title) {
             if (input.value.trim() === title) {
                 input.value = '';
@@ -489,33 +536,69 @@
             refuse('');
         }
 
+        // A title not saved comes back to the field, unless the next one is
+        // already there. True when it stands in the field.
+        function giveBack(title) {
+            if (!input.value.trim()) {
+                input.value = title;
+            }
+
+            return input.value.trim() === title;
+        }
+
+        // The field is free for the next title while this one is saved. A
+        // second Enter meanwhile holds that next title still (readOnly) and
+        // saves it once this one is.
         function save(title) {
             busy = true;
             node.setAttribute('aria-busy', 'true');
+            input.value = '';
+            refuse('');
 
             h.api('ws_task_save', { title: title, assignees: [h.boot().me.id] }).then(function (result) {
-                busy = false;
-                node.removeAttribute('aria-busy');
+                var next = free();
 
                 // A clash with the reader's own leave or load: the drawer
                 // shows it and asks, as it does for New task.
                 if (result.needs_confirm) {
+                    giveBack(title);
                     opts.openDrawer(title, function () { done(title); });
                     return;
                 }
 
-                done(title);
                 h.toast(h.t('task_created'), 'success');
                 opts.onAdded(result.task_id);
+
+                if (next) {
+                    save(next);
+                }
             }).catch(function (error) {
-                busy = false;
-                node.removeAttribute('aria-busy');
-                refuse((error && error.message) ? error.message : h.t('error_generic'));
+                var message = (error && error.message) ? error.message : h.t('error_generic');
+
+                free();
+
+                if (giveBack(title)) {
+                    refuse(message);
+                } else {
+                    refuse(h.t('mt_add_lost', title, message), true);
+                }
             });
         }
 
+        // The save was answered: the field takes words again. Gives the
+        // title an Enter left waiting meanwhile, '' for none.
+        function free() {
+            var next = input.readOnly ? input.value.trim() : '';
+
+            busy = false;
+            input.readOnly = false;
+            node.removeAttribute('aria-busy');
+
+            return next;
+        }
+
         input.addEventListener('input', function () {
-            if (node.classList.contains('is-refused')) {
+            if (!lostTitle && node.classList.contains('is-refused')) {
                 refuse('');
             }
         });
@@ -530,15 +613,17 @@
             if (event.key === 'Enter') {
                 event.preventDefault();
 
-                if (title && !busy) {
+                if (title && busy) {
+                    input.readOnly = true;
+                } else if (title) {
                     save(title);
                 }
 
                 return;
             }
 
-            // Not while an Enter is saving it: the drawer would make the
-            // same task a second time.
+            // Not while an Enter is saving a title: the drawer would open
+            // over its answer.
             if ((event.key === 'Tab') && title && !busy && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
                 event.preventDefault();
                 opts.openDrawer(title, function () { done(title); });

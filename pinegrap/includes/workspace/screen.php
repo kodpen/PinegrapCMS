@@ -276,6 +276,7 @@ function ws_js_strings()
         'mt_add'                 => lang('Add a task…'),
         'mt_add_hint'            => lang('Enter adds it to your tasks; Tab opens it in New task.'),
         'mt_add_label'           => lang('Add a task'),
+        'mt_add_lost'            => ws_js_template('“{var:1}” was not added: {var:2}', 2),
         // My Tasks' layouts (workspace_my_tasks_board.js).
         'mt_layout'              => lang('List or board'),
         'mt_layout_board'        => lang('Board'),

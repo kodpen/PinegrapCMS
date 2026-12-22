@@ -73,7 +73,7 @@ function test_workspace_task_add_line_says_a_refusal_in_the_server_words()
 {
 	$body = workspace_task_add_line_test_function('addLine');
 
-	pg_assert_contains("refuse((error && error.message) ? error.message : h.t('error_generic'))", $body);
+	pg_assert_contains("(error && error.message) ? error.message : h.t('error_generic')", $body);
 	pg_assert_contains("'pg-field-help pg-field-error'", $body, 'the error line of the Design examples');
 	pg_assert_contains("input.setAttribute('aria-invalid', 'true')", $body);
 	pg_assert_contains("note.setAttribute('aria-live', 'polite')", $body);
