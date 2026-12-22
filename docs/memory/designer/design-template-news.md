@@ -15,7 +15,7 @@ description: News Portal template (pinegrap-news): what it ships, the Articles f
 - Mail pages: `email_article_new` / `_received`, `email_desk_message` (comment mail of `submission`), `email_tip_new` / `_received`, `email_reply`; mail record views are `submitter_only`.
 
 ## How does the look ship?
-- One User Styles entry: the block rules it uses plus own `pn-` rules. `--pg-primary-fg` always has a fallback; a heading-font rule covers the plain look; section colours are `--pn-cat-*`, light and dark. Fonts (in the picker): Barlow Condensed, Public Sans, Source Serif 4. No JS.
+- One User Styles entry: the block rules it uses plus own `pn-` rules. `--pg-primary-fg` always has a fallback; a heading-font rule covers the plain look; section colours `--pn-cat-*` follow the palette. Fonts: Barlow Condensed, Public Sans, Source Serif 4, only under modern-sharp and no look ([[design-template-news-theme]]). No JS.
 - The strip drops `pg-marquee-fade` while still, and stops at its start while a headline has keyboard focus, so the headline scrolls into view.
 - Section pills: `scroll-padding-inline:40%` (Chromium leaves a partly visible pill unscrolled on focus, so it centres one outside the middle) and no fade while a pill has focus.
 - Text over photos sits on the own `.pn-scrim` (≥ .72 black, lower 70%); `pg-shade-bottom` fails AA on bright photos.
