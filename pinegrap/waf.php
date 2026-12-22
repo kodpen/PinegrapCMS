@@ -2659,7 +2659,7 @@ function waf_collect_targets()
     }
 
     if (!empty($_SERVER['HTTP_USER_AGENT'])) {
-        $targets['USER_AGENT'] = (string) $_SERVER['HTTP_USER_AGENT'];
+        $targets['USER_AGENT'] = waf_user_agent_scanned((string) $_SERVER['HTTP_USER_AGENT']);
     }
 
     if (!empty($_SERVER['HTTP_REFERER'])) {
@@ -2667,6 +2667,25 @@ function waf_collect_targets()
     }
 
     return $targets;
+}
+
+/**
+ * A user agent as the signature scan reads it: without the language field of
+ * its platform comment when that is also a command's name.
+ *
+ * "(Linux; U; Android 9; id; CPH1923)" is an Indonesian phone and "rm" is
+ * Romansh, but between two semicolons they read as a shell command, so every
+ * page was refused to that browser. Only a field that is the bare language,
+ * inside the parentheses, is left out.
+ *
+ * @param string $agent
+ * @return string
+ */
+function waf_user_agent_scanned($agent)
+{
+    $scanned = preg_replace('/(\([^()]*;)\s*(?:id|rm)(?=\s*[;)])/', '$1', (string) $agent);
+
+    return is_string($scanned) ? $scanned : (string) $agent;
 }
 
 /**
