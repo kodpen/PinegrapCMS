@@ -495,27 +495,10 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
     $body = (string) $body;
     $tracking_name = (string) $tracking_name;
 
-    // find if there is a base tag in the HTML
-    $base_in_html = preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](?:http:\/\/|https:\/\/|ftp:\/\/).*?["\']/is', $body);
+    // The base tag and whole addresses for relative links and pictures, the
+    // same rule as every other mail made from a page (includes/fn/mail.php).
+    $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
 
-    // if there is not a base tag in the HTML, add base tag and convert relative links to absolute links
-    if (!$base_in_html) {
-        $base = '<head>' . "\n" . '<base href="' . URL_SCHEME . HOSTNAME_SETTING . '/" />';
-        $body = preg_replace('/<head>/i', $base, $body);
-
-        // change relative URLs to absolute URLs for links
-        $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!ftp:\/\/|https:\/\/|mailto:|http:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-        // change relative URLs to absolute URLs for images
-        $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-        // change relative URLs to absolute URLs for CSS background images
-        $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-        // change relative URLs to absolute URLs for HTML background images
-        $body = preg_replace('/(background\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-    }
-    
     // The visitor tracking code (t=) on every link to this site that has
     // none: the page's name and the time the body was made
     // (includes/fn/mail.php, shared with the flows' and automatic campaigns'

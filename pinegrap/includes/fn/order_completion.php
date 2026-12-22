@@ -3105,27 +3105,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             // Get html for page.
             $body = get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
             
-            // Find if there is a base tag in the HTML.
-            $base_in_html = preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](?:http:\/\/|https:\/\/|ftp:\/\/).*?["\']/is', $body);
+            // A base tag and whole addresses for links and pictures.
+            $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
 
-            // If there is not a base tag in the HTML, add base tag and convert relative links to absolute links.
-            if (!$base_in_html) {
-                $base = '<head>' . "\n" . '<base href="' . URL_SCHEME . HOSTNAME_SETTING . '/" />';
-                $body = preg_replace('/<head>/i', $base, $body);
-
-                // Change relative URLs to absolute URLs for links.
-                $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!ftp:\/\/|https:\/\/|mailto:|http:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for images.
-                $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for CSS background images.
-                $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for HTML background images.
-                $body = preg_replace('/(background\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-            }
-            
             // get URL for page
             $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
             

@@ -1930,27 +1930,14 @@ function pg_liveform_single_values($liveform, $fields, $empty = '')
         }
     }
 }
+// An HTML body as email() sends it: a base tag and whole addresses, when the
+// body has no base tag of its own.
 function prepare_page_for_email($html)
 {
-    // find if there is a base tag in the HTML
-    $base_in_html = preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](?:http:\/\/|https:\/\/|ftp:\/\/).*?["\']/is', $html);
-    // if there is not a base tag in the HTML, add base tag and convert relative links to absolute links
-    if (!$base_in_html) {
-        $base = '<head>' . "\n" . '<base href="' . URL_SCHEME . HOSTNAME_SETTING . '/" />';
-        $html = preg_replace('/<head>/i', $base, $html);
-        // change relative URLs to absolute URLs for links
-        $html = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!ftp:\/\/|https:\/\/|mailto:|http:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $html);
-        // change relative URLs to absolute URLs for images
-        $html = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $html);
-        // change relative URLs to absolute URLs for CSS background images
-        $html = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $html);
-        // change relative URLs to absolute URLs for HTML background images
-        $html = preg_replace('/(background\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $html);
-    }
     // No hard wrap: email() sends through PHPMailer, which encodes a line
     // over 998 characters as quoted-printable; a cut wrap split words, URLs,
     // multibyte characters and inline scripts.
-    return $html;
+    return pg_mail_page_absolute_links($html, URL_SCHEME . HOSTNAME_SETTING);
 }
 // outputs the form's <select> product list for selecting a product
 //
