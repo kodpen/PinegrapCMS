@@ -14585,11 +14585,12 @@ function _order_has_shipped($order_id)
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
  * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it) is left out here, not after the batch is
- * read: the sweep never cancels one, so fifty of them at the front of the
- * list kept every later order from being cancelled. A cash-on-delivery
- * order (pg_order_is_cod_sql()) is left out here too: no transfer is coming
- * for it, and one not yet shipped waits on the shop, not on the customer.
+ * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * left out here, not after the batch is read: the sweep never cancels one,
+ * so fifty of them at the front of the list kept every later order from
+ * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left
+ * out here too: no transfer is coming for it, and one not yet shipped waits
+ * on the shop, not on the customer.
  * An order the store restored counts its days from the restore (the audit
  * row every restore writes), or the next run would cancel it again at once.
  * The deposit of a booking that still stands is paid on arrival, so its
@@ -14618,6 +14619,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
+            AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
             " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC

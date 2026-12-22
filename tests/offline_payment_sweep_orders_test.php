@@ -84,3 +84,17 @@ function test_offline_payment_sweep_leaves_a_booking_paid_on_arrival()
 
 	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'bookings') !== false, 'without the columns the query does not name them');
 }
+
+// "Mark as shipped" without a tracking number (the store's own delivery)
+// writes the lines' shipped quantities only; the goods are gone all the same.
+function test_offline_payment_sweep_leaves_an_order_shipped_without_a_number()
+{
+	$read = offline_payment_sweep_test_read(array("UPDATE order_items SET shipped_quantity = 1 WHERE order_id = 1"), array());
+
+	if ($read === null) {
+		pg_assert_true(true, 'no SQLite here');
+		return;
+	}
+
+	pg_assert_same(array(1002), $read);
+}
