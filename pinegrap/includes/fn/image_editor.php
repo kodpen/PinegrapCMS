@@ -3758,7 +3758,7 @@ function pg_image_editor_strings_artboard()
         'designAsScenesFoot' => lang('Open {n} pages as scenes of one canvas'),
         'designScenesMax'   => lang('One canvas holds at most {n} scenes.'),
         'designNone'        => lang('Tick a page to open.'),
-        'designOpen'        => lang('Open'),
+        'designOpen'        => lang('Open it'),
         'designAddPage'     => lang('Add the page'),
         'designSaving'      => lang('Making the canvases: {done} of {n}...'),
         'designSaveStopped' => lang('{done} of {n} canvases were made.'),

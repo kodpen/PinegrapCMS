@@ -613,6 +613,10 @@ function api_files_create($params) {
 
 	if (($temporary === false) || (@file_put_contents($temporary, $bytes) === false)) {
 
+		if ($temporary !== false) {
+			@unlink($temporary);
+		}
+
 		api_fail_server(lang('The upload could not be written.'));
 
 	}
@@ -651,7 +655,7 @@ function api_files_create($params) {
 
 	$destination = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-	if (!@copy($temporary, $destination)) {
+	if (!pg_file_copy_new($temporary, $destination)) {
 
 		@unlink($temporary);
 

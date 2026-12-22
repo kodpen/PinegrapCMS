@@ -7,7 +7,7 @@ module: support_requests, widgets_support_requests
 ## Where does a customer see their requests?
 - My Account: section `requests` and flag `has_requests` in `_pg_my_account_extras()` (signed in, any site, not only shops).
 - Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, 50 at most; WhatsApp and SMS boxes and plain boxes (`ws_mail_plain_box_ids()`) are left out in SQL (`pg_support_request_account_where()`) so they cannot crowd the 100 rows read (`support-requests-hunt.md`).
-- Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state, linking to the signed page. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". No list source (`account.requests`) yet.
+- Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state, linking to the signed page. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". Opened: [[account-tickets-requests-open-blocks]].
 - `user_id` is set only when the intake vouched for the sender or a form tied it (`support-form-request.md`); a request typed for someone else's address reaches no account.
 - The read by `user_id` has no index of its own; a first `LIMIT 1` read skips the rest for members who never wrote.
 

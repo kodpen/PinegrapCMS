@@ -73,7 +73,7 @@ $event_pages[] = array(
                 $sp_filter_bar('events', lang('By kind'), 'kind', $event_kind_titles),
                 $widget('events_list'),
                 $el('p', 'mt-4 mb-0', lang('Text'), array(
-                    $link(lang('See the club calendar by the month, with places to book'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                    $link(lang('See the club calendar by the month'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         ), $searchable('sp-events', lang('events, social, quiz night, fundraiser, open day, camp, awards'))),
@@ -101,9 +101,9 @@ $event_pages[] = array(
     'name'             => lang('club-calendar'),
     'folder'           => 'public',
     'title'            => lang('Club Calendar'),
-    'meta_description' => lang('Training camps, tournaments and socials at the club by the month, with places to book.'),
+    'meta_description' => lang('Training camps, tournaments and socials at the club by the month.'),
     'tree'             => $page(array(
-        $page_header(lang('Club Calendar'), lang('Training camps, tournaments and socials by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $page_header(lang('Club Calendar'), lang('Training camps, tournaments and socials by the month. Open an event for its details; where places are taken online, each comes as a ticket with its code.')),
         $el('section', 'py-5', lang('Club Calendar'), array(
             $container(array(
                 $widget('calendar'),
@@ -121,7 +121,7 @@ $event_pages[] = array(
     'name'             => lang('calendar-event'),
     'folder'           => 'public',
     'title'            => lang('Event Details'),
-    'meta_description' => lang('An event at the club: the date, the time, the place and the way to book.'),
+    'meta_description' => lang('An event at the club: the date, the time, the place and what to expect.'),
     'sitemap'          => false,
     'tree'             => $page(array(
         $el('section', 'py-5', lang('Event'), array(

@@ -217,8 +217,8 @@ function test_calendar_whole_weeks_server_drawn_heads_stand_over_their_days()
 		}
 
 		foreach (array('week', 'month') as $view) {
-			$days = pg_messages_calendar_days($view, '2026-11-14', $first_day);
-			$html = pg_messages_calendar_grid_html($view, $days, array(), '2026-11-14', pg_messages_calendar_weekdays(), 'messages_sends.php?view=calendar');
+			$days = pg_messages_calendar_days($view, '2026-11-14', '2026-11-14', $first_day);
+			$html = pg_messages_calendar_grid_html($view, $days, array(), 'messages_sends.php?view=calendar');
 			pg_assert_same($heads, calendar_whole_weeks_test_heads($html), 'Sends, ' . $view . ' from ' . $first_day);
 		}
 
@@ -229,10 +229,19 @@ function test_calendar_whole_weeks_server_drawn_heads_stand_over_their_days()
 
 function test_calendar_whole_weeks_no_screen_counts_its_own()
 {
-	foreach (array('includes/fn/messages_calendar.php', 'includes/workspace/calendar.php', 'includes/workspace/my_calendar.php', 'includes/workspace/wtable_calendar.php') as $file) {
+	// Sends and Data tables get their days from the grid they draw.
+	$asks = array(
+		'includes/fn/calendar_grid.php'         => 'pg_list_period_whole_weeks(',
+		'includes/fn/messages_calendar.php'     => 'pg_calendar_grid_days(',
+		'includes/workspace/calendar.php'       => 'pg_list_period_whole_weeks(',
+		'includes/workspace/my_calendar.php'    => 'pg_list_period_whole_weeks(',
+		'includes/workspace/wtable_calendar.php' => 'pg_calendar_grid_days(',
+	);
+
+	foreach ($asks as $file => $call) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
-		pg_assert_contains('pg_list_period_whole_weeks(', $source, $file);
+		pg_assert_contains($call, $source, $file);
 		pg_assert_same(0, preg_match("/7 - \\(int\\)|format\\('N'\\) - 1|\\)\\) - 1\\) \\. ' days'/", $source), 'no week of its own in ' . $file);
 	}
 }

@@ -7,12 +7,11 @@ module: contacts
 A proposal for the architect, not a decision.
 
 ## What is the same and built more than once?
-- The ledger line (link, balance, who owes whom, "Open an Account"): `edit_contact.php` and `edit_user.php`, a near copy; only the first hides "Open an Account" from a read-only accountant (no loss: Edit User is staff only).
-- The tied contact as a card: `edit_user.php` (`pg-contact-card`) and `erp_account_form_contact_summary()`, two looks. The tied user: a line on Edit Contact, a line in the ERP card.
-- Reading the ties: `pg_person_records()` ([[person-records-read]]; the Workspace uses it), `erp_contact_summary()`, own queries in `edit_contact.php` and `edit_user.php`.
+- The tied contact as a card: the "Connected records" card of Edit Contact and Edit User ([[connected-records-card]]) and `erp_account_form_contact_summary()`, two looks. The tied user: a row of the first, a line in the ERP card.
+- Reading the ties: `pg_person_records()` ([[person-records-read]]; the Workspace, Edit Contact and Edit User use it) and `erp_contact_summary()`.
 - A contact's name: `pg_contact_heading_name()` (`includes/fn/contacts.php`), `ws_contact_ref_text()` and `ws_flow_contact_name()` with the same order (name, company, e-mail); `erp_contact_summary()` ends in "#id" instead of the e-mail, `pg_explorer_contact_name()` starts with the nickname. Reason: not found.
 - The photo: `pg_contact_form_photo_facts()` reads `file_id`, then `image`; the ERP card and Edit User differ, a fault (issue #17662).
-- The user-open rule is `pg_can_open_user()`, written again by hand in `edit_contact.php` and `ws_person_edit_url()` (`includes/workspace/people.php`).
+- The user-open rule is `pg_can_open_user()`, written again by hand in `ws_person_edit_url()` (`includes/workspace/people.php`).
 
 ## What differs for a reason?
 - Four tables. `erp_account_for_contact()` says it: a supplier has no contact record, and a contact who never bought needs no ledger. `ws_ref_types()`: address book, login and current account are three things.

@@ -867,6 +867,12 @@ if ($order_submitted == false) {
     // A Turkish district is saved in its listed spelling.
     pg_place_liveform_fix($liveform, 'billing_');
 
+    // A text longer than its column would lose its end in the database. Not
+    // asked on the way back from a gateway: the payment may be taken already.
+    if (!$is_gateway_return) {
+        pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+    }
+
     // update order information
     $query =
         "UPDATE orders
@@ -1628,6 +1634,10 @@ if (ECOMMERCE_SHIPPING) {
 
         // A Turkish district is saved in its listed spelling.
         pg_place_liveform_fix($liveform, $prefix);
+
+        if (!$is_gateway_return) {
+            pg_address_liveform_lengths($liveform, $prefix);
+        }
 
         // Each recipient carries its own arrival date; one without a selection
         // must not inherit the previous recipient's row.

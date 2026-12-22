@@ -229,7 +229,9 @@ function prototype_approval_hold_test_writers()
 		array('includes/fn/experiments_sheet.php', 'pg_experiment_sheet_publish_winner', "'publish_from_draft'"),
 		array('includes/fn/content_proposals.php', '_pg_cp_write', 'pg_designer_save_page('),
 		array('includes/api/resources/design.php', 'api_design_save_as_owner', 'pg_designer_save_page('),
-		array('includes/api/resources/design.php', 'api_design_pages_update', 'pg_designer_save_page('),
+		array('includes/fn/page_revisions.php', 'pg_page_rewrite', 'pg_designer_save_page('),
+		array('includes/api/resources/design.php', 'api_design_pages_update', 'pg_page_rewrite('),
+		array('includes/workspace/ai_design_kinds.php', 'ws_ai_dk_page_write', 'pg_page_rewrite('),
 	);
 }
 

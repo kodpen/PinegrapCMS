@@ -35,6 +35,7 @@
 - background-render-hunt.md: Bug hunt in the background page renderer (2026-12-06, #13847): pg_background_render() and its passes (structure, records, accessibility, search index); what was fixed and what read clean
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
 - backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents [decision: decisions-made-product-39.md]
+- backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line [decision: here]
 - backup-folder-download-zip.md: Backup Manager Download and File Manager Zip of a folder backup: one writer with "/" names; the archive inside the folder is rebuilt when the backup was updated after it.
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
@@ -103,6 +104,7 @@
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
 - disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional.
+- disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
 - docker-check.md: How the Docker stack is checked: tools/check_docker.sh in CI (docker-check.yml) and how to build and run it in the cloud sandbox
 - docker-decisions.md: Owner's Docker decisions (2026-10-19/20): docker/ in the release tree, an addition only, no env in the product, nginx only, Software Update in the container left as it is
@@ -136,6 +138,7 @@
 - feedback-whatsapp.md: A satisfaction survey's WhatsApp message (FD4b, #11111): the template chosen on the Sent by card, kept in the texts JSON, its values, rows waiting while it cannot be sent, kind feedback
 - ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line [decision: decisions-made-product-196.md]
 - file-copy-chat-attachments.md: File Manager paste, folder copy, zip archives and the Workspace file picker refuse a team chat attachment to anyone get_file.php refuses it to; an archive holding a form upload stays an attachment
+- file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
 - file-manager-page-where-used.md: The File Manager's "Where used" for a page (explorer_page_usage): menu items, short links, links in content, page settings, products/offers/events and site settings that point at it
 - file-manager-where-used-by-id.md: "Where used" counts form, comment and contact attachments by file id, only those the viewer may open; Edit Submitted Form marks a binned or deleted attachment
 - file-manager-where-used-names.md: Which names a file's and a page's "Where used" search: the URL-encoded forms of a file name, a binned row's own name, a name inside a longer one
@@ -260,6 +263,7 @@
 - job-scripts-hunt.md: Bug hunt of the scheduled job scripts and the cron_runs lock (2026-12-12): İYS sync lock, stopped-job alert for jobs their own setting stops; what read clean, what was left
 - job-web-run-anonymous.md: A web run of the general job (job.php, opened by hand) signs nobody in: role read from the session, session closed before any work, dispatched passes render as a visitor (#14610)
 - kiosk-mode.md: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required), what of the last visitor the reset removes (cookies, browser storage), the keep-alive
+- kiosk-warning-and-tabs.md: Kiosk mode's page script (software.kiosk, frontend.src.js): the time-out warning as a modal dialog with real buttons, one activity clock and one reset for all tabs, what counts as activity
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
@@ -410,6 +414,7 @@
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
@@ -506,7 +511,9 @@
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: here]
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
+- site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
 - site-jquery-version.md: The jQuery and jQuery UI that site pages load (get_page_content.php): jQuery 3.7.1 and jQuery UI 1.13.3 from code.jquery.com with SRI, the local copy when CDN is off, how to update them (#13082)
+- site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
 - sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages [decision: here]
@@ -534,6 +541,7 @@
 - speculation-prefetch-hunt.md: What the two bug hunts of the Speculation Rules prefetch (2026-12-18) fixed, read clean and left over
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
+- spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
@@ -551,6 +559,7 @@
 - system-status-php-security-fixes.md: The "PHP Security Fixes" System Status check (PHP2Shell, CVE-2026-109618/109619): fixed releases, build date, four states, and the Docker image's upload progress setting
 - system-status-webhooks-tile.md: System Status Webhooks tile: which subscription counts as active (the dispatcher's own test, expiry included), the row labels, when the tile is red, amber, green or grey
 - theme-activation-page-styles.md: What turning a theme file on or off does to the pages' styles: preview_styles rows per theme and device type, written when it goes off (replaced or turned off alone), applied when it comes on
+- turn-of-the-year-hunt.md: Bug hunt of the turn of the year (2026-12-22): days of another year shown without their year, the expense years; how the clock was moved, what read clean, what was left
 - unsplash-access-key.md: The Unsplash access key: kept as the client_id of the connect_apps row "unsplash", typed on its page of Connections, read by pg_unsplash_key(); the constant UNSPLASH_ACCESS_KEY is no longer read [decision: here]
 - update-backup-resumable.md: The update backup step a unit at a time (#17145, issue #16345): 20 s calls, batch sizes, the state folder data/temp/update_backup_*, the screens' shared step runner and the failure reason they show
 - update-backup-rollback.md: Backup a software update or repair writes before replacing files (pre-update-*.zip) and the rollback on Repair Software: contents, hash record, effect on files and config.version
@@ -569,7 +578,7 @@
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
 - vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left
 - vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums [decision: decisions-made-product-220.md, decisions-made-product-45.md, decisions-made-product-5.md]
-- vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-5.md]
+- vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-285.md, decisions-made-product-5.md]
 - vendor-api-release-keys-pq.md: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-384 + SLH-DSA-SHA2-192s), public halves and fingerprints, for plan release-signing-keys steps RK2 and RK5 [decision: here]
 - vendor-api-release-keys.md: The two release key ids a signed update is verified with: kp-2027a and kp-2027b, each an ECDSA P-384 and an SLH-DSA-SHA2-192s key; where they live, fingerprints, retiring one, the test
 - vendor-api-update-download.md: Download, backup and replace of a signed update (PR #3632): pg_vendor_update_steps(), fetch order, package file, refusals, security log, manifest shape [decision: decisions-made-product-45.md]
@@ -581,6 +590,7 @@
 - video-frame-lists.md: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (#14733); where the length comes from, the fallback icon
 - video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal [decision: here]
 - video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload [decision: decisions-made-product-196.md]
+- visitor-blocks-cookies-hunt.md: Bug hunt with cookies or browser storage refused: which sentence a refusal gives, why navigator.cookieEnabled is no test, what read clean, what was left in held files
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms
 - visitor-push-hunt.md: Bug hunt of visitor notifications (2026-12-12): the "Notify me" block, Send a notification, the sender, the site worker, App mode, consent and erasure; two fixes, what read clean, what is left
@@ -593,6 +603,7 @@
 - visitor-push-wake.md: Visitor notifications' read when the worker wakes (#13752): a row on its way read as unread, the claim that gives two wakes two messages, counts of a dropped or stopped subscription
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
+- visitor-slow-connection-hunt.md: Bug hunt of visitor pages on a slow line: forms sent once (pg_send_once.js), booking holds and lost confirmations, site chat sends, related products; what read clean, what is left
 - whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
@@ -615,6 +626,7 @@
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
+- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); what is not moved, Excel's day 60, what is left
 - xlsx-export-hunt.md: Second bug hunt of the Excel (xlsx) exports (2026-12-18, PR #16228): the shared writer and its callers; six faults fixed, what read clean, what was opened in LibreOffice
 - xlsx-sheet-names.md: The sheet names the shared xlsx writer gives (pg_xlsx_sheet_title()): what Excel refuses and how each is changed, PR #13277
 - xlsx-workbook-part.md: Where .xlsx readers and editors find the workbook part: through _rels/.rels (pg_sheet_xlsx_workbook(), PR #10905), else xl/workbook.xml; which editor refuses one kept elsewhere

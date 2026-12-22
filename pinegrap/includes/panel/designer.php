@@ -2162,7 +2162,7 @@ function pg_panel_designer_file($request, $action)
             if ($df_name_safe === '' || $df_name_safe !== $df_name) {
                 respond(array('status' => 'error', 'message' => 'Invalid file name.'));
             }
-            $df_row_q = db_q("SELECT id, folder FROM files WHERE name = ? LIMIT 1", array((string) $df_name_safe));
+            $df_row_q = db_q("SELECT id, name, folder, activated_desktop_theme, activated_mobile_theme FROM files WHERE name = ? LIMIT 1", array((string) $df_name_safe));
             if (!$df_row_q || mysqli_num_rows($df_row_q) === 0) {
                 respond(array('status' => 'error', 'message' => 'File is not registered in files table.'));
             }
@@ -2176,6 +2176,12 @@ function pg_panel_designer_file($request, $action)
                 if (!in_array($df_row['folder'], $df_acl)) {
                     respond(array('status' => 'error', 'message' => lang('Permission denied.')));
                 }
+            }
+            // The theme the site is drawn with stays, as in the File Manager.
+            require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+            $df_live_theme_refusal = pg_recycle_live_theme_refusal($df_row);
+            if ($df_live_theme_refusal !== '') {
+                respond(array('status' => 'error', 'message' => $df_live_theme_refusal));
             }
             $df_path = FILE_DIRECTORY_PATH . '/' . $df_name_safe;
             if (file_exists($df_path)) {

@@ -127,3 +127,9 @@ function test_campaign_content_add_screen_uses_the_page_view_picker()
 	pg_assert_contains('input[data-pg-campaign-page]', $script, 'the frame follows the picked page');
 	pg_assert_contains('"edit_page.php?id=" + encodeURIComponent(input.value)', $script, 'and so does Edit the design');
 }
+
+// The three kinds are wider than their 300 px column at a large text size.
+function test_campaign_kinds_wrap_inside_their_card()
+{
+	pg_assert_contains(".pg-campaign-kinds {\n  display: flex;\n  flex-wrap: wrap;", (string) pg_test_css_bundle_text('assets/css/backend.min.css'), 'Design, Paste HTML and Plain text wrap');
+}

@@ -22,6 +22,9 @@
  * each reminder goes once without a column of its own; a run after a long
  * stop sends only the nearest reminder of a booking, never an old one.
  *
+ * An .ics file's UID ends in the Hostname its booking was made under, which
+ * config_text booking_uid_hosts keeps (pg_booking_uid_host()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -377,6 +380,147 @@ function pg_booking_ics_fold($line)
 }
 
 /**
+ * A host as a UID writes it: lower case, only what a host name is made of,
+ * localhost for none (pure).
+ *
+ * @param string $host
+ * @return string
+ */
+function pg_booking_uid_host_clean($host)
+{
+    $host = preg_replace('/[^a-z0-9.-]/', '', strtolower((string) $host));
+
+    return ($host !== '') ? $host : 'localhost';
+}
+
+/**
+ * The stored hosts, oldest first: one line each, the booking id after which
+ * it counts, a space and the host. A line of another shape is left out
+ * (pure).
+ *
+ * @param string $text config_text booking_uid_hosts
+ * @return array[] array(after, host)
+ */
+function pg_booking_uid_hosts_read($text)
+{
+    $hosts = array();
+
+    foreach (explode("\n", (string) $text) as $line) {
+        if (preg_match('/^([0-9]+) ([a-z0-9.-]+)$/D', trim($line), $match)) {
+            $hosts[] = array((int) $match[1], $match[2]);
+        }
+    }
+
+    return $hosts;
+}
+
+/**
+ * The stored hosts with the site's Hostname of now (pure). The first one
+ * covers every booking there is; a changed one only the bookings made after
+ * it, so those already in a customer's calendar keep theirs. A host no
+ * booking was made under is dropped, and an empty Hostname adds nothing to a
+ * record there is.
+ *
+ * @param string $text     config_text booking_uid_hosts
+ * @param string $hostname the site's Hostname
+ * @param int    $last_id  the highest booking id
+ * @return string the same text when nothing changes
+ */
+function pg_booking_uid_hosts_next($text, $hostname, $last_id)
+{
+    $hosts = pg_booking_uid_hosts_read($text);
+    $host = pg_booking_uid_host_clean($hostname);
+
+    if ($hosts) {
+        $current = end($hosts);
+
+        if ((trim((string) $hostname) === '') || ($current[1] === $host)) {
+            return (string) $text;
+        }
+    }
+
+    $kept = array();
+
+    foreach ($hosts as $entry) {
+        if ($entry[0] < (int) $last_id) {
+            $kept[] = $entry;
+        }
+    }
+
+    $kept[] = array($kept ? (int) $last_id : 0, $host);
+
+    return implode("\n", array_map(function ($entry) {
+        return $entry[0] . ' ' . $entry[1];
+    }, $kept));
+}
+
+/**
+ * The host of one booking's UID (pure).
+ *
+ * @param string $text     config_text booking_uid_hosts
+ * @param int    $id       the booking
+ * @param string $hostname taken when nothing is stored
+ * @return string
+ */
+function pg_booking_uid_host_of($text, $id, $hostname)
+{
+    $found = '';
+
+    foreach (pg_booking_uid_hosts_read($text) as $entry) {
+        if (($found === '') || ($entry[0] < (int) $id)) {
+            $found = $entry[1];
+        }
+    }
+
+    return ($found !== '') ? $found : pg_booking_uid_host_clean($hostname);
+}
+
+/**
+ * The stored hosts, brought up to the site's Hostname. Read past the
+ * request's cache of pg_config_text(), as a run that writes several files
+ * may have changed them. A request whose write came second takes what the
+ * first one wrote.
+ *
+ * @return string config_text booking_uid_hosts
+ */
+function pg_booking_uid_hosts()
+{
+    if (!function_exists('pg_config_text_claim') || !pg_schema_has('config_text')) {
+        return '';
+    }
+
+    $sql = "SELECT value FROM config_text WHERE name = 'booking_uid_hosts'";
+    $hostname = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : '';
+    $stored = (string) db_value($sql);
+
+    // The bookings are asked for only when there is something to write.
+    if (pg_booking_uid_hosts_next($stored, $hostname, 0) === $stored) {
+        return $stored;
+    }
+
+    $next = pg_booking_uid_hosts_next($stored, $hostname, (int) db_value("SELECT MAX(id) FROM bookings"));
+
+    if (pg_config_text_claim('booking_uid_hosts', $stored, $next)) {
+        return $next;
+    }
+
+    return (string) db_value($sql);
+}
+
+/**
+ * The host a booking's UID ends in: the Hostname the booking was made under,
+ * so a calendar still knows the entry after the site moved to a new address,
+ * and a copy of the site on another address gives its own bookings its own.
+ *
+ * @param int $id
+ * @return string
+ */
+function pg_booking_uid_host($id)
+{
+    return pg_booking_uid_host_of(pg_booking_uid_hosts(), $id, defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : '');
+}
+
+/**
  * A booking as an .ics calendar file (pure). One VEVENT under METHOD:PUBLISH
  * with a UID that stays the booking's, so a calendar that took the first
  * file updates the same entry from a later one: SEQUENCE grows with every
@@ -386,7 +530,7 @@ function pg_booking_ics_fold($line)
  *
  * @param array $booking id, start_at, end_at, status, created_at, updated_at,
  *                       service_name, staff_name
- * @param array $context host (the UID's domain), store, place, manage_url,
+ * @param array $context host (pg_booking_uid_host()), store, place, manage_url,
  *                       meeting_url
  * @param int   $now     DTSTAMP
  * @return string CRLF line endings
@@ -399,7 +543,6 @@ function pg_booking_ics($booking, $context, $now)
 
     $status = (string) ($booking['status'] ?? '');
     $states = array('cancelled' => 'CANCELLED', 'requested' => 'TENTATIVE', 'held' => 'TENTATIVE');
-    $host = preg_replace('/[^a-z0-9.-]/', '', strtolower((string) ($context['host'] ?? '')));
     $service = trim((string) ($booking['service_name'] ?? ''));
     $store = trim((string) ($context['store'] ?? ''));
     $staff = trim((string) ($booking['staff_name'] ?? ''));
@@ -433,7 +576,7 @@ function pg_booking_ics($booking, $context, $now)
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
         'BEGIN:VEVENT',
-        'UID:booking-' . (int) $booking['id'] . '@' . (($host !== '') ? $host : 'localhost'),
+        'UID:booking-' . (int) $booking['id'] . '@' . pg_booking_uid_host_clean($context['host'] ?? ''),
         'DTSTAMP:' . $utc($now),
         'DTSTART:' . $utc($booking['start_at']),
         'DTEND:' . $utc($booking['end_at']),
@@ -488,7 +631,7 @@ function pg_booking_ics_attachment($campaign)
     }
 
     $context = pg_booking_message_context($row) + array(
-        'host'  => defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : '',
+        'host'  => pg_booking_uid_host($id),
         'store' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
     );
 
@@ -753,6 +896,10 @@ function pg_booking_reminders_run($now)
     if (!pg_booking_ready() || !function_exists('pg_config_text_save')) {
         return 0;
     }
+
+    // Recorded on every pass, reminders on or not: the Hostname has to be
+    // known before it changes, also when no file is written until then.
+    pg_booking_uid_hosts();
 
     $hours = pg_booking_reminder_hours();
 

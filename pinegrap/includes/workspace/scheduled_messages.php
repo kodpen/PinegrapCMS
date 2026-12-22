@@ -17,8 +17,8 @@
  * does not see it, the writer sees it above the writing box and on the
  * scheduled screen, and changes, sends or deletes it there. Once posted it
  * leaves a line in the activity log and the row is deleted. One that cannot
- * be posted (the writer left the channel, the channel was archived) stays,
- * marked failed, and the writer is told in the inbox.
+ * be posted (the writer left the channel, the channel was archived), or whose
+ * request died while it was posted, stays, marked failed, and the writer is told in the inbox.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -419,8 +419,9 @@ function ws_scheduled_message_run($row, $by_hand = false)
     $started = time();
     $action = is_array($row['action']) ? $row['action'] : array();
     $viewer = ws_change_viewer_for_id((int) $row['created_by']);
-    $channel = ws_channel((int) ($action['channel_id'] ?? $row['channel_id']));
+    $channel = ws_scheduled_message_channel($row);
     $error = '';
+    $posted = 0;
 
     // A burst of messages due in the same minute waits for the rate the
     // writing box keeps, rather than failing.
@@ -429,6 +430,10 @@ function ws_scheduled_message_run($row, $by_hand = false)
 
         return '';
     }
+
+    // Written before anything is posted: a message whose request dies is not
+    // posted again (ws_scheduled_settle()).
+    $run_id = ws_scheduled_record_run($row, 'done', array(), array('by_hand' => $by_hand), 0, $started, true);
 
     if (!is_array($viewer) || empty($viewer['member'])) {
         $error = lang('The one who wrote it is no longer in the team.');
@@ -439,16 +444,16 @@ function ws_scheduled_message_run($row, $by_hand = false)
 
         if (!$sent['ok']) {
             $error = (string) $sent['error'];
+        } else {
+            $posted = (int) $sent['message_id'];
         }
     }
 
-    if ($error !== '') {
-        db("UPDATE ws_scheduled_actions SET status = 'failed', running_at = 0, last_run_at = '" . time() . "', run_count = run_count + 1
-            WHERE id = '" . (int) $row['id'] . "'");
+    // Ended as soon as it is known how it went, before the row is closed.
+    ws_scheduled_run_end($run_id, ($error !== '') ? 'failed' : 'done', array(array('step' => 'action', 'ok' => $error === '', 'text' => $error)), $posted, time());
 
-        ws_scheduled_record_run($row, 'failed', array(array('step' => 'action', 'ok' => false, 'text' => $error)), array('by_hand' => $by_hand), 0, $started);
-        ws_notify((int) $row['created_by'], 'scheduled_message', array('channel_id' => $channel ? (int) $channel['id'] : 0, 'message_id' => 0, 'actor_id' => 0));
-        log_activity(lang(array('string' => 'a scheduled workspace message of {var:1} could not be posted: {var:2}', 'vars' => array(ws_person_name($row['created_by']), $error))), ws_person_name($row['created_by']));
+    if ($error !== '') {
+        ws_scheduled_message_failed($row, $error);
 
         return 'failed';
     }
@@ -457,12 +462,70 @@ function ws_scheduled_message_run($row, $by_hand = false)
     // if it had been written now, as the writing box does it.
     ws_message_ask_assistants($viewer, $channel, $sent['message_id'], (string) ($action['body'] ?? ''));
 
-    log_activity(lang(array('string' => 'a scheduled workspace message of {var:1} was posted in #{var:2}', 'vars' => array(ws_person_name($row['created_by']), (string) $channel['name']))), ws_person_name($row['created_by']));
-
-    db("DELETE FROM ws_scheduled_actions WHERE id = '" . (int) $row['id'] . "'");
-    db("DELETE FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "'");
+    ws_scheduled_message_posted($row);
 
     return 'ran';
+}
+
+/**
+ * Closes a scheduled message that was posted: a line in the log, the row and
+ * its runs deleted.
+ *
+ * @param array $row decoded
+ * @return bool false when another request closed it
+ */
+function ws_scheduled_message_posted($row)
+{
+    db("DELETE FROM ws_scheduled_actions WHERE id = '" . (int) $row['id'] . "' AND kind = 'message'");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
+
+    db("DELETE FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "'");
+
+    $channel = ws_scheduled_message_channel($row);
+    log_activity(lang(array('string' => 'a scheduled workspace message of {var:1} was posted in #{var:2}', 'vars' => array(ws_person_name($row['created_by']), $channel ? (string) $channel['name'] : ''))), ws_person_name($row['created_by']));
+
+    return true;
+}
+
+/**
+ * Closes a scheduled message that was not posted, or that stopped half way:
+ * it stays as failed and its writer is told. Only while the row holds the
+ * claim it was read with.
+ *
+ * @param array  $row   decoded
+ * @param string $error
+ * @return bool false when another request closed it
+ */
+function ws_scheduled_message_failed($row, $error)
+{
+    db("UPDATE ws_scheduled_actions SET status = 'failed', running_at = 0, last_run_at = '" . time() . "', run_count = run_count + 1
+        WHERE id = '" . (int) $row['id'] . "' AND running_at = '" . (int) $row['running_at'] . "'");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
+
+    $channel = ws_scheduled_message_channel($row);
+    ws_notify((int) $row['created_by'], 'scheduled_message', array('channel_id' => $channel ? (int) $channel['id'] : 0, 'message_id' => 0, 'actor_id' => 0));
+    log_activity(lang(array('string' => 'a scheduled workspace message of {var:1} could not be posted: {var:2}', 'vars' => array(ws_person_name($row['created_by']), $error))), ws_person_name($row['created_by']));
+
+    return true;
+}
+
+/**
+ * The channel a scheduled message is written in, null when it is gone.
+ *
+ * @param array $row decoded
+ * @return array|null
+ */
+function ws_scheduled_message_channel($row)
+{
+    $action = is_array($row['action']) ? $row['action'] : array();
+
+    return ws_channel((int) ($action['channel_id'] ?? $row['channel_id']));
 }
 
 /**

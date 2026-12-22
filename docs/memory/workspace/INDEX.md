@@ -170,6 +170,7 @@
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
+- assistant-talk-canvas-locked.md: The Artifact Canvas outline tells a locked and a hidden layer; a change_canvas or canvas-steps step on a locked layer is refused at the call unless unlocked first (#17728)
 - assistant-talk-canvas-looks.md: change_canvas's modern looks: the looks on add and style, the ground's gradient and texture, add device and layout, the look op, and what the assistants are told of when each serves
 - assistant-talk-canvas-photo.md: A photo open on the Artifact Canvas has no board: the outline says photo or blank canvas, and change_canvas refuses background, scene, size and look on a photo at the tool call (#17223)
 - assistant-talk-canvas-picture-ratio.md: A picture of Files added by a talk's design edit with only w or only h keeps its own ratio; both sides are kept as given
@@ -278,6 +279,7 @@
 - channel-document-drawing.md: Drawing in words of a document written in a channel as a note: board B1 Insert's "Document" and the note window's foot, B2 "Send as Word" and "Download as Word", B3 what the Word file holds [decision: decisions-made-workspace-56.md]
 - channel-event-lines-hunt.md: Bug hunt of the channel event lines and a gone person's channels (2026-12-22, #17871): the five faults fixed, the three issues opened, what read clean
 - channel-event-lines-rule.md: The rule that every change of a Workspace channel or of who is in it writes a quiet system line, the guard test that holds it, what stays silent and why, and which file lists each event's line [decision: decisions-made-workspace-72.md]
+- channel-gone-access-and-bar.md: A deleted account's access on Workspace channel groups and its face on a discussion's bar: where both are cleared, the rows of accounts deleted before, what does not go through it
 - channel-gone-person.md: The Workspace channels of a deleted, disabled or taken out account: who leaves, who owns them after, the lines, the owner notification, the upgrade pass 11.0.332
 - channel-info-agents-block.md: Channel info's one agents block over Info and Activity (#11617): where it stands, a row's two lines in each state, an opened row's facts, the head, six rows and "n more", what the read gives it [decision: here]
 - channel-info-agents-drawing.md: The drawing of Channel info's one agents block for both tabs (built in #11617): a calm two-line row that opens in place, what goes, the measures [decision: here]
@@ -475,7 +477,7 @@
 - mail-screen-load-cost.md: What messages_mail.php (Incoming e-mail) costs on load, measured on a sandbox: no wait for the mail server, 219 queries to 84, and the two queries served by indexes since 11.0.342
 - mail-screen-pane-wrap.md: Long subjects, file names and addresses without spaces wrap inside the Incoming e-mail reading pane (text-break on the head's subject and customer line #10496, on each mail #9009)
 - mail-screen-pane.md: The Incoming e-mail reading pane (mail_pane.php) and the per-person unread marks (mail_reads.php): the unread rule, the floor, where marks are written, the menu and card count
-- mail-screen-phone.md: Communication › Incoming e-mail below 768 px: the pane in the list's place, the toolbar folded while a mail is read, the scroll to the pane, the narrower paddings (#10082), the channel pill on touch
+- mail-screen-phone.md: Communication › Incoming e-mail below 768 px: the pane in the list's place, the toolbar folded while a mail is read, where the views and filters stand, the scroll, the paddings, the channel pill
 - mail-send-later-hunt.md: Bug hunt of Send later and blocking a sender, screen and API (#15322): what was fixed, what read clean, what was left
 - mail-send-later.md: Send later (IB6): a time on the New e-mail form and the reply drawer, send_state later and ws_mail_items.send_at, the job that hands due mail to the queue, Send now and Cancel, the step 11.0.207 [decision: decisions-made-product-55.md, decisions-made-schema-20.md]
 - mail-send-outcome.md: How the queue's outcome reaches a Workspace mail (ws_mail_send_outcome(), #8646): sent is final, the current attempt, an off box or unreadable file, Send again, a deleted queue row
@@ -545,6 +547,7 @@
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
 - pinegrap-ai-campaign-writes.md: Change kinds campaign (a new one too), contact_group and event_location (ai_campaign_kinds.php): rights, ids, the leave, the recipients counted, who sees the groups
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
+- pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
@@ -577,10 +580,11 @@
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
+- reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
 - scheduled-disabled-creator.md: A disabled creator's own scheduled action or message: left out of the timed run and event watcher, skipped on other starts, row kept for re-enabling
-- scheduled-start-once.md: A start waiting in ws_scheduled_queue whose request died is taken again after 10 minutes and does its work once: the queue start key, the run the row remembers, what stops half way (#17816)
+- scheduled-start-once.md: Done once although its request died: a start waiting in ws_scheduled_queue (start key, #17816), a scheduled message or action at its own time or by hand (ws_scheduled_settle(), #17842)
 - server-drawn-canvas-hunt.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - share-links-api.md: Share links of agent channel items (SL1, SL2): ws_share_links (11.0.275), make, find, state, take back, sweep, the API routes and MCP tools, the workspace_share.php address [decision: decisions-made-schema-48.md]
 - share-links-channel-sharing.md: The channel head's share mark and menu and Channel info's Sharing part (SL4): what the server sends, the two parts, who sees Stop sharing, the phone entry, what redraws them
@@ -628,6 +632,7 @@
 - workflow-table-board.md: Board view of a workflow table (T2, #2994): rows as cards by a status column via the channel board's mountSource(); a move writes the status cell with ws_wtable_row_update()
 - workflow-table-calendar.md: Calendar view of a Data table (#15687): rows as chips on the day of a date column in the Work Calendar's month grid; a chip opens the row drawer, a day's "+" a new row
 - workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks [decision: here]
+- workflow-table-download-cells.md: Data table download: a looked-up checkbox with no linked row is empty, looked-up money names its currency, a date that is none stays as stored, ticks read in every panel language
 - workflow-table-gallery.md: Gallery view of a Data table (#15700): rows as the Board's cards in a wrapping grid, a cover from the file a record link column holds, three value lines; a card opens the row drawer
 - workflow-table-import-hunt.md: Bug hunt of the workflow table file import (2026-12-17): files read, the four faults fixed (UTF-16 CSV, 16-digit figures, DOĞRU/YANLIŞ, money overflow), what read clean, what was left
 - workflow-table-import-notes.md: A note's table block into a workflow table (T6b, #3044): notes and tables offered, cells read (tags, marks, formulas), then the file import's confirmation and writes; the note never changes
@@ -682,6 +687,7 @@
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
 - workspace-agent-settings-hunt.md: First bug hunt of the Agents card: revoked application kept on its agent, Delete closes open requests, model summary bytes; what read clean
 - workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write [decision: decisions-made-panel-9.md]
+- workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock [decision: here]
 - workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
 - workspace-ai-answer-mention.md: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)
 - workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits [decision: here]
@@ -782,7 +788,7 @@
 - workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted [decision: here]
 - workspace-calendar-write-refused.md: Google/Outlook calendar writer (calendar_sync.php): one event the service refuses, two runs at once, and Stop writing or the plans switch pressed while a run is going
 - workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job [decision: decisions-made-workspace-6.md]
-- workspace-calendars-rounder-look.md: The rounder look on the Planning Board, the Work Calendar and My calendar (RL13, boards T6, T7): one bar row at 375 px, the board's "⋯", round Figures and Filter, no floating New plan
+- workspace-calendars-rounder-look.md: The rounder look of the Planning Board and both calendars (RL13, boards T6, T7): one row of buttons at 375 px, the name under it, the board's "⋯", round Figures and Filter
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the pin and open items strips, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
@@ -795,8 +801,9 @@
 - workspace-channel-board-columns.md: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
 - workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column [decision: here]
 - workspace-channel-board-drawing.md: The drawing of a channel's Board tab (BM1 to BM5, built): one sheet of four boards, the board view, the list view, the Automations drawer, phone width
-- workspace-channel-board-list-read.md: What a channel's Board tab reads (Board view, its four figures, List view), and the Tasks tab of a room without a board: up to 500 tasks, with "Who", "Only mine" and "Label" as conditions of the read
+- workspace-channel-board-list-read.md: What a channel's Board tab reads (Board, figures, List) and the Tasks tab of a room without a board: 500 tasks at a time, "Who", "Only mine" and "Label" as conditions of the read
 - workspace-channel-board-look.md: Channel Board tab look (BM3 #11670): the four figures as filters, column heads with the work limit, task cards with labels, column chip and field line, due chip, drop place [decision: decisions-made-workspace-51.md]
+- workspace-channel-board-over-limit.md: A channel with more tasks than its Board reads at once (500) - figures and column counts read in SQL, "Show more" per column, List view in batches, the Timeline's line (#17957)
 - workspace-channel-board-rules-archived.md: An archived channel's board rules (Automations): shown read-only, every change refused, not run when a task event comes, no new flow made a rule of it [decision: here]
 - workspace-channel-board-rules.md: The rules of a channel's board on the server (BM4 #11567): the four ready rules, which flows are the rules, a rule made, published, resumed and paused, the gate, the panel actions
 - workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeline views, tasks only, four groupings, the toolbar and its "⋯" menu, the kept view, ?view=, a room without it [decision: decisions-made-workspace-51.md]
@@ -850,6 +857,7 @@
 - workspace-command-approval-update-checkin.md: /approval (/onay), /update (/güncelleme) and /checkin (CC4, #10228): what each reads, the function it writes through, gate, where it runs, live line, the form opened filled
 - workspace-command-flow.md: The channel's flows in the composer's "/" list and /flow (/akış) (CC5 of channel-commands, #10301): which flows, read when, what a pick does, a typed name, the customer of a channel about one [decision: decisions-made-product-33.md]
 - workspace-command-help.md: The "/" list in groups and by channel, the command gate (where: channel), /help in groups and /help <command>, the palette's group, and /task, /decision, /note as a reply without a text
+- workspace-command-leap-day.md: How the Workspace commands read a day without a year: the first year from this one on that has it (29.2 is the next 29 February), and how a range or /away keeps its two days together (#17951)
 - workspace-command-live-line.md: The live line under a /task and a /status (ws_command_suggest: "Will create: …", warnings), a typed @username assigning, and what the parser reads: next week, datives, 14:00, "1.5 saat" as an estimate [decision: decisions-made-workspace.md]
 - workspace-command-notify-invite-leave.md: /notify (/bildirim), /invite (/davet) and /leave (/ayrıl) in a Workspace channel (CC6a, #10250): what each reads, the function it writes through, its gate, live line and answer
 - workspace-command-other-chats.md: What other team chats do with / commands (read 2026-11-16 for plan channel-commands): their built-ins, application commands, no-code commands, record lookups, and what goes wrong there
@@ -888,6 +896,7 @@
 - workspace-daily-digest-writer.md: The daily digest's writer where nobody chose one: Pinegrap AI when ready, else Claude when ready, else Pinegrap AI (ws_digest_writer); a row that is on, or saved by an administrator, keeps its writer [decision: decisions-made-product-270.md]
 - workspace-data-grid-hunt.md: Bug hunt of a Data table's grid (2026-11-29): workspace_wtables.php, the store wtables.php, the grid and bar screens, workspace_wtable_grid.js; what it fixed, the issues it opened, what read clean
 - workspace-date-fields.md: Workspace date and time fields on the one control: pgDateField(), the watcher that draws them, script-written values, the control in the lazy record loader (#2867), the Flows editor's (#4398)
+- workspace-dates-site-format.md: Workspace dates a person reads follow the site's date order and clock; which d.m patterns stay (model prompts, export, note versions, calendar cells) and the test that stops a new one
 - workspace-density.md: The Workspace comfortable / compact switch: ws-density key per browser, .ws-compact on <html>, which tokens it narrows, where the switch sits, which screens follow (PR #3733) [decision: decisions-made-product-9.md]
 - workspace-discussion-follow-screen.md: Stop / Follow again for the assistant a discussion follows (PR #2997, answer 4a of #2419): header line, channel line, system line, API follow fields and endpoint
 - workspace-discussion-follow.md: The assistant a discussion follows (ws_threads.follow_agent, step 11.0.113, decision #2419, PR #2924): who is followed, which message asks it, the no-pile-up rule, scheduled sends [decision: decisions-made-schema-2.md]
@@ -1031,7 +1040,7 @@
 - workspace-flows-email-group-canvas.md: Flow e-mail box to a contact group on the canvas: the "A contact group" fields, and no BCC (field not drawn, writes refuse group + BCC, run time sends without it) [decision: here]
 - workspace-flows-email-group.md: Flow e-mail box to a contact group (post-digest DG2): one campaign through the campaigns' create path, the records block, nothing at count 0, Try mails only the trier [decision: here]
 - workspace-flows-email-page-body.md: Flow e-mail box's "Body of the e-mail" Text / Page choice on the canvas and in the List view: the page row, its states, the picker, a contact group's page (#14217)
-- workspace-flows-email-record-person.md: Flow e-mail box to the person of the run's record (B8): recipient record_person, purpose info or marketing, campaign consent, unsubscribe link, nothing sent with its reason
+- workspace-flows-email-record-person.md: Flow e-mail box to the person of the run's record (B8): recipient record_person, purpose info or marketing, campaign consent, unsubscribe link, nothing sent with its reason [decision: decisions-made-product-281.md]
 - workspace-flows-empty-fallback.md: The per-thread "When empty, write" fallback of a Flows value (T6, PR #3729, #2415 2a): token syntax, where it is filled, which references take it, the warning rule, the chip [decision: decisions-made-workspace-4.md]
 - workspace-flows-erp-start-events.md: ERP events a flow can start on (PR #7428): invoices, receipts, incoming e-documents, quote decisions; the new erp.invoice.overdue and erp.edoc.received
 - workspace-flows-event-depth.md: The chain depth a flow run's events carry: ws_event_depth() said by a step box around its work, stamped as _depth by ws_event() and pg_event_record(), read by ws_events_start()
@@ -1043,6 +1052,7 @@
 - workspace-flows-from-scheduled.md: A scheduled action as a flow graph (ws_flow_graph_from_scheduled(), PR #2306): how each part maps to a box or arrow, self-retry, money, what is told in left
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]
 - workspace-flows-layout-down.md: A flow laid out top to bottom (#15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
+- workspace-flows-leave-before-start.md: A leave event that comes while a flow's start still waits in the queue: the run is written and leaves at once (ws_flow_leave_before_start(), #17824); which starts have the gap
 - workspace-flows-leave.md: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
@@ -1089,6 +1099,7 @@
 - workspace-flows-run-events.md: Webhook events of flow runs (A7, #2406): finished, failed, cancelled, waiting; where each is announced once, the body, words only in public channels, what is never announced
 - workspace-flows-run-failed-start.md: A failed run as a flow start (PR #7410): workspace.flow.run.failed kept by ws_event(), its payload, who it starts for, never the flow that failed, chain depth
 - workspace-flows-run-flag.md: A flow run's flag (C1, #2903): state, duration, one-line result folded behind ▾; ws_flow_run_result_pick(), result on run reads, last_run in the flow list, runFlag() for C2
+- workspace-flows-run-lists.md: Flow runs and a count's runs in the Flows canvas's side panel share one load, More, Try again and late-answer rule (loadRunList(), sideRunList() in workspace_flow.js); what each list keeps
 - workspace-flows-run-notice.md: A flow run's inbox line opens that run (?flow=&run=), a failed run's own title and icon, box titles with values named, the live-flow hint, the cancel sentence by box kind and the cancel dialog (#3514) [decision: decisions-made-workspace-4.md]
 - workspace-flows-run-now.md: Run now on the canvas of a live flow that starts at a time (PR #8443): who sees it, how it starts the flow through its anchor by hand, the token that makes a second click find the run, what is refused
 - workspace-flows-run-tell-choice.md: The start box's "Tell me" choice (every run / only failures / never) decides whether a run's end writes or updates the owner's flow_finished line, alone and in a chain (#3526 step 2, PR #3566, #3371) [decision: decisions-made-workspace-4.md]
@@ -1196,7 +1207,7 @@
 - workspace-message-translate.md: Translate in a message's menu (MT1): the browser's own Translator and LanguageDetector, the reader's panel language, the line under the message, what is kept untranslated, nothing sent or saved [decision: decisions-made-workspace-35.md]
 - workspace-module-decisions.md: Binding decisions of the Workspace module (channels, tasks, plan board): rights not roles, private channel audit, chat bubble kept apart, multiple assignees, customer context, API scope ceiling [decision: decisions-made-schema-59.md]
 - workspace-my-calendar-move.md: My calendar's drag (CM3): which plans and tasks lift, ws_personal_plan_move and ws_task_move with an hour, the repeat question, Undo, "Move to…" on the item's menu
-- workspace-my-calendar-phone.md: My calendar below 576 px (CM2): the month's chosen day listed under the grid, the week one day at a time stepped by the arrows and a swipe, icon views, the short range name in the bar
+- workspace-my-calendar-phone.md: My calendar below 576 px (CM2): the month's chosen day listed under the grid, the week one day at a time stepped by the arrows and a swipe, icon views, the range's name on its own line of the bar
 - workspace-my-calendar-week.md: My calendar's Week with hours (CM1): the strip of what has no hour, the hour grid 07:00-20:00 in view, what stands where, overlaps sharing the width, the line of now, New plan from an empty hour
 - workspace-my-calendar.md: My calendar (workspace_my_calendar.php, PC2): the Work Calendar opened on the reader alone by month, week and list; what it reads, its gate, its ways in from the E-mails toolbar and the Workspace menu
 - workspace-my-tasks-add-line.md: My Tasks' "Add a task…" line above the groups of Mine: Enter saves through ws_task_save given to the reader, Tab opens New task with the title, a refusal under the field in the server's words
@@ -1280,6 +1291,7 @@
 - workspace-record-changes.md: How the Workspace writes site records: changes.php pipeline and callers, Recycle Bin guard, stock flag, money ceilings, whose name the sentences carry, writes that die half way
 - workspace-record-commands.md: The /price (/fiyat) and /stock (/stok) channel commands: how the amount and quantity are read, the preview card, the confirmation through ws_quick_edit_save(), who is offered them
 - workspace-record-kind-registry.md: ws_record_kinds() (refs.php): one entry per Workspace record kind (prefixes, right, read scope, change kind, audit table, drawer, customer), the lists it is held to, the drift test
+- workspace-record-kind-search.md: The ten record kinds the panel's Ctrl+K box and the Workspace's search both find: one list of columns and addresses (ws_record_kinds()), one scope (ws_record_search_scope()), what each role finds
 - workspace-record-kinds.md: Every list a Workspace record kind (order, product, invoice...) must be in, the kinds each leaves out and why, the scope the assistants read a kind with, and the test that guards it
 - workspace-record-share.md: The record drawer's "Share in a channel" posts its line as a message (ws_send as_text), never a / command, and reports a share only on a message id (#9983)
 - workspace-ref-sources.md: Notes and workflow table rows as ws_refs tag sources (#3135, decision #3138, 11.0.116): VARCHAR source_type, probe, writers with channel 0, per-source access in readers, backfill
@@ -1313,6 +1325,7 @@
 - workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what [decision: decisions-made-workspace-13.md, decisions-made-workspace-15.md]
 - workspace-settings-place-names.md: How a message, an assistant's prompt line or an API description names the place of a Workspace setting: the Site Settings path, never the old Workspace Settings screen; what keeps the old words
 - workspace-settings-row-names.md: Workspace Settings rows name their person or department, hours boxes use the panel's decimal separator, the Claude guide's copy fields are named (#2918); no two active departments of one name
+- workspace-site-calendars-layer.md: The site's calendars as a read-only layer on the Work Calendar and My calendar (CL8): the "Site calendars" switch, who sees which calendar, how an event is laid on its days, what never carries it
 - workspace-stale-token-renewal.md: A Workspace or panel request refused for a stale form token renews it (api.php session_token) and is sent once more; an ended sign-in keeps the typed message (#11318, #17615)
 - workspace-status-ai-draft.md: The Pinegrap AI draft of a channel's status update (ws_status_ai, status.php): what the model reads, why it asks through pg_ai_chat() and not ws_ai_http()
 - workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children [decision: decisions-made-workspace-55.md, decisions-made-workspace-87.md]
@@ -1347,6 +1360,7 @@
 - workspace-task-read-page.md: The task drawer's read page (TM3, TL1 to TL4): value chips that save at once through ws_task_save and the hidden form; which file holds the top, the parts, the foot, the task menu and New task [decision: decisions-made-workspace-69.md, decisions-made-workspace-88.md]
 - workspace-task-read-saves.md: The task read page's saves (#12491): only the latest answer draws, on its own task; the due time waits for a day; words the task did not take stay in their box (#17591)
 - workspace-task-reminders.md: Task reminders, overdue and meeting notices (reminders.php): who is told, the per-recipient mail and its channel line, claims against double sending, time zone and DST
+- workspace-task-row-parts.md: The parts of a Workspace task's row are built once (PGWsMyTasks.parts): column chip, priority, clip, notes, progress, made by, Mark done, the menu with its people, and who places them
 - workspace-task-timer-guards.md: The task timer's guards (PR #11413): a drawer's Stop stops only its task's timer, one running timer per person, the drawer total over every entry, one repeat series per task
 - workspace-task-window-drawing.md: The task window's third look drawing (owner 2026-12-20): the checklist row, an item's menu on a phone, the writing box; built, its folder in git at 2e6f28b601 [decision: decisions-made-workspace-87.md]
 - workspace-task-zero-dates.md: A task's start or due date of 0000-00-00 is no date when the board or /postpone moves it and when the start-after-due check runs (ws_task_move_dates(), ws_task_starts_after_due())

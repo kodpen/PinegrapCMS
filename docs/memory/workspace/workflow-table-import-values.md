@@ -16,7 +16,7 @@ description: What a file's values become in a workflow table import: Windows-125
 - Only the guess changes: a column the person makes Number still reads `ws_wtable_import_number()`.
 
 ## Which tick words are read?
-- yes/no, true/false, evet/hayır, and DOĞRU/YANLIŞ, which Turkish Excel writes for TRUE/FALSE in a CSV (`ws_wtable_import_checkbox()`; `mb_strtolower()` makes YANLIŞ "yanliş", both spellings listed). Before the hunt such a column was guessed Status, and into a checkbox column every row was refused `not_checkbox`.
+- Every panel language's (`workflow-table-download-cells.md`), and DOĞRU/YANLIŞ, which Turkish Excel writes for TRUE/FALSE in a CSV (`ws_wtable_import_checkbox()`; `mb_strtolower()` makes YANLIŞ "yanliş", both spellings listed). Before the hunt such a column was guessed Status, and into a checkbox column every row was refused `not_checkbox`.
 
 ## What happens to an amount past the money range?
 - `ws_wtable_import_cell()` hands an amount of 10^15 minor units or more to the store as the float 1e15, which the cell check refuses `out_of_range`. Before the hunt `(int)` wrapped it: `99999999999999999999 TL` was stored as another, garbage amount.

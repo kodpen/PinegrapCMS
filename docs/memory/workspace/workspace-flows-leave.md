@@ -6,7 +6,7 @@ description: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, ev
 ## What does the graph keep?
 - `leave`: `[{event}]`, an event's name once, in order (`ws_flow_leave_normalize()`, in `ws_flow_graph_normalize()`); `ws_flow_graph_empty()` has it, `ws_flow_graph_present()` passes it.
 - More than 10 (`WS_FLOW_MAX_LEAVE`) is a `too_many` problem in `ws_flow_graph_check()`; an event not offered is a `bad_config` problem in `ws_flow_problems()` (`ws_flow_leave_problems()`).
-- Code: `includes/workspace/flow_leave.php`. No schema: published with a version; a run keeps its version's rules.
+- Code: `flow_leave.php`. No schema: published with a version; a run keeps its version's rules.
 
 ## Which events are offered?
 - `ws_flow_leave_offered()` (pure) over `ws_events_catalog()`: events whose `record` is a person or a record. Left out: record '' or `channel`, the on-demand events (`pg_event_workspace_on_demand()`, kept only while a start names them) and the workspace's own (`ws_events_own()`, kept only while something waits).
@@ -19,7 +19,8 @@ description: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, ev
 
 ## How does a run leave?
 - `ws_events_process()` calls `ws_flow_leave($event, $payload)` after `ws_flow_wake()`. It reads the open runs about each thing the event names (`ws_flow_leave_subjects()`: the contact, then the record) by `idx_subject`, at most 200 each, and ends those whose version has a rule for the event (`ws_flow_leave_rule()`).
-- An event a box caused (payload `_depth` > 0) ends no run, so a run never ends itself.
+- An event a box caused (`_depth` > 0) ends no run.
+- One that came before the run was written: `workspace-flows-leave-before-start.md`.
 - `ws_flow_run_leave()`: one conditional UPDATE to `left` with `finished_at`; open boxes skipped with "The run left the flow: <event's label>." (a task stays, an approval request stays open, `ws_flow_leave_result()`). A converted action's run is written back as skipped. Its assistant jobs end (`ws_assist_jobs_end_with_run()`). No inbox line and no webhook: the owner is not told as for a failure.
 
 ## Where is left shown?

@@ -81,6 +81,8 @@
         this.lang = String(document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
         this.request = 0;
         this.monthRequest = 0;
+        this.holdRequest = 0;
+        this.holding = false;
     }
 
     Widget.prototype.part = function (name) {
@@ -122,9 +124,13 @@
 
     Widget.prototype.back = function () {
         var path = this.state.path;
-        if (path.length < 2) {
+        // The details on their way book the time: leaving them now would
+        // offer the times again beside a booking already made.
+        if (path.length < 2 || this.sending) {
             return;
         }
+        this.request++;
+        this.dropHold();
         if (path.pop() === 'step_details') {
             this.unpay();
             this.post({ action: 'release' });
@@ -191,10 +197,9 @@
         var self = this, today = zoneToday(this.s.zone, new Date()), month = today.slice(0, 7);
         this.state.day = '';
         this.state.month = month;
-        var times = this.part('times');
-        if (times) {
-            times.innerHTML = '';
-        }
+        this.request++;
+        this.dropHold();
+        this.clearTimes();
         this.go('step_when');
         var mount = this.part('calendar');
         if (!mount || !window.pgDateTime) {
@@ -256,10 +261,42 @@
         }
     };
 
+    Widget.prototype.clearTimes = function () {
+        var list = this.part('times');
+        if (list) {
+            list.innerHTML = '';
+        }
+    };
+
+    // The times cannot be pressed while one of them is being held.
+    Widget.prototype.lockTimes = function (locked) {
+        var list = this.part('times');
+        Array.prototype.forEach.call(list ? list.querySelectorAll('button') : [], function (b) {
+            b.disabled = locked;
+        });
+    };
+
+    // Leaves a hold whose answer has not come: the answer opens nothing any
+    // more, and the time is given back after it (the requests of a session
+    // run in the order they were sent).
+    Widget.prototype.dropHold = function () {
+        if (!this.holding) {
+            return;
+        }
+        this.holdRequest++;
+        this.holding = false;
+        this.lockTimes(false);
+        this.post({ action: 'release' }).then(null, function () {});
+    };
+
     // note: a sentence said before the day's times (why they were read again).
+    // The times of the day before leave the list at once: pressed now, they
+    // would be held under the new day's name.
     Widget.prototype.pickDay = function (iso, note) {
         var self = this, ticket = ++this.request, list = this.part('times');
+        this.dropHold();
         this.state.day = iso;
+        this.clearTimes();
         this.say(this.w.loading);
         this.post({ action: 'day', service: this.state.service, staff: this.state.staff, day: iso }).then(function (answer) {
             if (ticket !== self.request || !list) {
@@ -276,16 +313,44 @@
             });
             self.say((note ? note + ' ' : '') + (answer && answer.ok ? (times.length ? fill(self.w.times, { day: self.dayLabel(iso) }) + '. ' + fill(self.w.zoneNote, { zone: self.s.zone }) : self.w.noTimes) : (answer.message || self.w.failed)));
         }, function () {
-            self.say(self.w.failed);
+            if (ticket === self.request) {
+                self.say(self.w.failed);
+            }
         });
     };
 
     Widget.prototype.hold = function (time) {
-        var self = this;
+        var self = this, ticket, day = this.state.day, pressed = document.activeElement;
+        if (this.holding) {
+            return;
+        }
+        ticket = ++this.holdRequest;
+        this.holding = true;
+        this.lockTimes(true);
+        this.say(this.w.loading);
+        // Whether the answer is still waited for; the times are free again.
+        var ended = function () {
+            if (ticket !== self.holdRequest) {
+                return false;
+            }
+            self.holding = false;
+            self.lockTimes(false);
+            return true;
+        };
+        var refused = function (text) {
+            self.say(text);
+            // A button loses the focus while it is disabled.
+            if (pressed && pressed.focus && document.activeElement === document.body) {
+                pressed.focus();
+            }
+        };
         this.post({ action: 'hold', service: this.state.service, staff: time.staff, start: time.start }).then(function (answer) {
+            if (!ended()) {
+                return;
+            }
             if (answer && answer.ok && answer.hold) {
                 self.state.held = { start: time.start, staff: time.staff, until: answer.hold.until,
-                    when: self.dayLabel(self.state.day) + ' ' + answer.hold.label };
+                    when: self.dayLabel(day) + ' ' + answer.hold.label };
                 self.prefill(answer.visitor || {});
                 var text = fill(self.w.held, { time: self.state.held.when, minutes: self.s.hold });
                 var summary = self.part('summary');
@@ -298,12 +363,14 @@
             }
             if (answer && answer.error === 'taken') {
                 self.loadMonth(self.state.month, true);
-                self.pickDay(self.state.day, answer.message || self.w.taken);
+                self.pickDay(day, answer.message || self.w.taken);
                 return;
             }
-            self.say((answer && answer.message) || self.w.failed);
+            refused((answer && answer.message) || self.w.failed);
         }, function () {
-            self.say(self.w.failed);
+            if (ended()) {
+                refused(self.w.failed);
+            }
         });
     };
 
@@ -366,6 +433,12 @@
             return;
         }
         var body = { action: 'confirm', page: window.location.pathname + window.location.search };
+        // The time these details are for: sent again after a lost answer,
+        // they get the booking the first one made.
+        if (this.state.held) {
+            body.staff = this.state.held.staff;
+            body.start = this.state.held.start;
+        }
         FIELDS.forEach(function (name) {
             var el = self.field(name);
             if (el) {

@@ -71,12 +71,31 @@ function ws_record_type_keys()
  * - audit: the pg_audit_tables() table a Workspace write of it is recorded
  *   on (ws_change_audit_target()), '' when the trail does not follow it;
  * - quick_edit: the record drawer edits it (ws_quick_edit_types());
- * - customer: a customer channel can be about it (ws_customer_types()).
+ * - customer: a customer channel can be about it (ws_customer_types());
+ * - module: the constant of the site feature it belongs to, '' for none; no
+ *   search finds it while that is off (ws_record_module_on());
+ * - address and search: only on the kinds the panel's search box
+ *   (includes/panel/search.php) and the Workspace's (ws_ref_search()) both
+ *   find. address is the kind's screen under the software directory, %d the
+ *   record (ws_record_address()); a tag of a page or a file opens the page or
+ *   the file itself instead (ws_refs_resolve()).
+ *
+ * search holds SQL that is written here and never comes from a request:
+ * - from, id: the tables, under their own names, and the record's id;
+ * - title: the column a result is ranked by;
+ * - names: columns of names and titles, matched with the Turkish letters
+ *   folded; exact: numbers, SKUs and addresses;
+ * - people: pairs of a first and a last name column, a query with a space
+ *   being asked of the two joined;
+ * - number: a whole number typed is the record's id as well;
+ * - sort: the Workspace's order (the panel orders by relevance).
+ * What is found with them is kept to the reader's own by
+ * ws_record_search_scope().
  *
  * Nothing here reads the database or the reader's rights: what a given
  * person may see is still ws_ref_types() and the checks of each kind.
  *
- * @return array kind => prefixes, right, scope, change, audit, quick_edit, customer
+ * @return array kind => prefixes, right, scope, change, audit, quick_edit, customer, module, and address and search where both boxes find it
  */
 function ws_record_kinds()
 {
@@ -89,6 +108,18 @@ function ws_record_kinds()
             'audit'      => 'orders',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
+            'address'    => 'view_order.php?id=%d',
+            'search'     => array(
+                'from'   => 'orders LEFT JOIN contacts ON contacts.id = orders.contact_id',
+                'id'     => 'orders.id',
+                'title'  => 'orders.order_number',
+                'names'  => array('orders.billing_company'),
+                'exact'  => array('orders.order_number', 'contacts.email_address'),
+                'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
+                'number' => true,
+                'sort'   => 'orders.id DESC',
+            ),
         ),
         'product' => array(
             'prefixes'   => array('urun', 'ürün', 'product', 'p'),
@@ -98,6 +129,18 @@ function ws_record_kinds()
             'audit'      => 'products',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
+            'address'    => 'edit_product.php?id=%d',
+            'search'     => array(
+                'from'   => 'products',
+                'id'     => 'products.id',
+                'title'  => 'products.name',
+                'names'  => array('products.short_description'),
+                'exact'  => array('products.name'),
+                'people' => array(),
+                'number' => true,
+                'sort'   => 'products.enabled DESC, products.short_description',
+            ),
         ),
         'product_group' => array(
             'prefixes'   => array('grup', 'urungrubu', 'ürüngrubu', 'kategori', 'group'),
@@ -107,6 +150,18 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
+            'address'    => 'edit_product_group.php?id=%d',
+            'search'     => array(
+                'from'   => 'product_groups',
+                'id'     => 'product_groups.id',
+                'title'  => 'product_groups.name',
+                'names'  => array('product_groups.name', 'product_groups.short_description'),
+                'exact'  => array(),
+                'people' => array(),
+                'number' => true,
+                'sort'   => 'product_groups.enabled DESC, product_groups.name',
+            ),
         ),
         // The site's discount, never the ERP's sales quote (erp_quote).
         'offer' => array(
@@ -117,6 +172,18 @@ function ws_record_kinds()
             'audit'      => 'offers',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
+            'address'    => 'edit_offer.php?id=%d',
+            'search'     => array(
+                'from'   => 'offers',
+                'id'     => 'offers.id',
+                'title'  => 'offers.code',
+                'names'  => array('offers.code', 'offers.description'),
+                'exact'  => array(),
+                'people' => array(),
+                'number' => false,
+                'sort'   => "(offers.status = 'enabled') DESC, offers.id DESC",
+            ),
         ),
         // The products and quantities sent to a customer as a link that fills
         // their cart (cart_quotes), never the ERP's sales quote (erp_quote).
@@ -131,6 +198,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
         ),
         'contact' => array(
             'prefixes'   => array('kisi', 'kişi', 'contact', 'k'),
@@ -140,6 +208,18 @@ function ws_record_kinds()
             'audit'      => 'contacts',
             'quick_edit' => true,
             'customer'   => true,
+            'module'     => '',
+            'address'    => 'edit_contact.php?id=%d',
+            'search'     => array(
+                'from'   => 'contacts',
+                'id'     => 'contacts.id',
+                'title'  => 'TRIM(' . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . ')',
+                'names'  => array('contacts.company'),
+                'exact'  => array('contacts.email_address'),
+                'people' => array(array('contacts.first_name', 'contacts.last_name')),
+                'number' => false,
+                'sort'   => 'contacts.id DESC',
+            ),
         ),
         // A login. Its role is given on the user screen, not in the drawer.
         'user_account' => array(
@@ -150,6 +230,18 @@ function ws_record_kinds()
             'audit'      => 'user',
             'quick_edit' => false,
             'customer'   => true,
+            'module'     => '',
+            'address'    => 'edit_user.php?id=%d',
+            'search'     => array(
+                'from'   => 'user',
+                'id'     => 'user.user_id',
+                'title'  => 'user.user_username',
+                'names'  => array('user.user_username'),
+                'exact'  => array('user.user_email'),
+                'people' => array(),
+                'number' => true,
+                'sort'   => 'user.user_username',
+            ),
         ),
         'erp_account' => array(
             'prefixes'   => array('cari', 'hesap', 'account', 'a'),
@@ -159,6 +251,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => true,
+            'module'     => 'ERP_ENABLED',
         ),
         'invoice' => array(
             'prefixes'   => array('fat', 'fatura', 'invoice', 'f'),
@@ -168,6 +261,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'waybill' => array(
             'prefixes'   => array('irs', 'irsaliye', 'waybill', 'i'),
@@ -177,6 +271,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'receipt' => array(
             'prefixes'   => array('makbuz', 'tahsilat', 'odeme', 'ödeme', 'receipt', 'm'),
@@ -186,6 +281,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'edoc' => array(
             'prefixes'   => array('gelen', 'ebelge', 'e-belge', 'edoc', 'e'),
@@ -195,6 +291,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'erp_quote' => array(
             'prefixes'   => array('satis', 'satış', 'satisteklifi', 'satışteklifi', 'salesquote'),
@@ -204,6 +301,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'form' => array(
             'prefixes'   => array('form', 'basvuru', 'başvuru', 'talep'),
@@ -213,6 +311,20 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'FORMS',
+            // A submission. The panel's search lists a form by its page, which
+            // is found and opened as the kind page.
+            'address'    => 'edit_submitted_form.php?id=%d',
+            'search'     => array(
+                'from'   => 'forms LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id LEFT JOIN page ON page.page_id = forms.page_id',
+                'id'     => 'forms.id',
+                'title'  => 'forms.reference_code',
+                'names'  => array('custom_form_pages.form_name'),
+                'exact'  => array('forms.reference_code'),
+                'people' => array(),
+                'number' => false,
+                'sort'   => 'forms.id DESC',
+            ),
         ),
         'calendar_event' => array(
             'prefixes'   => array('etkinlik', 'takvim', 'event', 't'),
@@ -222,6 +334,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'CALENDARS',
         ),
         // An appointment of the staff agenda (bookings). Every member may tag
         // one; below the managers only the staff member's own bookings
@@ -236,6 +349,18 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'CALENDARS',
+            'address'    => 'edit_booking.php?id=%d',
+            'search'     => array(
+                'from'   => 'bookings LEFT JOIN booking_services ON booking_services.id = bookings.service_id',
+                'id'     => 'bookings.id',
+                'title'  => 'bookings.name',
+                'names'  => array('bookings.name', 'booking_services.name'),
+                'exact'  => array('bookings.email', 'bookings.phone'),
+                'people' => array(),
+                'number' => true,
+                'sort'   => 'bookings.start_at DESC, bookings.id',
+            ),
         ),
         'file' => array(
             'prefixes'   => array('dosya', 'file', 'd'),
@@ -245,6 +370,18 @@ function ws_record_kinds()
             'audit'      => 'files',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => '',
+            'address'    => 'view_folders.php?file=%d&window=1',
+            'search'     => array(
+                'from'   => 'files',
+                'id'     => 'files.id',
+                'title'  => 'files.name',
+                'names'  => array('files.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'number' => false,
+                'sort'   => 'files.timestamp DESC',
+            ),
         ),
         'page' => array(
             'prefixes'   => array('sayfa', 'page', 's'),
@@ -254,8 +391,202 @@ function ws_record_kinds()
             'audit'      => 'page',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => '',
+            'address'    => 'edit_page.php?id=%d',
+            'search'     => array(
+                'from'   => 'page',
+                'id'     => 'page.page_id',
+                'title'  => 'page.page_name',
+                'names'  => array('page.page_name'),
+                'exact'  => array(),
+                'people' => array(),
+                'number' => false,
+                'sort'   => 'page.page_name',
+            ),
         ),
     );
+}
+
+/**
+ * The address of a record's own screen, '' for a kind with none in
+ * ws_record_kinds(). Pure.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @param string $base the software directory's address, with its last slash
+ * @return string
+ */
+function ws_record_address($kind, $id, $base)
+{
+    $address = ws_record_kinds()[$kind]['address'] ?? '';
+
+    return ($address === '') ? '' : $base . sprintf($address, (int) $id);
+}
+
+/**
+ * Whether the site feature a kind belongs to is on (Site Settings,
+ * Features). A closed feature's records keep their tags, but neither search
+ * box offers them, as the menu offers none of its screens. Pure but for the
+ * feature's constant.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function ws_record_module_on($kind)
+{
+    $module = ws_record_kinds()[$kind]['module'] ?? '';
+
+    return ($module === '') || (defined($module) && (constant($module) == true));
+}
+
+/**
+ * A first and a last name column as one SQL text. CONCAT_WS() leaves out a
+ * half that is NULL, where CONCAT() would answer NULL for the whole name;
+ * REPLACE() makes one space of the two a name saved with a space at its end
+ * gives. Both are kept few: the expression is worked out for every row, up
+ * to three times (pg_list_search_where()). Pure.
+ *
+ * @param string $first
+ * @param string $last
+ * @return string
+ */
+function ws_record_name_sql($first, $last)
+{
+    return "REPLACE(CONCAT_WS(' ', $first, $last), '  ', ' ')";
+}
+
+/**
+ * The query with every run of white space as one space; text that is not
+ * valid UTF-8 stays as it is. Pure.
+ *
+ * @param string $query
+ * @return string
+ */
+function ws_record_search_spaced($query)
+{
+    $spaced = preg_replace('/\s+/u', ' ', (string) $query);
+
+    return is_string($spaced) ? $spaced : (string) $query;
+}
+
+/**
+ * The WHERE condition that finds a kind's records by what is typed, over the
+ * columns ws_record_kinds() gives it: the one the panel's search box and the
+ * Workspace's both ask. Nothing typed matches every record. Pure when $match
+ * is.
+ *
+ * @param string   $kind  a kind with a search part
+ * @param string   $query as typed; "#1045" is the number 1045
+ * @param callable $match (string[] names, string[] exact, string query): the
+ *                        caller's condition, one of its columns holding the
+ *                        query; the two boxes fold the Turkish letters under
+ *                        rules of their own
+ * @return string parenthesised SQL condition
+ */
+function ws_record_search_where($kind, $query, $match)
+{
+    $search = ws_record_kinds()[$kind]['search'];
+    $query = trim((string) $query);
+
+    if ($query === '') {
+        return '(1 = 1)';
+    }
+
+    $number = ws_ref_search_number($query);
+    $query = ($number !== '') ? $number : $query;
+    $spaced = ws_record_search_spaced($query);
+    $names = $search['names'];
+    $joined = array();
+
+    foreach ($search['people'] as $person) {
+        if (strpos($spaced, ' ') === false) {
+            $names[] = $person[0];
+            $names[] = $person[1];
+        } else {
+            $joined[] = ws_record_name_sql($person[0], $person[1]);
+        }
+    }
+
+    $parts = array(call_user_func($match, $names, $search['exact'], $query));
+
+    if ($joined) {
+        $parts[] = call_user_func($match, $joined, array(), $spaced);
+    }
+
+    if ($search['number'] && ($number !== '')) {
+        $parts[] = $search['id'] . " = '" . (int) $number . "'";
+    }
+
+    return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
+ * Which of a kind's records a search may find for this reader, for both
+ * search boxes: those whose screen would open for them, none in the Recycle
+ * Bin, no unfinished order and no held booking. The right to the kind itself
+ * is the caller's to ask.
+ *
+ * @param string $kind   a kind with a search part
+ * @param array  $reader id and role; folder_ids, the folders they may edit,
+ *                       when the caller has read them already
+ * @return string '' or SQL conditions, each starting with " AND "
+ */
+function ws_record_search_scope($kind, $reader)
+{
+    $role = (int) $reader['role'];
+
+    $folder = function ($column) use ($role, $reader) {
+        $ids = ($role >= 3) ? ($reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) $reader['id'])) : array();
+
+        return pg_panel_search_scope_sql('folder', $role, $column, $ids);
+    };
+
+    switch ($kind) {
+        case 'page':
+            return $folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder');
+
+        case 'file':
+            // Design files for designers and up only, never a document the
+            // ERP module keeps, as the file window opens them; nor a
+            // volunteer's document, which its programme's people alone open.
+            return $folder('files.folder') . pg_designer_not_binned_sql('files.folder')
+                . (($role > 1) ? ' AND files.design = 0' : '')
+                . (waf_table_has_column('files', 'erp_doc_type') ? " AND files.erp_doc_type = ''" : '')
+                . pg_volunteer_doc_files_sql('files.name');
+
+        case 'form':
+            return $folder('page.page_folder');
+
+        case 'user_account':
+            return pg_panel_search_scope_sql('user_role', $role, 'user.user_role');
+
+        case 'contact':
+            return ($role >= 3) ? ' AND ' . pg_contact_owner_sql((int) $reader['id'], 'contacts.id') : '';
+
+        case 'product':
+            return pg_catalog_bin_live_sql('products');
+
+        case 'product_group':
+            return pg_catalog_bin_live_sql('product_groups');
+
+        case 'offer':
+            return '';
+
+        case 'order':
+            return " AND orders.status <> 'incomplete'";
+
+        case 'booking':
+            if (!pg_booking_ready()) {
+                return ' AND (0 = 1)';
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+            $scope = pg_booking_agenda_user_scope(array('id' => (int) $reader['id'], 'role' => $role));
+
+            return ($scope === false) ? ' AND (0 = 1)' : " AND bookings.status <> 'held'" . pg_booking_agenda_scope_sql($scope);
+    }
+
+    return ' AND (0 = 1)';
 }
 
 /**
@@ -1427,7 +1758,7 @@ function ws_refs_resolve($viewer, $tokens)
                     'cancelled'  => lang('Cancelled'),
                 );
 
-                $put('order', $row['id'], $label, $base . 'view_order.php?id=' . (int) $row['id'], $meta, $order_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-bag-check');
+                $put('order', $row['id'], $label, ws_record_address('order', $row['id'], $base), $meta, $order_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-bag-check');
                 $finish('order', $row['id'], ws_order_money_out($row, $row['total']), $row['status']);
             } else {
                 $put('order', $row['id'], $label, '', '', '', false, 'bi-bag-check');
@@ -1444,7 +1775,7 @@ function ws_refs_resolve($viewer, $tokens)
             $title = ((string) $row['short_description'] !== '') ? $row['short_description'] : $row['name'];
 
             if ($viewer['ecommerce']) {
-                $put('product', $row['id'], $title, $base . 'edit_product.php?id=' . (int) $row['id'],
+                $put('product', $row['id'], $title, ws_record_address('product', $row['id'], $base),
                     $row['name'] . ' · ' . ws_money_out($row['price']),
                     ((int) $row['enabled'] === 1) ? '' : lang('Disabled'), true, 'bi-box-seam');
                 $finish('product', $row['id'], ws_money_out($row['price']), ((int) $row['enabled'] === 1) ? '' : 'disabled');
@@ -1463,7 +1794,7 @@ function ws_refs_resolve($viewer, $tokens)
             if (isset($contacts_open[(int) $row['id']])) {
                 $text = ws_contact_ref_text($row);
 
-                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), $base . 'edit_contact.php?id=' . (int) $row['id'], $text['meta'], '', true, 'bi-person-vcard');
+                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), ws_record_address('contact', $row['id'], $base), $text['meta'], '', true, 'bi-person-vcard');
             } else {
                 $put('contact', $row['id'], lang('Contact'), '', '', '', false, 'bi-person-vcard');
             }
@@ -1531,7 +1862,7 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ($rows as $row) {
             if ($viewer['ecommerce']) {
-                $put('product_group', $row['id'], $row['name'], $base . 'edit_product_group.php?id=' . (int) $row['id'],
+                $put('product_group', $row['id'], $row['name'], ws_record_address('product_group', $row['id'], $base),
                     (string) $row['short_description'], ((int) $row['enabled'] === 1) ? '' : lang('Disabled'), true, 'bi-collection');
                 $finish('product_group', $row['id'], '', ((int) $row['enabled'] === 1) ? '' : 'disabled');
             } else {
@@ -1551,7 +1882,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $label = ($code !== '') ? $code : trim((string) $row['description']);
                 $meta = ($code !== '') ? trim((string) $row['description']) : '';
 
-                $put('offer', $row['id'], $label, $base . 'edit_offer.php?id=' . (int) $row['id'], $meta,
+                $put('offer', $row['id'], $label, ws_record_address('offer', $row['id'], $base), $meta,
                     ($row['status'] === 'enabled') ? '' : lang('Disabled'), true, 'bi-tag');
                 $finish('offer', $row['id'], '', ($row['status'] === 'enabled') ? '' : 'disabled');
             } else {
@@ -1594,7 +1925,7 @@ function ws_refs_resolve($viewer, $tokens)
                 // edit_user.php opens only a strictly lower role (any for an
                 // administrator): otherwise the chip keeps its text, no link.
                 $user_url = pg_can_open_user(array('role' => $viewer['role']), $row['user_role'])
-                    ? $base . 'edit_user.php?id=' . (int) $row['user_id']
+                    ? ws_record_address('user_account', $row['user_id'], $base)
                     : '';
 
                 $put('user_account', $row['user_id'], $row['user_username'], $user_url,
@@ -1734,7 +2065,7 @@ function ws_refs_resolve($viewer, $tokens)
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
 
-                $put('form', $row['id'], trim($name . ' ' . $row['reference_code']), $base . 'edit_submitted_form.php?id=' . (int) $row['id'],
+                $put('form', $row['id'], trim($name . ' ' . $row['reference_code']), ws_record_address('form', $row['id'], $base),
                     $date_out($row['submitted_timestamp']), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
@@ -1801,7 +2132,7 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ($rows as $row) {
             if (pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) {
-                $put('booking', $row['id'], implode(' · ', array_filter(array((string) $row['service_name'], (string) $row['name']), 'strlen')), $base . 'edit_booking.php?id=' . (int) $row['id'],
+                $put('booking', $row['id'], implode(' · ', array_filter(array((string) $row['service_name'], (string) $row['name']), 'strlen')), ws_record_address('booking', $row['id'], $base),
                     pg_booking_agenda_time((int) $row['start_at'], true), (string) ($statuses[$row['status']][0] ?? $row['status']), true, 'bi-calendar-check');
                 $finish('booking', $row['id'], pg_booking_agenda_time((int) $row['start_at'], true), $row['status']);
             } else {
@@ -2116,56 +2447,61 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         return array_slice($out, 0, $limit);
     }
 
-    if (!isset($types[$type])) {
+    if (!isset($types[$type]) || !ws_record_module_on($type)) {
         return array();
     }
 
     switch ($type) {
 
         case 'order':
-            $where = ($number !== '')
-                ? "(order_number LIKE '" . e(escape_like($number)) . "%' OR id = '" . (int) $number . "')"
-                : ws_ref_search_like_sql($query, array('billing_first_name', 'billing_last_name', 'billing_company'));
-
-            $found = db_values("SELECT id FROM orders WHERE status <> 'incomplete' AND " . $where . " ORDER BY id DESC LIMIT " . $limit);
-            break;
-
         case 'product':
-            // Not what is in the Recycle Bin, as for groups below.
-            $found = db_values("SELECT id FROM products
-                WHERE (" . ws_ref_search_like_sql($query, array('short_description'), array('name')) . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")" . pg_catalog_bin_live_sql('products') . "
-                ORDER BY enabled DESC, short_description LIMIT " . $limit);
-            break;
-
+        case 'product_group':
+        case 'offer':
         case 'contact':
-            // The user role finds only the contacts in its contact groups
-            // (ws_viewer_contacts_open()), so the limit is not spent on
-            // contacts the tags would not name.
-            $owner = ((int) $viewer['role'] >= 3) ? ' AND ' . pg_contact_owner_sql((int) $viewer['id'], 'contacts.id') : '';
+        case 'user_account':
+        case 'form':
+        case 'booking':
+        case 'file':
+        case 'page':
+            // The kinds the panel's search box finds too: the columns and the
+            // reader's scope are one (ws_record_kinds(),
+            // ws_record_search_scope()).
+            if (($type === 'booking') && !pg_booking_ready()) {
+                break;
+            }
 
-            $found = db_values("SELECT id FROM contacts
-                WHERE " . ws_ref_search_like_sql($query, array('first_name', 'last_name', "CONCAT(first_name, ' ', last_name)", 'company'), array('email_address')) . $owner . "
-                ORDER BY id DESC LIMIT " . $limit);
+            $search = ws_record_kinds()[$type]['search'];
+            $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
+                return ws_ref_search_like_sql($words, $names, $exact);
+            }) . ws_record_search_scope($type, $viewer);
+
+            // Files with no folder are the ones other modules keep for
+            // themselves (ERP documents, a channel's attachments before
+            // channels had folders); the Workspace folder's files belong to
+            // the conversation or note they were posted in.
+            if ($type === 'file') {
+                $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
+            }
+
+            // A number typed: the record named by that very number first, then
+            // those starting with it, then the one with it as its id, so
+            // newer ones that only hold it do not take their place.
+            $first = '';
+
+            if ($search['number'] && ($number !== '')) {
+                $first = '(' . $search['title'] . " = '" . $number . "') DESC, (" . $search['title'] . " LIKE '" . $number . "%') DESC, ("
+                    . $search['id'] . " = '" . (int) $number . "') DESC, ";
+            }
+
+            $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "
+                WHERE " . $where . "
+                ORDER BY " . $first . $search['sort'] . " LIMIT " . $limit);
             break;
 
         case 'invoice':
             $found = db_values("SELECT i.id FROM erp_invoices i LEFT JOIN erp_accounts a ON a.id = i.account_id
                 WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('i.full_number')) . "
                 ORDER BY i.id DESC LIMIT " . $limit);
-            break;
-
-        case 'file':
-            // Files with no folder are the ones other modules keep for
-            // themselves (ERP documents, a channel's attachments before
-            // channels had folders); the Workspace folder's files belong to
-            // the conversation or note they were posted in.
-            $found = db_values("SELECT id FROM files
-                WHERE " . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder()) . " AND " . ws_ref_search_like_sql($query, array('name')) . "
-                ORDER BY timestamp DESC LIMIT " . ($limit * 3));
-            break;
-
-        case 'page':
-            $found = db_values("SELECT page_id FROM page WHERE " . ws_ref_search_like_sql($query, array('page_name')) . " ORDER BY page_name LIMIT " . ($limit * 3));
             break;
 
         case 'task':
@@ -2178,18 +2514,6 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'channel':
             $found = db_values("SELECT id FROM ws_channels WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct', 'assistant') AND " . ws_ref_search_like_sql($query, array('name')) . " ORDER BY name LIMIT " . ($limit * 3));
-            break;
-
-        case 'product_group':
-            $found = db_values("SELECT id FROM product_groups
-                WHERE recycled = 0 AND (" . ws_ref_search_like_sql($query, array('name', 'short_description')) . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")
-                ORDER BY enabled DESC, name LIMIT " . $limit);
-            break;
-
-        case 'offer':
-            $found = db_values("SELECT id FROM offers
-                WHERE " . ws_ref_search_like_sql($query, array('code', 'description')) . "
-                ORDER BY (status = 'enabled') DESC, id DESC LIMIT " . $limit);
             break;
 
         case 'cart_quote':
@@ -2208,12 +2532,6 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                     WHERE " . $where . "
                     ORDER BY q.id DESC LIMIT " . $limit)
                 : array();
-            break;
-
-        case 'user_account':
-            $found = db_values("SELECT user_id FROM user
-                WHERE (" . ws_ref_search_like_sql($query, array('user_username'), array('user_email')) . (($number !== '') ? " OR user_id = '" . (int) $number . "'" : '') . ")
-                ORDER BY user_username LIMIT " . $limit);
             break;
 
         case 'erp_account':
@@ -2252,30 +2570,10 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 : array();
             break;
 
-        case 'form':
-            // Newest first; what the reader may not open is dropped below,
-            // so a few more are read than are shown.
-            $found = db_values("SELECT f.id FROM forms f LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-                WHERE " . ws_ref_search_like_sql($query, array('c.form_name'), array('f.reference_code')) . "
-                ORDER BY f.id DESC LIMIT " . ($limit * 3));
-            break;
-
         case 'calendar_event':
             $found = db_values("SELECT id FROM calendar_events
                 WHERE " . ws_ref_search_like_sql($query, array('name', 'location')) . "
                 ORDER BY start_time DESC LIMIT " . ($limit * 3));
-            break;
-
-        case 'booking':
-            // The customer's name, e-mail, phone or the service; what the
-            // reader may not open is dropped by ws_refs_resolve().
-            if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-                $found = db_values("SELECT b.id FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
-                    WHERE b.status <> 'held' AND (" . ws_ref_search_like_sql($query, array('b.name', 's.name'), array('b.email', 'b.phone'))
-                    . (($number !== '') ? " OR b.id = '" . (int) $number . "'" : '') . ")
-                    ORDER BY b.start_at DESC LIMIT " . ($limit * 3));
-            }
-
             break;
 
         case 'plan':

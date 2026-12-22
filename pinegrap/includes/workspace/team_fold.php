@@ -360,7 +360,7 @@ function ws_team_fold_facts_calendar($year_days, $feeds)
 /**
  * A day off's dates as a row shows them: "01.05.2026" or
  * "01.05.2026–03.05.2026", without the year for one kept every year
- * ("01.05", "01.05–03.05").
+ * ("01.05", "01.05–03.05"), in the site's date order.
  *
  * @param int  $starts_at
  * @param int  $ends_at
@@ -369,9 +369,9 @@ function ws_team_fold_facts_calendar($year_days, $feeds)
  */
 function ws_team_fold_holiday_when($starts_at, $ends_at, $yearly)
 {
-    $format = $yearly ? 'd.m' : 'd.m.Y';
-    $first = date($format, (int) $starts_at);
-    $last = date($format, (int) $ends_at);
+    $parts = $yearly ? 'day' : 'date';
+    $first = pg_short_time_text($starts_at, $parts);
+    $last = pg_short_time_text($ends_at, $parts);
 
     return $first . (($first !== $last) ? '–' . $last : '');
 }
@@ -400,7 +400,7 @@ function ws_team_fold_feed_line($feed, $left_out)
     }
 
     if ((int) ($feed['synced_at'] ?? 0) > 0) {
-        $line .= ' · ' . lang(array('string' => 'read {var:1}', 'vars' => date('d.m.Y H:i', (int) $feed['synced_at'])));
+        $line .= ' · ' . lang(array('string' => 'read {var:1}', 'vars' => pg_short_time_text((int) $feed['synced_at'])));
     }
 
     return $line;

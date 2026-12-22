@@ -231,8 +231,9 @@ function pg_market_price_cell($value)
 /**
  * The product form's posted fixed prices, read for the markets the card
  * drew (market_price_drawn_<id>): market id => minor units or null, and
- * the names of the markets whose price is not an amount. Pure but for the
- * reader.
+ * the names of the markets whose price is not an amount. A price that is
+ * still the one the form opened with (market_price_was_<id>) is not in the
+ * list. Pure but for the reader.
  *
  * @param array $post
  * @param array $markets id => row with name (pg_market_list())
@@ -255,6 +256,13 @@ function pg_market_prices_posted(array $post, array $markets)
 
         if ($price === false) {
             $refused[] = (string) $market['name'];
+            continue;
+        }
+
+        // A price nobody changed on the form keeps what is stored now.
+        $was = 'market_price_was_' . $market_id;
+
+        if (isset($post[$was]) && is_scalar($post[$was]) && (pg_market_price_cell($post[$was]) === $price)) {
             continue;
         }
 
@@ -340,6 +348,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
                                         <label for="' . $field . '" class="form-label">' . h($market['name']) . ' <span class="pg-text-2">' . h($code) . '</span>'
             . (empty($market['enabled']) ? ' <span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>' : '') . '</label>
                                         <input type="hidden" name="market_price_drawn_' . $market_id . '" value="1" />
+                                        <input type="hidden" name="market_price_was_' . $market_id . '" value="' . h($value) . '" />
                                         <label class="form-control form-adorn form-adorn-end">
                                             <span class="form-adorn-text" aria-hidden="true">' . (($symbol !== '') ? $symbol : h($code)) . '</span>
                                             <input value="' . h($value) . '" type="text" name="' . $field . '" id="' . $field . '" class="form-ghost" maxlength="13" inputmode="decimal" placeholder="' . h(lang('Converted')) . '" style="text-align:right;" />

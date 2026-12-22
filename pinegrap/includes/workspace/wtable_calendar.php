@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the calendar view of a workflow table: its rows as chips on
- * the day of a date column, in the Work Calendar's month grid, on the tables
- * screen (workspace_wtables.php?id=N&view=calendar). What is here only
- * shapes rows the store read and draws the grid; a chip opens its row in the
+ * the day of a date column, in the server-drawn calendar grid
+ * (includes/fn/calendar_grid.php), on the tables screen
+ * (workspace_wtables.php?id=N&view=calendar). What is here only shapes rows
+ * the store read and draws what stands on a day; a chip opens its row in the
  * row drawer, and a day's "+" opens a new row with that date, both written
  * as any row is (ws_wtable_row_create(), ws_wtable_row_update()).
  *
@@ -18,6 +19,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_grid.php');
 
 /** Chips a day shows before "more" shows the rest. */
 const WS_WTABLE_CALENDAR_CHIPS = 3;
@@ -90,30 +93,18 @@ function ws_wtable_calendar_month_steps($month)
 }
 
 /**
- * The days the grid draws: the whole weeks that hold the month, as the Work
- * Calendar draws them (pg_list_period_whole_weeks()).
+ * The days the grid draws: the whole weeks that hold the month
+ * (pg_calendar_grid_days()).
  *
  * @param string $month Y-m
  * @param string $today Y-m-d
  * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6;
  *                      the panel language's when null
- * @return array[] date, day, in_month, today, weekend
+ * @return array[] date, day, in_range, today, weekend
  */
 function ws_wtable_calendar_days($month, $today, $first_day = null)
 {
-    $days = array();
-
-    foreach (pg_list_period_whole_weeks($month, $first_day) as $date) {
-        $days[] = array(
-            'date'     => $date,
-            'day'      => (int) substr($date, 8),
-            'in_month' => (substr($date, 0, 7) === $month),
-            'today'    => ($date === $today),
-            'weekend'  => ((int) date('N', strtotime($date . ' 12:00:00')) >= 6),
-        );
-    }
-
-    return $days;
+    return pg_calendar_grid_days($month, $today, $first_day);
 }
 
 /**
@@ -216,11 +207,11 @@ function ws_wtable_calendar_new_value($column, $date)
 }
 
 /**
- * The month grid: the weekday heads, a cell a day with its number and, for
- * a writer, a "+" that opens a new row on the day; the day's chips, the
- * first few shown and "N more" showing the rest. A writer's chip opens its
- * row in the row drawer; a reader's is only text. Under the grid, the line a
- * phone shows for a month it draws no day of (ws_wtable_calendar_style()).
+ * The month's grid (pg_calendar_grid_html()): on each day, for a writer, a
+ * "+" that opens a new row on it, and the day's chips, the first few shown
+ * and "N more" showing the rest. A writer's chip opens its row in the row
+ * drawer; a reader's is only text. Under the days, the line a phone shows for
+ * a month it draws no day of (ws_wtable_calendar_style()).
  *
  * @param array[] $days   ws_wtable_calendar_days()
  * @param array   $placed ws_wtable_calendar_place()
@@ -230,59 +221,43 @@ function ws_wtable_calendar_new_value($column, $date)
  */
 function ws_wtable_calendar_grid_html($days, $placed, $open, $add)
 {
-    $names = ws_weekday_short_names();
-    $head = '';
-
-    foreach (array_slice($days, 0, 7) as $day) {
-        $head .= '<div' . ($day['weekend'] ? ' class="ws-cal-weekend"' : '') . '>' . h($names[(int) date('N', strtotime($day['date'] . ' 12:00:00'))]) . '</div>';
-    }
-
-    $cells = '';
-    $drawn = false; // a day a phone draws: of the month, with a row or today
     $date_format = defined('DATE_FORMAT') ? (string) DATE_FORMAT : '';
     $time_format = defined('TIME_FORMAT') ? (string) TIME_FORMAT : '';
 
-    foreach ($days as $day) {
-        $chips = (array) ($placed['days'][$day['date']] ?? array());
-        $drawn = $drawn || ($day['in_month'] && ($day['today'] || !empty($chips)));
-        $label = ($names[(int) date('N', strtotime($day['date'] . ' 12:00:00'))] ?? '') . ' ' . ws_wtable_screen_date_text($day['date'], $date_format, $time_format);
-        $body = '';
+    // The days a phone draws: those of the month with a row, and today.
+    $drawn = array_filter($days, function ($day) use ($placed) {
+        return $day['in_range'] && ($day['today'] || !empty($placed['days'][$day['date']]));
+    });
 
-        foreach ($chips as $place => $chip) {
-            $extra = ($place >= WS_WTABLE_CALENDAR_CHIPS);
-            // The clock as the site writes it: the date's ten letters and a space dropped.
-            $time = ($chip['time'] !== '') ? substr(ws_wtable_screen_date_text($day['date'] . ' ' . $chip['time'], $date_format, $time_format), 11) : '';
-            $text = (($time !== '') ? $time . ' ' : '') . $chip['title'];
-            $inner = '<span class="ws-cal-task-title">' . (($time !== '') ? '<span class="ws-wt-cal-time">' . h($time) . '</span> ' : '') . h($chip['title']) . '</span>';
-            $class = 'ws-cal-task ws-wt-cal-chip' . ($extra ? ' ws-wt-cal-extra' : '');
+    return pg_calendar_grid_html($days, $placed['days'], array(
+        'class'     => 'ws-wt-cal',
+        'name'      => 'ws-wt-cal-day-name',
+        'date_text' => function ($date) use ($date_format, $time_format) {
+            return ws_wtable_screen_date_text($date, $date_format, $time_format);
+        },
+        'tools'     => function ($day, $label) use ($add) {
+            return ($add !== '')
+                ? '<a class="pg-icon-button pg-icon-button-sm ws-wt-cal-add" href="' . h($add . $day['date'] . '#ws-wt-row-form') . '" data-ws-wt-date="' . h($day['date']) . '"'
+                    . ' title="' . h(lang('New row') . ' · ' . $label) . '" aria-label="' . h(lang('New row') . ' · ' . $label) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>'
+                : '';
+        },
+        'body'      => function ($day, $chips) use ($open, $date_format, $time_format) {
+            return pg_calendar_grid_chips_html($chips, WS_WTABLE_CALENDAR_CHIPS, function ($chip, $extra) use ($day, $open, $date_format, $time_format) {
+                // The clock as the site writes it: the date's ten letters and a space dropped.
+                $time = ($chip['time'] !== '') ? substr(ws_wtable_screen_date_text($day['date'] . ' ' . $chip['time'], $date_format, $time_format), 11) : '';
+                $text = (($time !== '') ? $time . ' ' : '') . $chip['title'];
+                $inner = '<span class="ws-cal-task-title">' . (($time !== '') ? '<span class="ws-wt-cal-time">' . h($time) . '</span> ' : '') . h($chip['title']) . '</span>';
+                $class = 'ws-cal-task ws-wt-cal-chip' . ($extra ? ' ws-wt-cal-extra' : '');
 
-            $body .= ($open !== '')
-                ? '<a class="' . $class . '" href="' . h($open . (int) $chip['id'] . '#ws-wt-row-form') . '" title="' . h($text) . '"' . ($extra ? ' hidden' : '') . '>' . $inner . '</a>'
-                : '<span class="' . $class . '" title="' . h($text) . '"' . ($extra ? ' hidden' : '') . '>' . $inner . '</span>';
-        }
-
-        if (count($chips) > WS_WTABLE_CALENDAR_CHIPS) {
-            $body .= '<button type="button" class="ws-cal-more" data-ws-wt-cal-more>'
-                . h(lang(array('string' => '{var:1} more', 'vars' => count($chips) - WS_WTABLE_CALENDAR_CHIPS))) . '</button>';
-        }
-
-        $new = ($add !== '')
-            ? '<a class="pg-icon-button pg-icon-button-sm ws-wt-cal-add" href="' . h($add . $day['date'] . '#ws-wt-row-form') . '" data-ws-wt-date="' . h($day['date']) . '"'
-                . ' title="' . h(lang('New row') . ' · ' . $label) . '" aria-label="' . h(lang('New row') . ' · ' . $label) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>'
-            : '';
-        $classes = 'ws-cal-day' . ($day['in_month'] ? '' : ' ws-cal-out') . ($day['today'] ? ' ws-cal-today' : '') . ($day['weekend'] ? ' ws-cal-weekend' : '')
-            . ((empty($chips) && !$day['today']) ? ' is-empty' : '');
-
-        $cells .= '<div class="' . $classes . '" role="listitem" aria-label="' . h($label) . '">'
-            . '<div class="ws-cal-day-top"><span class="ws-cal-num">' . (int) $day['day'] . '</span>'
-            . '<span class="ws-wt-cal-day-name pg-text-meta">' . h($label) . '</span>' . $new . '</div>'
-            . $body . '</div>';
-    }
-
-    return '<div class="ws-cal ws-wt-cal">'
-        . '<div class="ws-cal-head" aria-hidden="true">' . $head . '</div>'
-        . '<div class="ws-cal-grid" role="list">' . $cells . '</div>'
-        . ($drawn ? '' : '<p class="ws-wt-cal-none pg-text-meta">' . h(lang('No row in this month.')) . '</p>') . '</div>';
+                return ($open !== '')
+                    ? '<a class="' . $class . '" href="' . h($open . (int) $chip['id'] . '#ws-wt-row-form') . '" title="' . h($text) . '"' . ($extra ? ' hidden' : '') . '>' . $inner . '</a>'
+                    : '<span class="' . $class . '" title="' . h($text) . '"' . ($extra ? ' hidden' : '') . '>' . $inner . '</span>';
+            }, function ($rest) {
+                return '<button type="button" class="ws-cal-more" data-ws-wt-cal-more>' . h(lang(array('string' => '{var:1} more', 'vars' => $rest))) . '</button>';
+            });
+        },
+        'after'     => empty($drawn) ? '<p class="ws-wt-cal-none pg-text-meta">' . h(lang('No row in this month.')) . '</p>' : '',
+    ));
 }
 
 /**

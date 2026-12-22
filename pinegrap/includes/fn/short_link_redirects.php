@@ -1904,7 +1904,8 @@ function pg_short_link_csv_rows($bytes, &$heading = null)
         // workbook's sheet with.
         $cells = str_getcsv($text, $delimiter, '"', '\\');
 
-        if ((count($cells) === 1) && (trim((string) $cells[0]) === '')) {
+        // Separators only: the row Excel writes for one whose cells were emptied.
+        if (pg_csv_row_blank($cells)) {
             continue;
         }
 

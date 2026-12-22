@@ -54,7 +54,7 @@ function test_panel_accessible_names_icon_buttons()
 		'cloudflare.php' => array("aria-label=\"' . h(lang('Edit')) . '\"", "aria-label=\"' . h(lang('Delete')) . '\""),
 		'view_parasut_inbox.php' => array("aria-label=\"' . h(lang('Invoice Detail')) . '\""),
 		'erp_account_prices.php' => array("<button type=\"submit\" class=\"pg-icon-button\" aria-label=\"' . h(lang('Search')) . '\">"),
-		'view_performance_log.php' => array("<button type=\"submit\" class=\"btn btn-sm btn-solid theme-primary\" aria-label=\"' . h(lang('Search')) . '\">"),
+		'view_performance_log.php' => array("<button type=\"submit\" class=\"pg-icon-button\" aria-label=\"' . h(lang('Search')) . '\">"),
 		'includes/settings/screen.php' => array('disabled="disabled" aria-label="\' . h($pg_settings_step[2]) . \'"'),
 	);
 
@@ -175,9 +175,11 @@ function test_panel_accessible_names_performance_log_filters()
 {
 	$source = panel_accessible_names_source('view_performance_log.php');
 
-	foreach (array('perf_log_search' => 'name="search"', 'perf_log_range' => 'name="range"', 'perf_log_area' => 'name="area"') as $id => $field) {
-		pg_assert_contains('<label for="' . $id . '"', $source, 'performance log label points at ' . $id);
-		pg_assert_contains('id="' . $id . '" ' . $field, $source, 'performance log field ' . $id . ' has its id');
+	pg_assert_contains('<label for="perf_log_search"', $source, 'performance log label points at the search');
+	pg_assert_contains('id="perf_log_search" name="search"', $source, 'performance log search has its id');
+
+	foreach (array('range' => 'Period', 'area' => 'Area') as $name => $label) {
+		pg_assert_true((bool) preg_match("/pg_filter_select\('" . $name . "', .*'label' => lang\('" . $label . "'\).*'id' => 'perf_log_" . $name . "'/", $source), 'performance log select ' . $name . ' is named');
 	}
 }
 

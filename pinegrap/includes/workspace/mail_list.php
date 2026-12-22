@@ -647,7 +647,7 @@ function ws_mail_list_more_html($filters, $next)
 }
 
 /**
- * The screen toolbar: the views, Status, Held by and Mailbox as selects
+ * The screen toolbar: the views on a line of their own, Status, Held by and Mailbox as selects
  * (each keeping the other words), "First answer overdue" as a toggle, the
  * search and Mark all as read. Status, Held by and the toggle only while a
  * support box is among the reader's (ws_mail_list_support()); Kind only
@@ -753,17 +753,24 @@ function ws_mail_list_filters_html($filters, $boxes = array(), $can_send = false
         . '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Check e-mail')) . '</button>' : '';
 
     // New e-mail opens its form in a drawer (workspace_mail.js); without a
-    // mailbox to send from it is not drawn. The views wrap onto a second
-    // line (pg-seg-wrap): the Workspace toolbar keeps a group on one line that
-    // scrolls sideways with no scrollbar, so on a phone Blocked e-mail and
-    // Drafts lay past the screen's edge with nothing showing they were there.
-    return pg_screen_toolbar(array(
+    // mailbox to send from it is not drawn. On a phone the bar's tools are one
+    // row that scrolls sideways with no scrollbar: the filters come right
+    // after Check e-mail, so Status is on the first screen, and the rarer
+    // buttons take the row's end (the view slot; from 768 px up the
+    // stylesheet draws them beside Check e-mail).
+    $bar = pg_screen_toolbar(array(
         'primary'   => $can_send ? '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-ws-mail-new><i class="bi bi-pencil-square" aria-hidden="true"></i>' . h(lang('New e-mail')) . '</button>' : '',
-        'secondary' => $check . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-mail-read-all><i class="bi bi-check2-all" aria-hidden="true"></i>' . h(lang('Mark all as read')) . '</button>'
-            . ws_mail_list_my_calendar_html($calendar) . ws_mail_list_my_settings_html($can_send) . ws_mail_menu_pin_html($pin),
+        'secondary' => $check,
         'search'    => $search,
-        'view'      => '<span class="ws-mail-toolbar-break" aria-hidden="true"></span><span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('View')) . '">' . $views . '</span>',
+        'view'      => '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-mail-read-all><i class="bi bi-check2-all" aria-hidden="true"></i>' . h(lang('Mark all as read')) . '</button>'
+            . ws_mail_list_my_calendar_html($calendar) . ws_mail_list_my_settings_html($can_send) . ws_mail_menu_pin_html($pin),
     ));
+
+    // The views stand in the bar itself, outside its scrolling row, on a line
+    // of their own at every width; they wrap (pg-seg-wrap), so a phone shows
+    // each of them without scrolling.
+    return substr($bar, 0, -strlen('</nav>'))
+        . '<div class="ws-mail-views"><span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('View')) . '">' . $views . '</span></div></nav>';
 }
 
 /**

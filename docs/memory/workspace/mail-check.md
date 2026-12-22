@@ -19,7 +19,7 @@ description: Check e-mail on Communication › Incoming e-mail (IB2, #9481): whi
 - A box inside the gap whose last read failed (`last_error` other than `too_large`, `ws_mail_check_last_failure()`) is listed as failed with its Mailboxes card words, not counted as read: before the bug hunt of 2026-12-08 a second press within 15 s of a failure said "No new e-mail".
 - Architect (2026-11-14): when no box could be read (`read` 0, a failure, nothing stored), the count line is not written, only the failures; with a box read and one failed, both stand. A box read in the last 15 s counts as read.
 - While the request runs (a read can hold it for many seconds) the button is disabled, `aria-busy`, with a spinner and "Checking e-mail…"; the button's Turkish is "E-postaları kontrol et", the owner's verb (architect, channel 2941).
-- When mail came, the answer carries the list drawn again with the address's filters (`ws_mail_list_html()`), the open conversation still marked.
+- When mail came, the answer carries the list drawn again with the address's filters (`ws_mail_list_html()`), the open conversation still marked, and `unread`, which `badge()` draws in the main menu (#17771).
 
 ## Tests?
 - `tests/workspace_mail_check_test.php`: readable boxes, the gap, the press limit, the texts and line, the action, the button and the script. The read against a mail server was not run (no port 993 in the cloud sessions).

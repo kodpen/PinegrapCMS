@@ -323,6 +323,51 @@ function pg_dashboard_v2_pipeline_gates()
 }
 
 /**
+ * The steps whose gate lets the person in.
+ *
+ * @param array $user
+ * @return string[]
+ */
+function pg_dashboard_v2_pipeline_steps_open($user)
+{
+    $open = array();
+
+    foreach (pg_dashboard_v2_pipeline_gates() as $step => $gate) {
+        if (pg_dashboard_v2_figure_gate($gate, $user)) {
+            $open[] = $step;
+        }
+    }
+
+    return $open;
+}
+
+/**
+ * The preset whose line is drawn: the one asked for, or, when none of its
+ * steps is open to the person, the first line that has one. '' when no line
+ * has a step for them. Pure.
+ *
+ * @param string   $preset
+ * @param string[] $open pg_dashboard_v2_pipeline_steps_open()
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_line($preset, $open)
+{
+    $lines = pg_dashboard_v2_pipeline_presets();
+
+    if (isset($lines[$preset]) && array_intersect($lines[$preset]['steps'], $open)) {
+        return $preset;
+    }
+
+    foreach ($lines as $key => $line) {
+        if (array_intersect($line['steps'], $open)) {
+            return $key;
+        }
+    }
+
+    return '';
+}
+
+/**
  * One step's box, or null when the person may not see it or its data is
  * missing on this site.
  *
@@ -642,14 +687,15 @@ function pg_dashboard_v2_pipeline_stored_preset($user, $shop)
 
 function pg_dashboard_v2_card_pipeline($user, $period, $compare)
 {
-    if (!pg_dashboard_v2_gate('all', $user)) {
+    if (!pg_dashboard_v2_gate('pipeline', $user)) {
         return array('status' => 'denied');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
     $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
-    $line = pg_dashboard_v2_pipeline_presets()[pg_dashboard_v2_pipeline_stored_preset($user, $shop)];
+    $preset = pg_dashboard_v2_pipeline_line(pg_dashboard_v2_pipeline_stored_preset($user, $shop), pg_dashboard_v2_pipeline_steps_open($user));
+    $line = pg_dashboard_v2_pipeline_presets()[$preset];
     $win = pg_dashboard_v2_pipeline_window($period, $compare, time());
 
     $steps = array();

@@ -434,8 +434,8 @@ function ws_flow_actions_without_workspace()
  * The panel actions Communication › Incoming e-mail (messages_mail.php,
  * assets/js/workspace_mail.js) sends, which answer on a site whose
  * Workspace is off while mail is on there (ws_mail_on()): the list, the
- * pane and its read marks, status and holder, answers by e-mail and by
- * WhatsApp, Send again, New e-mail and Forward, Check e-mail, and the team the screen
+ * pane and its read marks, status and holder, answers by e-mail, WhatsApp
+ * and SMS, Send again, New e-mail and Forward, Check e-mail, and the team the screen
  * picks a holder from (ws_bootstrap) with its run of what is due (ws_tick).
  * Every ws_mail_* action of ws_handle_action() is here
  * (tests/workspace_mail_gate_test.php). Pure.
@@ -450,7 +450,7 @@ function ws_mail_actions_without_workspace()
         'ws_mail_reply_form', 'ws_mail_reply', 'ws_mail_resend',
         'ws_mail_compose', 'ws_mail_new', 'ws_mail_forward', 'ws_mail_suggest', 'ws_mail_block', 'ws_mail_unblock', 'ws_mail_draft_open', 'ws_mail_draft_save', 'ws_mail_draft_remove', 'ws_mail_later_send', 'ws_mail_later_cancel', 'ws_mail_undo_send',
         'ws_mail_my_settings', 'ws_mail_my_settings_save', 'ws_mail_remind', 'ws_mail_menu_pin',
-        'ws_whatsapp_reply_form', 'ws_whatsapp_reply',
+        'ws_whatsapp_reply_form', 'ws_whatsapp_reply', 'ws_sms_reply_form', 'ws_sms_reply',
     );
 }
 
@@ -4273,6 +4273,8 @@ function ws_handle_action($action, $request)
             if ($result['stored'] > 0) {
                 $filters = ws_mail_list_filters($request);
                 $answer['list'] = ws_mail_list_html(ws_mail_list($viewer, $filters, time()), $filters, time(), (int) ($request['conversation'] ?? 0));
+                // The main menu's number: the mail that came in is unread.
+                $answer['unread'] = ws_mail_unread_count($viewer);
             }
 
             return ws_action_ok($answer);
@@ -5690,7 +5692,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
-            return ws_action_ok(array('tasks' => ws_channel_board_list($viewer, $channel, array(
+            // after is where the batch before ended.
+            return ws_action_ok(ws_channel_board_list($viewer, $channel, array(
                 'status'   => (string) ($request['status'] ?? 'all'),
                 'q'        => trim((string) ($request['q'] ?? '')),
                 'priority' => (string) ($request['priority'] ?? ''),
@@ -5698,7 +5701,8 @@ function ws_handle_action($action, $request)
                 'mine'     => !empty($request['mine']),
                 'label'    => (int) ($request['label'] ?? 0),
                 'figure'   => (string) ($request['figure'] ?? ''),
-            ))));
+                'after'    => (string) ($request['after'] ?? ''),
+            )));
 
         case 'ws_search':
             return ws_action_ok(array('messages' => ws_message_search($viewer, (string) ($request['q'] ?? ''), (int) ($request['channel_id'] ?? 0))));
@@ -5739,6 +5743,7 @@ function ws_handle_action($action, $request)
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),
                 'figures_only' => !empty($request['figures_only']),
+                'rows'      => is_array($request['rows'] ?? null) ? $request['rows'] : array(),
             )));
 
         case 'ws_command_suggest':
@@ -6639,6 +6644,11 @@ function ws_handle_action($action, $request)
 
             // Always the reader's own: no person is taken from the request.
             return ws_action_ok(ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? '') + ws_notice_cell_answer($viewer, 'my_calendar'));
+
+        // Either calendar with the site's calendars laid on it
+        // (site_calendars.php): only those the reader may open.
+        case 'ws_site_calendars':
+            return ws_action_ok(ws_site_calendars_answer($viewer, $request));
 
         // A person's own plans (personal_plans.php): theirs alone, so no
         // other id than the plan's is taken from the request.

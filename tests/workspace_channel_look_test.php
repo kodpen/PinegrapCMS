@@ -162,7 +162,7 @@ function test_workspace_channel_panes_tasks_are_cards_in_a_grid()
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("var list = el('div', 'ws-task-grid');", $js, 'the channel\'s tasks are drawn into a grid');
-	pg_assert_contains("var row = el('div', 'ws-list-row' + (task.open ? '' : ' ws-row-done'));", $js, 'each task stays one ws-list-row, so My tasks and the record window keep their rows');
+	pg_assert_contains("var row = el('div', 'ws-list-row ws-row-task' + (task.open ? '' : ' ws-row-done'));", $js, 'each task stays one ws-list-row, so My tasks and the record window keep their rows');
 	pg_assert_same(1, substr_count($js, "'ws-task-grid'"), 'only the channel\'s tab draws the grid');
 
 	$css = workspace_channel_look_css();

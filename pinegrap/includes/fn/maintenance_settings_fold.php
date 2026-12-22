@@ -259,7 +259,8 @@ function pg_maintenance_fold_backup_place($type)
 
 /**
  * The Backups row: where the copy goes and when the last backup was taken.
- * No backup yet, or a failed remote copy, asks for attention.
+ * No backup yet, a failed remote copy, or a new Hostname that started a new
+ * cloud folder asks for attention.
  *
  * @param string $type   the saved remote copy, '' for none
  * @param string $error  the last remote copy's error, '' for none
@@ -267,9 +268,10 @@ function pg_maintenance_fold_backup_place($type)
  * @param int    $now
  * @param string $time_code pg_maintenance_fold_time()
  * @param string $date_code pg_maintenance_fold_time()
+ * @param bool   $new_folder the card warns of a new folder (pg_backup_cloud_folder_change())
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_backup($type, $error, $newest, $now, $time_code = 'H:i', $date_code = 'j/n')
+function pg_maintenance_fold_backup($type, $error, $newest, $now, $time_code = 'H:i', $date_code = 'j/n', $new_folder = false)
 {
     $place = pg_maintenance_fold_backup_place((string) $type);
 
@@ -285,6 +287,10 @@ function pg_maintenance_fold_backup($type, $error, $newest, $now, $time_code = '
 
     if (((string) $type !== '') && ((string) $error !== '')) {
         return array('line' => $line, 'pill' => array(lang('Copy failed'), 'pg-tone-rose'), 'attention' => true);
+    }
+
+    if ($new_folder) {
+        return array('line' => $line, 'pill' => array(lang('New folder'), 'pg-tone-warning'), 'attention' => true);
     }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);

@@ -89,6 +89,7 @@
         closed: false,     // operator closed: compose stays hidden
         offlineLine: false, // the thread shows the offline note as a line
         sending: false,    // a send is on its way: Enter waits for its answer
+        lostBody: '',      // a sent text whose answer never came
         pendingBody: ''
     };
 
@@ -164,7 +165,14 @@
             try {
                 response = JSON.parse(xhr.responseText || '{}');
             } catch (error) {
-                response = { status: 'error', message: '' };
+                response = {};
+            }
+
+            // No answer, or one that is not ours (the connection dropped, a
+            // proxy's error page): a refusal with words of its own, so
+            // whoever shows a refusal's message shows this one too.
+            if (!response || !response.status) {
+                response = { status: 'error', code: 'lost', message: STR.connection || '' };
             }
 
             if (done) {
@@ -1356,6 +1364,12 @@
                 }
             } else if (message.mine) {
                 cls += 'pinegrap-chat-mine';
+
+                // The message whose answer was lost did arrive: its text
+                // must not wait in the text area to be sent again.
+                if (!own && state.lostBody && message.body === state.lostBody) {
+                    clearSent(message.body);
+                }
             } else {
                 cls += 'pinegrap-chat-peer';
             }
@@ -1560,6 +1574,7 @@
     function requestCaptcha() {
         api('site_chat_captcha', { op: 'challenge' }, function (response) {
             if (response.status !== 'success') {
+                addSystemNote(response.message || '');
                 return;
             }
 
@@ -1579,6 +1594,8 @@
 
         api('site_chat_captcha', { op: 'verify', position: position }, function (response) {
             if (response.status !== 'success') {
+                captchaError.textContent = response.message || STR.captcha_fail;
+                setStyle(captchaError, 'display', 'block');
                 return;
             }
 
@@ -1836,6 +1853,17 @@
 
     // ── Sending ─────────────────────────────────────────────────────────
 
+    // Takes a sent text out of the text area. On a slow line the next
+    // message is already being typed behind it: that part stays.
+    function clearSent(body) {
+        var typed = textarea.value.replace(/^\s+/, '');
+
+        textarea.value = (typed.indexOf(body) === 0) ? typed.slice(body.length).replace(/^\s+/, '') : typed;
+        state.lostBody = '';
+        autoGrow();
+        refreshSendState();
+    }
+
     function sendMessage(body) {
         // A second Enter before the first answer came would send the same
         // text again: the text area is emptied only by the answer.
@@ -1861,6 +1889,8 @@
             sendButton.disabled = false;
 
             if (response.status !== 'success') {
+                state.lostBody = (response.code === 'lost') ? body : '';
+
                 if (response.code === 'captcha') {
                     state.pendingBody = body;
                     requestCaptcha();
@@ -1877,9 +1907,7 @@
                 return;
             }
 
-            textarea.value = '';
-            autoGrow();
-            refreshSendState();
+            clearSent(body);
             toggleEmoji(false);
             state.conversationId = response.data.conversation_id;
             appendMessages(response.data.messages || [], true);
@@ -2368,6 +2396,7 @@
             sendButton.disabled = false;
 
             if (response.status !== 'success') {
+                state.lostBody = (response.code === 'lost') ? body : '';
                 addSystemNote(response.message || '');
                 return;
             }
@@ -2380,9 +2409,7 @@
                 }
             }
 
-            textarea.value = '';
-            autoGrow();
-            refreshSendState();
+            clearSent(body);
             toggleEmoji(false);
             appendMessages([response.data], true);
             updateConversationHeader();

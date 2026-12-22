@@ -1257,9 +1257,18 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
     ws_inbox_reach_lost($channel, array($user_id));
     ws_highlights_reach_lost($channel, array($user_id));
 
-    $next = ((int) $channel['owner_user_id'] === $user_id)
-        ? (int) db_value("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 1")
-        : 0;
+    $next = 0;
+
+    // The member of the team in it longest; with nobody of the team left,
+    // any member, so that a channel with members is not archived.
+    if ((int) $channel['owner_user_id'] === $user_id) {
+        $next = ws_channel_gone_successor($channel['id'], $user_id);
+
+        if ($next <= 0) {
+            $next = (int) db_value("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 1");
+        }
+    }
+
     $outcome = ws_channel_leave_outcome($channel, $user_id, $next);
 
     if ($outcome === 'owner') {

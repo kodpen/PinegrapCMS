@@ -1101,7 +1101,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             // or the product is allowed to be backordered
                             // then this calendar event is available, so output available icon
                             if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                                $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                                $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                                 // else this calendar event is not available, so output unavailable icon
                             } else {
                                 $output_availability_icon = pg_calendar_availability_icon(false, $user);
@@ -1252,7 +1252,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 // or the product is allowed to be backordered
                                 // then this calendar event is available, so output available icon
                                 if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                                    $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                                    $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                                     // else this calendar event is not available, so output unavailable icon
                                 } else {
                                     $output_availability_icon = pg_calendar_availability_icon(false, $user);
@@ -1458,7 +1458,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         // or the product is allowed to be backordered
                         // then this calendar event is available, so output available icon
                         if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                            $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                            $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                             // else this calendar event is not available, so output unavailable icon
                         } else {
                             $output_availability_icon = pg_calendar_availability_icon(false, $user);

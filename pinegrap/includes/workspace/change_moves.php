@@ -152,6 +152,11 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_status'] = (string) ($record['status'] ?? '');
     }
 
+    // The pages that wait in a bundle: the card names them.
+    if ((string) $type === 'bundle_publish') {
+        $item['from_pages'] = (string) ($record['__pages'] ?? '');
+    }
+
     return $item;
 }
 
@@ -168,6 +173,10 @@ function ws_change_item_moved($type, $item, $record)
 {
     if (ws_change_is_item($type, $item['name'] ?? '') && is_string($item['from'] ?? null)) {
         return ws_change_item_words($record, $item['to'] ?? 0) !== $item['from'];
+    }
+
+    if (isset($item['from_pages'])) {
+        return (string) ($record['__pages'] ?? '') !== (string) $item['from_pages'];
     }
 
     return isset($item['from_status']) && ((string) ($record['status'] ?? '') !== (string) $item['from_status']);

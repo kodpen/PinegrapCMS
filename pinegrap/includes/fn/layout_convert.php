@@ -1800,6 +1800,8 @@ function _pg_lc_view_order_map($none)
             '$tax_info' => $flag('has_tax'),
             '$shipping_info' => $flag('has_shipping_cost'),
             '$gift_card_discount_info' => $flag('has_gift_card_discount'),
+            // The widget draws nothing while the shop is off.
+            '!pg_shop_off()' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
             '$surcharge_info' => $flag('has_surcharge'),
             '$installment_charges_info' => $flag('has_installment_charges'),

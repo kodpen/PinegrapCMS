@@ -4,7 +4,7 @@ description: Main menu on wide screens: expanded / mini / hidden, the one bar bu
 ---
 
 ## What are the states?
-- lg and up (1024px): `expanded` (labels, `--pg-rail-w-expanded` 256 px), `collapsed` (the rail, `--pg-rail-w` 66 px, the default) and `hidden` (no column, the content takes the width). Below lg the menu is a drawer of its own (`.drawer-open`, not Bootstrap's `.drawer`), open or shut; the drawer never writes the wide-screen state. `backend.src.js` decides drawer mode with `MENU_DRAWER_BREAKPOINT` (1024, the stylesheet's width; keep the two equal).
+- lg and up (1024px): `expanded` (labels, `--pg-rail-w-expanded`: 256 px, wider at large text), `collapsed` (the rail, `--pg-rail-w` 66 px, default) and `hidden` (no column, the content takes the width). Below lg the menu is a drawer of its own (`.drawer-open`, not Bootstrap's `.drawer`), open or shut; the drawer never writes the wide-screen state. `backend.src.js` decides drawer mode with `MENU_DRAWER_BREAKPOINT` (1024, the stylesheet's width; keep the two equal).
 - A row that opens a panel widens the collapsed rail over the content while the panel is open (`.pg-menu-peek`); that is not a state and writes no cookie (`main-menu-panels.md`). With the menu hidden, `pgMenu.openPanel()` slides it in the same way (`main-menu-panel-scripts.md`).
 
 - How the rail widens and the content follows without a stutter: `main-menu-widening.md`.

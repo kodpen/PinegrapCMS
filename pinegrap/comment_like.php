@@ -93,7 +93,7 @@ $session_token = (string) ($_SESSION['software']['token'] ?? '');
 $post_token = (string) ($_POST['token'] ?? '');
 
 if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-    comment_like_refuse('session', lang('Your session has expired. Reload the page and try again.'), 403);
+    comment_like_refuse('session', pg_session_refusal_message($_COOKIE), 403);
 }
 
 $action = pg_comment_like_action($_POST['action'] ?? '');

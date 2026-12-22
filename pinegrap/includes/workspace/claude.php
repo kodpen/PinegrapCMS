@@ -1471,9 +1471,9 @@ function ws_claude_request_state_own($viewer, $row, $session = false)
             if ($hold <= time()) {
                 $label = lang('Waiting to be sent to Claude');
             } elseif (ws_claude_config()['error'] === lang('The routine\'s daily run allowance is used up.')) {
-                $label = lang(array('string' => 'Waiting: Claude\'s runs for today are used up. Next try: {var:1}.', 'vars' => date('H:i', $hold)));
+                $label = lang(array('string' => 'Waiting: Claude\'s runs for today are used up. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
             } else {
-                $label = lang(array('string' => 'Waiting: Claude could not be reached. Next try: {var:1}.', 'vars' => date('H:i', $hold)));
+                $label = lang(array('string' => 'Waiting: Claude could not be reached. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
             }
             $icon = 'bi-hourglass-split';
             break;
@@ -1583,7 +1583,7 @@ function ws_claude_drafts_map($viewer, $message_ids)
             'title'       => (string) $row['title'],
             'description' => (mb_strlen($excerpt) > 240) ? rtrim(mb_substr($excerpt, 0, 239)) . '…' : $excerpt,
             'people'      => $names,
-            'due'         => ($due !== '') ? date('d.m.Y', strtotime($due . ' 12:00:00')) : '',
+            'due'         => ($due !== '') ? pg_short_time_text(strtotime($due . ' 12:00:00'), 'date') : '',
             'priority'    => (string) $row['priority'],
             'priority_label' => (string) ($priorities[$row['priority']] ?? $row['priority']),
             'status'      => $stuck ? 'pending' : (string) $row['status'],
@@ -2933,7 +2933,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     }
 
     if ($config['hold_until'] > time()) {
-        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => date('d.m.Y H:i', $config['hold_until']))), 'prompt' => false);
+        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => pg_short_time_text($config['hold_until']))), 'prompt' => false);
     }
 
     // The grey line beside the buttons: the newest request and how it stands.

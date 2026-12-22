@@ -299,11 +299,11 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
         $how = ws_guest_reads_only($guest) ? lang('to read only') : lang('to read and write');
 
         ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how, date('d.m.Y H:i', $expires))))
+            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how, pg_short_time_text($expires))))
             : lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how))));
     } else {
         ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], date('d.m.Y H:i', $expires))))
+            ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], pg_short_time_text($expires))))
             : lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
     }
 
@@ -514,11 +514,11 @@ function ws_guest_channel_state($viewer, $channel)
         } elseif ((string) $link['link_mode'] === 'once') {
             $status = ((int) $link['used_at'] > 0) ? 'used' : 'open';
             $label = ((int) $link['used_at'] > 0)
-                ? lang(array('string' => 'The one-time link was opened on {var:1}; the guest goes on in that browser.', 'vars' => date('d.m.Y H:i', (int) $link['used_at'])))
+                ? lang(array('string' => 'The one-time link was opened on {var:1}; the guest goes on in that browser.', 'vars' => pg_short_time_text((int) $link['used_at'])))
                 : lang('A one-time link is waiting to be opened.');
         } else {
             $status = 'open';
-            $label = lang(array('string' => 'The link is valid until {var:1}.', 'vars' => date('d.m.Y H:i', $expires)));
+            $label = lang(array('string' => 'The link is valid until {var:1}.', 'vars' => pg_short_time_text($expires)));
         }
     }
 
@@ -800,7 +800,7 @@ function ws_guest_share_closed($guest, $link, $now)
 function ws_channel_info_guest($guest, $face, $sharer, $can_manage, $now)
 {
     $read = ws_guest_reads_only($guest);
-    $when = ((int) ($guest['created_at'] ?? 0) > 0) ? date('d.m.Y', (int) $guest['created_at']) : '';
+    $when = ((int) ($guest['created_at'] ?? 0) > 0) ? pg_short_time_text((int) $guest['created_at'], 'date') : '';
     $by = ($sharer !== '')
         ? lang(array('string' => 'Shared by {var:1} on {var:2}', 'vars' => array($sharer, $when)))
         : lang(array('string' => 'Shared on {var:1}', 'vars' => $when));
@@ -886,10 +886,10 @@ function ws_channel_shares_state($viewer, $channel)
             $label = lang('The link is closed.');
         } elseif ((string) $link['link_mode'] === 'once') {
             $label = ((int) $link['used_at'] > 0)
-                ? lang(array('string' => 'The one-time link was opened on {var:1}; the guest goes on in that browser.', 'vars' => date('d.m.Y H:i', (int) $link['used_at'])))
+                ? lang(array('string' => 'The one-time link was opened on {var:1}; the guest goes on in that browser.', 'vars' => pg_short_time_text((int) $link['used_at'])))
                 : lang('A one-time link is waiting to be opened.');
         } else {
-            $label = lang(array('string' => 'The link is valid until {var:1}.', 'vars' => date('d.m.Y H:i', $expires)));
+            $label = lang(array('string' => 'The link is valid until {var:1}.', 'vars' => pg_short_time_text($expires)));
         }
 
         $seen = (int) $guest['last_seen_at'];
@@ -1881,7 +1881,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
                 'avatar_kind' => (string) ($sender['avatar_kind'] ?? ''),
                 'initials'    => (string) ($sender['initials'] ?? ''),
                 'tone'        => (int) ($sender['tone'] ?? 0),
-                'time'        => date('d.m.Y H:i', (int) $row['created_at']),
+                'time'        => pg_short_time_text((int) $row['created_at']),
                 // A file of a group whose head is listed goes with the head,
                 // as on the panel.
                 'file_group'  => (int) ($row['file_group'] ?? 0),
@@ -1909,7 +1909,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'initials'  => (string) ($sender['initials'] ?? ''),
             'tone'      => (int) ($sender['tone'] ?? 0),
             'html'      => $html,
-            'time'      => date('d.m.Y H:i', (int) $row['created_at']),
+            'time'      => pg_short_time_text((int) $row['created_at']),
             'edited'    => ((int) $row['edited_at'] > 0),
             'deleted'   => false,
             'parent'    => null,

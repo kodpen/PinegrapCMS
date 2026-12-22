@@ -73,30 +73,22 @@ function test_workspace_ref_search_fold_exact_columns()
 }
 
 // Every kind of the search asks the helper, with its names folded and its
-// numbers and addresses as typed.
+// numbers and addresses as typed. The kinds the panel's search box finds too
+// have their columns in ws_record_kinds()
+// (tests/search_shared_record_kinds_test.php).
 function test_workspace_ref_search_fold_every_kind()
 {
 	$kinds = array(
-		'order'          => "array('billing_first_name', 'billing_last_name', 'billing_company'))",
-		'product'        => "array('short_description'), array('name'))",
-		'contact'        => "array('first_name', 'last_name', \"CONCAT(first_name, ' ', last_name)\", 'company'), array('email_address'))",
 		'invoice'        => "array('a.title'), array('i.full_number'))",
-		'file'           => "array('name'))",
-		'page'           => "array('page_name'))",
 		'task'           => "array('title'))",
 		'channel'        => "array('name'))",
-		'product_group'  => "array('name', 'short_description'))",
-		'offer'          => "array('code', 'description'))",
 		'cart_quote'     => "array('c.first_name', 'c.last_name', \"CONCAT(c.first_name, ' ', c.last_name)\", 'c.company'), array('c.email_address'))",
-		'user_account'   => "array('user_username'), array('user_email'))",
 		'erp_account'    => "array('title'), array('email'))",
 		'waybill'        => "array('a.title'), array('w.full_number'))",
 		'receipt'        => "array('a.title', 'c.description'))",
 		'edoc'           => "array('supplier_title'), array('gib_number'))",
 		'erp_quote'      => "array('a.title'), array('q.full_number'))",
-		'form'           => "array('c.form_name'), array('f.reference_code'))",
 		'calendar_event' => "array('name', 'location'))",
-		'booking'        => "array('b.name', 's.name'), array('b.email', 'b.phone'))",
 		'plan'           => "array('title'))",
 	);
 
@@ -107,7 +99,11 @@ function test_workspace_ref_search_fold_every_kind()
 		$cases[$parts[$i]] = $parts[$i + 1];
 	}
 
-	pg_assert_same(array(), array_values(array_diff(array_keys($cases), array_keys($kinds))), 'a new kind says here which columns it folds');
+	$shared = array_keys(array_filter(ws_record_kinds(), function ($entry) {
+		return isset($entry['search']);
+	}));
+
+	pg_assert_same(array(), array_values(array_diff(array_keys($cases), array_keys($kinds), $shared)), 'a new kind says here which columns it folds');
 
 	foreach ($kinds as $kind => $columns) {
 		$case = $cases[$kind] ?? '';

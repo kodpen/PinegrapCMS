@@ -377,13 +377,13 @@ if (!$_POST) {
     if (!$complete) {
         $output_buttons =
             '<button type="submit" name="complete_button" value="Complete" class="btn my-1  btn-solid theme-secondary"><span class="material-icons me-3">radio_button_unchecked</span><span class="pg-btn-label">' . lang(array('string'=>'Convert Complete') ) . '</span></button>
-            <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-success "><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>';
+            <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-success " data-pg-save-shortcut><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>';
 
     // Otherwise the form is complete, so show different buttons.
     } else {
         $output_buttons =
             '<button type="submit" name="incomplete_button" value="Incomplete" class="btn my-1  btn-solid theme-warning "><span class="material-icons me-3">radio_button_checked</span><span class="pg-btn-label">' . lang(array('string'=>'Convert Incomplete') ) . '</span></button>
-            <button type="submit" name="save_button" value="Save" class="btn my-1  btn-solid theme-success "><span class="material-icons me-3">save</span><span class="pg-btn-label" >' . lang(array('string'=>'Save') ) . '</span></button>';
+            <button type="submit" name="save_button" value="Save" class="btn my-1  btn-solid theme-success " data-pg-save-shortcut><span class="material-icons me-3">save</span><span class="pg-btn-label" >' . lang(array('string'=>'Save') ) . '</span></button>';
     }
     
     // Where it was talked about in the workspace, and the tasks about it.

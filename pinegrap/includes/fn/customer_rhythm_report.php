@@ -62,7 +62,7 @@ function pg_customer_rhythm_came_back($orders, $reminded_at, $came_back_order_id
         }
 
         if (($found === null) || ($time < $found['at']) || (($time === $found['at']) && ((int) $order['id'] < $found['id']))) {
-            $found = array('id' => (int) $order['id'], 'amount' => (int) pg_customer_value_order_amount($order), 'at' => $time);
+            $found = array('id' => (int) $order['id'], 'amount' => (int) pg_customer_value_order_base($order), 'at' => $time);
         }
     }
 
@@ -1003,7 +1003,7 @@ function pg_customer_rhythm_contact_due($row, $summary, $settings, $now)
     $key = (string) $row['customer_key'];
     $columns = array('id', 'order_date', 'total', 'status', 'billing_email_address', 'contact_id');
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at') as $column) {
+    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }

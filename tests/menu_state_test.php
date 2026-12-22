@@ -129,3 +129,15 @@ function test_menu_widening_never_animates_the_page_grid()
 	pg_assert_contains("#menu.pg-menu-moving .list-group-item .pg-mi [data-m] {\n    animation: none;", $css, 'no icon move while the rail moves');
 	pg_assert_contains("menu.classList.add('pg-menu-moving');", $js, 'marked while the rail moves');
 }
+
+// A px width stayed put while the labels grew with the browser's text size,
+// so at 24 px the open menu cut "Page Design Studio" and "Workspace".
+function test_menu_width_grows_with_the_text_size()
+{
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_contains('--pg-rail-w-expanded: max(256px, min(16rem, 25vw));', $css, 'the open menu, a quarter of the window at most');
+	pg_assert_contains('--pg-menu-drawer-w: min(max(280px, 17.5rem), 84vw);', $css, 'the drawer below lg');
+	pg_assert_same(0, substr_count($css, 'min(280px, 84vw)'), 'no drawer width of its own');
+	pg_assert_same(4, substr_count($css, 'var(--pg-menu-drawer-w)'), 'both drawers and the two boxes laid in them');
+}

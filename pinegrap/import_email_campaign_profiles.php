@@ -245,6 +245,7 @@ if (!$_POST) {
     $imported_count = 0;
     $updated_count = 0;
     $skipped_count = 0;
+    $unchanged_count = 0;
 
     // Empty cells up to the last column used, for rows shorter than that.
     $empty_row = array_fill(0, max(array_column($columns, 'number')) + 1, '');
@@ -298,7 +299,7 @@ if (!$_POST) {
         // the name, or one an earlier row of this file wrote, are refused.
         $match = pg_email_campaign_profile_import_match(db_items(
             "SELECT
-                id, created_user_id, name, enabled, action, action_item_id, subject, format, page_id,
+                id, created_user_id, name, enabled, action, action_item_id, subject, format, body, page_id,
                 from_name, from_email_address, reply_email_address, bcc_email_address,
                 schedule_time, schedule_length, schedule_unit, schedule_period, schedule_base, purpose
             FROM email_campaign_profiles
@@ -426,7 +427,16 @@ if (!$_POST) {
                 unset($write[$column_name]);
             }
 
-            $id = $existing_profile['id'];
+            $id = (int) $existing_profile['id'];
+
+            // A row that changes nothing is not written: the profile keeps
+            // its last modified date and is not counted as updated.
+            if (pg_email_campaign_profile_import_unchanged($write, $existing_profile)) {
+                $written[$id] = $line;
+                $unchanged_count++;
+                continue;
+            }
+
             $sql_columns = '';
 
             foreach ($write as $column_name => $value) {
@@ -442,7 +452,6 @@ if (!$_POST) {
                 WHERE id = '" . e($id) . "'");
             
             $updated_count++;
-            $id = (int) $id;
 
         // Otherwise an existing campaign profile was not found, so create a new one.
         } else {
@@ -505,6 +514,10 @@ if (!$_POST) {
 
     } else {
         $message = lang(array('string'=>'No {var:1} have been imported or updated.','vars'=>array(lang('campaign profile'))));
+    }
+
+    if ($unchanged_count > 0) {
+        $message .= ' ' . lang(array('string' => '{var:1} campaign profile(s) were left as they are because the file changes nothing in them.', 'vars' => array(pg_format_number($unchanged_count, 0))));
     }
 
     if ($skipped_count > 0) {

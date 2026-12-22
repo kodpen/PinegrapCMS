@@ -86,8 +86,20 @@ $kinds = erp_cheque_kinds();
 $totals = erp_cheque_totals();
 $today = date('Y-m-d');
 
+// The list draws the first 500 of what the filters match; one more is asked
+// for to know it was cut, and only then are the others counted.
+$list_limit = 500;
+$list_filters = array('direction' => $direction, 'status' => $status, 'search' => $search);
+$cheques = erp_cheque_rows($list_filters + array('limit' => $list_limit + 1));
+$output_cut_note = '';
+
+if (count($cheques) > $list_limit) {
+    $cheques = array_slice($cheques, 0, $list_limit);
+    $output_cut_note = '<div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} of the {var:2} matching cheques and notes are shown: the open ones first, then the latest. Pick a status or search to see the others.', 'vars' => array(pg_format_number($list_limit, 0), pg_format_number(erp_cheque_count($list_filters), 0))))) . '</div>';
+}
+
 $output_rows = '';
-foreach (erp_cheque_rows(array('direction' => $direction, 'status' => $status, 'search' => $search)) as $row) {
+foreach ($cheques as $row) {
     $state = $statuses[(string) $row['status']] ?? array((string) $row['status'], 'secondary');
     $open = in_array((string) $row['status'], array('portfolio', 'deposited', 'given'), true);
     $late = $open && ((string) $row['due_date'] < $today);
@@ -247,6 +259,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
+                ' . $output_cut_note . '
             </div>
             ' . $output_new . '
         </div>

@@ -31,10 +31,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * of 'old'). The new text is not kept here: it is read from the block's
  * source, so a rule corrected twice goes straight to its last text.
  *
+ * 'with' names a rule, in a row above, that took over a part of this one: the
+ * old text goes only where that rule's text of today is, or the part would be
+ * lost beside a rule changed by hand.
+ *
  * A pull request that changes a block's rule adds the text it replaces, and
  * a step of the open version that calls the runner.
  *
- * @return array  rows array('selector' => '.pg-…', 'old' => array(string))
+ * @return array  rows array('selector' => '.pg-…', 'with' => '.pg-…' (optional), 'old' => array(string))
  */
 function pg_designer_block_rule_fixes()
 {
@@ -73,12 +77,42 @@ function pg_designer_block_rule_fixes()
         array('selector' => '.pg-photo-exif', 'old' => array(
             '.pg-photo-exif { font-variant-numeric: tabular-nums; border-top: 1px solid var(--bs-border-color); } .pg-photo-exif dd { font-family: var(--bs-font-monospace); }',
         )),
+        // The number, the tick and the chosen tab read on the primary fill in dark mode.
+        array('selector' => '.pg-campsite-marker', 'old' => array(
+            '.pg-campsite-marker { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: var(--bs-body-bg); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }',
+        )),
+        array('selector' => '.pg-cn-stages', 'old' => array(
+            '.pg-cn-stages > li { position: relative; padding: 0 0 1.5rem 2.75rem; } .pg-cn-stages > li::before { content: ""; position: absolute; left: .875rem; top: 1.75rem; bottom: 0; border-left: 2px solid var(--bs-border-color); } .pg-cn-stages > li:last-child { padding-bottom: 0; } .pg-cn-stages > li:last-child::before { display: none; } .pg-cn-stages .pg-cn-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); } .pg-cn-stages .pg-cn-done .pg-cn-dot { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--bs-body-bg); } .pg-cn-stages .pg-cn-now .pg-cn-dot { border-color: var(--bs-primary); color: var(--bs-primary); box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .2); }', /* @pg-site-output */
+        )),
+        array('selector' => '.pg-appstudio-switch', 'old' => array(
+            '.pg-appstudio-switch .pg-appstudio-stage { display: grid; } .pg-appstudio-switch .pg-appstudio-stage .pg-appstudio-phone { width: min(70vw, 18rem); } .pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility .45s; } .pg-appstudio-switch:has(.pg-appstudio-pick-1:checked) .pg-appstudio-shows-1, .pg-appstudio-switch:has(.pg-appstudio-pick-2:checked) .pg-appstudio-shows-2, .pg-appstudio-switch:has(.pg-appstudio-pick-3:checked) .pg-appstudio-shows-3 { opacity: 1; visibility: visible; } .pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:checked) .btn { color: var(--pg-on-primary, var(--bs-body-bg)); background-color: var(--bs-primary); border-color: var(--bs-primary); } .pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:focus-visible) .btn { outline: 2px solid currentColor; outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { transition: none; } }',
+        )),
+        // The days off in the darker of the two quiet text colours.
+        array('selector' => '.pg-clinic-rota', 'old' => array(
+            '.pg-clinic-rota { min-width: 46rem; margin: 0; } .pg-clinic-rota th, .pg-clinic-rota td { padding: .85rem .75rem; vertical-align: middle; } .pg-clinic-rota thead th { text-align: center; font-size: .875em; color: var(--bs-secondary-color); border-bottom: 2px solid var(--bs-primary-border-subtle); } .pg-clinic-rota tbody th { min-width: 12rem; } .pg-clinic-rota td { text-align: center; } .pg-clinic-rota .pg-clinic-session { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 50rem; font-size: .8125em; font-weight: 600; background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); } .pg-clinic-rota .pg-clinic-off { font-size: .8125em; color: var(--bs-tertiary-color); }',
+        )),
+        // The play button has a focus ring of its own.
+        array('selector' => '.pg-filmstudio-scope', 'old' => array(
+            '.pg-filmstudio-scope { position: relative; } .pg-filmstudio-scope .ratio { --bs-aspect-ratio: 41.84%; background-color: var(--bs-tertiary-bg); } .pg-filmstudio-scope .pg-filmstudio-play { position: absolute; top: 50%; left: 50%; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; padding: 0; font-size: 2rem; transform: translate(-50%, -50%); transition: transform .25s ease; box-shadow: 0 0 0 .5rem rgba(var(--bs-primary-rgb), .25); } .pg-filmstudio-scope .pg-filmstudio-play:hover, .pg-filmstudio-scope .pg-filmstudio-play:focus-visible { transform: translate(-50%, -50%) scale(1.12); } @media (prefers-reduced-motion: reduce) { .pg-filmstudio-scope .pg-filmstudio-play { transition: none; } }', /* @pg-site-output */
+        )),
+        // Each layer of the cake centres itself.
+        array('selector' => '.pg-bakery-cake', 'old' => array(
+            '.pg-bakery-cake { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 7.5rem; padding-bottom: .375rem; border-bottom: 4px solid var(--bs-border-color); } .pg-bakery-cake .pg-bakery-layer { height: 3.25rem; border-top: .625rem solid var(--bs-primary); border-radius: .75rem .75rem .25rem .25rem; background-color: var(--bs-primary-bg-subtle); box-shadow: inset 0 -.5rem 0 var(--bs-secondary-bg); } .pg-bakery-cake .pg-bakery-d15 { width: 60%; } .pg-bakery-cake .pg-bakery-d20 { width: 80%; } .pg-bakery-cake .pg-bakery-d25 { width: 100%; }',
+        )),
+        // An area has its dashed border outside a plot too: it moved from the plot's rule to the area's.
+        array('selector' => '.pg-campsite-area', 'old' => array(
+            '.pg-campsite-area { display: flex; align-items: center; justify-content: center; font-size: .8125rem; font-weight: 600; }',
+        )),
+        array('selector' => '.pg-campsite-plot', 'with' => '.pg-campsite-area', 'old' => array(
+            '.pg-campsite-plot { background: var(--bs-success-bg-subtle); border: 2px dashed var(--bs-success-border-subtle); border-radius: var(--bs-border-radius-lg); } .pg-campsite-plot .pg-campsite-area { border: 1px dashed var(--bs-success-text-emphasis); border-radius: var(--bs-border-radius); color: var(--bs-success-text-emphasis); }',
+        )),
     );
 }
 
 /**
- * Old rule text → the block's rule of today. A rule the sources no longer
- * have is left out, and so is an old text that is the rule of today again.
+ * Old rule text → array('today' => the block's rule of today, 'with' => the
+ * text that has to be there too, or ''). A rule the sources no longer have is
+ * left out, and so is an old text that is the rule of today again.
  */
 function pg_designer_block_rule_fixes_map()
 {
@@ -99,9 +133,16 @@ function pg_designer_block_rule_fixes_map()
             continue;
         }
 
+        $with = '';
+
+        if (isset($row['with'])) {
+            $with_name = substr($row['with'], 1);
+            $with = isset($source['rules'][$with_name]) ? $source['rules'][$with_name] : '';
+        }
+
         foreach ($row['old'] as $old) {
             if ($old !== $today) {
-                $map[$old] = $today;
+                $map[$old] = array('today' => $today, 'with' => $with);
             }
         }
     }
@@ -121,7 +162,12 @@ function pg_designer_block_rule_fixes_css($css)
 {
     $css = (string) $css;
 
-    foreach (pg_designer_block_rule_fixes_map() as $old => $today) {
+    foreach (pg_designer_block_rule_fixes_map() as $old => $fix) {
+        if ($fix['with'] !== '' && strpos($css, $fix['with']) === false) {
+            continue;
+        }
+
+        $today = $fix['today'];
         $length = strlen($old);
         $from = 0;
 

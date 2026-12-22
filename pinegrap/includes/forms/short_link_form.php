@@ -21,19 +21,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The destination type picker's options.
+ * The destination types that lead into the shop.
  *
+ * @return array
+ */
+function pg_short_link_form_shop_types()
+{
+    return array('product_group', 'product');
+}
+
+/**
+ * The destination type picker's options. With the shop switched off the
+ * types that lead into it are left out, but for the one the stored link has.
+ *
+ * @param string    $stored  the stored link's type, '' for a new link
+ * @param bool|null $shop_on null reads the site's switch
  * @return array  Label => value
  */
-function pg_short_link_form_destination_options()
+function pg_short_link_form_destination_options($stored = '', $shop_on = null)
 {
-    return array(
+    return pg_shop_choices(array(
         '-' . lang(array('string'=>'Select {var:1}','vars'=>lang('Destination Type'))) . '-' => '',
         lang('Page') => 'page',
         lang('Product Group') => 'product_group',
         lang('Product') => 'product',
         lang('URL') => 'url',
-        lang('File') => 'file');
+        lang('File') => 'file'), pg_short_link_form_shop_types(), $stored, $shop_on);
 }
 
 /**
@@ -166,10 +179,11 @@ function pg_short_link_form_cards($liveform, $form)
 {
     $form = array_merge(array('extra_rows' => '', 'status' => '', 'keep' => array(), 'state' => ''), $form);
     $keep = array_merge(array('product_group_id' => array(), 'product_id' => 0), $form['keep']);
+    $destination_options = pg_short_link_form_destination_options($form['keep']['destination_type'] ?? '');
     $style = pg_short_link_form_row_styles($liveform->get_field_value('destination_type'));
     $address_base = URL_SCHEME . HOSTNAME . OUTPUT_PATH;
     $name = (string) $liveform->get_field_value('name');
-    $destination_label = (string) array_search((string) $liveform->get_field_value('destination_type'), pg_short_link_form_destination_options(), true);
+    $destination_label = (string) array_search((string) $liveform->get_field_value('destination_type'), $destination_options, true);
 
     if ((string) $liveform->get_field_value('destination_type') === '') {
         $destination_label = '';
@@ -205,7 +219,7 @@ function pg_short_link_form_cards($liveform, $form)
                                     <div class="row">
                                         <div class="col-12 pg-field-span-6 my-3">
                                             <label for="destination_type" class="form-label">' . lang('Destination Type') . '</label>
-                                            ' . $liveform->output_field(array('type'=>'select', 'id'=>'destination_type', 'class'=>'form-control collapse-if-selected', 'name'=>'destination_type', 'options'=>pg_short_link_form_destination_options(), 'onchange'=>'change_short_link_destination_type(this.options[this.selectedIndex].value)', 'data-bs-target'=>'#options_row', 'required'=>'required')) . '
+                                            ' . $liveform->output_field(array('type'=>'select', 'id'=>'destination_type', 'class'=>'form-control collapse-if-selected', 'name'=>'destination_type', 'options'=>$destination_options, 'onchange'=>'change_short_link_destination_type(this.options[this.selectedIndex].value)', 'data-bs-target'=>'#options_row', 'required'=>'required')) . '
                                         </div>
                                     </div>
                                     <div class="collapse" id="options_row">
@@ -512,11 +526,13 @@ function pg_short_link_form_name_binned($name, $ignore_id)
  * its lists keep it, marked.
  *
  * @param liveform $liveform
- * @param array|null $current  The stored link (page_id, product_group_id,
- *                             product_id, file_id); null on create
+ * @param array|null $current  The stored link (destination_type, page_id,
+ *                             product_group_id, product_id, file_id); null
+ *                             on create
+ * @param bool|null $shop_on   null reads the site's switch
  * @return mixed  The page_id to save, 0 when the destination has none
  */
-function pg_short_link_form_validate_destination($liveform, $current)
+function pg_short_link_form_validate_destination($liveform, $current, $shop_on = null)
 {
     // Whether the posted value is what the edited link already points at.
     $kept = function ($value, $column) use ($current) {
@@ -542,6 +558,14 @@ function pg_short_link_form_validate_destination($liveform, $current)
         )
     ) {
         $liveform->mark_error('destination_type', lang('The destination type is not valid.'));
+    }
+
+    // With the shop switched off only the type the link already has may lead into it.
+    if (
+        ($liveform->check_field_error('destination_type') == false)
+        && pg_shop_choice_refused($liveform->get_field_value('destination_type'), pg_short_link_form_shop_types(), $current['destination_type'] ?? '', $shop_on)
+    ) {
+        $liveform->mark_error('destination_type', lang('E-commerce is not enabled on this site.'));
     }
 
     // If there is not already an error for the destination type, then validate other fields.

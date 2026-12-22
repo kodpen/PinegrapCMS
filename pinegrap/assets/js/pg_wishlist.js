@@ -16,8 +16,9 @@
  * is pressed (aria-pressed, the active class, bi-heart-fill for a bi-heart
  * icon), and all of them lose the mark; their classes are never touched.
  * Without that answer they stay hidden: a heart that could not save anything
- * is not offered. A page the browser brings back from its back/forward
- * cache asks again, since the list and the token may have changed meanwhile.
+ * is not offered, nor is one in a browser that keeps no cookies. A page the
+ * browser brings back from its back/forward cache asks again, since the list
+ * and the token may have changed meanwhile.
  *
  * A click saves or removes the product: every heart of it on the page
  * follows at once, and goes back if the server refuses, whose words are
@@ -130,6 +131,20 @@
                 if (productOf(el) !== id) return;
                 if (on) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy');
             });
+        }
+
+        // Whether a cookie written here can be read back. navigator.cookieEnabled
+        // is no answer: Chromium says true with every cookie blocked, and in a
+        // frame of another site.
+        function keepsCookies() {
+            try {
+                doc.cookie = 'pg_cookie_test=1; path=/; SameSite=Lax';
+                var kept = /(?:^|; )pg_cookie_test=1/.test(doc.cookie);
+                doc.cookie = 'pg_cookie_test=; path=/; max-age=0; SameSite=Lax';
+                return kept;
+            } catch (e) {
+                return false;
+            }
         }
 
         // The polite status line a refusal is read out in, visually hidden;
@@ -290,11 +305,14 @@
         }
 
         function start() {
+            var view = env.window;
             if (!hearts().length || !config.url) return Promise.resolve(false);
+            // A browser that keeps no cookies loses the list with every
+            // request: the hearts stay hidden, as without an answer.
+            if (!keepsCookies()) return Promise.resolve(false);
             statusBox();
             doc.addEventListener('click', onClick);
             doc.addEventListener('pg-civ-product-change', onProductChange);
-            var view = env.window;
             if (view && typeof view.addEventListener === 'function') {
                 // A page brought back from the back/forward cache runs no
                 // script again and keeps the list and the token of its first

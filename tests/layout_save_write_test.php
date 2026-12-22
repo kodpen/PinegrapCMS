@@ -17,9 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // Runs pg_layout_save() in a fresh PHP with the layout folder at $dir and
-// returns the result with the UPDATE queries it ran. Null when PHP cannot be
-// started again.
-function layout_save_write_test_run($dir, $content)
+// returns the result with the UPDATE queries it ran. $stored is a layout the
+// page has already; $full_disk lets no file grow past 8 KB, the short write a
+// full disk gives. Null when PHP cannot be started again.
+function layout_save_write_test_run($dir, $content, $stored = null, $full_disk = false)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -46,6 +47,7 @@ function log_activity($s) {}
 function db_item($sql) { return array('id' => 12, 'name' => 'contact'); }
 function db($sql) { $GLOBALS['updates'][] = $sql; return true; }
 
+require $pg_dir . '/includes/fn/files.php';
 require $pg_dir . '/includes/fn/layouts.php';
 
 $result = pg_layout_save(12, $content);
@@ -63,16 +65,28 @@ PHP;
 
 	if ($dir === null) {
 		mkdir($base . '/layouts');
+
+		if ($stored !== null) {
+			file_put_contents($base . '/layouts/12.php', $stored);
+		}
+	}
+
+	$command = escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1';
+
+	if ($full_disk) {
+		$command = 'sh -c ' . escapeshellarg("trap '' XFSZ; ulimit -f 16; exec " . $command);
 	}
 
 	$lines = array();
 	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@exec($command, $lines, $code);
 
 	$written = ($dir === null) ? @file_get_contents($base . '/layouts/12.php') : false;
 
-	foreach ((array) @glob($base . '/layouts/*') as $f) {
-		@unlink($f);
+	$left = is_dir($base . '/layouts') ? array_values(array_diff(scandir($base . '/layouts'), array('.', '..'))) : array();
+
+	foreach ($left as $name) {
+		@unlink($base . '/layouts/' . $name);
 	}
 	@rmdir($base . '/layouts');
 	@unlink($base . '/generate_layout_content.php');
@@ -86,6 +100,7 @@ PHP;
 	}
 
 	$result['written'] = $written;
+	$result['left'] = $left;
 
 	return $result;
 }
@@ -122,4 +137,25 @@ function test_layout_save_written_layout_marks_modified()
 	pg_assert_same('<div>changed</div>', $run['written']);
 	pg_assert_same(1, count($run['updates']));
 	pg_assert_contains("layout_modified = '1'", $run['updates'][0]);
+}
+
+// On a full disk the layout stored before stays whole: written over in place,
+// it was cut off while the editor said that nothing had been saved.
+function test_layout_save_full_disk_keeps_the_stored_layout()
+{
+	if (DIRECTORY_SEPARATOR === '\\') {
+		return;
+	}
+
+	$run = layout_save_write_test_run(null, str_repeat('<p>new</p>', 2000), '<div>stored</div>', true);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_false($run['result']['ok'], 'not saved');
+	pg_assert_same('<div>stored</div>', $run['written'], 'the stored layout is whole');
+	pg_assert_same(array('12.php'), $run['left'], 'no temporary file is left');
+	pg_assert_same(array(), $run['updates'], 'the page row is not touched');
 }

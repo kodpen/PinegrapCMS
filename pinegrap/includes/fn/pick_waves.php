@@ -626,7 +626,7 @@ function pg_pick_wave_lines($wave_id)
         $product_id = (int) $item['product_id'];
         $location_id = pg_pick_location_of($item['stock_location_id']);
         $bin = pg_pick_line_bin(isset($bins[$product_id]) ? $bins[$product_id] : array(), $location_id, $default_location_id);
-        $name = trim(strip_tags((string) $item['short_description']));
+        $name = pg_product_title_text($item['short_description']);
 
         $rows[] = array(
             'product_id' => $product_id,

@@ -283,7 +283,7 @@ function pg_dashboard_best_sellers($since, $limit)
 {
     $out = array();
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql('(oi.price * oi.quantity)', 'o'))) as $row) {
+    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o'))) as $row) {
 
         $out[] = array(
             'id'         => (int) $row['id'],

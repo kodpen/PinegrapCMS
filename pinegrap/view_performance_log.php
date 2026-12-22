@@ -1,6 +1,6 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Performance monitor report — backend admin view of perf_log table populated
  * by the shutdown handler in functions.php (perf_monitor_shutdown).
@@ -28,7 +28,67 @@ $user = validate_user();
 validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
 $liveform = new liveform('view_performance_log');
+
+// ---- Filters ---------------------------------------------------------------
+//
+// Read before the reset, which lands back on the view it was sent from. One
+// sent as an array (?range[]=x) counts as not given: it ended in an error page.
+
+// The query counts arrive with the 2026.4.8 upgrade (8.15). Until then their
+// columns are left out of the sort, the queries and the tables below.
+$has_query_stats = pg_schema_has('perf_stats', 'total_queries') && pg_schema_has('perf_stats', 'max_queries');
+
+$area_options = array(
+    ''         => lang('All areas'),
+    'backend'  => lang('Backend'),
+    'frontend' => lang('Frontend'),
+);
+
+// Each sort key is the row key pg_perf_report() sorts by.
+$slow_sort_keys = array('area', 'label', 'hits', 'avg_ms', 'max_ms', 'avg_kb', 'max_kb', 'avg_cpu');
+
+if ($has_query_stats) {
+    $slow_sort_keys[] = 'avg_queries';
+    $slow_sort_keys[] = 'max_queries';
+}
+
+$sort_directions = array('asc' => 'asc', 'desc' => 'desc');
+
+$filter_defaults = array(
+    'range'     => '7',
+    'area'      => '',
+    'search'    => '',
+    'slow_sort' => 'avg_ms',
+    'slow_dir'  => 'desc',
+    'mem_sort'  => 'max_kb',
+    'mem_dir'   => 'desc',
+);
+
+$filters = pg_log_filters_checked($_GET, array(
+    'range'     => pg_log_periods(),
+    'area'      => $area_options,
+    'slow_sort' => array_flip($slow_sort_keys),
+    'slow_dir'  => $sort_directions,
+    'mem_sort'  => array_flip(array('area', 'label', 'hits', 'max_kb', 'avg_kb', 'avg_ms')),
+    'mem_dir'   => $sort_directions,
+), $filter_defaults);
+
+// Free-text search across request_url + script_name. Trim to drop accidental whitespace,
+// cap length to keep query plans sane on a heavily indexed table. The cap counts
+// characters, so a multi-byte letter is never cut in half (a broken byte sequence
+// printed back as an empty box).
+$filters['search'] = pg_log_search_term(isset($_GET['search']) ? $_GET['search'] : '', 200);
+
+$range = $filters['range'];
+$area = $filters['area'];
+$search = $filters['search'];
+$slow_sort = $filters['slow_sort'];
+$slow_dir = $filters['slow_dir'];
+$mem_sort = $filters['mem_sort'];
+$mem_dir = $filters['mem_dir'];
+$list_url = pg_log_filters_url('view_performance_log.php', $filters, $filter_defaults);
 
 // ---- Reset (clear all log data) -------------------------------------------
 // TRUNCATE on the perf_log table, allowed by the activity log's rule for
@@ -53,43 +113,14 @@ if (isset($_POST['submit_clear'])) {
         log_activity(lang('cleared all performance log data'), $_SESSION['sessionusername']);
         $liveform->add_notice(lang('Performance log data has been cleared.'));
     }
-    // Preserve the active filters so the user lands back on the same view
-    // they were looking at, just empty. `go()` prepends URL_SCHEME +
-    // HOSTNAME — we still need to give it the absolute path so the
-    // resulting URL is `https://host/<software-dir>/...` (matches the
-    // pattern every other admin redirect uses, e.g. add_gift_card.php).
-    $_redirect_qs = array();
-    foreach (array('range','area','search','slow_sort','slow_dir','mem_sort','mem_dir') as $_qk) {
-        if (isset($_POST[$_qk]) && $_POST[$_qk] !== '') $_redirect_qs[$_qk] = $_POST[$_qk];
-    }
-    go(PATH . SOFTWARE_DIRECTORY . '/view_performance_log.php' . ($_redirect_qs ? '?' . http_build_query($_redirect_qs) : ''));
+    // The clear form posts to the filtered address, so the user lands back on
+    // the same view, just empty. go() needs the absolute path.
+    go(PATH . SOFTWARE_DIRECTORY . '/' . $list_url);
 }
 
-// ---- Filters ---------------------------------------------------------------
+// ---- Conditions ------------------------------------------------------------
 
-$range_options = array(
-    '1'  => lang('Last 24 hours'),
-    '7'  => lang('Last 7 days'),
-    '30' => lang('Last 30 days'),
-);
-// Each filter is one value; one sent as an array (?range[]=x) counts as not
-// given: it ended in an error page.
-$range = isset($_GET['range']) && is_string($_GET['range']) && isset($range_options[$_GET['range']]) ? $_GET['range'] : '7';
-$range_seconds = (int) $range * 86400;
-$start_timestamp = time() - $range_seconds;
-
-$area_options = array(
-    ''         => lang('All areas'),
-    'backend'  => lang('Backend'),
-    'frontend' => lang('Frontend'),
-);
-$area = isset($_GET['area']) && is_string($_GET['area']) && isset($area_options[$_GET['area']]) ? $_GET['area'] : '';
-
-// Free-text search across request_url + script_name. Trim to drop accidental whitespace,
-// cap length to keep query plans sane on a heavily indexed table. The cap counts
-// characters, so a multi-byte letter is never cut in half (a broken byte sequence
-// printed back as an empty box).
-$search = pg_log_search_term(isset($_GET['search']) ? $_GET['search'] : '', 200);
+$start_timestamp = time() - (int) $range * 86400;
 
 $where = "WHERE log_timestamp >= " . (int) $start_timestamp;
 if ($area !== '') {
@@ -100,33 +131,6 @@ if ($search !== '') {
     $like = '%' . escape_like($search) . '%';
     $where .= " AND (request_url LIKE '" . escape($like) . "' OR script_name LIKE '" . escape($like) . "')";
 }
-
-// Sort whitelists — never interpolate raw GET values into ORDER BY.
-// Each entry maps a stable URL key to the row key pg_perf_report() sorts by.
-$slow_sort_columns = array(
-    'area'    => 'area',
-    'label'   => 'label',
-    'hits'    => 'hits',
-    'avg_ms'  => 'avg_ms',
-    'max_ms'  => 'max_ms',
-    'avg_kb'  => 'avg_kb',
-    'max_kb'  => 'max_kb',
-    'avg_cpu' => 'avg_cpu',
-);
-$mem_sort_columns = array(
-    'area'   => 'area',
-    'label'  => 'label',
-    'hits'   => 'hits',
-    'max_kb' => 'max_kb',
-    'avg_kb' => 'avg_kb',
-    'avg_ms' => 'avg_ms',
-);
-
-$slow_sort = (isset($_GET['slow_sort']) && is_string($_GET['slow_sort']) && isset($slow_sort_columns[$_GET['slow_sort']])) ? $_GET['slow_sort'] : 'avg_ms';
-$slow_dir  = (isset($_GET['slow_dir']) && is_string($_GET['slow_dir']) && strtolower($_GET['slow_dir']) === 'asc') ? 'asc' : 'desc';
-
-$mem_sort = (isset($_GET['mem_sort']) && is_string($_GET['mem_sort']) && isset($mem_sort_columns[$_GET['mem_sort']])) ? $_GET['mem_sort'] : 'max_kb';
-$mem_dir  = (isset($_GET['mem_dir']) && is_string($_GET['mem_dir']) && strtolower($_GET['mem_dir']) === 'asc') ? 'asc' : 'desc';
 
 // ---- Detect missing table (migration not yet run) --------------------------
 
@@ -172,20 +176,8 @@ if (!$table_exists) {
     exit;
 }
 
-// The query counts arrive with the 2026.4.8 upgrade (8.15). Until then their
-// columns are left out of the queries and of the tables below.
-$has_query_stats = pg_schema_has('perf_stats', 'total_queries') && pg_schema_has('perf_stats', 'max_queries');
+// The slow requests' own query count came with the same upgrade.
 $has_query_log = pg_schema_has('perf_log', 'query_count');
-
-if ($has_query_stats) {
-    $slow_sort_columns['avg_queries'] = 'avg_queries';
-    $slow_sort_columns['max_queries'] = 'max_queries';
-
-    // The sort was resolved against the list before these keys were added.
-    if (isset($_GET['slow_sort']) && is_string($_GET['slow_sort']) && isset($slow_sort_columns[$_GET['slow_sort']])) {
-        $slow_sort = $_GET['slow_sort'];
-    }
-}
 
 // ---- Summary KPIs ----------------------------------------------------------
 //
@@ -297,11 +289,12 @@ function pmon_area_badge($area) {
     return '<span class="badge theme-success">' . lang('Frontend') . '</span>';
 }
 
-// Build a sortable column header. $base_params are the GET params that should be preserved
-// across clicks (range, area, search, plus the OTHER table's sort state). The link toggles
+// Build a sortable column header. $filters and $filter_defaults make the link's address, so
+// the filters and the OTHER table's sort are preserved across clicks. The link toggles
 // asc/desc when clicking the active column; otherwise defaults to desc (most useful first).
-function pmon_sort_header($key, $label, $sort_param, $dir_param, $current_sort, $current_dir, $base_params, $extra_th_classes = '') {
-    $is_active = ($key === $current_sort);
+function pmon_sort_header($key, $label, $sort_param, $dir_param, $filters, $filter_defaults, $extra_th_classes = '') {
+    $current_dir = $filters[$dir_param];
+    $is_active = ($key === $filters[$sort_param]);
     $next_dir = 'desc';
     $arrow = '<i class="bi bi-arrow-down-up fg-3 ms-1 small"></i>';
     // The caret alone shows the direction only to the eye.
@@ -317,28 +310,11 @@ function pmon_sort_header($key, $label, $sort_param, $dir_param, $current_sort, 
             $aria_sort = ' aria-sort="descending"';
         }
     }
-    $params = $base_params;
-    $params[$sort_param] = $key;
-    $params[$dir_param]  = $next_dir;
-    $href = 'view_performance_log.php?' . h(http_build_query($params));
+    $filters[$sort_param] = $key;
+    $filters[$dir_param]  = $next_dir;
+    $href = h(pg_log_filters_url('view_performance_log.php', $filters, $filter_defaults));
     $th_class = trim($extra_th_classes . ($is_active ? ' table-active' : ''));
     return '<th class="' . $th_class . '"' . $aria_sort . '><a href="' . $href . '" class="text-decoration-none fg-body d-inline-flex align-items-center">' . $label . $arrow . '</a></th>';
-}
-
-// ---- Build filter form -----------------------------------------------------
-
-// The period keys are numeric, so PHP holds them as integers; $range is the
-// string from the address (or the '7' default), compared as a string.
-$range_select = '';
-foreach ($range_options as $value => $label) {
-    $selected = ((string) $value === $range) ? ' selected' : '';
-    $range_select .= '<option value="' . h($value) . '"' . $selected . '>' . h($label) . '</option>';
-}
-
-$area_select = '';
-foreach ($area_options as $value => $label) {
-    $selected = ($value === $area) ? ' selected' : '';
-    $area_select .= '<option value="' . h($value) . '"' . $selected . '>' . h($label) . '</option>';
 }
 
 // ---- Build slowest pages table --------------------------------------------
@@ -422,48 +398,30 @@ if ($recent_slow_result && mysqli_num_rows($recent_slow_result) > 0) {
 
 // ---- Sortable column headers ----------------------------------------------
 
-// Each table preserves the other table's sort state (and the global filters)
-// when its own headers are clicked, so users can sort one table without
-// disturbing the other.
-$base_params_slow = array(
-    'range'     => $range,
-    'area'      => $area,
-    'search'    => $search,
-    'mem_sort'  => $mem_sort,
-    'mem_dir'   => $mem_dir,
-);
-$base_params_mem = array(
-    'range'     => $range,
-    'area'      => $area,
-    'search'    => $search,
-    'slow_sort' => $slow_sort,
-    'slow_dir'  => $slow_dir,
-);
-
 $slowest_thead =
     '<tr>'
-    . pmon_sort_header('area',    lang('Area'),         'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow)
-    . pmon_sort_header('label',   lang('Page'),         'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow)
-    . pmon_sort_header('hits',    lang('Hits'),         'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-    . pmon_sort_header('avg_ms',  lang('Avg Time'),     'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-    . pmon_sort_header('max_ms',  lang('Max Time'),     'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-    . pmon_sort_header('avg_kb',  lang('Avg Memory'),   'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-    . pmon_sort_header('max_kb',  lang('Peak Memory'),  'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-    . pmon_sort_header('avg_cpu', lang('Avg CPU'),      'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
+    . pmon_sort_header('area',    lang('Area'),         'slow_sort', 'slow_dir', $filters, $filter_defaults)
+    . pmon_sort_header('label',   lang('Page'),         'slow_sort', 'slow_dir', $filters, $filter_defaults)
+    . pmon_sort_header('hits',    lang('Hits'),         'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('avg_ms',  lang('Avg Time'),     'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('max_ms',  lang('Max Time'),     'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('avg_kb',  lang('Avg Memory'),   'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('max_kb',  lang('Peak Memory'),  'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('avg_cpu', lang('Avg CPU'),      'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
     . ($has_query_stats
-        ? pmon_sort_header('avg_queries', lang('Avg Queries'), 'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
-          . pmon_sort_header('max_queries', lang('Max Queries'), 'slow_sort', 'slow_dir', $slow_sort, $slow_dir, $base_params_slow, 'text-end')
+        ? pmon_sort_header('avg_queries', lang('Avg Queries'), 'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
+          . pmon_sort_header('max_queries', lang('Max Queries'), 'slow_sort', 'slow_dir', $filters, $filter_defaults, 'text-end')
         : '')
     . '</tr>';
 
 $memory_thead =
     '<tr>'
-    . pmon_sort_header('area',   lang('Area'),        'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem)
-    . pmon_sort_header('label',  lang('Page'),        'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem)
-    . pmon_sort_header('hits',   lang('Hits'),        'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem, 'text-end')
-    . pmon_sort_header('max_kb', lang('Peak Memory'), 'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem, 'text-end')
-    . pmon_sort_header('avg_kb', lang('Avg Memory'),  'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem, 'text-end')
-    . pmon_sort_header('avg_ms', lang('Avg Time'),    'mem_sort', 'mem_dir', $mem_sort, $mem_dir, $base_params_mem, 'text-end')
+    . pmon_sort_header('area',   lang('Area'),        'mem_sort', 'mem_dir', $filters, $filter_defaults)
+    . pmon_sort_header('label',  lang('Page'),        'mem_sort', 'mem_dir', $filters, $filter_defaults)
+    . pmon_sort_header('hits',   lang('Hits'),        'mem_sort', 'mem_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('max_kb', lang('Peak Memory'), 'mem_sort', 'mem_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('avg_kb', lang('Avg Memory'),  'mem_sort', 'mem_dir', $filters, $filter_defaults, 'text-end')
+    . pmon_sort_header('avg_ms', lang('Avg Time'),    'mem_sort', 'mem_dir', $filters, $filter_defaults, 'text-end')
     . '</tr>';
 
 // ---- Output ---------------------------------------------------------------
@@ -476,29 +434,49 @@ echo pg_page_shell(array(
     'heading_description' => h(lang('Per-request runtime metrics recorded after each response is flushed to the client.')),
 ));
 
-// The toolbar: the filter form at the right end, the clear dialog after it.
+// A period whose read did not finish shows a dash, never a zero.
+$figures = array(
+    pg_report_view_figure(lang('Total Requests'), $unread ? '—' : pg_format_number($total, 0), 'bi-activity', 'blue'),
+    pg_report_view_figure(
+        lang('Average Duration'),
+        $unread ? '—' : pg_format_number(round((float) $summary['avg_duration']), 0) . ' ms',
+        'bi-stopwatch',
+        'amber',
+        $unread ? '' : lang(array(
+            'string' => '{var:1} slow request{suffix:1}',
+            'vars'   => pg_format_number($slow_total, 0),
+            'suffix' => ($slow_total == 1 ? '' : 's'),
+        )) . ' · ' . lang('max') . ': ' . pg_format_number((int) $summary['max_duration'], 0) . ' ms'
+    ),
+    pg_report_view_figure(
+        lang('Average Peak Memory'),
+        $unread ? '—' : pmon_format_kb($summary['avg_memory']),
+        'bi-memory',
+        'violet',
+        $unread ? '' : lang('Peak') . ': ' . pmon_format_kb($summary['max_memory'])
+    ),
+    pg_report_view_figure(lang('Average CPU Time'), $unread ? '—' : pg_format_number(round((float) $summary['avg_cpu']), 0) . ' ms', 'bi-cpu', 'teal', lang('User + system')),
+);
+
+// The toolbar: the period and area selects, the search, the clear dialog's
+// button at the right end.
+$filter_keep = array_keys($filter_defaults);
+
 echo '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
-        'search'   => '<form action="view_performance_log.php" method="get" class="pg-toolbar-filter disable_shortcut d-inline-flex flex-wrap row-gap-2 gap-2 align-items-center" role="search">
-            <input type="hidden" name="slow_sort" value="' . h($slow_sort) . '">
-            <input type="hidden" name="slow_dir" value="' . h($slow_dir) . '">
-            <input type="hidden" name="mem_sort" value="' . h($mem_sort) . '">
-            <input type="hidden" name="mem_dir" value="' . h($mem_dir) . '">
+        'search'   => array(
+            pg_filter_select('range', pg_log_periods(), $range, array('keep' => $filter_keep, 'label' => lang('Period'), 'icon' => 'calendar3', 'action' => 'view_performance_log.php', 'id' => 'perf_log_range')),
+            pg_filter_select('area', $area_options, $area, array('keep' => $filter_keep, 'label' => lang('Area'), 'icon' => 'window', 'action' => 'view_performance_log.php', 'id' => 'perf_log_area')),
+            '<form action="view_performance_log.php" method="get" class="pg-toolbar-filter disable_shortcut d-inline-flex gap-2 align-items-center" role="search">
+            ' . pg_log_filters_hidden($filters, $filter_defaults, 'search') . '
             <div class="input-group input-group-sm w-auto flex-nowrap">
                 <label for="perf_log_search" class="input-group-text" title="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . lang('Search') . '</span></label>
                 <input type="search" id="perf_log_search" name="search" value="' . h($search) . '" class="form-control form-control-sm w-auto" maxlength="200" placeholder="' . h(lang('Search by page...')) . '">
             </div>
-            <div class="input-group input-group-sm w-auto flex-nowrap">
-                <label for="perf_log_range" class="input-group-text" title="' . h(lang('Time Range')) . '"><i class="bi bi-clock-history" aria-hidden="true"></i><span class="visually-hidden">' . lang('Time Range') . '</span></label>
-                <select id="perf_log_range" name="range" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $range_select . '</select>
-            </div>
-            <div class="input-group input-group-sm w-auto flex-nowrap">
-                <label for="perf_log_area" class="input-group-text" title="' . h(lang('Area')) . '"><i class="bi bi-window" aria-hidden="true"></i><span class="visually-hidden">' . lang('Area') . '</span></label>
-                <select id="perf_log_area" name="area" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $area_select . '</select>
-            </div>
-            <button type="submit" class="btn btn-sm btn-solid theme-primary" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
+            <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
         </form>',
+        ),
         'overflow' => $can_clear ? '<button type="button" class="pg-icon-button" data-bs-toggle="dialog" data-bs-target="#perf-log-clear-modal" title="' . h(lang('Clear all performance log data')) . '" aria-label="' . h(lang('Clear all performance log data')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>' : '',
     ), array('class' => 'mb-5')) . '
     <div class="row">
@@ -509,19 +487,12 @@ echo '
             <!-- Clear-all confirm modal: TRUNCATE the perf_log table.
                  Posts back to this page with submit_clear=1 + the standard
                  CSRF token (same pattern other destructive admin actions
-                 follow). Active filters are forwarded so the user lands
-                 on the same view, just empty. -->
+                 follow). The address keeps the active filters, so the user
+                 lands on the same view, just empty. -->
             <dialog class="dialog pg-dialog-centered" id="perf-log-clear-modal" aria-labelledby="perf-log-clear-title">
-                        <form action="view_performance_log.php" method="post">
+                        <form action="' . h($list_url) . '" method="post">
                             ' . get_token_field() . '
                             <input type="hidden" name="submit_clear" value="1">
-                            <input type="hidden" name="range"     value="' . h($range)     . '">
-                            <input type="hidden" name="area"      value="' . h($area)      . '">
-                            <input type="hidden" name="search"    value="' . h($search)    . '">
-                            <input type="hidden" name="slow_sort" value="' . h($slow_sort) . '">
-                            <input type="hidden" name="slow_dir"  value="' . h($slow_dir)  . '">
-                            <input type="hidden" name="mem_sort"  value="' . h($mem_sort)  . '">
-                            <input type="hidden" name="mem_dir"   value="' . h($mem_dir)   . '">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="perf-log-clear-title"><i class="bi bi-exclamation-triangle fg-danger me-3"></i>' . lang('Clear Performance Log') . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -537,47 +508,7 @@ echo '
                         </form>
             </dialog>
 
-            <div class="row mb-7 g-5">
-                <div class="col-6 md:col-3">
-                    <div class="card h-100">
-                        <div class="card-body py-5">
-                            <div class="small fg-secondary">' . lang('Total Requests') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number($total, 0)) . '</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-6 md:col-3">
-                    <div class="card h-100">
-                        <div class="card-body py-5">
-                            <div class="small fg-secondary">' . lang('Average Duration') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number(round((float) $summary['avg_duration']), 0) . ' <small>ms</small>') . '</div>
-                            <div class="small fg-secondary">' . ($unread ? '' : lang(array(
-                                'string' => '{var:1} slow request{suffix:1}',
-                                'vars'   => pg_format_number($slow_total, 0),
-                                'suffix' => ($slow_total == 1 ? '' : 's'),
-                            )) . ' · ' . lang('max') . ': ' . pg_format_number((int) $summary['max_duration'], 0) . ' ms') . '</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-6 md:col-3">
-                    <div class="card h-100">
-                        <div class="card-body py-5">
-                            <div class="small fg-secondary">' . lang('Average Peak Memory') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pmon_format_kb($summary['avg_memory'])) . '</div>
-                            <div class="small fg-secondary">' . ($unread ? '' : lang('Peak') . ': ' . pmon_format_kb($summary['max_memory'])) . '</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-6 md:col-3">
-                    <div class="card h-100">
-                        <div class="card-body py-5">
-                            <div class="small fg-secondary">' . lang('Average CPU Time') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number(round((float) $summary['avg_cpu']), 0) . ' <small>ms</small>') . '</div>
-                            <div class="small fg-secondary">' . lang('User + system') . '</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <div class="mb-7">' . pg_report_figures_html($figures) . '</div>
 
             <div class="card mb-12">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Slowest Pages (by average)') . '</h2>

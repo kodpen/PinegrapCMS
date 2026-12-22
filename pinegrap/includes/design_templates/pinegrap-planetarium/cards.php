@@ -109,7 +109,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // the ways to plan a visit and the planetarium's pages; at the bottom the
 // year, the site's name and the dome in a line. The gifts are linked only
 // while the shop is on.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on = pg_design_template_shop_on();
 $footer = function () use ($shop_on, $el, $para, $link, $icon, $span, $heading, $planetarium, $audience_titles, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {

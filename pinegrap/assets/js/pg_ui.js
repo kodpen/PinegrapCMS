@@ -30,7 +30,8 @@
  * A Bootstrap 6 modal dialog or drawer shown without focus inside gets it
  * here, for every screen (focusShown()); an open dialog whose body scrolls
  * carries pg-dialog-scrolls (watchScrolls()). A file input's cancel event
- * never reaches the <dialog> around it (foreignCancel()).
+ * never reaches the <dialog> around it (foreignCancel()). A menu placed
+ * against the window stays inside it (keepInside()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -943,10 +944,52 @@
         return lookup;
     }
 
+    // A menu placed against the window (data-bs-strategy="fixed") does not
+    // move with the page. In a low window, or one zoomed in, neither side of
+    // its button may have the room, and Bootstrap only moves it sideways: the
+    // foot of a list's Columns menu lay below the window for good. It slides
+    // back inside, over its button if need be, and scrolls when it is taller
+    // than the window.
+    var MENU_EDGE = 8;
+
+    function keepInside(state) {
+        var box = state.elements.floating, height = state.rects.floating.height, room = window.innerHeight - 2 * MENU_EDGE;
+        // The place is counted from the menu's containing block, which is
+        // not the window's corner inside a transformed box.
+        var shift = state.elements.reference.getBoundingClientRect().top - state.rects.reference.y;
+        var top = state.y + shift, button = state.rects.reference.y + shift;
+        // Its button scrolled out of sight takes the menu along.
+        if (button + state.rects.reference.height < 0 || button > window.innerHeight) {
+            return {};
+        }
+        if (height > room) {
+            box.style.maxHeight = 'calc(100vh - ' + (2 * MENU_EDGE) + 'px)';
+            box.style.overflowY = 'auto';
+            height = room;
+        }
+        top = Math.max(MENU_EDGE, Math.min(top, window.innerHeight - MENU_EDGE - height));
+        return { y: top - shift };
+    }
+
+    function menuInsideWindow(base) {
+        var chain = function () {
+            var list = base.apply(this, arguments);
+            if (this._config && this._config.strategy === 'fixed') {
+                list = list.concat({ name: 'pgInsideWindow', fn: keepInside });
+            }
+            return list;
+        };
+        chain.pgKeepsInside = true;
+        return chain;
+    }
+
     ready(function (b) {
         var proto = b && b.Menu && b.Menu.prototype;
         if (proto && typeof proto._getItemsInMenu === 'function' && !proto._getItemsInMenu.pgListItems) {
             proto._getItemsInMenu = menuListItems(proto._getItemsInMenu);
+        }
+        if (proto && typeof proto._getFloatingMiddleware === 'function' && !proto._getFloatingMiddleware.pgKeepsInside) {
+            proto._getFloatingMiddleware = menuInsideWindow(proto._getFloatingMiddleware);
         }
     });
 

@@ -23,18 +23,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
+
 /**
- * The periods of the period selector, in days.
+ * The filters of the address and what each is when not given.
  *
- * @return array days (as a string) => label
+ * @return array filter => default value
  */
-function pg_waf_log_list_ranges()
+function pg_waf_log_list_defaults()
 {
-    return array(
-        '1'  => lang('Last 24 hours'),
-        '7'  => lang('Last 7 days'),
-        '30' => lang('Last 30 days'),
-    );
+    return array('range' => '7', 'category' => '', 'search' => '');
 }
 
 /**
@@ -111,13 +109,7 @@ function pg_waf_log_list_request_actions($group)
  */
 function pg_waf_log_list_filters(array $input)
 {
-    $value = function ($key) use ($input) {
-        return (isset($input[$key]) && is_scalar($input[$key])) ? (string) $input[$key] : '';
-    };
-
-    $range = $value('range');
-    $category = $value('category');
-    $search = $value('search');
+    $search = (isset($input['search']) && is_scalar($input['search'])) ? (string) $input['search'] : '';
 
     // A byte that is no UTF-8 character becomes '?', and the cut falls on a
     // character: htmlspecialchars() prints an invalid string as nothing,
@@ -129,11 +121,10 @@ function pg_waf_log_list_filters(array $input)
 
     $search = mb_substr(trim($search), 0, 200, 'UTF-8');
 
-    return array(
-        'range'    => isset(pg_waf_log_list_ranges()[$range]) ? $range : '7',
-        'category' => isset(pg_waf_log_list_categories()[$category]) ? $category : '',
-        'search'   => $search,
-    );
+    return pg_log_filters_checked($input, array(
+        'range'    => pg_log_periods(),
+        'category' => pg_waf_log_list_categories(),
+    ), pg_waf_log_list_defaults()) + array('search' => $search);
 }
 
 /**
@@ -160,21 +151,7 @@ function pg_waf_log_posted_address(array $post, $key)
  */
 function pg_waf_log_list_url(array $filters)
 {
-    $query = array();
-
-    if (isset($filters['range']) && (string) $filters['range'] !== '' && (string) $filters['range'] !== '7') {
-        $query['range'] = (string) $filters['range'];
-    }
-
-    if (isset($filters['category']) && (string) $filters['category'] !== '') {
-        $query['category'] = (string) $filters['category'];
-    }
-
-    if (isset($filters['search']) && (string) $filters['search'] !== '') {
-        $query['search'] = (string) $filters['search'];
-    }
-
-    return 'view_waf_log.php' . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+    return pg_log_filters_url('view_waf_log.php', $filters, pg_waf_log_list_defaults());
 }
 
 /**

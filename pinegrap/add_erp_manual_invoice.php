@@ -112,6 +112,7 @@ if (!$_POST) {
     <form name="form" action="add_erp_manual_invoice.php" method="post" autocomplete="off">
         ' . get_token_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
+            'account_picker' => true,
             'columns' => true,
             'save_bar' => '
             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
@@ -124,7 +125,7 @@ if (!$_POST) {
             </nav>',
         ))) . '
     </form>
-    ' . erp_account_quick_modal() . '
+    ' . pg_picker_script() . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 

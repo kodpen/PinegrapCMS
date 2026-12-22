@@ -38,25 +38,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *               template), fields (the ^^name^^ fields it may use), note
  *               (optional: what switching it on changes), erp (optional:
  *               only offered while the ERP module is on), booking
- *               (optional: only offered once the booking tables exist)
+ *               (optional: only offered once the booking tables exist),
+ *               shop (optional: only offered while the shop is on)
  */
 function pg_sms_message_events()
 {
     return array(
         'order_received' => array(
             'kind'   => 'order',
+            'shop'   => true,
             'label'  => lang('Order received'),
             'text'   => lang('^^store^^: Your order ^^order_number^^ has been received. Total: ^^total^^.'),
             'fields' => array('store', 'name', 'order_number', 'total'),
         ),
         'order_shipped' => array(
             'kind'   => 'shipping',
+            'shop'   => true,
             'label'  => lang('Order shipped'),
             'text'   => lang('^^store^^: Your order ^^order_number^^ has been shipped. ^^carrier^^ ^^tracking_number^^ ^^tracking_url^^'),
             'fields' => array('store', 'name', 'order_number', 'carrier', 'tracking_number', 'tracking_url'),
         ),
         'order_delivered' => array(
             'kind'   => 'shipping',
+            'shop'   => true,
             'label'  => lang('Order delivered'),
             'text'   => lang('^^store^^: Your order ^^order_number^^ has been delivered.'),
             'fields' => array('store', 'name', 'order_number'),
@@ -66,6 +70,7 @@ function pg_sms_message_events()
         // nothing else.
         'stock_back' => array(
             'kind'   => 'stock',
+            'shop'   => true,
             'label'  => lang('Product back in stock'),
             'text'   => lang('^^store^^: ^^product^^, which you asked us about, is back in stock. ^^url^^'),
             'fields' => array('store', 'product', 'url'),
@@ -75,6 +80,7 @@ function pg_sms_message_events()
         // has no order number.
         'cod_code' => array(
             'kind'   => 'otp',
+            'shop'   => true,
             'label'  => lang('Cash-on-delivery confirmation code'),
             'text'   => lang('^^store^^: Your code to confirm your cash-on-delivery order is ^^code^^. Do not share it with anyone.'),
             'fields' => array('store', 'code'),
@@ -303,16 +309,20 @@ function pg_sms_message_field_list($fields)
 
 /**
  * Whether the card offers an event: an ERP event only while the module is on,
- * a booking event only once the booking tables are in place.
+ * a booking event only once the booking tables are in place, an order,
+ * shipping, stock or cash on delivery event only while the shop is on.
  *
  * @param array $definition pg_sms_message_events() row
  * @param bool  $erp_on     ERP_ENABLED
  * @param bool  $booking_on pg_booking_ready()
+ * @param bool|null $shop_on null reads the site's switch
  * @return bool
  */
-function pg_sms_message_event_shown($definition, $erp_on, $booking_on = false)
+function pg_sms_message_event_shown($definition, $erp_on, $booking_on = false, $shop_on = null)
 {
-    return (empty($definition['erp']) || $erp_on) && (empty($definition['booking']) || $booking_on);
+    return (empty($definition['erp']) || $erp_on)
+        && (empty($definition['booking']) || $booking_on)
+        && (empty($definition['shop']) || !pg_shop_off($shop_on));
 }
 
 /**

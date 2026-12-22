@@ -851,8 +851,11 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
      "Tüm Nakliye Yöntemleri" at 214px of text plus 33px of icon and padding;
      English is shorter. A label longer than this ellipsises rather than
      widening the rail -- see the width declaration in the lg block below for
-     why the rail must never size itself to its contents. */
-  --pg-rail-w-expanded: 256px;
+     why the rail must never size itself to its contents. It grows with the
+     browser's text size, as the labels do, up to a quarter of the window. */
+  --pg-rail-w-expanded: max(256px, min(16rem, 25vw));
+  /* The menu as a drawer (below lg, and on drawer-only screens). */
+  --pg-menu-drawer-w: min(max(280px, 17.5rem), 84vw);
   /* Radius of the pocket the content sits in, where the rail meets the bar. */
   --pg-corner: 16px;
 
@@ -3029,7 +3032,7 @@ body:not(.toolbar) .software-content > #footer {
 
   .software-container .software-sidebar,
   .software-container:not(.expanded) .software-sidebar {
-    width: min(280px, 84vw);
+    width: var(--pg-menu-drawer-w);
     left: 0;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
@@ -3245,7 +3248,7 @@ body:not(.toolbar) .software-content > #footer {
 /* As heavy as the rail's width rule and the open drawer's, between the two:
    it beats the first by order and the open drawer below beats it. */
 .software-container.menu-drawer-only .software-sidebar {
-  width: min(280px, 84vw);
+  width: var(--pg-menu-drawer-w);
   left: 0;
   transform: translateX(-100%);
   transition: transform 0.3s ease;
@@ -3375,7 +3378,7 @@ body:not(.toolbar) .software-content > #footer {
   right: auto;
   bottom: calc(var(--pg-db-foot) + 0.25rem);
   left: 0.5rem;
-  width: calc(min(280px, 84vw) - 1rem);
+  width: calc(var(--pg-menu-drawer-w) - 1rem);
   max-width: none;
   max-height: calc(100vh - var(--pg-db-foot) - 1rem);
   max-height: calc(100dvh - var(--pg-db-foot) - 1rem);
@@ -3386,7 +3389,7 @@ body:not(.toolbar) .software-content > #footer {
   top: calc(2 * var(--pg-db-row) + 0.25rem) !important;
   right: auto !important;
   left: 0.5rem !important;
-  width: calc(min(280px, 84vw) - 1rem);
+  width: calc(var(--pg-menu-drawer-w) - 1rem);
   max-width: none;
 }
 /* What a phone's bar gives up for room stays in the drawer. */
@@ -17609,6 +17612,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
 @supports (height: 100dvh) {
   .ws-head-menu { max-height: calc(100dvh - 9rem); }
 }
+/* The longest entry ("Play a sound when something comes for me") was wider
+   than a phone and the check marks stood past its edge: the menu keeps to
+   the screen's width and an entry goes on under itself. */
+@media (max-width: 575.98px) {
+  .ws-head-menu {
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+  }
+  .ws-head-menu .menu-item { white-space: normal; }
+}
 /* The share notice above the tabs: the sentence starts from no width, so it
    stays beside its icon instead of wrapping onto a row of its own (a phone
    showed the icon alone on the first line). */
@@ -22409,12 +22422,25 @@ a.ws-chip-message:hover,
 /* The E-mails screen (workspace_mail.php): the list, and the reading pane
    beside it once a row is open; on a phone the pane takes the list's
    place. */
-.ws-mail-toolbar-break {
-  /* The toolbar's views start a line of their own: a filter or the search
-     that wraps stays on the line above them. A break in the markup, not
-     `order`, so the keyboard meets them where they are drawn. */
+/* The toolbar's views take a line of their own: a filter or the search that
+   wraps stays on the line above them, and a phone shows them under the tools
+   row, which scrolls sideways. */
+.ws-mail-views {
   flex: 0 0 100%;
-  height: 0;
+  min-width: 0;
+}
+.ws-mail-views > .pg-seg {
+  gap: .35rem;
+}
+/* From 768 px up the buttons a phone keeps at the end of the tools row stand
+   beside Check e-mail, and the views under the filters. */
+@media (min-width: 768px) {
+  .ws-mail-screen > .pg-toolbar-rows .pg-toolbar-at-6 > * {
+    order: 2;
+  }
+  .ws-mail-screen > .pg-toolbar-rows > .ws-mail-views {
+    order: 6;
+  }
 }
 .ws-mail-columns {
   display: grid;
@@ -23742,13 +23768,17 @@ button.ws-mt-done:focus-visible,
 .ws-mt-due.is-late {
   color: var(--pg-tone-rose-text);
 }
-.ws-mt-files {
+/* A count of a task row or a Board card (its files, its notes): the icon
+   and the number; the place's own class sets the size and the colour. */
+.ws-mt-count {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ws-mt-files {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
-  white-space: nowrap;
 }
 .ws-mt-people.ws-avatars .avatar {
   --bs-avatar-size: 22px;
@@ -25918,6 +25948,24 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-task-grid > .ws-list-row.ws-row-done {
   opacity: .75;
+}
+/* A task's row (taskRows()) on a phone, card or line: the title takes the
+   first line, the progress, the counts, the people and Mark done stand under
+   it; on one line they left the title no room. */
+@media (max-width: 575.98px) {
+  .ws-list-row.ws-row-task {
+    flex-wrap: wrap;
+    gap: 6px .6rem;
+  }
+  .ws-list-row.ws-row-task > .ws-grow {
+    flex-basis: calc(100% - 2rem);
+  }
+  .ws-list-row.ws-row-task > .ws-grow + * {
+    margin-inline-start: 1.25rem;
+  }
+  .ws-list-row.ws-row-task > .pg-icon-button {
+    margin-inline-start: auto;
+  }
 }
 .ws-status-dot {
   width: .65rem;
@@ -29422,6 +29470,16 @@ html[data-bs-theme="dark"] .ws-cal-today .ws-cal-num {
 .ws-cal-event-dot.ws-kind-personal {
   background: var(--pg-tone-violet);
 }
+/* An event of the site's calendars (includes/workspace/site_calendars.php):
+   look A's teal tone; a link where its own screen opens for the reader. */
+.ws-cal-event.ws-kind-site {
+  background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
+  color: var(--pg-fg-body);
+  text-decoration: none;
+}
+.ws-cal-event-dot.ws-kind-site {
+  background: var(--pg-tone-teal);
+}
 .ws-cal-channel {
   color: var(--ws-accent);
   background: transparent;
@@ -29717,8 +29775,8 @@ button.ws-cal-more {
   }
 }
 /* The calendars' and the Planning Board's bars in the rounder look (boards
-   T6 and T7): each stays one row at 375 px, the month's name or the range
-   cut with three dots before a control is. */
+   T6 and T7): the buttons stay one row at 375 px. In a wide bar the month's
+   name is in that row, cut with three dots before a control is. */
 .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -29744,6 +29802,22 @@ button.ws-cal-more {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The Work Calendar's "What the calendar shows" in the box "Filter" opens on
+   a phone: two to a row, as four do not fit one line of the box. */
+.ws-bar-box .ws-bar-shows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+}
+.ws-bar-box .ws-bar-shows > .pg-seg-item {
+  min-height: 36px;
+}
+/* My calendar's "Site calendars" switch on its own line under a narrow
+   window's bar, a finger's height. */
+.ws-mycal-screen > .ws-mycal-site {
+  min-height: 40px;
+  margin: 0 4px 4px;
+}
 /* The board's "⋯" carries the clash count as a badge on its corner. */
 .ws-bar-board-more {
   position: relative;
@@ -29766,24 +29840,32 @@ button.ws-cal-more {
   .ws-bar-board > .ws-bar-board-more {
     margin-inline-start: auto;
   }
-  /* My calendar's views keep their width: the month's name gives way. */
+  /* My calendar's views keep their width. */
   .ws-mycal-screen .ws-bar > .ws-bar-views {
     flex: none;
   }
-  .ws-mycal-screen .ws-bar .ws-cal-title {
+}
+/* The month's name or the range has a line of its own under the buttons
+   while the bar is too narrow for both: beside them no language has room
+   for a long month and the year. The buttons go on in a second row before
+   they widen the page, and a long range in a second line. */
+@container ws-bar (max-width: 800px) {
+  .ws-bar-frame.pg-round .ws-bar:has(> .ws-cal-title) {
+    flex-wrap: wrap;
+  }
+  .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
+    order: 1;
+    flex: 1 0 100%;
     margin-inline: 0;
+    overflow: visible;
+    white-space: normal;
   }
 }
-/* Under a 400 px bar (a 375 px phone) the four controls leave the name no
-   room for a word and its dots: it leaves the row rather than show a
-   sliver. */
+/* A 375 px phone and narrower. */
 @container ws-bar (max-width: 400px) {
-  .ws-mycal-screen .ws-bar .ws-cal-title {
-    display: none;
-  }
   /* A longer word for Today or the pressed view ("Aujourd’hui") takes its
      room from the gaps, not from the page's width. */
-  .ws-mycal-screen .ws-bar {
+  .ws-mycal-screen .pg-toolbar.ws-bar {
     column-gap: 2px;
   }
   .ws-mycal-screen .ws-bar .pg-seg-item {
@@ -29849,6 +29931,9 @@ button.ws-cal-more {
   }
   .ws-mycal-one-day .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 16%, transparent);
+  }
+  .ws-mycal-one-day .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
   }
 }
 .ws-mycal-list {
@@ -30707,6 +30792,9 @@ button.ws-cal-more {
   .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 80%, transparent);
   }
+  .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 80%, transparent);
+  }
   .ws-cal-channel {
     background: rgba(var(--ws-accent-rgb), .25);
   }
@@ -31455,8 +31543,16 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: .35rem;
   font-size: .82rem;
 }
+/* A contact group's name wraps beside its switch. */
+[data-pg-contact-group] label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-channel {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: .15rem;
   font-weight: 600;
@@ -31499,11 +31595,19 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-tl-who {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: .35rem;
   color: var(--pg-fg-body);
 }
+/* A long name wraps beside its picture and stays on the card. */
+.ws-tl-who > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-who .avatar {
+  flex: none;
   --bs-avatar-size: 1.25rem;
 }
 .ws-tl-more {
@@ -44206,6 +44310,7 @@ body.erp_aging .pg-report-table th[scope="row"] {
 }
 .pg-campaign-kinds {
   display: flex;
+  flex-wrap: wrap;
   margin-bottom: 4px;
 }
 .pg-campaign-kinds > .pg-seg-item {
@@ -47169,11 +47274,17 @@ button.pg-var-chip:focus-visible {
    row"): a 44 px picture, the name over a grey line, "quantity × price",
    the shipped quantity over the ordered one, the total. A heading row names
    the columns once per list; the gift cards and forms bought with a line
-   sit under it. On a phone a line is two rows: name and total, then the
-   shipped quantity. The shipment card's own classes only place its parts.
+   sit under it. In a narrow list a line is two rows: name and total, then
+   the shipped quantity. The columns are rem, so the list's width in rem
+   decides, not the window's in px: large text needs the two rows sooner.
+   The shipment card's own classes only place its parts.
    ========================================================================== */
 @layer custom {
 
+.pg-line-list,
+.pg-shipment-fields {
+  container: pg-order-box / inline-size;
+}
 .pg-line-list {
   --pg-line-cols: 44px minmax(0, 1fr) 8rem 7rem;
   margin: 20px 0 0;
@@ -47326,10 +47437,9 @@ button.pg-var-chip:focus-visible {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 575.98px) {
-  .pg-line-list,
-  .pg-line-list-ship {
-    --pg-line-cols: 44px minmax(0, 1fr) auto;
+@container pg-order-box (max-width: 40rem) {
+  .pg-line-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
   }
   .pg-line-head {
     display: none;

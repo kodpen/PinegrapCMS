@@ -179,7 +179,10 @@ function test_workspace_record_kinds_registry_entries_are_whole()
 	$rights = workspace_record_kinds_registry_test_rights();
 
 	foreach (ws_record_kinds() as $kind => $entry) {
-		pg_assert_same(array('prefixes', 'right', 'scope', 'change', 'audit', 'quick_edit', 'customer'), array_keys($entry), $kind . ': its parts, in their order');
+		// address and search: the kinds the panel's search box finds too
+		// (tests/search_shared_record_kinds_test.php).
+		$shared = isset($entry['search']) ? array('address', 'search') : array();
+		pg_assert_same(array_merge(array('prefixes', 'right', 'scope', 'change', 'audit', 'quick_edit', 'customer', 'module'), $shared), array_keys($entry), $kind . ': its parts, in their order');
 
 		pg_assert_true(is_array($entry['prefixes']) && (count($entry['prefixes']) > 0), $kind . ': at least one prefix');
 		pg_assert_same(array_values(array_unique($entry['prefixes'])), $entry['prefixes'], $kind . ': no prefix twice');

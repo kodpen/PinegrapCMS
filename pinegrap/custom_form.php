@@ -487,7 +487,7 @@ foreach ($fields as $field_key => $field) {
                 $contact_width = 0;
             }
 
-            $value_error = pg_cf_answer_length_error($field, $liveform->get_field_value($field['id']), $contact_width);
+            $value_error = pg_cf_answer_length_error(pg_cf_account_email_field($field, $auto_registration), $liveform->get_field_value($field['id']), $contact_width);
 
             if ($value_error === null) {
                 $value_error = pg_cf_pattern_error($field, $liveform->get_field_value($field['id']));

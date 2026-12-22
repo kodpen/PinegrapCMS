@@ -151,17 +151,13 @@ foreach (
         continue;
     }
 
-    $sends_figures[] = array('label' => $sends_tile[0], 'icon' => $sends_tile[2], 'tone' => $sends_tile[3], 'value' => pg_format_number($sends_counts[$sends_tile[1]], 0));
+    $sends_figures[] = pg_report_view_figure($sends_tile[0], pg_format_number($sends_counts[$sends_tile[1]], 0), $sends_tile[2], $sends_tile[3]);
 }
 
 // The toolbar as the drawing has it: search, the channel as a segmented
 // control, then the source, state and period, Run now at the right.
-$sends_keep = array('channel', 'source', 'state', 'period');
-$sends_keep_values = array();
-
-foreach ($sends_keep as $sends_key) {
-    $sends_keep_values[$sends_key] = ($sends_key === 'period' && $sends_filters['period'] === '7') ? '' : $sends_filters[$sends_key];
-}
+$sends_keep = array_keys(pg_messages_sends_defaults());
+$sends_keep_values = pg_log_filters_set($sends_filters, pg_messages_sends_defaults());
 
 $sends_filters_html = '<div class="pg-messages-filters">'
     . pg_messages_calendar_switch_html(false)
@@ -225,7 +221,7 @@ pg_page_shell(array(
                 'search'   => pg_list_table_search_box('messages_sends'),
                 'overflow' => $sends_run_form,
             ), array('class' => 'pg-messages-toolbar')) . '
-            ' . pg_messages_sends_figures_html($sends_figures) . '
+            <div class="pg-messages-figs">' . pg_report_figures_html($sends_figures) . '</div>
             ' . $sends_state_line . '
             <form action="' . h($sends_self) . '" method="post" class="disable_shortcut" data-pg-sends-loading="' . h(lang('Loading…')) . '" data-pg-sends-failed="' . h(lang('The recipients could not be read.')) . '">
                 ' . get_token_field() . '

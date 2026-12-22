@@ -13,7 +13,7 @@ description: Text a block's own rule puts on a --bs-primary fill reads var(--pg-
 - `pg-campsite-marker`, `pg-cn-stages` (construction) and `pg-courses-play` still have that fallback: they read in every palette and are 3.43:1 in dark mode without one.
 
 ## Does a saved design get a corrected block rule?
-- Only through the list of old rule texts and its upgrade step (`block-rule-fixes.md`); a rule changed by hand stays, and dropping the block again does not replace it. `pg-appstudio-switch` is not in the list.
+- Only through the list of old rule texts and its upgrade step (`block-rule-fixes.md`); a rule changed by hand stays, and dropping the block again does not replace it. `pg-appstudio-switch`, `pg-campsite-marker` and `pg-cn-stages` are in the list since 11.0.343.
 
 ## How is it tested?
 - `tests/designer_blocks_on_primary_test.php` reads the two rules and measures 4.5:1 against every palette file and no palette, light and dark.

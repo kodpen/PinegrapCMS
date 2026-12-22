@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 // functions.php does not load it; without it pg_sms_campaigns_ready() is
@@ -93,12 +94,7 @@ function pg_messages_sends_sid_parts($sid)
  */
 function pg_messages_sends_periods()
 {
-    return array(
-        '1' => lang('Last 24 hours'),
-        '7' => lang('Last 7 days'),
-        '30' => lang('Last 30 days'),
-        '90' => lang('Last 90 days'),
-    );
+    return pg_log_periods(array(1, 7, 30, 90));
 }
 
 /**
@@ -175,34 +171,13 @@ function pg_messages_sends_channel_cell($channel, $name)
 }
 
 /**
- * The figures above the list as look A's figure cards (the report screens'
- * recipe): the name beside its tone tile, the figure, a note under it.
+ * The filters of the address and what each is when not given.
  *
- * Each figure: label, icon (bi-…), tone, value (shown text), note ('' none).
- *
- * @param array $figures
- * @return string '' when there is none
+ * @return array filter => default value
  */
-function pg_messages_sends_figures_html(array $figures)
+function pg_messages_sends_defaults()
 {
-    $html = '';
-
-    foreach ($figures as $figure) {
-        $note = isset($figure['note']) ? (string) $figure['note'] : '';
-        $html .= '<div class="pg-card pg-report-fig">'
-            . '<dt class="pg-report-fig-name"><span class="pg-icon-tile pg-tone-' . h((string) $figure['tone']) . '" aria-hidden="true"><span class="bi ' . h((string) $figure['icon']) . '"></span></span>' . h((string) $figure['label']) . '</dt>'
-            . '<dd class="pg-report-fig-value">' . h((string) $figure['value']) . '</dd>'
-            . (($note !== '') ? '<dd class="pg-report-fig-note">' . h($note) . '</dd>' : '')
-            . '</div>';
-    }
-
-    if ($html === '') {
-        return '';
-    }
-
-    $columns = min(5, count($figures));
-
-    return '<dl class="pg-report-figs pg-messages-figs" style="--pg-report-figs: ' . $columns . '">' . $html . '</dl>';
+    return array('channel' => '', 'source' => '', 'state' => '', 'period' => '7');
 }
 
 /**
@@ -269,18 +244,12 @@ function pg_messages_sends_sources()
  */
 function pg_messages_sends_filters(array $input)
 {
-    $pick = function ($key, array $choices, $default) use ($input) {
-        $value = (isset($input[$key]) && is_scalar($input[$key])) ? (string) $input[$key] : '';
-
-        return isset($choices[$value]) ? $value : $default;
-    };
-
-    return array(
-        'channel' => $pick('channel', pg_messages_sends_channels(), ''),
-        'source' => $pick('source', pg_messages_sends_sources(), ''),
-        'state' => $pick('state', pg_messages_sends_states(), ''),
-        'period' => $pick('period', pg_messages_sends_periods(), '7'),
-    );
+    return pg_log_filters_checked($input, array(
+        'channel' => pg_messages_sends_channels(),
+        'source' => pg_messages_sends_sources(),
+        'state' => pg_messages_sends_states(),
+        'period' => pg_messages_sends_periods(),
+    ), pg_messages_sends_defaults());
 }
 
 /**
@@ -291,15 +260,7 @@ function pg_messages_sends_filters(array $input)
  */
 function pg_messages_sends_url(array $filters)
 {
-    $query = array();
-
-    foreach (array('channel' => '', 'source' => '', 'state' => '', 'period' => '7') as $key => $default) {
-        if (isset($filters[$key]) && ((string) $filters[$key] !== $default)) {
-            $query[$key] = (string) $filters[$key];
-        }
-    }
-
-    return 'messages_sends.php' . ($query ? '?' . http_build_query($query) : '');
+    return pg_log_filters_url('messages_sends.php', $filters, pg_messages_sends_defaults());
 }
 
 /**

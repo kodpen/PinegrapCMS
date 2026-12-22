@@ -38,7 +38,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  *                0 on accounts older than the stamp).
  * narrowed:      form entries of one form, orders holding a line of one
  *                product group and the revenue of those lines (price times
- *                quantity, before tax and shipping), the views of one page
+ *                quantity, before tax and shipping; a recurring line that
+ *                starts later is not charged and adds nothing), the views of one page
  *                (the hourly rollup from the span's first hour on); the
  *                comments on a page are counted by pg_dashboard_v2_goal_value().
  *
@@ -56,7 +57,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
     $narrowed = ($only > 0) && isset($narrowing[$metric]);
     $done = "orders.status IN ('complete', 'exported') AND orders.order_date >= " . $since;
     $in_group = "order_items.product_id IN (SELECT product FROM products_groups_xref WHERE product_group = " . $only . ")";
-    $line = "order_items.price * order_items.quantity";
+    $line = pg_order_line_charged_sql("order_items.price * order_items.quantity", $since);
 
     switch ((string) $metric) {
         case 'customers':

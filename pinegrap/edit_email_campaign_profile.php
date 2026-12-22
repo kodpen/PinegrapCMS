@@ -156,6 +156,7 @@ if (!$_POST) {
                 'email_campaign_profile_id' => ($email_campaign_profile['action'] == 'email_campaign_sent') ? (int) $email_campaign_profile['action_item_id'] : 0,
                 'action_item_gone' => $action_item_gone ? $email_campaign_profile['action'] : '',
                 'page_gone' => $page_gone,
+                'action' => $email_campaign_profile['action'],
             ), $id) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
@@ -194,7 +195,7 @@ if (!$_POST) {
         
     // Otherwise the user selected to save the profile, so save it.
     } else {
-        pg_email_campaign_profile_form_validate($liveform, $id);
+        pg_email_campaign_profile_form_validate($liveform, $id, $email_campaign_profile['action']);
 
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors() == true) {

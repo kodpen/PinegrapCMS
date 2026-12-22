@@ -1006,3 +1006,16 @@
         openRow(row);
     });
 })();
+
+// The page's drawers (a row, New row, the columns) are posted by their own
+// button: their cross, Escape or a press beside them asks before it drops a
+// typed text.
+(function () {
+    if (!window.pgFormKeeper || !window.pgUI) {
+        return;
+    }
+
+    document.querySelectorAll('dialog.ws-wt-drawer').forEach(function (node) {
+        window.pgFormKeeper.guardWindow(node, { ui: window.pgUI.drawer });
+    });
+})();

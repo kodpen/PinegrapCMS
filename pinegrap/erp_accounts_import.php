@@ -302,6 +302,8 @@ function erp_import_step_map($staged, $read, $mapping, $plan, $mode, $kind, $kin
             $badge = '<span class="badge theme-warning">' . h(lang(array('string' => 'Already exists (#{var:1}).', 'vars' => $entry['existing_id']))) . '</span>';
             if ($entry['match_by'] === 'title') {
                 $badge .= ' <span class="badge badge-subtle theme-secondary border" title="' . h(lang('No tax number or e-mail on the row; the name alone was matched.')) . '"><i class="bi bi-exclamation-triangle me-1"></i>' . h(lang('matched by name')) . '</span>';
+            } elseif ($entry['match_by'] === 'id') {
+                $badge .= ' <span class="badge badge-subtle theme-secondary border">' . h(lang('matched by account ID')) . '</span>';
             } elseif ($entry['match_by'] === 'email') {
                 $badge .= ' <span class="badge badge-subtle theme-secondary border">' . h(lang('matched by e-mail')) . '</span>';
             } else {
@@ -399,7 +401,7 @@ function erp_import_step_map($staged, $read, $mapping, $plan, $mode, $kind, $kin
                                             <label class="" for="duplicate_mode_skip">' . h(lang('Skip it')) . '</label>
                                         </div>
                                     </fieldset>
-                                    <div class="form-text">' . h(lang('Matched by tax number, then e-mail, then exact name.')) . ' ' . h(lang('An update writes only the columns the file supplies; balances are never touched.')) . '</div>
+                                    <div class="form-text">' . h(lang('Matched by tax number, then the Account ID of an exported file, then e-mail, then exact name.')) . ' ' . h(lang('An update writes only the columns the file supplies; balances are never touched.')) . '</div>
                                     <div class="my-3">
                                         <label for="default_kind" class="form-label">' . h(lang('Default type for rows without one')) . '</label>
                                         <select name="default_kind" id="default_kind" class="form-control">' . $output_kind_options . '</select>
@@ -460,15 +462,16 @@ function erp_import_step_result($outcome)
 
     $output_counts = '
                         <div class="row text-center">
-                            <div class="col-6 md:col-3 my-3"><div class="pg-display-6 fg-success">' . (int) $counts['created'] . '</div><div class="pg-text-2">' . lang('Newly created') . '</div></div>
-                            <div class="col-6 md:col-3 my-3"><div class="pg-display-6 fg-primary">' . (int) $counts['updated'] . '</div><div class="pg-text-2">' . lang('Updated') . '</div></div>
-                            <div class="col-6 md:col-3 my-3"><div class="pg-display-6 fg-secondary">' . (int) $counts['skipped'] . '</div><div class="pg-text-2">' . lang('Skipped') . '</div></div>
-                            <div class="col-6 md:col-3 my-3"><div class="pg-display-6 fg-danger">' . (int) $counts['failed'] . '</div><div class="pg-text-2">' . lang('Failed') . '</div></div>
+                            <div class="col-6 md:col my-3"><div class="pg-display-6 fg-success">' . (int) $counts['created'] . '</div><div class="pg-text-2">' . lang('Newly created') . '</div></div>
+                            <div class="col-6 md:col my-3"><div class="pg-display-6 fg-primary">' . (int) $counts['updated'] . '</div><div class="pg-text-2">' . lang('Updated') . '</div></div>
+                            <div class="col-6 md:col my-3"><div class="pg-display-6 fg-secondary">' . (int) $counts['unchanged'] . '</div><div class="pg-text-2">' . lang('No change') . '</div></div>
+                            <div class="col-6 md:col my-3"><div class="pg-display-6 fg-secondary">' . (int) $counts['skipped'] . '</div><div class="pg-text-2">' . lang('Skipped') . '</div></div>
+                            <div class="col-6 md:col my-3"><div class="pg-display-6 fg-danger">' . (int) $counts['failed'] . '</div><div class="pg-text-2">' . lang('Failed') . '</div></div>
                         </div>';
 
     $output_rows = '';
     foreach ($outcome['results'] as $line => $result) {
-        if (($result['status'] === 'created') || ($result['status'] === 'updated')) {
+        if (in_array($result['status'], array('created', 'updated', 'unchanged'), true)) {
             continue;
         }
         $badge = ($result['status'] === 'failed') ? '<span class="badge theme-danger">' . h(lang('Failed')) . '</span>' : '<span class="badge theme-secondary">' . h(lang('Skipped')) . '</span>';
@@ -691,8 +694,8 @@ if ($step === 'upload') {
         erp_import_discard();
 
         log_activity(lang(array(
-            'string' => 'erp accounts were imported from CSV ({var:1} created, {var:2} updated, {var:3} skipped, {var:4} failed)',
-            'vars' => array($outcome['counts']['created'], $outcome['counts']['updated'], $outcome['counts']['skipped'], $outcome['counts']['failed']),
+            'string' => 'erp accounts were imported from CSV ({var:1} created, {var:2} updated, {var:3} unchanged, {var:4} skipped, {var:5} failed)',
+            'vars' => array($outcome['counts']['created'], $outcome['counts']['updated'], $outcome['counts']['unchanged'], $outcome['counts']['skipped'], $outcome['counts']['failed']),
         )), $_SESSION['sessionusername']);
 
         echo erp_import_page($liveform, erp_import_step_result($outcome), $list_url);

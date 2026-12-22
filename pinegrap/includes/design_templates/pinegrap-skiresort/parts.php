@@ -303,15 +303,16 @@ $season_pass_prices = array(
 );
 
 // The rental equipment, per day. With the shop each is a product of the
-// Rental group, listed on the home, the passes and the rental page.
+// Rental group with its picture (a drawing of this folder), listed on the
+// home, the passes and the rental page.
 $rental = array(
-    'ski_set'       => array('icon' => 'bi-person-walking', 'title' => lang('Ski Set'),
+    'ski_set'       => array('image' => 'skiresort-rental-ski-set.jpg', 'title' => lang('Ski Set'),
         'includes' => lang('Skis, boots and poles, fitted by our technicians')),
-    'snowboard_set' => array('icon' => 'bi-snow', 'title' => lang('Snowboard Set'),
+    'snowboard_set' => array('image' => 'skiresort-rental-snowboard-set.jpg', 'title' => lang('Snowboard Set'),
         'includes' => lang('A board and boots, set up for your stance')),
-    'kids_set'      => array('icon' => 'bi-balloon', 'title' => lang('Children\'s Set'),
+    'kids_set'      => array('image' => 'skiresort-rental-kids-set.jpg', 'title' => lang('Children\'s Set'),
         'includes' => lang('Skis, boots, poles and a helmet for children up to 12')),
-    'helmet'        => array('icon' => 'bi-shield-check', 'title' => lang('Helmet'),
+    'helmet'        => array('image' => 'skiresort-rental-helmet.jpg', 'title' => lang('Helmet'),
         'includes' => lang('A helmet in your size, cleaned after every use')),
 );
 $rental_prices = array(
