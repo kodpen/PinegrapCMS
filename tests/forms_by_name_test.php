@@ -126,8 +126,8 @@ function test_forms_by_name_api_groups()
 	pg_assert_same('integer', $schema['submission_count'], 'none removed');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
-	pg_assert_contains('api_form_rows_with_names($rows, $app[\'owner\'])', $source, 'the list reads the names');
-	pg_assert_contains('api_form_rows_with_names(array($row), $app[\'owner\'])', $source, 'and the single form');
+	pg_assert_contains('api_form_rows_with_names($rows, $owner)', $source, 'the list reads the names');
+	pg_assert_contains('api_form_rows_with_names(array($row), $owner)', $source, 'and the single form');
 	pg_assert_contains(': array((int)$row[\'page_id\'])', $source, 'a form alone is its own group');
 }
 

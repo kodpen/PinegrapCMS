@@ -536,6 +536,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-274.md: Which model answers a "Think deeply" line? (owner, 2026-12-21, agent channel poll, message 4845)
 - decisions-made-product-275.md: What does the daily digest say? (owner, 2026-12-21, agent channel message 4927)
 - decisions-made-product-276.md: May Pinegrap AI read a person's own plans? (owner, 2026-12-21, agent channel poll, message 4934)
+- decisions-made-product-277.md: Which panel languages come after German? (owner, 2026-12-22, in the architect's session)
+- decisions-made-product-277.md: How did the architect settle the rest? (architect, 2026-12-22)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -1589,6 +1591,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-widget-census.md: Census (2026-12-19) of the 56 shipped templates against the widget map: who places each feature's widget, who draws stand-ins by hand; the architect's rule on which are faults
 - designer/design-template-widget-map-test.md: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the starting list (73 entries, 21 templates), the three allowed schedule blocks
 - designer/design-template-widget-map.md: Which system widget or block carries each design template feature (shop, tickets, courses, booking, calendar, forms, map, push): kind, page key, place, how it takes the look
+- designer/design-theme-dark-lines.md: Dark mode lines and text: a dark palette colour lifted to 3:1 for outlines, focus and range (#9057); the readable text shade for bg-body-tertiary; danger red as #ea868f (#9097)
 - designer/design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what
 - designer/designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values
 - designer/designer-activity-audit-trail.md: The designer's events that leave no page version go to the audit trail (audit_log), no new table or column: the record types and the writers AC5 added
@@ -2118,7 +2121,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
 - ui/panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it
-- ui/panel-top-bar-phone.md: Panel top bar (#header) on a phone: below 768px the mascot alone down to 320px, the account button the initials alone, below 576px no quick note, why, the test that keeps it
+- ui/panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test
 - ui/phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens
 - ui/picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
@@ -2232,13 +2235,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
 - workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line
-- workflow/coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators
-- workflow/coordinator-no-plans.md: Design template work is open under guards since 2026-12-20 (one group at a time, a new template only with a brief), low priority; bug issues are work like plan steps; bug hunts
+- workflow/coordinator-no-plans.md: Design template work: the shipped templates' second round runs side by side since 2026-12-21, a new template only with a brief, low priority; bug issues are work like plan steps
 - workflow/coordinator-test-and-fix.md: A coordinator on the test-and-fix line (owner, 2026-12-18): a review brief after fixes land, its tests, mixed problems with the human tester; how it asks the architect for a drawing
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
-- workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 10 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
+- workflow/coordinator-workers.md: How many workers a coordinator keeps: 12 working (since 2026-12-21; 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
+- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 12 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
@@ -2253,7 +2255,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077)
 - workflow/human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings
 - workflow/human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel
-- workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated sitting an area, her evening and weekend hours, an item's shape, who adds an item, what stays out
+- workflow/human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording
+- workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, two a day, how a task is made, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
 - workflow/large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built
@@ -2355,7 +2358,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
-- workspace/assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part
 - workspace/assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 - workspace/assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
 - workspace/assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
@@ -2662,6 +2664,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-task-new-form.md: New task in the task drawer (TL4, board E): title, a quiet description line, chips (people, Due date, the column it starts in, Add) over the hidden form; a sheet on the keyboard on a phone
 - workspace/workspace-task-page-top.md: The task page's top (TL1): quick dates over the month, cover with "Change the cover", channel link, label chips, value chips in a set order, "Add" and its tiles, the part "Fields"
 - workspace/workspace-task-page-under-chips.md: The task page under the chips (TL2): the description's heading and bar, parts only when filled, "Files" as tiles, the two newest notes, the foot with a note box and the next step
+- workspace/workspace-task-parts-assistants.md: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's due time, estimate, labels, column, checklist and cover; the task_file kind; POST /workspace/tasks/{id}/files
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3, TL1 to TL4): value chips that save at once through ws_task_save and the hidden form; which file holds the top, the parts, the foot, the task menu and New task
 - workspace/workspace-task-window-drawing.md: The task window's third look drawing (owner 2026-12-20): the checklist row, an item's menu on a phone, the writing box; built, its folder in git at 2e6f28b601
 - workspace/workspace-thread-source-fold.md: "The message it is about" in a discussion panel folds with a chevron, starts folded under 576 px, the person's choice kept per browser (#16128)

@@ -92,7 +92,7 @@ $project_my_page = function () use ($page, $page_header, $el, $container, $row, 
                                 $span(lang('Another app in mind?'), '', lang('Text')),
                             )),
                             $para(lang('Tell me about it; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -129,7 +129,7 @@ $project_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('project_form'))),
                         )),
                     ), '', '8'),
@@ -236,7 +236,7 @@ $project_row = function ($staff = false) use ($el, $span, $icon, $bind, $project
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Project'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Request received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -307,7 +307,7 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                         $icon('bi-phone-vibrate', 'display-5 text-body-tertiary'),
                         $heading('h2', lang('Project request not found'), 'h3 fw-semibold mt-3'),
                         $para($project_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link(lang('My Projects'), '{{page:my_projects}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('My Projects'), '{{page:my_projects}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -333,14 +333,14 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                             ), array('href' => '{{page:my_projects}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Project Card'), array(
+                        $el('div', 'card shadow-sm rounded-4 mb-4', lang('Project Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                     $el('div', '', lang('Words'), array(
                                         $para(lang('Project request'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $project_sample_type, 'h3 fw-semibold mb-0', $bind('project_type')),
                                     )),
-                                    $span(lang('Request received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                     $project_detail_line(lang('App name'), '', lang('App name'), $project_bound(lang('Studio Pass'), 'app_name')),
@@ -474,7 +474,7 @@ $project_widgets = array(
             $agree('ma-pj-consent', 'consent', lang('I agree that the developer keeps these details to answer my request and prepare a proposal, as the privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('I answer within two working days.'), 'small text-body-secondary mb-0'),
             )),
         )),

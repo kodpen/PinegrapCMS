@@ -220,6 +220,16 @@ function test_assistant_screen_view_reader()
 	pg_assert_true(($watch !== false) && ($panel !== false) && ($watch < $panel));
 }
 
+// "Stop" in one tab reaches the others, and no sharing outlives the switch.
+function test_assistant_screen_view_switch_reaches_tabs()
+{
+	$script = assistant_screen_view_test_source('assets/js/pg_assistant_panel.js');
+
+	pg_assert_contains('new BroadcastChannel("pg_assistant_watch")', $script);
+	pg_assert_contains('tabs.postMessage({on: kept});', $script);
+	pg_assert_contains("if (!watching && picture && picture.on()) {\n                picture.stop();", $script);
+}
+
 // The key, token and secret fields carry the mark.
 function test_assistant_screen_view_secret_marks()
 {
@@ -235,6 +245,25 @@ function test_assistant_screen_view_secret_marks()
 		'includes/fn/mail_webhook.php'           => array('<input data-pg-secret type="text" id="'),
 		'includes/fn/notify_channels_page.php'   => array('<input data-pg-secret type="password" class="pg-input font-monospace" id="notify_new_token"'),
 		'includes/fn/ad_conversions_meta.php'    => array('<input data-pg-secret type="password" class="pg-input font-monospace" id="meta_capi_access_token"'),
+	);
+
+	// Addresses that open something for whoever holds them, a code that signs
+	// a device in, the subscription key and a card number shown whole.
+	$marked += array(
+		'device_pairing.php'              => array('id="pairing_qr" data-pg-secret'),
+		'workspace_calendar_feed.php'     => array('<input data-pg-secret type="text" class="pg-input font-monospace" id="ws_ical_url"'),
+		'includes/fn/auth.php'            => array('<input data-pg-secret type="text" class="form-control form-control-sm" id="pg_new_user_link"'),
+		'includes/fn/carrier_webhook.php' => array('<input data-pg-secret class="form-control" type="text" id="\' . h($input) . \'" value="\' . h(pg_carrier_webhook_url('),
+		'includes/settings/general.php'   => array('<input data-pg-secret type="text" name="subscription_key"'),
+		'includes/settings/commerce.php'  => array('<input data-pg-secret type="text" class="form-control" readonly value="\' . h(pg_product_feed_url('),
+		'view_order.php'                  => array('<span data-pg-secret>\' . h($card_number)', '<span data-pg-secret>\' . h($card_verification_number)'),
+		'add_short_link.php'              => array('<code data-pg-secret class="user-select-all">'),
+		'view_folders.php'                => array('<input data-pg-secret type="text" class="form-control font-monospace" id="sl_address"', '<div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">\' + qr'),
+		'edit_erp_quote.php'              => array('<input data-pg-secret type="text" class="form-control" id="erp_guest_link_url"'),
+		'erp_accountant.php'              => array('<input data-pg-secret type="text" class="pg-input font-monospace" id="erp_accountant_link"', '<div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">'),
+		'view_cart_quotes.php'            => array('<input data-pg-secret type="text" class="form-control" readonly'),
+		'add_cart_quote.php'              => array('<input data-pg-secret type="text" class="form-control" readonly'),
+		'page_bundles.php'                => array('<input data-pg-secret type="text" id="page_bundle_share_made"', '<input data-pg-secret type="text" class="form-control form-control-sm mt-3"'),
 	);
 
 	foreach ($marked as $file => $needles) {

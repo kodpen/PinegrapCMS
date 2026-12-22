@@ -95679,6 +95679,16 @@ const StyleDesigner = (function () {
         }
     }
 
+    // More lines for the editor the redirect opens, beside what the save
+    // carried already.
+    function _sdCarrySaveMessagesAdd(warnings, notes) {
+        var data = null;
+        try { data = JSON.parse(window.sessionStorage.getItem(SD_CARRIED_SAVE_KEY) || 'null'); } catch (e) { data = null; }
+        data = (data && typeof data === 'object') ? data : { warnings: [], notes: [], ok: null };
+        _sdCarrySaveMessages((Array.isArray(data.warnings) ? data.warnings : []).concat(warnings),
+                             (Array.isArray(data.notes) ? data.notes : []).concat(notes), data.ok || null);
+    }
+
     function _sdShowCarriedSaveMessages() {
         var raw = null;
         try {
@@ -95786,6 +95796,9 @@ const StyleDesigner = (function () {
                 // dirty dots clear.
                 _pgTabsAfterSave(res.data);
                 _pgSaveHold = {};
+                var _legalMap = {};
+                (Array.isArray(res.data.pages) ? res.data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
+                var _legal = _sdSiteLegalAfterSave(_legalMap, !!res.data.redirect_url);
                 // opts.reportSaved: the Publish sheet lists the result
                 // itself while it is open, so no toast repeats it. Both come
                 // after the tabs took the reply in: a new page has its id
@@ -95815,7 +95828,7 @@ const StyleDesigner = (function () {
                 // Skip the unload-warn dialog — everything was just saved.
                 if (res.data.redirect_url) {
                     _suppressUnloadWarn = true;
-                    setTimeout(function () { window.location.href = res.data.redirect_url; }, 400);
+                    _legal.then(function () { setTimeout(function () { window.location.href = res.data.redirect_url; }, 400); });
                 }
                 return;
             }
@@ -99845,6 +99858,42 @@ const StyleDesigner = (function () {
     // writes none of them again (#sd-feature-starters goes). Answers
     // { ok, count } or { ok: false, message }.
     var _sdSiteKitParts = null;
+    // The KVKK page and the checkout's Terms Page the plan points at
+    // (`set`: key, page, on, a made page as `tab:<key>`) and the rows it
+    // left for later: written by designer/site_legal_setup after the save
+    // that gives the pages their ids (_sdSiteLegalAfterSave()).
+    var _sdSiteLegalSet = null;
+
+    // After a save: the rows whose pages now have ids go to the server; a
+    // row whose tab is still unsaved waits for a later save. The answer's
+    // lines join the save's notes (carried over a first save's redirect).
+    // Answers a promise the redirect waits for.
+    function _sdSiteLegalAfterSave(keyMap, redirecting) {
+        if (!_sdSiteLegalSet) return Promise.resolve();
+        var ref = function (v) {
+            v = String(v || '');
+            return (v.indexOf('tab:') === 0 && keyMap[v.slice(4)]) ? String(keyMap[v.slice(4)]) : v;
+        };
+        var ready = [], wait = [];
+        _sdSiteLegalSet.set.forEach(function (r) {
+            var row = { key: r.key, page: ref(r.page), on: ref(r.on) };
+            (/^\d+$/.test(row.page) && (row.on === '' || /^\d+$/.test(row.on)) ? ready : wait).push(row);
+        });
+        var later = _sdSiteLegalSet.later;
+        _sdSiteLegalSet = wait.length ? { set: wait, later: [] } : null;
+        if (!ready.length && !later.length) return Promise.resolve();
+        return _pgApiPost('site_legal_setup', { set: ready, later: later }).then(function (res) {
+            var items = (res && res.status === 'success' && Array.isArray(res.items)) ? res.items : [];
+            var warn = [], notes = [];
+            items.forEach(function (it) {
+                var line = String(it.label || '') + (it.line ? ': ' + String(it.line) : '');
+                (it.tone === 'warning' ? warn : notes).push(line);
+            });
+            if (!warn.length && !notes.length) return;
+            if (redirecting) _sdCarrySaveMessagesAdd(warn, notes);
+            else _sdShowSaveMessages(warn, notes);
+        }, function () {});
+    }
     function _sdSiteRunKit(plan, shared) {
         if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
         // Each plan page with the draft tab the run built for it (named by
@@ -99874,6 +99923,11 @@ const StyleDesigner = (function () {
             } });
             _sdSiteRunKitPlace(res, shared);
             if (Array.isArray(res.kit_parts) && res.kit_parts.length) _sdSiteKitParts = res.kit_parts.slice();
+            _sdSiteLegalSet = {
+                set: Array.isArray(res.legal_set) ? res.legal_set.filter(function (r) { return r && typeof r.key === 'string'; }) : [],
+                later: Array.isArray(res.legal_later_keys) ? res.legal_later_keys.map(String) : []
+            };
+            if (!_sdSiteLegalSet.set.length && !_sdSiteLegalSet.later.length) _sdSiteLegalSet = null;
             var field = document.getElementById('sd-feature-starters');
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
             // The kit's tabs, for the run's check before "Site is ready",
@@ -99960,12 +100014,49 @@ const StyleDesigner = (function () {
                         if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
                         return missed + 1;
                     }
+                    if (res.note) sdToast(esc(res.note), 'info', 8000);
+                    // What they need switched on, for the Publish sheet.
+                    (Array.isArray(res.kit_parts) ? res.kit_parts : []).forEach(function (part) {
+                        _sdSiteKitParts = _sdSiteKitParts || [];
+                        if (_sdSiteKitParts.indexOf(part) === -1) _sdSiteKitParts.push(part);
+                    });
                     var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
                     _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
                         if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
                         pt.children = head.map(ref).concat(pt.children, foot.map(ref));
                         return pt;
                     } });
+                    return missed;
+                }, function () { return missed + 1; });
+            });
+        }, Promise.resolve(0));
+    }
+
+    // The photos and drawings of an applied Assistant proposal (places of
+    // kind 'picture', pg_design_ai_photo_op()): each kept by the server as a
+    // file (designer/ai_photo_keep), one after another, then put in its
+    // picture on the page they were applied to, whichever tab is open by
+    // then. Answers how many could not be placed.
+    function _sdAiPictureAll(items) {
+        if (!items.length) return Promise.resolve(0);
+        var page = _pgActivePage();
+        return items.reduce(function (chain, it) {
+            return chain.then(function (missed) {
+                return _pgApiPost('ai_photo_keep', { photo: it.photo || '', svg: it.svg || '', name: it.name || '', alt: it.alt || '' }).then(function (res) {
+                    if (!res || res.status !== 'success' || !res.url) {
+                        if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
+                        return missed + 1;
+                    }
+                    var node = findNodeById(it.node, page ? _pgTreeOf(page) : tree);
+                    if (!node || !node.props) return missed + 1;
+                    node.props.src = res.url;
+                    if (res.alt) node.props.alt = res.alt;
+                    // Its size, so the page does not jump while it loads; a
+                    // size given already stays.
+                    if (node.type === 'content' && res.width > 0 && res.height > 0 && String(node.props.width || '') === '' && String(node.props.height || '') === '') {
+                        node.props.width = String(res.width);
+                        node.props.height = String(res.height);
+                    }
                     return missed;
                 }, function () { return missed + 1; });
             });
@@ -109869,7 +109960,10 @@ const StyleDesigner = (function () {
                 // Pages, forms and folders added to the site open as tabs.
                 var isSite = function (it) { return it && it.kind === 'site'; };
                 var added = _sdAiSiteAll(bound.rest.filter(isSite));
-                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it); }).map(function (it) {
+                // Photos and drawings are kept as files, then placed.
+                var isPicture = function (it) { return it && it.kind === 'picture'; };
+                var pictures = _sdAiPictureAll(bound.rest.filter(isPicture));
+                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it) && !isPicture(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -109891,9 +109985,9 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    return Promise.all([bound.done, moved, added]).then(function (not) {
+                    return Promise.all([bound.done, moved, added, pictures]).then(function (not) {
                         render();
-                        return missed + not[0] + not[1] + not[2];
+                        return missed + not[0] + not[1] + not[2] + not[3];
                     });
                 });
             },

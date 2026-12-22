@@ -5,6 +5,7 @@ description: Visitor map card: home is the site's own country, "abroad" is measu
 
 ## Which country is home?
 - The site's own: `pg_erp_store_country()` (`countries.default_selected`), passed by `pg_dashboard_v2_card_visitmap()` as `$own`. The country with the most located visits only while the site names none. Home never moves to a foreign country.
+- `$own` is read as the maps key it by `pg_dashboard_v2_visitmap_own()`: a code the maps know stays, anything else is read as a country's name (`pg_sales_map_iso_code()`). The countries row's code is the operator's to edit; a row coded "TÜRKİYE" matched no visit's ISO code, so every visit read as abroad ("abroad 100%") and the world map was drawn.
 - Chosen by the pure `pg_dashboard_v2_visitmap_home($by_country, $own)` in `includes/dashboard/v2/cards/visitmap.php`: returns `home` and `world`.
 
 ## How is "abroad X%" counted?

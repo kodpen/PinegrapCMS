@@ -69,6 +69,7 @@ function ws_talk_leave_kinds()
         'calendar_event' => 'may',
         'task'           => 'may',
         'task_note'      => 'may',
+        'task_file'      => 'may',
         'note'           => 'may',
         // A flow run and a mail sent are tier 3 fields, asked one by one
         // (ai_ws_kinds.php); a row, a switch, a plan item, a memory entry and
@@ -78,6 +79,15 @@ function ws_talk_leave_kinds()
         'plan_item'      => 'may',
         'memory'         => 'may',
         'mail_reply'     => 'may',
+        // A note kept in a group, shared to change, copied, a group: back as
+        // it was; a move into a channel is a tier 3 field and a delete is
+        // asked. A note or a Word file posted in a channel tells its members
+        // (ai_note_kinds.php).
+        'note_keep'      => 'may',
+        'note_copy'      => 'may',
+        'note_group'     => 'may',
+        'channel_note'   => 'asks',
+        'note_word'      => 'asks',
         'page_text'      => 'may',
         'comment'        => 'asks',
         'form_new'       => 'may',
@@ -95,6 +105,9 @@ function ws_talk_leave_kinds()
         // an undo (ai_store_kinds.php).
         'commission'     => 'asks',
         'cart_quote'     => 'asks',
+        // An attribute's name and label go back as they came; its options
+        // reach every product in them, so they and a delete are tier 3.
+        'product_attribute' => 'may',
         // A menu item and a folder go back as they came; a short link's name
         // and destination are tier 3 fields, its delete is asked
         // (ai_content_kinds.php).
@@ -110,6 +123,10 @@ function ws_talk_leave_kinds()
         'campaign'       => 'asks',
         'contact_group'  => 'may',
         'event_location' => 'may',
+        // A file posted in a channel or a message's file edited reaches the
+        // channel's members at once (ai_file_kinds.php).
+        'channel_file'   => 'asks',
+        'message_file'   => 'asks',
     );
 }
 

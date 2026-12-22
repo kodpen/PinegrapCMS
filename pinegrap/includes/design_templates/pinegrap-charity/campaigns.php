@@ -339,7 +339,7 @@ $campaign_widgets = array(
                         $edit_button(),
                     )),
                     $el('p', 'd-flex flex-wrap align-items-center gap-2 small mb-2', lang('Cause'), array(
-                        $link($causes[$campaign_sample['cause']]['title'], '#', 'badge rounded-pill bg-primary-subtle text-primary-emphasis text-decoration-none', array(),
+                        $link($causes[$campaign_sample['cause']]['title'], '#', 'badge bg-primary-subtle text-primary-emphasis text-decoration-none', array(),
                             array_merge($page_link('campaigns', array('cause' => 'cause')), array('_bindings' => array('text' => 'cause', 'href' => '__page_link')))),
                         $el('span', 'd-inline-flex align-items-center gap-1 text-body-secondary', lang('Place'), array(
                             $icon('bi-geo-alt'),

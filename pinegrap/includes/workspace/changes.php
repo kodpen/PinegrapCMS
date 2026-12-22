@@ -497,21 +497,31 @@ function ws_change_types()
             ),
             'create_reversible' => true,
         ),
-        // An offer is switched on or off, described and dated here; its rules
-        // are built on the offer screen.
+        // An offer is switched on or off, described and dated here. A new
+        // one takes its conditions and results as POST /offers does and is
+        // checked by the same api_offer_create_check() (ai_store_kinds.php);
+        // its create-only fields keep it asked.
         'offer' => array(
-            'label'   => lang('Offer'),
-            'right'   => 'ecommerce',
-            'tag'     => 'offer',
-            'table'   => 'offers',
-            'actions' => array('update', 'delete'),
-            'names'   => array('code'),
-            'fields'  => array(
+            'label'    => lang('Offer'),
+            'right'    => 'ecommerce',
+            'tag'      => 'offer',
+            'table'    => 'offers',
+            'actions'  => array('update', 'delete', 'create'),
+            'required' => array('code'),
+            'names'    => array('code'),
+            'fields'   => array(
                 'status'      => array('enum', array('enabled', 'disabled'), lang('Status'), 'status'),
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'start_date'  => array('date', 0, lang('Start date'), 'start_date'),
                 'end_date'    => array('date', 0, lang('End date'), 'end_date'),
             ),
+            'create'   => array(
+                'code'         => array('text', 50, lang('Offer Code'), ''),
+                'require_code' => array('bool', 0, lang('Require Code'), ''),
+                'conditions'   => array('objects', array(20, 4000), lang('Conditions'), ''),
+                'actions'      => array('objects', array(20, 4000), lang('Results'), ''),
+            ),
+            'guide'    => 'A new one names code and actions (its results), with conditions, status (enabled, the default, or disabled), require_code, description, start_date and end_date as needed. conditions and actions are lists of objects as POST /offers takes them, amounts in minor units: a condition {type: subtotal, amount}, {type: products, product_ids, quantity}, {type: product_group, group_ids, quantity}, {type: cart_quantity, quantity}, {type: usage_limit, total_limit, customer_limit}, {type: new_customer, mode, days}, {type: contact_group, contact_group_id}; a result {type: discount_order, amount or percentage}, {type: discount_product, target, product_id or group_id, amount or percentage}, {type: add_product, product_id, quantity}, {type: discount_shipping, percentage, shipping_method_ids}. An update changes only status, description and the dates',
         ),
         // A submitted form: complete or not, and the answers of its text
         // fields (text box, text area, e-mail address), as the screen that
@@ -563,7 +573,10 @@ function ws_change_types()
         // screen (ai_ws_writes.php). A new one may stand in a channel; moving
         // one to another channel stays on its screen. A delete puts it in the
         // bin (ws_task_bin.php); as a deletion it is asked every time, under a
-        // leave too (ws_change_tier()).
+        // leave too (ws_change_tier()). Its parts - due time, estimate,
+        // labels, column, a checklist item added, ticked or cleared, the
+        // cover - change a task that is there, each through its own route's
+        // check (ws_ai_ws_task_parts_check()).
         'task' => array(
             'label'    => lang('Task'),
             'right'    => '',
@@ -582,6 +595,18 @@ function ws_change_types()
                 // The whole list, as the task's screen sets it; read by
                 // ws_change_record().
                 'assignees'   => array('ids', 'person', lang('Assigned to'), '__assignees'),
+                'due_time'         => array('text', 5, lang('Due time'), '__due_time'),
+                'estimate_minutes' => array('int', array(0, 100000), lang('Estimate in minutes'), 'estimate_minutes'),
+                // The whole set, as the task's label menu sets it.
+                'labels'           => array('ids', 'label', lang('Labels'), '__labels'),
+                'column'           => array('int', array(1, 2147483647), lang('Column'), 'stage_id'),
+                // Counted from 0 in the order of the description; no value
+                // of the task stands beside them.
+                'checklist_add'    => array('text', 500, lang('Checklist item added'), ''),
+                'item_checked'     => array('int', array(0, 999), lang('Checklist item ticked'), ''),
+                'item_cleared'     => array('int', array(0, 999), lang('Checklist item cleared'), ''),
+                // A picture the task tags, 0 its first picture, -1 none.
+                'cover'            => array('int', array(-1, 2147483647), lang('Cover'), 'cover_file_id'),
             ),
             'create'   => array(
                 'channel_id' => array('ids', 'channel', lang('Channel'), ''),
@@ -600,6 +625,27 @@ function ws_change_types()
             'names'    => array('body'),
             'fields'   => array(
                 'text' => array('long', defined('WS_TASK_NOTE_MAX') ? WS_TASK_NOTE_MAX : 4000, lang('Note'), 'body'),
+            ),
+            'create'   => array(
+                'task_id' => array('ids', 'task', lang('Task'), ''),
+            ),
+        ),
+        // A file put on a task as the drawer's "Add a file" puts it
+        // (ws_task_file_add()): a copy of a file the person may open - a
+        // picture the conversation holds - posted in the task's channel and
+        // tagged in its description, its cover when asked. The change then
+        // points at the task.
+        'task_file' => array(
+            'label'    => lang('Task file'),
+            'right'    => '',
+            'tag'      => 'task',
+            'table'    => 'ws_tasks',
+            'actions'  => array('create'),
+            'required' => array('file_id'),
+            'names'    => array('title'),
+            'fields'   => array(
+                'file_id' => array('int', array(1, 2147483647), lang('File'), ''),
+                'cover'   => array('bool', 0, lang('Use as cover'), ''),
             ),
             'create'   => array(
                 'task_id' => array('ids', 'task', lang('Task'), ''),
@@ -983,6 +1029,9 @@ function ws_change_value($field, $value)
 
             return is_array($lines) ? $lines : null;
 
+        case 'objects':
+            return ws_change_objects($value, $field[1]);
+
         case 'variants':
             $rows = ws_change_variant_rows($value, $field[1]);
 
@@ -1199,6 +1248,57 @@ function ws_change_value_refusal($field, $value, $label)
     }
 
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
+}
+
+/**
+ * A list of objects as an API route takes them (an offer's conditions and
+ * results): JSON text or a list, each entry an object, at most so many and
+ * so long as JSON. The route's own reader checks what each holds. Pure.
+ *
+ * @param mixed $value
+ * @param array $limit [at most, longest as JSON]
+ * @return array|null
+ */
+function ws_change_objects($value, $limit)
+{
+    if (is_string($value)) {
+        $value = (trim($value) === '') ? array() : json_decode($value, true);
+    }
+
+    if (!is_array($value) || ($value !== array_values($value)) || (count($value) > (int) $limit[0])) {
+        return null;
+    }
+
+    foreach ($value as $row) {
+        if (!is_array($row) || empty($row) || ($row === array_values($row))) {
+            return null;
+        }
+    }
+
+    $json = json_encode($value, JSON_UNESCAPED_UNICODE);
+
+    return (is_string($json) && (mb_strlen($json) <= (int) $limit[1])) ? $value : null;
+}
+
+/**
+ * One object of ws_change_objects() as a card reads it: "key value" pairs,
+ * a list's items joined. Pure.
+ *
+ * @param array $row
+ * @return string
+ */
+function ws_change_object_text($row)
+{
+    $pairs = array();
+
+    foreach ((array) $row as $key => $item) {
+        $item = is_array($item) ? implode(', ', array_map(function ($one) {
+            return is_scalar($one) ? (string) $one : json_encode($one);
+        }, $item)) : (is_bool($item) ? ($item ? 'true' : 'false') : (string) $item);
+        $pairs[] = $key . ' ' . $item;
+    }
+
+    return implode(', ', $pairs);
 }
 
 /**
@@ -2039,11 +2139,16 @@ function ws_change_record($type, $id)
         $row = ws_pr_record($row);
     }
 
-    // The people on a task, in the order of their ids.
+    // The people on a task, in the order of their ids; its labels the same
+    // way, its due time as HH:MM.
     if ($type === 'task') {
         $people = array_map('intval', (array) ws_task_assignee_ids($row['id']));
         sort($people);
         $row['__assignees'] = $people;
+        $labels = function_exists('ws_task_label_ids') && ws_labels_ready() ? array_map('intval', (array) ws_task_label_ids($row['id'])) : array();
+        sort($labels);
+        $row['__labels'] = $labels;
+        $row['__due_time'] = substr((string) ($row['due_time'] ?? ''), 0, 5);
     }
 
     // A page's folder, a draft's being where Publish puts it.
@@ -2109,6 +2214,12 @@ function ws_change_record($type, $id)
         $row = ws_ai_wk_record_of($type, $row);
     }
 
+    // A zone's countries, a shipping method's days, an arrival date's
+    // cut-offs (ai_store_setting_kinds.php).
+    if (function_exists('ws_ai_setting_record_of')) {
+        $row = ws_ai_setting_record_of($type, $row);
+    }
+
     // Whether a menu item opens a new window.
     if (function_exists('ws_ai_content_record_of')) {
         $row = ws_ai_content_record_of($type, $row);
@@ -2125,7 +2236,7 @@ function ws_change_record($type, $id)
  */
 function ws_change_id_tables()
 {
-    return array('calendar' => 'calendars', 'person' => 'user');
+    return array('calendar' => 'calendars', 'person' => 'user', 'label' => 'ws_labels');
 }
 
 /**
@@ -2414,7 +2525,7 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return !empty($viewer['member']) && (bool) ws_note_for($viewer, $record_id, 'edit');
     }
 
-    if (in_array($type, array('task', 'task_note', 'note'), true)) {
+    if (in_array($type, array('task', 'task_note', 'task_file', 'note'), true)) {
         return !empty($viewer['member']);
     }
 
@@ -2743,6 +2854,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'offer':
+            // A new one as POST /offers checks it (ai_store_kinds.php).
+            if ($action === 'create') {
+                return function_exists('ws_ai_store_offer_check') ? ws_ai_store_offer_check((array) $values) : lang('Invalid request.');
+            }
+
             // The offer screen needs a start date; an empty end date is the
             // open end (ws_change_offer_date_column()).
             if (array_key_exists('start_date', $values) && ((string) $values['start_date'] === '')) {
@@ -2825,6 +2941,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
             return '';
 
+        case 'task_file':
+            return ws_ai_ws_task_file_check($viewer, (array) $values);
+
         // A new form: its fields, a free name, a design; taken back unsent.
         case 'form_new':
             return function_exists('ws_assist_fn_check') ? ws_assist_fn_check($action, $record, (array) $values) : '';
@@ -2839,11 +2958,25 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled (ai_store_kinds.php).
+        // commission's status, a cart quote made or cancelled, a product
+        // attribute (ai_store_kinds.php), the store's settings
+        // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'product_attribute':
+        case 'shipping_method':
+        case 'shipping_zone':
+        case 'tax_zone':
+        case 'country':
+        case 'state':
+        case 'arrival_date':
+        case 'ship_date_adjustment':
+        case 'verified_address':
+        case 'referral_source':
+        case 'currency':
+        case 'exchange_rates':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
         // A menu item, a short link, a folder (ai_content_kinds.php).
         case 'menu_item':
@@ -3227,8 +3360,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['product_ids'] = $change['product_ids'];
         }
 
-        // A note proposed on a task goes on that task unless it names another.
-        if (($type === 'task_note') && ((int) $task_id > 0) && empty($fields['task_id'])) {
+        // A note or a file proposed on a task goes on that task unless it
+        // names another.
+        if (in_array($type, array('task_note', 'task_file'), true) && ((int) $task_id > 0) && empty($fields['task_id'])) {
             $fields['task_id'] = array((int) $task_id);
         }
 
@@ -3496,7 +3630,7 @@ function ws_change_create_check($type, $list)
         }
     }
 
-    if (($type === 'task_note') && (count((array) ($values['task_id'] ?? array())) !== 1)) {
+    if (in_array($type, array('task_note', 'task_file'), true) && (count((array) ($values['task_id'] ?? array())) !== 1)) {
         return lang('task_id is one task.');
     }
 
@@ -3613,6 +3747,13 @@ function ws_change_show($type, $name, $value, $limit = 300)
         return $page;
     }
 
+    // A base rate's tiers as money, a setting's zone or country by its name.
+    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value) : null;
+
+    if ($setting !== null) {
+        return $setting;
+    }
+
     switch ($field[0]) {
         case 'money':
             return ws_money_out((int) $value);
@@ -3645,6 +3786,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
             // People by their names.
             if ($field[1] === 'person') {
                 return ws_change_people_names($value);
+            }
+
+            if ($field[1] === 'label') {
+                return ws_change_label_names($value);
             }
 
             return implode(', ', array_map(function ($id) {
@@ -3711,6 +3856,12 @@ function ws_change_show($type, $name, $value, $limit = 300)
         case 'price_rules':
             return empty($value) ? lang('(empty)') : lang(array('string' => '{var:1} attributes set the prices', 'vars' => count((array) $value)));
 
+        // An offer's conditions or results, each as its keys and values.
+        case 'objects':
+            $text = implode(' · ', array_map('ws_change_object_text', array_filter((array) $value, 'is_array')));
+
+            return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
+
         case 'enum':
             return ws_change_enum_label($type, $value);
 
@@ -3747,6 +3898,11 @@ function ws_change_ids_tokens($field, $ids)
     // People by their names: a mention would tell them.
     if ($field[1] === 'person') {
         return ws_change_people_names($ids);
+    }
+
+    // Labels have no tag: by their names.
+    if ($field[1] === 'label') {
+        return ws_change_label_names($ids);
     }
 
     $types = ws_change_types();
@@ -3973,8 +4129,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
-            // The task a note goes on heads its card.
-            if (($type === 'task_note') && ($name === 'task_id')) {
+            // The task a note or a file goes on heads its card.
+            if (in_array($type, array('task_note', 'task_file'), true) && ($name === 'task_id')) {
                 $note_task = (int) (((array) ($item['to'] ?? array()))[0] ?? 0);
                 continue;
             }
@@ -4613,8 +4769,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     foreach ($private ? array() : $fields as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
 
-        // A note on a task names its task in the sentence.
-        if (($type === 'task_note') && ($item['name'] === 'task_id')) {
+        // A note or a file on a task names its task in the sentence.
+        if (in_array($type, array('task_note', 'task_file'), true) && ($item['name'] === 'task_id')) {
             continue;
         }
 
@@ -4637,7 +4793,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         case 'create':
             $sentence = ($type === 'task_note')
                 ? 'A note was added to {var:1} on Claude\'s proposal. {var:2}'
-                : '{var:1} was added on Claude\'s proposal. {var:2}';
+                : (($type === 'task_file')
+                    ? 'A file was added to {var:1} on Claude\'s proposal. {var:2}'
+                    : '{var:1} was added on Claude\'s proposal. {var:2}');
             break;
 
         case 'delete':
@@ -4739,8 +4897,9 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         return array();
     }
 
+    // A new offer is recorded by the editor's save (_pg_offer_save()).
     if ($action === 'create') {
-        return array('table' => $tables[$type], 'action' => 'create');
+        return ($type === 'offer') ? array() : array('table' => $tables[$type], 'action' => 'create');
     }
 
     if ($action === 'delete') {
@@ -6575,6 +6734,10 @@ function ws_change_write_file($viewer, $action, $record, $values)
  */
 function ws_change_write_offer($viewer, $action, $record, $values)
 {
+    if ($action === 'create') {
+        return ws_ai_store_offer_create($viewer, (array) $values);
+    }
+
     $id = (int) $record['id'];
 
     if ($action === 'delete') {
@@ -6799,13 +6962,47 @@ function ws_change_write_task($viewer, $action, $record, $values)
         return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'id' => (int) $task['id'], 'binned' => (bool) $done['ok']);
     }
 
-    $done = ws_task_update($viewer, $task, ws_ai_ws_task_data($values));
+    $data = ws_ai_ws_task_data($values);
+    $done = empty($data) ? array('ok' => true, 'error' => '') : ws_task_update($viewer, $task, $data);
 
     if (!$done['ok']) {
         return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
     }
 
+    // Its column, checklist and cover, each as its own route writes it.
+    $parts = ws_ai_ws_task_parts_write($viewer, (int) $task['id'], $values);
+
+    if ($parts !== '') {
+        return array('ok' => false, 'error' => $parts, 'id' => (int) $task['id']);
+    }
+
     ws_change_log(lang(array('string' => 'Task {var:1} was changed in the Workspace, on Claude\'s proposal.', 'vars' => ws_task_number($task['id']))));
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $task['id']);
+}
+
+/**
+ * A file put on a task as the drawer's "Add a file" puts it, by the person
+ * who applies it: posted in the task's channel, tagged in its description,
+ * its cover when asked. The change then points at the task.
+ *
+ * @return array ok, error, id
+ */
+function ws_change_write_task_file($viewer, $action, $record, $values)
+{
+    $task = ws_task((int) (((array) ($values['task_id'] ?? array()))[0] ?? 0));
+
+    if (!$task || !ws_can_see_task($viewer, $task)) {
+        return array('ok' => false, 'error' => lang('That task could not be found.'), 'id' => 0);
+    }
+
+    $done = ws_task_file_add($viewer, $task, array('file_id' => (int) ($values['file_id'] ?? 0)), !empty($values['cover']));
+
+    if (!$done['ok']) {
+        return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
+    }
+
+    ws_change_log(lang(array('string' => 'A file was added to task {var:1} in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($task['id']))));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $task['id']);
 }

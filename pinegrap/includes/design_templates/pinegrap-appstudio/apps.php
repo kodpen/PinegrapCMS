@@ -76,9 +76,9 @@ $app_grid = function () use ($widget_root, $row, $loop, $app_card) {
 $app_filter_bar = function () use ($el, $link, $span, $query, $category_titles, $platforms) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:apps}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:apps}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:apps}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:apps}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -197,7 +197,7 @@ $app_aside = function ($s) use ($el, $heading, $para, $link, $span, $icon, $bind
             $span($value, 'fw-semibold text-end', lang('Value'), $bind($token)),
         ));
     };
-    return $el('aside', 'card border-0 shadow-sm rounded-4', lang('App Facts'), array(
+    return $el('aside', 'card shadow-sm rounded-4', lang('App Facts'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', lang('About the app'), 'h6 text-uppercase fw-semibold text-body-secondary mb-2'),
             $fact(lang('Version'), $s['version'], 'version'),
@@ -206,10 +206,10 @@ $app_aside = function ($s) use ($el, $heading, $para, $link, $span, $icon, $bind
             $fact(lang('Price'), $price_models[$s['price']], 'price_model'),
             $el('div', 'd-grid gap-2 mt-4', lang('Buttons'), array(
                 // Opens the release notes with this app chosen (?app=).
-                $link(lang('Release notes'), '#', 'btn btn-outline-primary rounded-pill', array(),
+                $link(lang('Release notes'), '#', 'btn btn-outline-primary', array(),
                     $app_page_link('releases', array('app' => 'name'))),
                 // Opens the support form with this app chosen (?app=).
-                $link(lang('Get help with this app'), '#', 'btn btn-outline-secondary rounded-pill', array(),
+                $link(lang('Get help with this app'), '#', 'btn btn-outline-secondary', array(),
                     $app_page_link('support', array('app' => 'name'))),
                 $link(lang('Join the beta'), '{{page:beta}}', 'btn btn-link link-secondary'),
             )),
@@ -323,7 +323,7 @@ $app_widgets['app_detail'] = array(
                 $icon('bi-phone', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('App not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This app could not be found. It may have been renamed or taken out of the stores.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See my apps'), '{{page:apps}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See my apps'), '{{page:apps}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('App'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -348,8 +348,8 @@ $app_widgets['app_detail'] = array(
                                 $icon('bi-star-fill', 'text-warning'),
                                 $span(number_format($app_sample['rating'], 1), 'fw-semibold', lang('Value'), $bind('rating')),
                             )),
-                            $span($categories[$app_sample['category']]['title'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Category'), $bind('category')),
-                            $span($platform_title($app_sample['platforms']), 'badge rounded-pill bg-body text-body-emphasis border', lang('Platforms'), $bind('platforms')),
+                            $span($categories[$app_sample['category']]['title'], 'badge bg-body text-body-emphasis border', lang('Category'), $bind('category')),
+                            $span($platform_title($app_sample['platforms']), 'badge bg-body text-body-emphasis border', lang('Platforms'), $bind('platforms')),
                             $span($price_models[$app_sample['price']], 'text-body-secondary', lang('Price'), $bind('price_model')),
                         )),
                     )),

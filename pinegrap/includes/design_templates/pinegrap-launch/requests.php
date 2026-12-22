@@ -89,7 +89,7 @@ $request_page = function ($title, $lead, $form_widget, $aside) use ($page, $page
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($form_widget))),
                         )),
                     ), '', '8'),
@@ -115,7 +115,7 @@ $my_page = function ($title, $lead, $list_widget, $new_title, $new_text, $new_li
                                 $span($new_title, '', lang('Text')),
                             )),
                             $para($new_text, 'small text-body-secondary mb-3'),
-                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -299,8 +299,8 @@ $request_pages[] = array(
                         $para(lang('Write from the address of your account: My Account lists your e-mail requests with their state, beside the ones you sent with the form.'), 'text-body-secondary mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
-                        $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
+                        $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary px-4'),
+                        $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary px-4'),
                     )),
                 ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))),
             )),
@@ -449,7 +449,7 @@ $request_row = function ($name, $title_field, $title_sample, $details, $staff, $
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($first_status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($first_status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -499,7 +499,7 @@ $record_view = function ($icon_name, $missing_title, $missing_text, $back_key, $
                         $icon($icon_name, 'display-5 text-body-tertiary'),
                         $heading('h2', $missing_title, 'h3 fw-semibold mt-3'),
                         $para($missing_text, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array_merge(array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -539,7 +539,7 @@ $record_title = function ($kind, $sample, $field, $first_status) use ($el, $head
             $para($kind, 'plx-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
             $heading('h1', $sample, 'h3 fw-semibold mb-0', $bind($field)),
         )),
-        $span($first_status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span($first_status, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.
@@ -642,7 +642,7 @@ $contact_part = function ($prefix, $statuses, $consent, $send, $promise) use ($e
         $agree($prefix . '-consent', 'consent', $consent, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($send, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($send, 'btn btn-primary btn-lg px-4'),
             $para($promise, 'small text-body-secondary mb-0'),
         )),
     );
@@ -755,7 +755,7 @@ $request_widgets = array(
             'my_tradeins', lang('My Trade-ins'),
             lang('Thank you, your request has reached us. We send the quote here within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Trade-in Card'), array(
+                $el('div', 'card shadow-sm rounded-4 mb-4', lang('Trade-in Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Trade-in'), $sample_old_model, 'old_model', $tradein_statuses[0]),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
@@ -819,7 +819,7 @@ $request_widgets = array(
             'my_support', lang('My Support Requests'),
             lang('Thank you, your request has reached us. A specialist answers here within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Support Request Card'), array(
+                $el('div', 'card shadow-sm rounded-4 mb-4', lang('Support Request Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Support Request'), $support_topics[1], 'issue', $support_statuses[0]),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(

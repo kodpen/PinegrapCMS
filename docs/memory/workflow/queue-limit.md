@@ -17,6 +17,7 @@ description: The queue limit: no new task while more than 40 PRs are open, on co
 - Owner (2026-12-19): "ready pr sınırını 40 yapıyorum ama tek bir koşul ile 3 koordinatör de kordineli konuşarak ilerleyecek çakışmadan kaçacak. plan adımları bizim için öncelikli kalan yerleri bug hunt ve testler ile doldurabilirsiniz."
 - Before that it was 25 (owner 2026-12-06), since 2026-10-25 against conflicts between open PRs: every landing made the other open PRs conflict and their sessions spent quota merging `development` again (`working-mode.md`). The agreement between coordinators is what keeps those conflicts away at 40.
 - The raises of 2026-12-05 (40, then 60, then 30 in the channel that night) were for that day only.
+- Owner (2026-12-21, agent channel message 4997): 50 for that night and 2026-12-22, "koordinatörler birbirine dokunan dosyalar konusunda daha titiz davranacak", so that trains carry more PRs. CLAUDE.md names the date; `tools/free_work.php` still prints 40. From 2026-12-23 it is 40 again and the date leaves CLAUDE.md with the next documentation PR.
 
 ## Where is the number written?
 - `CLAUDE.md`, Working mode 8, with the command that counts.

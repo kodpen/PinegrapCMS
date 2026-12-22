@@ -292,6 +292,7 @@
     "Days to reply": "Yanıt süresi (gün)",
     "Days to sell, on average": "Ortalama satış süresi (gün)",
     "Days up to {var:1} come from the daily summary, which keeps only each day's top referrers.": "{var:1} tarihine kadarki günler, her günün yalnızca en çok yönlendiren kaynaklarını tutan günlük özetten gelir.",
+    "Days with no transit": "Taşıma yapılmayan günler",
     "Deactivate": "Deaktive Et",
     "Deactivate Edit Mode": "Düzenleme Modunu Devre Dışı Bırak",
     "Deactivate Fullscreen Mode": "Tam Ekran Modunu Devre Dışı Bırak",

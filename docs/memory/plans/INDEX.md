@@ -36,6 +36,7 @@
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the repository and pages after it, the connect page, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
+- cloud-worker-keys.md: Plan (owner 2026-12-21): after Launch, look whether cloud workers can reach the agent channel and GitHub through an access bundle and hold no key; one step, the architect's
 - comment-thread-look-server.md: Plan comment-thread-look, steps CTL1 and CTL5: a member's like of a comment (rule, door, counts, privacy, API) and the writer's own edit and delete of a comment
 - comment-thread-look-widget.md: Plan comment-thread-look, steps CTL2, CTL3, CTL4, CTL6: the reply box in place, closed replies, Show more comments, the like control, the short time, share, the new starter layout
 - comment-thread-look.md: Plan (owner 2026-12-16): the comments widget's thread as on social sites: replies under a comment, a reply box in place, members' likes, an action row, own edit, a new starter layout; steps CTL1-CTL7
@@ -45,7 +46,7 @@
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
 - daily-digest-meaning.md: Plan (owner 2026-12-21): the daily digest says what needs somebody and why, never the counts the dashboard shows; the site gathers a sheet, the assistant reads it; steps DG1-DG3
 - database-answer-time.md: Plan (2026-12-21): the site says when its database server answers slowly; steps DA1 the Database Engine figure and findings, DA2 the hourly record, DA3 the Performance Log
-- design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
+- design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
@@ -72,6 +73,9 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
+- panel-language-french.md: Plan (owner 2026-12-22): French as a panel language: a terms file (FR0), eight translating steps by shard (FR1-FR8) side by side, the step that offers it (FR9)
+- panel-language-german-top-up.md: Plan (2026-12-22): the German panel pack lacks 8,125 of 88,077 keys added since it was offered; one top-up step (DE10) before 2026.11.0 ships
+- panel-language-spanish.md: Plan (owner 2026-12-22): Spanish as a panel language: a terms file (ES0), eight translating steps by shard (ES1-ES8) side by side, the step that offers it (ES9)
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
@@ -93,6 +97,7 @@
 - site-complete-legal.md: Plan site-complete, SC4: the legal check of "Describe it" (Turkey first): what Pinegrap already has, what the plan screen asks for each missing part, why no legal text is written by a model
 - site-complete-studio.md: Plan site-complete, SC5-SC8: capabilities from the brief (member posting, collections, booking), content and pictures, the completeness check, the Studio assistant's tools to do the same later
 - site-complete.md: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8b
+- slow-screens-query-count.md: Plan (2026-12-22): five panel screens the problem reports show at 14 to 18 s on a slow database server; each step counts the screen's queries on a sandbox and cuts them; steps SQ1-SQ5
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route
@@ -102,7 +107,8 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
-- template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
+- template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
+- template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round.md: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
@@ -112,4 +118,4 @@
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
-- widget-parts-selectable.md: Plan (owner 2026-12-20): the Data view and every system widget part still drawn as one placeholder are found and opened into elements picked in the tree, the HTML and by a click; steps WS1, WS2
+- widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time

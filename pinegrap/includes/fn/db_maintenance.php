@@ -502,7 +502,7 @@ function pg_db_answer_time_label($summary)
 /**
  * A read time as the screen and its findings print it: two decimals under
  * 1 ms (a local server answers in a few hundredths), one under 10 ms, none
- * from there on. No database access.
+ * from there on, judged on the rounded figure. No database access.
  *
  * @param float $ms
  * @return string e.g. '0.04', '6.2', '41'
@@ -511,7 +511,13 @@ function pg_db_answer_ms($ms)
 {
     $ms = (float) $ms;
 
-    return pg_format_number($ms, ($ms < 1) ? 2 : (($ms < 10) ? 1 : 0));
+    // The decimals follow the figure as printed: 9.97 rounds to 10 and is
+    // printed as "10", 0.998 as "1.0".
+    if (round($ms, 2) < 1) {
+        return pg_format_number($ms, 2);
+    }
+
+    return pg_format_number($ms, (round($ms, 1) < 10) ? 1 : 0);
 }
 
 /**
@@ -587,7 +593,8 @@ function pg_db_answer_record_add($record, $at, $median_ms)
 }
 
 /**
- * Whether the hourly run is due: an hour since the last one, or none yet.
+ * Whether the hourly run is due: an hour since the last one, none yet, or a
+ * last one stamped ahead of the clock.
  * No database access.
  *
  * @param array $record pg_db_answer_record_clean()
@@ -597,6 +604,12 @@ function pg_db_answer_record_add($record, $at, $median_ms)
 function pg_db_answer_record_due($record, $now)
 {
     $record = pg_db_answer_record_clean($record);
+
+    // A stamp ahead of the clock (the server's time was set back) would hold
+    // the run off until that hour came round again.
+    if ($record['checked_at'] > (int) $now) {
+        return true;
+    }
 
     return ((int) $now - $record['checked_at']) >= 3600;
 }
@@ -662,7 +675,8 @@ function pg_db_answer_day_range($record, $now)
 
 /**
  * The day's range as the Database Engine screen prints it beside the measure
- * of the moment: "last 24 hours 4.1–22 ms". No database access.
+ * of the moment: "last 24 hours 4.1–22 ms", or "last 24 hours 6.2 ms" when
+ * the lowest and highest print alike. No database access.
  *
  * @param array|null $range pg_db_answer_day_range()
  * @return string '' without a range
@@ -673,9 +687,21 @@ function pg_db_answer_day_label($range)
         return '';
     }
 
+    $low = pg_db_answer_ms($range['low']);
+    $high = pg_db_answer_ms($range['high']);
+
+    // One run, or runs that print alike, is one figure: "6.2–6.2 ms" reads
+    // as a mistake.
+    if ($low === $high) {
+        return lang(array(
+            'string' => 'last 24 hours {var:1} ms',
+            'vars' => array($low),
+        ));
+    }
+
     return lang(array(
         'string' => 'last 24 hours {var:1}–{var:2} ms',
-        'vars' => array(pg_db_answer_ms($range['low']), pg_db_answer_ms($range['high'])),
+        'vars' => array($low, $high),
     ));
 }
 
@@ -719,17 +745,36 @@ function pg_db_answer_hourly_run($read = null)
         @mkdir(dirname($path), 0755, true);
     }
 
-    $stamped = pg_db_answer_record_add($record, $now, null);
+    // The general job is not locked against itself: two ticks side by side
+    // both found the run due and each added a median for the same hour. The
+    // one that does not get the lock leaves the run to the other, and the
+    // holder reads the record again under it.
+    $lock = @fopen($path . '.lock', 'c');
 
-    if (@file_put_contents($path, json_encode($stamped), LOCK_EX) === false) {
+    if (($lock === false) || !@flock($lock, LOCK_EX | LOCK_NB)) {
+        if ($lock !== false) {
+            fclose($lock);
+        }
         return null;
     }
 
-    $summary = pg_db_answer_time(pg_db_table_catalog(), $read);
+    $record = pg_db_answer_record_read();
+    $summary = null;
 
-    if (is_array($summary) && isset($summary['median'])) {
-        @file_put_contents($path, json_encode(pg_db_answer_record_add($record, $now, $summary['median'])), LOCK_EX);
+    if (pg_db_answer_record_due($record, $now)) {
+        $stamped = pg_db_answer_record_add($record, $now, null);
+
+        if (@file_put_contents($path, json_encode($stamped), LOCK_EX) !== false) {
+            $summary = pg_db_answer_time(pg_db_table_catalog(), $read);
+
+            if (is_array($summary) && isset($summary['median'])) {
+                @file_put_contents($path, json_encode(pg_db_answer_record_add($record, $now, $summary['median'])), LOCK_EX);
+            }
+        }
     }
+
+    flock($lock, LOCK_UN);
+    fclose($lock);
 
     return $summary;
 }

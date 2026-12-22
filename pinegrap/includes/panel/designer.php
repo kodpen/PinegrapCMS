@@ -1237,6 +1237,14 @@ function pg_panel_designer($request, $action)
             respond($sa);
             break;
 
+        // A free photo or a drawing of an applied Assistant proposal, kept
+        // as a file in the "Photos" folder for the Studio to put in its
+        // place (pg_design_ai_photo_keep()); no page is changed here.
+        case 'ai_photo_keep':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+            respond(pg_design_ai_photo_keep($request, $user));
+            break;
+
         // The palettes and looks the design's template suggests, which the
         // Theme pane lists first (pg_design_template_suggestions()), and its
         // ready themes in order (pg_design_template_pairs()). An id no
@@ -1245,6 +1253,26 @@ function pg_panel_designer($request, $action)
             $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
                 ? pg_design_template((string)$request['template']) : null;
             respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl) + array('pairs' => pg_design_template_pairs($tt_tpl)));
+            break;
+
+        // The legal settings a "Describe it" run's plan points at a page,
+        // posted by the editor after the save that gave its pages their ids:
+        // the KVKK notice page, the checkout's Terms Page, and the rows left
+        // for later, kept for the set-up card (pg_site_legal_settings_setup()).
+        case 'site_legal_setup':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            if (!pg_design_template_publish_may($user)) {
+                respond(array('status' => 'error', 'message' => lang('Access denied')));
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_site.php');
+            $sl_later = array_values(array_intersect(array_keys(pg_site_legal_items()),
+                (isset($request['later']) && is_array($request['later'])) ? array_filter($request['later'], 'is_string') : array()));
+            respond(array(
+                'status' => 'success',
+                'items'  => pg_site_legal_settings_setup(pg_site_legal_set_clean(isset($request['set']) ? $request['set'] : array()), $sl_later),
+            ));
             break;
 
         // The Publish sheet of a design opened from a template and never
@@ -1264,9 +1292,11 @@ function pg_panel_designer($request, $action)
                 if (is_array($ts_kit) && !(defined('ECOMMERCE') && ECOMMERCE)) {
                     $ts_kit['kit_parts'] = array_values(array_diff($ts_kit['kit_parts'], array('shop')));
                 }
-                $ts_items = is_array($ts_kit) ? ($ts_run
-                    ? pg_design_template_publish_run(pg_site_kit_setup_template($ts_kit), $user)
-                    : pg_design_template_publish_preview(pg_site_kit_setup_template($ts_kit), $user)) : array();
+                // A capability the Assistant added is a marker part
+                // 'capability:<key>' (pg_site_capability_setup()).
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
+                $ts_setup = is_array($ts_kit) ? pg_site_capability_setup(pg_site_kit_setup_template($ts_kit), $request['kit'], defined('ECOMMERCE') && ECOMMERCE) : null;
+                $ts_items = $ts_setup ? ($ts_run ? pg_design_template_publish_run($ts_setup, $user) : pg_design_template_publish_preview($ts_setup, $user)) : array();
                 // "Switch it on" of the plan's legal documents row, carried
                 // as the marker part 'legal_documents' (pg_site_legal_kit()).
                 if (in_array('legal_documents', $request['kit'], true) && pg_design_template_publish_may($user)) {

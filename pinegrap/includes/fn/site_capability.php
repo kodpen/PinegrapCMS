@@ -387,3 +387,258 @@ function pg_site_capability($keys, $cannot, $pages, $kit, $site = null)
 
     return $out;
 }
+
+/**
+ * A capability's e-mail pages among its pages. Pure.
+ *
+ * @param string $cap a key of pg_site_capability_items()
+ * @return string[] page keys
+ */
+function pg_site_capability_email_pages($cap)
+{
+    $items = pg_site_capability_items();
+
+    return array_values(array_filter(isset($items[$cap]) ? $items[$cap]['pages'] : array(), function ($key) {
+        return strpos($key, 'email_') === 0;
+    }));
+}
+
+/**
+ * A page part without what the site does not get: a band shared by the
+ * template's pages, a widget not carried and a link to a page not made
+ * go, and with them whatever is left holding nothing or a heading alone.
+ * Pure.
+ *
+ * @param mixed $node
+ * @param array $keys    page key => true: the pages a link may lead to
+ * @param array $widgets widget key => true: the widgets carried
+ * @return mixed the node, or null when it goes
+ */
+function _pg_site_capability_strip($node, $keys, $widgets)
+{
+    if (!is_array($node)) {
+        return $node;
+    }
+    $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+    if (isset($node['type']) && $node['type'] === 'shared_ref') {
+        $key = isset($props['templateWidget']) ? (string) $props['templateWidget'] : '';
+        return ($key !== '' && isset($widgets[$key])) ? $node : null;
+    }
+    $href = isset($props['href']) && is_string($props['href']) ? $props['href'] : '';
+    if (preg_match('/^\{\{(?:page|tab):([a-z0-9_-]+)\}\}/', $href, $m) && !isset($keys[$m[1]])) {
+        return null;
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        $children = array();
+        foreach ($node['children'] as $child) {
+            $child = _pg_site_capability_strip($child, $keys, $widgets);
+            if ($child !== null) {
+                $children[] = $child;
+            }
+        }
+        // A heading left alone over what went names nothing; the page's
+        // own h1 stays.
+        $left = (count($children) < count($node['children'])) ? array_filter($children, function ($c) {
+            $p = (isset($c['props']) && is_array($c['props'])) ? $c['props'] : array();
+            return !(isset($p['contentType']) && $p['contentType'] === 'heading') || (isset($p['tag']) && $p['tag'] === 'h1');
+        }) : $children;
+        if (!$left && (!isset($props['text']) || (string) $props['text'] === '') && empty($props['_bindings'])) {
+            return null;
+        }
+        $node['children'] = $children;
+    }
+
+    return $node;
+}
+
+/**
+ * A page's band with room above and below: a template that spaces its
+ * bands with a class of its own styles leaves none in the site's theme.
+ * Pure.
+ *
+ * @param array $node a child of the page's main element
+ * @return array
+ */
+function _pg_site_capability_band($node)
+{
+    if (!isset($node['type']) || $node['type'] !== 'semantic' || !isset($node['props']['tag']) || !in_array($node['props']['tag'], array('header', 'section'), true)) {
+        return $node;
+    }
+    $class = isset($node['props']['cssClass']) ? (string) $node['props']['cssClass'] : '';
+    foreach (array('t' => 'pt-5', 'b' => 'pb-5') as $side => $room) { /* @pg-site-output */
+        if (!preg_match('/(^| )p[y' . $side . ']?-[0-9]/', $class)) {
+            $class .= ' ' . $room;
+        }
+    }
+    $node['props']['cssClass'] = trim($class);
+
+    return $node;
+}
+
+/**
+ * A capability cut out of its template, ready for
+ * pg_design_template_prepare_from(): its pages, widgets, folders, forms
+ * and e-mail pages, cut as the site kit is (pg_site_kit_cut()). A page
+ * that only sells (tickets) goes while the shop is off. Of the template's
+ * catalog and contact groups only what the pages name comes, and of its
+ * features those the pages work with, for Publish to switch on; the shop
+ * is never switched on by a capability. Pure.
+ *
+ * @param string   $cap     a key of pg_site_capability_items()
+ * @param array    $tpl     its template (pg_design_template())
+ * @param bool     $shop_on the shop is switched on
+ * @param string[] $has     page keys the site has besides: a link to one
+ *                          of them stays (the kit's pages, home)
+ * @return array|null the template, 'kit_parts' its marker for Publish;
+ *                    null for an unknown capability or none of its pages
+ */
+function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
+{
+    $items = pg_site_capability_items();
+    if (!isset($items[$cap]) || !is_array($tpl) || empty($tpl['pages'])) {
+        return null;
+    }
+
+    $all = (isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array();
+    $pages = array();
+    $refs = array();
+    foreach ($tpl['pages'] as $p) {
+        $key = isset($p['key']) ? (string) $p['key'] : '';
+        if (!in_array($key, $items[$cap]['pages'], true) || !isset($p['tree'])) {
+            continue;
+        }
+        $sells = false;
+        foreach ($all as $w) {
+            $sells = $sells || (isset($w['page'], $w['requires']) && $w['page'] === $key && $w['requires'] === 'ecommerce');
+        }
+        if ($sells && !$shop_on) {
+            continue;
+        }
+        $pages[] = $key;
+        $placed = array();
+        _pg_site_kit_widget_refs($p['tree'], $placed);
+        $refs += array_flip($placed);
+    }
+    if (!$pages) {
+        return null;
+    }
+
+    $keys = array_values(array_unique(array_merge($pages, array_map('strval', (array) $has))));
+    $made = array_flip($keys);
+
+    // A widget of no one page (a board's count) comes when a kept page
+    // places it, unless its form is on a page that is not made (the
+    // newsletter band's).
+    $loose = array();
+    $carried = array();
+    foreach ($all as $wkey => $w) {
+        $wpage = isset($w['page']) ? (string) $w['page'] : '';
+        if ($wpage !== '') {
+            if (isset($made[$wpage])) {
+                $carried[$wkey] = true;
+            }
+            continue;
+        }
+        $source = isset($w['config']['form_page_id']) ? (string) $w['config']['form_page_id'] : '';
+        $lost = pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array()) === 'custom_form'
+            && !(preg_match('/^\{\{tab:([a-z0-9_-]+)\}\}$/', $source, $m) && isset($made[$m[1]]));
+        if (isset($refs[$wkey]) && !$lost) {
+            $loose[$wkey] = $carried[$wkey] = true;
+        }
+    }
+
+    $emails = pg_site_capability_email_pages($cap);
+    foreach ($tpl['pages'] as $i => $p) {
+        $key = isset($p['key']) ? (string) $p['key'] : '';
+        if (!in_array($key, $pages, true) || in_array($key, $emails, true)) {
+            continue;
+        }
+        $main = array();
+        foreach (_pg_feature_pages_main_children($p['tree']) as $node) {
+            $node = _pg_site_capability_strip($node, $made, $carried);
+            if ($node !== null) {
+                $main[] = _pg_site_capability_band($node);
+            }
+        }
+        $tpl['pages'][$i]['tree'] = pg_feature_pages_framed_tree(array('props' => array(), 'before' => array(), 'after' => array()), $main);
+    }
+
+    $out = array('id' => $items[$cap]['template']) + pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails);
+
+    // What the pages name, by its token.
+    $json = (string) json_encode(array($out['pages'], $out['widgets']), JSON_UNESCAPED_SLASHES);
+    $named = function ($list, $token) use ($json) {
+        return array_filter(is_array($list) ? $list : array(), function ($key) use ($json, $token) {
+            return strpos($json, '{{' . $token . ':' . $key . '}}') !== false;
+        }, ARRAY_FILTER_USE_KEY);
+    };
+    $kept = array('root' => true);
+    foreach ($out['pages'] as $p) {
+        $kept[isset($p['folder']) ? (string) $p['folder'] : ''] = true;
+    }
+    $out['folders'] = array_filter($out['folders'], function ($key) use ($kept, $json) {
+        return isset($kept[$key]) || strpos($json, '{{folder:' . $key . '}}') !== false;
+    }, ARRAY_FILTER_USE_KEY);
+    $out['contact_groups'] = $named(isset($tpl['contact_groups']) ? $tpl['contact_groups'] : array(), 'contact_group');
+
+    if ($shop_on && isset($tpl['catalog']) && is_array($tpl['catalog'])) {
+        $catalog = $tpl['catalog'];
+        $catalog['groups'] = $named(isset($catalog['groups']) ? $catalog['groups'] : array(), 'product_group');
+        $catalog['fees'] = $named(isset($catalog['fees']) ? $catalog['fees'] : array(), 'product');
+        if ($catalog['groups'] || $catalog['fees']) {
+            $out['catalog'] = $catalog;
+        }
+    }
+
+    $features = array('forms');
+    foreach ((isset($tpl['features']) && is_array($tpl['features'])) ? $tpl['features'] : array() as $name) {
+        if ($name === 'forms' || (!$shop_on && in_array($name, array('commerce', 'tickets'), true))) {
+            continue;
+        }
+        $features[] = $name;
+    }
+    $out['features'] = $features;
+
+    foreach ($out['widgets'] as $w) {
+        if (pg_sw_widget_kind($w['config']) === 'booking' && isset($tpl['booking'])) {
+            $out['booking'] = $tpl['booking'];
+        }
+    }
+
+    $out['kit_parts'] = array('capability:' . $cap);
+
+    return $out;
+}
+
+/**
+ * The capabilities' set-up at Publish joined to the site kit's
+ * (designer/template_setup): the features and the sample booking services
+ * of the capabilities named in the kit's parts ('capability:<key>').
+ *
+ * @param array      $setup pg_site_kit_setup_template()
+ * @param string[]   $parts the design's kit parts
+ * @param bool       $shop_on the shop is switched on
+ * @param callable|null $read function (string $id): array|null, the template
+ * @return array the set-up template
+ */
+function pg_site_capability_setup($setup, $parts, $shop_on, $read = null)
+{
+    $items = pg_site_capability_items();
+
+    foreach (is_array($parts) ? $parts : array() as $part) {
+        $cap = (is_string($part) && strpos($part, 'capability:') === 0) ? substr($part, 11) : '';
+        if (!isset($items[$cap])) {
+            continue;
+        }
+        $made = pg_site_capability_template($cap, call_user_func($read !== null ? $read : 'pg_design_template', $items[$cap]['template']), $shop_on);
+        if ($made === null) {
+            continue;
+        }
+        $setup['features'] = array_values(array_unique(array_merge($setup['features'], $made['features'])));
+        if (isset($made['booking'])) {
+            $setup['booking'] = $made['booking'];
+        }
+    }
+
+    return $setup;
+}

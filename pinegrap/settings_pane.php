@@ -21,6 +21,25 @@
 
 include('init.php');
 
+// A session that ended while the dialog stayed open (a sign-out in another
+// tab, the session's lifetime): validate_user() sends the login screen, which
+// the dialog reads as a broken answer and says only that the pane could not
+// be loaded or saved. The expired answer says why, and the dialog reloads to
+// the sign-in on it.
+if (pg_session_user_id(isset($_SESSION) ? $_SESSION : array()) === 0) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    set_response_code(401);
+
+    print json_encode(array(
+        'status'  => 'error',
+        'message' => lang('Your session has expired. Please sign in again.'),
+        'expired' => true,
+    ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    exit;
+}
+
 $user = validate_user();
 
 include_once('liveform.class.php');
@@ -55,17 +74,20 @@ header('Cache-Control: no-store');
  *
  * A read that let go of the session (pg_settings_pane_let_go()) first writes
  * back what its build took out of it: a message a connection left, a secret
- * shown once. The settings form is never written back: a read ends with it
- * removed.
+ * shown once. The settings form is written back only when asked: a read
+ * ends with it removed, but a pane build that failed handed nothing over, so
+ * what a tool left in it waits for the next pane, as it did while the read
+ * held the session.
  *
  * @param array $payload
  * @param int $status
+ * @param bool $keep_form write the settings form back too
  */
-function pg_settings_pane_respond($payload, $status = 200)
+function pg_settings_pane_respond($payload, $status = 200, $keep_form = false)
 {
     global $pg_settings_pane_written;
 
-    pg_session_settle($pg_settings_pane_written, array('software/liveforms/settings'));
+    pg_session_settle($pg_settings_pane_written, $keep_form ? array() : array('software/liveforms/settings'));
 
     set_response_code($status);
 
@@ -232,7 +254,7 @@ if (!$_POST) {
         $fragment = pg_settings_fragment($pane, $user, $liveform);
 
     } catch (Throwable $error) {
-        pg_settings_pane_respond(array('status' => 'error', 'message' => pg_settings_pane_complaint($error)), 500);
+        pg_settings_pane_respond(array('status' => 'error', 'message' => pg_settings_pane_complaint($error)), 500, true);
     }
 
     // What a tool left in this form on its way here. cloudflare.php and

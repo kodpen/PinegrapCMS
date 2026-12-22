@@ -258,7 +258,7 @@ if (!$_POST) {
     // The whole address of a one-time link, this once: only its hash is kept.
     if ($link_token !== '') {
         $liveform_view_short_links->add_notice(lang('The one-time link has been created. Its address is shown only now; copy it and send it:')
-            . ' <code class="user-select-all">' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $link_token) . '</code>');
+            . ' <code data-pg-secret class="user-select-all">' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $link_token) . '</code>');
     } else {
         $liveform_view_short_links->add_notice(lang('The short link has been created.'));
     }

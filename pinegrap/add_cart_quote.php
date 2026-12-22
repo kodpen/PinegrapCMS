@@ -158,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $list = new liveform('view_cart_quotes');
             $list->add_notice(h(lang('The cart quote was saved. Copy its link now: it is not shown again.'))
-                . '<div class="mt-5"><input type="text" class="form-control" readonly value="' . h(pg_cart_quote_url($result['token'])) . '" aria-label="' . h(lang('Cart quote link')) . '"></div>');
+                . '<div class="mt-5"><input data-pg-secret type="text" class="form-control" readonly value="' . h(pg_cart_quote_url($result['token'])) . '" aria-label="' . h(lang('Cart quote link')) . '"></div>');
 
             go(PATH . SOFTWARE_DIRECTORY . '/view_cart_quotes.php' . (($contact > 0) ? '?contact_id=' . $contact : ''));
         }

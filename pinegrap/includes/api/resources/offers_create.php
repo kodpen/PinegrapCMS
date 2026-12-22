@@ -710,7 +710,7 @@ function api_offer_missing_refs($payload) {
 
 				$ids = array_map('intval', $row[$field]);
 
-				$found = (int)api_value("SELECT COUNT(*) FROM " . $table . " WHERE id IN (" . implode(',', $ids) . ")");
+				$found = (int)db_value("SELECT COUNT(*) FROM " . $table . " WHERE id IN (" . implode(',', $ids) . ")");
 
 				if ($found !== count($ids)) {
 
@@ -720,7 +720,7 @@ function api_offer_missing_refs($payload) {
 
 			}
 
-			if ($list === 'conditions' && $row['type'] === 'contact group' && api_value("SELECT id FROM contact_groups WHERE id = '" . (int)$row['group_id'] . "' LIMIT 1") === null) {
+			if ($list === 'conditions' && $row['type'] === 'contact group' && !db_value("SELECT id FROM contact_groups WHERE id = '" . (int)$row['group_id'] . "' LIMIT 1")) {
 
 				return array(api_offer_row_message($list, $index, lang(array('string' => '{var:1} names a record that does not exist.', 'vars' => 'contact_group_id'))), $list);
 
@@ -735,15 +735,16 @@ function api_offer_missing_refs($payload) {
 }
 
 // Every check a new offer passes before it is written: the records it names,
-// the editor's own checks, the key code clash. Returns the editor's clean
-// offer; a refusal ends the request.
-function api_offer_create_checked($payload) {
+// the editor's own checks, the key code clash. Returns array(clean, refusal):
+// the editor's clean offer, or null and the refusal as status, code,
+// message, field. The Workspace's new offer is checked here too.
+function api_offer_create_check($payload) {
 
 	$missing = api_offer_missing_refs($payload);
 
 	if ($missing !== null) {
 
-		api_fail_validation($missing[0], $missing[1]);
+		return array(null, array('status' => 422, 'code' => 'validation_failed', 'message' => $missing[0], 'field' => $missing[1]));
 
 	}
 
@@ -753,17 +754,38 @@ function api_offer_create_checked($payload) {
 
 		list($message, $field) = api_offer_editor_error($checked['errors']);
 
-		api_fail_validation($message, $field);
+		return array(null, array('status' => 422, 'code' => 'validation_failed', 'message' => $message, 'field' => $field));
 
 	}
 
 	if (_pg_offer_code_key_code_error($checked['clean']['offer']['code'], null) !== '') {
 
-		api_fail(409, 'code_used_by_key_code', lang('A key code already uses this code. Checkout would apply the offer and the key code would stop working.'));
+		return array(null, array('status' => 409, 'code' => 'code_used_by_key_code', 'message' => lang('A key code already uses this code. Checkout would apply the offer and the key code would stop working.'), 'field' => null));
 
 	}
 
-	return $checked['clean'];
+	return array($checked['clean'], null);
+
+}
+
+// api_offer_create_check() for a request: a refusal ends it.
+function api_offer_create_checked($payload) {
+
+	list($clean, $refusal) = api_offer_create_check($payload);
+
+	if ($refusal === null) {
+
+		return $clean;
+
+	}
+
+	if ($refusal['status'] === 409) {
+
+		api_fail(409, $refusal['code'], $refusal['message']);
+
+	}
+
+	api_fail_validation($refusal['message'], $refusal['field']);
 
 }
 

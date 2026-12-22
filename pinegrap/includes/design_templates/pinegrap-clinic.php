@@ -690,7 +690,7 @@ $edit_button = function ($text = '') use ($link) {
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -701,7 +701,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -1477,7 +1477,7 @@ $pages[] = array(
                         $el('div', 'p-4 rounded-4 border border-primary-subtle mb-4', lang('Book a Free Time'), array(
                             $heading('h2', lang('Pick a free time now'), 'h5 fw-bold mb-2'),
                             $para(lang('Choose the service, the doctor and one of the free times; the time is yours at once.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
                             $heading('h2', lang('What happens next'), 'h5 fw-bold mb-3'),
@@ -1530,7 +1530,7 @@ $pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Ask First'), array(
                             $heading('h2', lang('Rather ask first?'), 'h5 fw-bold mb-2'),
                             $para(lang('Not sure which doctor or test you need? Send us a request and we will find the right time together.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
@@ -3812,7 +3812,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

@@ -130,7 +130,7 @@ $shelfmark_band = function () use ($el, $heading, $para, $link, $span, $containe
             $span($c[0], 'pg-library-figure font-monospace fw-bold', lang('Number')),
             $span($c[1], '', lang('Text')),
         );
-        if ($example) $kids[] = $span(lang('Example'), 'badge rounded-pill text-bg-primary ms-auto', lang('Badge'));
+        if ($example) $kids[] = $span(lang('Example'), 'badge text-bg-primary ms-auto', lang('Badge'));
         $subjects[] = $el('li', 'col', $c[0], array(
             $el('div', 'd-flex align-items-center gap-3 h-100 px-3 py-2 rounded-3 ' . ($example ? 'bg-primary-subtle text-primary-emphasis' : 'bg-body-tertiary'), lang('Subject'), $kids),
         ));
@@ -374,7 +374,7 @@ $catalogue_widgets['item_detail'] = array(
                             $photo('cover-' . $item_sample_key, 600, 900), lang('Cover')),
                     ), '4', '3', '', '8', 'mx-auto mx-md-0'),
                     $col(array(
-                        $span($item_format($item_sample_key), 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Format'), $bind('format')),
+                        $span($item_format($item_sample_key), 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Format'), $bind('format')),
                         $heading('h1', $item_sample['title'], 'plb-display display-6 mb-1', $bind('title')),
                         $para($item_sample['author'], 'fs-5 text-body-secondary mb-3', $bind('author')),
                         $para($item_sample['summary'], 'lead mb-4', $bind('summary')),

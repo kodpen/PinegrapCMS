@@ -6,7 +6,8 @@ module: image_editor
 
 ## What does it do?
 - Part `record` (`pg_image_editor_record.js`, bundled after `access`, labels `pg_image_editor_strings_record()`). Record (a red dot beside Play, and the Path tab's "Recording a move" button) arms the one selected movable layer, or a picked group whose members are all shown and unlocked (`recLayer()` through `keyTarget()`); the button turns into a stop square and the clock reads REC.
-- A press on that layer where it shows at the playhead starts the clock there; the place is read every animation frame, letting go stops. Escape cancels (the document as it was), another tool ends it unsaved. One undo step (`history.push()` of the document before, on release).
+- Arming ends an armed or running Follow (the document as it was), as Follow's arming ends Record (#17422).
+- A press on that layer where it shows at the playhead (`keyHit()` as a key drag takes it: a finger up to its reach round the selected layer, a mouse 4 px inside; before #17422 always 4 px inside, so a finger near a small layer's edge set a key instead) starts the clock there; the place is read every animation frame, letting go stops. Escape cancels (the document as it was), another tool ends it unsaved. One undo step (`history.push()` of the document before, on release).
 - A box corner (when the box sits at rest) records the size around the layer's centre; a second finger (`startTwist()` wrapped) records the turn and the fingers' middle as the place.
 - A group's take (#10857): a press on any member starts it, the samples go to the group's keys (`recPut()`, `M.groupRecordApply()` on release), one motion for every member; the members' own keys are not touched, and a group's corners are not recorded. Before, Record took one layer only and a group recorded as two motions.
 - While recording the samples are the keys raw (no thinning per frame), the path red, the span red on the lane (`.pgie-trrec`); `keyFollow()` leaves the Path tab alone.

@@ -27,34 +27,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
-
-// Whether a label reads as one already in $seen (keys of earlier labels), the
-// way the attribute screen folds case: English and Turkish capital I both
-// (pg_product_attribute_form_label_keys()). Adds the label's keys to $seen.
-function api_product_attribute_label_seen($label, &$seen) {
-
-	$keys = pg_product_attribute_form_label_keys($label);
-
-	foreach ($keys as $key) {
-
-		if (isset($seen[$key])) {
-
-			return true;
-
-		}
-
-	}
-
-	foreach ($keys as $key) {
-
-		$seen[$key] = true;
-
-	}
-
-	return false;
-
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
 
 // The attribute as the Site Log names it: old → new on a rename, as the
 // attribute screen writes it.
@@ -266,253 +239,17 @@ function api_product_attributes_get($params) {
 	api_product_attribute_answer($params['id']);
 
 }
-
-// The options a request sent, checked and tidied, without touching the
-// database. Each is {label, no_value} and, when $with_ids, may carry the id of
-// an option it changes. Answers array('options' => list, 'problem' => null) or
-// the first problem found: array('kind' => shape|label|long|twice, 'index' =>
-// position, 'label' => the label concerned).
-function api_product_attribute_options_from($raw, $with_ids) {
-
-	$options = array();
-
-	$seen = array();
-
-	foreach (array_values(is_array($raw) ? $raw : array()) as $index => $entry) {
-
-		if (!is_array($entry) || (!$with_ids && array_key_exists('id', $entry))
-			|| array_diff(array_keys($entry), array('id', 'label', 'no_value'))) {
-
-			return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
-
-		}
-
-		$id = 0;
-
-		if (array_key_exists('id', $entry) && ($entry['id'] !== null)) {
-
-			if (!is_numeric($entry['id']) || ((int)$entry['id'] <= 0) || ((string)(int)$entry['id'] !== trim((string)$entry['id']))) {
-
-				return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
-
-			}
-
-			$id = (int)$entry['id'];
-
-		}
-
-		$label = isset($entry['label']) && is_scalar($entry['label']) ? trim((string)$entry['label']) : '';
-
-		if ($label === '') {
-
-			return array('options' => array(), 'problem' => array('kind' => 'label', 'index' => $index, 'label' => ''));
-
-		}
-
-		if (mb_strlen($label) > 255) {
-
-			return array('options' => array(), 'problem' => array('kind' => 'long', 'index' => $index, 'label' => mb_substr($label, 0, 60)));
-
-		}
-
-		if (api_product_attribute_label_seen($label, $seen)) {
-
-			return array('options' => array(), 'problem' => array('kind' => 'twice', 'index' => $index, 'label' => $label));
-
-		}
-
-		$option = array('id' => $id, 'label' => $label);
-
-		// Left out on an option that already exists, its "no thanks" flag
-		// stays as it is.
-		if (array_key_exists('no_value', $entry)) {
-
-			$option['no_value'] = ($entry['no_value'] === true) || in_array(strtolower(trim((string)$entry['no_value'])), array('1', 'true', 'yes', 'on'), true);
-
-		}
-
-		$options[] = $option;
-
-	}
-
-	return array('options' => $options, 'problem' => null);
-
-}
-
 function api_product_attribute_options_or_fail($raw, $with_ids) {
 
-	$read = api_product_attribute_options_from($raw, $with_ids);
+	$read = pg_product_attribute_options_from($raw, $with_ids);
 
-	if ($read['problem'] === null) {
+	if ($read['problem'] !== null) {
 
-		return $read['options'];
-
-	}
-
-	$problem = $read['problem'];
-
-	$position = $problem['index'] + 1;
-
-	switch ($problem['kind']) {
-
-		case 'label':
-			api_fail_validation(lang(array('string' => 'Option {var:1} has no label.', 'vars' => array($position))), 'options');
-
-		case 'long':
-			api_fail_validation(lang(array('string' => 'The label of option {var:1} is longer than the {var:2} characters accepted.', 'vars' => array($position, 255))), 'options');
-
-		case 'twice':
-			api_fail_validation(lang(array('string' => 'The option {var:1} is given more than once.', 'vars' => array($problem['label']))), 'options');
+		api_fail_validation(pg_product_attribute_options_problem_text($read['problem'], $with_ids), 'options');
 
 	}
 
-	api_fail_validation($with_ids
-		? lang('Each option must be an object of {id, label, no_value}; id only for an option the attribute already has.')
-		: lang('Each option must be an object of {label, no_value}.'), 'options');
-
-}
-
-// What a change to an attribute's options comes to, worked out against the
-// options it has, without touching the database. $current is the attribute's
-// options in order (id, label, no_value); $sent the checked options of the
-// request; $remove the option ids to take away. Answers array('update' =>
-// rows to rewrite, 'insert' => rows to add at the end, 'remove' => ids,
-// 'problem' => null) or the first problem: array('kind' => foreign|removed|
-// twice|taken|empty, 'id' => option id (for taken, the option the label
-// meets), 'label' => label).
-function api_product_attribute_option_plan($current, $sent, $remove) {
-
-	$plan = array('update' => array(), 'insert' => array(), 'remove' => array(), 'problem' => null);
-
-	$by_id = array();
-
-	foreach ($current as $option) {
-
-		$by_id[(int)$option['id']] = $option;
-
-	}
-
-	foreach ($remove as $id) {
-
-		$id = (int)$id;
-
-		if (!isset($by_id[$id])) {
-
-			$plan['problem'] = array('kind' => 'foreign', 'id' => $id, 'label' => '');
-
-			return $plan;
-
-		}
-
-		if (!in_array($id, $plan['remove'], true)) {
-
-			$plan['remove'][] = $id;
-
-		}
-
-	}
-
-	// The labels the attribute ends up with, to keep two options from
-	// reading the same in the variant picker. Only a label the call adds or
-	// changes is held against the others: two options stored before the
-	// Turkish fold (both read the same now) stand until one is renamed or
-	// removed, and do not block a call that leaves them alone.
-	$labels = array();
-
-	foreach ($by_id as $id => $option) {
-
-		if (!in_array($id, $plan['remove'], true)) {
-
-			$labels['o' . $id] = array('id' => $id, 'label' => trim((string)$option['label']), 'touched' => false);
-
-		}
-
-	}
-
-	foreach ($sent as $option) {
-
-		$id = (int)$option['id'];
-
-		if ($id > 0) {
-
-			if (!isset($by_id[$id])) {
-
-				$plan['problem'] = array('kind' => 'foreign', 'id' => $id, 'label' => $option['label']);
-
-				return $plan;
-
-			}
-
-			if (in_array($id, $plan['remove'], true)) {
-
-				$plan['problem'] = array('kind' => 'removed', 'id' => $id, 'label' => $option['label']);
-
-				return $plan;
-
-			}
-
-			$labels['o' . $id] = array(
-				'id'      => $id,
-				'label'   => $option['label'],
-				'touched' => ($option['label'] !== trim((string)$by_id[$id]['label']))
-			);
-
-			$plan['update'][] = array(
-				'id'       => $id,
-				'label'    => $option['label'],
-				'no_value' => array_key_exists('no_value', $option) ? (bool)$option['no_value'] : ((int)$by_id[$id]['no_value'] === 1)
-			);
-
-		} else {
-
-			$labels['n' . count($plan['insert'])] = array('id' => 0, 'label' => $option['label'], 'touched' => true);
-
-			$plan['insert'][] = array(
-				'label'    => $option['label'],
-				'no_value' => !empty($option['no_value'])
-			);
-
-		}
-
-	}
-
-	if (empty($labels)) {
-
-		$plan['problem'] = array('kind' => 'empty', 'id' => 0, 'label' => '');
-
-		return $plan;
-
-	}
-
-	foreach ($labels as $key => $entry) {
-
-		if (!$entry['touched']) {
-
-			continue;
-
-		}
-
-		foreach ($labels as $other_key => $other) {
-
-			if (($other_key === $key) || !pg_product_attribute_form_label_taken($entry['label'], array($other['label']))) {
-
-				continue;
-
-			}
-
-			// Two labels of the call meeting each other were sent twice;
-			// one meeting an option the call leaves alone is taken by it.
-			$plan['problem'] = $other['touched']
-				? array('kind' => 'twice', 'id' => 0, 'label' => $entry['label'])
-				: array('kind' => 'taken', 'id' => $other['id'], 'label' => $entry['label']);
-
-			return $plan;
-
-		}
-
-	}
-
-	return $plan;
+	return $read['options'];
 
 }
 
@@ -529,25 +266,15 @@ function api_product_attribute_name_or_fail($name, $except_id = 0) {
 
 	}
 
-	$taken = api_value("SELECT id FROM product_attributes WHERE name = '" . escape($name) . "' AND id <> '" . (int)$except_id . "' LIMIT 1");
+	$taken = pg_product_attribute_name_taken($name, $except_id);
 
-	if ($taken) {
+	if ($taken > 0) {
 
-		api_fail(409, 'name_taken', lang(array(
-			'string' => 'A product attribute with the name {var:1} already exists (id {var:2}).',
-			'vars'   => array($name, (int)$taken)
-		)), 'name');
+		api_fail(409, 'name_taken', pg_product_attribute_name_taken_text($name, $taken), 'name');
 
 	}
 
 	return $name;
-
-}
-
-function api_product_attribute_insert_option($attribute_id, $option, $sort_order) {
-
-	api_exec("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
-		VALUES ('" . (int)$attribute_id . "', '" . escape($option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int)$sort_order . "')");
 
 }
 
@@ -569,24 +296,11 @@ function api_product_attributes_create($params) {
 
 	api_dry_run_stop('created', 'product_attribute', array('name' => $name, 'options' => count($options)));
 
-	$owner_id = (int)$app['owner']['id'];
-
-	api_exec("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
-		VALUES ('" . escape($name) . "', '" . escape($label) . "', '" . $owner_id . "', UNIX_TIMESTAMP(), '" . $owner_id . "', UNIX_TIMESTAMP())");
-
-	$id = api_insert_id();
+	$id = pg_product_attribute_create($name, $label, $options, (int)$app['owner']['id']);
 
 	if ($id <= 0) {
 
 		api_fail_server();
-
-	}
-
-	$sort_order = 0;
-
-	foreach ($options as $option) {
-
-		api_product_attribute_insert_option($id, $option, ++$sort_order);
 
 	}
 
@@ -651,50 +365,17 @@ function api_product_attributes_update($params) {
 
 	}
 
-	$current = api_rows("SELECT id, label, no_value FROM product_attribute_options
-		WHERE product_attribute_id = '" . $id . "' ORDER BY sort_order ASC, id ASC");
+	$current = pg_product_attribute_options_of($id);
 
-	$plan = api_product_attribute_option_plan($current, $sent, $remove);
+	$plan = pg_product_attribute_option_plan($current, $sent, $remove);
 
 	if ($plan['problem'] !== null) {
 
 		$problem = $plan['problem'];
 
-		switch ($problem['kind']) {
+		$field = (($problem['kind'] === 'empty') || (($problem['kind'] === 'foreign') && ($problem['label'] === ''))) ? 'remove_option_ids' : 'options';
 
-			case 'foreign':
-				api_fail_validation(lang(array(
-					'string' => 'Option {var:1} does not belong to attribute {var:2}.',
-					'vars'   => array($problem['id'], $id)
-				)), ($problem['label'] === '') ? 'remove_option_ids' : 'options');
-
-			case 'removed':
-				api_fail_validation(lang(array(
-					'string' => 'Option {var:1} is both changed and removed.',
-					'vars'   => array($problem['id'])
-				)), 'options');
-
-			case 'empty':
-				api_fail_validation(lang('Please add an option.'), 'remove_option_ids');
-
-			case 'taken':
-				$taken_label = '';
-				foreach ($current as $option) {
-					if ((int)$option['id'] === (int)$problem['id']) {
-						$taken_label = $option['label'];
-					}
-				}
-				api_fail_validation(lang(array(
-					'string' => 'The option {var:1} reads the same as option {var:2} ({var:3}) that the attribute already has.',
-					'vars'   => array($problem['label'], $problem['id'], $taken_label)
-				)), 'options');
-
-		}
-
-		api_fail_validation(lang(array(
-			'string' => 'The option {var:1} is given more than once.',
-			'vars'   => array($problem['label'])
-		)), 'options');
+		api_fail_validation(pg_product_attribute_plan_problem_text($problem, $id, $current), $field);
 
 	}
 
@@ -706,55 +387,7 @@ function api_product_attributes_update($params) {
 		'options_removed' => count($plan['remove'])
 	));
 
-	$columns = array();
-
-	foreach ($set as $column => $value) {
-
-		$columns[] = $column . " = '" . escape($value) . "'";
-
-	}
-
-	$columns[] = "last_modified_user_id = '" . (int)$app['owner']['id'] . "'";
-
-	$columns[] = "last_modified_timestamp = UNIX_TIMESTAMP()";
-
-	api_exec("UPDATE product_attributes SET " . implode(', ', $columns) . " WHERE id = '" . $id . "'");
-
-	foreach ($plan['update'] as $option) {
-
-		api_exec("UPDATE product_attribute_options
-			SET label = '" . escape($option['label']) . "', no_value = '" . ($option['no_value'] ? '1' : '0') . "'
-			WHERE id = '" . (int)$option['id'] . "' AND product_attribute_id = '" . $id . "'");
-
-	}
-
-	if (!empty($plan['insert'])) {
-
-		$sort_order = (int)api_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
-
-		foreach ($plan['insert'] as $option) {
-
-			api_product_attribute_insert_option($id, $option, ++$sort_order);
-
-		}
-
-	}
-
-	if (!empty($plan['remove'])) {
-
-		$in = implode(',', array_map('intval', $plan['remove']));
-
-		api_exec("DELETE FROM product_attribute_options WHERE id IN (" . $in . ") AND product_attribute_id = '" . $id . "'");
-
-		// The products that came in a removed option lose that link, as on the
-		// attribute screen, and a product group whose preselected option it
-		// was preselects none rather than an option that is gone.
-		api_exec("DELETE FROM products_attributes_xref WHERE option_id IN (" . $in . ")");
-
-		api_exec("UPDATE product_groups_attributes_xref SET default_option_id = '0'
-			WHERE attribute_id = '" . $id . "' AND default_option_id IN (" . $in . ")");
-
-	}
+	pg_product_attribute_update($id, $set, $plan, (int)$app['owner']['id']);
 
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -794,13 +427,7 @@ function api_product_attributes_delete($params) {
 
 	api_dry_run_stop('deleted', 'product_attribute', array('id' => $id, 'products' => $products, 'product_groups' => $groups));
 
-	api_exec("DELETE FROM product_attributes WHERE id = '" . $id . "'");
-
-	api_exec("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
-
-	api_exec("DELETE FROM products_attributes_xref WHERE attribute_id = '" . $id . "'");
-
-	api_exec("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $id . "'");
+	pg_product_attribute_delete($id);
 
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

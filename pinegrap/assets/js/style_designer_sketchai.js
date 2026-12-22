@@ -322,8 +322,10 @@ StyleDesigner.definePart('sketchai', function (K) {
             var c = current(id);
             var items = c ? _saItems(c) : [];
             if (!items.length) { if (!c) mine.left++; mine.done++; host.redraw(); next(i + 1); return; }
+            // The kind the build kept: the server's section.kind.
+            var built = host.treeOf(p).props._sketch.secs[id] || {};
             var ask = {
-                mode: 'texts', heading: (c.props && c.props.customName) || '',
+                mode: 'texts', kind: typeof built.kind === 'string' ? built.kind : '', heading: (c.props && c.props.customName) || '',
                 items: items.map(function (it) { return { type: it.type, text: it.text }; }),
                 page: { name: name, title: d.title || '', description: d.description || '' }
             };

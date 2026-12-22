@@ -302,22 +302,38 @@ function api_store_currencies_update($params) {
 
 }
 
+// Why a currency may not be deleted, as code and message; two empty texts
+// when it may. The base is refused, and so is one a market is priced in: the
+// market would be left in a currency nobody chose.
+function api_store_currency_delete_refusal($row) {
+
+	if (($message = pg_currency_form_delete_error((int)$row['base'])) !== '') {
+
+		return array('base_currency', $message);
+
+	}
+
+	if (($message = pg_store_currency_market_refusal((int)$row['id'], null)) !== '') {
+
+		return array('market_currency', $message);
+
+	}
+
+	return array('', '');
+
+}
+
 // DELETE /store/currencies/{id} and its POST twin. The base currency is
 // refused, as on the screen: without one every price falls back to USD.
 function api_store_currencies_delete($params) {
 
 	$row = api_store_currency_load_or_fail($params['id']);
 
-	if (($message = pg_currency_form_delete_error((int)$row['base'])) !== '') {
+	list($code, $message) = api_store_currency_delete_refusal($row);
 
-		api_fail(409, 'base_currency', $message);
+	if ($code !== '') {
 
-	}
-
-	// A market priced in it would be left in a currency nobody chose.
-	if (($message = pg_store_currency_market_refusal((int)$row['id'], null)) !== '') {
-
-		api_fail(409, 'market_currency', $message);
+		api_fail(409, $code, $message);
 
 	}
 
@@ -343,17 +359,7 @@ function api_store_currencies_rates($params) {
 
 	$app = api_current_app();
 
-	$refresh = pg_store_currency_rates_refresh((int)$app['owner']['id']);
-
-	$log_line = pg_exchange_rates_log_line($refresh['updated'], count($refresh['wanted']));
-
-	if ($log_line) {
-
-		log_activity(pg_log_lang($log_line), $app['owner']['username']);
-
-	}
-
-	pg_cron_ran('update_exchange_rates');
+	$refresh = pg_store_currency_rates_run((int)$app['owner']['id'], $app['owner']['username']);
 
 	api_ok(array(
 		'requested' => $refresh['wanted'],

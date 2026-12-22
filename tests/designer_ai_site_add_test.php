@@ -264,6 +264,44 @@ function test_designer_ai_site_add_pages_held_are_not_added_twice()
 	pg_assert_same($shop, pg_design_ai_site_link_held($shop, array()), 'nothing held, nothing changed');
 }
 
+// A capability: one of the list, opened after the kit's parts it leads to.
+function test_designer_ai_site_add_capability()
+{
+	$bad = pg_design_ai_site_check(array('op' => 'add_capability', 'capability' => 'auction'), true);
+	pg_assert_contains('forum, listings, jobs, fleet, booking, events, courses', $bad['error'], 'the list is named');
+
+	$tree = _designer_ai_site_add_tree();
+	$result = pg_design_ai_apply_ops($tree, array(array('op' => 'add_capability', 'capability' => 'forum')));
+	pg_assert_true($result['ok'], $result['error']);
+	pg_assert_same(pg_design_ai_hash($tree), pg_design_ai_hash($result['tree']), 'the page is as it was');
+	pg_assert_same(array('part', 'capability'), array($result['place'][0]['add']['kind'], $result['place'][1]['add']['kind']));
+	pg_assert_same(array('account', 'staff'), $result['place'][0]['add']['parts']);
+	pg_assert_same(1, count($result['site']), 'one line on the card');
+
+	$line = pg_design_ai_site_present($result['site'])[0];
+	pg_assert_same('Member posting (forum)', $line['line']);
+	pg_assert_same('12', $line['values'][0]['value'], 'its pages counted');
+	pg_assert_same('Sign-in and account, Staff area', $line['values'][1]['value']);
+}
+
+// A page the site has saved is named by its id, an open one by its tab; a
+// folder the site has by its id.
+function test_designer_ai_site_add_links_what_the_site_has()
+{
+	$tpl = array('pages' => array(array('key' => 'login'), array('key' => 'forum')), 'widgets' => array(
+		'a' => array('page' => 'forum', 'config' => array('x' => '{{tab:login}}', 'y' => '{{tab:staff}}', 'f' => '{{folder:public}}', 'g' => '{{folder:private}}'))));
+	$out = pg_design_ai_site_link_held($tpl, array(array('key' => 'login', 'tab' => '41', 'name' => 'login'), array('key' => 'staff', 'tab' => 'new7', 'name' => 'staff')));
+	pg_assert_same(array('forum'), array_column($out['pages'], 'key'));
+	pg_assert_same('41', $out['widgets']['a']['config']['x']);
+	pg_assert_same('tab:new7', $out['widgets']['a']['config']['y']);
+	$out = pg_design_ai_site_link_folders($out['widgets'], array('public' => 9));
+	pg_assert_same(9, $out['a']['config']['f']);
+	pg_assert_same('{{folder:private}}', $out['a']['config']['g'], 'a folder still to be made stays');
+	pg_assert_same(array('staff' => 41), pg_design_ai_site_named_pages(
+		array('staff_page_id' => '{{tab:staff}}', 'login_page_id' => '{{tab:login}}', 'x' => 'y'), array('staff_page_id' => '41', 'login_page_id' => 'tab:tplab_login')),
+		'a page of no widget is found by the settings that name it');
+}
+
 function test_designer_ai_site_add_tools()
 {
 	foreach (pg_design_ai_site_op_names() as $name) {

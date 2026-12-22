@@ -157,6 +157,32 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
     }
 }
 
+/**
+ * The express_order_pages row of a designer checkout page, added when the
+ * page has none: the legacy handler's messages name its cart and special
+ * offer labels (the widget's own labels, else the defaults). Also called
+ * before a Terms Page is written to a checkout page not drawn yet.
+ *
+ * @param int   $page_id the checkout page
+ * @param array $cfg     the express order widget's settings
+ * @param int   $offline 1 when the store allows offline payment
+ * @return bool true when a row was added
+ */
+function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || (int) db_value("SELECT COUNT(*) FROM express_order_pages WHERE page_id = '" . $page_id . "'")) {
+        return false;
+    }
+
+    $cart = (isset($cfg['cart_section_label']) && (string) $cfg['cart_section_label'] !== '') ? (string) $cfg['cart_section_label'] : (string) lang('cart');
+    $offer = (isset($cfg['special_offer_code_label']) && (string) $cfg['special_offer_code_label'] !== '') ? (string) $cfg['special_offer_code_label'] : (string) lang('Special Offer Code');
+
+    return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
+         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+}
+
 // ── Designer bindings: walk tree for express-order section markers ──────────
 // Uses the SAME convention as the catalog widget: `props._bindings.section`
 // (not a top-level `_bindings`). Values are prefixed `eo_` so they don't

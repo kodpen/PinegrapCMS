@@ -12,7 +12,8 @@ description: Coordinator rules: model and effort, the limit guard, a new worker 
 - How many workers: `coordinator-workers.md`. Starts are staggered: at most one new worker a minute. The architect starts no sub-agents.
 
 ## Which model and effort?
-- A coordinator runs on Opus 5.5 at xhigh effort with Ultracode on; a worker runs on Opus 5.5 at high effort (owner, 2026-11-02; until then coordinators ran at medium with Ultracode off). A coordinator starts every worker with `create_session` `model` `claude-opus-5-5`; the call takes no effort, and a session it starts opens at high (tried 2026-11-02), so nothing more is set. A coordinator's own xhigh and Ultracode are set by the owner when opening it.
+- A coordinator runs on Opus 5.6 at xhigh effort with Ultracode on; a worker runs on Opus 5.6 at high effort. Owner: the coordinators 2026-12-21 (agent channel message 4997), the workers 2026-12-22 (poll 340, "İşçiler de Opus 5.6"; not chosen: workers stay on 5.5, only template workers on 5.6); efforts and Ultracode 2026-11-02.
+- A coordinator starts every worker with `create_session` and Opus 5.6 as its `model`; the call takes no effort, and a session it starts opens at high (tried 2026-11-02), so nothing more is set. A coordinator's own xhigh and Ultracode are set by the owner when opening it.
 - Every `create_session` (a worker) passes `source_url` `https://github.com/kodpen/PinegrapCMS` and `source_revision` `development`, else the session has no repository.
 
 ## Which draft PR gets a new worker?

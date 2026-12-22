@@ -739,3 +739,182 @@ JS
 	pg_assert_contains('outline.picture = this.assistPic;', $source);
 	pg_assert_contains('M.sceneView(doc, M.sceneIndex(doc))', $source, 'the open scene, whatever the scope');
 }
+
+// Runs $script under Node with the tab's part (pg_image_editor_assistant.js)
+// loaded on a bare editor: timers run at once, the config names a person,
+// the talk's script is on the page. null when Node cannot run.
+function assistant_canvas_test_part($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgiepicture');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'var window = global.window = { pgAssistantTalk: { mount: function () {} } };
+global.setTimeout = function (f) { f(); return 1; };
+global.clearTimeout = function () {};
+function Editor() {}
+Editor.inits = [];
+Editor.prototype.renderView = function () {};
+Editor.prototype.renderPanel = function () {};
+var M = {};
+window.PgImageEditor = { parts: { Editor: Editor, M: M, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return { assistant: {} }; } } };
+require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
+var e = new Editor();
+Editor.inits.forEach(function (f) { f.call(e); });
+e.panel = {};
+' . $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// The stage changed while the Layers tab showed: the picture drawn before is
+// no longer this canvas, so it is dropped and drawn again when the
+// Assistant tab shows, never sent with the next line.
+function test_assistant_canvas_picture_behind_layers()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var drawn = 0;
+e.assistPictureDraw = function () { drawn++; e.assistPic = { data: 'new' }; };
+e.assistTab = 'assistant';
+e.renderView();
+var shown = drawn;
+e.assistPic = { data: 'old' };
+e.assistTab = 'layers';
+e.renderView();
+console.log(JSON.stringify({ shown: shown, behind: drawn, pic: e.assistPic }));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(1, $got['shown'], 'drawn after a stage drawing while the tab shows');
+	pg_assert_same(1, $got['behind'], 'not drawn behind Layers');
+	pg_assert_same(null, $got['pic'], 'the old picture is dropped, never sent for the changed canvas');
+
+	// Shown again, the tab draws a picture it does not have.
+	pg_assert_contains("if (!this.assistPic) {\n            this.assistPictureSoon();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js'));
+}
+
+// An outline in Turkish within its limit as sent is read back from the
+// request whole: its size is counted as the browser sends it, in UTF-8,
+// not with every letter escaped, so the canvas block is not lost.
+function test_assistant_canvas_outline_read_back_unicode()
+{
+	$outline = assistant_canvas_test_outline(120);
+
+	foreach ($outline['layers'] as $i => $layer) {
+		$outline['layers'][$i]['name'] = 'Başlık ' . ($i + 1);
+		$outline['layers'][$i]['text'] = str_repeat('ışığüç', 33);
+	}
+
+	$raw = json_encode($outline, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strlen($raw) < WS_TALK_CANVAS_BYTES, 'within the limit as the browser sends it');
+
+	$checked = ws_talk_canvas_check($raw);
+	pg_assert_true($checked['ok']);
+
+	$row = array('id' => 0, 'ai_state' => ws_talk_canvas_state($checked['outline']));
+	$read = ws_talk_canvas_of($row);
+	pg_assert_true(is_array($read), 'read back from the request');
+	pg_assert_same(120, count($read['layers'] ?? array()));
+	pg_assert_contains('Başlık 120', implode("\n", ws_talk_canvas_parts($row)), 'told to the assistant');
+
+	// Still refused past the limit when given as an array.
+	$big = assistant_canvas_test_outline(1);
+	$big['layers'][0]['name'] = str_repeat('ş', WS_TALK_CANVAS_BYTES);
+	pg_assert_false(ws_talk_canvas_check($big)['ok']);
+}
+
+// The photo's base is fetched again when the version the document is drawn
+// on changes (a version opened or restored), even with the same crop and
+// colour: the picture shows that version's photo, never the one before.
+function test_assistant_canvas_picture_base_version()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var fetched = [];
+e.doc = { v: 1, source: 4, geometry: { rot: 0 }, layers: [] };
+e.opts = { fileId: 4 };
+e.versionBase = 0;
+e.fetchBase = function () { fetched.push(e.versionBase); return Promise.resolve('img' + e.versionBase); };
+var got = [];
+e.assistPictureBase().then(function (a) {
+    got.push(a);
+    return e.assistPictureBase();
+}).then(function (b) {
+    got.push(b);
+    e.versionBase = 3;
+    return e.assistPictureBase();
+}).then(function (c) {
+    got.push(c);
+    console.log(JSON.stringify({ fetched: fetched, got: got }));
+});
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array(0, 3), $got['fetched'], 'kept while nothing changed, fetched again for another version');
+	pg_assert_same(array('img0', 'img0', 'img3'), $got['got']);
+}
+
+// The export dialog opened while the picture was being drawn: its own
+// base, set meanwhile, stays; the drawing gives back only what it lent.
+function test_assistant_canvas_picture_lends_base()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var done;
+M.sceneCount = function () { return 1; };
+M.saveBox = function () { return { x: 0, y: 0, w: 10, h: 10 }; };
+M.assistPictureSize = function () { return { w: 10, h: 10, scale: 1 }; };
+e.ready = true;
+e.doc = { artboard: { width: 10, height: 10 }, layers: [] };
+e.opts = {};
+e.animBase = null;
+e.renderFrame = function () { return new Promise(function (resolve) { done = resolve; }); };
+e.assistPictureDraw();
+setImmediate(function () {
+    e.animBox = {};
+    e.animBase = 'export';
+    done(null);
+    setImmediate(function () {
+        console.log(JSON.stringify({ started: typeof done === 'function', base: e.animBase }));
+    });
+});
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_true($got['started'], 'the drawing ran');
+	pg_assert_same('export', $got['base'], 'the export dialog keeps its base');
+}

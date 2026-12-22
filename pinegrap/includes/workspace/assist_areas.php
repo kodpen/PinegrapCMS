@@ -122,6 +122,7 @@ function ws_assist_area_rows()
         'workspace'    => $area(array(
             'task'           => array('update'),
             'task_note'      => array('create'),
+            'task_file'      => array('create'),
             'note'           => array('create'),
             'calendar_event' => array('update', 'create'),
         ), true),

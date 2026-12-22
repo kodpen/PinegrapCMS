@@ -838,11 +838,7 @@ function pg_sales_map_collect()
 
         foreach ($regions as $region_key => $region) {
 
-            usort($regions[$region_key]['cities'], function ($a, $b) {
-                return ($b['total'] < $a['total']) ? -1 : (($b['total'] > $a['total']) ? 1 : 0);
-            });
-
-            $regions[$region_key]['cities'] = array_slice($regions[$region_key]['cities'], 0, 3);
+            $regions[$region_key]['cities'] = pg_sales_map_top_cities($regions[$region_key]['cities'], 3);
 
             unset($regions[$region_key]['lead']);
         }
@@ -882,6 +878,46 @@ function pg_sales_map_collect()
         'period'    => $period_default,
         'first'     => $first,
         'periods'   => $summary);
+}
+
+// A region's best-selling cities, each once. The city rows are grouped by
+// state spelling too, and a region gathers several (Kocaeli, KOCAELİ, the
+// district Gebze typed as the state), so one city arrives in several rows:
+// those are summed under the spelling that sold most, compared folded as the
+// regions are. A city without a name is left out. Pure.
+function pg_sales_map_top_cities($cities, $limit = 3)
+{
+    $cities = array_values((array) $cities);
+
+    usort($cities, function ($a, $b) {
+        return ($b['total'] < $a['total']) ? -1 : (($b['total'] > $a['total']) ? 1 : 0);
+    });
+
+    $merged = array();
+
+    foreach ($cities as $city) {
+
+        $name = trim((string) $city['name']);
+        $key = pg_sales_map_normalize($name);
+
+        if ($key === '') {
+            continue;
+        }
+
+        if (!isset($merged[$key])) {
+            $merged[$key] = array('name' => $name, 'total' => 0);
+        }
+
+        $merged[$key]['total'] += $city['total'];
+    }
+
+    $merged = array_values($merged);
+
+    usort($merged, function ($a, $b) {
+        return ($b['total'] < $a['total']) ? -1 : (($b['total'] > $a['total']) ? 1 : 0);
+    });
+
+    return array_slice($merged, 0, (int) $limit);
 }
 
 // Descending revenue, with the order count as the tie-breaker so two entries

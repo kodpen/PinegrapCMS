@@ -3445,6 +3445,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => $lacks_ws);
     }
 
+    // A channel's file its application lacks the permission for (ai_file_kinds.php).
+    $lacks_file = function_exists('ws_ai_wf_scope_refusal') ? ws_ai_wf_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks_file !== '') {
+        return array('error' => $lacks_file);
+    }
+
     // An existing record must be one the conversation named or the tools
     // found: an id made up would change the wrong record.
     if ($action !== 'create') {
@@ -5468,7 +5475,7 @@ function ws_ai_tool_groups()
             'words' => array('sesli', 'ses kayd', 'seslendir', 'voice', 'audio', 'speak'),
         ),
         'design' => array(
-            'tools' => array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'add_site_part', 'add_folder', 'add_form', 'add_page', 'ask_page_design'),
+            'tools' => array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration', 'ask_page_design'),
             'about' => 'read and change a page of a visual design',
             'words' => $page,
         ),
@@ -5750,6 +5757,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     if (($name === 'find_photos') && function_exists('ws_canvas_ai_photo_search')) {
         $found = ws_canvas_ai_photo_search((array) $args);
         unset($found['code']);
+
+        // The Studio lists the search with its request's other calls.
+        if (ws_design_ai()) {
+            pg_design_ai_work_tool($row, $name, $args, $found);
+        }
 
         return $found;
     }
@@ -7094,6 +7106,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 // The Workspace's writes proposed as changes: a table row, a flow switched or
 // run, a plan item, a memory entry, an e-mail answer (ws_change_types()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');

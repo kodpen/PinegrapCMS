@@ -294,6 +294,42 @@ JS
 	pg_assert_same(2, substr_count($core, '_sdSketchSeedForm(p, children);'), 'a new page and a page built again are told at the site\'s address');
 }
 
+// A placed widget is the same widget whatever its box's heading or
+// buttons: its edits live in the widget, never on the page, so "Build
+// again" keeps it unless its kind changed. A spare placed for a widget not
+// made is built again as any section.
+function test_sketch_build_again_keeps_a_placed_widget()
+{
+	$out = sketch_build_test_node(<<<'JS'
+var form = sec(3, 'form', {widget: 'form', heading: 'Contact'});
+var ref = {_id: 'sd_9', type: 'shared_ref', props: {sharedId: 9, sharedName: 'Form', _sketchId: 3}, children: []};
+var spare = n(3, 'spare');
+var page = {id: 1, boxes: []};
+var placed = P.meta('u1', page, {sections: [form]}, [ref]).secs;
+var loose = P.meta('u1', page, {sections: [form]}, [spare]).secs;
+var renamed = sec(3, 'form', {widget: 'form', heading: 'Write to us', buttons: 1});
+var other = sec(3, 'text', {heading: 'Write to us'});
+out = {
+	meta: [placed[3].widget || '', loose[3].widget || ''],
+	kinds: [placed[3].kind, loose[3].kind],
+	renamed: P.plan([renamed], placed, {3: P.nodeFp(ref)}).stay,
+	kind: P.plan([other], placed, {3: P.nodeFp(ref)}).rebuild,
+	spare: P.plan([renamed], loose, {3: P.nodeFp(spare)}).rebuild
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('form', ''), $out['meta'], 'the draft keeps which sections are placed widgets');
+	pg_assert_same(array('form', 'form'), $out['kinds'], 'the draft keeps each section\'s kind, sent with its texts');
+	pg_assert_same(array('3'), $out['renamed'], 'a placed form whose box changed heading and buttons stays');
+	pg_assert_same(array('3'), $out['kind'], 'a placed form whose box is now another kind is built again');
+	pg_assert_same(array('3'), $out['spare'], 'a spare block is built again when its box changed');
+}
+
 // The part is handed to every editor, loads the reader and the builder
 // first, and the core loads it when the switch goes on, draws through it
 // and keeps a built sketch.

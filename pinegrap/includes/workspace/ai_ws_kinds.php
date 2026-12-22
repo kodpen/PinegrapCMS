@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+
 /**
  * The permissions of the application each kind is proposed under: the
  * scopes the Site API's own routes ask for the same write (POST
@@ -40,7 +42,7 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    );
+    ) + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array());
 }
 
 /**
@@ -202,6 +204,14 @@ function ws_ai_wk_kinds()
             'tier3'    => array('send'),
             'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
         );
+    }
+
+    // A file posted in a channel, a message's file edited (ai_file_kinds.php).
+    $kinds += ws_ai_wf_kinds();
+
+    // Notes and note groups (ai_note_kinds.php).
+    if (function_exists('ws_ai_nk_kinds')) {
+        $kinds += ws_ai_nk_kinds();
     }
 
     return $kinds;
@@ -411,6 +421,11 @@ function ws_ai_wk_record_of($type, $row)
 function ws_ai_wk_check($viewer, $type, $action, $record, $values)
 {
     switch ($type) {
+        // A file posted in a channel, a message's file edited (ai_file_kinds.php).
+        case 'channel_file':
+        case 'message_file':
+            return ws_ai_wf_check($viewer, $type, $action, $record, $values);
+
         case 'table_row':
             $table = ws_wtable(($action === 'create') ? (int) ($values['table_id'] ?? 0) : (int) ($record['table_id'] ?? 0));
 

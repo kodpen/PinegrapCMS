@@ -555,7 +555,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'note', 'erp_quote', 'variant_set', 'setting');
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting');
 }
 
 /**
@@ -571,9 +571,9 @@ function ws_scheduled_record_types()
     $out = array();
 
     foreach (ws_change_types() as $type => $info) {
-        // A task note, a note, a sales quote or a variant set is only ever
-        // added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'note', 'erp_quote', 'variant_set', 'setting'), true)) {
+        // A task note or file, a note, a sales quote or a variant set is
+        // only ever added from here: nothing to wait on.
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting'), true)) {
             continue;
         }
 

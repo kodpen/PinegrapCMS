@@ -277,8 +277,8 @@ $beer_widgets['beer_detail'] = array(
                             $bw_long_field(lang('Food Pairing'), 'pairing', $beer_sample['pairing']),
                         )), $fade_in),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Visit the Taproom'), '{{page:taproom}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Visit the Taproom'), '{{page:taproom}}', 'btn btn-primary px-4'),
+                            $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '6', '', '12', 'offset-lg-1'),
                 ), '4', '', 'g-lg-5'),

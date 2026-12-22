@@ -183,3 +183,43 @@ function pg_site_photos_request($request, $user)
 
     return array('status' => 'success', 'photos' => $out);
 }
+
+/**
+ * One free photo kept as a site file in the public folder "Photos", read
+ * again from its source by its id.
+ *
+ * @param string $id   an Openverse id
+ * @param array  $user
+ * @return array error (the refusal in the person's language, '' for none), url, alt, width, height
+ */
+function pg_site_photos_keep($id, $user)
+{
+    if (!function_exists('ws_canvas_photo_find')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+    }
+
+    if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('site_photos|' . (int) $user['id'], 'site_photos', PG_SITE_PHOTOS_PER_MINUTE, 60)) {
+        return array('error' => lang('You are asking for drafts too quickly. Please wait a moment.'));
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    $found = ws_canvas_photo_find('openverse', $id, '');
+
+    if ($found['error'] !== '') {
+        return array('error' => ($found['error'] === 'missing') ? lang('The photo is no longer offered by Openverse; ask for another one.') : lang('Openverse did not answer; try again later.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+    $folder = pg_design_ai_attach_top_folder(lang('Photos'), $user);
+    $file = $folder['ok'] ? ws_canvas_photo_keep($found['record'], (int) $folder['folder'], $user) : null;
+
+    if ($file === null) {
+        return array('error' => lang('The photo could not be kept.'));
+    }
+
+    return array('error' => '', 'url' => (string) $file['url'], 'alt' => mb_substr((string) $found['record']['title'], 0, 120),
+        'width' => (int) $file['width'], 'height' => (int) $file['height']);
+}

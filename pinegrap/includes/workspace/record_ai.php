@@ -270,6 +270,12 @@ function ws_record_ai_note_read($asker, &$state, $id)
         ws_ai_seen_record($state, 'note', (int) $note['id']);
     }
 
+    // Out from behind the lock, it may be kept in a group, moved, shared or
+    // deleted, and the asker's groups changed (ai_note_kinds.php).
+    if (function_exists('ws_ai_nk_seen')) {
+        $out['groups'] = ws_ai_nk_seen($asker, $state, $note);
+    }
+
     return $out;
 }
 

@@ -114,13 +114,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'pbw-display display-6 mb-3'),
                         $para(lang('The tour bookings, the beers, the taproom events, the conversations and the News are kept here. Open a booking and press Change Status when you confirm it or move it; what you write under it reaches the guest by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Tour Bookings'), '{{page:staff_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('New Beer'), '{{page:beer_new}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Tour Bookings'), '{{page:staff_bookings}}', 'btn btn-primary px-4'),
+                            $link(lang('New Beer'), '{{page:beer_new}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -349,7 +349,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -408,18 +408,18 @@ $account_widgets = array(
                     $col(array(
                         $request_card(lang('Tours Card'), 'bi-signpost-2', lang('Your brewery tours'),
                             lang('Follow your tour booking until the time is confirmed, and bring friends on the next one.'), array(
-                                $link(lang('My Tour Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Tour Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
+                                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Tastings Card'), 'bi-cup-straw', lang('Private tastings'),
                             lang('Book a guided tasting for your group at a free time.'), array(
-                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Our Beers'), '{{page:beers}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-primary px-4'),
+                                $link(lang('Our Beers'), '{{page:beers}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Events Card'), 'bi-calendar-event', lang('Taproom events'),
                             lang('Quiz nights, live music, tap takeovers and beer releases: see what is on next.'), array(
-                                $link(lang('Taproom Events'), '{{page:events}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('The Taproom'), '{{page:taproom}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Taproom Events'), '{{page:events}}', 'btn btn-primary px-4'),
+                                $link(lang('The Taproom'), '{{page:taproom}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

@@ -130,11 +130,6 @@ function pg_site_kit_email_pages()
         'email_reply', 'email_order');
 }
 
-function _pg_site_kit_is_email_page($key)
-{
-    return in_array((string)$key, pg_site_kit_email_pages(), true);
-}
-
 // The pages whose template content beside the widget is about the
 // template's other pages (the support center's topics and questions, the
 // contact page's sample address): the page header and the widgets stay.
@@ -215,16 +210,44 @@ function pg_site_kit_template($tpl, $parts)
     $all = pg_site_kit_parts();
     $parts = pg_site_kit_resolve_parts($parts);
     $keys = pg_site_kit_page_keys($parts);
-    $want = array_flip($keys);
-    $bare = array_flip(_pg_site_kit_bare_pages());
+    $header = array();
+    foreach ($parts as $part) {
+        foreach ($all[$part]['header'] as $wkey) $header[$wkey] = true;
+    }
+    $cut = pg_site_kit_cut($tpl, $keys, $keys, $header, pg_site_kit_email_pages(), _pg_site_kit_bare_pages());
+
+    return $cut + array(
+        'header_widgets' => array_keys(array_intersect_key($header, $cut['widgets'])),
+        'kit_parts'      => $parts,
+    );
+}
+
+/**
+ * Some pages of a template with their widgets, in the template format, for
+ * the site's own frame and theme (pg_site_kit_template(),
+ * pg_site_capability_template()). Pure.
+ *
+ * @param array $tpl    the source template
+ * @param array $pages  the page keys cut
+ * @param array $keys   the page keys a link or a setting may lead to
+ * @param array $loose  widget key => true: the widgets of no one page carried
+ * @param array $emails the e-mail pages' keys: their mail frame is kept
+ * @param array $bare   the pages kept as their page header and widgets alone
+ * @return array name, version, framework, folders, pages, widgets, shared
+ */
+function pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails, $bare = array())
+{
+    $want = array_flip($pages);
+    $bare = array_flip($bare);
+    $emails = array_flip($emails);
     $empty_frame = array('props' => array(), 'before' => array(), 'after' => array());
 
-    $pages = array();
+    $out = array();
     $mail = false;
     foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
         $key = isset($p['key']) ? (string)$p['key'] : '';
         if (!isset($want[$key]) || !isset($p['tree'])) continue;
-        if (_pg_site_kit_is_email_page($key)) {
+        if (isset($emails[$key])) {
             $mail = true;
             $p['tree'] = pg_feature_pages_prune($p['tree'], $keys);
         } else {
@@ -241,22 +264,18 @@ function pg_site_kit_template($tpl, $parts)
             unset($p['form']['sample_records']);
             $p['form'] = pg_site_kit_config($p['form'], $keys);
         }
-        $pages[] = $p;
+        $out[] = $p;
     }
 
-    $header = array();
-    foreach ($parts as $part) {
-        foreach ($all[$part]['header'] as $wkey) $header[$wkey] = true;
-    }
     $own = array_flip(pg_site_kit_own_tree_kinds());
     $widgets = array();
     foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $wkey => $w) {
         $wpage = isset($w['page']) ? (string)$w['page'] : '';
-        if ($wpage === '' ? !isset($header[$wkey]) : !isset($want[$wpage])) continue;
+        if ($wpage === '' ? !isset($loose[$wkey]) : !isset($want[$wpage])) continue;
         $w['config'] = pg_site_kit_config(isset($w['config']) ? $w['config'] : array(), $keys);
         $kind = pg_sw_widget_kind($w['config']);
         if (isset($w['tree']) && is_array($w['tree'])) {
-            $w['tree'] = (isset($own[$kind]) || _pg_site_kit_is_email_page($wpage))
+            $w['tree'] = (isset($own[$kind]) || isset($emails[$wpage]))
                 ? pg_feature_pages_prune($w['tree'], $keys) : 'starter';
         }
         $widgets[$wkey] = $w;
@@ -272,15 +291,13 @@ function pg_site_kit_template($tpl, $parts)
     if (isset($folders['root'])) $folders['root']['name'] = 'site';
 
     return array(
-        'name'           => isset($tpl['name']) ? $tpl['name'] : '',
-        'version'        => isset($tpl['version']) ? $tpl['version'] : '',
-        'framework'      => isset($tpl['framework']) ? $tpl['framework'] : 'bootstrap5',
-        'folders'        => $folders,
-        'pages'          => $pages,
-        'widgets'        => $widgets,
-        'shared'         => $shared,
-        'header_widgets' => array_keys(array_intersect_key($header, $widgets)),
-        'kit_parts'      => $parts,
+        'name'      => isset($tpl['name']) ? $tpl['name'] : '',
+        'version'   => isset($tpl['version']) ? $tpl['version'] : '',
+        'framework' => isset($tpl['framework']) ? $tpl['framework'] : 'bootstrap5',
+        'folders'   => $folders,
+        'pages'     => $out,
+        'widgets'   => $widgets,
+        'shared'    => $shared,
     );
 }
 
@@ -446,7 +463,8 @@ function pg_site_kit_rows_by_key($rows, $tpl_id)
  * @param array $plan_pages the plan's pages
  * @param array $user       the user opening it
  * @param array $legal      the plan's legal rows
- * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets', 'legal_later'
+ * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets', 'legal_later',
+ *               'legal_set', 'legal_later_keys'
  */
 function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
 {
@@ -465,7 +483,8 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
     if (!function_exists('pg_legal_document_seller') && is_file(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
     }
-    $kit = pg_site_legal_kit($kit, pg_site_legal_plan($legal));
+    $legal_rows = pg_site_legal_plan($legal);
+    $kit = pg_site_legal_kit($kit, $legal_rows);
     $tp = pg_design_template_prepare_from($kit, $user);
     if (empty($tp['ok'])) return $tp;
     $tp['home_key'] = '';
@@ -483,6 +502,11 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
     $tp['stood'] = array();
     $tabs = array();
     foreach ($tp['pages'] as $p) $tabs[(string)$p['key']] = (string)$p['tab_key'];
+    // The KVKK page and the checkout's Terms Page the plan points at, and
+    // the rows left for later: the editor posts them after the save that
+    // gives the made pages their ids (designer/site_legal_setup).
+    $tp['legal_set'] = pg_site_legal_set_rows($legal_rows, $tabs);
+    $tp['legal_later_keys'] = pg_site_legal_later_keys($legal_rows);
     $vars = array(
         'tabs'       => $tabs + $kit['tab_links'],
         'pages'      => array(),

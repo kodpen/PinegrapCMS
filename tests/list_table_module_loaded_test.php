@@ -20,7 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 /**
  * A file's PHP without its comments, so a function named in a comment is
- * not taken for a call.
+ * not taken for a call; the comment lines of the scripts it prints
+ * neither.
  *
  * @param string $source
  * @return string
@@ -35,7 +36,7 @@ function pg_test_list_table_code_without_comments($source)
 				continue;
 			}
 
-			$code .= $token[1];
+			$code .= ($token[0] === T_INLINE_HTML) ? preg_replace('~^[ \t]*//.*$~m', '', $token[1]) : $token[1];
 		} else {
 			$code .= $token;
 		}

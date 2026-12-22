@@ -332,7 +332,7 @@ $visit_row = function ($staff = false) use ($el, $span, $icon, $bind, $customer_
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Visit Booking'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($visit_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($visit_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -534,7 +534,7 @@ $visit_widgets = array(
                                             $para(lang('Visit Booking'), 'phs-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_service, 'phs-display h3 mb-0', $bind('service')),
                                         )),
-                                        $span($visit_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($visit_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Day'), '', lang('Day'), $bound($sample_day, 'visit_date')),

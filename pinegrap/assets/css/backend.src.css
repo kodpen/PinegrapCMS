@@ -5921,10 +5921,19 @@ body.toolbar {
 }
 
 /* ══ Ask the assistant button ════════════════════════════════════════════ */
-/* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
-   way, as the quick note does, and the account menu's item opens the
-   Assistant column. */
-@media (max-width: 575.98px) {
+/* On a phone the button keeps its 44px place in the bar from 360px up
+   (ui/panel-top-bar-phone.md). The room comes from the site link's extra
+   margin: the menu button, the mascot, five 44px buttons and the site link
+   take 348px, the cluster's 2px gaps 10px more. Below 360px the row is
+   already full at 320px: the button gives way and the account menu's item
+   opens the Assistant column. */
+@media (min-width: 360px) and (max-width: 575.98px) {
+  .software-container:not(.pg-bar-in-drawer) #header .pg-rightcluster .pg-siteout {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 359.98px) {
   #header .pg-assistant-nav {
     display: none;
   }
@@ -5961,6 +5970,16 @@ body.toolbar {
 @media (min-width: 1200px) {
   body.pg-assistant-open .software-content {
     margin-right: clamp(18rem, 24vw, 22.5rem);
+  }
+}
+/* While a modal window is open the column lives in it (pg_assistant_panel.js
+   place()), above its backdrop. Docked, the window keeps to the screen left
+   of the column, as the page does; narrower, the column lies over the
+   window's right edge as it lies over the page. */
+@media (min-width: 1200px) {
+  .dialog.pg-assistant-host:has(> .pg-assistant:not([hidden])):not(.dialog-fullscreen) {
+    right: clamp(18rem, 24vw, 22.5rem);
+    max-width: calc(100vw - clamp(18rem, 24vw, 22.5rem) - var(--bs-dialog-margin) * 2);
   }
 }
 @media (max-width: 1199.98px) {

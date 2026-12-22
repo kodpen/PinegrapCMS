@@ -315,7 +315,8 @@ function test_form_reply_api_reply_routes_use_the_helpers()
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/form_reply.php');
 
 	pg_assert_false((bool) preg_match('/\b(FROM|JOIN)\s+`?comments`?\b/', $code), 'no query of its own on comments');
-	pg_assert_contains('pg_form_reply_rows(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_replies'), 'the list is the card\'s');
+	pg_assert_contains('api_form_submission_replies_for(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_replies'), 'the route answers the shared list');
+	pg_assert_contains('pg_form_reply_rows(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_replies_for'), 'the list is the card\'s');
 	pg_assert_contains('pg_form_reply_send(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_reply'), 'the send is the card\'s');
 	pg_assert_contains('pg_form_answered_sql(', form_reply_test_function('includes/api/resources/forms.php', 'api_form_submission_select'), 'answered is the screen\'s');
 }

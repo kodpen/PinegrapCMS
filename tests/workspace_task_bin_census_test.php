@@ -27,6 +27,7 @@ function workspace_task_bin_census_allowed()
 	return array(
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
+		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count beside the "Deleted tasks" view counts the bin itself',
 		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',
 		'includes/workspace/api_task_bin.php::ws_api_tasks_binned_list'  => 'GET /workspace/tasks?deleted=1 lists the bin itself',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',

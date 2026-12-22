@@ -21,7 +21,7 @@ description: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent
 - The channel and API plans he put first (owner, 2026-11-15, agent channel message 5039: "arayüz geliştirmelerinden önce ajan kanalları ve kanalllarla ilgili özellikleri öne alalım. api taraflarını tamamlayalım.") are sixes like his other requests; the panel look steps are twos.
 - Owner (2026-11-15, poll 48, message 5065, decision line 5091): "Evet, arayüz adımı alsın (Önerilen)". A place is never left empty for the order's sake: with no free step of a higher priority it takes a panel look step.
 - Design templates stay paused (`coordinator-no-plans.md`); 2 is their number once they run again.
-- The pace limits stay: the queue limit, 10 places a coordinator.
+- The pace limits stay: the queue limit, 12 places a coordinator.
 
 ## What does `tools/free_work.php` do with it?
 - It lists the free steps plan by plan, highest priority first, with the number in brackets beside the plan's name (`cart-recovery [6] CR2 …`). At the same priority the plan asked first comes first (the earliest date in its description), then by name.

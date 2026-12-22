@@ -471,12 +471,24 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
             return $answer + array('error' => (string) ($read['error'] ?? 'The file could not be read.'));
         }
 
-        $text = ws_ai_file_office_text($read);
+        // A workbook's or a document's version, which a message_file change
+        // hands back, and a document's paragraphs by number (ai_file_kinds.php).
+        $extra = function_exists('ws_ai_wf_read_extra') ? ws_ai_wf_read_extra($path, $name, $read) : array();
+        $text = isset($extra['text']) ? $extra['text'] : ws_ai_file_office_text($read);
         $answer['truncated_by_reader'] = !empty($read['truncated']);
+
+        if (isset($extra['version'])) {
+            $answer['version'] = $extra['version'];
+        }
     }
 
     $cut = ws_ai_file_text_cut($text, WS_AI_FILE_TEXT_MAX);
     ws_ai_file_read_mark($row, $state, $id);
+
+    // A file read whole may be changed by propose_change (kind message_file).
+    if (!$cut['cut'] && function_exists('ws_ai_seen_record')) {
+        ws_ai_seen_record($state, 'message_file', $id);
+    }
 
     return $answer + array('kind' => $as, 'text' => $cut['text'], 'cut' => $cut['cut']);
 }

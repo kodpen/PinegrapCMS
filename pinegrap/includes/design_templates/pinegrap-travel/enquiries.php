@@ -146,7 +146,7 @@ $enquiry_pages[] = array(
                                 $span(lang('Another journey?'), '', lang('Text')),
                             )),
                             $para(lang('Start a new enquiry; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -214,7 +214,7 @@ $eq_row = function ($staff = false) use ($el, $span, $icon, $bind, $traveller_na
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Enquiry'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($enquiry_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($enquiry_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -330,7 +330,7 @@ $enquiry_widgets = array(
             $agree('tv-eq-consent', 'consent', lang('I agree that the agency keeps these details to answer my request and arrange my journey, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('A travel planner answers within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -348,7 +348,7 @@ $enquiry_widgets = array(
                             $icon('bi-compass', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Enquiry not found'), 'h3 fw-semibold mt-3'),
                             $para($eq_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -381,7 +381,7 @@ $enquiry_widgets = array(
                                             $para(lang('Tailor-made Enquiry'), 'ptv-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $eq_sample_destination, 'ptv-display h3 mb-0', $bind('destination')),
                                         )),
-                                        $span($enquiry_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($enquiry_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Kind of trip'), '', lang('Kind of trip'), $bound($trip_kinds[0], 'trip_kind')),

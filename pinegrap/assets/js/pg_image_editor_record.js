@@ -119,6 +119,12 @@
             this.pause();
         }
 
+        // One of Record and Follow at a time: Follow armed or running ends
+        // first, the document as it was (Follow's arming ends Record too).
+        if (this.follow && this.followStop) {
+            this.followStop();
+        }
+
         this.recArmed = true;
         this.motionTab = 'keys';
 
@@ -168,7 +174,9 @@
         gid = groupOfKey(l.id);
         // A group's size is not recorded: its corners are its own handles.
         corner = !gid && (CORNERS.indexOf(h) >= 0) && !(e.target.closest && e.target.closest('.pgie-selmoved'));
-        hit = corner ? l : this.keyHit(p, h ? 10 : 4);
+        // As a key drag takes it (keyHit()): a handle 10 px inside, a
+        // finger up to its reach round a selected layer, a mouse 4 px inside.
+        hit = corner ? l : (h ? this.keyHit(p, 10) : this.keyHit(p, 0, e.pointerType));
 
         if (!hit || (gid ? (M.groupPath(hit).indexOf(gid) < 0) : (hit.id !== l.id))) {
             return false;

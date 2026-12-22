@@ -174,13 +174,16 @@
             var colour = svg('g', { filter: 'url(#' + this.fxId + ')' });
 
             if (l.mode === 'blur') {
-                var grow = size.sigma * 3;
+                // The sigma is in the picture's pixels, the filter in the
+                // layers' units: a photo placed smaller or larger on its
+                // canvas blurs by its own scale, as the save does.
+                var sigma = size.sigma * M.picturePlace(this.doc).k, grow = sigma * 3;
 
                 filter.setAttribute('x', b.x - grow);
                 filter.setAttribute('y', b.y - grow);
                 filter.setAttribute('width', b.w + 2 * grow);
                 filter.setAttribute('height', b.h + 2 * grow);
-                filter.appendChild(svg('feGaussianBlur', { stdDeviation: size.sigma, edgeMode: 'duplicate' }));
+                filter.appendChild(svg('feGaussianBlur', { stdDeviation: sigma, edgeMode: 'duplicate' }));
             } else {
                 // One sample a block, grown to the block: the grid starts at
                 // the crop box's corner, as the server's starts at the output's.

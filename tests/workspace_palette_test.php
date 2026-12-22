@@ -37,10 +37,11 @@ function test_workspace_palette_where_names_a_direct_message()
 // other groups' do, so "YANIT" finds "Yanıt hazırla".
 function test_workspace_palette_task_search_folds_the_turkish_i()
 {
-	$source = pg_test_function_source('ws_tasks_list');
+	$source = pg_test_function_source('ws_tasks_filters_sql');
 
 	pg_assert_contains("ws_text_like_sql('t.title', ", $source, 'the title is searched through the folding condition');
 	pg_assert_true(strpos($source, "t.title LIKE '%") === false, 'no plain LIKE of its own');
+	pg_assert_contains('ws_tasks_filters_sql($filters)', pg_test_function_source('ws_tasks_list'), 'the list takes the shared conditions');
 	pg_assert_contains("REPLACE(REPLACE(CONVERT(t.title USING utf8mb4)", ws_text_like_sql('t.title', 'YANIT', 'utf8mb4'), 'a word with an i letter adds the folded column');
 }
 

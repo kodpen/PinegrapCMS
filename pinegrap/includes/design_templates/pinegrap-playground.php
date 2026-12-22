@@ -148,7 +148,7 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-secondary border-2 fw-bold', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'bg-body border border-2 pl-ink rounded-4 shadow-sm p-3 mb-4', lang('AI Summary'), array(
@@ -159,7 +159,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-warning rounded-pill border border-2 pl-ink fw-bold', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-warning border border-2 pl-ink fw-bold', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'mt-3', lang('Summary Box'), array(), array_merge(
@@ -252,7 +252,7 @@ $cta = function () use ($el, $container, $row, $col, $heading, $para, $link, $ic
                     $para(lang('Comics, websites, a logo for your band: tell me about it and I will tell you what I would draw first.'), 'lead mb-0'),
                 ), '', '8'),
                 $col(array(
-                    $el('a', 'btn btn-secondary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Button'), array(
+                    $el('a', 'btn btn-secondary btn-lg border border-3 pl-ink fw-bold px-4', lang('Button'), array(
                         $icon('bi-balloon-heart', 'ms-2'),
                     ), array('href' => '{{page:say_hi}}', 'text' => lang('Say hi'))),
                 ), '', '4', '', '12', 'text-lg-end'),
@@ -396,7 +396,7 @@ $file = function ($id, $name, $folder) use ($el, $attr, $control_class) {
     ), '_cf' => array('upload_folder_id' => '{{folder:' . $folder . '}}', 'kind' => 'image')));
 };
 $submit = function ($text, $icon_name) use ($el, $attr, $icon) {
-    return $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Send'), array(
+    return $el('button', 'btn btn-primary btn-lg border border-3 pl-ink fw-bold px-4', lang('Send'), array(
         $icon($icon_name, 'ms-2'),
     ), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
 };
@@ -535,11 +535,11 @@ $project_modal = function ($n, $p) use ($el, $heading, $para, $image, $link, $at
                     $el('p', 'd-flex flex-wrap gap-2 mb-0', lang('Stickers'), $tools),
                 )),
                 $el('div', 'modal-footer border-top-0 p-4 pt-0', lang('Modal Footer'), array(
-                    $el('button', 'btn btn-outline-secondary rounded-pill border-2 fw-bold', lang('Button'), array(), array('text' => lang('Close'), '_attrs' => array(
+                    $el('button', 'btn btn-outline-secondary border-2 fw-bold', lang('Button'), array(), array('text' => lang('Close'), '_attrs' => array(
                         $attr('type', 'button'),
                         $attr('data-bs-dismiss', 'modal'),
                     ))),
-                    $link(lang('Ask me about it'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
+                    $link(lang('Ask me about it'), '{{page:say_hi}}', 'btn btn-primary border border-2 pl-ink fw-bold'),
                 )),
             )),
         )),
@@ -776,11 +776,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary border border-2 pl-ink fw-bold px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary border-2 fw-bold', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -877,10 +877,10 @@ $pages[] = array(
                         )),
                         $para(lang('I\'m a designer, developer and illustrator who makes friendly things for the web, and the occasional comic about my cat.'), 'lead mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $el('a', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Button'), array(
+                            $el('a', 'btn btn-primary btn-lg border border-3 pl-ink fw-bold px-4', lang('Button'), array(
                                 $icon('bi-rocket-takeoff', 'ms-2'),
                             ), array('href' => '{{page:projects}}', 'text' => lang('See what I make'))),
-                            $link(lang('Say hi'), '{{page:say_hi}}', 'btn btn-outline-secondary btn-lg rounded-pill border-3 fw-bold px-4'),
+                            $link(lang('Say hi'), '{{page:say_hi}}', 'btn btn-outline-secondary btn-lg border-3 fw-bold px-4'),
                         )),
                     )), 'load', 120)), '7'),
                     $col(array(
@@ -919,7 +919,7 @@ $pages[] = array(
                 $section_title('bi-palette', lang('Things I make'), lang('Comics, code and other small joys.')),
                 $rise($row($teasers, '4'), 'view', 120),
                 $el('div', 'text-center mt-5', lang('Buttons'), array(
-                    $link(lang('See everything I make'), '{{page:projects}}', 'btn btn-outline-secondary btn-lg rounded-pill border-3 fw-bold px-4'),
+                    $link(lang('See everything I make'), '{{page:projects}}', 'btn btn-outline-secondary btn-lg border-3 fw-bold px-4'),
                 )),
             )),
         )),
@@ -947,7 +947,7 @@ $pages[] = array(
                         )),
                         $heading('h2', lang('From the blog'), 'h1 fw-bolder mb-0'),
                     )),
-                    $link(lang('All posts'), '{{page:blog}}', 'btn btn-secondary rounded-pill border-2 fw-bold'),
+                    $link(lang('All posts'), '{{page:blog}}', 'btn btn-secondary border-2 fw-bold'),
                 )),
                 $list_in($widget('home_posts'), lang('Posts')),
             )),
@@ -1275,7 +1275,7 @@ $pages[] = array(
                             )),
                             $para(lang('Usually within two coffees. On a busy week, within two days. Never longer than it takes Pixel to knock a pen off the desk.'), 'mb-3'),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show my answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-secondary rounded-pill border border-2 pl-ink fw-bold'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-secondary border border-2 pl-ink fw-bold'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -1407,7 +1407,7 @@ $pages[] = array(
                                 $span(lang('Got another idea?'), '', lang('Text')),
                             )),
                             $para(lang('Say hi again from the say-hi page; your message and my answers stay here, in one conversation.'), 'mb-3'),
-                            $link(lang('New message'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
+                            $link(lang('New message'), '{{page:say_hi}}', 'btn btn-primary border border-2 pl-ink fw-bold'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -1480,7 +1480,7 @@ $pages[] = array(
                         $icon('bi-info-circle', 'mt-1 text-primary'),
                         $span(lang('Only the site staff and the users given access to the private folder see these pages. To let someone in, open their account under Users and tick the folder in Private Content Access.'), '', lang('Text')),
                     )),
-                    $link(lang('Open the control panel'), $panel_url, 'btn btn-secondary rounded-pill border border-2 pl-ink fw-bold px-4'),
+                    $link(lang('Open the control panel'), $panel_url, 'btn btn-secondary border border-2 pl-ink fw-bold px-4'),
                 )),
             )),
         )),
@@ -1679,7 +1679,7 @@ $mail_para = function ($text, $class = 'mb-3', $style = 'margin:0 0 16px') use (
 };
 $mail_button = function ($text, $href, $extra = array()) use ($el, $link, $mail_style, $attr) {
     return $el('p', 'my-4', lang('Button'), array(
-        $link($text, $href, 'btn btn-primary rounded-pill px-4', array($attr('style',
+        $link($text, $href, 'btn btn-primary px-4', array($attr('style',
             'display:inline-block;padding:10px 22px;border-radius:999px;font-weight:700;text-decoration:none;'
             . 'background-color:#a21caf;background-color:var(--bs-primary,#a21caf);color:#ffffff;color:var(--pg-on-primary,#ffffff)')), $extra),
     ), $mail_style('margin:24px 0'));
@@ -1813,7 +1813,7 @@ $mood = function ($n, $emoji, $label, $checked = false) use ($el, $attr) {
     if ($checked) $attrs[] = $attr('checked', '');
     return array(
         $el('input', 'btn-check', lang('Radio Button'), array(), array('id' => $id, '_attrs' => $attrs)),
-        $el('label', 'btn btn-outline-secondary rounded-pill border-2 fs-4 lh-1 px-3 py-2', lang('Label'), array(), array('text' => $emoji, '_attrs' => array($attr('for', $id)))),
+        $el('label', 'btn btn-outline-secondary border-2 fs-4 lh-1 px-3 py-2', lang('Label'), array(), array('text' => $emoji, '_attrs' => array($attr('for', $id)))),
     );
 };
 
@@ -1880,8 +1880,8 @@ $widgets = array(
         ),
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-2', lang('Signed Out'), array(
-                $link(lang('Log In'), '#', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 pl-ink fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Log In'), '#', 'btn btn-sm btn-outline-secondary border-2 fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary border border-2 pl-ink fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none dropdown-toggle fw-bold', lang('Account Button'), array(
@@ -1930,7 +1930,7 @@ $widgets = array(
                         $heading('h1', lang('Jane Cooper'), 'display-6 fw-bolder mb-1', $bind('__display_name')),
                         $para(lang('jane.cooper@example.com'), 'mb-0', $bind('email_address')),
                     )),
-                    $link(lang('Log out'), '#', 'btn btn-secondary rounded-pill border border-3 pl-ink fw-bold px-4', array(), array('_bindings' => array('href' => '__logout_url'))),
+                    $link(lang('Log out'), '#', 'btn btn-secondary border border-3 pl-ink fw-bold px-4', array(), array('_bindings' => array('href' => '__logout_url'))),
                 )),
                 $el('div', 'row g-3 mb-5', lang('Link Cards'), $account_cards),
                 $heading('h2', lang('My Orders'), 'h3 fw-bolder mb-3', $show_when('has_orders')),
@@ -2115,7 +2115,7 @@ $widgets = array(
                             $icon('bi-emoji-dizzy', 'display-3 text-primary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-bolder mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary border border-2 pl-ink fw-bold'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2 rounded-4 border-2 pl-ink', lang('Sent Notice'), array(
@@ -2130,16 +2130,16 @@ $widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 pl-ink fw-bold', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary border border-2 pl-ink fw-bold', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
-                                $el('a', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold', lang('Link'), array(
+                                $el('a', 'btn btn-sm btn-outline-secondary border-2 fw-bold', lang('Link'), array(
                                     $icon('bi-arrow-left', 'me-1'),
                                     $span(lang('Inbox'), '', lang('Text')),
                                 ), array('href' => '{{page:inbox}}')),
-                                $link(lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+                                $link(lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
                                     array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit'))),
                             )),
                             $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Conversation Details'), array(
@@ -2321,15 +2321,15 @@ $widgets = array(
                             $icon('bi-emoji-dizzy', 'display-3 text-primary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-bolder mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the blog'), '{{page:blog}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
+                            $link(lang('Back to the blog'), '{{page:blog}}', 'btn btn-primary border border-2 pl-ink fw-bold'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
-                                $el('a', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold', lang('Link'), array(
+                                $el('a', 'btn btn-sm btn-outline-secondary border-2 fw-bold', lang('Link'), array(
                                     $icon('bi-arrow-left', 'me-1'),
                                     $span(lang('All posts'), '', lang('Text')),
                                 ), array('href' => '{{page:blog}}')),
-                                $link(lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+                                $link(lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
                                     array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit'))),
                             )),
                             $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Post Details'), array(
@@ -2500,7 +2500,7 @@ $widgets = array(
                     '_attrs'    => array($attr('type', 'search'), $attr('placeholder', lang('Search the site…')), $attr('aria-label', lang('Search the site'))),
                     '_bindings' => array('value' => 'search_query'),
                 )),
-                $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Send'), array(
+                $el('button', 'btn btn-primary btn-lg border border-3 pl-ink fw-bold px-4', lang('Send'), array(
                     $icon('bi-search', 'ms-2'),
                 ), array(
                     'text'      => lang('Search'),
@@ -2684,7 +2684,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.0',
+    'version'     => '1.2.1',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

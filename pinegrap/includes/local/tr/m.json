@@ -2041,6 +2041,7 @@
     "Moved into the element's own class, it looks the same. {var:1} declarations stay in the style: a rule of the design would override the class there.": "Öğenin kendi sınıfına taşındığında aynı görünür. {var:1} bildirim style içinde kalır: tasarımın bir kuralı orada sınıfı geçersiz kılardı.",
     "Moved to Maintenance scan": "Bakım taramasına taşındı",
     "Moved to another time": "Başka bir saate alındı",
+    "Moved to channel": "Taşındığı kanal",
     "Moved to place {var:1} of {var:2}": "{var:2} yerden {var:1}. yere taşındı",
     "Moved to the Recycle Bin": "Geri Dönüşüm Kutusuna taşındı",
     "Moved to the general memory.": "Genel belleğe taşındı.",

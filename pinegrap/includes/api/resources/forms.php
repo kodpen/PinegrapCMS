@@ -768,7 +768,9 @@ function api_form_submission_preview($record_url, $visible, $id, $panel_base = n
 
 	}
 
-	return array('url' => $panel_base . 'view_submitted_form.php?id=' . (int)$id, 'kind' => 'panel');
+	// edit_submitted_form.php is the panel's one record screen: it reads and
+	// edits a record, a saved-but-not-sent one too.
+	return array('url' => $panel_base . 'edit_submitted_form.php?id=' . (int)$id, 'kind' => 'panel');
 
 }
 

@@ -705,3 +705,180 @@ function ws_task_files_messages_pick($rows, $channels)
 
     return $out;
 }
+
+/**
+ * A task's description with a file's tag put at its end, on a line of its
+ * own, as the drawer's "Add a file" saves it. Pure.
+ *
+ * @param string $description
+ * @param int    $file_id
+ * @return string
+ */
+function ws_task_file_tagged($description, $file_id)
+{
+    $text = rtrim((string) $description);
+
+    return $text . (($text !== '') ? "\n" : '') . '<#file:' . (int) $file_id . '>';
+}
+
+/**
+ * A file of the site the person may open, read to be posted again: its name
+ * and bytes. A file in the Recycle Bin is not one.
+ *
+ * @param array $viewer
+ * @param int   $file_id
+ * @return array ok, error, name, binary
+ */
+function ws_task_file_source($viewer, $file_id)
+{
+    $file_id = (int) $file_id;
+    $missing = array('ok' => false, 'error' => lang('That file could not be found.'), 'name' => '', 'binary' => false);
+    $alive = ($file_id > 0) ? ws_task_files_alive(ws_task_files_rows(array($file_id)), ws_task_files_bin_folders()) : array();
+
+    if (!isset($alive[$file_id])) {
+        return $missing;
+    }
+
+    // Opened as a tag of it would be: ws_refs_resolve() decides.
+    $resolved = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'file', 'id' => $file_id)));
+    $ref = $resolved['file:' . $file_id] ?? null;
+
+    if (!is_array($ref) || empty($ref['known']) || ((string) $ref['url'] === '')) {
+        return $missing;
+    }
+
+    $name = (string) $ref['label'];
+    $path = pg_file_reader_path(basename($name));
+    $size = ($path !== '') ? @filesize($path) : false;
+
+    if ($size === false) {
+        return array('ok' => false, 'error' => lang('The file could not be read.'), 'name' => '', 'binary' => false);
+    }
+
+    if ($size > ws_upload_max_bytes()) {
+        return array('ok' => false, 'error' => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(ws_upload_max_bytes() / 1048576))), 'name' => '', 'binary' => false);
+    }
+
+    return array('ok' => true, 'error' => '', 'name' => $name, 'binary' => @file_get_contents($path));
+}
+
+/**
+ * Whether a file may be added to a task now, as the drawer's "Add a file"
+ * adds it: posted in the task's channel with the task's tag for words, then
+ * tagged at the end of its description; chosen as its cover when asked.
+ * Nothing is kept, so the API's dry run meets the same refusals.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param array $file    name, bytes and field (an upload), or file_id (a
+ *                       file of the site the person may open)
+ * @param bool  $cover   choose it as the cover too
+ * @param array $options app_id, via_client_id, as for ws_message_send()
+ * @return array ok, error, field, forbidden, channel, name, binary
+ */
+function ws_task_file_add_check($viewer, $task, $file, $cover, $options = array())
+{
+    $fail = function ($error, $field, $forbidden = false) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'forbidden' => $forbidden, 'channel' => null, 'name' => '', 'binary' => false);
+    };
+
+    if (!ws_can_edit_task($viewer, $task)) {
+        return $fail(lang('You cannot change this task.'), '', true);
+    }
+
+    // The file shows in the task's channel, as the drawer's does.
+    $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+
+    if (!is_array($channel)) {
+        return $fail(lang('A file is added to a task of a channel: this task stands in none.'), 'id');
+    }
+
+    if (!ws_can_post_channel($viewer, $channel)) {
+        return $fail(lang('You cannot post in that channel.'), '', true);
+    }
+
+    if (isset($file['file_id'])) {
+        $field = 'file_id';
+        $source = ws_task_file_source($viewer, $file['file_id']);
+
+        if (!$source['ok']) {
+            return $fail($source['error'], $field);
+        }
+
+        $name = $source['name'];
+        $binary = $source['binary'];
+    } else {
+        $field = (string) ($file['field'] ?? 'file');
+        $name = (string) ($file['name'] ?? '');
+        $binary = $file['bytes'] ?? false;
+    }
+
+    $upload = ws_upload_check($viewer, $channel, $name, $binary);
+
+    if (!$upload['ok']) {
+        return $fail($upload['error'], $field);
+    }
+
+    $message = ws_message_send_check($viewer, $channel, '<#task:' . (int) $task['id'] . '>', array_merge((array) $options, array('file_id' => PHP_INT_MAX)));
+
+    if (!$message['ok']) {
+        return $fail($message['error'], $field);
+    }
+
+    // Measured with the longest id a tag can carry.
+    if (mb_strlen(ws_task_file_tagged($task['description'], 2147483647)) > 8000) {
+        return $fail(lang('The description is full: the file\'s tag does not fit.'), $field);
+    }
+
+    if ($cover && (!ws_task_cover_ready() || !ws_task_file_is_picture($name))) {
+        return $fail(ws_task_cover_ready() ? lang('Only a picture of this task can be its cover.') : lang('This site cannot keep a cover yet: its database has to be upgraded.'), 'cover');
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'channel' => $channel, 'name' => $name, 'binary' => $binary);
+}
+
+/**
+ * Adds a file to a task as ws_task_file_add_check() says: the file posted
+ * in its channel, its tag at the end of the description (the ticks keep
+ * their items), the cover chosen when asked.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param array $file    as for ws_task_file_add_check()
+ * @param bool  $cover
+ * @param array $options as for ws_task_file_add_check()
+ * @return array ok, error, field, forbidden, file_id, message_id
+ */
+function ws_task_file_add($viewer, $task, $file, $cover, $options = array())
+{
+    $check = ws_task_file_add_check($viewer, $task, $file, $cover, $options);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'forbidden' => $check['forbidden'], 'file_id' => 0, 'message_id' => 0);
+    }
+
+    $sent = ws_message_send_file_bytes($viewer, $check['channel'], '<#task:' . (int) $task['id'] . '>', $check['name'], $check['binary'], (array) $options);
+
+    if (!$sent['ok']) {
+        return array('ok' => false, 'error' => (string) $sent['error'], 'field' => (string) ($file['field'] ?? (isset($file['file_id']) ? 'file_id' : 'file')), 'forbidden' => false, 'file_id' => 0, 'message_id' => 0);
+    }
+
+    $file_id = (int) $sent['file_id'];
+    $now = ws_task($task['id']);
+    $saved = ws_task_update($viewer, $now, array('description' => ws_task_file_tagged($now['description'], $file_id)), (int) ($options['app_id'] ?? 0));
+
+    // The file stays posted in the channel when the task could not take it.
+    if (!$saved['ok']) {
+        return array('ok' => false, 'error' => (string) $saved['error'], 'field' => 'id', 'forbidden' => false, 'file_id' => $file_id, 'message_id' => (int) $sent['message_id']);
+    }
+
+    if ($cover) {
+        $now = ws_task($task['id']);
+
+        if (ws_task_cover_check($viewer, $now, $file_id)['ok'] && ((int) ($now['cover_file_id'] ?? 0) !== $file_id)) {
+            ws_task_cover_write($now, $file_id);
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'file_id' => $file_id, 'message_id' => (int) $sent['message_id']);
+}

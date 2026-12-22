@@ -78,9 +78,9 @@ $cp_filter_bar = function ($groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:units}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:units}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:units}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:units}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -295,8 +295,8 @@ $unit_widgets['unit_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($unit_kind($unit_sample_key), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('kind')),
-                    $span($unit_setting($unit_sample_key), 'badge rounded-pill text-bg-secondary', lang('Place in the Park'), $bind('setting')),
+                    $span($unit_kind($unit_sample_key), 'badge bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('kind')),
+                    $span($unit_setting($unit_sample_key), 'badge text-bg-secondary', lang('Place in the Park'), $bind('setting')),
                 )),
                 $heading('h1', $unit_sample['name'], 'pcp-display display-6 mb-2', $bind('title')),
                 $para($unit_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),
@@ -333,11 +333,11 @@ $unit_widgets['unit_detail'] = array(
                                 $para($price_note, 'small text-body-secondary mb-3'),
                                 // Opens the stay request with this place and
                                 // its kind chosen (?unit=, ?kind=).
-                                $link(lang('Request this place'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                $link(lang('Request this place'), '#', 'btn btn-primary w-100 mb-2', array(),
                                     $cp_page_link('book', array('unit' => 'title', 'kind' => 'kind'))),
-                                $link(lang('See the Prices'), '{{page:prices}}', 'btn btn-outline-secondary rounded-pill w-100 mb-2'),
+                                $link(lang('See the Prices'), '{{page:prices}}', 'btn btn-outline-secondary w-100 mb-2'),
                                 // Opens the list on this place's kind (?kind=).
-                                $link(lang('More places of this kind'), '#', 'btn btn-outline-secondary rounded-pill w-100', array(),
+                                $link(lang('More places of this kind'), '#', 'btn btn-outline-secondary w-100', array(),
                                     $cp_page_link('units', array('kind' => 'kind'))),
                             )),
                         )),

@@ -12,7 +12,7 @@ module: db_maintenance
 - The second argument `$read` (a callable taking the SQL) stands in for the reads; the screen check shows the slow case with one that waits.
 
 ## Where is it shown?
-- Database Engine (`database_engine.php`), the server facts card: "Query answer time" under "Buffer pool", as "6.2 ms (slowest 41 ms)" (`pg_db_answer_time_label()`). `pg_db_answer_ms()` prints every figure: two decimals under 1 ms (a sandbox shows "0.05 ms"), one under 10 ms, none above.
+- Database Engine (`database_engine.php`), the server facts card: "Query answer time" under "Buffer pool", as "6.2 ms (slowest 41 ms)" (`pg_db_answer_time_label()`). `pg_db_answer_ms()` prints every figure: two decimals under 1 ms (a sandbox shows "0.05 ms"), one under 10 ms, none above, judged on the rounded figure: 9.97 prints "10", 0.998 "1.0" (#17392).
 - Measured each time the screen is opened and put into the facts as `answer_time`; never in a page build of another screen. The general job keeps an hourly record for System Status and the day's range (`database-answer-time-record.md`).
 
 ## Which findings does it give?
