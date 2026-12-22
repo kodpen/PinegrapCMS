@@ -19,12 +19,14 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 function api_site_log_present($row) {
 
+	$user = (string)$row['log_user'];
+
 	return array(
 		'id'          => (int)$row['log_id'],
 		'description' => (string)$row['log_description'],
 		// The account that did it; null for what visitors and the site's own
-		// jobs did.
-		'user'        => ((string)$row['log_user'] !== '') ? (string)$row['log_user'] : null,
+		// jobs did, whose writers store UNKNOWN or SYSTEM (pg_log_actor()).
+		'user'        => !in_array($user, array('', 'UNKNOWN', 'SYSTEM'), true) ? $user : null,
 		'ip'          => ((string)$row['log_ip'] !== '') ? (string)$row['log_ip'] : null,
 		'created_at'  => api_time($row['log_timestamp'])
 	);
