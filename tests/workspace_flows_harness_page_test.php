@@ -96,7 +96,8 @@ function test_workspace_flows_harness_page_brings_what_the_screen_calls()
 
 		foreach (ws_flows_harness_page_test_needed($code[$file]) as $name) {
 			$checked++;
-			pg_assert_true((bool) preg_match('/\bwindow\.' . $name . '\s*=[^=]/', $all), $file . ' calls window.' . $name . ' without testing for it: the page of tests/js/flows_canvas.js must load the script that defines it');
+			// pg_search_window.js takes the window in as root.
+			pg_assert_true((bool) preg_match('/\b(?:window|root)\.' . $name . '\s*=[^=]/', $all), $file . ' calls window.' . $name . ' without testing for it: the page of tests/js/flows_canvas.js must load the script that defines it');
 		}
 	}
 
