@@ -121,3 +121,29 @@ function test_panel_open_overnight_canvas_parts_send_through_it()
 	pg_assert_contains("403, 'token');", $save, 'the Workspace\'s save names a stale token');
 	pg_assert_true(strpos($save, "'code' => 'session'") < strpos($save, '$user = validate_user();'), 'signed out is answered in JSON, not with the sign-in page');
 }
+
+function test_panel_open_overnight_chat_sends_with_the_renewed_token()
+{
+	$api = panel_overnight_function(panel_overnight_source('assets/js/chat_backend.src.js'), 'api', '    ');
+	pg_assert_true($api !== '', 'the chat has one way to its server');
+
+	$page = 'var config = { api_url: "api", token: "old" }, tokenHeld = false, down = false;' . "\n"
+		. 'var $ = { ajax: function (o) { var b = JSON.parse(o.data); sent.push(b.action + " " + b.token + " " + (b.body || ""));'
+		. ' var p = down ? Promise.reject(new Error("down")) : Promise.resolve((b.token === "new") ? { status: "success" } : { status: "error", code: "token", message: "stale" });'
+		. ' p.done = function (f) { p.then(f, function () {}); return p; }; p.fail = function (f) { p.catch(f); return p; }; return p; } };' . "\n"
+		. $api . "\n";
+
+	$r = panel_overnight_node($page
+		. 'api("chat_send", { body: "typed" }, function (a) { api("chat_poll", {}, function () { down = true;'
+		. ' api("chat_poll", {}, null, function () { console.log(JSON.stringify({ status: a.status, sent: sent, renewals: renewals })); }); }); });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'status' => 'success',
+		'sent' => array('chat_send old typed', 'chat_send new typed', 'chat_poll new ', 'chat_poll new '),
+		'renewals' => 1,
+	), $r, 'the message goes out, the polls go on, a lost connection is told');
+}
