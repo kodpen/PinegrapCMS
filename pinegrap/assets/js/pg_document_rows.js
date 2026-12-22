@@ -422,6 +422,8 @@
             st.warned = false;
             st.props = {};
             st.sortEnd = '';
+            // A press still waiting was for the rows read before.
+            st.sorting = false;
             drawRows();
         }
 

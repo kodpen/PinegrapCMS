@@ -166,3 +166,28 @@ function test_document_rows_counts_of_one_translated()
 	}
 	pg_assert_same('{var:1} Absatz', $de[$texts['one']['counts']['paragraphs'] ?? ''] ?? '', 'one paragraph in German');
 }
+
+// "Sort it for me" asks for the text now shown: an answer that never came
+// for the text read before leaves the button of the next one free.
+function test_document_rows_sort_after_reading_again()
+{
+	$out = document_rows_dom_run(<<<'JS'
+var asked = 0, answer;
+start({sort: function () { asked++; return new Promise(function (r) { answer = r; }); }});
+readText('One\n\nTwo');
+press(box.querySelector('.pg-doc-sort'));
+press(button('Back', foot));
+readText('Three\n\nFour');
+var b = box.querySelector('.pg-doc-sort'), out = [b.disabled, b.textContent];
+var first = answer;
+press(b);
+first({status: 'success', proposals: []});
+await rest();
+return out.concat(asked, box.querySelector('.pg-doc-sort').disabled, said('.alert').join().indexOf('Nothing to propose'));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(false, 'Sort it for me', 2, true, -1), $out, 'the button is free, asks again, and the old answer is not taken for the new one');
+	}
+}
