@@ -49,6 +49,9 @@
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
+- features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
+- features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
+- features-merged.md: Plan (owner 2026-12-22): the merging steps the six censuses of plan merge-candidates-census give: one search window and one list of record kinds, one task row, one file reader; SM, TM, FD steps
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
