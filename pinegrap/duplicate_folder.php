@@ -90,9 +90,10 @@ if (!$_POST) {
     }
 
     // The Summary: the parent the copy is made in and the pages directly
-    // inside the folder, the ones the copy takes along.
+    // inside the folder, the ones the copy takes along: none of the Drafts
+    // folder's, as a draft is not copied out of it.
     $parent_name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder['parent'] . "'");
-    $page_count = (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder = '" . (int) $folder['id'] . "'");
+    $page_count = pg_page_is_draft($folder['id']) ? 0 : (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder = '" . (int) $folder['id'] . "'");
 
     echo pg_page_shell([
         'title'=> lang('Duplicate Folder'),
@@ -168,6 +169,10 @@ if (!$_POST) {
         $liveform_target->add_notice(lang(array(
             'string' => 'The folder {var:1} has been created with a copy of {var:2} page(s). Files and sub-folders were not copied.',
             'vars' => array(h($new_folder['name']), (int) ($response['pages_copied'] ?? 0)))));
+
+        foreach ($response['skipped'] as $message) {
+            $liveform_target->add_warning(h($message));
+        }
     }
 
     $form->remove();

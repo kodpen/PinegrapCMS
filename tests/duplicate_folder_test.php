@@ -61,3 +61,15 @@ function test_duplicate_folder_replaced_page_name_follows_page_rules()
 	pg_assert_same(100, mb_strlen(pg_duplicate_page_replaced_name(str_repeat('x', 130), 'standard')), 'cut to 100');
 	pg_assert_same('no-name', pg_duplicate_page_replaced_name('   ', 'standard'), 'blank');
 }
+
+// Duplicate Folder skips a draft (duplicate_page() refuses it) and the
+// screen says so: the refusals come back with the copy's answer.
+function test_duplicate_folder_answers_the_pages_it_skipped()
+{
+	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_folder_f.php');
+	pg_assert_contains("'skipped' => \$skipped", $copy, 'the refusals are answered');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_folder.php');
+	pg_assert_contains("\$response['skipped']", $screen, 'the screen reads them');
+	pg_assert_contains('add_warning(h(', $screen, 'and shows them escaped');
+}
