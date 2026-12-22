@@ -110,7 +110,8 @@ function ws_my_tasks_where($viewer, $filters)
 
     $where[] = ws_tasks_agent_sql(ws_tasks_agent_rule(ws_tasks_agent_channels(), $filters['agent_channels'] ?? '', 0, $scope === 'mine'));
     $where[] = ws_task_made_by_sql($filters['made_by'] ?? '', $scope, ws_task_app_ready());
-    $where = implode(' AND ', array_filter($where, 'strlen'));
+    // "Everyone" with no filter narrows nothing.
+    $where = implode(' AND ', array_filter($where, 'strlen')) ?: '1 = 1';
 
     // The reader's own tasks and those they made are theirs to see.
     return in_array($scope, array('department', 'all'), true) ? $where . ' AND ' . ws_my_tasks_visible_sql($viewer, $where) : $where;

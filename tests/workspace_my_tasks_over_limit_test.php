@@ -247,7 +247,8 @@ function test_workspace_my_tasks_over_limit_only_what_the_reader_may_see()
 		$out = array(walk($department), board($department, array("todo" => 900)), ws_tasks_view_counts($viewer, $department, array("department"))["views"]["department"], ws_my_tasks_due_counts($viewer, $department, 1));
 		$viewer["board"] = true;
 		$out[] = board(filters(array("scope" => "all")))["todo"][1];
-		$out[] = ws_tasks_view_counts($viewer, filters(array("scope" => "all")), array("all"))["views"]["all"];');
+		$out[] = ws_tasks_view_counts($viewer, filters(array("scope" => "all")), array("all"))["views"]["all"];
+		$out[] = array_map(function ($column) { return $column[1]; }, board(filters(array("scope" => "all", "status" => "all"))));');
 
 	if ($read === null) {
 		return;
@@ -266,6 +267,7 @@ function test_workspace_my_tasks_over_limit_only_what_the_reader_may_see()
 	pg_assert_same(array('overdue' => 0, 'today' => 0, 'week' => 0, 'later' => 0, 'none' => 600), $read[3]);
 	pg_assert_same(840 + 600 + 5, $read[4], 'who holds the board sees tasks in no channel too');
 	pg_assert_same(840 + 600 + 5 + 60, $read[5]);
+	pg_assert_same(array('todo' => 840 + 600 + 5, 'doing' => 0, 'waiting' => 60, 'done' => 5, 'cancelled' => 0), $read[6], 'with no filter at all');
 }
 
 function test_workspace_my_tasks_over_limit_the_screen_says_it()
