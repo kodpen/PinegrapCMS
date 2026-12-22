@@ -49,3 +49,16 @@ function test_mail_single_member_notices_queued()
 		pg_assert_true((bool) preg_match("/'queue'\s*=> true/", $calls[0]), $address . ' is queued');
 	}
 }
+
+// The affiliate sign-up sends up to two e-mails, one of them the approval
+// request the application waits on.
+function test_mail_single_affiliate_sign_up_queued()
+{
+	$calls = mail_single_calls('affiliate_sign_up_form.php', "'to'");
+
+	pg_assert_same(3, count($calls));
+
+	foreach ($calls as $call) {
+		pg_assert_contains("'queue' => true", $call);
+	}
+}

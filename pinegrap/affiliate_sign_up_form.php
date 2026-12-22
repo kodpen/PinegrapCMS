@@ -419,6 +419,9 @@ if (!isset($_POST['submit'])) {
             $body = get_affiliate_sign_up_confirmation_screen(true);
         }
 
+        // Queued, like the two below: the application is stored, so the
+        // applicant does not wait on the mail server, and an e-mail it
+        // refuses is tried again.
         email(array(
             'to' => $liveform->get_field_value('email_address'),
             'bcc' => AFFILIATE_EMAIL_ADDRESS,
@@ -426,7 +429,9 @@ if (!isset($_POST['submit'])) {
             'from_email_address' => EMAIL_ADDRESS,
             'subject' => lang('Affiliate Sign Up Confirmation'),
             'format' => 'html',
-            'body' => $body));
+            'body' => $body,
+            'source' => 'account',
+            'queue' => true));
 
         // A new affiliate is welcomed (automatic approval) or put to the
         // staff; an approved one who sent the form again gets neither.
@@ -443,7 +448,9 @@ if (!isset($_POST['submit'])) {
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject' => lang('Welcome to the Affiliate Program'),
                 'format' => 'html',
-                'body' => get_affiliate_welcome_screen()));
+                'body' => get_affiliate_welcome_screen(),
+                'source' => 'account',
+                'queue' => true));
             
         // else the request waits for the staff's approval
         } elseif ($second_mail === 'approval') {
@@ -487,7 +494,9 @@ if (!isset($_POST['submit'])) {
                 'from_email_address' => EMAIL_ADDRESS,
                 'reply_to' => $liveform->get_field_value('email_address'),
                 'subject' => $subject,
-                'body' => $body));
+                'body' => $body,
+                'source' => 'account',
+                'queue' => true));
 
         }
 
