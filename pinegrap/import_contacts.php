@@ -295,7 +295,7 @@ if (!$_POST) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
-            $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
+            $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
 
             if ($read['problem'] !== '') {
                 $problems[] = array($line, $read['problem']);

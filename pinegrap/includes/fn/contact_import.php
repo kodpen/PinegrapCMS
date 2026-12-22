@@ -65,3 +65,33 @@ function pg_contact_import_csv_escape($path, $uploaded = 'is_uploaded_file')
 {
     return $uploaded($path) ? pg_csv_escape_char() : '\\';
 }
+
+/**
+ * One cell of the row as pg_import_contact_value() reads it, with the
+ * contact form's limits on the commission rate: a negative one lost its
+ * minus and one above 100 would credit the affiliate more than the order is
+ * worth. Such a rate, or a text that is no number, is left empty (the
+ * default rate) with a problem.
+ *
+ * @param string $column     contacts column
+ * @param mixed  $cell
+ * @param int    $max_length the column's length in characters, 0 for none
+ * @param string $heading    the file's heading, named in the problem
+ * @return array array('value' => string, 'problem' => '' or a sentence)
+ */
+function pg_contact_import_value($column, $cell, $max_length, $heading)
+{
+    $read = pg_import_contact_value($column, $cell, $max_length, $heading);
+
+    if ($column !== 'affiliate_commission_rate') {
+        return $read;
+    }
+
+    $text = trim(pg_csv_formula_unguard(trim((string) $cell)));
+
+    if (($text === '') || (preg_match('/[0-9]/', $text) && (strpos($text, '-') !== 0) && ((float) $read['value'] <= 100))) {
+        return $read;
+    }
+
+    return array('value' => '0.00', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is not a commission rate from 0 to 100, so it was left empty.', 'vars' => array($heading, $text))));
+}

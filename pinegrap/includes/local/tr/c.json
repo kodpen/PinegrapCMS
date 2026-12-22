@@ -3494,6 +3494,7 @@
     "Column {1}: sort and filter": "Sütun {1}: sırala ve süz",
     "Column {1}: sort, filter, insert or delete": "Sütun {1}: sırala, süz, ekle veya sil",
     "Column {var:1}": "Sütun {var:1}",
+    "Column {var:1}: \"{var:2}\" is not a commission rate from 0 to 100, so it was left empty.": "{var:1} sütunu: \"{var:2}\" 0 ile 100 arasında bir komisyon oranı değil, bu yüzden boş bırakıldı.",
     "Column {var:1}: \"{var:2}\" is not a date, so it was left empty.": "{var:1} sütunu: \"{var:2}\" bir tarih değil, bu yüzden boş bırakıldı.",
     "Column {var:1}: \"{var:2}\" is not yes or no, so it was imported as no.": "{var:1} sütunu: \"{var:2}\" evet ya da hayır değil, bu yüzden hayır olarak içe aktarıldı.",
     "Column {var:1}: insert, delete, move or align": "Sütun {var:1}: ekle, sil, taşı veya hizala",

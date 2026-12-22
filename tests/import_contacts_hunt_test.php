@@ -108,3 +108,28 @@ function test_import_contacts_reads_a_backslash_as_text()
 
 	pg_assert_same(2, substr_count(import_contacts_hunt_source(), "\$separator, '\"', \$csv_escape)"), 'the header and the rows are read with it');
 }
+
+// 250 was stored as 250.00, -7.5 as 7.50 and "ten" as 0.00 without a word;
+// the contact form refuses the first two.
+function test_import_contacts_takes_only_a_commission_rate_from_0_to_100()
+{
+	pg_assert_true(function_exists('pg_contact_import_value'), 'the screen has its own reader');
+
+	if (!function_exists('pg_contact_import_value')) {
+		return;
+	}
+
+	foreach (array('12,5' => '12.50', '100' => '100.00', '%7.5' => '7.50', '0' => '0.00', '' => '0.00', '0.00' => '0.00') as $cell => $stored) {
+		pg_assert_same(array('value' => $stored, 'problem' => ''), pg_contact_import_value('affiliate_commission_rate', (string) $cell, 0, 'Rate'), 'rate ' . $cell);
+	}
+
+	foreach (array('250', '-7.5', "'-7.5", '100,01', 'ten') as $cell) {
+		$read = pg_contact_import_value('affiliate_commission_rate', $cell, 0, 'Rate');
+		pg_assert_same('0.00', $read['value'], $cell . ' is not stored');
+		pg_assert_contains(ltrim($cell, "'"), $read['problem'], $cell . ' is named');
+		pg_assert_contains('Rate', $read['problem'], 'with its heading');
+	}
+
+	pg_assert_same(pg_import_contact_value('first_name', ' Ada ', 50, 'Ad'), pg_contact_import_value('first_name', ' Ada ', 50, 'Ad'), 'every other cell is read as before');
+	pg_assert_contains('$read = pg_contact_import_value($column,', import_contacts_hunt_source(), 'the screen uses it');
+}
