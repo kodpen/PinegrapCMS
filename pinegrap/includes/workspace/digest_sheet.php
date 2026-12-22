@@ -575,6 +575,43 @@ function ws_digest_sheet_sorted($rows)
 }
 
 /**
+ * The channels still open: mail in an archived one is answered by nobody
+ * (ws_mail_can_answer()). Pure but for what $channel_of reads.
+ *
+ * @param int[]    $ids
+ * @param callable $channel_of function (int $id): array|null, ws_channel()
+ * @return int[]
+ */
+function ws_digest_sheet_open_channels($ids, $channel_of)
+{
+    return array_values(array_filter(array_map('intval', (array) $ids), function ($id) use ($channel_of) {
+        $channel = $channel_of($id);
+
+        return is_array($channel) && $channel && ((int) ($channel['archived_at'] ?? 0) === 0);
+    }));
+}
+
+/**
+ * The query of the conversations waiting for an answer over a day, by
+ * mailbox; those of a mailbox since removed stay in their channel but have
+ * no way out, so they are left out. Pure.
+ *
+ * @param int[] $channel_ids
+ * @param int   $now
+ * @return string SQL: box_id, name, channel_id, count, oldest
+ */
+function ws_digest_sheet_mail_sql($channel_ids, $now)
+{
+    return "SELECT c.box_id, MAX(b.name) AS name, MIN(c.channel_id) AS channel_id, COUNT(*) AS count, MIN(c.last_in_at) AS oldest
+        FROM ws_mail_conversations c
+        INNER JOIN ws_mail_boxes b ON b.id = c.box_id
+        WHERE c.channel_id IN (" . implode(',', array_map('intval', (array) $channel_ids)) . ") AND c.message_id > 0
+            AND c.status <> 'closed' AND c.last_in_at > c.last_out_at AND c.last_in_at <= '" . ((int) $now - 86400) . "'
+        GROUP BY c.box_id
+        ORDER BY oldest ASC";
+}
+
+/**
  * E-mail: by mailbox, the conversations of the channels the asker reaches
  * whose newest mail came in over a day ago and has no answer.
  *
@@ -585,26 +622,13 @@ function ws_digest_sheet_sorted($rows)
  */
 function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
 {
-    $channel_ids = ($agent === 'claude') ? ws_digest_claude_mail_channel_ids($asker) : ws_mail_ai_channel_ids($asker);
+    $channel_ids = ws_digest_sheet_open_channels(($agent === 'claude') ? ws_digest_claude_mail_channel_ids($asker) : ws_mail_ai_channel_ids($asker), 'ws_channel');
 
     if (empty($channel_ids)) {
         return array();
     }
 
-    $found = (array) db_items("SELECT box_id, MIN(channel_id) AS channel_id, COUNT(*) AS count, MIN(last_in_at) AS oldest
-        FROM ws_mail_conversations
-        WHERE channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ") AND message_id > 0
-            AND status <> 'closed' AND last_in_at > last_out_at AND last_in_at <= '" . ((int) $now - 86400) . "'
-        GROUP BY box_id
-        ORDER BY oldest ASC");
-    $boxes = array();
-
-    foreach ($found as $row) {
-        $box = ws_mail_box((int) $row['box_id']);
-        $boxes[] = array('name' => $box ? (string) $box['name'] : '', 'channel_id' => (int) $row['channel_id'], 'count' => (int) $row['count'], 'oldest' => (int) $row['oldest']);
-    }
-
-    return ws_digest_sheet_mail_rows($boxes, $now);
+    return ws_digest_sheet_mail_rows((array) db_items(ws_digest_sheet_mail_sql($channel_ids, $now)), $now);
 }
 
 /**

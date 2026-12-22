@@ -144,3 +144,30 @@ function test_workspace_digest_sheet_shipping_waits_from_the_payment()
 	), $now);
 	pg_assert_same(array(2, 1), array_column($waits['shipping'], 'id'), 'the longest wait first');
 }
+
+// Mail kept in an archived channel, or of a mailbox since removed, can be
+// answered by nobody and would wait on the sheet for ever.
+function test_workspace_digest_sheet_mail_somebody_can_answer()
+{
+	$channels = array(7 => array('id' => 7, 'archived_at' => 0), 8 => array('id' => 8, 'archived_at' => 1700000000), 9 => null);
+
+	pg_assert_same(array(7), ws_digest_sheet_open_channels(array(7, 8, 9), function ($id) use ($channels) {
+		return $channels[$id];
+	}), 'an archived and a deleted channel are left out');
+
+	$sql = ws_digest_sheet_mail_sql(array(7), 100 * 86400);
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE ws_mail_boxes (id INTEGER PRIMARY KEY, name TEXT)');
+	$db->exec('CREATE TABLE ws_mail_conversations (id INTEGER PRIMARY KEY, box_id INT, channel_id INT, message_id INT, status TEXT, last_in_at INT, last_out_at INT)');
+	$db->exec("INSERT INTO ws_mail_boxes VALUES (1, 'Support')");
+	$old = 97 * 86400;
+
+	foreach (array(array(1, 1, 'open', $old, 0), array(2, 1, 'open', $old, $old + 5), array(3, 1, 'closed', $old, 0), array(4, 99, 'open', $old, 0), array(5, 1, 'open', 100 * 86400 - 60, 0)) as $c) {
+		$db->prepare('INSERT INTO ws_mail_conversations VALUES (?, ?, 7, 5, ?, ?, ?)')->execute($c);
+	}
+
+	$result = $db->query($sql);
+	$rows = $result ? $result->fetchAll(PDO::FETCH_ASSOC) : array();
+	pg_assert_same(1, count($rows), 'the removed mailbox has no row');
+	pg_assert_same(array(1, 1, 'Support'), array((int) $rows[0]['box_id'], (int) $rows[0]['count'], (string) $rows[0]['name']), 'the open one with its name');
+}
