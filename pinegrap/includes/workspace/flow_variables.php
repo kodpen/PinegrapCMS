@@ -133,9 +133,9 @@ function ws_flow_variable_negated($number)
 
 /**
  * A value as a variable of a kind keeps it: a number as
- * ws_flow_variable_number(), a text on one line cut to
+ * ws_flow_variable_number(), else as the site writes it (12,5), a text on one line cut to
  * WS_FLOW_VARIABLE_TEXT characters; null for a value the kind does not take
- * or a kind the flow does not know. Pure.
+ * or a kind the flow does not know. Pure but for the site's decimal mark.
  *
  * @param string $kind
  * @param mixed  $value
@@ -144,7 +144,9 @@ function ws_flow_variable_negated($number)
 function ws_flow_variable_value($kind, $value)
 {
     if ($kind === 'number') {
-        return ws_flow_variable_number($value);
+        $number = ws_flow_variable_number($value);
+
+        return (($number === null) && is_string($value) && function_exists('ws_flow_set_variable_number')) ? ws_flow_set_variable_number($value) : $number;
     }
 
     if (($kind !== 'text') || !is_scalar($value) || is_bool($value)) {
@@ -237,8 +239,23 @@ function ws_flow_variable_names_read($text)
 }
 
 /**
+ * Is a text one variable alone ({{var.<name>}}, a fallback allowed), which
+ * a box that takes one value reads as it is? Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function ws_flow_variable_alone($text)
+{
+    $text = trim((string) $text);
+
+    return (preg_match(WS_FLOW_VARIABLE_PATTERN, $text, $match) === 1) && ($match[0] === $text);
+}
+
+/**
  * bad_reference for each box that reads a variable the flow does not
- * declare, once per box and name. Pure.
+ * declare, or puts a text variable into an address, which takes numbers
+ * only, once per box and name. Pure.
  *
  * @param array $nodes     node id => box
  * @param array $variables ws_flow_variables_normalize()
@@ -247,11 +264,17 @@ function ws_flow_variable_names_read($text)
  */
 function ws_flow_variable_reference_problems($nodes, $variables, $names)
 {
-    $declared = array_flip(array_column($variables, 'name'));
+    $declared = array_column($variables, 'kind', 'name');
+    $steps = function_exists('ws_step_kinds') ? ws_step_kinds() : array();
     $problems = array();
 
     foreach ($nodes as $id => $node) {
         $read = array();
+        $in_address = array();
+
+        foreach ($steps[$node['kind']]['urls'] ?? array() as $key) {
+            $in_address = array_merge($in_address, ws_flow_variable_names_read((string) ($node['config'][$key] ?? '')));
+        }
 
         foreach (ws_flow_node_texts($node) as $text) {
             $read = array_merge($read, ws_flow_variable_names_read($text));
@@ -260,6 +283,8 @@ function ws_flow_variable_reference_problems($nodes, $variables, $names)
         foreach (array_unique($read) as $name) {
             if (!isset($declared[$name])) {
                 $problems[] = ws_flow_problem('bad_reference', (string) $id, null, lang(array('string' => 'The box {var:1} reads the variable {var:2}, which the flow does not declare.', 'vars' => array($names[(string) $id] ?? ws_flow_box_name($node), $name))));
+            } elseif (($declared[$name] === 'text') && in_array($name, $in_address, true)) {
+                $problems[] = ws_flow_problem('bad_reference', (string) $id, null, lang(array('string' => 'The box {var:1} puts {var:2} into its address, which takes only a number.', 'vars' => array($names[(string) $id] ?? ws_flow_box_name($node), lang('Variables') . ' › ' . $name))));
             }
         }
     }

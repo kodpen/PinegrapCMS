@@ -9,7 +9,7 @@ description: Return arrows on the flow canvas (#15787): made by drawing to a box
 - `graphOf()` keeps `back` as the store does (digits a number, anything else 0); before #15787 the editor dropped the key on load.
 
 ## Where is the count set?
-- On the arrow's form (`edgeForm()`): a sentence of what it runs again (`fl_back_text`), then the row "At most [n] times" (`backCountRow()`, `pg-input`, 1 to 50, required, `aria-invalid` while empty). Typing folds into one undo step and redraws the pill.
+- On the arrow's form (`edgeForm()`): a sentence of what it runs again (`fl_back_text`), then the row "At most [n] times" (`backCountRow()`, `pg-input`, 1 to 50, required, `aria-invalid` while empty). Typing folds into one undo step and redraws the pill; left, the field shows the count kept (99 becomes 50).
 - In its box's Next list (`connections()`, the List view's open box too): "then back to {box}, at most {n} times" with the same row.
 
 ## How is it drawn?
