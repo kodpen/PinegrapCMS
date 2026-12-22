@@ -2242,6 +2242,52 @@ function pg_signin_address_tie_notice($label, $send_to)
 }
 
 /**
+ * Remembers that this session's provider sign-in opened an account, so the
+ * operator's notice of a new member is sent when that account is signed in:
+ * a second step or the device question ends the request before that.
+ *
+ * @param int $user_id
+ */
+function pg_signin_opened_mark($user_id)
+{
+    $_SESSION['software']['signin_opened'] = (int) $user_id;
+}
+
+/**
+ * Whether the account signing in now is the one this session's provider
+ * sign-in opened. Answers true once.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_signin_opened_take($user_id)
+{
+    $opened = (int) ($_SESSION['software']['signin_opened'] ?? 0);
+
+    if (($opened <= 0) || ($opened !== (int) $user_id)) {
+        return false;
+    }
+
+    unset($_SESSION['software']['signin_opened']);
+
+    return true;
+}
+
+/**
+ * Sends the operator's notice of a new member for an account a provider
+ * sign-in opened. Called after pg_session_sign_in() by every screen that
+ * completes a sign-in: the notice names the signed-in account.
+ *
+ * @param int $user_id
+ */
+function pg_signin_opened_notice($user_id)
+{
+    if (pg_signin_opened_take($user_id)) {
+        pg_member_registration_notice();
+    }
+}
+
+/**
  * Opens a member account for a sign-in nobody here matched, the way the
  * Google sign-in does: an address-book record in the registration group, a
  * member with no password (algo 3), the identity tied to it.

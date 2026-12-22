@@ -39,3 +39,31 @@ function test_can_remove_asks_which_providers_are_on()
 	pg_assert_same(true, strpos($body, 'pg_signin_enabled') !== false, 'the providers counted are the ones that work now');
 	pg_assert_same(true, strpos($body, 'pg_signin_other_way_in(') !== false, 'the rule is the shared one');
 }
+
+function test_the_new_member_notice_waits_for_the_account_that_was_opened()
+{
+	$before = $_SESSION ?? null;
+
+	$_SESSION = array('software' => array());
+	pg_assert_same(false, pg_signin_opened_take(12), 'no account was opened');
+
+	pg_signin_opened_mark(12);
+	pg_assert_same(false, pg_signin_opened_take(13), 'another account signing in does not send it');
+	pg_assert_same(true, pg_signin_opened_take(12), 'the opened account sends it once it is in');
+	pg_assert_same(false, pg_signin_opened_take(12), 'and only once');
+
+	$_SESSION = $before;
+}
+
+function test_every_end_of_a_provider_sign_in_sends_the_new_member_notice()
+{
+	$signin = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_same(true, strpos($signin, 'pg_signin_opened_mark($user_id)') < strpos($signin, 'pg_mfa_gate($user_id'),
+		'marked before the second step can end the request');
+
+	foreach (array('signin.php', 'mfa.php', 'device_limit.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$notice = strpos($source, 'pg_signin_opened_notice($user_id)');
+		pg_assert_same(true, ($notice !== false) && ($notice > strpos($source, 'pg_session_sign_in($user_id')), $file . ' sends it after signing in');
+	}
+}

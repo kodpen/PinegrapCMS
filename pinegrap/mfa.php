@@ -114,6 +114,7 @@ function pg_mfa_screen_complete($user_id, $username, $send_to, $remember)
     }
 
     pg_session_sign_in($user_id, $username);
+    pg_signin_opened_notice($user_id);
 
     require_once(dirname(__FILE__) . '/connect_user_to_order.php');
     connect_user_to_order();

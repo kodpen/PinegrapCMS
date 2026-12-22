@@ -584,9 +584,9 @@ function test_signin_block_addresses()
 function test_signin_new_account_tells_registration_address()
 {
 	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
-	$opened = strpos($cb, '$opened = true;');
+	$opened = strpos($cb, 'pg_signin_opened_mark($user_id);');
 	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
-	$notice = strpos($cb, "if (\$opened) {\n    pg_member_registration_notice();");
+	$notice = strpos($cb, 'pg_signin_opened_notice($user_id);');
 	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
 		'the notice goes after the new account is signed in');
 
