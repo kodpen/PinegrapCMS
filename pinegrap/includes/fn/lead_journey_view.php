@@ -176,7 +176,8 @@ function pg_lead_journey_days(array $rows, $timezone = '')
 
 /**
  * Where the contact first came from: the earliest visit's channel,
- * campaign and landing page. Pure.
+ * campaign and landing page; at the same second the lower id is earlier, as
+ * in pg_lead_touch_pick(). Pure.
  *
  * @param array[] $visits lead_visits rows
  * @return array|null channel, campaign, landing_page, at
@@ -186,7 +187,14 @@ function pg_lead_journey_first_touch(array $visits)
     $first = null;
 
     foreach ($visits as $visit) {
-        if (((int) ($visit['started_at'] ?? 0) > 0) && (($first === null) || ((int) $visit['started_at'] < (int) $first['started_at']))) {
+        $started = (int) ($visit['started_at'] ?? 0);
+
+        if ($started <= 0) {
+            continue;
+        }
+
+        if (($first === null) || ($started < (int) $first['started_at'])
+            || (($started === (int) $first['started_at']) && ((int) ($visit['id'] ?? 0) < (int) ($first['id'] ?? 0)))) {
             $first = $visit;
         }
     }
@@ -299,6 +307,11 @@ function pg_lead_journey_read($contact_id, array $rights)
         $rows[] = array('kind' => 'visit', 'id' => (int) $visit['id'], 'at' => (int) $visit['started_at']) + $pages;
     }
 
+    // The visits are the newest ones: a full read may leave the first out.
+    $earliest = (count($visits) >= $limit) ? db_item("SELECT id, started_at, channel, campaign, landing_page FROM lead_visits
+        WHERE contact_id = '" . $contact_id . "' AND started_at > 0 ORDER BY started_at, id LIMIT 1") : null;
+    $first = pg_lead_journey_first_touch($earliest ? array($earliest) : $visits);
+
     $campaigns = array();
 
     foreach ((array) db_items("SELECT id, kind, at, ref_id, detail FROM contact_journey
@@ -352,11 +365,12 @@ function pg_lead_journey_read($contact_id, array $rights)
     if ($user_ids && function_exists('pg_course_ready') && pg_course_ready()) {
         foreach ((array) db_items("SELECT p.course_id, p.lesson_id, p.kind, p.created_at, c.name FROM course_progress p LEFT JOIN course c ON c.id = p.course_id
             WHERE p.user_id IN (" . implode(',', $user_ids) . ") AND p.kind IN (" . PG_COURSE_KIND_DONE . ", " . PG_COURSE_KIND_COMPLETE . ") ORDER BY p.created_at DESC LIMIT " . $limit) as $step) {
-            $rows[] = array('kind' => 'course', 'id' => (int) $step['lesson_id'], 'at' => (int) $step['created_at'], 'name' => (string) $step['name'], 'complete' => ((int) $step['kind'] === PG_COURSE_KIND_COMPLETE));
+            // A finished course has lesson 0: its course_id tells it apart.
+            $rows[] = array('kind' => 'course', 'id' => (int) $step['lesson_id'], 'course_id' => (int) $step['course_id'], 'at' => (int) $step['created_at'], 'name' => (string) $step['name'], 'complete' => ((int) $step['kind'] === PG_COURSE_KIND_COMPLETE));
         }
     }
 
-    return array('first' => pg_lead_journey_first_touch($visits), 'rows' => pg_lead_journey_merge($rows));
+    return array('first' => $first, 'rows' => pg_lead_journey_merge($rows));
 }
 
 /**
