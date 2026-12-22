@@ -411,6 +411,22 @@ if ($booking_id === 0) {
     $status_options = array(h(lang('Confirmed')) => 'confirmed', h(lang('Requested')) => 'requested');
 
     $no_staff = !$booking_offered_staff || !$booking_offered_services;
+    $output_no_staff = '';
+
+    // With nothing to book, the way to the settings where a service and the
+    // staff who take it are added, for a reader who may open them.
+    if ($no_staff) {
+        $bookings_url = pg_settings_link('bookings');
+        $bookings_open = pg_settings_may_open('bookings', $user);
+        $output_no_staff = pg_empty_state(
+            'bi-calendar2-check',
+            lang('There is no enabled service or staff member to book yet.'),
+            $bookings_open
+                ? lang('Add a service and a staff member who takes it in the booking settings first.')
+                : lang('Ask an administrator to add a service and a staff member who takes it.'),
+            $bookings_open ? lang('Open booking settings') : '',
+            $bookings_open ? $bookings_url : '');
+    }
 
     echo
     pg_page_shell(array(
@@ -424,7 +440,7 @@ if ($booking_id === 0) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
-    ' . ($no_staff ? '<p class="fg-secondary">' . h(lang('There is no enabled service or staff member to book yet.')) . '</p>' : $choice_card . '
+    ' . ($no_staff ? $output_no_staff : $choice_card . '
     <form action="edit_booking.php" method="post" id="booking_details">
         ' . get_token_field() . '
         <input type="hidden" name="service_id" value="' . (int) $choice_service . '">
