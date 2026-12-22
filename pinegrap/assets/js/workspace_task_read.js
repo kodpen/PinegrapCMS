@@ -547,10 +547,19 @@
         }, String(description || ''));
     }
 
+    // The tags of the files that came in while the words are written: those
+    // known already and those only the newer description holds.
+    function filesCame(before, after, late) {
+        return (String(after || '').match(/<#file:\d+>/g) || []).reduce(function (tokens, token) {
+            return ((String(before || '').indexOf(token) !== -1) || (tokens.indexOf(token) !== -1)) ? tokens : tokens.concat([token]);
+        }, late || []);
+    }
+
     // The words on the page no save has stored, carried over a drawing of it:
-    // a title typed, a note begun and, where the state asks for it
-    // (state.writing), the description's open box itself, with its caret, its
-    // tags and the files that came in meanwhile.
+    // a title typed, a note begun and the description's open box itself, with
+    // its caret, its tags and the files that came in meanwhile, those of the
+    // task drawn next among them. Only what ends the writing (its save, its
+    // "Cancel") leaves the box behind: state.writing false.
     function wordsKept(ctx, task, state) {
         var area = ctx.body.querySelector('textarea.ws-tr-title');
         var typed = area ? area.value.replace(/\s+/g, ' ').trim() : '';
@@ -565,15 +574,18 @@
             kept.note = ctx.drawer.node.querySelector('.drawer-footer .ws-tr-note-write');
         }
 
-        if (state.writing && ctx.body.querySelector('.ws-tr-desc.is-writing')) {
+        if ((state.writing !== false) && ctx.body.querySelector('.ws-tr-desc.is-writing')) {
             var field = ctx.drawer.fields.description;
-            var range = field.rich ? field.rich.savedRange : null;
+            var typing = field.input.contains(document.activeElement);
+            var selection = typing ? window.getSelection() : null;
+            var range = selection ? (selection.rangeCount ? selection.getRangeAt(0) : null) : (field.rich ? field.rich.savedRange : null);
 
             // The box leaves the page for a moment, which moves a live range
             // out of it: its ends are held apart.
             kept.field = field;
             kept.box = field.input.closest('.ws-desc-field');
-            kept.late = ctx.drawer.lateFiles || [];
+            kept.late = filesCame(ctx.drawer.task.description, task.description, ctx.drawer.lateFiles);
+            kept.focused = typing;
             kept.scroll = field.input.scrollTop;
             kept.caret = (range && field.input.contains(range.startContainer) && field.input.contains(range.endContainer))
                 ? [range.startContainer, range.startOffset, range.endContainer, range.endOffset] : null;
@@ -636,7 +648,7 @@
     // not open the picker this one was chosen in.
     function notSaved(ctx, key, text) {
         ctx.reopen = '';
-        redraw(ctx, ctx.task, { why: text ? { key: key, text: text } : null, focus: key, writing: true });
+        redraw(ctx, ctx.task, { why: text ? { key: key, text: text } : null, focus: key });
     }
 
     // Why words were not saved after a clash question, for the line under
@@ -709,7 +721,7 @@
 
             return h.api('ws_task_get', { task_id: task.id }).then(function (got) {
                 if (current()) {
-                    redraw(ctx, got.task, { saved: true, reminderCleared: !!result.reminder_cleared, focus: key, reopen: ctx.reopen || '', search: ctx.search || '' });
+                    redraw(ctx, got.task, { saved: true, reminderCleared: !!result.reminder_cleared, focus: key, reopen: ctx.reopen || '', search: ctx.search || '', writing: false });
                 }
 
                 ctx.drawer.changed();
@@ -1260,7 +1272,7 @@
         open.onClose = function () {
             part.classList.remove('ws-tr-hosted');
             home.appendChild(part);
-            redraw(ctx, ctx.task, { focus: key, writing: true });
+            redraw(ctx, ctx.task, { focus: key });
         };
     }
 
@@ -2122,7 +2134,8 @@
 
     // The form's writing box takes the text's place; "Save" and "Cancel"
     // end its row of tools, Ctrl+Enter saves, Esc gives up (asked first
-    // when something was written).
+    // when something was written). The box may be carried over a drawing of
+    // the page: they work on the page shown then (drawer.page).
     function editDescription(ctx, part, edit) {
         var h = ctx.h;
         var field = ctx.drawer.fields.description;
@@ -2133,17 +2146,22 @@
 
         function giveUp() {
             // "Files" does not show one added meanwhile yet: read again.
+            var shown = ctx.drawer.page;
             var late = (ctx.drawer.lateFiles || []).length > 0;
 
-            redraw(ctx, ctx.task, { focus: 'description' });
+            redraw(shown, shown.task, { focus: 'description', writing: false });
 
             if (late) {
-                refresh(ctx, { focus: 'description' });
+                refresh(shown, { focus: 'description' });
             }
         }
 
+        function keep() {
+            saveValue(ctx.drawer.page, 'description');
+        }
+
         cancel.addEventListener('click', giveUp);
-        save.addEventListener('click', function () { saveValue(ctx, 'description'); });
+        save.addEventListener('click', keep);
         tools.appendChild(h.el('span', 'ws-grow'));
         tools.appendChild(cancel);
         tools.appendChild(save);
@@ -2151,7 +2169,7 @@
         box.addEventListener('keydown', function (event) {
             if ((event.key === 'Enter') && (event.ctrlKey || event.metaKey) && !event.isComposing) {
                 event.preventDefault();
-                saveValue(ctx, 'description');
+                keep();
             } else if ((event.key === 'Escape') && !event.defaultPrevented) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -2190,6 +2208,16 @@
     function writeOn(ctx, part, kept) {
         ctx.drawer.fields.description = kept.field;
         ctx.drawer.lateFiles = kept.late;
+
+        // The place a tool outside the box writes at, lost while it was away.
+        if (kept.caret && kept.field.rich) {
+            var range = document.createRange();
+
+            range.setStart(kept.caret[0], kept.caret[1]);
+            range.setEnd(kept.caret[2], kept.caret[3]);
+            kept.field.rich.savedRange = range;
+        }
+
         kept.field.input.removeAttribute('aria-describedby');
         showWriting(part, kept.box, part.querySelector('[data-ws-tr-key="description"]'));
         why(ctx, part, 'description', kept.field.input);
@@ -2601,7 +2629,7 @@
             if ((notes.length > 2) && !opened.keys.allNotes) {
                 all = partLink(ctx, t('tr_show_all', notes.length), '', function () {
                     opened.keys.allNotes = true;
-                    redraw(ctx, ctx.task, { focus: 'fold-notes', writing: true });
+                    redraw(ctx, ctx.task, { focus: 'fold-notes' });
                 });
             }
 
@@ -2632,6 +2660,7 @@
         closePicker(true);
         reset(node);
 
+        drawer.page = ctx;
         drawer.lateFiles = [];
 
         if (opened.task !== task.id) {
@@ -2686,6 +2715,16 @@
             }
 
             body.scrollTop = state.scroll || 0;
+
+            if (kept.box) {
+                kept.field.input.scrollTop = kept.scroll;
+            }
+
+            // Words typed when the answer came go on being typed.
+            if (kept.box && kept.focused) {
+                caretBack(kept);
+                return;
+            }
 
             var target = state.focus ? body.parentNode.querySelector('[data-ws-tr-key="' + state.focus + '"]') : null;
 
