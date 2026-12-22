@@ -89,6 +89,28 @@ function workspace_mail_list_test_row($changes = array())
 		'mails' => 3, 'snippet' => 'Where is <it>?', 'unread' => true, 'unsent' => ''), $changes);
 }
 
+// First answer overdue is asked per box and priority in the query itself: read
+// among the newest candidates only, a late conversation behind them was missed.
+function test_workspace_mail_list_overdue_sql()
+{
+	$now = 1000000;
+	$boxes = array(
+		1 => array('hours' => 10, 'priority_hours' => array(1 => 0, 3 => 0, 4 => 2)),
+		2 => array('hours' => 0, 'priority_hours' => array(1 => 0, 3 => 0, 4 => 0)),
+		3 => array('hours' => 5, 'priority_hours' => array()),
+	);
+
+	pg_assert_same("(first_in_at > 0 AND ((box_id = '1' AND ((priority = '4' AND first_in_at < '992800') OR (priority NOT IN (4) AND first_in_at < '964000')))"
+		. " OR (box_id = '3' AND ((first_in_at < '982000')))))", ws_mail_list_overdue_sql($boxes, $now), 'each box by its target, a priority by its own');
+	pg_assert_same("(first_in_at > 0 AND ((box_id = '1' AND ((first_in_at < '964000'))) OR (box_id = '3' AND ((first_in_at < '982000')))))",
+		ws_mail_list_overdue_sql($boxes, $now, false), 'without the priority column');
+	pg_assert_same('(1 = 0)', ws_mail_list_overdue_sql(array(2 => $boxes[2]), $now), 'no target: nothing is late');
+	pg_assert_same('(1 = 0)', ws_mail_list_overdue_sql(array(), $now), 'no box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php');
+	pg_assert_contains("\$where .= ' AND ' . ws_mail_list_overdue_sql(\$boxes, \$now", $source, 'the list asks it');
+}
+
 function test_workspace_mail_list_page_url()
 {
 	pg_assert_same('messages_mail.php?conversation=4', ws_mail_list_page_url(workspace_mail_list_test_filters(array('view' => 'incoming', 'status' => 'open')), 4), 'a row of the first page');

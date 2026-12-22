@@ -251,6 +251,43 @@ function ws_mail_list_support($boxes, $plain_box_ids)
 }
 
 /**
+ * The condition that keeps the conversations whose first answer is late, as
+ * ws_mail_first_reply_overdue() tells one, beside ws_mail_list_where()'s
+ * "nobody answered it, not closed": each box by its own target, a priority
+ * with hours of its own by those. Pure.
+ *
+ * @param array $boxes      box id => hours (ws_mail_first_reply_hours()),
+ *                          priority_hours (ws_mail_priority_hours())
+ * @param int   $now
+ * @param bool  $priorities the priority column is there
+ * @return string SQL, "(1 = 0)" when no box has a target
+ */
+function ws_mail_list_overdue_sql($boxes, $now, $priorities = true)
+{
+    $late = array();
+
+    foreach ($boxes as $box_id => $box) {
+        $own = $priorities ? array_filter(array_map('intval', (array) $box['priority_hours'])) : array();
+        $parts = array();
+
+        foreach ($own as $priority => $hours) {
+            $parts[] = "(priority = '" . (int) $priority . "' AND first_in_at < '" . ((int) $now - $hours * 3600) . "')";
+        }
+
+        if ((int) $box['hours'] > 0) {
+            $parts[] = '(' . ($own ? 'priority NOT IN (' . implode(',', array_map('intval', array_keys($own))) . ') AND ' : '')
+                . "first_in_at < '" . ((int) $now - (int) $box['hours'] * 3600) . "')";
+        }
+
+        if ($parts) {
+            $late[] = "(box_id = '" . (int) $box_id . "' AND (" . implode(' OR ', $parts) . '))';
+        }
+    }
+
+    return $late ? '(first_in_at > 0 AND (' . implode(' OR ', $late) . '))' : '(1 = 0)';
+}
+
+/**
  * One page of the conversations, newest mail first, each with its box's
  * name and target, its channel's name, its holder's name and what its row
  * shows of its mails (ws_mail_list_mails()). A shorter page reads the same
@@ -283,11 +320,6 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
         return array('rows' => array(), 'next' => '');
     }
 
-    // Overdue rows are found among more, since the target is per box.
-    $limit = $filters['overdue'] ? $page * 5 : $page + 1;
-    $rows = (array) db_items("SELECT * FROM ws_mail_conversations WHERE " . $where . "
-        ORDER BY GREATEST(last_in_at, last_out_at) DESC, id DESC LIMIT " . $limit);
-
     $boxes = array();
 
     foreach ((array) db_items("SELECT id, name, settings, transport FROM ws_mail_boxes") as $box) {
@@ -295,6 +327,15 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
             'priority_hours' => ws_mail_priority_hours($box), 'resolve_hours' => ws_mail_resolve_hours($box),
             'support' => ws_mail_box_is_support($box), 'transport' => ws_mail_transport_kind($box['transport']));
     }
+
+    // The target is per box and priority: asked in the query, so that late
+    // conversations behind any number of newer ones are found.
+    if ($filters['overdue']) {
+        $where .= ' AND ' . ws_mail_list_overdue_sql($boxes, $now, function_exists('ws_mail_priority_ready') && ws_mail_priority_ready());
+    }
+
+    $rows = (array) db_items("SELECT * FROM ws_mail_conversations WHERE " . $where . "
+        ORDER BY GREATEST(last_in_at, last_out_at) DESC, id DESC LIMIT " . ($page + 1));
 
     // The rows' channels and holders, one query each for the page.
     $channels = ws_channels_by_ids(array_column($rows, 'channel_id'));
@@ -315,11 +356,6 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
         // The first-answer target of the conversation's priority (mail_priority.php).
         $hours = ws_mail_priority_reply_hours($box['hours'], $box['priority_hours'], $row);
         $overdue = ws_mail_first_reply_overdue($row, $hours, $now);
-
-        if ($filters['overdue'] && !$overdue) {
-            continue;
-        }
-
         $channel = $channels[(int) $row['channel_id']] ?? null;
 
         $out[] = $row + array(
@@ -333,11 +369,6 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
             'support'           => $box['support'],
             'transport'         => $box['transport'],
         );
-    }
-
-    // A full window of overdue candidates may have more behind it.
-    if (!$more && $filters['overdue'] && (count($rows) >= $limit)) {
-        $more = true;
     }
 
     return array(
