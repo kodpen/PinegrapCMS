@@ -142,6 +142,11 @@ function test_newsroom_comments_no_fixed_block()
 			}
 		}
 
+		// The news front page's list of the newest comments is no thread;
+		// design_template_news_features_test.php covers it.
+		if ($id === 'pinegrap-news') {
+			unset($tpl['widgets']['recent_comments']);
+		}
 		$kinds = array();
 		foreach ($tpl['widgets'] as $key => $w) {
 			if (isset($w['config']['regionType']) && $w['config']['regionType'] === 'comments') {
@@ -149,12 +154,8 @@ function test_newsroom_comments_no_fixed_block()
 			}
 		}
 		ksort($kinds);
-		$threads = array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments');
-		// The news front page also lists the newest comments.
-		if ($id === 'pinegrap-news') {
-			$threads['recent_comments'] = 'comments_recent';
-		}
-		pg_assert_same($threads, $kinds, $id . ': its comments widgets');
+		pg_assert_same(array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments'),
+			$kinds, $id . ': the four comments widgets');
 	}
 }
 
