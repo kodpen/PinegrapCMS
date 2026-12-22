@@ -156,3 +156,19 @@ function test_form_quiz_the_correct_choice_may_be_named_by_its_text()
 
 	pg_assert_contains('$shown_when_hidden, pg_cf_quiz_options($fields))', _test_quiz_source('custom_form.php'), 'the site\'s form');
 }
+
+// Quiz Question ticked with Correct Answer left empty: leaving the question
+// blank was right and every answer wrong. A field turned into an upload
+// keeps its flag and could never be right.
+function test_form_quiz_a_question_nothing_can_answer_is_not_scored()
+{
+	$paris = _test_quiz_field(1, 'Paris');
+
+	pg_assert_same(0, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '')), array('1' => 'Rome', '2' => '')));
+	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, ' ')), array('1' => 'Paris', '2' => 'my reason')));
+	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, 'x', 'file upload')), array('1' => 'Paris', '2' => '')));
+	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, 'x', 'signature')), array('1' => 'Paris', '2' => '')));
+	pg_assert_same(50, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '', 'check box')), array('1' => 'Paris', '2' => array('Yes'))), 'a box to be left empty');
+	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '', 'check box')), array('1' => 'Paris', '2' => '')));
+	pg_assert_same(100, pg_cf_quiz_score(array(_test_quiz_field(1, '0')), array('1' => '0')), 'zero is an answer');
+}

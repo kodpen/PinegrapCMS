@@ -7265,7 +7265,7 @@ function pg_cf_quiz_score($fields, $values, $hidden = array(), $options = array(
     $right = 0;
 
     foreach ((array) $fields as $field) {
-        if (((int) $field['quiz_question'] !== 1) || isset($hidden[$field['id']])) {
+        if (!pg_cf_quiz_asks($field) || isset($hidden[$field['id']])) {
             continue;
         }
 
@@ -7280,6 +7280,23 @@ function pg_cf_quiz_score($fields, $values, $hidden = array(), $options = array(
     }
 
     return ($questions > 0) ? (int) round($right / $questions * 100) : 100;
+}
+
+/**
+ * Whether a field is a question that can be answered right: it is marked as
+ * one, is no upload or signature and has a correct answer. Check boxes need
+ * none: the right answer may be to leave them empty. Pure.
+ *
+ * @param array $field a form_fields row
+ * @return bool
+ */
+function pg_cf_quiz_asks($field)
+{
+    if (((int) $field['quiz_question'] !== 1) || in_array($field['type'], array('file upload', 'signature', 'information'), true)) {
+        return false;
+    }
+
+    return ($field['type'] === 'check box') || (trim((string) $field['quiz_answer']) !== '');
 }
 
 /**
