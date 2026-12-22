@@ -19,6 +19,7 @@ description: Performance Log screen (view_performance_log.php): who may clear it
 
 ## How does the screen read its summary and page tables?
 - One grouped read of `perf_stats` for the period (`GROUP BY label, area ORDER BY NULL`, unbuffered); `pg_perf_report()` (`includes/fn/seo.php`) makes the summary cards, Slowest Pages and Most Memory-Intensive Pages from it, keeping the best 25 of each while the rows stream in (`tests/performance_log_screen_test.php`).
+- `pg_perf_report_read()` answers null when the read failed or ended among its rows: the cards show a dash and the tables "The database did not finish reading these records.", never zeros or part sums.
 - Each table keeps the order it had in SQL: the chosen column, then its default key (average time, top memory) descending, then page and area ascending, page compared without case as the collation did.
 - Why: the screen grouped `perf_stats` three times, twice sorted by an aggregate; on a site with 60 MB tables it hit the server's 60 s limit (plan `database-answer-time`, DA3).
 - Measured on a sandbox (MariaDB 10.11) with 247,000 buckets / 12,000 pages (139 MB) and 154,000 `perf_log` rows: the three reads took 5.0–6.0 s for 30 days and 1.3 s for 7; the one read and `pg_perf_report()` take 0.5–0.6 s and 0.3 s, at 1 MB peak memory. The whole screen: 30 days 6.3–7.4 s before, 1.3–1.7 s after.
