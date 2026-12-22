@@ -18,7 +18,7 @@ priority: 6
 
 ## A person's records (census `core/person-records-merge-census.md`, `-links.md`, `core/person-records-merge-proposal.md`)
 - PN1 (M) One read, `pg_person_records($type, $id, $viewer)`, grown from `ws_customer_link_tokens()`: the contact, its users and accounts, and what the viewer may see of each. A row the viewer may not open is named by its kind.
-- PN2 (M) after PN1: one card "Connected records" on Edit Contact and Edit User, in the look of Edit User's contact card; the ledger line is written once.
+- PN2 (M) after PN1: one card "Connected records" on Edit Contact and Edit User, in the look of Edit User's contact card; the ledger line is written once. The record tied directly to the open one (a contact's own user) keeps its name as plain text when the reader cannot open it, by an option of `pg_person_records()`; the Workspace keeps the kind only.
 - PN3 (M) after PN2: the same card on Edit Account and in the ERP drawer; the search and Unlink stay beside it. A clerk without the contacts right sees the card by `decisions-made-product-280.md`: a linked contact in full, an unlinked one by name and company.
 - PN4 (S) One name of a contact: `pg_contact_heading_name()`; the ERP, Workspace, flow and File Manager copies call it. `pg_contact_display_name()` of public pages stays.
 - PN5 (S) One "contact of this e-mail address" function. When several contacts share the address, the pick most callers make today wins; the PR counts them and names the callers that change.
