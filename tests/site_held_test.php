@@ -210,4 +210,5 @@ function test_site_held_wiring()
 	$plan = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
 	pg_assert_contains("pg_site_held(pg_site_held_saved(\$design), 'pg_design_template')['caps']", $plan, 'the capabilities the open design has');
 	pg_assert_contains("+ (\$run !== null ? array('run' => \$run) : array())", $plan, 'only the tab\'s answer carries the run');
+	pg_assert_contains('$kit = pg_site_kit_held($kit, $plan_kit);', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php'), 'the kit is cut before it is opened');
 }

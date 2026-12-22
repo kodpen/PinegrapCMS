@@ -556,6 +556,7 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
     if (!is_array($kit)) return array('ok' => false, 'error' => lang('The template could not be found.'));
     $kit['id'] = pg_site_kit_source_id();
     $kit = pg_site_kit_for_plan($kit, $plan_kit, $plan_pages);
+    $kit = pg_site_kit_held($kit, $plan_kit);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
     if (!function_exists('pg_legal_document_seller') && is_file(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
