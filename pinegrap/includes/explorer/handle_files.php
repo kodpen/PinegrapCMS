@@ -107,44 +107,35 @@ function pg_explorer_handle_paste($type, $request, $user)
                 $new_name = get_unique_name(array('name' => prepare_file_name($file['name']), 'type' => 'file'));
                 $new_path = FILE_DIRECTORY_PATH . '/' . $new_name;
 
-                if (@copy($source_path, $new_path) == false) {
+                if (!pg_file_copy_new($source_path, $new_path)) {
                     $errors[] = lang(array('string' => 'The file could not be copied ({var:1}).', 'vars' => $file['name']));
                     break;
                 }
 
                 $file_extension = mb_strtolower(pathinfo($new_name, PATHINFO_EXTENSION));
 
-                db(
-                    "INSERT INTO files (
-                        name,
-                        folder,
-                        description,
-                        type,
-                        size,
-                        design,
-                        attachment,
-                        optimized,
-                        image_width,
-                        image_height,
-                        optimization_percent,
-                        user,
-                        timestamp)
-                    VALUES (
-                        '" . e($new_name) . "',
-                        '" . e($target_id) . "',
-                        '" . e($file['description']) . "',
-                        '" . e($file_extension) . "',
-                        '" . e(filesize($new_path)) . "',
-                        '" . e($file['design']) . "',
-                        '" . (int) $file['attachment'] . "',
-                        '" . e($file['optimized']) . "',
-                        " . (($file['image_width'] !== null && $file['image_width'] !== '') ? "'" . e($file['image_width']) . "'" : "NULL") . ",
-                        " . (($file['image_height'] !== null && $file['image_height'] !== '') ? "'" . e($file['image_height']) . "'" : "NULL") . ",
-                        " . (($file['optimization_percent'] !== null && $file['optimization_percent'] !== '') ? "'" . e($file['optimization_percent']) . "'" : "NULL") . ",
-                        '" . e($user['id']) . "',
-                        UNIX_TIMESTAMP())");
+                $measured = function ($value) {
+                    return (($value !== null) && ($value !== '')) ? (int) $value : null;
+                };
 
-                $created[] = array('kind' => 'file', 'id' => (int) mysqli_insert_id(db::$con), 'name' => $new_name);
+                $new_id = pg_file_record_new($new_path, $new_name, $file_extension, array(
+                    'folder'               => (int) $target_id,
+                    'description'          => (string) $file['description'],
+                    'size'                 => (int) filesize($new_path),
+                    'design'               => (string) $file['design'],
+                    'attachment'           => (int) $file['attachment'],
+                    'optimized'            => (string) $file['optimized'],
+                    'image_width'          => $measured($file['image_width']),
+                    'image_height'         => $measured($file['image_height']),
+                    'optimization_percent' => $measured($file['optimization_percent']),
+                    'user'                 => (int) $user['id']));
+
+                if (!$new_id) {
+                    $errors[] = lang(array('string' => 'The file could not be copied ({var:1}).', 'vars' => $file['name']));
+                    break;
+                }
+
+                $created[] = array('kind' => 'file', 'id' => $new_id, 'name' => $new_name);
                 if ($new_name !== $file['name']) {
                     $renamed[] = array($file['name'], $new_name);
                 }

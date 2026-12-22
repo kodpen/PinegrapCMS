@@ -19,6 +19,6 @@ module: image_editor
 - No: its user and time stay, as when a copy is put into the content (action `content`). A page's header or footer change goes to the audit trail, and the activity log gets one line with the number of regions. A region someone saves in the same moment keeps that save (the update asks for the content it read).
 
 ## What is left?
-- A file replaced by another door (Edit File, an upload under the same name, Optimize) does not touch stored content: a stored version stays there until the region is saved again. Stamping such an address afresh in `pg_version_assets()` would cover every door.
+- A file changed by another door does not touch stored content; the output writes a stored version afresh for every door: `designer/stored-picture-stamp-output.md`.
 
 Tests: `tests/replaced_picture_version_test.php`. Related: `image-editor-callers.md`, `platform/panel-picture-change-stamp.md`, `designer/responsive-images-replaced-file.md`.
