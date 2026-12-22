@@ -23,6 +23,12 @@ description: Zoo template 1.2.0: a map of the way here on the Park Map page, tic
 ## What about a site that already has a group of the same name?
 - `_pg_tpl_catalog()` takes a "Memberships" or "Tickets" group the site has and adds nothing to it, so the page lists that group's products. The classic sample site has a Memberships group with one product.
 
+## What is the address of the Today page?
+- `today-at-the-zoo` (Turkish `hayvanat-bahcesinde-bugun`), a key of its own: `lang('today')` is the panel's word and gave `/bug%C3%BCn`. A page name's key must translate to plain letters.
+
+## How are the figures written?
+- A figure with a thousands mark is translated (`lang('35,000')`, Turkish `35.000`): with the comma a Turkish reader takes it for thirty-five.
+
 ## Which tests cover it?
 - `design_template_zoo_public_test.php` (`test_zoo_public_map_of_places`, no price written by hand), `…_shop_test.php` (the listings, the reference tokens), `…_events_test.php` (the samples), `…_account_test.php` (the place page).
 
