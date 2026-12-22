@@ -8,10 +8,11 @@ description: When Page Design Studio asks about unsaved changes on leaving: _pgL
 - `isDirty()` answers another question: is there anything a save has to write. A page never saved always counts there, so an untouched new design stays savable. Never ask `isDirty()` on a way out.
 
 ## What is an untouched design compared with?
-- `_pgLeaveStart`, taken by `_pgLeaveStartTake()`: every page never saved, the design's fields, the tabs with their groups, the Prototype view's settings and flows, the name and settings of the cached shared components, and the trees of those a template marked as unsaved.
+- `_pgLeaveStart`, taken by `_pgLeaveStartTake()`: every page never saved, the design's fields, the tabs with their groups, the Prototype view's settings and flows, the name and settings of the cached shared components.
 - It is taken at the end of the panel set-up in `init()`, not in `_pgTabsInit()`: `initAssetsPanel()` writes the framework rows a design lacks (Bootstrap, icons, jQuery, "User Styles") into the asset fields after `_styleBaseline` is taken. A saved design whose rows are refreshed on opening is covered the same way.
 - The editor's later start steps run inside `_pgLeaveFill(fn)`: a template's pages, the folder of a link, `?new_page=1`. It takes the start again only when nothing was changed before the step.
-- A save sets it to null; the saved baselines count from then on.
+- A layout the editor gives a shared component by itself is noted with `_pgLeaveOwnMark(sid)`: a template's widgets, a stored widget without a layout (`prefetchShared()`; opening the System tab loads every widget of the site), an old Express Order widget. It is still written by the next save, and stops counting once the row's tree changes.
+- A save sets the start to null; the saved baselines count from then on.
 - New code that fills a value in by itself after `init()` goes through `_pgLeaveFill()`, or an untouched design asks again.
 
 ## What asks although nobody typed?

@@ -156,6 +156,12 @@ function test_designer_leave_question_saved_design()
 		. 'r.block = tried(function () { tree.children.push({}); }, function () { tree.children.pop(); });'
 		. 'r.header = tried(function () { _sharedCache[8].tree.h = 2; }, function () { _sharedCache[8].tree.h = 1; });'
 		. '_pages.push({ key: "new2", page_id: 0, tree: {} }); r.tab = _pgLeaveAsks();'
+		. '_pages.pop();'
+		// A stored widget without a layout, given one when it was loaded.
+		. '_sharedCache[9] = { name: "List", tree: { s: 1 } }; _sharedSnapshots[9] = "{}"; _sharedDirty[9] = true; _pgLeaveOwnMark(9);'
+		. 'r.filled = _pgLeaveAsks(); r.filledDirty = !!_sharedDirty[9];'
+		. 'r.filledEdit = tried(function () { _sharedCache[9].tree.s = 2; }, function () { _sharedCache[9].tree.s = 1; });'
+		. '_sharedSnapshots[9] = _sdSharedTreeJSON({ s: 2 }); r.filledSaved = _pgLeaveAsks(); _sharedSnapshots[9] = "{}";'
 		. 'componentOnly = true; r.component = _pgLeaveAsks(); _sharedCache[8].tree.h = 2; r.componentEdit = _pgLeaveAsks();'
 		. 'out(r);'
 	);
@@ -168,6 +174,10 @@ function test_designer_leave_question_saved_design()
 	pg_assert_same(array(true, false), $answer['block'], 'an edited page asks');
 	pg_assert_same(array(true, false), $answer['header'], 'an edited shared component asks');
 	pg_assert_same(true, $answer['tab'], 'a page added and not saved asks');
+	pg_assert_same(false, $answer['filled'], 'a layout the editor gave a stored widget is no edit');
+	pg_assert_same(true, $answer['filledDirty'], 'and is still written by the next save');
+	pg_assert_same(array(true, false), $answer['filledEdit'], 'an edit of that layout asks');
+	pg_assert_same(true, $answer['filledSaved'], 'after a save the layout given before is a change');
 	pg_assert_same(false, $answer['component'], 'a component opened alone and not changed is left');
 	pg_assert_same(true, $answer['componentEdit'], 'and asks once it is changed');
 }

@@ -1289,6 +1289,7 @@ const StyleDesigner = (function () {
                                     _sharedSnapshots[sid] = _sdSharedTreeJSON(parsed);
                                     _sharedCache[sid].tree = st;
                                     _sharedDirty[sid] = true;
+                                    _pgLeaveOwnMark(sid);
                                     repaired.push(item.name || ('#' + sid));
                                 }
                             }
@@ -47797,6 +47798,7 @@ const StyleDesigner = (function () {
                     if (typeof saveState === 'function') saveState();
                     _sharedCache[sid].tree = _buildExpressOrderStarterTree();
                     _sharedDirty[sid] = true;
+                    _pgLeaveOwnMark(sid);
                     _eoTreeObj = _sharedCache[sid].tree;
                     // Defer render + property-panel re-paint to next tick so
                     // the current renderProperties() invocation completes
@@ -96648,6 +96650,26 @@ const StyleDesigner = (function () {
     // a save has written the design.
     var _pgLeaveStart = null;
 
+    // Layouts the editor gave shared components by itself, by id: the row's
+    // tree it stood in for and the layout. A template's widgets have them,
+    // and a stored widget without a layout gets one when it is loaded. Kept
+    // with the row's tree, so a save, which changes that, ends it.
+    var _pgLeaveOwn = {};
+
+    function _pgLeaveOwnKey(sid) {
+        var c = _sharedCache[sid];
+        return JSON.stringify([_sharedSnapshots[sid] || '', _sdSharedTreeJSON(c && c.tree)]);
+    }
+    function _pgLeaveOwnMark(sid) { _pgLeaveOwn[sid] = _pgLeaveOwnKey(sid); }
+
+    // Whether a shared component holds an edit a person made.
+    function _pgLeaveSharedEdited() {
+        _sdSharedCatchEdits();
+        return Object.keys(_sharedDirty).some(function (k) {
+            return !!_sharedDirty[k] && _pgLeaveOwn[k] !== _pgLeaveOwnKey(k);
+        });
+    }
+
     // The parts of a design never saved that no page and no design field
     // holds, and that the first save writes: the tabs with their order and
     // groups, the Prototype view's settings and flows.
@@ -96664,14 +96686,14 @@ const StyleDesigner = (function () {
     }
 
     function _pgLeaveStartTake() {
-        var start = { pages: {}, style: _pgStyleJSON(), layout: _pgLeaveLayout(), trees: {}, meta: {} };
+        var start = { pages: {}, style: _pgStyleJSON(), layout: _pgLeaveLayout(), meta: {} };
         _pgReadFieldsIntoPage(_pgActivePage());
         _pages.forEach(function (p) { if (p.page_id === 0) start.pages[p.key] = _pgBaselineOf(p); });
         Object.keys(_sharedCache).forEach(function (k) {
             var c = _sharedCache[k];
             if (!c) return;
             start.meta[k] = _pgLeaveSharedMeta(c);
-            if (_sharedDirty[k]) start.trees[k] = _sdSharedTreeJSON(c.tree);
+            if (_sharedDirty[k]) _pgLeaveOwnMark(k);
         });
         _pgLeaveStart = start;
     }
@@ -96687,7 +96709,7 @@ const StyleDesigner = (function () {
 
     // Whether leaving the editor now would lose something a person did.
     function _pgLeaveAsks() {
-        if (_sdComponentOnly()) return isDirty();
+        if (_sdComponentOnly()) return _pgLeaveSharedEdited();
         // Typed in the code view and not in the tree yet.
         _sdCodeFlush();
         // _pgPageDirty() answers for a page never saved without reading them.
@@ -96699,11 +96721,7 @@ const StyleDesigner = (function () {
         if (_pages.some(function (p) {
             return _pgPageDirty(p) && !(start && p.page_id === 0 && start.pages[p.key] === _pgBaselineOf(p));
         })) return true;
-        _sdSharedCatchEdits();
-        if (Object.keys(_sharedDirty).some(function (k) {
-            var c = _sharedCache[k];
-            return !!_sharedDirty[k] && !(start && c && start.trees[k] === _sdSharedTreeJSON(c.tree));
-        })) return true;
+        if (_pgLeaveSharedEdited()) return true;
         if (!start || (_design && _design.styleId)) return false;
         return start.layout !== _pgLeaveLayout() || _sdSketchNewHeld() ||
             Object.keys(start.meta).some(function (k) {
