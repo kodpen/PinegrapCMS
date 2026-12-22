@@ -20,8 +20,8 @@ module: panel_screens
 - What is typed is matched as it stands: "#2024" is part of a name here, not the number 2024 as with the shared kinds.
 
 ## Which rows are left out?
-- In `ws_record_search_scope()`: a short link without a name and one in the Recycle Bin. Its screen refuses it ("This short link is in the recycle bin…"), and the box offered it before.
-- A campaign profile that became a flow, for an account taken out of the Workspace's team: its address leads to the flow, which answered "Access denied". Everyone else still finds it and comes to the flow.
+- In `ws_record_search_scope()`: a short link without a name and one in the Recycle Bin. Its screen refuses it ("This short link is in the recycle bin…"), and the box offered it until PR #18215.
+- A campaign profile that became a flow, for an account taken out of the Workspace's team: its address leads to the flow, which answered "Access denied" (PR #18215). Everyone else still finds it and comes to the flow.
 - A style in the Recycle Bin has no row in `style`, so nothing is needed for it.
 
 ## How is a kind added?
