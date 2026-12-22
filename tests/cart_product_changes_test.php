@@ -116,3 +116,14 @@ function test_cart_product_changes_required_product_callers()
 	$loop = cart_product_changes_test_between('submit_order.php', '// loop through all order items in order to determine if all required products', "\$product['required_product']");
 	pg_assert_contains('$lines_in_order, true)', $loop, 'a line just taken off requires nothing');
 }
+
+// A product switched off, or a quantity limit changed, while the shopper was
+// at the bank: the payment's return took the line off and sent the paid
+// shopper back, and the service's own message then refused to complete the
+// order, as its lines no longer made the amount paid.
+function test_cart_product_changes_payment_return_keeps_the_lines()
+{
+	$checks = cart_product_changes_test_between('submit_order.php', '$payment_returned = pg_payment_is_return_mode(', '/* begin: check that there are no free order items alone in a ship to */');
+	pg_assert_same(2, substr_count($checks, 'foreach ($payment_returned ? array() : $products as $product) {'), 'gone lines stay, no required product is added');
+	pg_assert_contains("if (!\$payment_returned) {\n        check_quantity(\$liveform);", $checks, 'quantities stay');
+}

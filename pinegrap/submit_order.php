@@ -1390,7 +1390,11 @@ function submit_order($type) {
     // do this here because this function does not run the update_order_item_prices() function,
     // which takes care of removing order items in other areas of the system.  In the future,
     // we might need to decide if we should just run update_order_item_prices() here also.
-    foreach ($products as $product) {
+    // Not on a payment's return: the payment may already be taken, and an order whose line went
+    // here was completed neither by the return nor by the payment service's own message, whose
+    // lines have to sum to what was paid. The order is completed as it was submitted.
+    $payment_returned = pg_payment_is_return_mode($_GET['mode'] ?? '');
+    foreach ($payment_returned ? array() : $products as $product) {
         // If the product for this order item has been deleted or is disabled
         // then remove order item and add error.
         if (
@@ -1429,7 +1433,9 @@ function submit_order($type) {
     }
 
     // Check min and max quantity requirements for products.
-    check_quantity($liveform);
+    if (!$payment_returned) {
+        check_quantity($liveform);
+    }
 
     // A gift card line over its unit limit (a cart filled before the limit)
     // would be charged for cards it never issues: the order waits until the
@@ -1451,7 +1457,7 @@ function submit_order($type) {
     // a line the checks above took off requires nothing
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
     $lines_in_order = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'" . pg_order_item_active_sql()));
-    foreach ($products as $product) {
+    foreach ($payment_returned ? array() : $products as $product) {
         if (!in_array((int) $product['order_item_id'], $lines_in_order, true)) {
             continue;
         }
