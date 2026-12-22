@@ -468,7 +468,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
                 (pg_folder_edit_access($file['folder'], $user['id'], $user['role']) == false)
                 || (($file['design'] == 1) && ($user['role'] > 1))
             ) {
-                return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name'])));
+                return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id))));
             }
 
             pg_delete_file_record($file);
@@ -540,7 +540,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             }
 
             if (pg_folder_edit_access($item_id, $user['id'], $user['role']) == false) {
-                return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => $folder['folder_name'])));
+                return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id))));
             }
 
             $errors = array();

@@ -56,7 +56,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                  '.pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility .45s; } ' +
                                  '.pg-appstudio-switch:has(.pg-appstudio-pick-1:checked) .pg-appstudio-shows-1, .pg-appstudio-switch:has(.pg-appstudio-pick-2:checked) .pg-appstudio-shows-2, ' +
                                  '.pg-appstudio-switch:has(.pg-appstudio-pick-3:checked) .pg-appstudio-shows-3 { opacity: 1; visibility: visible; } ' +
-                                 '.pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:checked) .btn { color: var(--pg-on-primary, var(--bs-body-bg)); background-color: var(--bs-primary); border-color: var(--bs-primary); } ' +
+                                 '.pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:checked) .btn { color: var(--pg-on-primary, var(--bs-white)); background-color: var(--bs-primary); border-color: var(--bs-primary); } ' +
                                  '.pg-appstudio-switch .pg-appstudio-tab:has(.btn-check:focus-visible) .btn { outline: 2px solid currentColor; outline-offset: 2px; } ' +
                                  '@media (prefers-reduced-motion: reduce) { .pg-appstudio-switch .pg-appstudio-screen, .pg-appstudio-switch .pg-appstudio-note { transition: none; } }',
         // Version numbers that line up.

@@ -385,6 +385,15 @@
         };
     }
 
+    // PHP code is shown with the HTML grammar, which reads "<?php" as a
+    // processing instruction that must be closed. PHP leaves the closing tag
+    // out at the end of a file (and a Dynamic Region's code keeps its opening
+    // tag), so the error the parser leaves at a "<?" that no "?>" follows is
+    // not a fault.
+    function _phpOpenToEnd(state, pos) {
+        return state.sliceDoc(pos, pos + 2) === '<?' && state.sliceDoc(pos + 2).indexOf('?>') === -1;
+    }
+
     // Syntax errors as diagnostics: the parser leaves an error node where a
     // tag or a block does not close. JSON has a real parser to ask. An empty
     // document has nothing to check: the HTML parser leaves a zero-length
@@ -431,6 +440,7 @@
                             if (out.length >= 200) return false;
                             if (!node.type.isError) return;
                             var from = node.from, to = node.to;
+                            if (_phpOpenToEnd(state, from)) return;
                             if (from === to) { to = Math.min(len, from + 1); }
                             out.push({ from: from, to: to, severity: 'error', message: message });
                         }

@@ -2214,6 +2214,12 @@ function ws_change_record($type, $id)
         $row = ws_ai_wk_record_of($type, $row);
     }
 
+    // A zone's countries, a shipping method's days, an arrival date's
+    // cut-offs (ai_store_setting_kinds.php).
+    if (function_exists('ws_ai_setting_record_of')) {
+        $row = ws_ai_setting_record_of($type, $row);
+    }
+
     // Whether a menu item opens a new window.
     if (function_exists('ws_ai_content_record_of')) {
         $row = ws_ai_content_record_of($type, $row);
@@ -2953,12 +2959,24 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
         // commission's status, a cart quote made or cancelled, a product
-        // attribute (ai_store_kinds.php).
+        // attribute (ai_store_kinds.php), the store's settings
+        // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
         case 'product_attribute':
+        case 'shipping_method':
+        case 'shipping_zone':
+        case 'tax_zone':
+        case 'country':
+        case 'state':
+        case 'arrival_date':
+        case 'ship_date_adjustment':
+        case 'verified_address':
+        case 'referral_source':
+        case 'currency':
+        case 'exchange_rates':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
         // A menu item, a short link, a folder (ai_content_kinds.php).
         case 'menu_item':
@@ -3727,6 +3745,13 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
     if ($page !== null) {
         return $page;
+    }
+
+    // A base rate's tiers as money, a setting's zone or country by its name.
+    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value) : null;
+
+    if ($setting !== null) {
+        return $setting;
     }
 
     switch ($field[0]) {

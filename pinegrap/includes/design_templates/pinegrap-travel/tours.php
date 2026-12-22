@@ -83,9 +83,9 @@ $tv_filter_bar = function ($page_key, $groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -326,9 +326,9 @@ $tour_aside = function ($sample_key) use ($el, $heading, $para, $link, $span, $i
             $para(lang('Per traveller, sharing a double room'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
             $para($price_text($sample_key), 'pg-travel-figure fs-4 fw-bold mb-4', $bind('price')),
             // Opens the booking request with this tour chosen (?tour=).
-            $link(lang('Book this tour'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+            $link(lang('Book this tour'), '#', 'btn btn-primary w-100 mb-2', array(),
                 $tv_page_link('book', array('tour' => 'name'))),
-            $link(lang('Change it to suit you'), '{{page:enquiry}}', 'btn btn-outline-primary rounded-pill w-100 mb-3'),
+            $link(lang('Change it to suit you'), '{{page:enquiry}}', 'btn btn-outline-primary w-100 mb-3'),
             $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
                 $icon('bi-info-circle', 'mt-1'),
                 $span(sprintf(lang('A request is not yet a booking: we confirm your places within a day, then a deposit of %s per traveller holds them.'), $money($deposit)), '', lang('Text')),
@@ -510,7 +510,7 @@ $tv_not_found = function ($icon_name, $title, $text, $back_text, $back_page) use
         $icon($icon_name, 'display-5 text-body-tertiary'),
         $heading('h2', $title, 'h3 fw-semibold mt-3'),
         $para($text, 'text-body-secondary mb-4', $bind('not_found')),
-        $link($back_text, '{{page:' . $back_page . '}}', 'btn btn-primary rounded-pill px-4'),
+        $link($back_text, '{{page:' . $back_page . '}}', 'btn btn-primary px-4'),
     ), $show_when('record_not_found'));
 };
 
@@ -558,9 +558,9 @@ $tour_widgets['destination_detail'] = array(
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 // Opens the tour list filtered on this
                                 // destination (?destination=).
-                                $link(lang('See the tours here'), '#', 'btn btn-primary btn-lg rounded-pill', array(),
+                                $link(lang('See the tours here'), '#', 'btn btn-primary btn-lg', array(),
                                     $tv_page_link('tours', array('destination' => 'name'))),
-                                $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-outline-primary btn-lg rounded-pill'),
+                                $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-outline-primary btn-lg'),
                             )),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800, 'delay' => 150, 'stagger' => 80)),
                     ), '', '6'),
@@ -599,8 +599,8 @@ $tour_widgets['tour_detail'] = array(
                 $tv_toolbar('tours', lang('All Tours')),
                 $fx($el('header', 'col-lg-9 mb-4', lang('Section Header'), array(
                     $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Badges'), array(
-                        $span($styles[$tour_sample['style']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Travel Style'), $bind('style')),
-                        $span($destinations[$tour_sample['destination']]['name'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Tour Destination'), $bind('destination')),
+                        $span($styles[$tour_sample['style']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Travel Style'), $bind('style')),
+                        $span($destinations[$tour_sample['destination']]['name'], 'badge bg-body text-body-emphasis border', lang('Tour Destination'), $bind('destination')),
                     )),
                     $heading('h1', $tour_sample['name'], 'ptv-display display-5 mb-3', $bind('name')),
                     $para($tour_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),

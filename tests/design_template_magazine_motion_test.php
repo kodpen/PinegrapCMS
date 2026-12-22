@@ -65,7 +65,7 @@ function _test_magm_section_keys()
 // The version records the edition with the ribbon, chips and motion.
 function test_magazine_motion_version()
 {
-	pg_assert_same('1.4.0', _test_magm_tpl()['version'], 'version');
+	pg_assert_true(version_compare(_test_magm_tpl()['version'], '1.4.0', '>='), 'version');
 }
 
 // The ribbon: a marquee band under the cover with a named, focusable

@@ -66,7 +66,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pcp-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -140,7 +140,7 @@ $public_pages[] = array(
         $story_band('cp-home-activities', lang('Things to do'), lang('Days on the water, evenings by the fire'),
             array(lang('Canoes at the jetty, trails from the gate, bikes for all ages and a campfire every weekend.'), $activities[4]['text']),
             $photo('home-canoes', 1200, 900), lang('Two canoes pulled up on a sandy lake shore'), true,
-            array($link(lang('See the Activities'), '{{page:activities}}', 'btn btn-outline-secondary rounded-pill px-4')),
+            array($link(lang('See the Activities'), '{{page:activities}}', 'btn btn-outline-secondary px-4')),
             lang('activities, canoe, kayak, hiking, bikes, kids club, campfire'), 'py-5 bg-body-tertiary'),
 
         // What guests say: sample words for the park to replace, and beside
@@ -220,8 +220,8 @@ foreach ($kinds as $key => $k) {
                             $heading('h2', lang('What you will find'), 'pcp-display h4 mb-3'),
                             $check_list($k['points'], 'list-unstyled mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request a Stay'), '{{page:book}}?' . $chosen, 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('See the places'), '{{page:units}}?' . $chosen, 'btn btn-outline-secondary rounded-pill px-4'),
+                                $link(lang('Request a Stay'), '{{page:book}}?' . $chosen, 'btn btn-primary px-4'),
+                                $link(lang('See the places'), '{{page:units}}?' . $chosen, 'btn btn-outline-secondary px-4'),
                             )),
                         ), '', '6'),
                         $col(array($framed($photo('kind-' . $key, 1200, 900), $k['title'])), '', '6'),
@@ -309,8 +309,8 @@ $public_pages[] = array(
                         $check_list($price_includes, 'list-unstyled mb-4'),
                         $para($park['arrival'] . '.', 'small text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Request a Stay'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Group Stays'), '{{page:groups}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Request a Stay'), '{{page:book}}', 'btn btn-primary px-4'),
+                            $link(lang('Group Stays'), '{{page:groups}}', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -392,7 +392,7 @@ $public_pages[] = array(
                         $el('p', 'd-flex align-items-start gap-2 mb-2', lang('Coordinates'), array($icon('bi-crosshair', 'text-primary'), $span($park['coordinates'], 'pcp-price', lang('Text')))),
                         $el('p', 'd-flex align-items-start gap-2 mb-2', lang('Reception Hours'), array($icon('bi-clock', 'text-primary'), $span($park['hours'], '', lang('Text')))),
                         $el('p', 'd-flex align-items-start gap-2 mb-4', lang('Arrival and departure'), array($icon('bi-door-open', 'text-primary'), $span($park['arrival'], '', lang('Text')))),
-                        $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                        $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                     ), '', '5'),
                     $col(array($framed($photo('park-plan', 1200, 900), lang('A drawn plan of the campsite with the lake, the meadow, the forest and the barn'))), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),

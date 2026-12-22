@@ -6,7 +6,7 @@ module: image_editor
 
 ## What does glass store?
 - A drawn `rect` or `ellipse` with `fill: 'glass'` and `glass`: `blur` 0-40 (thousandths of the board's shorter side, the save box's), `tint` `{ color, amount 0-60 % }`, `edge` (true lights the inside edge). `M.glassNorm()` cuts each to its range; a missing blur or tint is the default's, a missing edge is off. A glass fill with no value draws `GLASS_DEFAULT` (blur 12, white at 20 %, edge on).
-- `glass` is kept only under a glass fill: another fill deletes it (Draw's setter, `newShape()`). Another kind given the tool's glass fill draws Tint (`soft`). Undo, copy and Duplicate carry it.
+- `glass` is kept only under a glass fill: another fill deletes it (Draw's setter, `newShape()`). Another kind given the tool's glass fill, or picked with a box when Glass is chosen, draws Tint (`soft`). Undo, copy and Duplicate carry it.
 
 ## How is it drawn?
 - What lies under the layer shows again inside its shape, blurred; over it the tint (the path's fill, `M.glassTint()`), then the stroke, then the edge light: the outline at twice `M.glassEdgeWidth()` (1.2 % of the shorter side, at least 1) in `GLASS_EDGE`, clipped to the shape. Tint and edge are the draw part's (`drawnNode()`, `drawnPaint()`).

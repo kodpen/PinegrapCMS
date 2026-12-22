@@ -9,7 +9,7 @@ module: image_editor
 - A new one is selected with the Select tool, so its panel shows: Erase has its fills (see-through, colour, blur, a picture from Files: `image-editor-remove-background.md`); Adjust inside is the Adjust panel scoped to the layer (`adjustTarget()`: the sliders and filters write to the one selected adjust layer, no vignette or sharpening).
 
 ## What do Keep only and Copy to a layer do?
-- Keep only, one undo step: the crop becomes the selection's box (inside the old crop; an output size scales with it) and an erase layer covers the rest of the box (`M.areaRest()`; none for a rectangle). A straightened picture or one on a canvas keeps its crop, which would move it under its layers: only the rest is erased. The selection goes.
+- Keep only, one undo step: the crop becomes the selection's box (inside the old crop; an output size scales with it; a selection whose box misses the picture changes nothing and stays, before #17423 it cropped to one pixel and erased the rest) and an erase layer covers the rest of the box (`M.areaRest()`; none for a rectangle). A straightened picture or one on a canvas keeps its crop, which would move it under its layers: only the rest is erased. The selection goes.
 - Copy to a layer: the picture inside the outline (feathered), with the document's colour step, as a PNG picture layer in place named "Cut-out" (at most 4096 px a side); redactions and see-through erases are cut out of it, so the overlay never shows what they hide. A save keeps it as a file like any picture from this computer. A picture that cannot be read back shows a note.
 - Cut to a layer, the name "Erase inside" and where an area layer takes a press: `image-editor-area-cut.md`.
 

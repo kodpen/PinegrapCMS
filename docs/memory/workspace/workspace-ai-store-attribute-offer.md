@@ -27,6 +27,6 @@ module: product_attribute_write
 - Claude has `product_attributes.*` and `offers.create`; `workspace.changes.propose` takes both kinds (scope products:read for an attribute, the offer tag's for an offer).
 
 ## What is left?
-- The store's settings (the `store.*` write routes: shipping methods, zones, tax zones, countries, states, arrival dates, ship date adjustments, verified addresses, referral sources, currencies): the next part of PP4g, its own PR. A payment or tax setting asks every time.
+- Nothing of PP4g: the store's settings are kinds of their own (`workspace-ai-store-setting-writes.md`, #17465).
 
-Related: pinegrap-ai-store-writes.md, pinegrap-ai-store-writes-more.md, docs/memory/api/api-product-attributes-hunt.md
+Related: workspace-ai-store-setting-writes.md, pinegrap-ai-store-writes.md, pinegrap-ai-store-writes-more.md, docs/memory/api/api-product-attributes-hunt.md

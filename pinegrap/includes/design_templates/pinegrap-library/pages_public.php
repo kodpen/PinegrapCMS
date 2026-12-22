@@ -172,7 +172,7 @@ $shelf_hero = function () use ($el, $heading, $para, $link, $span, $icon, $time,
     $formats_links = array();
     foreach ($formats as $f) {
         $formats_links[] = $el('li', '', $f['title'], array(
-            $el('a', 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', $f['title'], array(
+            $el('a', 'btn btn-outline-primary d-inline-flex align-items-center gap-2', $f['title'], array(
                 $icon($f['icon']),
                 $span($f['title'], '', lang('Text')),
             ), array('href' => '{{page:catalogue}}?' . $query(array('format' => $f['title'])))),
@@ -361,7 +361,7 @@ $floor_directory = function ($key) use ($el, $heading, $para, $span, $icon, $con
     foreach ($floors[$key] as $f) {
         $pills = array();
         foreach ($f['items'] as $text) {
-            $pills[] = $el('li', '', $text, array($span($text, 'badge rounded-pill text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Text'))));
+            $pills[] = $el('li', '', $text, array($span($text, 'badge text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Text'))));
         }
         $items[] = $el('li', 'd-flex gap-4 py-4 border-bottom', $f['name'], array(
             $span($f['level'], 'pg-floor-level rounded-3 bg-primary-subtle text-primary-emphasis fs-4 fw-bold', lang('Level')),

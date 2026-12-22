@@ -590,16 +590,40 @@
         drawBody(cg, l, lay, fx, (img && img.complete && img.naturalWidth) ? img : null);
 
         // A canvas shadow is in the canvas's pixels, whatever the transform.
-        if (fx.shadow) {
-            g.shadowColor = fx.shadow.color;
-            g.shadowBlur = fx.shadow.blur * k;
-            g.shadowOffsetX = fx.shadow.dx * k;
-            g.shadowOffsetY = fx.shadow.dy * k;
+        var put = function (to) {
+            if (fx.shadow) {
+                to.shadowColor = fx.shadow.color;
+                to.shadowBlur = fx.shadow.blur * k;
+                to.shadowOffsetX = fx.shadow.dx * k;
+                to.shadowOffsetY = fx.shadow.dy * k;
+            }
+
+            to.translate(box.x + lay.w / 2, box.y + lay.h / 2);
+            to.rotate((l.rot || 0) * Math.PI / 180);
+            to.drawImage(c, -lay.w / 2 - margin, -lay.h / 2 - margin, fw, fh);
+        };
+        var whole, wg;
+
+        // The stage's filter casts the shadow from the opaque text and its
+        // opacity covers both: a shadow cast at the opacity would show
+        // through the clear letters. So the text and its shadow go on a
+        // canvas of their own, laid on at the opacity.
+        if (!fx.shadow || (g.globalAlpha >= 1)) {
+            put(g);
+            return;
         }
 
-        g.translate(box.x + lay.w / 2, box.y + lay.h / 2);
-        g.rotate((l.rot || 0) * Math.PI / 180);
-        g.drawImage(c, -lay.w / 2 - margin, -lay.h / 2 - margin, fw, fh);
+        whole = document.createElement('canvas');
+        whole.width = g.canvas.width;
+        whole.height = g.canvas.height;
+        wg = whole.getContext('2d');
+        wg.setTransform(m);
+        put(wg);
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.drawImage(whole, 0, 0);
+        g.restore();
+        whole.width = whole.height = 0;
     }
 
     // ---- typing in place ----

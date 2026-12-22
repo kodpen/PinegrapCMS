@@ -120,6 +120,8 @@ function test_db_answer_time_label()
 	pg_assert_same(pg_format_number(0.04, 2), pg_db_answer_ms(0.043), 'two decimals under 1 ms');
 	pg_assert_same(pg_format_number(6.2, 1), pg_db_answer_ms(6.24), 'one decimal under 10 ms');
 	pg_assert_same(pg_format_number(41, 0), pg_db_answer_ms(41.3), 'none from 10 ms on');
+	pg_assert_same(pg_format_number(10, 0), pg_db_answer_ms(9.97), 'a figure that rounds up to 10 ms prints as 10, not 10.0');
+	pg_assert_same(pg_format_number(1.0, 1), pg_db_answer_ms(0.998), 'a figure that rounds up to 1 ms prints as 1.0, not 1.00');
 	pg_assert_same('—', pg_db_answer_time_label(null));
 	pg_assert_same(
 		pg_format_number(6.2, 1) . ' ms (slowest ' . pg_format_number(41, 0) . ' ms)',

@@ -112,7 +112,7 @@ $home_hero = function () use ($el, $heading, $para, $link, $span, $icon, $contai
     $stops = array();
     foreach ($regions as $r) {
         $stops[] = $el('li', '', $r['title'], array(
-            $fx($el('a', 'btn btn-secondary rounded-pill d-inline-flex align-items-center gap-2 px-3', lang('Link'), array(
+            $fx($el('a', 'btn btn-secondary d-inline-flex align-items-center gap-2 px-3', lang('Link'), array(
                 $icon($r['icon']),
                 $span($r['title'], '', lang('Link Text')),
             ), array('href' => '{{page:destinations}}?' . $query(array('region' => $r['title'])))),
@@ -127,8 +127,8 @@ $home_hero = function () use ($el, $heading, $para, $link, $span, $icon, $contai
                     $heading('h1', lang('See the world slowly'), 'ptv-display display-2 mb-3'),
                     $para($agency['tagline'] . '.', 'lead mb-4'),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('Find a tour'), '{{page:tours}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                        $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                        $link(lang('Find a tour'), '{{page:tours}}', 'btn btn-primary btn-lg px-4'),
+                        $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-secondary btn-lg px-4'),
                     )),
                 )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 900, 'stagger' => 120)),
                 $fx($el('ol', 'list-unstyled d-flex flex-wrap gap-2 mb-0', lang('Regions'), $stops),
@@ -176,8 +176,8 @@ $day_by_day = function ($key, $notes, $start, $id, $topics) use ($el, $heading, 
                 $span(lang('per traveller'), 'text-body-secondary', lang('Unit')),
             )),
             // Opens the booking request with this tour chosen (?tour=).
-            $link(lang('Book this tour'), '{{page:book}}?' . $query(array('tour' => $t['name'])), 'btn btn-primary rounded-pill w-100 mb-2'),
-            $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-outline-primary rounded-pill w-100'),
+            $link(lang('Book this tour'), '{{page:book}}?' . $query(array('tour' => $t['name'])), 'btn btn-primary w-100 mb-2'),
+            $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}', 'btn btn-outline-primary w-100'),
         )),
     ));
     return $el('section', 'py-5 bg-body-tertiary', lang('Travel (Day by Day)'), array(
@@ -218,7 +218,7 @@ $destination_guide = function ($key, $alt, $seasons, $facts, $id, $topics) use (
         $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
             $image($photo('place-' . $key, 1200, 900), $alt, 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
         )),
-        $el('div', 'badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', lang('Region'), array(
+        $el('div', 'badge text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', lang('Region'), array(
             $icon($regions[$d['region']]['icon']),
             $span($regions[$d['region']]['title'], '', lang('Text')),
         )),
@@ -237,8 +237,8 @@ $destination_guide = function ($key, $alt, $seasons, $facts, $id, $topics) use (
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                         // The tour list and the enquiry, each with this
                         // destination chosen (?destination=).
-                        $link(lang('See the tours here'), '{{page:tours}}?' . $query(array('destination' => $d['name'])), 'btn btn-primary rounded-pill px-4'),
-                        $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}?' . $query(array('destination' => $d['name'])), 'btn btn-outline-primary rounded-pill px-4'),
+                        $link(lang('See the tours here'), '{{page:tours}}?' . $query(array('destination' => $d['name'])), 'btn btn-primary px-4'),
+                        $link(lang('Plan a Tailor-made Trip'), '{{page:enquiry}}?' . $query(array('destination' => $d['name'])), 'btn btn-outline-primary px-4'),
                     )),
                 ), '', '6'),
             ), '4', '', 'g-lg-5 align-items-center'),
@@ -413,7 +413,7 @@ $public_pages[] = array(
                         $para(lang('Step by step'), 'ptv-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From request to departure'), 'ptv-display h2 mb-4'),
                         $rise($el('ol', 'list-unstyled mb-4', lang('Steps'), $step_items), 120),
-                        $link(lang('Book a Tour'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Book a Tour'), '{{page:book}}', 'btn btn-primary px-4'),
                     ), '', '6'),
                     $col(array($fx($framed($photo('info-planning', 1200, 900), lang('A planner on the phone in front of a world map')),
                         array('effect' => 'fade', 'trigger' => 'view', 'duration' => 900))), '', '6'),
@@ -478,7 +478,7 @@ foreach ($tours as $key => $t) {
         $el('td', 'text-nowrap', lang('Departures'), array(), array('text' => $t['departures'])),
         $el('td', 'ptv-price fw-semibold text-nowrap', lang('Price'), array(), array('text' => $money($tour_prices[$key]))),
         $el('td', 'text-end', lang('Action'), array(
-            $link(lang('Book this tour'), '{{page:book}}?' . $query(array('tour' => $t['name'])), 'btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap'),
+            $link(lang('Book this tour'), '{{page:book}}?' . $query(array('tour' => $t['name'])), 'btn btn-sm btn-outline-primary px-3 text-nowrap'),
         )),
     ));
 }
@@ -565,7 +565,7 @@ $public_pages[] = array(
                         // questions end.
                         $el('div', 'd-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 p-4 rounded-4 bg-body-tertiary', lang('Write to Us'), array(
                             $heading('h2', lang('Still have a question?'), 'ptv-display h5 mb-0'),
-                            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
                         )),
                     ), '', '8'), 120),
                 ), '4', 'center'),

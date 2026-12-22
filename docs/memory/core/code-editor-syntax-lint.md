@@ -9,6 +9,10 @@ description: The code editor's syntax lint (_syntaxLinter): what is marked, empt
 ## Why is an empty document not checked?
 - The HTML parser leaves a zero-length error node at the start of an empty document and the JSON parser reports an unexpected end, so every empty field was red until #629. An empty document, and a blank JSON one, return no marks.
 
+## Why is a PHP tag left open at the end not marked?
+- PHP code fields use the HTML grammar, which reads `<?php` as a processing instruction that must close. PHP leaves `?>` out at the end of a file and a Dynamic Region's code keeps its opening tag (`prepare_for_eval()`), so such a field was red at its first character. `_phpOpenToEnd()` skips the error at a `<?` that no `?>` follows (#17433).
+- Still marked: bare PHP (no `<?php`) read as HTML, issue #17428; XML self-closing tags such as the sitemap's `<xhtml:link/>`, issue #17429.
+
 ## Why does the lint parse the whole document first?
 - The engine parses in the background no further than 100,000 characters past the visible part (`MaxParseAhead`), and a tree cut there carries an error node at the cut. The lint read that tree: in a file over ~100 KB a valid line at the cut was marked (bootstrap.css 147 KB line 4958 `.label-danger[href]:focus {`, theme_modern.css line 5244), real errors after it were never shown, and an early run marked the cut of the first, shorter parse instead. Fixed in #1059 (issue #783).
 - Now the lint asks `ensureSyntaxTree(state, docLength, 50)` and reads the tree only when it covers the whole document. Each call parses for 50 ms and keeps its progress; the next slice follows after `setTimeout(…, 0)`, so a 2 MB file is parsed without freezing the page (measured: 2.4 MB CSS, error on the last line marked after ~4 s, longest main-thread block ~110 ms on a loaded test box). An edit reuses the tree outside the changed part, so the next lint is quick.

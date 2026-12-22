@@ -90,8 +90,9 @@ StyleDesigner.definePart('sketchbuild', function (K) {
     // edited stays; one edited whose box changed too is a clash (it stays
     // unless ticked); one not edited is built again when its box changed;
     // a new section is added and one gone from the sketch removed. A shared
-    // header or footer is never built again. Asked only when a section is
-    // removed or clashes.
+    // header or footer is never built again, nor a placed widget (`widget`
+    // in `built`) still of its kind: its edits live in the widget, not on
+    // the page. Asked only when a section is removed or clashes.
     function plan(sections, built, now) {
         var out = { stay: [], rebuild: [], add: [], remove: [], clash: [], ask: false };
         var seen = {};
@@ -104,7 +105,7 @@ StyleDesigner.definePart('sketchbuild', function (K) {
             if (!was || !Object.prototype.hasOwnProperty.call(now, id)) { out.add.push(id); return; }
             var edited = now[id] !== was.fp;
             var changed = secSig(s) !== was.sig;
-            if (!changed || SHARED[s.kind]) out.stay.push(id);
+            if (!changed || SHARED[s.kind] || (s.widget && was.widget === s.widget)) out.stay.push(id);
             else if (edited) out.clash.push(id);
             else out.rebuild.push(id);
         });
@@ -624,11 +625,15 @@ StyleDesigner.definePart('sketchbuild', function (K) {
     }
 
     // What the draft's root keeps: the sketch page and what each section
-    // was built from.
+    // was built from and its kind ("Write the texts" sends it); a section
+    // placed as a system widget says which.
     function meta(uid, page, r, made) {
         var secs = {};
         r.sections.forEach(function (s, i) {
-            if (made[i]) secs[String(s.id)] = { sig: secSig(s), fp: nodeFp(made[i]) };
+            if (!made[i]) return;
+            var sec = { sig: secSig(s), fp: nodeFp(made[i]), kind: String(s.kind || '') };
+            if (s.widget && made[i].type === 'shared_ref') sec.widget = s.widget;
+            secs[String(s.id)] = sec;
         });
         var copy = JSON.parse(JSON.stringify(page));
         delete copy.built;
@@ -858,6 +863,6 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         fill: function (h, frameId, node, head, body) { host = pinned || h; fill(frameId, node, head, body); },
         reading: function (h, frameId, boxId) { host = pinned || h; return reading(frameId, boxId); },
         escape: escape,
-        pure: { widgetOr: widgetOr, usedBlocks: usedBlocks, loose: loose, hash: hash, stepKind: stepKind, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
+        pure: { meta: meta, widgetOr: widgetOr, usedBlocks: usedBlocks, loose: loose, hash: hash, stepKind: stepKind, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
     };
 });
