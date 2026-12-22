@@ -98,19 +98,20 @@ function ws_ai_allowance_tools($tool, $row, $asker)
 }
 
 /**
- * The day's allowance in figures. Pure.
+ * The day's allowance in figures. A new day whose figure was not read yet is
+ * not known: other sites of the licence may have used its tokens. Pure.
  *
  * @param array|null $quota pg_ai_quota()
  * @param int        $now
  * @return array|null used, limit (0 = no daily limit), left and percent_left
- *                    (null with no limit), resets_at (0 when not known);
- *                    null while nothing is known
+ *                    (null with no limit), resets_at (0 when not known),
+ *                    checked (when it was read); null while not known
  */
 function ws_ai_allowance_figures($quota, $now)
 {
     $view = pg_ai_quota_view($quota, $now);
 
-    if (!is_array($view)) {
+    if (!is_array($view) || (((int) $quota['resets_at'] > 0) && ($now >= (int) $quota['resets_at']))) {
         return null;
     }
 
@@ -122,12 +123,13 @@ function ws_ai_allowance_figures($quota, $now)
         'left'         => $limited ? max(0, (int) $view['limit'] - (int) $view['used']) : null,
         'percent_left' => $limited ? (100 - (int) $view['percent']) : null,
         'resets_at'    => (int) $view['resets_at'],
+        'checked'      => (int) $quota['checked'],
     );
 }
 
 /**
  * What the model is told of the allowance: a figure, no daily limit, or not
- * known (nothing read yet, or a new day's figure not read yet). Counts and times are written as the site writes them. Pure but for
+ * known. Counts and times are written as the site writes them. Pure but for
  * the site's number and clock settings.
  *
  * @param array|null $quota pg_ai_quota()
@@ -141,18 +143,7 @@ function ws_ai_allowance_told($quota, $now)
     if ($figures === null) {
         return array(
             'known' => false,
-            'note'  => 'The site does not know today\'s figure yet. Say so; never guess one.',
-        );
-    }
-
-    // Still due after the gateway was asked: it did not answer.
-    $old = pg_ai_quota_due($quota, $now);
-
-    // Other sites of the licence may have used the new day's tokens.
-    if ($old && ((int) $quota['resets_at'] > 0) && ($now >= (int) $quota['resets_at'])) {
-        return array(
-            'known' => false,
-            'note'  => 'A new day has begun and its figure could not be read yet. Say so and that it can be asked again in a moment; never guess one.',
+            'note'  => 'The site has not read today\'s figure yet. Say so and that it can be asked again in a moment; never guess one.',
         );
     }
 
@@ -174,8 +165,9 @@ function ws_ai_allowance_told($quota, $now)
         $told['renews_at'] = pg_short_time_text($figures['resets_at'], 'time');
     }
 
-    if ($old) {
-        $note .= ' The newest count could not be read: say that this is the last one known, from ' . pg_short_time_text((int) $quota['checked']) . '.';
+    // Still due after the gateway was asked: it did not answer.
+    if (pg_ai_quota_due($quota, $now)) {
+        $note .= ' The newest count could not be read: say that this is the last one known, from ' . pg_short_time_text($figures['checked']) . '.';
     }
 
     $told['note'] = $note . ' Every site of the licence shares this allowance, and the answer you are writing is not counted yet: say both briefly. No money, and no guess of how many questions are left.';

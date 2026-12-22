@@ -5,8 +5,8 @@
  * Tests for Pinegrap AI saying how much of the day's AI tokens is left
  * (includes/workspace/ai_allowance.php): the answers, a day that has ended
  * since, no call to the gateway for a fresh figure, whom the tool is offered
- * to, the words that ask for it, and the allowance's times and the licence's
- * last day written in the site's date order and clock.
+ * to, the words that ask for it, the Site API's route of the same figures,
+ * and the allowance's times written in the site's date order and clock.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,8 +18,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 
 // A kept counter, read a moment before $now.
 function workspace_ai_allowance_left_quota($now, $overrides = array())
@@ -52,7 +59,7 @@ function test_workspace_ai_allowance_left_no_daily_limit()
 	pg_assert_same('none', $told['daily_limit']);
 	pg_assert_same(pg_ai_quota_number(1900), $told['used_tokens']);
 	pg_assert_false(isset($told['left_percent']) || isset($told['left_tokens']), 'no share of no limit');
-	pg_assert_same(array('used' => 1900, 'limit' => 0, 'left' => null, 'percent_left' => null, 'resets_at' => $now + 7200), ws_ai_allowance_figures($quota, $now));
+	pg_assert_same(array('used' => 1900, 'limit' => 0, 'left' => null, 'percent_left' => null, 'resets_at' => $now + 7200, 'checked' => $now - 5), ws_ai_allowance_figures($quota, $now));
 }
 
 function test_workspace_ai_allowance_left_not_known_is_said()
@@ -87,8 +94,8 @@ function test_workspace_ai_allowance_left_a_day_that_has_ended()
 
 	pg_assert_same(array('known', 'note'), array_keys($told), 'no figure of the new day');
 	pg_assert_same(false, $told['known']);
-	pg_assert_same($now - 3600 + 86400, ws_ai_allowance_figures($quota, $now)['resets_at'], 'the next renewal');
-	pg_assert_contains('A new day has begun', $told['note']);
+	pg_assert_same(null, ws_ai_allowance_figures($quota, $now));
+	pg_assert_contains('never guess', $told['note']);
 
 	$old = ws_ai_allowance_told(workspace_ai_allowance_left_quota($now, array('checked' => $now - PG_AI_QUOTA_TTL)), $now);
 	pg_assert_same(62, $old['left_percent'], 'an old figure of the same day');
@@ -212,4 +219,26 @@ function test_workspace_ai_allowance_left_no_fixed_date_patterns()
 
 	pg_assert_false(strpos($source, "date('d.m") !== false, 'no fixed date order');
 	pg_assert_same(1, substr_count($source, "date('H:i'"), 'only the model\'s "Now" line');
+}
+
+// Claude's half: the same figures by GET /workspace/ai-allowance.
+function test_workspace_ai_allowance_left_route()
+{
+	$routes = array_column(ws_ai_allowance_api_routes(), null, 'id');
+	$route = $routes['workspace.ai_allowance.get'];
+	$now = mktime(22, 0, 0, 12, 22, 2026);
+
+	pg_assert_true(in_array($route, ws_api_routes(), true), 'merged into the Workspace\'s routes');
+	pg_assert_same('GET', $route['method']);
+	pg_assert_same('workspace:read', $route['scope'], 'no new scope');
+	pg_assert_same('ws_api_ai_allowance_schema', ws_openapi_objects()[$route['returns']] ?? null, 'its answer is declared');
+	pg_assert_same('ai_allowance', ws_ai_parity_family_of('workspace.ai_allowance.get', ws_ai_parity()), 'read by both');
+
+	$known = ws_api_ai_allowance_present(ws_ai_allowance_figures(workspace_ai_allowance_left_quota($now), $now));
+	pg_assert_same(array(true, 1900, 5000, 3100, 62, api_time($now + 7200), api_time($now - 5)), array_values($known));
+	pg_assert_same(array_keys(ws_api_ai_allowance_schema()), array_keys($known), 'the fields declared');
+
+	$unknown = ws_api_ai_allowance_present(null);
+	pg_assert_same(false, $unknown['known']);
+	pg_assert_same(array(null), array_values(array_unique(array_slice($unknown, 1), SORT_REGULAR)), 'nothing guessed');
 }

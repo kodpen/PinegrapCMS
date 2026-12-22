@@ -1,6 +1,6 @@
 ---
 name: workspace-ai-allowance-left
-description: read_ai_allowance (parity PP21): Pinegrap AI says how much of the day's AI tokens is left; the four answers, whom it is offered to, when the gateway is asked, the allowance's times in the site's clock
+description: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock
 ---
 
 ## What does a person ask, and what do they hear?
@@ -9,7 +9,7 @@ description: read_ai_allowance (parity PP21): Pinegrap AI says how much of the d
 
 ## Where does the figure come from?
 - `includes/workspace/ai_allowance.php`: `ws_ai_quota_refresh()`, then `ws_ai_allowance_told(pg_ai_quota(), time())` over `pg_ai_quota_view()`, the licence card's own figure. The gateway is asked only when the kept figure is older than `PG_AI_QUOTA_TTL`; the counter's rules: `workspace-ai-token-counter.md`.
-- `ws_ai_allowance_figures()` (pure) gives used, limit, left, percent_left, resets_at: what a Site API route is to answer.
+- `ws_ai_allowance_figures()` (pure): used, limit, left, percent_left, resets_at, checked; null while not known.
 
 ## Which answers are there?
 - A figure; no daily limit (`limit` 0: only the tokens used); not known (`known` false: said so, never guessed).
@@ -21,6 +21,9 @@ description: read_ai_allowance (parity PP21): Pinegrap AI says how much of the d
 - Never a task, a note, the Studio, a flow's job, an MCP server's alias, a model assistant (its tokens are not the licence's) or the visitor assistant.
 - Tool group `allowance` of `ws_ai_tool_groups()`, by its words (hak, kota, limit, token, kredi, kalan, allowance, quota, left).
 - Its row in a talk's work list: "Read today's AI allowance".
+
+## What does Claude read?
+- `GET /workspace/ai-allowance` (`workspace.ai_allowance.get`, `api_ai_allowance.php`, scope `workspace:read`, MCP too): `known` and the same figures, `resets_at` and `counted_at` as moments; every figure null while `known` is false. Refreshed as the tool does. Family `ai_allowance` of `ws_ai_parity()`.
 
 ## How are the allowance's times written?
 - By the site's date order and clock (`ui/short-dates-site-order.md`), where a 12-hour site read "16:00" and "24.12.2026" before: when the day's and the month's allowance renews, "Next try" under a waiting request (`ws_time_label()`: with the day when it is not today), "Starts again at" on the licence card, and on the Pinegrap AI settings row "Valid until" and "Requests wait until".

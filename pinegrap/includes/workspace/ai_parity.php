@@ -223,6 +223,7 @@ function ws_ai_parity()
             'tools'  => array('read_module', 'propose_change'),
             'step'   => '',
         ),
+        'ai_allowance' => array('label' => 'What is left of today\'s AI allowance', 'area' => 'workspace', 'routes' => array('workspace.ai_allowance.get'), 'tools' => array('read_ai_allowance'), 'step' => ''),
         // Read only in the person's own talk, while they let it (ai_own_plans.php).
         'own_plans' => array('label' => 'A person\'s own plans, in their own talk', 'area' => 'workspace', 'routes' => array('workspace.personal_plans.list', 'workspace.personal_plans.get'), 'tools' => array('read_my_plans'), 'step' => ''),
         'plans' => array(
