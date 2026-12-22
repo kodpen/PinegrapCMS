@@ -1506,6 +1506,20 @@ function ws_calsync_write_calls(&$state, $plan, $key, callable $delete, callable
 }
 
 /**
+ * Whether the plans have their share of a run after the tasks had theirs: a
+ * tasks calendar deleted in the account says nothing of the plans calendar,
+ * which would otherwise never be written again, nor emptied once the plans
+ * switch is off. Pure.
+ *
+ * @param array $done ws_calsync_write() of the tasks: stopped, gone
+ * @return bool
+ */
+function ws_calsync_plans_run($done)
+{
+    return empty($done['stopped']) || !empty($done['gone']);
+}
+
+/**
  * The plans' share of a run: the plans calendar made when the switch is on
  * and it is not there yet, the person's own plans written into it, and once
  * the switch is off its events deleted and then the empty calendar. Never
@@ -1668,7 +1682,7 @@ function ws_calsync_sync_now($user_id)
     $until = date('Y-m-d', strtotime($today . ' 12:00:00 +' . WS_CALENDAR_FEED_AHEAD_DAYS . ' days'));
     $timezone = date_default_timezone_get();
     $error = '';
-    $stopped = false;
+    $done = array('stopped' => false, 'gone' => false);
     $read = array('ok' => true, 'error' => '');
     $plan = array('put' => array(), 'delete' => array(), 'left' => 0);
 
@@ -1722,15 +1736,14 @@ function ws_calsync_sync_now($user_id)
         $plan = ws_calsync_plan($wanted['bodies'], $state['written'], WS_CALSYNC_WRITES_MAX);
         $done = ws_calsync_write($state, $account['id'], $plan, $state['calendar_id'], 'written');
         $error = $done['error'];
-        $stopped = $done['stopped'];
         $answer['written'] = $done['written'];
         $answer['deleted'] = $done['deleted'];
     }
 
-    $left = $stopped ? 0 : (int) $plan['left'];
+    $left = $done['stopped'] ? 0 : (int) $plan['left'];
 
     // The plans take the calls the tasks left over.
-    if (!$stopped) {
+    if (ws_calsync_plans_run($done)) {
         $plans = ws_calsync_sync_plans($state, $viewer, $account['id'], WS_CALSYNC_WRITES_MAX - count($plan['put']) - count($plan['delete']), $since, $until, $timezone);
         $error = ($error !== '') ? $error : $plans['error'];
         $answer['written'] += $plans['written'];
