@@ -257,3 +257,15 @@ function test_mcp_blog_post_text()
 	pg_assert_contains('attached below as the resource pinegrap://forms/12/fields', $embedded['messages'][0]['content']['text']);
 	pg_assert_same(pg_mcp_prompt_kinds()['blog_post']['description'], $embedded['description']);
 }
+
+// A form without a status field, or with one no filter of its record page
+// reads, has no draft: publishes is null on every option and the record can
+// be on the site the moment it is sent, so the person is asked before that.
+function test_mcp_blog_post_text_asks_first_where_there_is_no_draft()
+{
+	$routes = mcp_blog_post_test_routes(array('forms:read', 'forms:write'));
+	$text = pg_mcp_prompt_result('blog_post', array('form_id' => '12'), 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+	pg_assert_contains('If no option has publishes false, the form has no draft', $text, 'what a missing draft option means');
+	pg_assert_contains('ask before you send it without dry_run', $text, 'and that the person is asked first');
+}
