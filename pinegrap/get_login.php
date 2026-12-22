@@ -108,7 +108,7 @@ function get_login($properties = array()) {
                 </div>';
         }
 
-        $output =
+        $output = pg_tr_script_screen(
             '<main class="container py-7 md:py-12">
                 <div class="card mx-auto shadow-sm" style="max-width: 28rem;">
                     <div class="card-body p-7">
@@ -149,7 +149,7 @@ function get_login($properties = array()) {
                         ' . $output_links . '
                     </div>
                 </div>
-            </main>';
+            </main>');
 
     // A login page on the system layout. The account field is plain text
     // for the same reason as on the default screen.

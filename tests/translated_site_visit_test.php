@@ -16,6 +16,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 // 'Open' is the state of a thing ("Offen", "Açık"); a button that opens
 // something takes a key whose translations are verbs. The collection card's
 // link is stored in the page, so it takes the word the product card uses.
@@ -30,4 +34,52 @@ function test_translated_site_open_is_a_verb_on_buttons()
 	$collection = (string) file_get_contents($js . 'style_designer_collection.js');
 	pg_assert_same(false, strpos($collection, "_sdT('Open')"), 'the collection card\'s link');
 	pg_assert_contains("contentType: 'link', text: _sdT('View')", $collection, 'the card\'s link says what the product card says');
+}
+
+// A screen a script draws without a page of the site never passes the
+// language pass of the pages: its forms and its links to other scripts carry
+// the language themselves, or the next answer came in the source language.
+function test_translated_site_script_screen_keeps_language()
+{
+	$software = PATH . SOFTWARE_DIRECTORY . '/';
+	$html = '<form action="' . $software . 'mfa.php" method="post"><input name="code"></form>'
+		. '<form method="get" action="x"><input name="q"></form>'
+		. '<form method="post"><input type="hidden" name="pg_lang" value="fr"></form>'
+		. '<a class="x" href="' . $software . 'forgot_password.php?send_to=%2F&amp;a=1">f</a><a href="/about">p</a><a href="https://other.test/pinegrap/index.php">o</a>';
+
+	pg_assert_same($html, pg_tr_script_screen($html, ''), 'the source language changes nothing');
+
+	$drawn = pg_tr_script_screen($html, 'fr');
+	pg_assert_contains('mfa.php" method="post"><input type="hidden" name="pg_lang" value="fr"><input name="code">', $drawn, 'a form that posts');
+	pg_assert_contains('<form method="get" action="x"><input name="q">', $drawn, 'a search form is left alone');
+	pg_assert_same(2, substr_count($drawn, 'name="pg_lang"'), 'a form that has the field gets no second one');
+	pg_assert_contains('forgot_password.php?send_to=%2F&amp;a=1&amp;pg_lang=fr"', $drawn, 'a link to a script');
+	pg_assert_contains('<a href="/about">p</a><a href="https://other.test/pinegrap/index.php">', $drawn, 'a page and another site stay');
+	pg_assert_same($drawn, pg_tr_script_screen($drawn, 'fr'), 'a second pass adds nothing');
+}
+
+function test_translated_site_script_screens_use_it()
+{
+	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	pg_assert_contains('pg_tr_script_screen($body)', $auth, 'pg_secure_card()');
+	pg_assert_contains('pg_tr_script_screen($card[2])', $auth, 'pg_secure_cards()');
+
+	foreach (array('mfa.php', 'get_login.php', 'tickets.php') as $file) {
+		pg_assert_contains('pg_tr_script_screen(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+// A redirect from one visitor script to the next has no language directory:
+// the second sign-in step answered in the source language.
+function test_translated_site_redirect_to_script_keeps_language()
+{
+	$software = PATH . SOFTWARE_DIRECTORY . '/';
+	pg_assert_same($software . 'mfa.php?pg_lang=fr', pg_tr_redirect_script_url($software . 'mfa.php', 'fr'));
+	pg_assert_same($software . 'registration_entrance.php?send_to=%2F&pg_lang=fr', pg_tr_redirect_script_url($software . 'registration_entrance.php?send_to=%2F', 'fr'));
+	pg_assert_same($software . 'mfa.php?pg_lang=de', pg_tr_redirect_script_url($software . 'mfa.php?pg_lang=de', 'fr'), 'one it has stays');
+	pg_assert_same($software . 'welcome.php', pg_tr_redirect_script_url($software . 'welcome.php', 'fr'), 'the panel keeps its own language');
+	pg_assert_same(PATH . 'about', pg_tr_redirect_script_url(PATH . 'about', 'fr'), 'a page has its directory');
+	pg_assert_same('https://pay.test' . $software . 'mfa.php', pg_tr_redirect_script_url('https://pay.test' . $software . 'mfa.php', 'fr'), 'another site');
+	pg_assert_same($software . 'mfa.php', pg_tr_redirect_script_url($software . 'mfa.php', ''), 'the source language');
+	pg_assert_contains('pg_tr_redirect_script_url($rewritten, pg_tr_language())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/seo.php'));
 }

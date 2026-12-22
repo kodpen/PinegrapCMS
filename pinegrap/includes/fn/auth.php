@@ -5868,7 +5868,7 @@ function pg_secure_card($icon, $title, $body)
             <div class="card mx-auto shadow-sm" style="max-width: 28rem;">
                 <div class="card-body p-7">
                     <h1 class="h4 mb-5"><i class="bi ' . h($icon) . ' me-3" aria-hidden="true"></i>' . h($title) . '</h1>
-                    ' . $body . '
+                    ' . pg_tr_script_screen($body) . '
                 </div>
             </div>
         </main>';
@@ -5893,7 +5893,7 @@ function pg_secure_cards(array $cards, $messages = '')
                 <div class="card shadow-sm h-100">
                     <div class="card-body p-7">
                         <h' . $level . ' class="h4 mb-5"><i class="bi ' . h($card[0]) . ' me-3" aria-hidden="true"></i>' . h($card[1]) . '</h' . $level . '>
-                        ' . $card[2] . '
+                        ' . pg_tr_script_screen($card[2]) . '
                     </div>
                 </div>
             </div>';
