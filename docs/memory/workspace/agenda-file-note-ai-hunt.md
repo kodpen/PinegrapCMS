@@ -1,5 +1,5 @@
 ---
-name: pinegrap-ai-agenda-file-note-hunt
+name: agenda-file-note-ai-hunt
 description: Bug hunt of Pinegrap AI's calendar, booking, comment, submission, file and note writes (2026-12-22): what was fixed, what read clean, what was left as issues
 ---
 

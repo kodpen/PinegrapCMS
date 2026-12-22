@@ -28,4 +28,4 @@ description: Pinegrap AI proposes a file posted in a channel and a message's fil
 - A `message_file` update cannot be proposed yet: #17542.
 - Tests: `tests/workspace_ai_file_kinds_test.php`. Not run against a database: the writers' posts and replaces.
 
-Related: pinegrap-ai-agenda-file-note-hunt.md, docs/memory/api/workspace-office-file-writes-api.md, workspace-office-edits.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md
+Related: agenda-file-note-ai-hunt.md, docs/memory/api/workspace-office-file-writes-api.md, workspace-office-edits.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md

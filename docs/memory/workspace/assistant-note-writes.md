@@ -30,4 +30,4 @@ description: Pinegrap AI proposes a note kept in a group, moved, shared to chang
 - A plan item changed or deleted, the asker's status and quiet hours: the next part of PP5g.
 - PR #17395 (PP5g, notes part).
 
-Related: pinegrap-ai-agenda-file-note-hunt.md, pinegrap-ai-workspace-writes.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md
+Related: agenda-file-note-ai-hunt.md, pinegrap-ai-workspace-writes.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md

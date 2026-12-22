@@ -26,4 +26,4 @@ description: PP4c writes: a comment deleted, a form submission made or deleted, 
 - Campaigns, contact groups and event locations: `pinegrap-ai-campaign-writes.md` (PP4e); the design routes check: `designer/studio-assistant-design-routes.md`. PP4f: the translations routes (glossary save and delete, an update started), a new campaign, contact group members, the design tools the check names. PP4d (store): product attributes, a new offer, cart quotes, commissions, store settings, a gift card delete.
 - The parity register (`ai_parity.php`) names propose_change for the calendars family (PP5c).
 
-Related: pinegrap-ai-agenda-file-note-hunt.md, pinegrap-ai-content-writes.md, pinegrap-ai-store-writes.md, workspace-record-changes.md, assistant-job-leave.md, docs/memory/plans/pinegrap-ai-claude-parity.md
+Related: agenda-file-note-ai-hunt.md, pinegrap-ai-content-writes.md, pinegrap-ai-store-writes.md, workspace-record-changes.md, assistant-job-leave.md, docs/memory/plans/pinegrap-ai-claude-parity.md
