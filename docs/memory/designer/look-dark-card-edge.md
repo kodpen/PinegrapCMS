@@ -19,13 +19,14 @@ description: The thin light edge of a card, list and menu on a dark page in the 
 ## What does a custom look made from one of the six get?
 - `pg_design_custom_look_css()` copies the base look's dark block, then its light block, behind its own (`_pg_design_look_mode_css()`), when neither "Lines" nor "Shadows" was changed in the builder.
 - With either changed, no block is written: the person's choice stays as made, in dark mode too, even when it equals the base look's own value.
-- A custom look saved before this has no edge on a dark page until it is saved again.
+- "Lines" set to Thin or Thick also gives a colour to a card line (`var(--bs-border-color-translucent)`), hovered card and menu line (the card's) that is `transparent` in the base look (all three in Pill and Layered; the menu alone in Display, Glass, Organic, Playful and Luxe): only the width was written, and no line was drawn (#17621).
+- A custom look saved before these has no edge on a dark page until it is saved again.
 
 ## What was left as it is?
 - A design whose variables choose a shadow keeps that shadow, without the ring.
 - Modal, offcanvas, toast and popover read `--pg-shadow` or `--pg-shadow-lg`: no ring.
 
 ## What guards it?
-- `tests/dark_card_edge_test.php`: the ring of each look, the light block holding the look's own shadows and standing last, and every look with a card border of 0 having the ring or being on the test's measured list (empty today); a custom look's blocks with nothing, with every other control, and with a line or a shadow changed.
+- `tests/dark_card_edge_test.php`: the ring of each look, the light block holding the look's own shadows and standing last, and every look with a card border of 0 having the ring or being on the test's measured list (empty today); a custom look's blocks with nothing, with every other control, and with a line or a shadow changed; the colour of a chosen line in every look.
 
 Related: docs/memory/designer/design-theme-dark-lines.md, docs/memory/designer/design-theme-dark-filled-parts.md, docs/memory/designer/design-theme-look-and-palette.md

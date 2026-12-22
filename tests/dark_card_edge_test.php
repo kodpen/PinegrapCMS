@@ -7,7 +7,8 @@
  * light ring in front of its card, list and menu shadows in dark mode, a
  * light section inside a dark page keeps the look's own shadows, and a
  * custom look or a design's variables start from those. A custom look keeps
- * the ring of its base look while its lines and shadows are the look's.
+ * the ring of its base look while its lines and shadows are the look's, and a
+ * line chosen for it is seen whatever its base look's line colour is.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -174,5 +175,28 @@ function test_dark_card_edge_a_custom_look_of_another_base_is_one_block()
 		$css = pg_design_custom_look_css($key, array(), 'Ours');
 		pg_assert_same(array(), dark_card_edge_test_css_block($css, '[data-bs-theme=dark]'), $key . ': no dark block');
 		pg_assert_same(array(), dark_card_edge_test_css_block($css, '[data-bs-theme=light]'), $key . ': no light block');
+	}
+}
+
+// The colour of the card's, the hovered card's and the menu's line. Pill and
+// Layered leave all three transparent, five more looks the menu's.
+function test_dark_card_edge_a_chosen_line_has_a_colour()
+{
+	$colours = array(
+		'--pg-card-border-color'       => 'var(--bs-border-color-translucent)',
+		'--pg-card-hover-border-color' => 'var(--pg-card-border-color)',
+		'--pg-menu-border-color'       => 'var(--pg-card-border-color)',
+	);
+	foreach (array_keys(pg_design_looks()) as $key) {
+		$base = pg_design_look_tokens($key);
+		foreach (array('0', '1', '2') as $option) {
+			$own = dark_card_edge_test_css_block(pg_design_custom_look_css($key, array('border' => $option), 'Ours'), ":root,\n[data-bs-theme]");
+			pg_assert_same($option . 'px', $own['--pg-card-border-width'], $key . ': the width of line ' . $option);
+			foreach ($colours as $name => $colour) {
+				$was  = isset($base[$name]) ? $base[$name] : null;
+				$want = ($was === 'transparent' && $option !== '0') ? $colour : $was;
+				pg_assert_same($want, isset($own[$name]) ? $own[$name] : null, $key . ': ' . $name . ' with line ' . $option);
+			}
+		}
 	}
 }

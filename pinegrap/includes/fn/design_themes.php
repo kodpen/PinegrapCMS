@@ -1174,6 +1174,12 @@ function pg_design_custom_look_css($base, $controls, $name)
         $b = (int)$defs['border']['options'][$pick['border']]['value'];
         $t['--pg-border-width']      = max(1, $b) . 'px';
         $t['--pg-card-border-width'] = $b . 'px';
+        // A look without a card border may leave its line colours transparent:
+        // a line chosen here takes the colour base.css gives a card's line,
+        // and a hovered card and a menu take the card's.
+        foreach (array('--pg-card-border-color' => 'var(--bs-border-color-translucent)', '--pg-card-hover-border-color' => 'var(--pg-card-border-color)', '--pg-menu-border-color' => 'var(--pg-card-border-color)') as $line => $colour) {
+            if ($b > 0 && isset($t[$line]) && $t[$line] === 'transparent') $t[$line] = $colour;
+        }
     }
     if (isset($pick['shadow'])) {
         $shadows = _pg_design_look_shadows();
