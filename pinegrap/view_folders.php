@@ -1208,6 +1208,13 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
 /* The check shows only on a selected tile: a hover bubble that drew it looked
    selected, as on the tile that moves under the pointer after a delete. */
 .explorer-item.selected .sel-dot { background: var(--pg-primary); border-color: var(--pg-primary); color: var(--pg-on-accent); }
+/* A finger has neither hover nor Ctrl, so the circle is its only way to pick a
+   second item: it is always drawn there, and answers beyond its own edge. */
+@media (hover: none) {
+    .explorer-item .sel-dot { display: flex; }
+    .explorer-item .sel-dot::before { content: ''; position: absolute; inset: -.6rem; }
+}
+#explorer_list_table .sel-dot { position: relative; top: auto; left: auto; display: inline-flex; margin-right: .5rem; vertical-align: middle; }
 .item-thumb-area { height: var(--pg-tile-thumb); display: flex; align-items: center; justify-content: center; margin-bottom: .3rem; }
 .explorer-item .item-icon { font-size: var(--pg-tile-icon); line-height: 1; position: relative; display: inline-block; }
 
@@ -2525,6 +2532,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // own folder, whose files already belong to a conversation.
     var wsSend = <?php echo $explorer_ws_send ? 'true' : 'false'; ?>;
     var wsFolderId = <?php echo (int) $explorer_ws_folder_id; ?>;
+
+    // Without hover a list row draws the selection circle a tile has.
+    var touchOnly = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+    var SEL_DOT_HTML = '<span class="sel-dot" data-role="sel"><span class="bi bi-check-lg"></span></span>';
 
     // The narrowest and widest a list column may be made.
     var COLUMN_MIN_WIDTH = 48;
@@ -5760,7 +5771,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 var classes = itemClasses(item);
                 html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
                     '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
-                    '<span class="sel-dot" data-role="sel"><span class="bi bi-check-lg"></span></span>' +
+                    SEL_DOT_HTML +
                     stockDotHtml(item) +
                     seoChipHtml(item) +
                     '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
@@ -5958,7 +5969,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var filesColumns = (state.mode === 'all') && ((state.allFilter === '') || (state.allFilter === 'images'));
         var columns = [];
 
-        columns.push({ id: 'icon', w: 46, cls: 'text-center', cell: function (item) { return itemIconHtml(item, false); } });
+        columns.push({ id: 'icon', w: touchOnly ? 76 : 46, cls: 'text-center', cell: function (item) { return (touchOnly ? SEL_DOT_HTML : '') + itemIconHtml(item, false); } });
 
         columns.push({
             id: 'name', key: 'name', label: L.name, w: 260,
@@ -17542,6 +17553,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     content.addEventListener('dblclick', function (event) {
         var element = event.target.closest('.explorer-item');
         if (!element) { return; }
+
+        // Two quick taps on the circle pick and unpick.
+        if (event.target.closest('[data-role="sel"]')) { return; }
+
         var item = findItem(element.getAttribute('data-kind'), element.getAttribute('data-id'));
         if (!item) { return; }
 
