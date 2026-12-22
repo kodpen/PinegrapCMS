@@ -162,6 +162,11 @@ function test_ws_ai_post_pages_change()
 	pg_assert_same('values.body: give the article its body as HTML.', ws_ai_post_pages_change($home, array('title' => 'T'))['error']);
 	pg_assert_same('values.body: nothing of it is left once cleaned.', ws_ai_post_pages_change($home, array('title' => 'T', 'body' => '<script>x</script>'))['error']);
 	pg_assert_same('values must be an object of field name => value.', ws_ai_post_pages_change($home, null)['error']);
+
+	// Longer than a page's place takes: said as that, not as a changed template.
+	pg_assert_same('values.body: at most ' . WS_ASSIST_PT_TEXT_MAX . ' characters with its markup; this one has ' . (WS_ASSIST_PT_TEXT_MAX + 1) . '. Write it shorter.',
+		ws_ai_post_pages_change($home, array('title' => 'T', 'body' => '<p>' . str_repeat('a', WS_ASSIST_PT_TEXT_MAX - 6) . '</p>'))['error']);
+	pg_assert_true(empty(ws_ai_post_pages_change($home, array('title' => 'T', 'body' => '<p>' . str_repeat('a', WS_ASSIST_PT_TEXT_MAX - 7) . '</p>'))['error']), 'the longest one fits');
 }
 
 // The new page change's check lets only the article's body place take new

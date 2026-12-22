@@ -276,6 +276,11 @@ function ws_ai_post_pages_change($home, $values)
         return array('error' => 'values.body: nothing of it is left once cleaned.');
     }
 
+    // The new page change refuses a longer text as one the template lost.
+    if (mb_strlen($body) > WS_ASSIST_PT_TEXT_MAX) {
+        return array('error' => 'values.body: at most ' . WS_ASSIST_PT_TEXT_MAX . ' characters with its markup; this one has ' . mb_strlen($body) . '. Write it shorter.');
+    }
+
     $words = array((string) $home['__body_key'] => $body);
 
     // A place drawn escaped takes the title as it is: escaped here too, an
