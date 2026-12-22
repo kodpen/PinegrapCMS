@@ -3083,13 +3083,15 @@ function pg_page_max_snippet_message($page_name)
  * ASCII after the host are percent-encoded, the form the automatic address
  * has. '' when the page names none, or when what is stored no longer passes
  * pg_page_canonical_url_check() (written outside the software): the page
- * then keeps the automatic address rather than naming a broken one.
+ * then keeps the automatic address rather than naming a broken one. On a
+ * site in a subfolder a path typed without the folder gets it in front.
  *
  * @param string|null $stored
  * @param string      $base
+ * @param string|null $folder the site's folder, PATH when not given
  * @return string unescaped; the caller escapes it for HTML
  */
-function pg_page_canonical_href($stored, $base)
+function pg_page_canonical_href($stored, $base, $folder = null)
 {
     $check = pg_page_canonical_url_check($stored);
 
@@ -3101,7 +3103,8 @@ function pg_page_canonical_href($stored, $base)
 
     if ($value[0] === '/') {
         $host_part = rtrim((string) $base, '/');
-        $rest = $value;
+        $folder = ($folder === null) ? (defined('PATH') ? PATH : '/') : $folder;
+        $rest = pg_site_path_in_folder($value, $folder);
     } else {
         // Scheme and host are left as typed: an internationalised host name
         // is not percent-encoded.
