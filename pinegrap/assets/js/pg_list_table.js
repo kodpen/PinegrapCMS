@@ -2362,20 +2362,14 @@
         this.filling = true;
         this.root.setAttribute('aria-busy', 'true');
 
-        window.fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'list_table_rows',
-                token: window.software_token || '',
-                list: this.name,
-                params: this.params,
-                shown: shown,
-                ids: ids
-            })
-        }).then(function (response) {
-            return response.json().catch(function () { return null; });
+        window.pgTokenFetch({
+            action: 'list_table_rows',
+            list: this.name,
+            params: this.params,
+            shown: shown,
+            ids: ids
+        }).catch(function () {
+            return null;
         }).then(function (answer) {
             if (!answer || (answer.status !== 'success')) {
                 throw new Error((answer && answer.message) || '');
