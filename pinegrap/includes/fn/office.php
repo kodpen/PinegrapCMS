@@ -3148,6 +3148,13 @@ function pg_office_csv_read($path, $name, $choice = array())
     // the record cut short is left out by the reading. The search ends
     // before the one byte read past the limit.
     $whole = (strlen($bytes) <= PG_OFFICE_MAX_CSV);
+    // UTF-16 with its mark, as "Unicode" exports are written: read on as the
+    // UTF-8 it says the same in.
+    $utf16 = pg_csv_utf16_mark_encoding($bytes);
+
+    if ($utf16 !== '') {
+        $bytes = (string) mb_convert_encoding(substr($bytes, 2, (strlen($bytes) - 2) & ~1), 'UTF-8', $utf16);
+    }
 
     if (!$whole) {
         $line_end = max((int) strrpos($bytes, "\n", -2), (int) strrpos($bytes, "\r", -2));
@@ -3158,7 +3165,9 @@ function pg_office_csv_read($path, $name, $choice = array())
     $delimiters = pg_office_csv_delimiters();
     $encoding = isset($choice['encoding']) ? (string) $choice['encoding'] : '';
 
-    if (!in_array($encoding, array('utf-8', 'windows-1254'), true)) {
+    if ($utf16 !== '') {
+        $encoding = 'utf-8';
+    } elseif (!in_array($encoding, array('utf-8', 'windows-1254'), true)) {
         $encoding = pg_office_csv_encoding($bytes);
     }
 
