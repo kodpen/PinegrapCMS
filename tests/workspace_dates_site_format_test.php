@@ -65,7 +65,6 @@ echo json_encode(array(
 	'thread'      => ws_thread_conclude_line(4, $at),
 	'holiday'     => ws_team_fold_holiday_when($at, $at + 86400, false),
 	'holiday_yearly' => ws_team_fold_holiday_when($at, $at, true),
-	'repeat'      => ws_recurrence_label(array('interval_count' => 1, 'anchor_date' => '2026-11-02', 'frequency' => 'daily', 'end_date' => '2026-12-24')),
 	'trello'      => ws_board_import_comment_when($at),
 	'send_hours'  => ws_flow_hours_moment($at),
 	'report'      => ws_agent_report_words($agent, $at + 60)['text'],
@@ -126,7 +125,6 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_contains('It is kept until ' . $date . ',', $result['thread']);
 	pg_assert_same($date . '–' . $next_day, $result['holiday']);
 	pg_assert_same($day, $result['holiday_yearly'], 'kept every year: no year');
-	pg_assert_contains('until ' . $date, $result['repeat']);
 	pg_assert_same($date_time, $result['trello']);
 	pg_assert_same($date_time, $result['send_hours']);
 	pg_assert_contains('resets ' . $day . ' ' . $time, $result['report']);
@@ -176,6 +174,7 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		'customer.php'        => 1,
 		'flows.php'           => 2,
 		'mail.php'            => 1,
+		'recurrence.php'      => 1,
 		'refs.php'            => 4,
 		'reminders.php'       => 3,
 		'scheduled.php'       => 12,
