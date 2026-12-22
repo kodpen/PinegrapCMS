@@ -4227,10 +4227,39 @@ function pg_page_form_was_fields($opened, $posted)
     $output = '';
 
     foreach ($opened as $field => $value) {
-        $output .= '<input type="hidden" name="' . h($field) . '_was" value="' . h(pg_page_form_was_value($posted[$field . '_was'] ?? $value)) . '" />';
+        $output .= '<input type="hidden" name="' . h($field) . '_was" value="' . h((string) ($posted[$field . '_was'] ?? $value ?? '0')) . '" />';
     }
 
     return $output;
+}
+
+/**
+ * Whether two values of a page form field are the same one. A browser posts
+ * every line break as CRLF. An empty box and 0 are the same but for the
+ * snippet length, where empty is no limit set and 0 is no snippet. The rich
+ * text editor lays out the space between tags anew in a message nobody
+ * touched. Pure.
+ *
+ * @param string $field
+ * @param mixed  $one
+ * @param mixed  $other
+ * @return bool
+ */
+function pg_page_form_same_value($field, $one, $other)
+{
+    $one = str_replace("\r\n", "\n", is_scalar($one) ? (string) $one : '');
+    $other = str_replace("\r\n", "\n", is_scalar($other) ? (string) $other : '');
+
+    if ($field === 'max_snippet') {
+        return $one === $other;
+    }
+
+    if (in_array($field, array('custom_form_confirmation_message', 'custom_form_return_message'), true)) {
+        $one = trim((string) preg_replace('/>\s+</', '><', $one));
+        $other = trim((string) preg_replace('/>\s+</', '><', $other));
+    }
+
+    return pg_page_form_was_value($one) === pg_page_form_was_value($other);
 }
 
 /**
@@ -4250,14 +4279,15 @@ function pg_page_form_unmoved($post, $field)
         return false;
     }
 
-    return pg_page_form_was_value($value) === pg_page_form_was_value($was);
+    return pg_page_form_same_value($field, $value, $was);
 }
 
 /**
  * The posted page form with every field nobody changed on the screen set to
  * what is stored now. The form posts all it was opened with, so a save of a
  * new title moved a page back out of the private folder a colleague had moved
- * it to meanwhile. A field changed on the screen is written as posted. Pure.
+ * it to meanwhile. A field changed on the screen is written as posted, and so
+ * is one that is stored as posted. Pure.
  *
  * @param array $post    The posted form
  * @param array $stored  Field name => the value stored now
@@ -4266,12 +4296,160 @@ function pg_page_form_unmoved($post, $field)
 function pg_page_form_keep_unmoved($post, $stored)
 {
     foreach ($stored as $field => $value) {
-        if (pg_page_form_unmoved($post, $field)) {
-            $post[$field] = pg_page_form_was_value($value);
+        if (pg_page_form_unmoved($post, $field) && !pg_page_form_same_value($field, $post[$field] ?? '', $value)) {
+            $post[$field] = (string) ($value ?? '0');
         }
     }
 
     return $post;
+}
+
+/**
+ * Whether a save keeps the page's type and settings because the type was
+ * changed while the form was open: nobody touched the type on the screen, and
+ * the page has another one now. The posted settings belong to the old type.
+ * Pure.
+ *
+ * @param array  $post
+ * @param string $stored  The page's type now
+ * @return bool
+ */
+function pg_page_form_type_moved($post, $stored)
+{
+    return pg_page_form_unmoved($post, 'type') && ((string) ($post['type'] ?? '') !== (string) $stored);
+}
+
+/**
+ * The page's own texts, comment settings and robots directives as Edit Page
+ * draws them, for pg_page_form_was_fields() and pg_page_form_keep_unmoved().
+ * While comments are off the screen shows their switches as a page that turns
+ * comments on starts with. Pure.
+ *
+ * @param array $row     The page row
+ * @param bool  $extras  pg_page_seo_extras_ready()
+ * @return array  Field name => value
+ */
+function pg_page_form_page_fields($row, $extras)
+{
+    $fields = array(
+        'title' => (string) $row['page_title'],
+        'meta_description' => (string) $row['page_meta_description'],
+        'search_keywords' => (string) $row['page_search_keywords'],
+    );
+
+    foreach (array(
+        'comments', 'comments_label', 'comments_message', 'comments_rating', 'comments_allow_new_comments',
+        'comments_disallow_new_comment_message', 'comments_automatic_publish', 'comments_allow_user_to_select_name',
+        'comments_require_login_to_comment', 'comments_allow_file_attachments', 'comments_show_submitted_date_and_time',
+        'comments_administrator_email_to_email_address', 'comments_administrator_email_subject',
+        'comments_administrator_email_conditional_administrators', 'comments_submitter_email_page_id',
+        'comments_submitter_email_subject', 'comments_watcher_email_page_id', 'comments_watcher_email_subject',
+        'comments_watchers_managed_by_submitter',
+    ) as $field) {
+        $fields[$field] = (string) $row[$field];
+    }
+
+    $fields['comments_label'] = pg_comment_label_stored($fields['comments_label']);
+
+    if ((int) $fields['comments'] !== 1) {
+        $fields['comments_allow_new_comments'] = '1';
+        $fields['comments_automatic_publish'] = '1';
+        $fields['comments_allow_user_to_select_name'] = '1';
+        $fields['comments_show_submitted_date_and_time'] = '1';
+        $fields['comments_require_login_to_comment'] = '0';
+        $fields['comments_allow_file_attachments'] = '0';
+    }
+
+    if ($extras) {
+        $fields['canonical_url'] = (string) $row['canonical_url'];
+        $fields['noarchive'] = (string) $row['noarchive'];
+        $fields['max_snippet'] = (string) $row['max_snippet'];
+    }
+
+    return $fields;
+}
+
+/**
+ * The settings of a page's type as the form draws them, by field name: the
+ * columns of the type's own table this user's form posts
+ * (pg_page_form_type_properties_from_post()), each named after its type. The
+ * records a type keeps beside its table (calendars, form list views, the
+ * WhatsApp message and support request of a form) are not among them.
+ *
+ * @param string $page_type
+ * @param int    $page_id
+ * @param array  $row        The type's row (get_page_type_properties())
+ * @return array  Field name => value
+ */
+function pg_page_form_type_stored_fields($page_type, $page_id, $row)
+{
+    if (!$row) {
+        return array();
+    }
+
+    $columns = pg_page_form_type_properties_from_post($page_type, 0, array('custom_form_collection_shown' => '1'));
+    unset($columns['page_id']);
+
+    if (($page_type == 'custom form') && (ECOMMERCE == true) && USER_MANAGE_ECOMMERCE) {
+        $columns += array('offer' => '', 'offer_id' => '', 'offer_days' => '', 'offer_eligibility' => '');
+    }
+
+    $prefix = str_replace(' ', '_', $page_type) . '_';
+    $fields = array();
+
+    foreach (array_intersect_key($row, $columns) as $column => $value) {
+        $fields[$prefix . $column] = (string) $value;
+    }
+
+    if ($page_type == 'photo gallery') {
+        $fields[$prefix . 'number_of_columns'] = pg_page_form_photo_gallery_columns_shown($row['number_of_columns'] ?? null);
+    }
+
+    if ($page_type == 'custom form') {
+        foreach (array('confirmation_message', 'return_message') as $column) {
+            $fields[$prefix . $column] = prepare_rich_text_editor_content_for_output($fields[$prefix . $column] ?? '');
+        }
+
+        if (isset($fields[$prefix . 'schema_author'])) {
+            $author = pg_blogposting_author_choice($fields[$prefix . 'schema_author']);
+            $fields[$prefix . 'schema_author'] = $author['source'];
+            $fields[$prefix . 'schema_author_field_id'] = (string) $author['field_id'];
+        }
+
+        if (isset($fields[$prefix . 'schema_type'])) {
+            $fields[$prefix . 'schema_type'] = pg_record_schema_type($fields[$prefix . 'schema_type']);
+        }
+
+        // The switch shows the rule's answer until somebody chooses.
+        if (function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+            $facts = pg_form_awaits_reply_facts(array((int) $page_id));
+            $fields[$prefix . 'awaits_reply'] = !empty($facts[(int) $page_id]['waits']) ? '1' : '0';
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * The "Write with AI" marks a save writes when it kept a title or description
+ * somebody else changed meanwhile: such a text has the mark it is stored
+ * with, the others the one the form posted. Pure.
+ *
+ * @param mixed $posted  The posted ai_fields
+ * @param array $marked  The columns marked as stored (pg_ai_fields_marked())
+ * @param array $kept    The columns whose stored text was kept
+ * @return mixed  $posted itself when nothing was kept or it is no list
+ */
+function pg_page_form_kept_ai_fields($posted, $marked, $kept)
+{
+    $list = pg_ai_fields_posted($posted);
+
+    if (!$kept || ($list === null)) {
+        return $posted;
+    }
+
+    return json_encode(array_values(array_merge(array_diff($list, $kept), array_intersect($marked, $kept))));
 }
 
 /**
