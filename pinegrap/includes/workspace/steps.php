@@ -3701,8 +3701,8 @@ function ws_step_row_cells($text)
 }
 
 /**
- * Does a cell's value read a value of the run ({{node.*}}, {{trigger.*}}),
- * known only as the box runs? A record link's id may. Pure.
+ * Does a cell's value read a value of the run ({{node.*}}, {{trigger.*}})
+ * or a variable of the flow ({{var.*}}), known only as the box runs? A record link's id may. Pure.
  *
  * @param mixed $value
  * @return bool
@@ -3719,7 +3719,7 @@ function ws_step_row_value_in($value)
         return false;
     }
 
-    return is_string($value) && (preg_match(WS_STEP_VALUE_PATTERN, $value) === 1);
+    return is_string($value) && ((preg_match(WS_STEP_VALUE_PATTERN, $value) === 1) || !empty(ws_flow_variable_names_read($value)));
 }
 
 /**
@@ -3739,8 +3739,8 @@ function ws_step_row_id($text)
 }
 
 /**
- * Does a row text name a row: a whole number from 1, or one value of the
- * run alone, such as the row that started the flow ({{trigger.row_id}}) or
+ * Does a row text name a row: a whole number from 1, one variable of the
+ * flow alone, or one value of the run alone, such as the row that started the flow ({{trigger.row_id}}) or
  * one an earlier box added? Pure.
  *
  * @param string $text
@@ -3775,6 +3775,10 @@ function ws_step_row_text_fault($text)
 
     if (preg_match('/^-?[0-9]+$/', $text)) {
         return ((int) $text <= 0) ? 'below_one' : 'not_row';
+    }
+
+    if (ws_flow_variable_alone($text)) {
+        return '';
     }
 
     return ((preg_replace(WS_STEP_VALUE_PATTERN, '', $text, -1, $count) === '') && ($count === 1)) ? '' : 'not_row';

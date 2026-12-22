@@ -237,6 +237,20 @@ function ws_flow_variable_names_read($text)
 }
 
 /**
+ * Is a text one variable alone ({{var.<name>}}, a fallback allowed), which
+ * a box that takes one value reads as it is? Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function ws_flow_variable_alone($text)
+{
+    $text = trim((string) $text);
+
+    return (preg_match(WS_FLOW_VARIABLE_PATTERN, $text, $match) === 1) && ($match[0] === $text);
+}
+
+/**
  * bad_reference for each box that reads a variable the flow does not
  * declare, once per box and name. Pure.
  *
