@@ -1,0 +1,50 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the Studio Assistant adds to the site when the design or
+ * the site has something of the kind already (includes/fn/designer_ai_site.php):
+ * a second plain page or form, the kit pages and folders the site has, a
+ * folder's name already taken, addresses in other letters, and an
+ * operation named in capitals (includes/fn/designer_ai_place.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+require_once(__DIR__ . '/helpers/template_threads.php');
+
+// The template an operation opens as beside what the design has open.
+function _designer_ai_site_add_hunt_tpl($op, $open, $saved = array())
+{
+	$check = pg_design_ai_site_check($op, true);
+	pg_assert_true($check['ok'], $check['error']);
+	$tpl = pg_design_ai_site_template($check['add'], _tpl_threads_tpl(pg_site_kit_source_id()));
+
+	return pg_design_ai_site_link_held($tpl, pg_design_ai_site_held($check['add'], $open, $saved));
+}
+
+function test_designer_ai_site_add_hunt_a_second_page_and_form_are_added()
+{
+	$open = array(
+		array('key' => 'page', 'tab' => 'tpla1_page', 'name' => 'about'),
+		array('key' => 'form', 'tab' => 'tpla2_form', 'name' => 'recipe'),
+		array('key' => 'login', 'tab' => 'tpla3_login', 'name' => 'login'),
+	);
+	$page = _designer_ai_site_add_hunt_tpl(array('op' => 'add_page', 'title' => 'Team'), $open);
+	pg_assert_same(array('team'), array_column($page['pages'], 'name'), 'a plain page is its own, whatever plain page is open');
+
+	$form = _designer_ai_site_add_hunt_tpl(array('op' => 'add_form', 'title' => 'Job', 'fields' => array(array('label' => 'Name'))), $open);
+	pg_assert_same(array('job'), array_column($form['pages'], 'name'), 'and so is a form');
+	pg_assert_same(array('form'), array_keys($form['widgets']), 'with its widget');
+
+	$login = _designer_ai_site_add_hunt_tpl(array('op' => 'add_page', 'type' => 'login'), $open);
+	pg_assert_same(array(), $login['pages'], 'the sign-in page open already is not added twice');
+}

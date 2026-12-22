@@ -794,6 +794,24 @@ function pg_design_ai_site_named_pages($config, $saved)
 }
 
 /**
+ * The pages an addition is not made beside and its settings and links
+ * reach: those the design has open. A plain page and a form are their own
+ * each time, so what is open says nothing about them. Pure.
+ *
+ * @param array $add  pg_design_ai_site_check()'s add
+ * @param array $open the design's tabs, as the Studio sends them (key, tab, name)
+ * @return array for pg_design_ai_site_link_held()
+ */
+function pg_design_ai_site_held($add, $open)
+{
+    if (($add['kind'] === 'folder') || ($add['kind'] === 'form') || (($add['kind'] === 'page') && ($add['type'] === 'standard'))) {
+        return array();
+    }
+
+    return $open;
+}
+
+/**
  * An addition opened for the Studio at Apply: checked again (what the
  * browser sends is not trusted), cut as a template and opened the way a
  * design template opens. The kit's folders a site already has (site ›
@@ -834,7 +852,7 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $kind = $check['add']['kind'];
-    $held = (is_array($add) && is_array($add['held'] ?? null)) ? $add['held'] : array();
+    $held = pg_design_ai_site_held($check['add'], is_array($add['held'] ?? null) ? $add['held'] : array());
 
     // A part or a capability is not added beside the site's own: its saved
     // pages count as the open tabs do.
