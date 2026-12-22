@@ -79,11 +79,19 @@ function mp_match_text_key($text) {
 // letter alone (Kır and Kir), so it counts only when a single text fits.
 function mp_match_text_pick($texts, $wanted) {
 
-	$lower = mb_strtolower(trim((string)$wanted));
+	// From PHP 7.3 the lower case of İ is an i and a combining dot, before it
+	// a plain i. Without the dot every version reads KİR as kir.
+	$lower_case = function ($text) {
+
+		return str_replace("i\u{0307}", 'i', mb_strtolower(trim((string)$text)));
+
+	};
+
+	$lower = $lower_case($wanted);
 
 	foreach ((array)$texts as $key => $text) {
 
-		if (mb_strtolower(trim((string)$text)) === $lower) {
+		if ($lower_case($text) === $lower) {
 
 			return $key;
 

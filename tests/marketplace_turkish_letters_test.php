@@ -59,7 +59,10 @@ function test_marketplace_turkish_letters_two_words_apart_only_by_the_letter()
 
 	pg_assert_same('1', mp_listing_value($definition, 'kır')['value_id']);
 	pg_assert_same('2', mp_listing_value($definition, 'KIR')['value_id'], 'case alone decides first, as before');
-	pg_assert_same('', mp_listing_value($definition, 'KİR')['value_id'], 'two that fit are a guess');
+	pg_assert_same('2', mp_listing_value($definition, 'KİR')['value_id'], 'İ is the capital of i on every PHP version');
+
+	$definition = marketplace_turkish_letters_test_definition('Renk', array(1 => 'Kırmızı', 2 => 'Kırmizi'));
+	pg_assert_same('', mp_listing_value($definition, 'KIRMIZI')['value_id'], 'two that fit are a guess');
 }
 
 function test_marketplace_turkish_letters_brand()
