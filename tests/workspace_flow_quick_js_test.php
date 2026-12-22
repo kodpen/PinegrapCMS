@@ -505,3 +505,25 @@ function test_workspace_flow_quick_js_wiring()
 		pg_assert_true(isset($strings['fl_quick_stage_' . $stage]), $stage);
 	}
 }
+
+// A form's start narrowed to one form keeps it, and its Read a record box
+// reads that form's answers; no other start keeps a form.
+function test_workspace_flow_quick_js_start_form()
+{
+	$out = workspace_flow_quick_js_test_run('var catalogue = { starts: {
+			"event:form.submitted": { key: "event:form.submitted", kind: "event", event: "form.submitted", record: "form", read: { record: "form", id: "{{trigger.record_id}}" }, fields: [] },
+			"event:order.created": { key: "event:order.created", kind: "event", event: "order.created", record: "order", read: { record: "order", id: "{{trigger.record_id}}" }, fields: [] }
+		} };
+		var graph = function (start, page) { return Q.graphOf(catalogue, { start: start, config: { page_id: page }, only_when: [], steps: [] }, function () { return "done"; }).nodes.map(function (node) { return node.config; }); };
+		return [graph("event:form.submitted", 7), graph("event:form.submitted", 0), graph("event:order.created", 7)];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 7), $out[0][0]);
+	pg_assert_same(7, $out[0][1]['page_id'] ?? null);
+	pg_assert_same(array('event' => 'form.submitted'), $out[1][0]);
+	pg_assert_false(isset($out[1][1]['page_id']));
+	pg_assert_same(array('event' => 'order.created'), $out[2][0]);
+}

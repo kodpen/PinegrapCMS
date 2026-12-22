@@ -750,7 +750,9 @@ function ws_flow_quick_graph($catalogue, $choices)
     $before = array();
 
     if ($read) {
-        $before[] = array('id' => 'read', 'kind' => 'record_get', 'config' => $start['read'], 'steps' => array());
+        // A start narrowed to one form reads that form's answers one by one.
+        $form = ($start['read']['record'] === 'form') ? (int) ($config['page_id'] ?? 0) : 0;
+        $before[] = array('id' => 'read', 'kind' => 'record_get', 'config' => $start['read'] + (($form > 0) ? array('page_id' => $form) : array()), 'steps' => array());
     }
 
     foreach ($rules as $rule) {
