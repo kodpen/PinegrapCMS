@@ -2601,7 +2601,13 @@ function waf_rules()
         array('id' => 'proto-null',   'cat' => 'protocol', 'score' => 10,
               're'  => '/\x00|%00/'),
         array('id' => 'proto-crlf',   'cat' => 'protocol', 'score' => 10,
-              're'  => '/(?:%0d%0a|%0a|\r\n)\s*(?:set-cookie|location|content-length|content-type)\s*:/i'),
+              're'  => '/(?:(?:%0d%0a|%0a)\s*(?:set-cookie|location|content-length|content-type)|\r\n\s*(?:set-cookie|content-length|content-type))\s*:/i'),
+        // Scoped away from BODY: a text area sends its line breaks as CR LF,
+        // and "Location: Ankara" on a line of its own is what a visitor
+        // writes about an event.
+        array('id' => 'proto-crlf-location', 'cat' => 'protocol', 'score' => 10,
+              'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER', 'USER_AGENT'),
+              're'  => '/\r\n\s*location\s*:/i'),
     );
 
     return $rules;

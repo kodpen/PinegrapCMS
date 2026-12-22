@@ -88,3 +88,26 @@ function test_waf_rule_matching_user_agent_language()
 		pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note($agent, $result));
 	}
 }
+
+// A text area sends its line breaks as CR LF: "Location:" on a line of its
+// own in a message is text. In an address, or as a cookie being set, it is
+// still a header someone tries to write.
+function test_waf_rule_matching_location_line_in_a_message()
+{
+	foreach (array("Etkinlik sorusu\r\nLocation: Ankara\r\nTarih: 5 Mayis", "Workshop\r\n\r\nLocation : https://maps.example.com/x") as $value) {
+		$result = waf_rule_matching_test_scan(array('post' => array('message' => $value)));
+		pg_assert_same(0, $result['score'], waf_rule_matching_test_note($value, $result));
+	}
+
+	$refused = array(
+		array('get' => array('next' => "x\r\nLocation: https://evil.test")),
+		array('cookie' => array('next' => "x\r\nLocation: https://evil.test")),
+		array('post' => array('next' => 'x%0d%0aLocation: https://evil.test')),
+		array('post' => array('next' => "x\r\nSet-Cookie: a=b")),
+	);
+
+	foreach ($refused as $request) {
+		$result = waf_rule_matching_test_scan($request);
+		pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note(json_encode($request), $result));
+	}
+}
