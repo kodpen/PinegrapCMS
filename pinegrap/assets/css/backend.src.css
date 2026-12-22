@@ -31380,6 +31380,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: .35rem;
   font-size: .82rem;
 }
+/* A contact group's name wraps beside its switch. */
+[data-pg-contact-group] label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-channel {
   display: inline-flex;
   align-items: center;

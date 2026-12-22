@@ -1,0 +1,34 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the parts a long name without a space pushed past the screen's
+ * edge: each may shrink to its row and breaks inside a word, so neither a
+ * phone nor a wide window scrolls sideways for one name.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// The declarations of the first rule whose selector is exactly $selector.
+function _long_names_css_test_rule($file, $selector)
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/' . $file);
+
+	return preg_match('/(?:^|\n|\}|\{|\*\/)\s*' . preg_quote($selector, '/') . '\s*\{([^}]*)\}/', $css, $match) ? $match[1] : '';
+}
+
+function test_long_names_contact_group_wraps_beside_its_switch()
+{
+	$rule = _long_names_css_test_rule('backend.src.css', '[data-pg-contact-group] label');
+	pg_assert_contains('min-width: 0', $rule);
+	pg_assert_contains('overflow-wrap: anywhere', $rule);
+}
