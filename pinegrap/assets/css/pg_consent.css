@@ -5,7 +5,9 @@
  * assets/js/pg_consent.js). Self-contained: a design may or may not load
  * Bootstrap, so every rule is scoped to .pg-cc and resets what a theme's
  * global button, label or list rules would otherwise change. A design can
- * restyle it through the custom properties on .pg-cc.
+ * restyle it through the custom properties on .pg-cc. Text sizes are
+ * max(px, rem): they grow with the browser's text size, and a design with a
+ * smaller root size does not shrink them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,7 +32,7 @@
     bottom: 16px;
     z-index: 2147483000;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: 14px;
+    font-size: max(14px, .875rem);
     line-height: 1.45;
     color: var(--pg-cc-fg);
     /* start, not left: on a right-to-left page the text starts on the right. */
@@ -89,6 +91,7 @@
 
 .pg-cc .pg-cc-card {
     width: 360px;
+    width: max(360px, 22.5rem);
     max-width: calc(100vw - 32px);
     /* dvh: on a phone vh counts the browser bar as page, and a tall card
        grew under it with its title and close button out of reach. */
@@ -135,7 +138,7 @@
 
 .pg-cc .pg-cc-title {
     flex: 1 1 auto;
-    font-size: 15px;
+    font-size: max(15px, .9375rem);
     font-weight: 600;
     letter-spacing: 0;
 }
@@ -164,7 +167,7 @@
 .pg-cc .pg-cc-text {
     margin: 0 0 12px;
     color: var(--pg-cc-muted);
-    font-size: 13.5px;
+    font-size: max(13.5px, .84375rem);
 }
 
 .pg-cc .pg-cc-link {
@@ -191,7 +194,7 @@
     background: var(--pg-cc-bg);
     color: var(--pg-cc-fg);
     font: inherit;
-    font-size: 13.5px;
+    font-size: max(13.5px, .84375rem);
     font-weight: 600;
     line-height: 1.2;
     text-transform: none;
@@ -258,7 +261,7 @@
     display: block;
     margin: 0;
     padding: 0;
-    font-size: 13.5px;
+    font-size: max(13.5px, .84375rem);
     font-weight: 600;
     color: var(--pg-cc-fg);
     cursor: default;
@@ -270,13 +273,13 @@
 
 .pg-cc .pg-cc-cat-text {
     margin: 2px 0 0;
-    font-size: 12.5px;
+    font-size: max(12.5px, .78125rem);
     color: var(--pg-cc-muted);
 }
 
 .pg-cc .pg-cc-always {
     flex: 0 0 auto;
-    font-size: 12px;
+    font-size: max(12px, .75rem);
     font-weight: 600;
     color: var(--pg-cc-muted);
 }
@@ -326,7 +329,7 @@
 
 .pg-cc .pg-cc-list summary {
     display: inline-block;
-    font-size: 12px;
+    font-size: max(12px, .75rem);
     font-weight: 600;
     color: var(--pg-cc-fg);
     cursor: pointer;
@@ -366,7 +369,7 @@
     padding: 6px 8px;
     border-radius: 8px;
     background: var(--pg-cc-soft);
-    font-size: 12px;
+    font-size: max(12px, .75rem);
     color: var(--pg-cc-muted);
 }
 
@@ -381,7 +384,7 @@
     padding: 0;
     background: none;
     color: var(--pg-cc-fg);
-    font-size: 12px;
+    font-size: max(12px, .75rem);
     font-weight: 600;
     word-break: break-all;
 }
