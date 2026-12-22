@@ -64,7 +64,7 @@ foreach ($qr_groupings as $key => $label) {
     $qr_lines[$key] = pg_waiting_report_lines($qr_acc[$key], $qr_names[$key]);
 }
 
-$qr_period = date('Y-m-d', strtotime((string) $qr_range['from'])) . ' – ' . date('Y-m-d', strtotime((string) $qr_range['to']));
+$qr_period = pg_waiting_report_period_text($qr_range);
 $qr_head = array(lang('Numbers taken'), lang('Numbers served'), lang('Left the queue'), lang('Not here'), lang('Median wait'), lang('Slowest tenth wait'), lang('Median handling'), lang('Slowest tenth handling'));
 $qr_arrivals_grid = pg_waiting_report_grid($qr_hours, $qr_weekdays, function ($weekday, $hour) use ($qr_acc) {
     return (int) ($qr_acc['arrive'][$weekday][$hour] ?? 0);

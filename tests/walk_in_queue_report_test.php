@@ -199,3 +199,12 @@ function test_walk_in_queue_report_place_tabs_mark_the_screen_shown()
 	pg_assert_contains('<span class="pg-seg-count">2</span>', $html);
 	pg_assert_same(1, substr_count($html, 'is-active'));
 }
+
+// The report's head writes its days as every other report does.
+function test_walk_in_queue_report_period_is_written_as_the_site_writes_dates()
+{
+	$text = pg_waiting_report_period_text(array('from' => 20261216, 'to' => 20261222));
+
+	pg_assert_same(prepare_form_data_for_output('2026-12-16', 'date', false) . ' – ' . prepare_form_data_for_output('2026-12-22', 'date', false), $text);
+	pg_assert_true(strpos($text, '2026-12-22') === false, 'not the stored form');
+}

@@ -84,6 +84,20 @@ function pg_waiting_report_range($days, $now)
 }
 
 /**
+ * A period's first and last day as the panel writes a date (Site Settings'
+ * order of day and month).
+ *
+ * @param array $range pg_waiting_report_range()
+ * @return string plain text
+ */
+function pg_waiting_report_period_text($range)
+{
+    return implode(' – ', array_map(function ($day) {
+        return prepare_form_data_for_output(date('Y-m-d', strtotime((string) $day)), 'date', false);
+    }, array($range['from'], $range['to'])));
+}
+
+/**
  * An empty accumulator: the counts, the waits and handling times, the same
  * per desk, staff member and service, arrivals per weekday and hour, and
  * which desks called in each weekday and hour. Pure.
