@@ -205,3 +205,14 @@ function test_waf_rule_matching_sql_words_in_a_sentence()
 		waf_rule_matching_test_refused($value);
 	}
 }
+
+// The address suggestions keep to their own limit (pg_addr_throttled()), so
+// typing an address does not use up the checkout's allowance.
+function test_waf_rule_matching_address_suggestions_have_their_own_limit()
+{
+	pg_assert_false(waf_sensitive_request_counts('POST', 'address_suggest.php', 'empty', '*/*'), 'a suggestion');
+	pg_assert_true(waf_sensitive_request_counts('POST', 'submit_order.php', 'document', 'text/html'), 'the order');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/address_suggest.php');
+	pg_assert_contains('pg_addr_throttled()', $source, 'the limit of its own');
+}

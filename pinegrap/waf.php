@@ -3003,6 +3003,14 @@ function waf_sensitive_request_counts($method, $script, $dest, $accept, array $q
         return false;
     }
 
+    // The address suggestions an address form asks for while the shopper types
+    // have a limit of their own (pg_addr_throttled(), 60 a minute) behind the
+    // session's form token. On this allowance they spent the 30 a minute the
+    // order is then sent with.
+    if ($script === 'address_suggest.php') {
+        return false;
+    }
+
     if (strtoupper((string) $method) === 'POST') {
         return true;
     }
