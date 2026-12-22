@@ -252,7 +252,7 @@ if (!$_POST) {
                                         </div>
                                         <div id="send_notifications_help" class="pg-field-help">' . lang('Off by default. When on, the same e-mails that a visitor submission would send are sent.') . '</div>'),
                             '
-                                        <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-secondary "><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>
+                                        <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-secondary " data-pg-save-shortcut><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>
                                         <button type="submit" name="complete_button" value="Complete" class="btn my-1  btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save and Complete') ) . '</span></button>'
                         ) . '
                     </form>

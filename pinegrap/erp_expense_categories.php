@@ -237,7 +237,7 @@ pg_page_shell([
                     </div>
                 </div>
                 ' . pg_save_bar('
-                    <button type="submit" class="btn my-1 btn-solid theme-success"' . ($ready ? '' : ' disabled') . '><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Save')) . '</span></button>', array('group' => '')) . '
+                    <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"' . ($ready ? '' : ' disabled') . '><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Save')) . '</span></button>', array('group' => '')) . '
                 </div>
             </form>
         </div>
