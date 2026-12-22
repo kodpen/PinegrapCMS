@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 
 function test_list_tab_each_tab_finds_its_own_filters()
 {
@@ -57,6 +58,35 @@ function test_list_tab_posted_reads_the_selection_then_the_list()
 	pg_assert_same('def', pg_list_tab_posted('{"ids":[1,2]}', '{"list_tab":"def"}'));
 	pg_assert_same('', pg_list_tab_posted('{"ids":[1,2]}', null));
 	pg_assert_same('', pg_list_tab_posted('x', '{"list_tab":["def"]}'));
+}
+
+function list_tab_test_range($month)
+{
+	return array(
+		'range_picked' => true,
+		'start_month' => $month, 'start_day' => '1', 'start_year' => '2026',
+		'stop_month' => $month, 'stop_day' => '20', 'stop_year' => '2026');
+}
+
+// The next rows and the Excel file of the first tab come from the range that
+// tab shows, and the range the second tab picked last stays the kept one.
+function test_list_tab_commissions_of_the_first_tab_keep_their_range()
+{
+	unset($_SESSION['software']['list_tabs']);
+	$user = array('id' => 1, 'role' => 0);
+
+	$_SESSION['software']['ecommerce']['view_commissions'] = list_tab_test_range('3');
+	$first = pg_commission_list_source($user, array());
+
+	$_SESSION['software']['ecommerce']['view_commissions'] = list_tab_test_range('6');
+	$second = pg_commission_list_source($user, array());
+	pg_assert_true($first['params'] !== $second['params']);
+
+	$rows = pg_commission_list_source($user, $first['params_out']);
+	pg_assert_same($first['params'], $rows['params'], 'the first tab\'s range');
+	pg_assert_same('6', $_SESSION['software']['ecommerce']['view_commissions']['start_month'], 'the kept range is not touched');
+
+	unset($_SESSION['software']['ecommerce']['view_commissions']);
 }
 
 // Every action of the Forms list names the filters of the page it is on.
