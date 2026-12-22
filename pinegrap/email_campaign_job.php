@@ -96,6 +96,7 @@ db(
 
 // After a standstill: a bulk campaign more than a day late waits for a
 // person, and a message set to go before an event that has begun is closed.
+pg_email_campaign_held_bells_prune();
 pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 

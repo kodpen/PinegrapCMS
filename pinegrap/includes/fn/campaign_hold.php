@@ -356,6 +356,126 @@ function pg_email_campaign_held_answer($id, $answer, $user_id, $now)
 }
 
 /**
+ * Holds the SMS campaigns that are too late to go out by themselves, as
+ * pg_email_campaigns_hold_late() does. A campaign is queued whole and its
+ * messages expire after six hours, so one that has begun needs no hold.
+ *
+ * @param int    $now
+ * @param string $log_user
+ * @return int how many were held
+ */
+function pg_sms_campaigns_hold_late($now, $log_user)
+{
+    $held = 0;
+
+    foreach ((array) db_items(
+        "SELECT id, name, start_at, created_by
+        FROM sms_campaigns
+        WHERE (status = 'ready') AND (start_at < '" . ((int) $now - PG_CAMPAIGN_LATE_SECONDS) . "')
+        ORDER BY id") as $campaign) {
+
+        if (!pg_campaign_too_late((int) $campaign['start_at'], $now)) {
+            continue;
+        }
+
+        $result = db_q(
+            "UPDATE sms_campaigns SET status = 'paused' WHERE (id = ?) AND (status = 'ready') AND (start_at = ?)",
+            array((string) (int) $campaign['id'], (string) (int) $campaign['start_at']));
+
+        if (($result === false) || (mysqli_affected_rows(db::$con) !== 1)) {
+            continue;
+        }
+
+        $held++;
+        $counts = array('sent' => 0, 'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])));
+        pg_campaign_held_tell('sms', (int) $campaign['id'], (string) $campaign['name'], (int) $campaign['created_by'], (int) $now - (int) $campaign['start_at'], $counts, $log_user);
+    }
+
+    return $held;
+}
+
+/**
+ * What the SMS campaign's screen asks about a held one; null when there is
+ * nothing to ask.
+ *
+ * @param array $campaign  id, status, start_at
+ * @param int   $now
+ * @return array|null late (seconds), sent, waiting
+ */
+function pg_sms_campaign_held($campaign, $now)
+{
+    if (($campaign['status'] ?? '') !== 'paused') {
+        return null;
+    }
+
+    return array(
+        'late'    => max(0, (int) $now - (int) $campaign['start_at']),
+        'sent'    => 0,
+        'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])),
+    );
+}
+
+/**
+ * A person's answer to a held SMS campaign: send it now, however late, or
+ * cancel it.
+ *
+ * @param int    $id
+ * @param string $answer   'send' or 'cancel'
+ * @param int    $user_id
+ * @param int    $now
+ * @return bool false for another answer or a campaign no longer paused
+ */
+function pg_sms_campaign_held_answer($id, $answer, $user_id, $now)
+{
+    if (!in_array($answer, array('send', 'cancel'), true)) {
+        return false;
+    }
+
+    $set = ($answer === 'send') ? "status = 'ready', start_at = '" . (int) $now . "'" : "status = 'cancelled'";
+
+    $result = db_q(
+        "UPDATE sms_campaigns SET " . $set . ", updated_at = ?, updated_by = ? WHERE (id = ?) AND (status = 'paused')",
+        array((string) (int) $now, (string) (int) $user_id, (string) (int) $id));
+
+    if (($result === false) || (mysqli_affected_rows(db::$con) !== 1)) {
+        return false;
+    }
+
+    pg_campaign_held_bell_clear('sms', $id);
+
+    return true;
+}
+
+/**
+ * Removes the bell lines of e-mail campaigns that are no longer paused: one
+ * released, cancelled or deleted from the list or through the API. Asked by
+ * the campaign job.
+ *
+ * @return void
+ */
+function pg_email_campaign_held_bells_prune()
+{
+    include_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    if (!pg_notification_targets_available()) {
+        return;
+    }
+
+    $rows = db_values(
+        "SELECT notifications.id
+        FROM notifications
+        LEFT JOIN email_campaigns ON email_campaigns.id = notifications.reference_id
+        WHERE
+            (notifications.action = 'campaign_held')
+            AND (notifications.order_total LIKE 'email:%')
+            AND ((email_campaigns.id IS NULL) OR (email_campaigns.status != 'paused'))");
+
+    if ($rows) {
+        pg_notification_delete(array_map('intval', $rows));
+    }
+}
+
+/**
  * The question at the top of a held campaign's edit screen with its two
  * answers, posted as held_answer.
  *

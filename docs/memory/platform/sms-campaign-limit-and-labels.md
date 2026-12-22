@@ -24,7 +24,7 @@ module: sms_campaigns
 - The Campaigns tab shows the whole name, the text's first 80 characters under it (`pg_messages_campaign_sms_rows()`).
 
 ## What does Save do when the campaign was queued meanwhile?
-- `pg_sms_campaign_save()` takes `mysqli_affected_rows()` right after its UPDATE (`WHERE status IN ('draft', 'ready')`); with no changed row it reads the status and returns `-1` unless the campaign is still `draft`/`ready` (`pg_sms_campaign_update_landed()`), before the xref rows are touched. The screen sends the user back to the list with "…before your changes could be saved. They were not saved." Before #4707 the groups of a queued campaign were rewritten and the edit reported as scheduled.
+- `pg_sms_campaign_save()` takes `mysqli_affected_rows()` right after its UPDATE (`draft`, `ready`, `paused`); with no changed row it reads the status and returns `-1` unless it still has one of them (`pg_sms_campaign_update_landed()`), before the xref rows are touched. The screen sends the user back to the list with "…before your changes could be saved. They were not saved." Before #4707 the groups of a queued campaign were rewritten and the edit reported as scheduled.
 
 ## What if a group row cannot be written?
 - `pg_sms_campaign_save()` checks each xref write; on a failure a scheduled campaign goes back to draft and the screen stops with `Query failed.` (before: reported saved, sent to the wrong groups). Pin: `test_sms_campaign_save_checks_its_group_writes`.

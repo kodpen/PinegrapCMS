@@ -19,6 +19,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 
 function test_campaign_hold_after_a_day()
 {
@@ -100,4 +103,56 @@ function test_campaign_hold_asked_before_recipients_are_picked()
 
 	pg_assert_true(($held !== false) && ($held > strpos($job, "pg_cron_wait_for_maintenance('email_campaign_job')")), 'after the maintenance wait');
 	pg_assert_true(($held !== false) && ($closed !== false) && (max($held, $closed) < strpos($job, 'pg_email_retry_ready()')), 'before either sending flow picks recipients');
+}
+
+// A held SMS campaign: named Paused, listed with the active ones, edited like
+// a scheduled one, never due.
+function test_campaign_hold_sms_paused_is_known()
+{
+	$statuses = pg_sms_campaign_statuses();
+	$listed = pg_messages_campaign_state_statuses();
+
+	pg_assert_same(lang('Paused'), $statuses['paused'] ?? null, 'the name e-mail campaigns use');
+	pg_assert_true(in_array('paused', $listed['sms']['active'], true), 'listed with the active ones');
+	pg_assert_true(pg_sms_campaign_update_landed(0, 'paused'), 'the same values saved again');
+	pg_assert_false(pg_sms_campaign_due(array('status' => 'paused', 'start_at' => 1), 1000), 'never queued');
+
+	$listed_by_api = null;
+
+	foreach (api_schema() as $endpoint) {
+		if ($endpoint['id'] === 'campaigns.sms.list') {
+			$listed_by_api = $endpoint['params'][0]['values'];
+		}
+	}
+
+	pg_assert_same(array(), array_diff(array_keys($statuses), (array) $listed_by_api), 'the API filters by every status');
+}
+
+function test_campaign_hold_sms_asked_before_due_ones_are_read()
+{
+	$source = pg_test_function_source('pg_sms_campaigns_run_due');
+	$held = strpos($source, 'pg_sms_campaigns_hold_late($now');
+
+	pg_assert_true(($held !== false) && ($held < strpos($source, 'SELECT')), 'held before the due campaigns are read');
+	pg_assert_contains("status IN ('draft', 'ready', 'paused')", pg_test_function_source('pg_sms_campaign_save'), 'a held one is edited');
+}
+
+// Scheduled again with its old time: the screen asks for a new one.
+function test_campaign_hold_sms_rescheduled_needs_a_time()
+{
+	$now = 1800000000;
+	$post = array('name' => 'Spring', 'body' => 'Text', 'send' => 'at', 'contact_group_3' => 'included');
+
+	$old = pg_sms_campaign_decide($post, array(3), $now, $now - 2 * 86400);
+	pg_assert_same(1, count($old['errors']), 'the old time is refused');
+
+	$sent = pg_sms_campaign_decide(array('send' => 'now') + $post, array(3), $now, $now - 2 * 86400);
+	pg_assert_false(pg_campaign_too_late($sent['values']['start_at'], $now + 60), 'Send now is not held again');
+}
+
+function test_campaign_hold_sms_bell_opens_the_sms_campaign()
+{
+	$bell = pg_campaign_held_bell_display(array('title' => 'Spring', 'order_total' => 'sms:90000:0:60', 'reference_id' => '7'));
+
+	pg_assert_same('edit_sms_campaign.php?id=7', $bell['url']);
 }
