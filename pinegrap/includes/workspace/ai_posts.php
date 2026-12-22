@@ -324,9 +324,19 @@ function ws_ai_posts_draft_input($home, $values, $fields)
         }
 
         if ((string) $by_name[$name]['type'] === 'file upload') {
-            if (is_scalar($value) && preg_match('/^[1-9][0-9]{0,9}$/', trim((string) $value))) {
-                $items[] = array('name' => $name, 'value' => '', 'file_id' => (int) $value);
+            $file = (is_array($value) && (count($value) < 2)) ? reset($value) : $value;
+
+            if (($file === null) || ($file === false) || ($file === '')) {
+                continue;
             }
+
+            // Left out in silence, the answer would speak of a picture the
+            // draft does not hold.
+            if (!is_scalar($file) || !preg_match('/^[1-9][0-9]{0,9}$/', trim((string) $file))) {
+                return 'values: "' . $name . '" takes the id of a file already on the site, not an address or a name. Leave it out when you have no id, and say that the post has no picture there.';
+            }
+
+            $items[] = array('name' => $name, 'value' => '', 'file_id' => (int) $file);
 
             continue;
         }

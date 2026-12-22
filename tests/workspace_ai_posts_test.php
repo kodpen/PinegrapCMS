@@ -223,6 +223,9 @@ function test_ws_ai_posts_draft_refusals()
 {
 	pg_assert_contains('values must be', ws_ai_posts_draft_input(12, array(), workspace_ai_posts_test_fields()));
 	pg_assert_contains('values must be', ws_ai_posts_draft_input(12, 'text', workspace_ai_posts_test_fields()));
+	pg_assert_contains('"cover" takes the id of a file', ws_ai_posts_draft_input(12, array('title' => 'New', 'cover' => 'https://example.com/a.jpg'), workspace_ai_posts_test_fields()), 'a picture that would be left out is told');
+	pg_assert_true(is_array(ws_ai_posts_draft_input(12, array('title' => 'New', 'cover' => ''), workspace_ai_posts_test_fields())), 'no picture');
+	pg_assert_same(88, ws_ai_posts_draft_input(12, array('cover' => array(88)), workspace_ai_posts_test_fields())['values'][0]['file_id'] ?? 0, 'one id in a list');
 	pg_assert_contains('"author" is not a field', ws_ai_posts_draft_input(12, array('author' => 'x'), workspace_ai_posts_test_fields()));
 
 	$app = ws_ai_posts_scope_refusal('forms:write', false);
