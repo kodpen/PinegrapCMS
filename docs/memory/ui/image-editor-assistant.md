@@ -21,7 +21,7 @@ module: image_editor
 
 ## What does a line from it carry?
 - Place `canvas[:<file id>]` (`pg_assistant_panel_place()` takes `canvas`; `ws_talk_place_for()` keeps the file only when the asker may open it). Its place line reads "Artifact Canvas · <file>" (`ws_talk_place_words()`).
-- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. The editor keeps `assistAsked` (scope, layers chosen) for the answer's steps. Its `picture`: `image-editor-assistant-picture.md`.
+- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. Its scope and scene, kept for the answer: `image-editor-assistant-line-scene.md`. Its `picture`: `image-editor-assistant-picture.md`.
 - `M.assistAllowed(asked, op)`: with Selection an operation on a layer outside it is refused (reason `outside`); a new layer is allowed.
 
 ## How does the server take it, and what comes back?
