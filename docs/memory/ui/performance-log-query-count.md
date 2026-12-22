@@ -1,6 +1,7 @@
 ---
 name: performance-log-query-count
-description: Cost of opening the Performance Log: 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the hour-first key (11.0.341), its warm cost and the cure
+description: Cost of opening the Performance Log: 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the hour-first key (11.0.341), the fold by bucket_key over 7 and 30 days
+module: seo
 ---
 
 ## How many queries does the Performance Log run?
@@ -25,9 +26,14 @@ description: Cost of opening the Performance Log: 33 queries, none a row; on a s
 ## Which key does `perf_stats` have now, and what did it change?
 - PRIMARY KEY (`hour_start`, `bucket_key`), no `idx_hour`: step 11.0.341 (`upgrade_2026_11_0_perf_stats_key()`), one ALTER, about 1 s for 200,000 buckets; a new site gets it from the same step. Decision: `workflow/decisions-made-schema-79.md`.
 - Pages of the grouped read, cold: 24 hours 2,656 to 138, 7 days 3,465 to 952, 30 days no better.
-- With the table in memory (200,000 buckets, 6,000 pages) 24 hours went from 109 to 61 ms, but 7 days from 195 to 402 ms and 30 days from 0.39 to 1.6 s: rows come hour by hour, so each one looks up another long label in the temporary table; before, a page's buckets came together.
-- The cure, measured, same sums: group by `bucket_key` first (`MIN(label)`, `MIN(area)` and the sums), then the outer query by `label, area`: 7 days 0.19 s, 30 days 0.58 s. A larger `tmp_table_size` does not help.
+- Rows come hour by hour, so each one looks up another long label in the temporary table; before, a page's buckets came together.
 - `perf_log` KEY (`duration_ms`) was refused: 24 hours read more pages (42 to 171) and every slow request pays for it (`platform/performance-monitor-cost.md`).
+
+## Why does the grouped read have two forms?
+- `pg_perf_report_sql()` (`includes/fn/seo.php`): over 7 and 30 days it groups by `bucket_key` first (`MIN(label)`, `MIN(area)` and the sums), then by `label, area`; over 24 hours by `label, area` at once. Same answer (`tests/performance_log_screen_test.php`).
+- In memory (200,000 buckets, 6,000 pages), one grouping to two: 7 days 394 to 216 ms, 30 days 1.6 to 0.63 s, 30 days Frontend 1.8 to 0.71 s, Backend 149 to 137 ms; 24 hours 66 to 69 ms, so it keeps the one.
+- A search that keeps a few pages of many buckets pays 2 to 5 ms (30 days 121 to 126); one that keeps many gains as much as no search. The term does not tell which.
+- Not used elsewhere: the problem report's slow screens and widget 23 gain nothing, `seo.php`'s speed map groups by `entity_id` and would go from 261 to 423 ms.
 
 ## Were the reported 18 s today's screen?
 - Probably not: the reports run to 2026-12-21, and the one grouped read in place of three (`performance-log-screen.md`) landed that evening. Reports of later builds show what is left.
