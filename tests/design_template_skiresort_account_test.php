@@ -51,7 +51,7 @@ function test_skiresort_account_pages_and_widgets()
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
 	pg_assert_same(array(), array_values(array_intersect(array_keys($d['widgets']), $d['others'])), 'no widget key of another part is reused');
 	$known = array_flip(_test_sk_page_keys());
 	foreach ($d['pages'] as $key => $p) {
@@ -64,7 +64,7 @@ function test_skiresort_account_pages_and_widgets()
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key: private");
 		pg_assert_same(true, $d['pages'][$key]['noindex'], "$key: noindex");
 	}

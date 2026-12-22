@@ -3334,7 +3334,6 @@
     "A request from a note is answered with text only: no tasks, no changes.": "Eine Anfrage aus einer Notiz wird nur mit Text beantwortet: keine Aufgaben, keine Änderungen.",
     "A request from the Page Design Studio is answered with text only; the page change is proposed with POST /design/pages/{id}/proposals.": "Eine Anfrage aus dem Page Design Studio wird nur mit Text beantwortet; die Seitenänderung wird mit POST /design/pages/{id}/proposals vorgeschlagen.",
     "A request is not a booking: the fitter reads it and writes back with a time.": "Eine Anfrage ist keine Buchung: Der Fitter liest sie und schreibt mit einer Uhrzeit zurück.",
-    "A request is not a booking: the ski school matches you with an instructor and writes back.": "Eine Anfrage ist keine Buchung: Die Skischule teilt Ihnen einen Skilehrer zu und schreibt zurück.",
     "A request is not a credit check and costs nothing": "Eine Anfrage ist keine Bonitätsprüfung und kostet nichts",
     "A request is not yet a booking: the reception answers within a day with the price for your dates.": "Eine Anfrage ist noch keine Buchung: Die Rezeption antwortet innerhalb eines Tages mit dem Preis für Ihre Daten.",
     "A request is not yet a booking: we confirm your places within a day, then a deposit of %s per traveller holds them.": "Eine Anfrage ist noch keine Buchung: Wir bestätigen Ihre Plätze innerhalb eines Tages, dann sichert eine Anzahlung von %s pro Reisendem sie.",

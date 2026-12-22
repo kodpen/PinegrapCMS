@@ -79,12 +79,12 @@ function test_skiresort_lessons_pages_and_widgets()
 {
 	$d = _test_skl_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('lesson_request', 'lesson_view', 'my_lessons', 'staff_lessons', 'privacy', 'email_lesson_new', 'email_lesson_received', 'email_reply'),
+	pg_assert_same(array('lesson_request', 'book_online', 'lesson_view', 'my_lessons', 'staff_lessons', 'privacy', 'email_lesson_new', 'email_lesson_received', 'email_reply'),
 		array_keys($d['pages']));
-	pg_assert_same(array('lesson_form', 'lesson_detail', 'lesson_messages', 'my_lessons_list', 'staff_lessons_list', 'email_lesson_admin', 'email_lesson_client', 'email_comment'),
+	pg_assert_same(array('booking_slots', 'lesson_form', 'lesson_detail', 'lesson_messages', 'my_lessons_list', 'staff_lessons_list', 'email_lesson_admin', 'email_lesson_client', 'email_comment'),
 		array_keys($d['widgets']));
 	$known = array_flip(_test_sk_page_keys());
-	$folders = array('lesson_request' => 'public', 'lesson_view' => 'registration', 'my_lessons' => 'registration', 'staff_lessons' => 'private', 'privacy' => 'public');
+	$folders = array('lesson_request' => 'public', 'book_online' => 'public', 'lesson_view' => 'registration', 'my_lessons' => 'registration', 'staff_lessons' => 'private', 'privacy' => 'public');
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($known[$key]), "$key is a planned page");
 		pg_assert_same($folders[$key] ?? 'private', $p['folder'], "$key: its folder");

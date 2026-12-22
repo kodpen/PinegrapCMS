@@ -142,6 +142,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-easel2', lang('New Exhibition'), lang('Add an exhibition, then move it from Coming Soon to Now On to Past as it runs.'), '{{page:exhibition_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write an article; it appears in the Journal as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the visit page: an entrance, a car park, a tram stop.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory signed-in visitors see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'border-start border-3 border-primary d-flex gap-2 ps-3 mt-4 mb-0', lang('Access Note'), array(
@@ -254,6 +255,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the visit page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Gallery Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the visit page.'),
+        'confirmation_page_id' => '{{tab:visit}}',
+        'sample_records'       => $places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -590,6 +601,28 @@ $account_widgets = array(
             $field('gl-post-cover', lang('Cover Image'), pg_cf_with_role($file('gl-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('gl-post-content', lang('Content'), $textarea('gl-post-content', 'content', 14)),
             $submit(lang('Publish')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the visit page's map; the coordinates put its marker on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('gl-place-name', lang('Name'), $input('gl-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('gl-place-phone', lang('Phone'), $input('gl-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('gl-place-address', lang('Address'), $input('gl-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('gl-place-hours', lang('Opening hours'), $input('gl-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('gl-place-lat', lang('Latitude'), $input('gl-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('gl-place-lng', lang('Longitude'), $input('gl-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('gl-place-way', lang('How to get here'), $textarea('gl-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

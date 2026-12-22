@@ -90,7 +90,7 @@ function test_gallery_requests_pages_and_folders()
 	pg_assert_same(array('pages', 'widgets'), array_keys($part), 'the part returns pages and widgets');
 	$pages = _test_glr_pages();
 	$want = array('enquire' => 'public', 'enquiry_view' => 'registration', 'my_enquiries' => 'registration',
-		'staff_enquiries' => 'private', 'viewing' => 'public', 'viewing_view' => 'registration', 'my_viewings' => 'registration',
+		'staff_enquiries' => 'private', 'viewing' => 'public', 'book_online' => 'public', 'viewing_view' => 'registration', 'my_viewings' => 'registration',
 		'staff_viewings' => 'private', 'privacy' => 'public', 'email_enquiry_new' => 'private',
 		'email_enquiry_received' => 'private', 'email_viewing_new' => 'private', 'email_viewing_received' => 'private',
 		'email_reply' => 'private');

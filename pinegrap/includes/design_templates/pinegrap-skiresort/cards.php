@@ -121,8 +121,10 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer, on a dark band: the resort in a sentence, how to reach it
 // and its profiles, the slopes by difficulty, the mountain's pages, the
 // ways to plan a stay and the resort's pages; at the bottom the year, the
-// site's name and the resort's standing.
+// site's name and the resort's standing. The gift cards are linked only
+// while the shop is on.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $resort, $difficulty_titles, $query, $attr) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -148,7 +150,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $resort, $
                     ), array('href' => '{{page:home}}')),
                     $para($resort['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($resort['address'], '{{page:about}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($resort['address'], '{{page:contact}}#skr-getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($resort['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $resort['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($resort['email'], 'mailto:' . $resort['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($resort['hours'], '', lang('Text')), lang('Opening Hours')),
@@ -165,19 +167,21 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $resort, $
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Mountain Links'), array(
                     $heading('h2', lang('The Mountain'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Today\'s Conditions'), '{{page:conditions}}', $plain),
                         $link(lang('Lifts'), '{{page:lifts}}', $plain),
                         $link(lang('Lift Passes'), '{{page:passes}}', $plain),
                         $link(lang('Rental'), '{{page:rental}}', $plain),
+                    ), $shop_on ? array($link(lang('Gift Cards'), '{{page:buy_passes}}#skr-shop-gifts', $plain)) : array(), array(
                         $link(lang('Events'), '{{page:events}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Plan Links'), array(
                     $heading('h2', lang('Plan Your Trip'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('Ski School'), '{{page:ski_school}}', $plain),
                         $link(lang('Book a Lesson'), '{{page:lesson_request}}', $plain),
+                        $link(lang('Private Lessons Online'), '{{page:book_online}}', $plain),
                         $link(lang('Lodging'), '{{page:lodging}}', $plain),
                         $link(lang('Stays and Groups'), '{{page:group_enquiry}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
@@ -420,48 +424,6 @@ $event_card = function ($sample_key = 'torchlight') use ($el, $para, $span, $lin
             )),
         )),
     ), '6', '4');
-};
-
-// A lift pass (the passes page): who it is for, the price and what it
-// includes. It does not link the shop: the passes page stands without it.
-$lift_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $lift_passes, $lift_pass_prices, $money) {
-    $p = $lift_passes[$key];
-    return $col(array(
-        $el('article', 'card h-100 p-4', lang('Pass Card'), array(
-            $heading('h3', $p['title'], 'psk-display h5 mb-1'),
-            $para($p['who'], 'small text-body-secondary mb-3'),
-            $span($money($lift_pass_prices[$key]), 'psk-price d-block h4 fw-bold text-primary mb-2', lang('Price')),
-            $para($p['includes'], 'small mb-0'),
-        )),
-    ), '6', '3');
-};
-
-// A season pass (the passes page): who it is for, the price a season and
-// what it gives.
-$season_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list, $season_passes, $season_price_text) {
-    $p = $season_passes[$key];
-    return $col(array(
-        $el('article', 'card h-100 p-4', lang('Season Pass Card'), array(
-            $heading('h3', $p['title'], 'psk-display h5 mb-1'),
-            $para($p['who'], 'small text-body-secondary mb-3'),
-            $span($season_price_text($key), 'psk-price d-block h4 fw-bold text-primary mb-3', lang('Price')),
-            $check_list($p['benefits'], 'list-unstyled small mb-0'),
-        )),
-    ), '6', '3');
-};
-
-// A rental item (the rental page): the icon, the title, the price a day
-// and what comes with it.
-$rental_card = function ($key) use ($el, $heading, $para, $span, $col, $icon_tile, $rental, $rental_price_text) {
-    $r = $rental[$key];
-    return $col(array(
-        $el('article', 'card h-100 p-4', lang('Rental Card'), array(
-            $icon_tile($r['icon'], 'mb-3 align-self-start'),
-            $heading('h3', $r['title'], 'psk-display h5 mb-1'),
-            $span($rental_price_text($key), 'psk-price d-block h5 fw-bold text-primary mb-2', lang('Price')),
-            $para($r['includes'], 'small text-body-secondary mb-0'),
-        )),
-    ), '6', '3');
 };
 
 // A lesson of the ski school (the ski school page and the home): the age
@@ -809,6 +771,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('slope_new', lang('New Slope')),
                 $item('lift_new', lang('New Lift')),
                 $item('event_new', lang('New Event')),
+                $item('place_entry', lang('Add a Place')),
                 $item('blog_new', lang('New Article')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),

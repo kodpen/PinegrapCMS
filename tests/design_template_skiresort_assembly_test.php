@@ -58,7 +58,7 @@ function test_skiresort_assembly_template_offered()
 	}
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
 	pg_assert_same('sky', $tpl['palette']);
@@ -241,9 +241,10 @@ function test_skiresort_assembly_samples()
 		}
 	}
 	$catalog = json_encode($tpl['catalog'], JSON_UNESCAPED_UNICODE);
-	// A rental product's title names the item after "Rental per day: ".
-	foreach (array_merge($lift_passes, $season_passes, $rental) as $key => $item) {
-		pg_assert_contains(trim(json_encode($item['title'], JSON_UNESCAPED_UNICODE), '"') . '"', $catalog, $key . ': the product is in the catalog');
+	// A rental product's title is one day of the item.
+	foreach (array_merge($lift_passes, $season_passes, $gift_cards, $rental) as $key => $item) {
+		$title = isset($rental[$key]) ? sprintf(lang('%s, One Day'), $item['title']) : $item['title'];
+		pg_assert_contains(json_encode($title, JSON_UNESCAPED_UNICODE), $catalog, $key . ': the product is in the catalog');
 	}
 }
 
@@ -256,4 +257,38 @@ function test_skiresort_assembly_home()
 	foreach (array('home_slopes', 'home_events', 'home_posts') as $key) {
 		pg_assert_true(strpos($home, '"templateWidget":"' . $key . '"') !== false, 'the home places ' . $key);
 	}
+}
+
+// The contact page's map: the marks pg_map.js reads, the list under it over
+// the staff's Resort Places form, the sample places with coordinates, the
+// block's styles and the Maps feature; the footer's address opens it.
+function test_skiresort_assembly_places_map()
+{
+	$tpl = _test_sk_asm_tpl();
+	pg_assert_same(array('forms', 'commerce', 'maps'), pg_design_template_features($tpl), 'what Publish switches on');
+	$tree = json_encode(_tpl_threads_page($tpl, 'contact')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $tree, "the map carries $mark");
+	}
+	pg_assert_contains('"id":"skr-getting-here"', $tree);
+	pg_assert_contains('{{page:contact}}#skr-getting-here', json_encode($tpl['shared']['footer']['tree']));
+	$list = $tpl['widgets']['resort_places'];
+	pg_assert_same(array('contact', 'form_list_view', '{{tab:place_entry}}'), array($list['page'], $list['config']['regionType'], $list['config']['custom_form_page_id']));
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	$records = _tpl_threads_page($tpl, 'place_entry')['form']['sample_records'];
+	pg_assert_same(2, count($records), 'two sample places');
+	foreach ($records as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ' is on the map');
+		foreach (array_keys($r) as $field) pg_assert_contains('"' . $field . '"', $form, "the form asks $field");
+	}
+	pg_assert_contains('.pg-map-', $tpl['assets']['css'], 'the map\'s styles');
+}
+
+// The private lessons: a price above zero in minor units, the site's hours.
+function test_skiresort_assembly_private_lessons()
+{
+	$booking = _test_sk_asm_tpl()['booking'];
+	pg_assert_same(3, count($booking['services']));
+	foreach ($booking['services'] as $s) pg_assert_true(is_int($s['price']) && $s['price'] >= 5000, $s['name'] . ': a price in minor units');
+	pg_assert_same(range(1, 7), array_keys($booking['staff']['hours']), 'every day of the week');
 }

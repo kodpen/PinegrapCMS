@@ -11,7 +11,7 @@ description: Ski Resort template 1.2.0 (TF12): private lessons booked online, gi
 - `features`: `forms`, `commerce`, `maps`.
 
 ## How are the passes and rental prices drawn now?
-- By `catalog_listing`, never by hand: the pass cards of the home and the passes page place price lines (`home_lift`, `home_season`, `home_rental`, `passes_…`), the passes page `season_benefits`, the rental page `rental_list`, all in `shop.php`. A changed product price is seen on every page.
+- By `catalog_listing`, never by hand (a card's icon is the same for a whole listing, so it says the kind, not the item): the pass cards of the home and the passes page place price lines (`home_lift`, `home_season`, `home_rental`, `passes_…`), the passes page `season_benefits`, the rental page `rental_list`, all in `shop.php`. A changed product price is seen on every page.
 - Each price has the reference price line under it ([[design-template-shop-reference-track]]); a card's text is the product's own description (it was one product's words on every card).
 - Without the shop those lists are left out and each section keeps its heading and words.
 - A rental product is named "Ski Set, One Day" (was "Rental per day: Ski Set"), so a price line under "Rental, per day" does not say it twice.
@@ -21,6 +21,6 @@ description: Ski Resort template 1.2.0 (TF12): private lessons booked online, gi
 - Sample calendar events: the resort's events are a collection with its own samples, no calendar page.
 
 ## Which tests cover it?
-- `tests/design_template_skiresort_shop_test.php`, `…_public_test.php`, `…_features_test.php` (booking, map, gift cards), `tests/booking_templates_test.php`.
+- `tests/design_template_skiresort_shop_test.php`, `…_public_test.php`, `…_assembly_test.php` (map, private lessons), `tests/booking_templates_test.php`.
 
 Related: docs/memory/designer/design-template-skiresort.md, docs/memory/designer/design-template-refresh-rules.md

@@ -56,10 +56,11 @@ function _test_gls_nodes($node, &$out)
 function test_gallery_shop_ranges_and_their_items()
 {
 	$d = _test_gls_load();
-	pg_assert_same(array('editions', 'small_works', 'catalogues'), array_keys($d['ranges']), 'the ranges');
+	pg_assert_same(array('editions', 'small_works', 'catalogues', 'gift_cards'), array_keys($d['ranges']), 'the ranges');
 	pg_assert_same(array_keys($d['ranges']), array_keys($d['items']), 'items for every range');
 	foreach ($d['items'] as $range => $list) {
-		pg_assert_true(count($list) >= 3, "$range: three products or more");
+		pg_assert_true(count($list) >= ($range === 'gift_cards' ? 2 : 3), "$range: enough products");
+		if ($range === 'gift_cards') continue;
 		foreach ($list as $p) {
 			if ($range === 'catalogues') {
 				pg_assert_true(isset($d['exhibitions'][$p['exhibition']]), "$range: an exhibition of the gallery");
@@ -71,7 +72,8 @@ function test_gallery_shop_ranges_and_their_items()
 }
 
 // Every product is in its range's group once, with its own title and
-// price, and ships; a featured one also in the Shop group.
+// price, and ships unless it is a gift card, whose e-mail carries its code;
+// a featured one also in the Shop group.
 function test_gallery_shop_products_sit_in_their_range()
 {
 	$d = _test_gls_load();
@@ -92,7 +94,11 @@ function test_gallery_shop_products_sit_in_their_range()
 					$found[] = $gkey;
 					pg_assert_same($p['title'], $gp['title'], "$sku title");
 					pg_assert_same($p['price'], $gp['price'], "$sku price");
-					pg_assert_false(isset($gp['shippable']) && $gp['shippable'] === false, "$sku ships");
+					pg_assert_same($key !== 'gift_cards', !isset($gp['shippable']), "$sku: everything ships but a gift card");
+					if ($key === 'gift_cards') {
+						pg_assert_same('1', _pg_tpl_gift_card_columns($gp)['gift_card'], "$sku: a gift card");
+						pg_assert_contains('^^code^^', $gp['gift_card']['body'], "$sku: the e-mail gives the code");
+					}
 					foreach (array('USD', 'EUR', 'GBP', 'TRY') as $c) pg_assert_true(isset($gp['price'][$c]) && $gp['price'][$c] > 0, "$sku: a $c price");
 				}
 			}
