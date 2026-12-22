@@ -2074,7 +2074,7 @@
     "leave blank to use the default product logo": "laissez vide pour utiliser le logo de produit par défaut",
     "leave it empty for unlimited": "laissez vide pour illimité",
     "leave unselected for all product groups": "ne sélectionnez rien pour tous les groupes de produits",
-    "leaves on timeout at {var:1}": "sort au délai dépassé, à {var:1}",
+    "leaves on timeout at {var:1}": "sort au délai dépassé, le {var:1}",
     "leaves {from}–{to}": "sort {from}–{to}",
     "left": "gauche",
     "legal, contract, distance sales contract, pre-information form, terms, withdrawal, consumer": "juridique, contrat, contrat de vente à distance, formulaire d’information préalable, conditions, rétractation, consommateur",
