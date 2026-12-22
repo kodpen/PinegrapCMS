@@ -1374,7 +1374,8 @@
 
     // Keeps a change of status or holder; the E-mails screen says it was
     // kept and asks its list again, a channel's card is only drawn again.
-    function changeState(message, view, h, data, control) {
+    // A refused change puts the select back on what is kept (was).
+    function changeState(message, view, h, data, control, was) {
         data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
         control.disabled = true;
 
@@ -1386,6 +1387,11 @@
             view.sync();
         }).catch(function (error) {
             control.disabled = false;
+
+            if (was !== undefined) {
+                control.value = was;
+            }
+
             h.fail(error);
         });
     }
@@ -1466,8 +1472,8 @@
         var t = h.t;
         var tight = roomy ? ['d-inline-block', 'w-auto', 'ms-2'] : ['d-inline-block', 'w-auto', 'ms-2', 'py-0'];
         var current = message.mail_state;
-        var change = function (data, control) {
-            changeState(message, view, h, data, control);
+        var change = function (data, control, was) {
+            changeState(message, view, h, data, control, was);
         };
 
         var status = h.select(['open', 'waiting', 'closed'].map(function (key) {
@@ -1477,15 +1483,16 @@
         status.classList.add.apply(status.classList, tight);
         status.setAttribute('aria-label', t('mail_status'));
         status.addEventListener('change', function () {
-            change({ status: status.value }, status);
+            change({ status: status.value }, status, current.status);
         });
 
         var hold = h.select(holders(current, view, t), current.assignee ? String(current.assignee) : '');
+        var held = hold.value;
 
         hold.classList.add.apply(hold.classList, tight);
         hold.setAttribute('aria-label', t('mail_holder'));
         hold.addEventListener('change', function () {
-            change({ assign: hold.value === '' ? 'none' : hold.value }, hold);
+            change({ assign: hold.value === '' ? 'none' : hold.value }, hold, held);
         });
 
         row.appendChild(status);
@@ -1501,7 +1508,7 @@
             priority.classList.add.apply(priority.classList, tight);
             priority.setAttribute('aria-label', t('mail_priority'));
             priority.addEventListener('change', function () {
-                change({ priority: priority.value }, priority);
+                change({ priority: priority.value }, priority, String(current.priority));
             });
             row.appendChild(priority);
         }
