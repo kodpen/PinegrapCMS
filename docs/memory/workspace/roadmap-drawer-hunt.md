@@ -10,7 +10,7 @@ description: Bug hunt of the roadmap in the plan drawer and team templates (2026
 - "Make a task" or "Save as team template" pressed twice wrote a new step twice, opened two tasks or made two templates. One save at a time in the plan drawer (`submit()`).
 - A repeat chosen on a plan with steps: typed steps of a new plan were dropped without a word, and removed steps still refused the rule (`workspace-personal-plan-repeat.md`).
 - Removing a step, or moving a day with "Move the following steps too", left the keyboard on the page or on the hidden date field.
-- "In place of" missed a maker's own template older than the team's latest 100; a template deleted meanwhile was called somebody else's.
+- "In place of" missed a maker's own template older than the team's latest 100; a template deleted meanwhile was called somebody else's; at 390 px the select cut the title (it has its own row now).
 
 ## What read clean?
 - The gate on every read and write; a reader who may not see the task gets no number, status or id of it.

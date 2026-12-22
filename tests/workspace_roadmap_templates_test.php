@@ -216,3 +216,13 @@ function test_workspace_roadmap_template_replaced_after_its_delete_says_it_is_go
 	pg_assert_same(lang('Only the template\'s maker can change it.'), ws_roadmap_template_replace_problem(8, array('id' => 3, 'user_id' => 7)));
 	pg_assert_same('', ws_roadmap_template_replace_problem(7, array('id' => 3, 'user_id' => 7)));
 }
+
+// On a phone the chooser takes a row of its own: beside its two buttons
+// "In place of: <title>" was cut before the title, so nobody saw which
+// template would be replaced.
+function test_workspace_roadmap_template_chooser_shows_the_title_on_a_phone()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_same(1, preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-roadmap-keep \{\s*flex-wrap: wrap;\s*\}\s*\.ws-roadmap-keep \.pg-input \{\s*flex-basis: 100%;/', $css));
+}
