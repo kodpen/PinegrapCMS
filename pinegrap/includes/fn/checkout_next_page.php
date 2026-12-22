@@ -9,6 +9,9 @@
  * of that type. The widgets use it when they are drawn and the handlers when
  * they redirect, so no step sends the visitor to the site's home page.
  *
+ * Also the name of any other page a stored id sends a visitor to
+ * (pg_live_page_name()): '' once it was deleted or lies in the Recycle Bin.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -100,4 +103,23 @@ function pg_checkout_next_page_staff_warning($next_page_id)
     if ((int)$next_page_id > 0) return '';
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !defined('USER_ROLE') || USER_ROLE >= 3) return '';
     return lang('This checkout step has no next page, and no page for the next step was found on the site, so shoppers cannot go on from here. Choose one in the widget\'s Next page setting.');
+}
+
+/**
+ * The name of a page a visitor can be sent to: '' when none is set, when the
+ * page was deleted or when it lies in the Recycle Bin, where it keeps its row
+ * under a parked name that answers nobody but staff.
+ *
+ * @param mixed $page_id a stored page id
+ * @return string
+ */
+function pg_live_page_name($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || pg_recycle_page_binned($page_id)) {
+        return '';
+    }
+
+    return (string) get_page_name($page_id);
 }
