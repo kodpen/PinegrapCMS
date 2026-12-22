@@ -526,6 +526,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // A new table: each kept file column in the type chosen.
                 $plan = array();
+                $offered = ws_wtable_import_suggest($kept['names'], $kept['rows']);
                 $names = $chosen('col_name');
                 $types = $chosen('col_type');
 
@@ -533,7 +534,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (($keep === '1') && isset($kept['names'][(int) $index])) {
                         $name = (isset($names[$index]) && is_string($names[$index]) && (trim($names[$index]) !== '')) ? trim($names[$index]) : $kept['names'][(int) $index];
                         $type = (isset($types[$index]) && is_string($types[$index])) ? $types[$index] : 'text';
-                        $plan[] = array('index' => (int) $index, 'name' => $name, 'type' => $type);
+                        $plan[] = array('index' => (int) $index, 'name' => $name, 'type' => $type, 'currency' => $offered[(int) $index]['currency']);
                     }
                 }
 
@@ -841,6 +842,7 @@ $import_card = '';
 if ($kept) {
     $columns_now = $table ? ws_wtable_columns((int) $table['id']) : array();
     $match = ws_wtable_import_match($kept['names'], $columns_now);
+    $offered = $table ? array() : ws_wtable_import_suggest($kept['names'], $kept['rows']);
     $type_labels = ws_wtable_column_types();
     $lines = '';
 
@@ -866,10 +868,11 @@ if ($kept) {
             }
 
             $lines .= '<tr><td class="fw-semibold">' . h($name) . '</td>'
-                . '<td><select class="pg-input pg-input-sm" name="col_map[' . (int) $index . ']" aria-label="' . h(lang(array('string' => 'Column for {var:1}', 'vars' => $name))) . '">' . $choices . '</select></td>'
+                . '<td><select class="pg-input pg-input-sm" name="col_map[' . (int) $index . ']" aria-label="' . h(lang(array('string' => 'Column for {var:1}', 'vars' => $name))) . '">' . $choices . '</select>'
+                . (isset($match['reasons'][$index]) ? '<div class="pg-field-help">' . h(ws_wtable_import_reason_text($match['reasons'][$index])) . '</div>' : '') . '</td>'
                 . '<td class="small fg-secondary">' . h($sample_text) . '</td></tr>';
         } else {
-            $guess = ws_wtable_import_guess($values);
+            $guess = $offered[$index];
             $types_list = '';
 
             foreach (ws_wtable_import_types() as $type) {
@@ -877,9 +880,10 @@ if ($kept) {
             }
 
             $lines .= '<tr><td><input class="check" type="checkbox" name="col_keep[' . (int) $index . ']" value="1" checked aria-label="' . h(lang(array('string' => 'Import {var:1}', 'vars' => $name))) . '"></td>'
-                . '<td><input type="text" class="pg-input pg-input-sm" name="col_name[' . (int) $index . ']" value="' . h($name) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" aria-label="' . h(lang('Name')) . '"></td>'
-                . '<td><select class="pg-input pg-input-sm" name="col_type[' . (int) $index . ']" aria-label="' . h(lang('Type')) . '">' . $types_list . '</select></td>'
-                . '<td class="small fg-secondary">' . h($sample_text) . '</td></tr>';
+                . '<td><input type="text" class="pg-input pg-input-sm" style="min-width: 9rem;" name="col_name[' . (int) $index . ']" value="' . h($guess['name']) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" aria-label="' . h(lang('Name')) . '"></td>'
+                . '<td><select class="pg-input pg-input-sm" style="min-width: 8rem;" name="col_type[' . (int) $index . ']" aria-label="' . h(lang('Type')) . '">' . $types_list . '</select>'
+                . (($guess['currency'] !== '') ? '<div class="pg-field-help">' . h(lang(array('string' => 'Money in {var:1}', 'vars' => $guess['currency']))) . '</div>' : '') . '</td>'
+                . '<td class="small fg-secondary" style="min-width: 9rem;">' . h($sample_text) . '</td></tr>';
         }
     }
 
