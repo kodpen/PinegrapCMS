@@ -57,6 +57,36 @@ if (!defined('PG_PANEL_ACTIONS')) {
     exit;
 }
 
+/**
+ * What get_installment_options answers the installment boxes of a
+ * custom checkout layout: for 2, 3, 6, 9 and 12 installments the monthly and
+ * total amount, whether the card has that count, and what it adds to the
+ * price. Every value is '0' for a count past $limit or without both amounts
+ * in iyzico's reply.
+ *
+ * @param array|null       $detail pg_payment_iyzico_installment_detail()
+ * @param string|int|float $price  the total to pay, numeric
+ * @param int|string       $limit  the most installments the store allows
+ * @param string           $symbol put before each amount
+ * @return array monthly<word>, total<word>, <word>_supported, <word>_inst_increase
+ */
+function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
+{
+    $options = array();
+
+    foreach (array(2 => 'two', 3 => 'three', 6 => 'six', 9 => 'nine', 12 => 'twelve') as $number => $word) {
+        $amounts = $detail['prices'][$number] ?? array(null, null);
+        $supported = ($number <= (int) $limit) && is_numeric($amounts[0]) && is_numeric($amounts[1]) && ($amounts[0] > 0);
+
+        $options['monthly' . $word] = $supported ? $symbol . $amounts[0] : '0';
+        $options['total' . $word] = $supported ? $symbol . $amounts[1] : '0';
+        $options[$word . '_supported'] = $supported ? '1' : '0';
+        $options[$word . '_inst_increase'] = $supported ? $symbol . ($amounts[1] - $price) : '0';
+    }
+
+    return $options;
+}
+
 function pg_panel_get_installment_options($request, $action)
 {
     //This options for only for Credit/debit Cart and to get installment table,
@@ -85,7 +115,7 @@ function pg_panel_get_installment_options($request, $action)
                 $info_request->setBinNumber(substr($card_number_without_spaces, 0, 6));
                 $info_request->setPrice($price);
                 $detail = pg_payment_iyzico_installment_detail(\Iyzipay\Model\InstallmentInfo::retrieve($info_request, $options)->getRawResult());
-                $response = pg_payment_iyzico_installment_options($detail, $price, ECOMMERCE_IYZIPAY_INSTALLMENT, BASE_CURRENCY_SYMBOL);
+                $response = pg_panel_installment_options_answer($detail, $price, ECOMMERCE_IYZIPAY_INSTALLMENT, BASE_CURRENCY_SYMBOL);
                 //return json output
                 echo encode_json($response);
 

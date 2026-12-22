@@ -7,7 +7,7 @@ description: get_installment_options (api.php, the installment boxes of custom c
 - `check_installment()` in `frontend.src.js`, on each key press of the card number, on a checkout page whose own layout has the installment boxes (`#twoinstallment` … `#twelveinstallment`, `.installment-row`). The express order widget asks `eo_get_installments` instead.
 
 ## How is iyzico's reply read?
-- `pg_payment_iyzico_installment_detail()` checks it, as for the installment table (`order-preview-step-links-and-installments.md`); `pg_payment_iyzico_installment_options()` (`includes/payments/iyzico.php`, pure) makes the answer for the browser.
+- `pg_payment_iyzico_installment_detail()` checks it, as for the installment table (`order-preview-step-links-and-installments.md`); `pg_panel_installment_options_answer()` (`includes/panel/commerce.php`, pure) makes the answer for the browser.
 - The answer always has the same 20 keys (`monthly<word>`, `total<word>`, `<word>_supported`, `<word>_inst_increase` for two, three, six, nine, twelve). A count is `'0'` past the configured limit, or when the reply failed or lacks either amount.
 
 ## What was wrong before?
