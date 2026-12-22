@@ -11,13 +11,12 @@ module: checkout_next_page, order_completion
 
 ## What read clean?
 - Zones, countries, states, tax zones, currencies, markets, shipping methods, attributes, calendars and contact groups: the delete takes the links along or refuses, and an empty list there gives nothing, never everything.
-- Offers: a deleted shipping method, product group or gift product gives no discount.
+- Offers: a deleted shipping method, product group or gift product gives no discount. One whose required products were all deleted applies to nobody (#17969, `commerce/offer-deleted-products.md`).
 - Form list view filters, Data table filters, flow conditions on a deleted column or field fail closed. Menu items skip a gone page. The catalog page answers 404 for a deleted group.
 - Folder selects of Site Settings and Edit Field keep and mark a gone folder. A till with movements is refused; the walk-in account is read only while it exists. Experiments draw the live page when a draft is gone.
 - The membership warning job and campaign profiles skip a deleted page and say so.
 
 ## What was left?
-- An offer whose required products were all deleted is given to every cart: the delete empties `offer_rules_products_xref`, and `validate_offer()` reads an empty list as "no product required"; Edit Offer then saves it without the condition (issue #17969, tested patch in it; both files were held).
 - An upload folder in the Recycle Bin still takes files, which the purge deletes: `pg_default_upload_folder()` (chat, product pictures, API) and a form's upload field (issue #17970).
 - The page of the up-sell button (issue #17971).
 - A PayPal recurring profile whose product was deleted: its access and membership rules went with the product, so nothing is taken back when it ends (read in the code).
