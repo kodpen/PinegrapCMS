@@ -137,7 +137,7 @@ if ($state === 'open') {
         $card .= '<form method="post" action="' . h($self) . '" autocomplete="off" class="mt-5">'
             . get_token_field()
             . '<input type="hidden" name="t" value="' . h($token) . '">'
-            . '<input type="hidden" name="d" value="' . h(erp_signature_document_hash_quote($quote)) . '">'
+            . '<input type="hidden" name="d" value="' . h(erp_quote_shown_hash($quote)) . '">'
             . '<label class="form-label" for="signer_name">' . h(lang('Name of the person signing')) . '</label>'
             . '<input type="text" class="form-control mb-3" id="signer_name" name="signer_name" value="' . h($signer_name) . '" maxlength="255" required>'
             . erp_signature_pad_markup('signature', array('id' => 'erp_quote_signature'))

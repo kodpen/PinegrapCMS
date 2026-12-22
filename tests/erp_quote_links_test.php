@@ -283,12 +283,13 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 		'line_data' => '[{"description":"Desk","quantity":1,"unit_price":10000}]',
 		'subtotal' => 10000, 'grand_total' => 12000, 'currency' => 'TRY', 'full_number' => 'PGFT2026000000007',
 	));
-	$shown = erp_signature_document_hash_quote($quote);
+	$shown = erp_quote_shown_hash($quote);
 
 	pg_assert_true(erp_quote_link_shown_matches($shown, $quote), 'unchanged quote');
 
 	$changed = array_merge($quote, array('line_data' => '[{"description":"Desk","quantity":1,"unit_price":20000}]', 'grand_total' => 24000));
 	pg_assert_false(erp_quote_link_shown_matches($shown, $changed), 'price changed after the page was opened');
+	pg_assert_false(erp_quote_link_shown_matches($shown, array_merge($quote, array('notes' => 'Payment up front, no refund.'))), 'the notes, where the terms stand, changed after the page was opened');
 	pg_assert_false(erp_quote_link_shown_matches('', $quote), 'nothing posted');
 	pg_assert_false(erp_quote_link_shown_matches(array($shown), $quote), 'an array');
 	pg_assert_false(erp_quote_link_shown_matches(strtoupper($shown), $quote), 'not the stored shape');
@@ -298,7 +299,7 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 		&& strpos($accept, 'erp_quote_link_shown_matches(') < strpos($accept, 'SET used_at = UNIX_TIMESTAMP()'), 'checked before the link is claimed');
 
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
-	pg_assert_contains('name="d" value="\' . h(erp_signature_document_hash_quote($quote)) . \'"', $page, 'the form carries what it showed');
+	pg_assert_contains('name="d" value="\' . h(erp_quote_shown_hash($quote)) . \'"', $page, 'the form carries what it showed');
 	pg_assert_contains("erp_quote_link_accept(\$token, \$png, \$signer_name, \$shown_hash)", $page);
 }
 

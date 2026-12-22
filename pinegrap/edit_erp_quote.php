@@ -510,7 +510,7 @@ if ($signature !== null) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $quote_id . '" />
                         <input type="hidden" name="erp_action" value="sign" />
-                        <input type="hidden" name="d" value="' . h(erp_signature_document_hash_quote($quote)) . '" />
+                        <input type="hidden" name="d" value="' . h(erp_quote_shown_hash($quote)) . '" />
                         <div class="col-12">
                             <div class="form-text mt-0">' . lang('The customer signs below, on this screen or a tablet showing it. The quote is then accepted, and the signature is printed on it.') . '</div>
                         </div>
