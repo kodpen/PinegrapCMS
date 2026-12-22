@@ -90,6 +90,10 @@ function test_market_shop_products_sit_in_category_and_maker()
 			}
 			$want = array($s['category'], $key);
 			if (!empty($p['featured'])) $want[] = 'market';
+			// The gift guide's groups hold their own picks (tested below).
+			$found = array_filter($found, function ($gkey) {
+				return strpos($gkey, 'gift_') !== 0;
+			});
 			sort($want);
 			sort($found);
 			pg_assert_same($want, $found, "$sku groups");
@@ -109,10 +113,10 @@ function test_market_shop_group_order_and_keys()
 	$d = _test_market_shop_load();
 	$groups = $d['shop']['catalog']['groups'];
 	pg_assert_same(array(), array_intersect_key($d['sellers'], $d['categories']), 'maker and category keys differ');
-	foreach (array('market', 'shops') as $fixed) {
+	foreach (array('market', 'shops', 'gifts') as $fixed) {
 		pg_assert_false(isset($d['sellers'][$fixed]) || isset($d['categories'][$fixed]), "$fixed is no maker or category key");
 	}
-	pg_assert_same(1 + count($d['categories']) + 1 + count($d['sellers']), count($groups), 'every group listed');
+	pg_assert_same(1 + count($d['categories']) + 1 + count($d['sellers']) + 1 + 4, count($groups), 'every group listed');
 	$seen = array('root' => true);
 	foreach ($groups as $key => $g) {
 		pg_assert_true((bool)preg_match('/^[a-z0-9_-]+$/', $key), "$key: a key the loader takes");
@@ -135,10 +139,76 @@ function test_market_shop_needs_the_shop()
 	pg_assert_same(array('cart', 'checkout', 'email_order', 'favourites', 'order', 'product', 'shop'), $keys, 'the shop pages');
 	foreach ($d['shop']['widgets'] as $key => $w) {
 		pg_assert_same('ecommerce', $w['requires'] ?? '', "$key needs the shop");
-		if ($w['page'] !== '') pg_assert_true(in_array($w['page'], $keys, true), "$key sits on a shop page");
+		if ($w['page'] === '') continue;
+		$public = in_array($key, _test_market_shop_public_listings(), true);
+		pg_assert_same(!$public, in_array($w['page'], $keys, true), "$key sits on a shop page, or is a listing of a public one");
 	}
 	$json = json_encode($d['shop']['widgets']['email_order']['tree']);
 	pg_assert_contains(json_encode(call_user_func($d['money'], $d['products']['clay'][0]['price'])), $json, 'sample price as the shop writes it');
+}
+
+// The product lists of the public pages, by widget key.
+function _test_market_shop_public_listings()
+{
+	return array('home_featured', 'spotlight_pieces',
+		'category_cards_home', 'category_cards_jewellery', 'category_cards_art', 'category_cards_fashion', 'category_cards_pantry',
+		'gift_cards_kitchen', 'gift_cards_wear', 'gift_cards_walls', 'gift_cards_small');
+}
+
+// The cards of the home, categories and gift guide pages are catalog
+// listings: one group each, its own products only, the name, picture and
+// price from the catalog with the reference price under it.
+function test_market_shop_public_cards_are_catalog_listings()
+{
+	$d = _test_market_shop_load();
+	$pages = array('home_featured' => 'home', 'spotlight_pieces' => 'home');
+	foreach (_test_market_shop_public_listings() as $key) {
+		pg_assert_true(isset($d['shop']['widgets'][$key]), "$key: a widget of its own");
+		$w = $d['shop']['widgets'][$key];
+		$page = isset($pages[$key]) ? $pages[$key] : (strpos($key, 'gift_') === 0 ? 'gift_guide' : 'categories');
+		pg_assert_same($page, $w['page'], "$key: its page");
+		pg_assert_same('catalog_listing', $w['config']['regionType'], "$key: a listing");
+		pg_assert_same('none', $w['config']['group_navigation'], "$key: the group's products only");
+		pg_assert_same('{{tab:product}}', $w['config']['detail_page_id'], "$key: opens the product page");
+		$json = json_encode($w['tree']);
+		foreach (array('__image_url', '__short_description', '__detail_url', '__price_formatted', '__reference_label', '__reference_price') as $token) {
+			pg_assert_contains('"' . $token . '"', $json, "$key: $token");
+		}
+		pg_assert_true(strpos($json, '"__price_formatted"') < strpos($json, '"__reference_label"') && strpos($json, '"__reference_label"') < strpos($json, '"__reference_price"'), "$key: the reference line under the price");
+		pg_assert_contains('pg-hide-if-empty small fw-normal text-body-secondary', $json, "$key: hidden without a reference price");
+	}
+}
+
+// The gift guide's groups: under Gift Guide, each with the makers' products
+// it names, the small gifts one of each maker, its cheapest.
+function test_market_shop_gift_groups()
+{
+	$d = _test_market_shop_load();
+	$groups = $d['shop']['catalog']['groups'];
+	pg_assert_same('market', $groups['gifts']['parent']);
+	$count = array('gift_kitchen' => 4, 'gift_wear' => 4, 'gift_walls' => 3, 'gift_small' => count($d['sellers']));
+	foreach ($count as $key => $n) {
+		pg_assert_same('gifts', $groups[$key]['parent'], "$key: under Gift Guide");
+		pg_assert_same($n, count($groups[$key]['products']), "$key: its products");
+	}
+	$small = array();
+	foreach ($groups['gift_small']['products'] as $p) $small[] = $p['sku'];
+	pg_assert_same(array('MK-CLAY-1', 'MK-SILVER-2', 'MK-INK-3', 'MK-LOOM-3', 'MK-TIMBER-2', 'MK-GROVE-2'), $small, 'the cheapest piece of each maker');
+}
+
+// Product questions: a second thread on the product page, after the
+// reviews, for anyone signed in.
+function test_market_shop_product_questions()
+{
+	$d = _test_market_shop_load();
+	$w = $d['shop']['widgets']['product_questions'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same('comments', $w['config']['regionType']);
+	pg_assert_same('questions', $w['config']['shows'], 'the questions, not the reviews');
+	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Questions and answers', 'Ask a question', 'Send question') as $words) {
+		pg_assert_contains(json_encode(lang($words), JSON_UNESCAPED_UNICODE), $json, "says '$words'");
+	}
 }
 
 // The links name pages of the finished template, and a group address
@@ -199,7 +269,7 @@ function test_market_shop_product_reviews()
 			}
 		}
 	}
-	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_same(array('product_detail', 'product_reviews', 'product_questions'), $order, 'the reviews right under the product, then the questions');
 	pg_assert_same('reviews', $section['props']['id'], 'their section is #reviews');
 	pg_assert_same('fade', $section['props']['_fx']['effect'], 'and fades in');
 

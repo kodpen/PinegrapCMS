@@ -170,6 +170,7 @@ function test_market_shared_parts_and_cards_stand_without_the_shop()
 	// the saved pieces), never in another shared part.
 	$footer = json_encode($d['footer']);
 	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($footer, '{{page:favourites}}') !== false, 'the footer links Favourites with the shop on');
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos(stripslashes($footer), '/track_shipment.php') !== false, 'and the guest parcel page');
 	pg_assert_same(substr_count($footer, '{{page:favourites}}'), substr_count($json, '{{page:favourites}}'), 'and no other shared part does');
 	$nodes = array();
 	_test_market_nodes($d['header'], $nodes);

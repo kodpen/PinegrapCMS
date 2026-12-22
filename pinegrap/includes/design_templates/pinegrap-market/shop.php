@@ -5,17 +5,17 @@
  * Design template "Marketplace", its shop: the catalog (the Marketplace
  * group, a group per category and, under Shops, a group per maker; every
  * product sits in its category and in its maker's shop), the shop page,
- * the product page with its reviews, the cart, checkout, order and
- * Favourites pages, the order receipt e-mail and the cart link of the
- * account bar. Included after parts.php and
- * mail.php in the same scope; returns array('pages' => ..., 'widgets' =>
- * ..., 'catalog' => ...).
+ * the product page with its reviews and questions, the cart, checkout,
+ * order and Favourites pages, the order receipt e-mail, the cart link of
+ * the account bar and the product lists the home, categories and gift
+ * guide pages place. Included after parts.php and mail.php in the same
+ * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Everything here needs the shop: a site without it keeps the categories,
  * the makers' pages and their reviews, which never link to these pages.
  *
- * The products are made from $market_products (parts.php): the cards write
- * the same figures with $money(), so a card and the cart show one amount.
+ * The products are made from $market_products (parts.php), and every card
+ * of the template reads the catalog, so a card and the cart show one amount.
  * A group's key is its category's or its maker's key in parts.php, so a
  * maker's shop is {{page:shop}}/{{product_group_path:<maker key>}}.
  *
@@ -34,7 +34,8 @@ $shop_pages = array();
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()). The
 // Marketplace group holds the featured products and, below it, a group per
-// category and the Shops group with a group per maker. A product is made
+// category, the Shops group with a group per maker and the Gift Guide group
+// with a group per gift idea. A product is made
 // in the first group that lists it and placed in the next one by its SKU
 // (MK-<MAKER>-<N>), so it is one product in two groups: one price, one
 // stock, one page.
@@ -100,6 +101,44 @@ foreach ($sellers as $key => $s) {
         'products'    => $maker_products[$key],
     );
 }
+$catalog_groups['gifts'] = array(
+    'parent'      => 'market',
+    'sort_order'  => count($categories) + 2,
+    'title'       => lang('Gift Guide'),
+    'description' => lang('Handmade gifts chosen from every shop of the market, by who they are for.'),
+    'products'    => array(),
+);
+$sort = 0;
+foreach ($gift_ideas as $key => $g) {
+    $gift_products = array();
+    foreach ($g['sellers'] as $seller_key) $gift_products = array_merge($gift_products, $maker_products[$seller_key]);
+    $catalog_groups['gift_' . $key] = array(
+        'parent'      => 'gifts',
+        'sort_order'  => ++$sort,
+        'title'       => $g['title'],
+        'description' => $g['text'],
+        'keywords'    => $g['topics'],
+        'products'    => array_slice($gift_products, 0, 4),
+    );
+}
+// The smallest piece of each maker, by its price in the site's currency.
+$small_gifts = array();
+foreach ($maker_products as $products) {
+    $cheapest = null;
+    foreach ($products as $p) {
+        $amount = isset($p['price'][$base_currency]) ? $p['price'][$base_currency] : $p['price']['USD'];
+        if ($cheapest === null || $amount < $cheapest[1]) $cheapest = array($p, $amount);
+    }
+    $small_gifts[] = $cheapest[0];
+}
+$catalog_groups['gift_small'] = array(
+    'parent'      => 'gifts',
+    'sort_order'  => ++$sort,
+    'title'       => lang('Small gifts'),
+    'description' => lang('The smallest piece of every maker.'),
+    'keywords'    => lang('small gifts, cheap, stocking fillers, under budget'),
+    'products'    => $small_gifts,
+);
 
 $catalog = array(
     'folder'  => 'pinegrap_market_catalog',
@@ -177,10 +216,11 @@ $shop_page = function ($key, $name, $title, $main) use ($page) {
 // A section that fades in as it comes into view.
 $shop_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
 
-// A product: its page, its reviews, then where it comes from and what the
-// order brings. The maker is named in the product's own description. Only a
-// customer who bought the product writes a review (includes/fn/reviews.php),
-// with stars; the market is told of each one.
+// A product: its page, its reviews, its questions, then where it comes from
+// and what the order brings. The maker is named in the product's own
+// description. Only a customer who bought the product writes a review
+// (includes/fn/reviews.php), with stars; anyone signed in asks a question.
+// The market is told of each one.
 $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), array(
     $widget('product_detail'),
     $el('section', 'py-5 border-top', lang('Reviews'), array(
@@ -190,6 +230,13 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
             ), '', 'center'),
         )),
     ), array_merge(array('id' => 'reviews'), $shop_fade)),
+    $el('section', 'py-5 border-top', lang('Questions'), array(
+        $container(array(
+            $row(array(
+                $col(array($widget('product_questions')), '', '8'),
+            ), '', 'center'),
+        )),
+    ), array_merge(array('id' => 'questions'), $shop_fade)),
     $el('section', 'py-5 border-top bg-body-tertiary', lang('With Every Order'), array(
         $container(array(
             $rise($promise_row(), 100),
@@ -199,7 +246,7 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
             )),
         )),
     )),
-)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options, price and reviews.'),
+)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options, price, reviews and questions.'),
     'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'notify_email' => '{{site_email}}')));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), array($widget('cart')));
@@ -231,6 +278,74 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
         $el('td', 'pe-0 text-end', lang('Value'), array($span('$34.00', '', lang('Amount'), $bind($token))), $mail_style($style)),
     ), $flag !== '' ? $show_when($flag) : array());
 };
+
+// A list of one group's own products for a public page: $most of them, in
+// the group's order, each opening its page. The settings of the list, its
+// place and its tree.
+$group_listing = function ($page_key, $slug, $group_key, $most, $tree) {
+    return array(
+        'page'     => $page_key,
+        'requires' => 'ecommerce',
+        'slug'     => $slug,
+        'config'   => array(
+            'regionType'               => 'catalog_listing',
+            'product_group_id'         => '{{product_group:' . $group_key . '}}',
+            'group_navigation'         => 'none',
+            'order_by_field'           => 'sort_order',
+            'order_by_direction'       => 'ASC',
+            'items_per_page'           => $most,
+            'max_results'              => $most,
+            'detail_page_id'           => '{{tab:product}}',
+            'add_to_cart_stay_on_page' => true,
+            'add_to_cart_next_page_id' => '{{tab:cart}}',
+            'empty_message'            => lang('Nothing here yet. Try another category or maker.'),
+        ),
+        'tree'     => $tree,
+    );
+};
+// The row of cards such a list draws; $class sets it off from what stands
+// above it.
+$card_row = function ($seller_key, $n, $class = '') use ($row, $loop, $rise, $product_card) {
+    return $rise($row(array($loop(array($product_card($seller_key, $n)))), '4', '', $class), 100);
+};
+$group_listings = array(
+
+    // The home page: a first piece from each maker (the products of the
+    // Marketplace group itself), and the pieces of the maker in the
+    // spotlight, the first featured one.
+    'home_featured' => $group_listing('home', lang('featured-products'), 'market', 8, $widget_root(array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Featured Products'), array(
+            $container(array(
+                $section_header(lang('Just made'), lang('Something from every maker'), lang('Gift Guide'), '{{page:gift_guide}}'),
+                $card_row('clay', 0),
+            )),
+        )),
+    ))),
+    'spotlight_pieces' => $group_listing('home', lang('spotlight-pieces'), $spotlight_key, 3, $widget_root(array(
+        $para(lang('From the shop'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+        $el('div', 'pg-market-pieces', lang('Pieces'), array($loop(array($market_shop_piece($spotlight_key, 0))))),
+    ))),
+
+    // The gift guide: the small gifts are a section of their own.
+    'gift_cards_small' => $group_listing('gift_guide', lang('gift-cards-small'), 'gift_small', 8, $widget_root(array(
+        $el('section', 'py-5' . (count($gift_ideas) % 2 === 1 ? ' bg-body-tertiary' : ''), lang('Small Gifts'), array(
+            $container(array(
+                $section_header(lang('From every maker'), lang('Small gifts')),
+                $card_row('ink', 2),
+            )),
+        ), $searchable('gift-small', lang('small gifts, cheap, stocking fillers, under budget'))),
+    ))),
+);
+// A category's pieces under its section, a gift idea's under its words.
+foreach ($sellers as $seller_key => $s) {
+    if (isset($group_listings['category_cards_' . $s['category']])) continue;
+    $group_listings['category_cards_' . $s['category']] = $group_listing('categories', lang('category-pieces') . '-' . $s['category'], $s['category'], 8,
+        $widget_root(array($card_row($seller_key, 0, 'mt-4'))));
+}
+foreach ($gift_ideas as $key => $g) {
+    $group_listings['gift_cards_' . $key] = $group_listing('gift_guide', lang('gift-ideas') . '-' . $key, 'gift_' . $key, 8,
+        $widget_root(array($card_row($g['sellers'][0], 0, 'mt-4'))));
+}
 
 $sample_product = $market_products['clay'][0]['title'];
 $sample_price = $money($market_products['clay'][0]['price']);
@@ -317,6 +432,38 @@ $shop_widgets = array(
             'reopen'    => lang('Allow new reviews'),
             'reply'     => true,
             'watch'     => true,
+        )),
+    ),
+    // The product's questions (includes/fn/product_questions.php): a second
+    // comments widget on the product page. Anyone signed in asks without a
+    // purchase; the market answers under the question.
+    'product_questions' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('questions'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'shows'      => 'questions',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Questions and answers'),
+            'empty'     => lang('No questions yet. Ask the first one about this product.'),
+            'heading'   => lang('Ask a question'),
+            'label'     => lang('Your question'),
+            'sign_in'   => lang('Sign in to ask a question.'),
+            'submit'    => lang('Send question'),
+            'watch_box' => lang('Notify me when a new question is asked.'),
+            'follow'    => lang('Notify me of new questions'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new questions'),
+            'reopen'    => lang('Allow new questions'),
+            'reply'     => true,
+            'watch'     => false,
         )),
     ),
     // The visitor's saved pieces, on the Favourites page.
@@ -428,4 +575,4 @@ $shop_widgets = array(
     ),
 );
 
-return array('pages' => $shop_pages, 'widgets' => $shop_widgets, 'catalog' => $catalog);
+return array('pages' => $shop_pages, 'widgets' => array_merge($group_listings, $shop_widgets), 'catalog' => $catalog);

@@ -5,7 +5,7 @@ description: Marketplace template (pinegrap-market): makers as a Sellers collect
 
 ## What does it ship?
 - Home (places `home_sellers`, `home_posts`), `categories`, `how_it_works`, `sell`, `about`, `faq`, `gift_guide`; the shop (`shop`, `product`, `cart`, `checkout`, `order`, `email_order`); `sellers`, the `seller` record page with its reviews, `seller_new` (staff); `apply`, `application_view`, `my_applications`, `staff_applications`, the same four for `help`, `privacy`, the request e-mails and `email_reply`; the standard pages with the blog called Journal ([[design-templates-standard-pages]]); account and staff pages (`staff`, `blog_new`, `staff_directory`, `staff_entry`), account e-mails.
-- Shared: account_bar, notice, header (with search), footer, staff_bar, maker_band, email_header/footer. Order 77, icon `bi-shop`, look `organic`, palette `sunset` (e-mails' inline `#c2410c`). Contact group `newsletter` (Marketplace Newsletter). Built in #6222 to #6300 and assembly.
+- Shared: account_bar, notice, header (with search), footer, staff_bar, maker_band, email_header/footer. Order 77, icon `bi-shop`, look `organic`, palette `sunset` (e-mails' inline `#c2410c`). Contact group `newsletter` (Marketplace Newsletter).
 
 ## Why a main file plus a folder?
 - As Launch and Dealership: `pinegrap-market.php` includes `parts.php`, `mail.php`, then `pages_public.php`, `shop.php`, `sellers.php`, `requests.php`, `standard.php`, `account.php` in one scope, each return kept as `$…_part`; `catalog` comes from `shop.php`.
@@ -14,15 +14,15 @@ description: Marketplace template (pinegrap-market): makers as a Sellers collect
 
 ## How does it work without new product behaviour?
 - The site owner sells everything: one cart, one checkout, one order. A maker is a record of the Sellers form, a collection ([[collection-fields]]): city and category pick lists (parts.php's words, so `?category=` / `?city=` filter by them), logo and cover (image kinds), `shop_url` (hidden), office `featured`. Reviews (stars, one level of replies) are the maker page's Comments widget.
-- Catalog: a Marketplace group with a group per category, a Shops group with a group per maker; each product (SKU `MK-<SELLER>-<N>`) is in both. `shop_url` sample: `{{page:shop}}/{{product_group_path:<key>}}`, empty with no shop (hides the button, #7515).
-- Only the shop pages, `email_order` and `address_book` carry `requires => ecommerce`; home, categories, makers and requests stand without it.
+- Catalog: a Marketplace group with a group per category, a Shops group with a group per maker; each product (SKU `MK-<SELLER>-<N>`) is in both; a Gift Guide group with a group per idea (1.3.0). `shop_url` sample: `{{page:shop}}/{{product_group_path:<key>}}`, empty with no shop (hides the button, #7515).
+- Only the shop pages, `email_order` and `address_book` carry `requires => ecommerce`; the others stand without it.
 - Applications and help requests are records of their own forms as Real Estate's valuation ([[design-template-realestate]]): office-only status, messages on the record page's Comments widget (`application_messages`, `help_messages`), views `submitter_only`, staff lists, photos and receipts in the `private` folder. An approved maker is added by hand (`seller_new`).
 - Not built (new behaviour): seller accounts, payouts, commissions, per-seller shipping, a product field naming a seller.
 
 ## What is the pmk- look?
 - `pmk-brand`, `pmk-eyebrow`, `pmk-price` (tabular figures), `pmk-search` (width cap), `pmk-band` (a token tint over the section's background), `pmk-lift`; two fonts (Fraunces headings, DM Sans body). Field ids `mk-`.
 - 1.1.1 (#14123): theme pass ([[design-template-market-theme]]); block family [[designer-blocks-market]].
-- 1.2.0 (market-2): home, sell and maker pages on the family, with motion ([[design-template-market-pages]]).
+- 1.2.0: pages on the family ([[design-template-market-pages]]). 1.3.0: lists, questions ([[design-template-market-listings]]).
 
 ## Which tests cover it?
 - `design_template_market_test.php` (data, shared parts) and `…_public_`, `…_shop_`, `…_sellers_`, `…_requests_`, `…_standard_`, `…_account_test.php` load parts; `…_assembly_test.php` the main file: pages in order, widgets once and placed, placeholders resolve, shop pages alone need the shop, search sections, `pmk-` classes equal rules, five comment threads (reviews not drawn: the shared sample is two levels deep), the reply e-mail card, samples kept.

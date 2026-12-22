@@ -25,6 +25,7 @@ module: design_template_widget_map
 - `_test_dtwm_allowed()`, by template, page, sign and block label: clinic `Doctors' Week` (home, doctors), zoo `Today's Schedule` (home, today), events `Programme` (home, programme), decision 4471. They redraw no calendar event or record and no widget carries them; a new block on those pages is not allowed.
 
 ## How does a template leave the list?
+- Market left it (six entries): lists on its home, categories and gift guide, a basket sample without prices ([[design-template-market-listings]]).
 - Its TF step turns the cards and prices into the `catalog_listing`'s tree (`designer/design-template-guards.md`). The test then fails with "is no longer drawn: take it off": the same PR removes the entries and lowers `_test_dtwm_known_start()`. Nothing is ever added.
 - A new template is on no list. Bike Shop, the first, failed once on a bike's price written on its home and passed with a catalog listing there ([[design-template-bikeshop-tests]]).
 

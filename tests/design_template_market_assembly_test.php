@@ -187,7 +187,7 @@ function test_market_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-market');
 	_tpl_threads_check_no_fixed_block('pinegrap-market', array(
 		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'help_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments', 'seller_reviews' => 'comments',
+		'help_messages' => 'comments', 'post_comments' => 'comments', 'product_questions' => 'comments', 'product_reviews' => 'comments', 'seller_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'seller' => lang('Review'), 'product' => lang('Review'), 'application_view' => lang('Message'),
 		'help_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -317,9 +317,9 @@ function _test_mk_asm_labelled($tree, $label)
 // The home and the signature pages on the Marketplace blocks (1.2.0): the
 // home opens on the Makers' Hero (one h1, the five categories, three pieces
 // tagged with their makers, the one-cart note), then the Maker Spotlight
-// (the first featured maker, its facts and its three pieces at the shop's
-// prices) and the One Cart (the market's steps beside a basket of three
-// makers whose total is the subtotal and the delivery); the sell page's
+// (the first featured maker, its facts and its pieces from the shop's own
+// list) and the One Cart (the market's steps beside a basket of three
+// makers, one delivery and one payment, with no price); the sell page's
 // hero is a collage of three other makers; a maker's page is the
 // spotlight's card read from the record. Every pg-market- class has its
 // rule, and the motion is the interactions on nodes.
@@ -357,10 +357,8 @@ function test_market_assembly_pages_on_the_market_blocks()
 	pg_assert_contains(json_encode($sellers['clay']['name'], JSON_UNESCAPED_UNICODE), $spot_json, 'the first featured maker');
 	pg_assert_contains('pg-market-avatar', $spot_json, 'the portrait over the cover');
 	pg_assert_same(1, substr_count($spot_json, 'pg-market-facts'), 'its facts');
-	foreach ($market_products['clay'] as $p) {
-		pg_assert_contains(json_encode($money($p['price']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $spot_json, 'the shop\'s price of ' . $p['title']);
-	}
-	pg_assert_same(3, substr_count($spot_json, 'pg-market-price'), 'three pieces with their prices');
+	pg_assert_contains('"templateWidget":"spotlight_pieces"', $spot_json, 'its pieces are the shop\'s own list');
+	pg_assert_same(false, strpos($spot_json, 'pg-market-collage'), 'and no sample picture repeats them');
 
 	$cart = _test_mk_asm_labelled($home['tree'], lang('Marketplace (One Cart)'));
 	pg_assert_same(1, count($cart), 'the one cart');
@@ -368,16 +366,11 @@ function test_market_assembly_pages_on_the_market_blocks()
 	pg_assert_same(3, substr_count($cart_json, '"pg-market-group"'), 'three makers in the basket');
 	pg_assert_same(count($market_steps), count(_test_mk_asm_labelled($cart[0], lang('Steps'))[0]['children']), 'the market\'s steps');
 	pg_assert_same(0, preg_match('/\{var\}/', $cart_json), 'the makers\' count filled');
-	$sum = 0;
-	foreach (array(array('clay', 0), array('silver', 0), array('grove', 0)) as $b) $sum += $market_products[$b[0]][$b[1]]['price']['USD'];
-	pg_assert_same(123, $sum, 'the subtotal of the sample basket');
 	$values = array();
 	foreach (_test_mk_asm_labelled($cart[0], lang('Summary'))[0]['children'] as $cell) {
 		if ($cell['props']['tag'] === 'dd') $values[] = $cell['children'][0]['props']['text'];
 	}
-	pg_assert_same(3, count($values), 'subtotal, delivery and total');
-	pg_assert_same($money(array('USD' => $sum, 'EUR' => 99, 'GBP' => 88, 'TRY' => 3590)), $values[0], 'the subtotal adds the pieces');
-	pg_assert_same($money(array('USD' => $sum + 6, 'EUR' => 105, 'GBP' => 93, 'TRY' => 3850)), $values[2], 'the total adds the delivery');
+	pg_assert_same(array('3', '1', '1'), $values, 'three shops, one delivery, one payment: counts, no price');
 
 	$sell = json_encode(_test_mk_asm_page('sell')['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_same(3, substr_count($sell, '"pg-market-tag"'), 'the sell page\'s collage');
