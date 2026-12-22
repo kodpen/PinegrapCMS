@@ -561,7 +561,7 @@ function pg_contact_list_year_start($oldest, $now)
 {
     $start = pg_contact_list_range_start($oldest);
 
-    return ($start === null) ? (int) $now - 2678400 : $start;
+    return ($start === null) ? pg_calendar_days_later(-31, $now) : $start;
 }
 
 /**
