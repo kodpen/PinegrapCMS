@@ -16,7 +16,7 @@ description: A file dropped on a channel Board card (BE2, #15180): which drags a
 - After the drop: the picture at once in the cover's place at 55 % with a 4 px bar, or the foot line with the bar. A refusal takes it away (the cover shown comes back) and says why in a toast.
 
 ## How is it sent?
-- `PGWsTaskCover.drop()` (`workspace_task_cover.js`), the same parts as "Add a cover…": each file through `ws_attach` with the task's tag, then one `ws_task_save` of the description with every new tag; the first picture sent is chosen with `ws_task_cover` unless it shows already. Files too large are refused one by one before sending.
+- `PGWsTaskCover.drop()` (`workspace_task_cover.js`), the same parts as "Add a cover…": each file through `ws_attach` with the task's tag, then one `ws_task_save` with `add_files`, every new id (`workspace-task-files-adding.md`); the first picture sent is chosen with `ws_task_cover`. Files too large are refused one by one before sending.
 - A file the store refuses (`ws_attach`) leaves the others going; the ones sent are tagged and the refusal is said as "name: the store's sentence". Before, the drop stopped there and the files already posted in the channel were never tagged on the task.
 - Toasts: "Cover added to T-139" with "Undo" for 6 seconds; "File added to T-139" / "Files added to T-139" when no picture came, the cover unchanged.
 

@@ -10,7 +10,7 @@ module: widgets_data_view
 - `tests/data_view_widget_test.php`.
 
 ## What does the layout hold?
-- A chart or a ready table: one part bound `_bindings.section = 'data_view'` (`div.pg-data-view-place`, "Data view"). A new widget starts with designed rows (`data-view-widget-rows-editor.md`). The renderer replaces that part's children with the view; a layout without the part gets the view after it.
+- A chart or a ready table: one part bound `_bindings.section = 'data_view'` (`div.pg-data-view-place`, "Data view"). A new widget starts with designed rows (`data-view-widget-rows-editor.md`). A ready table and a chart saved as one picture replace that part's children; a chart opened as elements prints them (`data-view-chart-open.md`). A layout without the part gets the view after it.
 - On the canvas the part takes no typed text and cannot be deleted (Delete gives a toast); its hint reads "Data view (filled from the chosen Data table)" (`bound-section-part-canvas.md`, #16651).
 - A view that prints nothing prints no layout either (`pg_data_view_widget_place()`): a visitor of a closed or refused table sees no heading around an empty box.
 - Designed rows (`show: 'rows'`): no place part is filled; the layout's main loop prints once per row (`data-view-widget-rows.md`).
@@ -22,7 +22,7 @@ module: widgets_data_view
 - `pg_data_view_widget_viewer()`: a visit reads as the signed-in account (0 signed out). The staff line shows to a signed-in Manager or above (role < 3) on a real visit (`pg_sw_edit_chips_on()`).
 - An editor's Preview always shows the staff line; "Preview as" signed out reads as nobody, signed in as the operator (the sample account has no id a table could name). The canvas reads for the person designing: `data-view-widget-canvas.md`.
 - No table chosen: staff see "Choose a Data table for this view in its panel."; a visitor nothing.
-- A refused view's staff line names the level: "Only signed-in members see this Data table." / "Only the people named under Site access see this Data table."; in a Preview drawn signed out, when the operator would see it, "Choose Visitor › Signed in in the bar above to see it." follows (`pg_data_view_staff_line()`, #16077; before, "Visitors who may view this Data table see it here." for every level).
+- A refused view's staff line names the level: "Only signed-in members see this Data table." / "Only the people named under Site access see this Data table."; in a Preview drawn signed out, when the operator would see it, "Choose Visitor › Signed in in the bar above to see it." follows (`pg_data_view_staff_line()`, #16077).
 
 ## What does the page cache see?
 - Signed-in pages already bypass the cache (`platform/page-cache-gate.md`). A view whose table shows only to members or named people, read by a signed-in visitor, also calls `pg_page_cache_personal('data_view')` (`pg_data_view_widget_personal()`).
@@ -34,4 +34,4 @@ module: widgets_data_view
 ## Licence
 - `widgets_data_view.php` is of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`), listed in `license-editors.txt`.
 
-Related: docs/memory/designer/data-view-widget-canvas.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/workspace/data-view.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/workspace/data-site-overview.md, docs/memory/designer/system-widget-change-checklist.md
+Related: docs/memory/designer/data-view-overview.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/workspace/data-view.md, docs/memory/designer/system-widget-change-checklist.md

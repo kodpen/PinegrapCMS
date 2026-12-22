@@ -1483,6 +1483,7 @@ function pg_submitted_form_list_source($user, $params)
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
             " . pg_form_answered_sql('forms') . " AS answered" . ($page_column ? ',
+            forms.page_id,
             page.page_name' : '') . ($payment ? ',
             forms.order_id,
             forms.paid_at' : '') . ($seo ? ',
@@ -1635,7 +1636,7 @@ function pg_submitted_form_list_row($row, $contacts_access)
     // A record read with its page (a list narrowed to several pages) has the
     // Page cell, after the form's name as in pg_submitted_form_list_columns().
     if (array_key_exists('page_name', $row)) {
-        $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'page', pg_list_cell(h((string) $row['page_name'])));
+        $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'page', pg_list_cell(h(pg_row_own_name((string) $row['page_name'], $row['page_id'] ?? 0))));
     }
 
     // A record read with its SEO score (a list narrowed to content forms)

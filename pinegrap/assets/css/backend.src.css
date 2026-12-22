@@ -29987,9 +29987,19 @@ button.ws-cal-more {
   gap: 8px;
   margin-top: 8px;
 }
-.ws-roadmap-keep .form-control {
+.ws-roadmap-keep .pg-input {
   flex: 1 1 auto;
   min-width: 0;
+}
+/* On a phone the select has a row of its own, or the title of the template
+   to be replaced is cut away beside the two buttons. */
+@media (max-width: 575.98px) {
+  .ws-roadmap-keep {
+    flex-wrap: wrap;
+  }
+  .ws-roadmap-keep .pg-input {
+    flex-basis: 100%;
+  }
 }
 .ws-roadmap-count {
   margin-left: 4px;

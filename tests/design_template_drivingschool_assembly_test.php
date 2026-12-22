@@ -54,8 +54,10 @@ function test_drivingschool_assembly_template_offered()
 	pg_assert_same(111, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(empty($tpl['catalog']), 'nothing is sold online');
-	pg_assert_same(4, count($tpl['highlights']));
-	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('root', 'public', 'registration', 'private', 'theory'), array_keys($tpl['folders']));
+	pg_assert_same(array('forms', 'courses', 'maps'), $tpl['features'], 'Publish switches these on');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version is raised');
 	pg_assert_same('bold', $tpl['look']);
 	pg_assert_same('amber', $tpl['palette'], 'the palette the e-mails\' amber is made for');
 	pg_assert_same(array('newsletter'), array_keys($tpl['contact_groups']), 'the newsletter is the only contact group');
@@ -70,6 +72,7 @@ function test_drivingschool_assembly_template_pages_and_widgets()
 	include $dir . '/mail.php';
 	$parts = array(
 		include $dir . '/pages_public.php',
+		include $dir . '/theory.php',
 		include $dir . '/courses.php',
 		include $dir . '/enrolments.php',
 		include $dir . '/lessons.php',

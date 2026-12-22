@@ -56,9 +56,9 @@ function test_sportsclub_assembly_template_offered()
 	pg_assert_same(113, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_same(array('kit', 'season_tickets', 'memberships'), array_keys($tpl['catalog']['groups']), 'the catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'raised with the calendar, the trial booking and the reviews');
-	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), $tpl['features'], 'Publish switches these on');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets', 'maps', 'site_push'), $tpl['features'], 'Publish switches these on');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature is a known switch');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'members'), array_keys($tpl['folders']));
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'a membership opens the members folder');
@@ -317,4 +317,83 @@ function test_sportsclub_assembly_signature_pages_on_blocks()
 		}
 	}
 	pg_assert_same($want, array_values(array_intersect($want, $seen)), 'the four pages are in the template');
+}
+
+// The page with the key.
+function _test_sp_asm_page($key)
+{
+	foreach (_test_sp_asm_tpl()['pages'] as $p) {
+		if ($p['key'] === $key) return $p;
+	}
+	return null;
+}
+
+// The ground page: the Map of places block, then the places list it reads,
+// which is the page's first form list; the staff's form writes the samples.
+function test_sportsclub_assembly_ground_map()
+{
+	$tpl = _test_sp_asm_tpl();
+	$page = json_encode(_test_sp_asm_page('ground')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_contains('"' . $a . '"', $page, "the block's $a");
+	}
+	pg_assert_same(1, substr_count($page, '"templateWidget":'), 'the places list is the page\'s only widget');
+	pg_assert_contains('"templateWidget":"club_places"', $page);
+	pg_assert_contains('.pg-map-list', $tpl['assets']['css'], 'the block\'s rules ship');
+	pg_assert_same('{{tab:place_entry}}', $tpl['widgets']['club_places']['config']['custom_form_page_id']);
+	$entry = _test_sp_asm_page('place_entry');
+	pg_assert_same('private', $entry['folder'], 'the staff add a place');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach ($entry['form']['sample_records'] as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ': has its coordinates');
+		foreach (array_keys($r) as $field) pg_assert_contains('"value":"' . $field . '"', $form, "the form asks for $field");
+	}
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links it');
+}
+
+// The kit shop's cards carry the heart, the other two listings do not; the
+// Favourites page holds the visitor's list; every card has the reference
+// price line.
+function test_sportsclub_assembly_favourites_and_reference_price()
+{
+	$tpl = _test_sp_asm_tpl();
+	foreach (array('kit_catalog' => 1, 'season_ticket_catalog' => 0, 'membership_catalog' => 0) as $key => $hearts) {
+		$json = json_encode($tpl['widgets'][$key]['tree']);
+		pg_assert_same($hearts, substr_count($json, '"catalog_wishlist"'), "$key: its hearts");
+		pg_assert_contains('"__reference_label"', $json, "$key: the reference price's label");
+		pg_assert_contains('"__reference_price"', $json, "$key: the reference price");
+	}
+	pg_assert_contains('"templateWidget":"wishlist"', json_encode(_test_sp_asm_page('favourites')['tree']));
+	pg_assert_same('wishlist', $tpl['widgets']['wishlist']['config']['regionType']);
+	pg_assert_same('{{tab:kit_shop}}', $tpl['widgets']['wishlist']['config']['shop_page_id']);
+}
+
+// Match days as a notification: the Notify Me block on the newsletter page,
+// hidden until the site's script shows it, linked from the footer.
+function test_sportsclub_assembly_match_day_notifications()
+{
+	$tpl = _test_sp_asm_tpl();
+	$page = json_encode(_test_sp_asm_page('newsletter')['tree']);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $a) {
+		pg_assert_contains('"' . $a . '"', $page, "the block's $a");
+	}
+	pg_assert_contains('{"name":"data-pg-push","value":""},{"name":"hidden","value":""}', str_replace(array('"id":"', ' '), array('"id":"', ''), $page), 'the section starts hidden');
+	pg_assert_contains(json_encode('{{page:newsletter}}#sp-notify', JSON_UNESCAPED_SLASHES), json_encode($tpl['shared']['footer']['tree'], JSON_UNESCAPED_SLASHES), 'the footer links it');
+}
+
+// The sample events Publish makes in the club calendar: within a few weeks,
+// the quiz on a first Friday as the club events page says.
+function test_sportsclub_assembly_calendar_events()
+{
+	$tpl = _test_sp_asm_tpl();
+	pg_assert_same(array(), pg_design_template_events_problems($tpl));
+	$items = pg_design_template_events($tpl)['items'];
+	pg_assert_same(4, count($items));
+	$quiz = null;
+	foreach ($items as $e) {
+		pg_assert_true($e['day'] >= 1 && $e['day'] <= 35, $e['name'] . ': within five weeks');
+		if ($e['name'] === lang('Quiz Night for the Academy')) $quiz = pg_calendar_days_later($e['day'], time());
+	}
+	pg_assert_true($quiz !== null && date('N', $quiz) === '5' && (int)date('j', $quiz) <= 7, 'the quiz is on the first Friday');
 }

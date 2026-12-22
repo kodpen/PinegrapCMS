@@ -367,14 +367,16 @@ function ws_personal_plan_clean($data)
  * @param array $clean   ws_personal_plan_clean()
  * @param array $rule    ws_personal_plan_repeat_clean(), or none
  * @param int   $plan_id the plan changed, 0 for a new one
+ * @param int[] $removed the step ids the drawer removed: it deletes them
+ *                       once the plan is saved, so they refuse no rule
  * @return string
  */
-function ws_personal_plan_save_check($user_id, $clean, $rule, $plan_id)
+function ws_personal_plan_save_check($user_id, $clean, $rule, $plan_id, $removed = array())
 {
     $user_id = (int) $user_id;
     $plan_id = (int) $plan_id;
     $has_steps = ($plan_id > 0) && !empty($rule['repeat_frequency']) && function_exists('ws_personal_plan_step_rows')
-        && !empty(ws_personal_plan_step_rows(array($plan_id))[$plan_id]);
+        && !empty(array_diff(array_column(ws_personal_plan_step_rows(array($plan_id))[$plan_id] ?? array(), 'id'), (array) $removed));
     $count = ($plan_id > 0) ? 0 : (int) db_value("SELECT COUNT(*) FROM ws_personal_plans WHERE user_id = '" . $user_id . "'");
 
     return ws_personal_plan_save_problem($user_id, $clean, $rule, $plan_id === 0, ws_team_ids(), $has_steps, $count);
@@ -499,7 +501,7 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         }
     }
 
-    $problem = ws_personal_plan_save_check($user_id, $clean, $rule, $plan ? $plan_id : 0);
+    $problem = ws_personal_plan_save_check($user_id, $clean, $rule, $plan ? $plan_id : 0, array_map('intval', (array) ($data['steps_removed'] ?? array())));
 
     if ($problem !== '') {
         return array('error' => $problem);

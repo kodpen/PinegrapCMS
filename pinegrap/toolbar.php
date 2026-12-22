@@ -31,7 +31,8 @@ if (!$row) {
 }
 
 $page_id = $row['page_id'];
-$page_name = $row['page_name'];
+// A page in the Recycle Bin is named as it was before it went there.
+$page_name = h(pg_row_shown_name($row['page_name'], $row['page_id'], $row['page_folder'], pg_recycle_bin_folder_id()));
 $page_folder = $row['page_folder'];
 $page_home = $row['page_home'];
 $page_search = $row['page_search'];

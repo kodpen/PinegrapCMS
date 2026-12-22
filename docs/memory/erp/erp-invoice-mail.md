@@ -10,6 +10,9 @@ description: E-mailing an issued ERP invoice (4.97): the attachment, erp_documen
 - Every e-mail is an `erp_document_mails` row, written `queued` and settled `sent` or `failed`: the invoice screen lists them, a failed one can be sent again, one that never finished shows as queued.
 - Send the e-mail (invoice, quote and purchase order screens) sends synchronously inside the request, so its form sends once per press (`data-erp-send-once`, ui/send-once-screens.md); before, a second press during a slow send mailed the document twice.
 
+- The covering text is the store's own (Site Settings › Accounting), else a built-in one: "Thank you for your purchase…" for an invoice, "Your return invoice is attached…" for a return (`erp_mail_default_message($invoice)`), which the automatic e-mail sends too.
+- The answer of Send the e-mail (sent, a wrong address, a failed send) is drawn on the e-mail card the page lands on (`$output_mail_result` in `edit_erp_invoice.php`, as on the purchase order); at the page top it was out of sight, and a wrong address, which leaves no history row, looked like nothing had happened.
+
 ## When does the automatic e-mail go? (`config.erp_invoice_mail_auto`)
 - One door: `erp_event_invoice()` calls `erp_mail_auto_consider()` on `erp.invoice.created` and `erp.invoice.edoc_changed`. Nothing else sends an invoice on its own.
 - `erp_mail_auto_target()` decides: without e-documents at the issue; with e-documents in use (`erp_edoc_in_use()`) only once GİB accepted it, so the customer gets the official copy. Not when the account's `invoice_mail` is off, not without a valid address, never twice (an automatic row or any sent row exists).

@@ -289,6 +289,29 @@ $branches = array(
         'text' => lang('A small office near the training ground, where motorcycle and trailer lessons start.')),
 );
 
+// The places the contact page's map opens with, records of the staff's "Add
+// a Place" form: the two branches.
+$map_places = array(
+    array(
+        'name'         => $branches['station']['title'],
+        'address'      => $branches['station']['address'],
+        'hours'        => $school['hours'],
+        'phone'        => $school['phone'],
+        'latitude'     => '41.0136',
+        'longitude'    => '28.9550',
+        'getting_here' => lang('Across from the station\'s main door, over the bookshop. The learner cars wait in the yard behind.'),
+    ),
+    array(
+        'name'         => $branches['harbour']['title'],
+        'address'      => $branches['harbour']['address'],
+        'hours'        => lang('By appointment, before a motorcycle or trailer lesson'),
+        'phone'        => $school['phone'],
+        'latitude'     => '41.0051',
+        'longitude'    => '28.9772',
+        'getting_here' => lang('Follow the quay past the ferry stop: the blue gate of the training ground is beside the office.'),
+    ),
+);
+
 // Why learners choose the school (the home and the about page).
 $why_us = array(
     array('icon' => 'bi-person-check', 'title' => lang('One instructor'),
@@ -761,6 +784,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_lesson_requests', lang('Lesson Requests')),
                 $item('story_new', lang('New Pass Story')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
@@ -967,7 +991,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $licences,
                     ), array('href' => '{{page:home}}')),
                     $para($school['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($school['address'], '{{page:contact}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($school['address'], '{{page:contact}}#drv-map', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($school['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $school['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($school['email'], 'mailto:' . $school['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($school['hours'], '', lang('Text')), lang('Office Hours')),
@@ -994,6 +1018,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $licences,
                         $link(lang('My Enrolments'), '{{page:my_enrolments}}', $plain),
                         $link(lang('Book a Lesson'), '{{page:lesson_request}}', $plain),
                         $link(lang('Book Online'), '{{page:book_online}}', $plain),
+                        $link(lang('My Theory Lessons'), '{{page:my_theory}}', $plain),
                         $link(lang('Practical Test'), '{{page:practical_test}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),

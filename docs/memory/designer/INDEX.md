@@ -251,6 +251,7 @@
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
+- data-view-chart-open.md: The Data widget's chart as design elements: heading, legend list (data.series), drawing (section data_chart) and empty words; "Convert to design elements", what a saved chart keeps
 - data-view-overview.md: Start file of the Data widget (kind data_view) cluster: what it is, what binds it, its parts by their labels, which file holds what [decision: here]
 - data-view-rows-hunt.md: The Data widget designed rows bug hunt (2026-12-21): the starter refill on a later day, the gallery starters' refill, "Add to the row" in a card, what read clean
 - data-view-widget-binding-list.md: The Data widget's designed rows bound to columns: Bind Data's column groups, the panel's Columns binding list with "Add to the row", Sort by and Direction, the amber band for a closed column
@@ -355,6 +356,7 @@
 - design-template-dealership.md: Car Dealership template (pinegrap-dealership): vehicles as a collection with filters, test drive, trade-in and finance requests followed from the account, pdl- look, tests.
 - design-template-drivingschool-pages.md: Driving School home and sector pages on its block family since 1.1.0: the block behind each section, entrances, what was dropped
 - design-template-drivingschool-theme.md: Driving School template 1.1.5: fonts only under its own look (bold), no pill buttons or badges, licence plates in a sans under every look, aligned test day, card edges, neutral portraits
+- design-template-drivingschool-theory-lessons.md: Driving School template 1.2.0: the six theory topics as lessons on the course blocks in a private theory folder, My Theory Lessons, the branches' map on the contact page, its features
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
 - design-template-events-key.md: A template's `events` key (TF1): a sample calendar and events dated from the day of publishing, made by Publish only while the site has no upcoming calendar event
 - design-template-events-map-news.md: Events template 2.2.0: the venue map over the Venue Places list, programme news as a notification, sample calendar events, the passes as the shop's cards, its features
@@ -505,6 +507,7 @@
 - design-template-recruitment.md: Recruitment Agency template (pinegrap-recruitment): jobs as a collection, applications and staff requests followed from the account, Career Advice, job alerts, no shop, prc- look, tests.
 - design-template-refresh-rules.md: How a shipped design template gets a later feature (booking, calendar, tickets, ratings, map): installed designs unchanged, switched on never off, samples only where none, existing widgets [decision: decisions-made-product-156.md, decisions-made-product-157.md, decisions-made-product-184.md]
 - design-template-replace.md: Publish onto a site that has pages (TF4): when the sheet asks, what "Make this the site's design" does (Recycle Bin, names without -2, home page), "Install beside it" [decision: decisions-made-product-157.md]
+- design-template-restaurant-calendar.md: Restaurant template 2.1.0: the Events Calendar page and its event page, the sample events on the events page's own days, the reference price line on the voucher cards
 - design-template-restaurant-gift-cards-map.md: Restaurant template 1.1.0 (TR18): two gift card products, reviews with stars on a voucher's page, the Map of places over the Restaurant Places list on the getting-here page, its features
 - design-template-restaurant-pages.md: Restaurant template 2.0.0: home, tasting menus, chef's table and reservation on the Restaurant blocks, motion on the menu, events, wine and private dining; builders, limits, test
 - design-template-restaurant-theme.md: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, aligned wine prices, footer hours, card edges
@@ -530,6 +533,7 @@
 - design-template-social-pages.md: Social Community 1.0.4 (social-2): home, post, member and photo-grid pages on the Social block family, motion, what is not built (counts, Save, Share), the theme check, tests
 - design-template-social-theme.md: Social Community template's psc- look, and 1.0.3 (social-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-social.md: Social Community template (pinegrap-social): member photo posts and profiles as collections, comments, tags, saved posts, reports and the live rule, psc- look, tests. [decision: decisions-made-product-24.md]
+- design-template-sportsclub-map-favourites.md: Sports Club template 2.2.0: the map on the ground page, Favourites in the kit shop, match days as a notification, sample calendar events, the footer's kit shop and parcel links
 - design-template-sportsclub-pages.md: Sports Club template 2.0.0: home, fixtures, results and teams on its palette blocks (match day, league table, squad by position), blocks.php, motion, tests
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
 - design-template-sportsclub-theme.md: Sports Club template 2.1.1: fonts only under its own look (bold), capitals kept in every look, no pill buttons or badges, shirt numbers readable on a dark page, card edges, neutral portraits
@@ -539,6 +543,7 @@
 - design-template-store-theme.md: Online Store template 1.3.1 (store-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, designer/template_theme, the test
 - design-template-text-contrast.md: Text colours and names in the hello-pinegrap and pinegrap-playground templates: no faded text, no primary text on grey sections, one owner name, Parola wording.
+- design-template-theatre-map-events.md: Theatre template 2.1.0: the map on the visit page, sample calendar events, the reference price line; the hand-written ticket and Friends prices that are left
 - design-template-theatre-pages.md: Theatre 2.0.0 (theatre-2): home, season, a production's page, visit and hire on the Theatre blocks and Spaces to Hire; builders, data, motion, what the preview cannot draw, tests
 - design-template-theatre-refresh.md: Theatre template 1.1.0 (TR13): the Theatre Calendar and its event page, ticket products that give tickets, gift cards, gifts to the theatre, product reviews with stars, footer links, its features
 - design-template-theatre-theme.md: Theatre template 2.0.1: fonts only under its own look (luxe), no pill buttons or badges, rounded panels, card edges and seat plan readable on a dark page, neutral portraits
@@ -1063,7 +1068,7 @@
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test
 - document-sort.md: "Sort it for me" on the "From a document" rows (FD4): when it shows, what is sent, the proposals and their answers, limits, designer_document.php sort, includes/fn/document_sort.php, tests
-- document-start-hunt.md: Bug hunt of the designer's "From a document" start (2026-12-18): what was fixed, what read clean, what was left
+- document-start-hunt.md: Bug hunt of the designer's "From a document" start (2026-12-18, 2026-12-22): what was fixed, what read clean, what was left
 - document-start.md: The "From a document" start as built (FD3): where it opens, the form, the rows and their kind list, Build the page, designer_document.php, the pictures, the files, the cost
 - document-to-page.md: A page from a document ("From a document" start, "Page from a document"): what it is, what binds it (words never changed, nothing sent before "Sort it for me"), its parts and which file holds each [decision: decisions-made-product-108.md]
 - dynamic-region-in-designer.md: A dynamic region placed in the visual designer: the region node's attribute ($dregion_attribute), its PHP code as a code-view tab for administrators, the dynamic_region_code endpoint

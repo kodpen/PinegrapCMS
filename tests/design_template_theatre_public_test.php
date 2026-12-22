@@ -110,10 +110,10 @@ function test_theatre_public_links_name_template_pages()
 
 // The home places the productions now playing, the next performances, the
 // Google reviews and the news, the widgets the other parts define; this
-// part defines none.
+// part defines only the visit page's list of places.
 function test_theatre_public_home_widgets()
 {
-	pg_assert_same(array(), _test_thp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('theatre_places'), array_keys(_test_thp_load()['part']['widgets']), 'only the visit page\'s places');
 	$widgets = array();
 	foreach (_test_thp_pages() as $key => $p) {
 		$nodes = array();
@@ -122,7 +122,7 @@ function test_theatre_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'google_reviews', 'home_posts'), 'visit' => array('theatre_places')), $widgets, 'the home\'s widgets and the visit page\'s places');
 }
 
 // The visit page lists every ticket band with the price the shop shows (the
@@ -203,7 +203,7 @@ function test_theatre_public_ids_and_classes()
 // season a year later.
 function test_theatre_public_no_fixed_dates()
 {
-	$json = json_encode(_test_thp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$json = str_replace('www.w3.org/2000/svg', '', json_encode(_test_thp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 	pg_assert_false((bool)preg_match('/\b(1[5-9]|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

@@ -495,7 +495,8 @@ function pg_data_view_paint()
 /**
  * Marks as SVG text (pg_image_draw_data_marks()): a filled outline as a
  * polygon, a line as a round-capped polyline, a text at its baseline with
- * its anchor; role img with a title. No font is named: the words take the
+ * its anchor; role img with a title. $class sizes it: by its width, or
+ * (w-100 h-100) by the element it stands in. No font is named: the words take the
  * page's. Every value is written as a number, one of its known words or a
  * #rrggbb colour, and every text escaped, whatever the marks carry. Pure.
  *
@@ -506,9 +507,10 @@ function pg_data_view_paint()
  * @param string $id    the title's id, unique on the page
  * @param array  $paint pg_data_view_paint(): a colour found in it is also
  *                      written as a style over the attribute
+ * @param string $class
  * @return string
  */
-function pg_data_view_svg($marks, $w, $h, $title, $id, $paint = array())
+function pg_data_view_svg($marks, $w, $h, $title, $id, $paint = array(), $class = 'd-block w-100 h-auto')
 {
     $num = function ($n) {
         return pg_image_draw_data_js_number(pg_image_draw_data_round(is_numeric($n) ? (float) $n : 0));
@@ -530,7 +532,7 @@ function pg_data_view_svg($marks, $w, $h, $title, $id, $paint = array())
         return implode(' ', $out);
     };
     $id = (string) preg_replace('/[^A-Za-z0-9_-]/', '', (string) $id);
-    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $num($w) . ' ' . $num($h) . '" role="img" aria-labelledby="' . $id . '" class="d-block w-100 h-auto">'
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $num($w) . ' ' . $num($h) . '" role="img" aria-labelledby="' . $id . '" class="' . h($class) . '">'
         . '<title id="' . $id . '">' . h((string) $title) . '</title>';
 
     foreach ((array) $marks as $mark) {
@@ -892,6 +894,70 @@ function pg_data_view_read($cfg, $user_id, $staff, $reader = null, $table = null
 }
 
 /**
+ * A view's chart: the drawing as SVG text, whether there is nothing to
+ * draw (no row, or a donut with no value above zero) and the series the
+ * legend names, each with the colour it is drawn in; none for one series,
+ * for a donut, whose keys are part of the drawing, and for an empty chart.
+ * $bare: the drawing alone, its heading and legend left to the layout's
+ * own elements, and sized by the element it stands in; its title stays for
+ * screen readers.
+ *
+ * @param array $read pg_data_view_rows() of a chart that is shown
+ * @param bool  $bare
+ * @return array svg, empty, series (each name and colour)
+ */
+function pg_data_view_chart($read, $bare = false)
+{
+    static $count = 0;
+
+    $d = $read['data'];
+    $words = array('empty' => lang('No rows to show.'), 'refused' => lang('You cannot read this table.'), 'more' => lang('%d more rows'), 'count' => lang('Count'), 'other' => lang('Other'));
+    $guide = pg_image_draw_data_guide()['palettes']['light'];
+    $layer = $d;
+    unset($layer['columns'], $layer['where']);
+
+    if ($bare) {
+        $layer['title'] = '';
+        $layer['legend'] = false;
+    }
+
+    $source = array('columns' => $read['columns'], 'rows' => $read['rows']);
+    $marks = (array) pg_image_draw_data_layer_marks($layer, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, $source, $words)['marks'];
+
+    // The palette's ground under the whole chart is left out: the chart
+    // stands on the page's own background, not on a white card.
+    if (isset($marks[0]['t'], $marks[0]['fill']) && ($marks[0]['t'] === 'poly') && (strtolower((string) $marks[0]['fill']) === $guide['background'])) {
+        array_shift($marks);
+    }
+
+    // The same reading and the same rules as the drawing's own.
+    $c = pg_image_draw_data_check($layer);
+    $shown = $c['ok'] ? pg_image_draw_data_series($c['data'], $read['columns'], $read['rows'], $words) : array('labels' => array(), 'series' => array());
+    $donut = $c['ok'] && ($c['data']['kind'] === 'donut');
+    $empty = !count($shown['labels']) || ($donut && !count(array_filter((array) ($shown['series'][0]['values'] ?? array()), function ($v) {
+        return $v > 0;
+    })));
+    $series = array();
+
+    if (!$empty && !$donut && (count($shown['series']) > 1)) {
+        $colours = $c['data']['colours'] ? $c['data']['colours'] : $guide['series'];
+
+        foreach (array_values($shown['series']) as $j => $one) {
+            $series[] = array('name' => (string) $one['name'], 'colour' => (string) $colours[$j % count($colours)]);
+        }
+    }
+
+    $count++;
+
+    return array(
+        'svg'    => pg_data_view_svg($marks, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, ($d['title'] !== '') ? $d['title'] : $read['name'], 'pg-data-view-' . $count, pg_data_view_paint(),
+            $bare ? 'd-block w-100 h-100' : 'd-block w-100 h-auto'),
+        'empty'  => $empty,
+        'series' => $series,
+    );
+}
+
+/**
  * A Data view as a site page prints it: a chart as SVG in a figure, a
  * table as HTML. A view that cannot be shown prints nothing for a visitor
  * and one muted line for staff. Designed rows are drawn by the widget's
@@ -913,8 +979,6 @@ function pg_data_view_read($cfg, $user_id, $staff, $reader = null, $table = null
  */
 function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null, $options = array())
 {
-    static $count = 0;
-
     $options = is_array($options) ? $options : array();
     $got = pg_data_view_read($cfg, $user_id, $staff, $reader, $table, $options);
 
@@ -950,23 +1014,8 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
         return '<div class="pg-data-view">' . pg_data_view_table_html($read) . $under . '</div>' . "\n" . $json;
     }
 
-    $words = array('empty' => lang('No rows to show.'), 'refused' => lang('You cannot read this table.'), 'more' => lang('%d more rows'), 'count' => lang('Count'), 'other' => lang('Other'));
-    $layer = $d;
-    unset($layer['columns'], $layer['where']);
-    $drawn = pg_image_draw_data_layer_marks($layer, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, array('columns' => $read['columns'], 'rows' => $read['rows']), $words);
-    $marks = (array) $drawn['marks'];
-    $ground = pg_image_draw_data_guide()['palettes']['light']['background'];
-
-    // The palette's ground under the whole chart is left out: the chart
-    // stands on the page's own background, not on a white card.
-    if (isset($marks[0]['t'], $marks[0]['fill']) && ($marks[0]['t'] === 'poly') && (strtolower((string) $marks[0]['fill']) === $ground)) {
-        array_shift($marks);
-    }
-
-    $count++;
-
     return '<figure class="pg-data-view mb-0">'
-        . pg_data_view_svg($marks, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, ($d['title'] !== '') ? $d['title'] : $read['name'], 'pg-data-view-' . $count, pg_data_view_paint())
+        . pg_data_view_chart($read)['svg']
         . ($under !== '' ? '<figcaption>' . $under . '</figcaption>' : '')
         . '</figure>' . "\n" . $json;
 }

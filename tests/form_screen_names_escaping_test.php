@@ -50,7 +50,7 @@ function test_form_list_view_summary_form_name_escaped()
 	$source = pg_test_form_screen_source('edit_form_list_view.php');
 
 	pg_assert_same(1, preg_match('/isset\(\$custom_form_name\) \? h\(\$custom_form_name\) : lang\(\'None\'\)/', $source), 'Summary form name through h()');
-	pg_assert_same(1, preg_match('/\. h\(\$page\[\'name\'\]\) \./', $source), 'Summary page name through h()');
+	pg_assert_same(1, preg_match('/\. h\(pg_row_own_name\(\$page\[\'name\'\], \$page\[\'id\'\]\)\) \./', $source), 'Summary page name through h()');
 }
 
 function test_form_screen_list_view_field_labels_escaped()

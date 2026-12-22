@@ -136,7 +136,7 @@ function _test_sp_page_keys()
 		'book_online', 'events', 'event', 'calendar', 'calendar_event', 'event_new', 'sponsor_enquiry', 'staff_sponsors', 'members',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array_keys(_test_sp_load()['teams']) as $key) $keys[] = 'team_' . $key;
 	return array_merge($keys, _test_sp_shop_keys());
@@ -145,7 +145,7 @@ function _test_sp_page_keys()
 // The pages that exist only with the shop.
 function _test_sp_shop_keys()
 {
-	return array('kit_shop', 'season_tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('kit_shop', 'season_tickets', 'membership', 'product', 'favourites', 'cart', 'checkout', 'order', 'email_order');
 }
 
 function test_sportsclub_data_hangs_together()
@@ -288,14 +288,22 @@ function test_sportsclub_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes, but for the footer's kit shop and Favourites,
+// drawn only while the shop is on; the menu marks the current page itself.
 function test_sportsclub_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_sp_trees());
-	foreach (_test_sp_shop_keys() as $key) {
+	foreach (array_diff(_test_sp_shop_keys(), array('kit_shop', 'favourites')) as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_sp_load();
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	foreach (array('{{page:kit_shop}}', '{{page:favourites}}', 'track_shipment.php') as $href) {
+		pg_assert_same($shop_on ? 1 : 0, substr_count(str_replace('\\/', '/', $json), $href), "$href: once, in the footer, only with the shop");
+		pg_assert_same($shop_on, strpos(str_replace('\\/', '/', json_encode($d['footer'])), $href) !== false, "$href is the footer's");
+	}
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-sportsclub/parts.php');
+	pg_assert_true((bool)preg_match('/\$shop_on \? array\(\s*\$link\(lang\(\'Club Kit\'\).*?\) : array\(\)/s', $src), 'the footer asks whether the shop is on');
 	pg_assert_contains('{{page:trial}}', json_encode($d['header']), 'the header asks for a trial');
 	foreach (array('calendar', 'book_online') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', json_encode($d['footer']), "the footer links $key");

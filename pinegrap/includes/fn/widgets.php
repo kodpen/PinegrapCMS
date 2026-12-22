@@ -995,6 +995,8 @@ function pg_sw_raw_token_keys()
         // Ad Region widget: the ad's own markup.
         '__ad_content_html',
         '__ad_caption_html',
+        // Data widget: the mark of a chart's series (widgets_lists_data.php).
+        '__series_mark_html',
     ));
 
     return $keys;

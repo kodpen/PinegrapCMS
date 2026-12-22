@@ -26,6 +26,9 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - Booking (CB8, #9918, [[booking-widget-open-parts]]): the five steps and the details form are element trees; the six parts `pg_booking.js` fills drawn true.
 - Calendar (CB9, #9932; CB9b, #9981, [[calendar-widgets-open-slots]]): `month_grid` converts to the grid lists; `calendar_picker` and the event's `reserve_form` drawn true.
 
+## Data widget?
+- The chart is a tree ([[data-view-chart-open]]); its drawing stays one element. The ready table opens as designed rows ([[data-view-widget-rows-editor]]).
+
 ## What stays closed, and why?
 - A form's own answers: `billing_form`, `custom_shipping_form`, `custom_billing_form`, `__ship_to_form_html`, `__line_forms_html`, drawn as their form draws them.
 - A section's forms with their token: `__subscription_actions_html`, `store_credit_convert` (the points form).

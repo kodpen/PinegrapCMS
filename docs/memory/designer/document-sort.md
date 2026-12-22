@@ -20,14 +20,13 @@ module: document_sort
 - Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). (PR #16598)
 
 ## How are the proposals shown and taken?
-- While it works the button reads "Sorting…" and the rows stay usable; a row whose kind or words changed since the press (`sig()`) gets no proposal (`takeProposals()`).
+- While it works the button reads "Sorting…" and the rows stay usable; a row whose kind or words changed since the press (`sig()`) gets no proposal (`takeProposals()`); reading again frees the button.
 - A proposal is a tinted line under its row, the head's pill "N proposals" in place of "N to check". A kind: "Proposed: Prices instead of Cards", "Accept" (`choose()`, the mark gone) and "Keep the kind" (the proposal goes, the row stays as it is).
-- A shorter text: "A shorter text: 96 words in place of 420", "Show"/"Hide" (yours beside the proposed one), "Use the shorter text" (`shorten()`: its paragraphs become the row's), "Keep mine". No button takes all; choosing a kind from the list drops that row's kind proposal.
+- A shorter text: "A shorter text: 96 words in place of 420", "Show"/"Hide" (yours beside the proposed one), "Use the shorter text" (`shorten()`: its paragraphs become the row's, the pictures stay), "Keep mine". No button takes all; a kind chosen drops the kind proposal, and the shorter text when it is no longer Text or Intro (`settle()`).
 - Ends: "Nothing to propose", or "Pinegrap AI did not answer" with the reason and "Try again". A field being typed in keeps its focus when the answer redraws the rows.
 
 ## Which words must keep a key of their own?
-- "Keep the kind", never `lang('Leave')`: the calendar's day off ("İzin", "Urlaub"; PR #17524). Likewise "Bring back", "Client quote", "Contact us" and "Value", not "Put back" (a done message), "Testimonial" (a patient's comment in Turkish), "Contact" (a person) and "Figure" (an image). `test_document_sort_words_read_right()` pins them.
+- A clinic's "Patient testimonial", never the general "Testimonial" ("Yorum"; PR #17577). "Keep the kind", never `lang('Leave')`: the calendar's day off ("İzin", "Urlaub"; PR #17524). Likewise "Bring back", "Client quote", "Contact us" and "Value", not "Put back" (a done message), "Contact" (a person) and "Figure" (an image). `test_document_sort_words_read_right()` pins them.
 
 ## Where is it tested?
-- `tests/document_sort_test.php` (input, prompt, proposals, texts, the rows' pure parts in Node); `tests/ai_prompt_rules_test.php` lists the builder.
-- Only the part's files grew (loaded on first use of the start).
+- `tests/document_sort_test.php`; `tests/ai_prompt_rules_test.php` lists the builder.

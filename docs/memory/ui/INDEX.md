@@ -63,7 +63,7 @@
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
 - bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897) [decision: decisions-made-panel-4.md]
 - binned-folder-kept-on-edit.md: Edit Page and Edit Theme keep a page or theme in a binned folder when another field changes; one sent to the Recycle Bin itself takes no other folder until it is restored (#17409)
-- binned-row-name-kept.md: Edit Page, Edit Theme and the Pages and Themes lists show a page or theme in the Recycle Bin under its own name, never pgbin_<id>_, and refuse another name until it is restored
+- binned-row-name-kept.md: Edit Page, Edit Theme, the page toolbar, lists, pickers and reports show a page, theme or folder in the Recycle Bin under its own name, never pgbin_<id>_; no rename until it is restored
 - booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left; the owner's answer on No-show, Done and late cancels [decision: decisions-made-product-257.md]
 - booking-agenda-start-rules.md: Booking agenda and API: No-show and Done only from the booking's start; a booking past its end is cancelled without a message to the customer (owner 2026-12-19) [decision: here]
 - booking-agenda.md: Booking agenda (view_bookings.php, edit_booking.php, #6231): views, who sees what, staff-made bookings, status moves, cancel reason, audit, search
@@ -1068,6 +1068,8 @@
 - script-built-field-names.md: Dialogs and fields drawn by script after load name themselves: unique title ids, label for, aria-label from the screen's label map, Escape kept (#3029)
 - scroll-regions-keyboard.md: Text-only boxes that scroll on their own are named keyboard regions: Audit Trail JSON values, Workspace MCP answer, API documentation tables and Try it answer, Write with AI draft
 - scrolling-table-hidden-text.md: Every panel .table-responsive is position: relative, so a .visually-hidden heading or label and a combobox's posted select stay inside the scroll box instead of widening the page on a phone (#9079)
+- search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none
+- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, sizes, what needs the owner's word
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults

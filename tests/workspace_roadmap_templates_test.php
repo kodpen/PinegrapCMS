@@ -189,3 +189,40 @@ function test_workspace_roadmap_templates_stay_apart_from_plans()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 	pg_assert_same(0, preg_match('/ws_roadmap_template/', $api), 'not in the API');
 }
+
+// "In place of" offers every template the maker has: the team's latest 100
+// left an older one of theirs out, and with only older ones the button made
+// a second template without asking.
+function test_workspace_roadmap_template_chooser_reads_the_makers_own()
+{
+	pg_assert_same('', ws_roadmap_templates_list_sql(7, false));
+	pg_assert_same(' WHERE t.user_id = 7', ws_roadmap_templates_list_sql(7, true));
+	pg_assert_true(WS_ROADMAP_TEMPLATE_MAX > WS_ROADMAP_TEMPLATE_LIST_ROWS, 'a maker keeps more than the card lists');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_roadmap.js');
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	pg_assert_contains('$own ? WS_ROADMAP_TEMPLATE_MAX : WS_ROADMAP_TEMPLATE_LIST_ROWS', $module, 'as many as a maker keeps');
+	pg_assert_contains("h.api('ws_roadmap_templates', { mine: 1 })", $script);
+	pg_assert_contains("ws_roadmap_templates_list(\$viewer, !empty(\$request['mine']))", $actions);
+}
+
+// "In place of" a template deleted in another tab meanwhile: said as gone,
+// not as somebody else's.
+function test_workspace_roadmap_template_replaced_after_its_delete_says_it_is_gone()
+{
+	pg_assert_same(lang('This template cannot be found.'), ws_roadmap_template_replace_problem(7, null));
+	pg_assert_same(lang('Only the template\'s maker can change it.'), ws_roadmap_template_replace_problem(8, array('id' => 3, 'user_id' => 7)));
+	pg_assert_same('', ws_roadmap_template_replace_problem(7, array('id' => 3, 'user_id' => 7)));
+}
+
+// On a phone the chooser takes a row of its own: beside its two buttons
+// "In place of: <title>" was cut before the title, so nobody saw which
+// template would be replaced.
+function test_workspace_roadmap_template_chooser_shows_the_title_on_a_phone()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_same(1, preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-roadmap-keep \{\s*flex-wrap: wrap;\s*\}\s*\.ws-roadmap-keep \.pg-input \{\s*flex-basis: 100%;/', $css));
+}

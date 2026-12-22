@@ -6,8 +6,9 @@
  * tab per course, the dish's own page and the staff page that adds a dish
  * (the Menu form, a collection, with the sample dishes written in when it
  * is made); the coming events, the event's own page and the staff page
- * that adds one (the Events form, with the sample events); and the lists
- * the home page places (the favourite dishes and the next events).
+ * that adds one (the Events form, with the sample events); the calendar of
+ * the month and its event page, read from the site's Calendars; and the
+ * lists the home page places (the favourite dishes and the next events).
  * Included after parts.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ...).
  *
@@ -342,7 +343,12 @@ $menu_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Events'), lang('Dinners with the growers, mornings in the kitchen with the chef and long lunches with music. Reserve a place to join.')),
         $el('section', 'py-5', lang('Coming Events'), array(
-            $container(array($rise($el('div', '', lang('Events'), array($widget('events_list')))))),
+            $container(array(
+                $rise($el('div', '', lang('Events'), array($widget('events_list')))),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the month in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
+            )),
         ), $searchable('rt-events', lang('events, wine dinner, cooking class, music, supper club'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Private Dining'), array(
             $container(array(
@@ -369,6 +375,51 @@ $menu_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('event_detail'),
+    )),
+);
+
+// The month at a glance, read from the site's Calendars: what the
+// restaurant adds there is laid out by day, each event opening the
+// calendar's event page. The events page stays the Events form's records;
+// the calendar does not read them.
+$menu_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('events-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Events Calendar'),
+    'meta_description' => lang('The month at the restaurant at a glance: winemaker\'s dinners, cooking classes, suppers and music by day.'),
+    'tree'             => $page(array(
+        $page_header(lang('Events Calendar'), lang('The dinners, classes and suppers of the month, day by day. Choose one to see when it starts and what is on.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $fx($el('div', '', lang('Month'), array($widget('calendar'))), $fade_in),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the events as a list'), '{{page:events}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), $searchable('rt-calendar', lang('calendar, dates, this month, wine dinner, cooking class, supper club, music'))),
+    )),
+);
+
+// One event of the calendar, the page its days link to, with the way to
+// book a table for it.
+$menu_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('An event at the restaurant: the date, the time and what is on.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $fx($el('div', '', lang('Event Details'), array($widget('calendar_event'))), $fade_in),
+                $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
+                    $link(lang('Reserve a Table'), '{{page:reserve}}', 'btn btn-primary px-4'),
+                    $link(lang('Back to the calendar'), '{{page:calendar}}', 'btn btn-outline-primary px-4'),
+                )),
+            )),
+        )),
     )),
 );
 
@@ -504,6 +555,30 @@ $menu_widgets['home_events'] = array(
     'slug'   => lang('coming-events'),
     'config' => $event_list_config(array('items_per_page' => 3, 'max_results' => 3)),
     'tree'   => $widget_root(array($row(array($loop(array($event_card()))), '4'))),
+);
+
+// The calendar: the month of every calendar of the site, a day's events
+// linking the calendar event page. The editor's own layouts for both kinds.
+$menu_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('Nothing is in the calendar this month yet. See the coming events on the events page.'),
+    ),
+    'tree'   => 'starter',
+);
+$menu_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'not_found_message' => lang('This event could not be found. It may have been moved or called off.'),
+    ),
+    'tree'   => 'starter',
 );
 
 // The staff's Events form: one event.

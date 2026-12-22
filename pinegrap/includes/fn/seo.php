@@ -4263,7 +4263,7 @@ function pg_visitor_label_content_rows($rows)
         // Fall back to the page. Historical rows have no item because the item
         // was never recorded, and a deleted product leaves the same gap.
         if ($label === '') {
-            $label = ($page_name === '' || $page_name === '/') ? lang('Homepage') : $page_name;
+            $label = ($page_name === '' || $page_name === '/') ? lang('Homepage') : pg_row_own_name($page_name, $row['page_id'] ?? 0);
         }
 
         // Default: the page itself. Correct for anything that is not an item

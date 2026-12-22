@@ -300,14 +300,14 @@ function test_output_page_fact_page_encodes_the_name_and_names_a_missing_page()
 {
 	pg_assert_same(
 		array('label' => 'Next Page', 'text' => 'Sizes_#2?_100%', 'url' => '/site/Sizes_%232%3F_100%25'),
-		pg_page_fact_page('Next Page', 'Sizes_#2?_100%', '/site/'),
+		pg_page_fact_page('Next Page', 'Sizes_#2?_100%', '/site/', 5),
 		'a name with # ? % links to that page');
-	pg_assert_same('/blog/2026/post', pg_page_fact_page('Next Page', 'blog/2026/post', '/')['url'], 'slashes stay');
+	pg_assert_same('/blog/2026/post', pg_page_fact_page('Next Page', 'blog/2026/post', '/', 5)['url'], 'slashes stay');
 	pg_assert_same(
 		array('label' => 'Skip Page', 'text' => '[' . lang('Not Set') . ']'),
-		pg_page_fact_page('Skip Page', '', '/'),
+		pg_page_fact_page('Skip Page', '', '/', 5),
 		'a deleted page is not set, with no link to the home page');
-	pg_assert_same('[' . lang('Not Set') . ']', pg_page_fact_page('Skip Page', null, '/')['text'], 'null name');
+	pg_assert_same('[' . lang('Not Set') . ']', pg_page_fact_page('Skip Page', null, '/', 5)['text'], 'null name');
 }
 
 function test_output_page_title_escapes_markup_and_keeps_entities()

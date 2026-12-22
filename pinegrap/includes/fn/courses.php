@@ -915,7 +915,7 @@ function _pg_course_lesson_name($page_id)
 
     $title = trim((string) $page['page_title']);
 
-    return ($title !== '') ? $title : (string) $page['page_name'];
+    return ($title !== '') ? $title : pg_row_own_name((string) $page['page_name'], $page_id);
 }
 
 /**

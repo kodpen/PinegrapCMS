@@ -352,7 +352,7 @@ function test_workspace_task_cover_drop_one_refused()
 		. "  apiUpload: function (action, data, file) { return { done: (file.name === 'bad.exe') ? Promise.reject(new Error('refused')) : Promise.resolve({ file_id: 11 }) }; },\n"
 		. "  api: function (action, data) {\n"
 		. "    if (action === 'ws_task_get') { return Promise.resolve({ task: { id: 3, channel: { id: 1 }, description: 'Hi', files: [], cover: null, cover_file_id: 0 } }); }\n"
-		. "    saved.push(data.description); return Promise.resolve({});\n"
+		. "    saved.push(data); return Promise.resolve({});\n"
 		. "  },\n"
 		. "  toast: function (text) { toasts.push(text); }, fail: function (error) { fails.push(error.message); } };\n"
 		. "var view = { start: function () {}, progress: function () {}, end: function () {} };\n"
@@ -365,7 +365,47 @@ function test_workspace_task_cover_drop_one_refused()
 		return;
 	}
 
-	pg_assert_same(array("Hi\n<#file:11>"), $out['saved'], 'the file sent before the refused one is tagged on the task');
+	pg_assert_same(array(array('task_id' => 3, 'add_files' => array(11), 'force' => 0)), $out['saved'], 'the file sent before the refused one is tagged on the task');
 	pg_assert_same(array('cv_file_added(G-3)'), $out['toasts'], 'the toast names the file added');
 	pg_assert_same(array('bad.exe: refused'), $out['fails'], 'the refusal is said with the file\'s name');
+}
+
+// The description may be changed by somebody else while a file is on its
+// way: the save names only the new files, and the store puts their tags at
+// the end of the description as it stands then.
+function test_workspace_task_cover_adds_files_by_id()
+{
+	$cover = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$upload = substr($read, (int) strpos($read, 'function uploadFile('), 3000);
+
+	pg_assert_true(strpos($cover, 'current.description') === false, 'no description read before the upload is sent back');
+	pg_assert_true(strpos($upload, 'task.description') === false, 'the task page sends none either');
+	pg_assert_true(strpos($upload, 'PGWsTaskCover.tag(') !== false, 'the task page tags as the card does');
+	pg_assert_true(strpos($actions, "ws_task_files_tagged(\$current['description'], \$request['add_files'])") !== false, 'ws_task_save tags the description as it is stored');
+}
+
+// A choice is stored as it was made: when somebody changed the cover since
+// the box or the menu was drawn, "No cover" still leaves none and a pressed
+// picture is still the cover, never the other way round.
+function test_workspace_task_cover_choice_is_stored_as_made()
+{
+	$out = workspace_task_cover_node(
+		"out = [C.choice(3, 12), C.choice(3, -1)];"
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(
+			array('task_id' => 3, 'file_id' => 12, 'restore' => 1),
+			array('task_id' => 3, 'file_id' => -1, 'restore' => 1),
+		), $out, 'the value itself, not a press the store turns round');
+	}
+
+	$cover = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+
+	pg_assert_same(0, substr_count($cover, "h.api('ws_task_cover', {"), 'the box, a new picture and Undo all send the value');
+	pg_assert_true(strpos($cover, "write(h, task, -1, 'removed', changed)") !== false, '"No cover" stores none');
+	pg_assert_true(strpos($read, "PGWsTaskCover.choice(task.id, file.cover ? -1 : file.id)") !== false, 'so does "Use as cover" on the task page');
 }

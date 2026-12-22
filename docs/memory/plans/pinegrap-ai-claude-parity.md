@@ -1,11 +1,11 @@
 ---
 name: pinegrap-ai-claude-parity
-description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
+description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP22
 priority: 6
 ---
 
 ## What is asked?
-- Owner (2026-12-20): Pinegrap AI, the software's own assistant, has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
+- Owner (2026-12-20): Pinegrap AI has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): what it lacks is found by us (PP9, PP8), and it sees the screen by the person's own switch (PP10-PP12), and drafts a post where the site keeps its posts (PP13-PP14).
 
 ## What differs?
@@ -41,11 +41,13 @@ priority: 6
 - PP18 (M) Claude's halves of the talk tools.
 - PP19 (S) A "Think deeply" toggle in the writing box.
 - PP20 (M) A person's own plans, read in their own talk.
+- PP21 (S) The AI tokens left today.
+- PP22 (M) A feedback draft.
 - Done: PP3 #17339, PP4 #17349, PP5 #17286, PP16 #17316, PP17 #17346.
 
 
 ## Where is each step written?
-- In `pinegrap-ai-claude-parity-steps.md` (PP1-PP3) and its numbered files: `-steps-2` PP4-PP8, `-steps-3` PP9-PP12, `-steps-4` PP13-PP14, `-steps-5` PP15-PP19, `-steps-6` PP20, PP4f, PP4g, `-steps-7` PP5e-PP5g.
+- In `pinegrap-ai-claude-parity-steps.md` (PP1-PP3) and its numbered files: `-steps-2` PP4-PP8, `-steps-3` PP9-PP12, `-steps-4` PP13-PP14, `-steps-5` PP15-PP19, `-steps-6` PP20, PP4f, PP4g, `-steps-7` PP5e-PP5g, `-steps-8` PP21, `-steps-9` PP22.
 
 ## Which rules bind every step?
 - Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.

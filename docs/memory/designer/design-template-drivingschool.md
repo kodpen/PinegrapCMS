@@ -9,7 +9,7 @@ description: Driving School template (pinegrap-drivingschool): licence classes, 
 - Shared: account_bar, notice, header, footer, staff_bar, enrol_band, email_header/footer. Order 111, icon `bi-car-front`, palette and look: [[design-template-drivingschool-theme]]. Contact group `newsletter`. Built in #7847 to #8049 and the assembly.
 
 ## Why a main file plus a folder?
-- As Hotel ([[design-template-hotel]]): `pinegrap-drivingschool.php` includes `parts.php`, `mail.php`, then `pages_public`, `courses`, `enrolments`, `lessons`, `stories`, `standard`, `account` in one scope, returns kept as `$…_part` (`$licences`, `$courses`, `$instructors`, `$stories` are parts.php's data).
+- As Hotel ([[design-template-hotel]]): `pinegrap-drivingschool.php` includes `parts.php`, `mail.php`, then `pages_public`, `theory`, `courses`, `enrolments`, `lessons`, `stories`, `standard`, `account` in one scope, returns kept as `$…_part` (`$licences`, `$courses`, `$instructors`, `$stories` are parts.php's data).
 - `courses.php` defines the list pieces (`$ds_filter`, `$ds_page_link`, `$ds_featured_choices`, `$ds_filter_bar`) that `stories.php` reuses; `enrolments.php` the request pieces (`$ds_ask_page`, `$ds_record_tree`, `$ds_record_list`) that `lessons.php` reuses, plus `privacy` and `email_reply`.
 
 ## How does it work without new product behaviour?
@@ -17,7 +17,7 @@ description: Driving School template (pinegrap-drivingschool): licence classes, 
 - Courses: a collection ([[collection-fields]]) with licence and format pick lists, the price as words from `$money`, lessons and hours as words, office field `featured`; the course page opens `enrol?course=`. Pass stories: a collection by licence, office `featured` for the home.
 - An enrolment and a lesson request are requests, never a place or a payment: consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view; the lesson day has `min_date` today.
 - `book_online` places the booking widget (`'tree' => 'starter'`) beside the lesson request ([[booking-templates]]).
-- Not built: a theory quiz, online payment, progress tracking.
+- No quiz or online payment. [[design-template-drivingschool-theory-lessons]].
 
 ## What is the pdr- look?
 - `pdr-brand`, `pdr-display`, `pdr-eyebrow`, `pdr-hero`, `pdr-lift`, `pdr-stat` (tabular figures), `pdr-plate` (a licence letter as a number plate), `pdr-badge`, `pdr-quote`; Barlow headings, Inter body. Field ids `drv-`. No fixed date in the sample; no `opacity-*` on text.

@@ -424,7 +424,7 @@ if (!$_POST || $refusals) {
         $design = mysqli_fetch_assoc($design_result);
 
         if ($design) {
-            $content['page_name'] = $design['page_name'];
+            $content['page_name'] = pg_row_own_name($design['page_name'], $design['page_id']);
             $content['edit_url'] = check_edit_access($design['page_folder']) ? pg_page_edit_url($design) : '';
             $content['changed'] = ($type == 'manual') && check_view_access($design['page_folder']) && pg_campaign_content_design_changed($design['page_timestamp'], $last_modified_timestamp);
         } else {
