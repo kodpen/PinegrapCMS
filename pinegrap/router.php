@@ -1083,16 +1083,14 @@ function router_get_request_url()
 
 function router_output_error($error_message) {
 
-    // Lost half way: the site is busy, and the message below would be wrong.
+    // A connection lost half way is a busy site: the guard answers 503.
     if (function_exists('pg_db_guard_stop_if_lost')) {
         pg_db_guard_stop_if_lost();
     }
 
-    // Every page printed here is a site that cannot serve the request (no
-    // configuration, no database, no config table, a failed query), so it
-    // goes out as a 500: an uptime monitor or a load balancer reading the
-    // status code sees the outage, and a crawler does not index the message.
-    // Transient overload never comes here; the database guard answers 503.
+    // Every other page printed here is a site that cannot serve the request
+    // (no configuration, no config table, a failed query): a 500 lets a
+    // monitor see the outage and keeps a crawler from indexing the message.
     if (!headers_sent()) {
         http_response_code(500);
     }
