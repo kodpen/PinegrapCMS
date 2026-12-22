@@ -44,6 +44,30 @@ function pg_link_resolve_env()
 }
 
 /**
+ * An address the owner typed in a settings field as "a path on this site",
+ * for a site installed in a subfolder of its domain: a path from the root
+ * ("/privacy") gets the site's folder in front ("/shop/privacy"), one that
+ * already starts with the folder keeps it once. A full address, "//host", a
+ * name without a leading slash and a fragment stay as written. Pure.
+ *
+ * @param string $address
+ * @param string $base the site's base path (PATH), "/" at the root
+ * @return string
+ */
+function pg_site_path_in_folder($address, $base)
+{
+    $address = (string) $address;
+    $folder = '/' . trim((string) $base, '/');
+
+    if (($folder === '/') || (substr($address, 0, 1) !== '/') || (substr($address, 0, 2) === '//')
+        || preg_match('#^' . preg_quote($folder, '#') . '(?:[/?\#]|$)#D', $address)) {
+        return $address;
+    }
+
+    return $folder . $address;
+}
+
+/**
  * Reads one href as far as it can be read without any name: an answer for
  * what is not an address of this site (or not an address at all), else the
  * item name the router would look up.
