@@ -600,7 +600,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
     foreach ($opening_hours as $h) {
         $hours[] = $el('span', 'd-block', lang('Opening Hours'), array(
             $span($h['days'] . ': ', '', lang('Days')),
-            $span($h['hours'], 'pbk-price', lang('Hours')),
+            $span($h['hours'], '', lang('Hours')),
         ));
     }
 

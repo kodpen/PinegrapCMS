@@ -274,3 +274,12 @@ function test_bakery_map_search_box_keeps_its_distance()
 	pg_assert_true($box !== null, 'the search box is on a page');
 	pg_assert_contains('mb-2', json_encode($box), 'a distance under the search box');
 }
+
+// A line of the footer's opening hours is in one font: the hours take no class
+// that carries the heading font.
+function test_bakery_footer_hours_are_in_the_text_font()
+{
+	$footer = json_encode(_test_bk_load()['footer'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('07:00–19:00', $footer, 'the footer has the hours');
+	pg_assert_same(false, strpos($footer, 'pbk-price'), 'no price class in the footer');
+}
