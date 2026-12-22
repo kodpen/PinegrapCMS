@@ -4341,7 +4341,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             // The return stays refunded and the money is booked: a second
             // click must not send a second refund, and whatever the service
             // did, the operator finishes it on its own screen.
-            $unclear = pg_return_refund_unclear_lines($return['id'], $plan['order']['order_number'], $amount, $plan['driver_label'], $service_words, $service_detail);
+            $unclear = pg_return_refund_unclear_lines($return['id'], $plan['order'], $amount, $plan['driver_label'], $service_words, $service_detail);
 
             log_activity($unclear['log'], $log_user);
         } elseif (!$answer['success']) {
@@ -4351,7 +4351,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
             $release();
 
-            log_activity(pg_return_refund_refused_line($return['id'], $plan['order']['order_number'], $amount, $plan['driver_label'], ($service_detail !== '') ? $service_detail : (string) $answer['error']), $log_user);
+            log_activity(pg_return_refund_refused_line($return['id'], $plan['order'], $amount, $plan['driver_label'], ($service_detail !== '') ? $service_detail : (string) $answer['error']), $log_user);
 
             return $fail(((string) $answer['error'] !== '') ? (string) $answer['error'] : lang('The refund could not be made.'), 'refused');
         } else {
@@ -4600,20 +4600,20 @@ function pg_return_refund_service_words($answer)
  * sentence the operator reads.
  *
  * @param int         $return_id
- * @param string      $order_number
- * @param int         $amount     minor units asked back
+ * @param array       $order      order_number, charged_currency
+ * @param int         $amount     minor units of the order's currency asked back
  * @param string      $service    the driver's label
  * @param string      $message    the service's own words, for the screen
  * @param string|null $log_detail what came back, for the log (exception text
  *                                included); null: the same as $message
  * @return array log, error
  */
-function pg_return_refund_unclear_lines($return_id, $order_number, $amount, $service, $message, $log_detail = null)
+function pg_return_refund_unclear_lines($return_id, $order, $amount, $service, $message, $log_detail = null)
 {
     $message = (string) $message;
     $log_detail = ($log_detail === null) ? $message : (string) $log_detail;
 
-    $vars = array((int) $return_id, (string) $order_number, pg_return_money_text($amount), (string) $service);
+    $vars = array((int) $return_id, (string) $order['order_number'], pg_return_money_text($amount, $order), (string) $service);
 
     return array(
         'log'   => lang(array(
@@ -4629,17 +4629,17 @@ function pg_return_refund_unclear_lines($return_id, $order_number, $amount, $ser
  * The activity log line of a refund the service refused for a return.
  *
  * @param int    $return_id
- * @param string $order_number
- * @param int    $amount  minor units asked back
+ * @param array  $order   order_number, charged_currency
+ * @param int    $amount  minor units of the order's currency asked back
  * @param string $service the driver's label
  * @param string $message the service's words
  * @return string
  */
-function pg_return_refund_refused_line($return_id, $order_number, $amount, $service, $message)
+function pg_return_refund_refused_line($return_id, $order, $amount, $service, $message)
 {
     return lang(array(
         'string' => 'Return request {var:1} of order {var:2}: {var:4} refused the refund of {var:3} ({var:5}). The return is back to received.',
-        'vars'   => array((int) $return_id, (string) $order_number, pg_return_money_text($amount), (string) $service, ((string) $message !== '') ? (string) $message : lang('no message'))));
+        'vars'   => array((int) $return_id, (string) $order['order_number'], pg_return_money_text($amount, $order), (string) $service, ((string) $message !== '') ? (string) $message : lang('no message'))));
 }
 
 /**

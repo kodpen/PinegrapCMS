@@ -674,6 +674,7 @@ function pg_payment_paytr_refund_with($order, $amount, $settings, $http)
 
     $hundredths = (int) round((float) $amount);
     $order_id = isset($order['id']) ? (int) $order['id'] : 0;
+    $currency = (string) pg_payment_paytr_order_settings($settings, $order)['currency'];
     $reference = 'PG' . $order_id . 'R' . (isset($settings['time']) ? (int) $settings['time'] : time());
 
     $fields = array(
@@ -712,7 +713,7 @@ function pg_payment_paytr_refund_with($order, $amount, $settings, $http)
             'transaction_id'   => $oid,
             'amount'           => ($given !== null) ? (int) $given : $hundredths,
             'refund_reference' => $reference,
-            'log'              => array(pg_log_lang(array('string' => 'PayTR refunded {var:1} of payment {var:2} for order #{var:3}{var:4}.', 'vars' => array($fields['return_amount'], $oid, $order_id, $test)))),
+            'log'              => array(pg_log_lang(array('string' => 'PayTR refunded {var:1} of payment {var:2} for order #{var:3}{var:4}.', 'vars' => array(trim($fields['return_amount'] . ' ' . $currency), $oid, $order_id, $test)))),
             'raw'              => array('merchant_oid' => $oid, 'reference_no' => $reference),
         );
     }

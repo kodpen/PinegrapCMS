@@ -101,7 +101,7 @@ function payment_unclear_test_return_lines($answer)
 {
 	list($words, $detail) = pg_return_refund_service_words($answer);
 
-	return pg_return_refund_unclear_lines(5, '77000001', 5000, 'Pay With Iyzico', $words, $detail);
+	return pg_return_refund_unclear_lines(5, array('order_number' => '77000001', 'charged_currency' => ''), 5000, 'Pay With Iyzico', $words, $detail);
 }
 
 function test_payment_unclear_iyzico_refund_answer_reads_the_four_cases()
@@ -171,7 +171,7 @@ function test_payment_unclear_iyzico_refund_through_the_driver()
 
 function test_payment_unclear_return_refund_lines()
 {
-	$lines = pg_return_refund_unclear_lines(5, '77000001', 5000, 'Pay With Iyzico', 'cURL: Operation timed out');
+	$lines = pg_return_refund_unclear_lines(5, array('order_number' => '77000001', 'charged_currency' => ''), 5000, 'Pay With Iyzico', 'cURL: Operation timed out');
 
 	pg_assert_true(strpos($lines['log'], '77000001') !== false, 'the log line names the order');
 	pg_assert_true(strpos($lines['log'], 'Pay With Iyzico') !== false, 'and the service');
@@ -179,7 +179,7 @@ function test_payment_unclear_return_refund_lines()
 	pg_assert_true(strpos($lines['log'], pg_return_money_text(5000)) !== false, 'and the amount');
 	pg_assert_true(strpos($lines['error'], 'Pay With Iyzico') !== false, 'the screen names the service to check');
 
-	$refused = pg_return_refund_refused_line(5, '77000001', 5000, 'Pay With Iyzico', 'İade tutarı fazla');
+	$refused = pg_return_refund_refused_line(5, array('order_number' => '77000001', 'charged_currency' => ''), 5000, 'Pay With Iyzico', 'İade tutarı fazla');
 	pg_assert_true(strpos($refused, 'İade tutarı fazla') !== false, 'a refusal is logged with the service\'s words');
 }
 

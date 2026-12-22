@@ -3279,7 +3279,7 @@ if (!$_POST) {
             output_error(lang('The refund columns do not exist yet. Please run the software upgrade to create them.'));
         }
 
-        $refund_row = db_item("SELECT id, order_number, refund_status FROM orders WHERE id = '" . e($order_id) . "'");
+        $refund_row = db_item("SELECT id, order_number, refund_status" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . e($order_id) . "'");
 
         if (!$refund_row) {
             output_error(lang('Order not found.'));
@@ -3298,8 +3298,8 @@ if (!$_POST) {
             pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
             $liveform->add_notice(h($refund_credit['mailed']
-                ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refund_credit['amount']), pg_return_money_text($refund_credit['credit']))))
-                : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refund_credit['amount']), pg_return_money_text($refund_credit['credit']))))));
+                ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))
+                : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

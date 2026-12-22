@@ -457,7 +457,17 @@ function test_payment_paytr_refund_request_and_success()
 	pg_assert_same('refunded', $answer['status']);
 	pg_assert_same(1197, $answer['amount']);
 	pg_assert_same('PG42R1761730000', $answer['refund_reference']);
-	pg_assert_contains('PayTR refunded 11.97 of payment PG42T1761730000 for order #42.', $answer['log'][0]);
+	pg_assert_contains('PayTR refunded 11.97 TRY of payment PG42T1761730000 for order #42.', $answer['log'][0]);
+}
+
+// The figure alone did not say whether 11.97 was lira or euro.
+function test_payment_paytr_refund_log_names_the_order_currency()
+{
+	$http = payment_paytr_test_refund_http(array('body' => array('status' => 'success', 'merchant_oid' => 'PG42T1761730000', 'return_amount' => '11.97')));
+	$answer = pg_payment_answer('refund', pg_payment_paytr_refund_with(payment_paytr_test_refund_order(array('charged_currency' => 'EUR')), 1197, payment_paytr_test_settings(), $http));
+
+	pg_assert_contains('PayTR refunded 11.97 EUR of payment', $answer['log'][0]);
+	pg_assert_same('11.97', $GLOBALS['payment_paytr_test_sent']['fields']['return_amount'], 'the amount sent carries no currency');
 }
 
 function test_payment_paytr_refund_full_amount()
