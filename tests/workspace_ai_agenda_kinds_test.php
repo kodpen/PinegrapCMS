@@ -196,3 +196,14 @@ function test_ws_ai_agenda_booking_card_names_the_booking()
 	pg_assert_same('', ws_assist_up_change_label(array('record_type' => 'booking', 'action' => 'create', 'record_id' => 0, 'fields' => '[]', 'status' => 'pending')), 'a new one is named by its fields');
 	pg_assert_contains('ws_ai_agenda_booking_label(', pg_test_function_source('ws_assist_up_record_label'), 'which reads it');
 }
+
+// A hold with no customer details is not confirmed, as on the agenda.
+function test_ws_ai_agenda_booking_confirmed_needs_its_customer()
+{
+	$hold = array('status' => 'held', 'name' => '', 'email' => '', 'phone' => '');
+
+	pg_assert_true(ws_ai_agenda_booking_customer_refusal($hold, 'confirmed') !== '', 'nobody to mail or call');
+	pg_assert_same('', ws_ai_agenda_booking_customer_refusal($hold, 'cancelled'), 'it is let go without them');
+	pg_assert_same('', ws_ai_agenda_booking_customer_refusal(array('name' => 'Ada', 'phone' => '0555') + $hold, 'confirmed'), 'a name and a phone');
+	pg_assert_contains('ws_ai_agenda_booking_customer_refusal(', pg_test_function_source('ws_ai_agenda_check'), 'asked at the proposal and the approval');
+}

@@ -213,6 +213,27 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
 }
 
 /**
+ * Why a booking cannot be confirmed for its customer as it stands: a
+ * visitor's hold has no name or address yet, and the agenda confirms none
+ * without them. Pure but for lang().
+ *
+ * @param array  $booking
+ * @param string $status  the status it moves to
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_booking_customer_refusal($booking, $status)
+{
+    if ((string) $status !== 'confirmed') {
+        return '';
+    }
+
+    ws_ai_agenda_load();
+    $errors = pg_booking_agenda_change_errors($booking, 'confirmed', $booking['name'] ?? '', $booking['email'] ?? '', $booking['phone'] ?? '');
+
+    return empty($errors) ? '' : (string) reset($errors);
+}
+
+/**
  * A booking as the card of a move names it: its number, service and time.
  * The customer is left out: every member of the channel reads the card.
  * Pure but for the site's date form and zone.
@@ -469,8 +490,10 @@ function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
 
     $status = (string) ($values['status'] ?? '');
 
-    return ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
+    $refusal = ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
         ($status !== '') ? pg_booking_agenda_move_wait($record, $status, time()) : '');
+
+    return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_customer_refusal($record, $status);
 }
 
 /* ---------------------------------------------------------------------------
