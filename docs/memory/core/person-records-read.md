@@ -1,6 +1,6 @@
 ---
 name: person-records-read
-description: pg_person_records(): one read of a person's contact, users and current accounts, narrowed to the viewer (a closed row is its kind only); its callers and what the Connected records card adds
+description: pg_person_records(): one read of a person's contact, users and current accounts, narrowed to the viewer (a closed row is its kind only); its callers and the options that name a closed record
 module: person_records
 ---
 
@@ -11,7 +11,7 @@ module: person_records
 
 ## What does a row hold?
 - Always `type`, `kind` (the translated word), `own`, `known`. A row the viewer may not see holds nothing else: no id, no name, no url.
-- Seen: `id`, `name`, `url`; a contact also `company`, `email`; a user `email`, `role`; an account `account_kind`, `status`, `balance` (minor units, positive when the account owes). With no name of its own a record goes by kind and number.
+- Seen: `id`, `name`, `url`; a contact also `company`, `email`, `member_id`, `file_id`, `image` (its picture: `pg_person_contact_photo()`); a user `email`, `role`; an account `account_kind`, `status`, `balance` (minor units, positive when the account owes). With no name of its own a record goes by kind and number.
 - `url` is empty when the row is seen but its screen would refuse: a manager sees another manager's username without a link (`pg_can_open_user()`).
 
 ## Whose right does each row ask?
@@ -28,7 +28,5 @@ module: person_records
 ## What does the Workspace take from it?
 - `ws_customer_links()`: the tags of the ties the reader may see, which `ws_refs_resolve()` turns into chips. `ws_customer_tie_tokens()`: every tie, for the summary's own reads. Compared on a sandbox before and after for ten viewers and 18 records, ERP on and off: the same answers.
 
-## What does the card on Edit Contact and Edit User still need?
-- The photo and the member number are not read: add their columns to `pg_person_rows()` and the fields to the contact row.
-- Edit Contact names the linked user to a person with the contacts right only; this read gives them the kind. The card's step has to say which it keeps.
-- The card is not built here. What the panel builds twice today: [[person-records-merge-proposal]], [[person-records-merge-census-links]].
+## Who draws the rows as a card?
+- Edit Contact and Edit User, with `'direct_names' => true` in the viewer: [[connected-records-card]]. What the panel still builds twice: [[person-records-merge-proposal]], [[person-records-merge-census-links]].
