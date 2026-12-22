@@ -1,0 +1,240 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a form's answers in the workspace's flows
+ * (includes/workspace/flow_record_get.php): Read a record gives each answer
+ * of the form picked on it as a value of its own, an answer is read for the
+ * table column it goes into, and the row Add a row to a table writes from
+ * answers keeps the submission's link.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// form_fields rows as the reader gets them.
+function workspace_flow_form_answers_test_rows()
+{
+	$row = function ($id, $name, $label, $type, $more = array()) {
+		return $more + array('id' => $id, 'name' => $name, 'label' => $label, 'type' => $type, 'multiple' => 0, 'wysiwyg' => 0, 'collection_kind' => '', 'rules' => null);
+	};
+
+	return array(
+		$row(11, 'name', 'Your <b>name</b>', 'text box'),
+		$row(12, 'note', '', 'text area'),
+		$row(13, 'cv', 'CV', 'file upload'),
+		$row(14, 'sign', 'Signature', 'signature'),
+		$row(15, 'info', 'Read this', 'information'),
+		$row(16, 'topics', 'Topics', 'check box'),
+		$row(17, 'day', 'Day', 'date'),
+		$row(18, 'phone', 'Phone', 'text box'),
+		$row(19, 'phone', 'Phone', 'text box'),
+		$row(20, 'phone_2', 'Phone', 'text box'),
+		$row(21, 'price', 'Price', 'text box', array('collection_kind' => 'number')),
+	);
+}
+
+// The form is kept by its page; no other kind of record has one.
+function test_workspace_flow_form_answers_config()
+{
+	pg_assert_same(array('record' => 'form', 'id' => '4', 'page_id' => 7), ws_step_config_normalize('record_get', array('record' => 'form', 'id' => 4, 'page_id' => '7')));
+	pg_assert_same(0, ws_step_config_normalize('record_get', array('record' => 'order', 'id' => 4, 'page_id' => 7))['page_id']);
+	pg_assert_same(0, ws_step_config_normalize('record_get', array('record' => 'form', 'id' => 4))['page_id'], 'a box saved without a form');
+}
+
+// Every type but a file, a signature and an information block, each by its
+// id: a renamed field keeps its value, two of one name are two, one added
+// is offered, one removed is not.
+function test_workspace_flow_form_answers_fields()
+{
+	$rows = workspace_flow_form_answers_test_rows();
+	$fields = ws_flow_form_answer_fields_pick($rows);
+
+	pg_assert_same(array(11, 12, 16, 17, 18, 19, 20, 21), array_keys($fields));
+	pg_assert_same(array('Your name', 'note', 'Topics', 'Day', 'Phone', 'Phone (2)', 'Phone (phone_2)', 'Price'), array_column($fields, 'label'));
+
+	$config = array('record' => 'form', 'id' => '4', 'page_id' => 7, 'fields' => $fields);
+	$outputs = array_column(ws_step_outputs('record_get', $config), 'type', 'key');
+
+	pg_assert_same('text', $outputs['form_answer_11'] ?? null);
+	pg_assert_same('number', $outputs['form_answer_21'] ?? null, 'a number field compares as a number');
+	pg_assert_true(isset($outputs['answers']), 'the one text stays');
+	pg_assert_same(1, preg_match(WS_STEP_VALUE_PATTERN, '{{node.read.form_answer_4294967295}}'));
+
+	$rows[0]['name'] = 'full_name';
+	$rows[0]['label'] = 'Full name';
+	pg_assert_same('Full name', ws_flow_form_answer_fields_pick($rows)[11]['label'], 'renamed, the same value');
+
+	unset($rows[0]);
+	pg_assert_false(isset(ws_flow_form_answer_fields_pick($rows)[11]), 'removed');
+	pg_assert_same(array(), array_filter(array_column(ws_step_outputs('record_get', array('record' => 'form', 'id' => '4', 'page_id' => 0)), 'key'), function ($key) {
+		return strpos($key, 'form_answer_') === 0;
+	}), 'none without a form');
+}
+
+// What the box gives of a submission.
+function test_workspace_flow_form_answers_text()
+{
+	$fields = ws_flow_form_answer_fields_pick(workspace_flow_form_answers_test_rows());
+	$row = array('id' => 4, 'page_id' => 7, '__answers' => array(), '__form_answers' => array(
+		11 => array(' Ada '), 12 => array("two\r\nlines"), 16 => array('Tea', 'Milk, warm'), 17 => array('2026-10-29'), 19 => array('2')));
+	$data = ws_step_record_get_data('form', $row, $fields);
+
+	pg_assert_same('Ada', $data['form_answer_11']);
+	pg_assert_same("two\nlines", $data['form_answer_12']);
+	pg_assert_same('Tea, Milk, warm', $data['form_answer_16']);
+	pg_assert_same('2026-10-29', $data['form_answer_17']);
+	pg_assert_same('', $data['form_answer_18'], 'not answered');
+	pg_assert_same('2', $data['form_answer_19']);
+	pg_assert_same('', ws_step_record_get_data('form', null, $fields)['form_answer_11'], 'no record, every value empty');
+
+	$text = function ($type, $value, $more = array()) {
+		return ws_flow_form_answer_text($more + array('type' => $type, 'html' => false), array($value));
+	};
+
+	pg_assert_same('', $text('date', '0000-00-00'));
+	pg_assert_same('2026-10-29 14:30', $text('date and time', '2026-10-29 14:30:00'));
+	pg_assert_same('', $text('date and time', '0000-00-00 00:00:00'));
+	pg_assert_same('14:30', $text('time', '14:30:00'));
+	pg_assert_same('Hello you', $text('text area', '<p>Hello&nbsp;<span>you</span></p>', array('html' => true)));
+
+	// Kept with the box as the text it fills in.
+	$kept = ws_step_result_data('record_get', array('record' => 'form', 'id' => '4', 'page_id' => 7, 'fields' => $fields), array('ok' => true, 'record_id' => 4, 'data' => $data));
+
+	pg_assert_same('Ada', $kept['form_answer_11']);
+	pg_assert_same('2', $kept['form_answer_19'], 'a figure stays a text');
+
+	pg_assert_true(ws_flow_form_answers_fit($data));
+	pg_assert_false(ws_flow_form_answers_fit(array('form_answer_12' => str_repeat('a', WS_FLOW_RESULT_BYTES))), 'one the run would leave out');
+}
+
+// An answer as its column takes it.
+function test_workspace_flow_form_answers_cell()
+{
+	$cell = function ($type, $text, $field = array(), $options = array(), $choices = array()) {
+		$column = array('type' => $type, 'options' => $options);
+		$value = ws_flow_form_answer_cell($column, $field + array('type' => 'text box', 'kind' => '', 'several' => false), $text, $choices);
+		$check = ws_wtable_cell_check($column, $value);
+
+		return $check['ok'] ? $check['value'] : $check['error'];
+	};
+
+	pg_assert_same('=1+1', $cell('text', '=1+1'), 'a text that begins like a formula is a text');
+	pg_assert_same('too_long', $cell('text', str_repeat('a', 10001)), 'never cut');
+	pg_assert_same(null, $cell('number', ''));
+	pg_assert_same(1234.5, $cell('number', '1.234,5', array(), array('decimals' => 1)));
+	pg_assert_same(1.25, $cell('number', '1.250', array('kind' => 'number'), array('decimals' => 2)), 'a number field keeps a plain decimal');
+	pg_assert_same('not_number', $cell('number', 'about ten'));
+	pg_assert_same(1250, $cell('money', '12.50', array(), array('decimals' => 2, 'currency' => 'TRY')));
+	pg_assert_same(1250, $cell('money', '12,50 TL', array(), array('decimals' => 2, 'currency' => 'TRY')));
+	pg_assert_same('not_minor_units', $cell('money', '$12.50', array(), array('decimals' => 2, 'currency' => 'TRY')), 'another currency');
+	pg_assert_same(1999, $cell('money', '19.99', array('kind' => 'number'), array('decimals' => 2)), 'rounded, not cut');
+
+	$date = array('type' => 'date');
+
+	pg_assert_same('2026-10-29', $cell('date', '2026-10-29', $date));
+	pg_assert_same('2026-10-29', $cell('date', '2026-10-29 14:30', array('type' => 'date and time')), 'the day alone');
+	pg_assert_same('2026-10-29 14:30', $cell('date', '2026-10-29 14:30', array('type' => 'date and time'), array('time' => true)));
+	pg_assert_same('2026-10-29', $cell('date', '2026-10-29', $date, array('time' => true)));
+	pg_assert_same((DATE_FORMAT === 'month_day') ? '2026-03-04' : '2026-04-03', $cell('date', '03/04/2026'), 'the site\'s order');
+	pg_assert_same('not_date', $cell('date', 'soon'));
+
+	$box = array('type' => 'check box', 'several' => true);
+
+	pg_assert_same(true, $cell('checkbox', 'I agree', $box));
+	pg_assert_same(false, $cell('checkbox', '', $box));
+	pg_assert_same('not_checkbox', $cell('checkbox', 'perhaps'));
+	pg_assert_same(array('Tea', 'Milk, warm'), $cell('list', 'Tea, Milk, warm', $box, array(), array('Tea', 'Milk', 'Milk, warm')));
+	pg_assert_same(array('Yes, please'), $cell('list', 'Yes, please', array('type' => 'radio button')), 'one choice is one item');
+	pg_assert_same(array('Gone', 'Tea'), ws_flow_form_answer_items('Gone, Tea', array('Tea')), 'a choice the form lost');
+
+	$status = array('choices' => array(array('key' => 'k1', 'label' => 'New'), array('key' => 'k2', 'label' => 'Old')));
+
+	pg_assert_same('k2', $cell('status', 'old', array(), $status));
+	pg_assert_same('not_status', $cell('status', 'other', array(), $status));
+}
+
+// The column that keeps the submission's link, known as the box is
+// published: one of the box's own cells, else a free one.
+function test_workspace_flow_form_answers_link()
+{
+	$columns = array(
+		'1' => array('name' => 'Name', 'type' => 'text', 'options' => array()),
+		'2' => array('name' => 'Contact', 'type' => 'link', 'options' => array('kinds' => array('contact'))),
+		'3' => array('name' => 'Any', 'type' => 'link', 'options' => array()),
+		'4' => array('name' => 'Form', 'type' => 'link', 'options' => array('kinds' => array('form'))),
+	);
+	$answer = array('1' => 'Hi {{node.read.form_answer_11}}');
+
+	pg_assert_same('4', ws_flow_form_answer_link_check($columns, $answer)['column'], 'one for forms alone first');
+	pg_assert_same('3', ws_flow_form_answer_link_check($columns, $answer + array('4' => array('kind' => 'contact', 'id' => 1)))['column'], 'a filled one is not free');
+	pg_assert_same(array('error' => '', 'column' => ''), ws_flow_form_answer_link_check($columns, $answer + array('3' => array('kind' => 'form', 'id' => '{{trigger.record_id}}'))), 'linked by the box');
+	pg_assert_contains('record link column', ws_flow_form_answer_link_check(array_slice($columns, 0, 2, true), $answer)['error']);
+	pg_assert_same(array('error' => '', 'column' => ''), ws_flow_form_answer_link_check(array_slice($columns, 0, 1, true), array('1' => '{{node.read.reference_code}}')), 'no answer, no link asked');
+}
+
+// Whose answers a row reads: straight, through a derived value box, and as
+// the one text of a box with a form picked; a value box that reads itself
+// ends.
+function test_workspace_flow_form_answers_boxes()
+{
+	$nodes = array(
+		'read' => array('id' => 'read', 'kind' => 'record_get', 'config' => array('record' => 'form', 'page_id' => 7)),
+		'old'  => array('id' => 'old', 'kind' => 'record_get', 'config' => array('record' => 'form', 'page_id' => 0)),
+		'cap'  => array('id' => 'cap', 'kind' => 'value', 'config' => array('rule' => 'upper', 'a' => '{{node.read.form_answer_11}}', 'b' => '{{node.cap.value}}')),
+		'loop' => array('id' => 'loop', 'kind' => 'for_each', 'config' => array('fields' => array('form_answer_1'))),
+	);
+
+	pg_assert_same(array('read'), ws_flow_form_answer_boxes('{{node.read.form_answer_11|none}}', $nodes));
+	pg_assert_same(array('read'), ws_flow_form_answer_boxes('{{node.cap.value}}', $nodes));
+	pg_assert_same(array('read'), ws_flow_form_answer_boxes('{{node.read.answers}}', $nodes));
+	pg_assert_same(array(), ws_flow_form_answer_boxes('{{node.old.answers}} {{node.read.reference_code}} {{node.loop.form_answer_1}} {{trigger.record_id}}', $nodes));
+}
+
+// A flow made before this one goes on as it was: a row without an answer is
+// handed on untouched.
+function test_workspace_flow_form_answers_put_untouched()
+{
+	$action = array('type' => 'row_add', 'table_id' => 5, 'cells' => '{"1":"x"}');
+
+	pg_assert_same(array('ok' => true, 'error' => '', 'action' => $action), ws_flow_form_answers_put($action, array('cells' => '{"1":"{{trigger.record_id}}"}'), array(), array('nodes' => array())));
+}
+
+// The quick setup: a start narrowed to one form reads that form's answers.
+function test_workspace_flow_form_answers_quick()
+{
+	$catalogue = ws_flow_quick_catalogue(array('me' => 5, 'events' => array('form.submitted' => array('label' => 'A form is submitted', 'when' => 'When a form is submitted', 'record' => 'form'))));
+	$make = function ($config) use ($catalogue) {
+		$made = ws_flow_quick_graph($catalogue, array('start' => 'event:form.submitted', 'config' => $config,
+			'steps' => array(array('kind' => 'notify', 'config' => array('user_ids' => array(5), 'text' => '{{node.read.form_answer_11}}')))));
+
+		return array_column($made['graph']['nodes'], null, 'id');
+	};
+
+	pg_assert_same(7, $make(array('page_id' => 7))['read']['config']['page_id']);
+	pg_assert_same(7, $make(array('page_id' => 7))['start']['config']['page_id']);
+	pg_assert_same(0, $make(array())['read']['config']['page_id']);
+}
+
+// Read from the source: the picked form is asked with the owner's rights at
+// publish and at each run, and a run puts the answers in after the fill, so
+// a visitor's braces are never read as a value.
+function test_workspace_flow_form_answers_source()
+{
+	pg_assert_contains('ws_flow_form_answer_forms($viewer, $page_id)', pg_test_function_source('ws_step_record_get_check'));
+	pg_assert_contains('pg_folder_edit_access(', pg_test_function_source('ws_flow_form_answer_forms'));
+
+	$run = pg_test_function_source('ws_step_run');
+
+	pg_assert_true(strpos($run, 'ws_step_fill_action(') < strpos($run, 'ws_flow_form_answers_put('));
+	pg_assert_contains('ws_flow_form_answers_put(', pg_test_function_source('ws_flow_box_try'));
+}

@@ -31,6 +31,7 @@
  * window.PGWsFlowQuick.open(kit, quick, options) opens the dialog: kit is
  * window.PGWsKit, quick the catalogue ws_flow_js_config() serves as
  * flows.quick, options.operators the comparisons' labels (key => label),
+ * options.forms the forms a form's start may be narrowed to ([page, name]),
  * options.home the channel a new flow is made in, options.onDone called
  * with { flow, published, publish_error, open } once the flow is made (else
  * the Flows screen opens on it).
@@ -164,6 +165,26 @@
         });
     }
 
+    // An event start's settings: its event, and of a form's the one form it
+    // is narrowed to.
+    function eventConfig(start, config) {
+        var page = (start.record === 'form') ? (parseInt((config || {}).page_id, 10) || 0) : 0;
+
+        return (page > 0) ? { event: start.event, page_id: page } : { event: start.event };
+    }
+
+    // The settings of the start's Read a record box: a start narrowed to
+    // one form reads that form's answers one by one (ws_flow_quick_graph()).
+    function readConfig(start, config) {
+        var read = JSON.parse(JSON.stringify(start.read));
+
+        if ((read.record === 'form') && (config.page_id > 0)) {
+            read.page_id = config.page_id;
+        }
+
+        return read;
+    }
+
     // The choices of the first stage in the shape ws_flow_quick_setup takes:
     // the start, its box's settings (an event start names its event; any
     // other start box is set on the canvas or by a later stage) and the
@@ -177,7 +198,7 @@
 
         return {
             start: start.key,
-            config: (start.kind === 'event') ? { event: start.event } : ((chosen.config && typeof chosen.config === 'object') ? chosen.config : {}),
+            config: (start.kind === 'event') ? eventConfig(start, chosen.config) : ((chosen.config && typeof chosen.config === 'object') ? chosen.config : {}),
             only_when: onlyWhen(quick, start, chosen.only_when)
         };
     }
@@ -498,7 +519,7 @@
         };
 
         if (start.read) {
-            place('read', 'record_get', '', JSON.parse(JSON.stringify(start.read)), 1);
+            place('read', 'record_get', '', readConfig(start, picked.config), 1);
             lead(into, 'read');
             into = [['read', firstOut('record_get') || 'done']];
         }
@@ -892,6 +913,10 @@
             return;
         }
 
+        if (start.record === 'form') {
+            box.appendChild(startForm());
+        }
+
         var label = el('p', 'pg-field-label wsf-quick-when-label', t('fl_quick_only_when'));
         var rows = el('div', 'wsf-quick-when-rows');
 
@@ -921,6 +946,23 @@
             });
             box.appendChild(add);
         }
+    }
+
+    // The one form a form's start is narrowed to, any form while none is
+    // picked: as the start box's own field on the canvas.
+    function startForm() {
+        var state = ui.state;
+        var config = state.chosen.config || (state.chosen.config = {});
+        var wrap = el('label', 'd-block mb-3');
+        var pick = K.select([['0', t('fl_event_any_form')]].concat(state.forms.map(function (item) { return [String(item[0]), item[1]]; })), String(config.page_id || 0));
+
+        pick.addEventListener('change', function () {
+            config.page_id = parseInt(pick.value, 10) || 0;
+        });
+        wrap.appendChild(el('span', 'pg-field-label', t('fl_event_form')));
+        wrap.appendChild(pick);
+
+        return wrap;
     }
 
     function whenRow(start, row, index) {
@@ -1640,6 +1682,7 @@
         ui.state = {
             quick: quick,
             operators: options.operators || {},
+            forms: Array.isArray(options.forms) ? options.forms : [],
             onClose: options.onClose || null,
             stage: 'start',
             area: chosen ? areaOfStart(quick, chosen) : firstArea(quick),
