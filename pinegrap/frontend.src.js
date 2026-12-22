@@ -7082,6 +7082,8 @@ var software = {
             'dialog.pg-dialog .pg-dialog-bar{position:relative;flex:none;box-sizing:border-box;min-height:37px;margin:0;padding:.4em 1em;font-weight:bold}' +
             'dialog.pg-dialog .pg-dialog-title{display:block;margin:.1em 24px .1em 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:normal}' +
             'dialog.pg-dialog .pg-dialog-close{position:absolute;top:50%;right:4px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:-10px 0 0;padding:0;border:1px solid #ccc;border-radius:3px;background:#ededed;color:#555;box-shadow:none;line-height:0;text-transform:none;cursor:pointer;-webkit-appearance:none;appearance:none}' +
+            // Drawn 20px large, it takes a finger on 44px.
+            'dialog.pg-dialog .pg-dialog-close::after{content:"";position:absolute;inset:-13px}' +
             'dialog.pg-dialog .pg-dialog-close:hover{border-color:#ccc;background:#ededed;color:#2b2b2b}' +
             'dialog.pg-dialog .pg-dialog-close svg{display:block;width:16px;height:16px}' +
             'dialog.pg-dialog .pg-dialog-frame{display:block;flex:1 1 auto;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;border:0}' +

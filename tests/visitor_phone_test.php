@@ -144,6 +144,14 @@ JS
 	}
 }
 
+// The close button is drawn 20px large; the area that takes the finger is 44.
+function test_visitor_phone_pop_up_close_button_takes_a_finger()
+{
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		pg_assert_contains('dialog.pg-dialog .pg-dialog-close::after{content:"";position:absolute;inset:-13px}', str_replace('\\"', '"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $script)), $script);
+	}
+}
+
 // The first tap on a date box opens the calendar alone; a second one, on the
 // box already in use, brings the keyboard to type or clear the date.
 function test_visitor_phone_date_box_opens_without_the_keyboard()
