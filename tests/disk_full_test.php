@@ -1,0 +1,66 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for writing on a full disk: a stored file keeps its content when the
+ * new one does not fit, a file that did not fit is never reported as stored,
+ * and nothing cut off is left behind. The files are written in a process that
+ * runs out of space (tests/helpers/full_disk.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/full_disk.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// config.php keeps its text when the new one does not fit: emptied or cut, it
+// would take the whole site down.
+function test_disk_full_config_file_is_kept()
+{
+	$folder = pg_test_full_disk_folder();
+	$file = $folder . '/config.php';
+	$old = "<?php\n// " . str_repeat('a', 6000) . "\ndefine('PG_A', 'old');\n?>";
+	file_put_contents($file, $old);
+
+	$answer = pg_test_full_disk_run('echo json_encode(pg_write_config_file("<?php\n// " . str_repeat("b", 20000), $argv[1]));', array($file));
+
+	if ($answer !== null) {
+		pg_assert_same(false, $answer, 'the save is refused');
+		pg_assert_true(file_get_contents($file) === $old, 'the stored text is whole');
+	}
+
+	pg_assert_same(array('config.php'), array_keys(pg_test_full_disk_clean($folder)), 'no temporary file is left');
+}
+
+// Writing in place, for a file PHP may write in a folder it may not: the new
+// text replaces the old one, shorter or longer, and one that does not fit
+// changes nothing.
+function test_disk_full_write_in_place()
+{
+	$folder = pg_test_full_disk_folder();
+	$file = $folder . '/rules.txt';
+
+	pg_assert_true(pg_file_write_in_place($file, 'a longer first text'), 'a new file');
+	pg_assert_same('a longer first text', file_get_contents($file));
+	pg_assert_true(pg_file_write_in_place($file, 'short'), 'a shorter text');
+	pg_assert_same('short', file_get_contents($file));
+	pg_assert_true(pg_file_write_in_place($file, 'longer again'), 'a longer text');
+	pg_assert_same('longer again', file_get_contents($file));
+
+	$code = 'echo json_encode(array(pg_file_write_in_place($argv[1], str_repeat("b", 20000)), pg_file_write_in_place($argv[2], str_repeat("b", 20000))));';
+	$answer = pg_test_full_disk_run($code, array($file, $folder . '/new.txt'));
+
+	if ($answer !== null) {
+		pg_assert_same(array(false, false), $answer, 'both are refused');
+		pg_assert_same('longer again', file_get_contents($file), 'the stored text is whole');
+	}
+
+	pg_assert_same(array('rules.txt'), array_keys(pg_test_full_disk_clean($folder)), 'no cut-off new file is left');
+}
