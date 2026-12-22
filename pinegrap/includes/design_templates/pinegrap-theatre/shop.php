@@ -384,7 +384,7 @@ $price_card = function ($label, $p, $unit, $lg) use ($el, $span, $col, $bind, $m
             $shop_name($p['title'], 'pth-display h5 mb-2 position-static'),
             $el('p', 'pth-price h4 fw-bold text-primary mb-2', lang('Price'), array(
                 $span($money($p['price']), '', lang('Amount'), $bind('__price_formatted')),
-                $span($unit, 'ms-1', lang('Text')),
+                $span($unit, '', lang('Text')),
             )),
             $shop_reference($money($p['price'])),
             $shop_words($p['description']),
@@ -406,9 +406,9 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
             $shop_words($p['description']),
             $shop_reference($money($p['price'])),
         )),
-        $el('p', 'text-nowrap mb-0', lang('Price'), array(
+        $el('p', 'text-nowrap text-end mb-0', lang('Price'), array(
             $span($money($p['price']), 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), $bind('__price_formatted')),
-            $span(lang('a seat'), 'small text-body-secondary ms-1', lang('Text')),
+            $span(lang('a seat'), 'd-block d-sm-inline small text-body-secondary ms-1', lang('Text')),
         )),
     )));
 };

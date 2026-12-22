@@ -54,8 +54,6 @@ function _test_th_load()
 	}
 	foreach (array_keys($genres) as $key) $cards['genre'][$key] = $genre_card($key);
 	foreach (array_keys($access_types) as $key) $cards['access'][$key] = $access_card($key);
-	foreach (array_keys($tickets) as $key) $cards['ticket'][$key] = $ticket_card($key);
-	foreach (array_keys($tiers) as $key) $cards['tier'][$key] = $tier_card($key);
 	foreach (array_keys($youth_groups) as $key) $cards['group'][$key] = $group_card($key);
 	foreach (array_keys($workshops) as $key) $cards['workshop'][$key] = $workshop_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);

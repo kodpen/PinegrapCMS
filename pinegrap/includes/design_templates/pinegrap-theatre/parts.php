@@ -304,9 +304,8 @@ $performances = array(
 );
 
 // The ticket bands. With the shop each is a product of the Tickets group and
-// every page reads its price from the product; without it the pages name
-// the bands and say no price. The prices below are what the products start
-// with.
+// every page reads its price from the product; without it the pages say no
+// price. The prices below are what the products start with.
 $tickets = array(
     'stalls'     => array('title' => lang('Stalls'), 'who' => lang('Every seat on the ground floor'),
         'view' => lang('Close to the stage, with step-free seats at the end of the rows')),
@@ -328,8 +327,7 @@ $ticket_prices = array(
 );
 
 // The friends tiers: a year of priority booking and more. With the shop
-// each is a product of the Friends group, which the support page lists;
-// without it the page names the tiers and what they give.
+// each is a product of the Friends group, which the support page lists.
 $tiers = array(
     'friend' => array('title' => lang('Friend'), 'who' => lang('One person'),
         'benefits' => array(lang('Priority booking before tickets go on sale'), lang('No booking fees'), lang('10% off in the bar'), lang('The friends\' newsletter each season'))),
@@ -355,9 +353,6 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// Whether the site has the shop. A page's price list is a widget of
-// shop.php, left out without it; the page then draws the names alone.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
 
 // The youth theatre groups: weekly classes by age (the learning page and
 // the youth theatre place request's Group list).
@@ -1016,33 +1011,6 @@ $access_card = function ($key) use ($el, $para, $link, $col, $icon, $access_type
     ), '6', '4');
 };
 
-// A ticket band (the visit page without the shop): who it is for and the
-// view. Its price is the shop's to say (visit_concessions in shop.php).
-$ticket_card = function ($key) use ($el, $heading, $para, $col, $tickets) {
-    $t = $tickets[$key];
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm p-4', lang('Ticket Card'), array(
-            $heading('h3', $t['title'], 'pth-display h5 mb-1'),
-            $para($t['who'], 'small text-body-secondary mb-3'),
-            $para($t['view'], 'small mb-0'),
-        )),
-    ), '6', '4');
-};
-
-// A friends tier (the support page without the shop): who it is for and
-// what it gives. Its price is the shop's to say (support_friends in
-// shop.php).
-$tier_card = function ($key) use ($el, $heading, $para, $col, $check_list, $tiers) {
-    $t = $tiers[$key];
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm p-4', lang('Friends Card'), array(
-            $heading('h3', $t['title'], 'pth-display h5 mb-1'),
-            $para($t['who'], 'small text-body-secondary mb-3'),
-            $check_list($t['benefits'], 'list-unstyled small mb-0'),
-        )),
-    ), '6', '3');
-};
-
 // A youth theatre group (the learning page): the ages, the title, when it
 // meets and a sentence, with the way to ask for a place (?group=).
 $group_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $youth_groups, $query) {
@@ -1623,36 +1591,24 @@ $th_swatch = function ($n, $extra = array()) use ($el, $attr, $th_bands) {
 // Theatre (Seat Plan): the three levels with their view and price a seat,
 // the access note and the ways on, beside the house drawn from the stage
 // back. The levels are the shop's listing of their tickets ($prices, a
-// widget of shop.php); without the shop their names and views. The
-// concessions follow on the visit page (#th-concessions).
+// widget of shop.php), left out without the shop. The concessions follow on
+// the visit page (#th-concessions).
 $th_seats = function ($prices, $id = '', $topics = '', $class = 'py-5') use ($el, $heading, $para, $link, $container, $row, $col, $icon, $attr, $fx, $searchable,
-    $widget, $th_eyebrow, $th_second, $th_bands, $th_swatch, $tickets, $shop_on, $facilities) {
+    $widget, $th_eyebrow, $th_second, $th_bands, $tickets, $facilities) {
     $hidden = array('_attrs' => array($attr('aria-hidden', 'true')));
     $widths = array(1 => 'pg-theatre-seats-w1', 2 => 'pg-theatre-seats-w2', 3 => 'pg-theatre-seats-w3', 4 => 'pg-theatre-seats-w4', 5 => 'pg-theatre-seats-w5', 6 => 'pg-theatre-seats-w6');
     $levels = array(1 => array('stalls', array(1, 2, 3, 4, 5)), 2 => array('circle', array(5, 6, 6)), 3 => array('balcony', array(6, 6)));
-    $legend = array();
     $tiers = array();
     foreach ($levels as $n => $level) {
-        $t = $tickets[$level[0]];
-        $legend[] = $el('li', 'd-flex gap-3 py-3 border-bottom', $t['title'], array(
-            $th_swatch($n),
-            $el('div', 'flex-grow-1', lang('Text'), array(
-                $heading('h3', $t['title'], 'h5 mb-1'),
-                $para($t['view'], 'small text-body-secondary mb-0'),
-            )),
-        ));
         $rows = array();
         foreach ($level[1] as $w) $rows[] = $el('div', 'pg-theatre-seats ' . $th_bands[$n] . ' ' . $widths[$w], lang('Seat Row'));
-        $tiers[] = $el('div', 'pg-theatre-tier', $t['title'], $rows);
+        $tiers[] = $el('div', 'pg-theatre-tier', $tickets[$level[0]]['title'], $rows);
     }
-    $words = $fx($el('div', '', lang('Text'), array_merge(array(
+    $words = $fx($el('div', '', lang('Text'), array(
         $th_eyebrow(lang('Tickets')),
         $heading('h2', lang('Choose where you sit'), 'display-6 mb-3'),
-        $para($shop_on ? lang('Three levels, one stage in full view. Every price is for one seat.') : lang('Three levels, one stage in full view.'), 'lead text-body-secondary mb-3'),
+        $para(lang('Three levels, one stage in full view: the stalls, the dress circle and the upper circle.'), 'lead text-body-secondary mb-3'),
         $widget($prices),
-    ), $shop_on ? array() : array(
-        $el('ul', 'list-unstyled mb-4', lang('Levels'), $legend),
-    ), array(
         $el('div', 'd-flex align-items-start gap-2 small text-body-secondary mb-4', lang('Access'), array(
             $icon('bi-universal-access', 'text-primary-emphasis fs-5 flex-shrink-0'),
             $para($facilities[3]['text'], 'mb-0'),
@@ -1661,7 +1617,7 @@ $th_seats = function ($prices, $id = '', $topics = '', $class = 'py-5') use ($el
             $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary px-4'),
             $th_second(lang('Concessions and Under 26'), '{{page:visit}}#th-concessions'),
         )),
-    ))), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700));
+    )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700));
     $plan = $fx($el('div', 'pg-theatre-plan p-3 p-md-4 rounded-4 border bg-body', lang('Seat Plan'), array_merge(array(
         $el('div', 'pg-theatre-edge', lang('Theatre Stage'), array(
             $para(lang('The stage'), 'small text-uppercase fw-semibold text-body-emphasis mb-0'),

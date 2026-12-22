@@ -6,9 +6,8 @@
  * (includes/design_templates/pinegrap-theatre/pages_public.php): the pages
  * with their keys, every page link names a page of the finished template
  * and none a shop page, the widgets the home places are the ones the other
- * parts define, the visit page lists every ticket band and the box office
- * hours and the support page every friends tier, with no price written by
- * hand, the genre cards open the season filtered and the access cards
+ * parts define, the visit page gives the box office hours, no price, ticket
+ * band or friends tier is written by hand, the genre cards open the season filtered and the access cards
  * the performances filtered, search anchors and classes are the template's
  * own, no fixed date, and every literal has its Turkish.
  *
@@ -36,7 +35,7 @@ function _test_thp_load()
 	$amounts = array();
 	foreach (array_merge(array_values($ticket_prices), array_values($tier_prices)) as $price) $amounts[] = $money($price);
 	$out = array('part' => $public_part, 'tickets' => $tickets, 'tiers' => $tiers, 'genres' => $genres, 'access_types' => $access_types,
-		'amounts' => $amounts, 'shop_on' => $shop_on, 'box_office_hours' => $box_office_hours);
+		'amounts' => $amounts, 'box_office_hours' => $box_office_hours);
 	return $out;
 }
 
@@ -121,9 +120,8 @@ function test_theatre_public_home_widgets()
 	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'home_seats', 'google_reviews', 'home_posts'), 'visit' => array('visit_seats', 'visit_concessions', 'theatre_places'), 'support' => array('support_friends')), $widgets, 'the widgets each page places');
 }
 
-// No page writes a price: that is the shop's listings' to say. Without the
-// shop the visit page still names every ticket band and the support page
-// every friends tier; with it only the listings do. The visit page has
+// No page writes a price or draws a band or a tier by hand: that is the
+// shop's listings' to do. The visit page has
 // the box office hours day by day.
 function test_theatre_public_prices_are_left_to_the_shop()
 {
@@ -131,12 +129,12 @@ function test_theatre_public_prices_are_left_to_the_shop()
 	$pages = _test_thp_pages();
 	$visit = _test_thp_texts($pages['visit']['tree']);
 	foreach ($d['tickets'] as $key => $a) {
-		pg_assert_same(!$d['shop_on'], in_array($a['title'], $visit, true), "visit: the $key ticket named by hand only without the shop");
+		pg_assert_false(in_array($a['title'], $visit, true), "visit: the $key ticket is not drawn by hand");
 	}
 	foreach ($d['box_office_hours'] as $h) pg_assert_true(in_array($h['days'], $visit, true), 'visit: the hours of ' . $h['days']);
 	$support = _test_thp_texts($pages['support']['tree']);
 	foreach ($d['tiers'] as $key => $t) {
-		pg_assert_same(!$d['shop_on'], in_array($t['title'], $support, true), "support: the $key tier named by hand only without the shop");
+		pg_assert_false(in_array($t['title'], $support, true), "support: the $key tier is not drawn by hand");
 	}
 	foreach ($pages as $key => $p) {
 		$texts = implode("\n", _test_thp_texts($p['tree']));

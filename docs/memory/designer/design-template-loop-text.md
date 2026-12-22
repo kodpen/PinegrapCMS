@@ -15,8 +15,8 @@ description: The loop text test (TG8): inside a listing's loop a paragraph, head
 - Four-word sample texts pass unseen ("Ages 18 to 64", "Renews until you cancel."); a lower count would refuse the labels. The architect's look after a template lands catches those.
 
 ## What is on the list?
-- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 4 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118, its `home_bikes` with the row bound to `__description` in #17161). Each is a catalog card whose paragraph is one product's description:
-- Theatre (4): ticket, gift card, gift and Friends catalogs. Museum's, Veterinary's and Planetarium's have left the list.
+- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 0 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118, its `home_bikes` with the row bound to `__description` in #17161). Each was a catalog card whose paragraph is one product's description.
+- The list is empty since the Theatre's four catalogs left ([[design-template-theatre-shop-prices]]): any finding now fails.
 
 ## How does a template leave the list?
 - Bind the text (`'_bindings' => array('text' => '<token>')`, e.g. the product's short description), or cut it to a label of five words or fewer. The test then fails with "is no longer printed: take it off": the same PR removes the entry and lowers `_test_dtlt_known_start()` to the new count. Nothing is ever added; a new template is on no list.
