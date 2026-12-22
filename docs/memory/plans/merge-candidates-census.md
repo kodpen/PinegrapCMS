@@ -1,6 +1,6 @@
 ---
 name: merge-candidates-census
-description: Plan (owner 2026-12-22): six censuses of features built twice in different areas (two searches, the log screens, submissions and Data tables, two calendars, the person card, tasks); MC1-MC6, memory only
+description: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 priority: 6
 ---
 
