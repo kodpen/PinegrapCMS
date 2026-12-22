@@ -14,7 +14,7 @@ description: Travel Agency template (pinegrap-travel): tours and destinations as
 - Most search sections are marked where built (`$searchable()`); the main file marks only the contact page's Contact Details and Inbox Note.
 
 ## How does it work without new product behaviour?
-- Destinations and tours are collections ([[collection-fields]]): a tour has destination and style pick lists, number kinds `days`, `group_size`, image kinds `photo_1`-`photo_3`, the price as words (`$money()`), departures as words (never a date), the itinerary one line per day, office field `featured`. Lists filter `?region=`, `?destination=`, `?style=` ([[collection-lists]]).
+- Destinations and tours are collections ([[collection-fields]]): a tour has destination and style pick lists, number kinds `days`, `group_size`, image kinds `photo_1`-`photo_3`, the price as words (`$money()`), departures as words (never a date), the itinerary one line per day, office field `featured`. Every travel style has a sample tour (the footer and the filter list all of them). Lists filter `?region=`, `?destination=`, `?style=` ([[collection-lists]]).
 - Reviews are the tour page's comments with `rating` (`tour_reviews`, newest first, one answer level).
 - A booking is a request, never a reservation: Booking Requests record (`?tour=` by `_cf.url_param`, departure with `min_date` today), office-only status, messages on the record page's Comments widget, `submitter_only` views, My and staff lists. Tailor-made enquiries the same way. Only shop pages and `address_book` carry `requires => ecommerce`; shared parts never link them.
 - Not built: seat counts, prices per date, a balance invoice after the deposit, flight search, supplier sync.
