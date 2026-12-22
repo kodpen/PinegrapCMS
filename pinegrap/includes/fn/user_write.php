@@ -92,35 +92,45 @@ function pg_user_write_site_page_types()
  * username_required, email_invalid, username_taken, email_taken. A username
  * and an e-mail address share one namespace: either signs in, so neither may
  * be another account's username or address. $user_id is the account being
- * changed (0 for a new one), which may keep its own.
+ * changed (0 for a new one), which may keep its own. $check names the values
+ * to look at: a caller that writes only one of them back as stored leaves it
+ * out.
  *
  * @param string $username  trimmed
  * @param string $email  trimmed
  * @param int $user_id
+ * @param string[] $check  'username', 'email' or both
  * @return string
  */
-function pg_user_write_problem($username, $email, $user_id = 0)
+function pg_user_write_problem($username, $email, $user_id = 0, $check = array('username', 'email'))
 {
-    if ((string) $username === '') {
+    $check_username = in_array('username', $check, true);
+    $check_email = in_array('email', $check, true);
+
+    if ($check_username && ((string) $username === '')) {
         return 'username_required';
     }
 
-    if (validate_email_address($email) == false) {
+    if ($check_email && (validate_email_address($email) == false)) {
         return 'email_invalid';
     }
 
     $taken = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
 
-    $result = db_q($taken, array((string) $username, (string) $username, (string) (int) $user_id)) or output_error('Query failed.');
+    if ($check_username) {
+        $result = db_q($taken, array((string) $username, (string) $username, (string) (int) $user_id)) or output_error('Query failed.');
 
-    if (mysqli_num_rows($result) > 0) {
-        return 'username_taken';
+        if (mysqli_num_rows($result) > 0) {
+            return 'username_taken';
+        }
     }
 
-    $result = db_q($taken, array((string) $email, (string) $email, (string) (int) $user_id)) or output_error('Query failed.');
+    if ($check_email) {
+        $result = db_q($taken, array((string) $email, (string) $email, (string) (int) $user_id)) or output_error('Query failed.');
 
-    if (mysqli_num_rows($result) > 0) {
-        return 'email_taken';
+        if (mysqli_num_rows($result) > 0) {
+            return 'email_taken';
+        }
     }
 
     return '';

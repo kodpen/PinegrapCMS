@@ -426,3 +426,32 @@ function test_api_users_present_whether_the_account_is_disabled()
 	pg_assert_same(false, api_user_present(api_users_test_row(array('user_disabled_at' => '0')), null)['disabled']);
 	pg_assert_same(false, api_user_present(api_users_test_row(), null)['disabled'], 'a row read before the column existed is enabled');
 }
+
+// An update checks the username and the address only when it changes them: an
+// imported account with no address, or one shared with another account, can
+// still be switched off by an HR sync that sends disabled alone.
+function test_api_users_update_checks_only_the_names_it_changes()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+	$row = api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'user_email' => ''));
+	$stored = api_user_fields_from_row($row);
+
+	$off = api_user_fields_apply($stored, array('disabled' => true), 0, array(), array());
+	pg_assert_same(array(), api_user_names_to_check($off['fields'], $row), 'only disabled is sent');
+	pg_assert_same('', pg_user_write_problem('ayse', '', 17, api_user_names_to_check($off['fields'], $row)), 'the stored blank address refuses nothing');
+
+	$same = api_user_fields_apply($stored, array('username' => 'ayse', 'email' => ''), 0, array(), array());
+	pg_assert_same(array(), api_user_names_to_check($same['fields'], $row), 'the stored values sent back change nothing');
+
+	$bad = api_user_fields_apply($stored, array('email' => 'not an address'), 0, array(), array());
+	pg_assert_same(array('email'), api_user_names_to_check($bad['fields'], $row));
+	pg_assert_same('email_invalid', pg_user_write_problem('', 'not an address', 17, array('email')), 'a sent address is checked, whatever the stored username');
+
+	$blank = api_user_fields_apply($stored, array('username' => ' '), 0, array(), array());
+	pg_assert_same(array('username'), api_user_names_to_check($blank['fields'], $row));
+	pg_assert_same('username_required', pg_user_write_problem('', '', 17, array('username')));
+
+	pg_assert_same(array('username', 'email'), api_user_names_to_check(array(), null), 'a new account checks both');
+	pg_assert_same('email_invalid', pg_user_write_problem('ayse', '', 0), 'and so do the user screens');
+}

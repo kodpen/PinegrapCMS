@@ -916,12 +916,41 @@ function api_user_start_page_to_check($fields, $params) {
 
 }
 
-// The checks every write makes on the fields it will save: a username, a
-// valid e-mail address, both free (409 username_taken, email_taken), and a
-// sent start page that is a page.
-function api_user_fields_check_or_fail($fields, $id, $params) {
+// Which of username and email a write must check: both for a new account
+// ($row null), on an update only the ones that differ from the stored row. A
+// stored blank, invalid or shared address is no reason to refuse an update
+// that does not touch it, such as one that switches the account off. Pure.
+function api_user_names_to_check($fields, $row) {
 
-	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id);
+	if ($row === null) {
+
+		return array('username', 'email');
+
+	}
+
+	$check = array();
+
+	foreach (array('username' => 'user_username', 'email' => 'user_email') as $name => $column) {
+
+		if ((string)($fields[$name] ?? '') !== (string)$row[$column]) {
+
+			$check[] = $name;
+
+		}
+
+	}
+
+	return $check;
+
+}
+
+// The checks every write makes on the fields it will save: a username, a
+// valid e-mail address, both free (409 username_taken, email_taken), each
+// when the write changes it, and a sent start page that is a page. $row is
+// the stored account, null for a new one.
+function api_user_fields_check_or_fail($fields, $id, $params, $row = null) {
+
+	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id, api_user_names_to_check($fields, $row));
 
 	if (($problem === 'username_taken') || ($problem === 'email_taken')) {
 
@@ -1082,7 +1111,7 @@ function api_users_update($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, $id, $params);
+	api_user_fields_check_or_fail($fields, $id, $params, $row);
 
 	// The "Account enabled" switch of the edit screen, with its own guard
 	// (pg_user_form_may_disable()).

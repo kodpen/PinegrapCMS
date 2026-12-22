@@ -1,0 +1,12 @@
+---
+name: api-users-write-checks
+description: POST /users/{id}: a stored value the request does not change refuses nothing (username, email, start page)
+module: user_write
+---
+
+## Which values does an update of a user check?
+- Only what the request changes. `username` and `email` when they differ from the stored row (`api_user_names_to_check()`, handed to `pg_user_write_problem()` as its `$check` list; the user screens leave it out and check both). Before, an account with a blank, invalid or shared stored address answered 422 or 409 to every update, so an HR sync could not switch it off with `disabled`.
+- The start page is looked up only when the request sends `start_page_id` (`api_user_start_page_to_check()`); before PR #13627 a stored page deleted since refused every update with 422.
+- A new account checks both names.
+
+Related: docs/memory/api/api-users-write.md, docs/memory/core/user-write.md
