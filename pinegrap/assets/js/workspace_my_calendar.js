@@ -915,6 +915,7 @@
             // a repeating plan longer than a day says how long each time lasts.
             var lasts = part.help('');
 
+            lasts.classList.add('ws-mycal-lasts');
             lasts.setAttribute('role', 'status');
             body.appendChild(lasts);
 

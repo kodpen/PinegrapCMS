@@ -29569,12 +29569,16 @@ button.ws-cal-more {
   flex: 1;
   min-width: 0;
 }
+/* "Each time lasts 7 days" in the plan drawer, close under its two days. */
+.pg-field-help.ws-mycal-lasts {
+  margin: -26px 0 0;
+}
 /* My calendar's week (workspace_my_calendar_week.js): the days' heads, a
    strip of what has no hour, then 24 hours of which 07:00 to 20:00 are in
    view; a column of hour labels on the left of each row. */
 .ws-mycal-hours {
   --ws-mycal-hour: 3rem;
-  --ws-mycal-gutter: 3.5rem;
+  --ws-mycal-gutter: 4.25rem;
 }
 .ws-mycal-hours-row {
   display: grid;
@@ -29611,6 +29615,11 @@ button.ws-cal-more {
 }
 .ws-mycal-strip {
   border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+/* "All day" beside the strip in the longest language ("Ganztägig") takes
+   the column's whole width. */
+.ws-mycal-strip > .ws-mycal-gutter {
+  padding-inline: 2px;
 }
 .ws-mycal-strip-day {
   --ws-cal-pad: .4rem;
@@ -29719,9 +29728,6 @@ button.ws-cal-more {
 /* On a phone the week's items keep the month's coloured bars, and an item
    with a time still opens on a tap rather than the hour under it. */
 @media (max-width: 575.98px) {
-  .ws-mycal-hours {
-    --ws-mycal-gutter: 2.75rem;
-  }
   .ws-mycal-hours-day {
     flex-direction: column;
     gap: 2px;
