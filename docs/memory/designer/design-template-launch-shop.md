@@ -25,7 +25,6 @@ description: Phone Launch Site template 2.2.0 (TF3): every price is a catalog li
 - "Track Your Shipment" is under the order, and in the footer's Support column when the shop is on as the template is opened.
 
 ## What is left to the product?
-- `_pg_tpl_catalog()` (`includes/fn/designer.php`) makes no group while the shop is off, though Publish then switches it on. The listings get group 0, every product of the site: the pages say "From $0.00". It holds for every template with `commerce`; the lines that fix it are in the body of #17513.
 - The product page keeps the editor's layout, which prints no reference price line.
 
 ## What was opened, and which tests cover it?

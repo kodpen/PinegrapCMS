@@ -2624,6 +2624,7 @@ function pg_designer_template_still_stamp($tpl)
         defined('EMAIL_ADDRESS') ? (string)EMAIL_ADDRESS : '',
         date('Y'),
         (defined('ECOMMERCE') && ECOMMERCE) ? 'shop' : '',
+        pg_design_template_still_code(),
         defined('VERSION') ? VERSION : '',
     ));
 }

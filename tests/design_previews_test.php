@@ -253,6 +253,34 @@ function test_preview_address_and_request_still()
 	pg_assert_false(pg_design_preview_request(array('template' => 'pinegrap-cafe'))['still']);
 }
 
+// The preview names the look on <html> as the site does, so a template's
+// fonts scoped under [data-pg-look="<its look>"] and [data-pg-look=""] show.
+function test_template_preview_names_the_look_it_wears()
+{
+	$html_tag = function ($look, $palette = '') {
+		$html = pg_design_template_preview_html('pinegrap-events', 'home', $look, $palette);
+		return preg_match('~<html\b[^>]*>~i', $html, $m) ? $m[0] : '';
+	};
+	pg_assert_contains('data-pg-look="modern-soft"', $html_tag('modern-soft'), 'the template\'s first look');
+	pg_assert_contains('data-pg-look="organic"', $html_tag('organic', 'cocoa'), 'another look');
+	pg_assert_contains('data-pg-look=""', $html_tag(''), 'no look');
+	pg_assert_contains('data-pg-look=""', $html_tag('nope'), 'an unknown look is none');
+	pg_assert_contains(' lang="', $html_tag('organic'), 'the language stays');
+}
+
+// A still is drawn again when the code that draws it changes, inside one
+// software version too: the file's time is in the tag and in the stamp.
+function test_template_still_follows_the_drawing_code()
+{
+	pg_assert_same((string) filemtime(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'), pg_design_template_still_code());
+	foreach (array('design_preview.php' => 'pg_design_template_still_etag(array(', 'includes/designer_screen.php' => 'pg_design_template_still_stamp(array(') as $file => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$start = strpos($source, $call);
+		pg_assert_true($start !== false, $file . ': the call is found');
+		pg_assert_contains('pg_design_template_still_code()', substr($source, (int) $start, strpos($source, '));', (int) $start) - (int) $start), $file . ': the code\'s edition is a part');
+	}
+}
+
 // A template's still has one tag for one set of inputs; any input changes it.
 function test_template_still_etag_follows_every_input()
 {

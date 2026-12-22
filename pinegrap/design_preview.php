@@ -127,6 +127,7 @@ if ($request['kind'] !== 'page') {
                 date('Y'),
                 // Pages and parts a template keeps for a store.
                 (defined('ECOMMERCE') && ECOMMERCE) ? 'shop' : '',
+                pg_design_template_still_code(),
                 defined('VERSION') ? VERSION : '',
             ));
 

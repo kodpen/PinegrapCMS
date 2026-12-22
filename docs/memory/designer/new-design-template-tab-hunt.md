@@ -9,7 +9,7 @@ module: design_previews
 
 ## What was fixed?
 - A still is kept a day without asking (`PG_DESIGN_TEMPLATE_STILL_MAX_AGE`), so its ETag was never asked within the day: after the site's name or e-mail changed, the panel language changed or an update brought a new template edition, the cards showed the old pictures for up to a day.
-- Now the card's address carries `&v=<stamp>` (`pg_design_template_still_stamp()`, pure; `pg_designer_template_still_stamp()` reads the template's version and file time, language, site name and e-mail, year, shop, `VERSION`); `pg_design_preview_address()` takes it as `stamp`, on a still only. A change is a new address; look and palette were in it already. The picker's script adds look and palette after it, so its twin address still equals the card's own.
+- Now the card's address carries `&v=<stamp>` (`pg_design_template_still_stamp()`, pure; `pg_designer_template_still_stamp()` reads the template's version and file time, language, site name and e-mail, year, shop, the drawing code's edition, `VERSION`); `pg_design_preview_address()` takes it as `stamp`, on a still only. A change is a new address; look and palette were in it already. The picker's script adds look and palette after it, so its twin address still equals the card's own.
 
 ## What was read and found clean?
 - The queue: two at a time, boxes in view first, `set()` during a load, a theme picked twice quickly, a box out of view waiting, the 12 s fallback, the address set before the frame enters the page.

@@ -9350,10 +9350,12 @@ function _pg_tpl_fill($node, $vars)
 // variant sets as cards; set to 0 it lists every product flat, each variant
 // on a card of its own. A variant set saved without a parent sits at the top
 // too, so the category with the most groups under it is taken, not simply
-// the first. 0 without the shop or without groups.
-function _pg_tpl_root_product_group()
+// the first. $shop: the site has the shop, or Publish of the template being
+// opened switches it on (pg_design_template_requirement_met()). 0 without
+// it or without groups.
+function _pg_tpl_root_product_group($shop)
 {
-    if (!defined('ECOMMERCE') || !ECOMMERCE) return 0;
+    if (!$shop) return 0;
     return (int)db_value(
         "SELECT g.id FROM product_groups g
          WHERE g.parent_id = 0
@@ -9425,12 +9427,14 @@ function _pg_tpl_catalog_file($tpl_id, $source, $folder_id, $user_id)
  *
  * Returns array('groups' => key => id, 'paths' => key => address name,
  * 'images' => key => picture address, 'products' => fee key => id). Empty
- * without the shop.
+ * without the shop: $shop is true when it is on, or when Publish of this
+ * template switches it on (pg_design_template_requirement_met()), since the
+ * listings written now name the groups made here.
  */
-function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
+function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
 {
     $out = array('groups' => array(), 'paths' => array(), 'images' => array(), 'products' => array());
-    if (!defined('ECOMMERCE') || !ECOMMERCE) return $out;
+    if (!$shop) return $out;
     $def = (isset($tpl['catalog']) && is_array($tpl['catalog'])) ? $tpl['catalog'] : array();
     $fees = (isset($def['fees']) && is_array($def['fees'])) ? $def['fees'] : array();
     if ((empty($def['groups']) || !is_array($def['groups'])) && !$fees) return $out;
@@ -10116,10 +10120,12 @@ function pg_design_template_prepare_from($tpl, $user)
     $tab_prefix = 'tpl' . substr(md5(uniqid('', true)), 0, 6) . '_';
     // The template's folders, then its own product groups and products (a
     // product may grant one of the folders) and its contact groups: found
-    // again or made, before anything names them.
+    // again or made, before anything names them. The catalog is made under
+    // the condition the shop pages open under.
     $folders = _pg_tpl_folders($tpl, (int)$user['id']);
-    $root_group = _pg_tpl_root_product_group();
-    $catalog = _pg_tpl_catalog($tpl, (int)$user['id'], $root_group, $folders);
+    $shop = pg_design_template_requirement_met($tpl, 'ecommerce', $user);
+    $root_group = _pg_tpl_root_product_group($shop);
+    $catalog = _pg_tpl_catalog($tpl, (int)$user['id'], $root_group, $folders, $shop);
     $vars = array(
         'product_group_paths'  => $catalog['paths'],
         'product_group_images' => $catalog['images'],
@@ -11099,7 +11105,8 @@ function _pg_tpl_preview_assets($tpl, $page_key)
  * shared components and the widget layouts all come from the template file
  * (_pg_tpl_preview_tree()), and the framework's and the chosen look's and
  * palette's stylesheets are linked the way a published design links them,
- * followed by the template's own fonts and CSS (_pg_tpl_preview_assets()).
+ * followed by the template's own fonts and CSS (_pg_tpl_preview_assets());
+ * <html> names the look it wears (data-pg-look), as the site's does.
  * For the installer, which offers a template before a site exists.
  *
  * $link: the address a link to another page of the template gets, with
@@ -11155,6 +11162,9 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     $html = str_replace('<title></title>', '<title>' . h(isset($page['title']) ? (string)$page['title'] : '') . '</title>', $html);
     $html = str_replace('<meta_tags></meta_tags>', $head, $html);
     $html = str_replace('</body>', $foot . '</body>', $html);
+    // The look it wears, on <html> as the site writes it: a template's own
+    // fonts are scoped under it.
+    if (function_exists('pg_design_look_attr_apply')) $html = pg_design_look_attr_apply($html, pg_design_worn_look($look, $tpl['framework']));
     return $html;
 }
 
