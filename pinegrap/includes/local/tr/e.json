@@ -1057,6 +1057,7 @@
     "Ended subscriptions": "Aboneliği biten",
     "Ended {var:1}": "Bitti: {var:1}",
     "Ended. Make a new link to share the summary again.": "Süresi doldu. Özeti yeniden paylaşmak için yeni bir bağlantı oluşturun.",
+    "Ending a repeat is a change of its own: send end alone.": "Tekrarı bitirmek ayrı bir değişikliktir: end alanını tek başına gönderin.",
     "Ending in .99": ",99 ile biten",
     "Endpoint address": "Uç nokta adresi",
     "Endpoints": "Uç Noktalar",

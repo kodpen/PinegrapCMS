@@ -12,7 +12,7 @@ description: PP4f design writes: change kinds page_restore, bundle_publish and p
 - Architect (2026-12-22): a restore and a bundle's publish are applied by a person every time, never by the assistant, a leave ("For this job") or a flow.
 - The kind's `person_only`, read by `ws_change_person_only()`: `ws_change_apply()` refuses an apply at once (leave, agent's tier, job), `ws_change_write()` a write as a job (flow, scheduled change, bulk), `ws_api_proposal_decision_gate()` every OAuth connection and key. The card is `alone`, outside "Apply all".
 - The person who asked presses, as on every card, while they are an administrator or a designer (`designs` right). Another reader gets no button and the reason.
-- The Flows canvas leaves them out (`ws_change_flow_kinds()` in flows.php). `ws_scheduled_change_skipped()` does not name them yet (scheduled.php was held): a flow sent over the API naming one is refused only as its box runs.
+- The Flows canvas leaves them out (`ws_change_flow_kinds()` in flows.php). `ws_scheduled_change_skipped()` names them, so a flow sent over the API is refused too (PR #18170).
 
 ## Which holds are asked?
 - When proposed and again at the press, in the screen's words: the page open in the editor, a prototype's approval, an experiment, a bundle's page published by hand since its copy ("Replace anyway" / "Leave out" are chosen on the Bundles screen only).

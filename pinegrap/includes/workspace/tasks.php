@@ -2527,6 +2527,80 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
 }
 
 /**
+ * ws_task_duplicate_defaults() of a task as it is now, for a copy made
+ * without the form: a label moved to the archive is not given again.
+ *
+ * @param array $viewer
+ * @param array $task the ws_tasks row
+ * @return array
+ */
+function ws_task_duplicate_read($viewer, $task)
+{
+    $id = (int) $task['id'];
+    $description = ws_recurrence_description($task);
+    $labels = array();
+
+    foreach ((array) (ws_task_labels_map(array($id))[$id] ?? array()) as $label) {
+        if (!is_array($label) || empty($label['archived'])) {
+            $labels[] = is_array($label) ? (int) ($label['id'] ?? 0) : (int) $label;
+        }
+    }
+
+    return ws_task_duplicate_defaults(
+        $task,
+        $description,
+        ws_task_assignees_map(array($id))[$id] ?? array(),
+        $labels,
+        ws_refs_resolve($viewer, ws_tokens($description)),
+        ws_task_field_values($task)
+    );
+}
+
+/**
+ * What a new task gets once its row is there, for the API and an
+ * assistant's proposal: its labels, its values of the channel's own fields,
+ * a copy's cover (ws_task_duplicate_cover()) and its card in its channel.
+ *
+ * @param array $viewer
+ * @param int   $task_id
+ * @param array $parts  labels (ids), fields (id => value, checked),
+ *                      cover (0 automatic), channel_id (0 for no card)
+ * @param int   $app_id the application writing for its owner, 0 for the person
+ * @return array|null what the task's tags woke (ws_task_ask_tags()), null without a card
+ */
+function ws_task_made_write($viewer, $task_id, $parts, $app_id = 0)
+{
+    $task_id = (int) $task_id;
+
+    if (!empty($parts['labels'])) {
+        ws_task_labels_write(ws_task($task_id), $parts['labels']);
+    }
+
+    if (!empty($parts['fields'])) {
+        ws_task_fields_write(ws_task($task_id), $parts['fields']);
+    }
+
+    if (((int) ($parts['cover'] ?? 0) !== 0) && ws_task_cover_ready()) {
+        db("UPDATE ws_tasks SET cover_file_id = '" . (int) $parts['cover'] . "' WHERE id = '" . $task_id . "'");
+    }
+
+    if ((int) ($parts['channel_id'] ?? 0) <= 0) {
+        return null;
+    }
+
+    $sent = ws_message_send($viewer, ws_channel($parts['channel_id']), '', array('kind' => 'task', 'task_id' => $task_id, 'app_id' => (int) $app_id));
+
+    if (!$sent['ok']) {
+        return null;
+    }
+
+    db("UPDATE ws_tasks SET source_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . $task_id . "'");
+    $made = ws_task($task_id);
+
+    return ws_task_ask_tags($viewer, $made, '', ws_task_tag_text($made), (int) $app_id > 0);
+}
+
+/**
  * The cover a duplicate starts with: -1 (none) as it was, a chosen picture
  * only while the copy's description still tags that file, else 0
  * (automatic). Pure.
