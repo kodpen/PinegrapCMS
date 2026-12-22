@@ -57,3 +57,20 @@ function test_erp_invoice_mail_recipient_keeps_a_width()
 
 	pg_assert_contains('<td class="text-break" style="min-width:14rem">\' . h((string) $mail[\'to_address\'])', $page);
 }
+
+// A return invoice does not thank the customer for a purchase they sent
+// back; the store's own text, once written, goes with every invoice.
+function test_erp_return_invoice_mail_text()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/mail.php');
+
+	$invoice = erp_mail_default_message(array('doc_type' => 'invoice'));
+	$return = erp_mail_default_message(array('doc_type' => 'return'));
+
+	pg_assert_same('Thank you for your purchase. Your invoice is attached to this e-mail.', $invoice);
+	pg_assert_same('Your return invoice is attached to this e-mail.', $return);
+
+	$source = pg_test_function_source('erp_mail_default_message');
+	pg_assert_true(strpos($source, "if (\$stored !== '')") < strpos($source, "'return'"), 'the store\'s own text comes first');
+	pg_assert_contains('erp_mail_default_message($invoice)', pg_test_function_source('erp_mail_invoice_defaults'));
+}
