@@ -9,6 +9,7 @@ description: Bug hunt of the boxes a flow starts and reaches people with (2026-1
 - A mention was looked for in the plain text, where a tagged department, person or application reads `@name` and code loses its signs: tagging the department Stok, or writing the mention in a code span, started the flow Stok. Now `ws_flow_mention_words()`.
 - A join box on a private channel went on starting its flow, newcomer's name and all, after the flow's owner had left the channel. `ws_flow_anchor_start()` asks the channel again (`ws_flow_join_refusal()`), as it does for a row and a mention box.
 - An event's payload over 8 KB (a table row with a long text, a long guest message) was dropped whole, so the run knew no record and every `{{trigger.*}}` was empty. It is kept whole; the queue's TEXT column bounds it.
+- A box waiting for its sending hours kept "sends at Tomorrow 09:00", read as another day after midnight, on the run view and in webhooks. Now the date (`ws_flow_hours_moment()`).
 - Tests: `tests/workspace_flow_send_start_hunt_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-overview.md

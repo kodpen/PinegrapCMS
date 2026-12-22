@@ -113,3 +113,14 @@ function test_workspace_flow_send_start_hunt_long_payload_is_kept()
 	pg_assert_same($payload, $context['event_payload']);
 	pg_assert_same('9', ws_step_trigger_values($context, true, array('columns' => array()))['row_id']);
 }
+
+// The sentence a waiting box keeps is read on another day: it names the day,
+// never Tomorrow.
+function test_workspace_flow_send_start_hunt_hours_name_the_day()
+{
+	$until = mktime(9, 0, 0, 12, 24, 2026);
+
+	pg_assert_same('24.12.2026 09:00', ws_flow_hours_moment($until));
+	pg_assert_contains('ws_flow_hours_moment($until)', pg_test_function_source('ws_flow_hours_hold'));
+	pg_assert_false(strpos(pg_test_function_source('ws_flow_hours_hold'), 'ws_scheduled_moment(') !== false);
+}
