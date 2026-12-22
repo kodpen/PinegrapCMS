@@ -13,7 +13,7 @@ description: Flow start boxes at a time, on an event, on a join (F4d, #2006, flo
 
 ## How does it start a run?
 - `ws_scheduled_execute()` holds the rules, then for a row with `flow_id` calls `ws_flow_anchor_start()` instead of `ws_scheduled_do()` ('flow' is no step: the parity step count stays).
-- `ws_flow_anchor_start()`: flow live and still the owner's, started by an anchor kind, open-run and hourly limits (`ws_flow_start_refusal()`), start_key `ws_flow_anchor_start_key()`, one run a start (`flow-send-start-boxes-hunt.md`), started_by and actor the owner, depth from the chain, start box done "Started on its own: …". Context (`ws_flow_anchor_context()`): trigger kind, node, home channel, flow name, `sched_run`, event + payload (over 8 KB left out) or newcomer + join channel.
+- `ws_flow_anchor_start()`: flow live and still the owner's, started by an anchor kind, open-run and hourly limits (`ws_flow_start_refusal()`), start_key `ws_flow_anchor_start_key()`, one run a start (`flow-send-start-boxes-hunt.md`), started_by and actor the owner, depth from the chain, start box done "Started on its own: …". Context (`ws_flow_anchor_context()`): trigger kind, node, home channel, flow name, `sched_run`, event + payload (whole) or newcomer + join channel.
 
 ## Hidden or converted? (11.0.88, decided in #2396)
 - `ws_scheduled_actions.anchor` VARCHAR(12): '' an action of its own, `hidden` a start box's row, `converted` an action a flow now carries out (written by the 2026.11.0 conversion). The step marks every `flow_id <> 0` row hidden; `ws_flow_anchor_sync()` inserts hidden. Before the column: `flow_id > 0` is hidden (`ws_scheduled_anchor_hidden()`, `ws_scheduled_anchor_ready()`).

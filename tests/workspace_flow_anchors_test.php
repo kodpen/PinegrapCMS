@@ -85,7 +85,7 @@ function test_workspace_flow_anchor_settings()
 }
 
 // What a run started on its own keeps: the box, the anchor's run, the event
-// and its record or the newcomer; a payload over 8 KB is left out.
+// and its record or the newcomer.
 function test_workspace_flow_anchor_context()
 {
 	$flow = array('channel_id' => 4, 'name' => 'Welcome');
@@ -97,7 +97,6 @@ function test_workspace_flow_anchor_context()
 	$event = ws_flow_anchor_context($flow, array('id' => 'e', 'kind' => 'event'), array('run_id' => 3, 'event' => 'order.created', 'event_payload' => array('id' => 5)));
 
 	pg_assert_same(array('id' => 5), $event['event_payload']);
-	pg_assert_false(isset(ws_flow_anchor_context($flow, $trigger, array('event' => 'x', 'event_payload' => array('t' => str_repeat('a', 9000))))['event_payload']));
 }
 
 // Written as the flow is published, paused and cancelled with it; a start

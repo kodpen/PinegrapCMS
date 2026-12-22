@@ -1006,8 +1006,9 @@ function ws_flow_anchor_set_status($flow_id, $status)
 /**
  * The context a run started by its anchor keeps: what started it (the kind
  * of box), the anchor's run, and what the start carried: the event and its
- * record, or the newcomer and the channel they joined. An event's payload
- * over 8 KB is left out. Pure.
+ * record, or the newcomer and the channel they joined. An event's payload is
+ * kept whole, however long a text it holds (the queue's TEXT column bounds
+ * it): without it the run knows neither its record nor its values. Pure.
  *
  * @param array $flow
  * @param array $trigger the box that starts the flow
@@ -1040,11 +1041,7 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
         $kept = (array) ($fill['event_payload'] ?? array());
         // The event's number names the start alone (ws_flow_anchor_start_key()).
         unset($kept['_event']);
-        $payload = json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        if (is_string($payload) && (strlen($payload) <= 8192)) {
-            $context['event_payload'] = $kept;
-        }
+        $context['event_payload'] = $kept;
     }
 
     if ((int) ($fill['newcomer'] ?? 0) > 0) {

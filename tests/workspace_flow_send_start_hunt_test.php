@@ -102,3 +102,14 @@ function test_workspace_flow_send_start_hunt_join_channel_still_read()
 	pg_assert_same(lang('Choose a channel people join.'), ws_flow_join_refusal(4, array('archived_at' => 9) + $private, true), 'archived since');
 	pg_assert_contains('ws_flow_join_refusal(', pg_test_function_source('ws_flow_anchor_start'));
 }
+
+// A long payload is kept whole: without it a run knows no record, and every
+// value of its start is empty.
+function test_workspace_flow_send_start_hunt_long_payload_is_kept()
+{
+	$payload = array('table_id' => 3, 'row_id' => 9, 'cells' => array('7' => str_repeat('ş', 12000)));
+	$context = ws_flow_anchor_context(array('name' => 'A'), array('id' => 's', 'kind' => 'row'), array('run_id' => 1, 'event' => 'workspace.wtable.row.created', 'event_payload' => $payload));
+
+	pg_assert_same($payload, $context['event_payload']);
+	pg_assert_same('9', ws_step_trigger_values($context, true, array('columns' => array()))['row_id']);
+}
