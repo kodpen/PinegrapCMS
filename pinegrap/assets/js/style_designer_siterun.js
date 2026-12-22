@@ -667,7 +667,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var more = capsMenu(plan).concat((plan.there || []).filter(function (t) { return t.index < 0; }).map(function (t) { return { name: t.name, address: t.address }; }));
         m.header = m.header.concat(more);
         m.footer = m.footer.concat(more);
-        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, unchecked: false, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -896,7 +896,8 @@ StyleDesigner.definePart('siterun', function (K) {
     // address, then every made page (the plan's and the kit's) goes
     // through the Publish check (host.review()), which fixes a missing H1;
     // what is left is named on the last line. A failed check leaves the
-    // pages as they are and the site is ready all the same.
+    // pages as they are and the site is ready all the same; the last line
+    // says that the pages were not checked.
     function review() {
         if (typeof host.review !== 'function' || run.left) { finish('teal', '', false); return; }
         var tok = ++run.tok;
@@ -930,6 +931,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var keys = made.map(function (m) { return m.tab.key; }).concat(run.kitKeys);
         var done = function (rows) {
             if (!run || run.end || run.tok !== tok) return;
+            run.unchecked = keys.length > 0 && !(Array.isArray(rows) && rows.length);
             run.left = (Array.isArray(rows) ? rows : []).map(function (r) {
                 var l = left(r.found, r.fixed > 0);
                 // A plan page goes by the name the run's line gave it.
@@ -1014,7 +1016,7 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!run || run.end) return;
         if (run.step === 'build' || run.step === 'banner' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
         // Stop during the check: the site is ready, unchecked.
-        if (run.step === 'check') { run.tok++; run.left = []; finish('teal', '', false); return; }
+        if (run.step === 'check') { run.tok++; run.left = []; run.unchecked = true; finish('teal', '', false); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
     }
 
@@ -1077,10 +1079,13 @@ StyleDesigner.definePart('siterun', function (K) {
             if (missed) forms += ' ' + missed;
             var checked = reviewLine(run.left, run.loose);
             if (checked) forms += ' ' + checked;
+            if (run.unchecked) forms += ' ' + _sdT('The pages were not checked: run the Publish check before you publish.');
             if (run.later.length) forms += ' ' + _sdT('Legal pages left for later: {var:1}.', run.later.join(', '));
             return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
-        var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
+        // Stopped or refused after the last plan page: none waits.
+        var all = made >= total || run.i >= total;
+        var kept = (all ? (made === 1 ? _sdT('1 page is made.') : _sdT('{var:1} pages are made.', made)) : made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
         return { title: run.end.why, line: kept };
     }

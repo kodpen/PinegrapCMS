@@ -1150,3 +1150,38 @@ JS
 	pg_assert_true($out['mark'], 'the band\'s photo words are taken away');
 	pg_assert_true($out['line'], 'the last line says the banner was drawn');
 }
+
+/**
+ * The last line tells what was not done: a check stopped or failed leaves
+ * the pages unchecked, and no page "waits as a sketch" once all are made.
+ */
+function test_site_run_says_when_unchecked()
+{
+	$out = site_run_test_held(<<<'JS'
+var SAY = 'The pages were not checked: run the Publish check before you publish.';
+var res = {};
+host.kit = held('kit');
+host.review = held('review');
+part.start(host, plan({ kit: { parts: ['search'], pages: [], stands: {} } }));
+later([
+	function () { part.stop(); res.stopped = [line().indexOf('1 page is made.') !== -1, line().indexOf('wait as sketches') !== -1]; goOn(); },
+	function () { hold.kit({ ok: true, count: 1, keys: [] }); },
+	function () { part.stop(); res.check = line().indexOf(SAY) !== -1; part.start(host, plan()); },
+	function () { hold.review([{ key: 't1', name: 'home', fixed: 0, found: [] }]); },
+	function () { res.clean = line().indexOf(SAY) === -1; host.review = function () { return Promise.reject(new Error('down')); }; part.start(host, plan()); },
+	function () { res.failed = line().indexOf(SAY) !== -1; host.review = function () { return Promise.resolve([]); }; part.start(host, plan()); },
+	function () { res.empty = line().indexOf(SAY) !== -1; console.log(JSON.stringify(res)); }
+]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false), $out['stopped'], 'every plan page is made: none waits as a sketch');
+	pg_assert_true($out['check'], 'a check stopped is said');
+	pg_assert_true($out['clean'], 'a check done says nothing');
+	pg_assert_true($out['failed'], 'a check that failed is said');
+	pg_assert_true($out['empty'], 'a check that could not be loaded answers no page: said');
+}

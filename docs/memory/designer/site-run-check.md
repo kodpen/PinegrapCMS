@@ -5,7 +5,7 @@ module: output
 ---
 
 ## When does the check run?
-- After the site kit (`site-kit-run.md`), or after the last plan page when the plan has no kit: `review()` in `style_designer_siterun.js`, line "Checking the pages before they are ready". Only once a run; Stop during it ends the run as made ("Your site is made"), unchecked.
+- After the site kit (`site-kit-run.md`), or after the last plan page when the plan has no kit: `review()` in `style_designer_siterun.js`, line "Checking the pages before they are ready". Only once a run; Stop during it ends the run as made ("Your site is made").
 - A host without `review` (the tests' stand-ins, an older core) skips it.
 
 ## What does it fix before checking?
@@ -19,6 +19,8 @@ module: output
 
 ## What does the last line say?
 - "Check before you publish: About: 2 links lead nowhere, a form sends nothing, no H1." (`reviewLine()`), a plan page by the run's own name; a page already named for its form (`sketch-form-band.md`) is not named again for it.
+- A check stopped, failed or that answered no page: "The pages were not checked: run the Publish check before you publish." It read as a clean check before.
+- Stopped or refused once every plan page is made (the kit failed): "6 pages are made.", not "the others wait as sketches".
 - Then "Legal pages left for later: Cookie Policy." for the plan's "Later" rows (`site-plan-legal.md`).
 
 ## What else came with it?
