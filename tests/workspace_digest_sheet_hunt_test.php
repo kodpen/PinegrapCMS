@@ -45,3 +45,34 @@ function test_workspace_digest_sheet_young_site_has_no_usual_day()
 	pg_assert_false(ws_digest_sheet_days_kept($days, mktime(9, 30, 0, 11, 23, 2026)), 'begun in the middle of it: not a whole day');
 	pg_assert_false(ws_digest_sheet_days_kept($days, 0), 'nothing kept');
 }
+
+// A run that waited days and failed this morning failed today: it is read by
+// its end, in the query, so the rest of the site's failures are not read.
+function test_workspace_digest_sheet_flow_runs_read_by_their_end()
+{
+	pg_assert_same(array("updated_at >= '1000'", "finished_at >= '1000'"), ws_flow_runs_finished_where(1000), 'ended since');
+	pg_assert_same(array(), ws_flow_runs_finished_where(0), 'no bound asked');
+
+	$pages = array(
+		0  => array('rows' => array(array('id' => 90, 'flow_id' => 2), array('id' => 80, 'flow_id' => 2)), 'next' => 80),
+		80 => array('rows' => array(array('id' => 70, 'flow_id' => 2), array('id' => 60, 'flow_id' => 1)), 'next' => null),
+	);
+	$asked = array();
+	$tally = ws_digest_sheet_flow_tally(function ($before) use ($pages, &$asked) {
+		$asked[] = $before;
+
+		return $pages[$before];
+	}, 10);
+
+	pg_assert_same(array(0, 80), $asked, 'every page is read');
+	pg_assert_same(array(2 => 3, 1 => 1), $tally['counts'], 'a flow behind a noisy one is still told of');
+	pg_assert_same(90, $tally['newest'][2]['id'], 'the newest run of a flow');
+	pg_assert_false($tally['more'], 'all were counted');
+
+	$tally = ws_digest_sheet_flow_tally(function ($before) use ($pages) {
+		return $pages[$before];
+	}, 1);
+
+	pg_assert_true($tally['more'], 'stopped before the last page');
+	pg_assert_contains(': 2 or more runs failed since yesterday', ws_digest_sheet_flow_rows(array(array('id' => 2, 'name' => 'Noisy', 'runs' => 2, 'box' => '', 'more' => true)))[0]['facts'], 'the count says it is not whole');
+}

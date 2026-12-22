@@ -31,6 +31,9 @@ define('WS_DIGEST_SHEET_DEVIATION', 30);
 /** The fewest visits a usual day must have before a change in them is a row. */
 define('WS_DIGEST_SHEET_VISITS_FLOOR', 20);
 
+/** The pages of 100 failed flow runs read at most; past them "or more". */
+define('WS_DIGEST_SHEET_RUN_PAGES', 10);
+
 /**
  * The kinds of row, in the order the sheet lists them.
  *
@@ -222,7 +225,8 @@ function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
  * The rows of flows that failed: the flow and its id (read_flow reads it),
  * the box that failed last, how many runs failed since yesterday. Pure.
  *
- * @param array[] $flows id, name, runs, box (the box that failed, '' unknown)
+ * @param array[] $flows id, name, runs, box (the box that failed, '' unknown),
+ *                       more (not every run was counted)
  * @return array[]
  */
 function ws_digest_sheet_flow_rows($flows)
@@ -239,16 +243,56 @@ function ws_digest_sheet_flow_rows($flows)
         $box = trim((string) ($flow['box'] ?? ''));
 
         $rows[] = ws_digest_sheet_row('broke', 'flows', sprintf(
-            'Flow "%s" (id %d): %d %s failed since yesterday%s.',
+            'Flow "%s" (id %d): %d%s %s failed since yesterday%s.',
             (string) $flow['name'],
             (int) $flow['id'],
             $runs,
-            ($runs === 1) ? 'run' : 'runs',
+            !empty($flow['more']) ? ' or more' : '',
+            (($runs === 1) && empty($flow['more'])) ? 'run' : 'runs',
             ($box !== '') ? ', last at its box "' . $box . '"' : ''
         ));
     }
 
     return $rows;
+}
+
+/**
+ * How many runs failed by flow, and each flow's newest, from pages of runs
+ * read newest first. Pure but for what $read does.
+ *
+ * @param callable $read  function (int $before_id): array rows, next
+ *                        (ws_flow_runs_across())
+ * @param int      $pages the most pages read
+ * @return array counts (flow id => runs), newest (flow id => run),
+ *               more (runs were left unread)
+ */
+function ws_digest_sheet_flow_tally($read, $pages)
+{
+    $out = array('counts' => array(), 'newest' => array(), 'more' => false);
+    $before = 0;
+
+    for ($i = 0; $i < (int) $pages; $i++) {
+        $page = $read($before);
+
+        foreach ((array) $page['rows'] as $run) {
+            $flow_id = (int) $run['flow_id'];
+            $out['counts'][$flow_id] = ($out['counts'][$flow_id] ?? 0) + 1;
+
+            if (!isset($out['newest'][$flow_id])) {
+                $out['newest'][$flow_id] = $run;
+            }
+        }
+
+        if ($page['next'] === null) {
+            return $out;
+        }
+
+        $before = (int) $page['next'];
+    }
+
+    $out['more'] = true;
+
+    return $out;
 }
 
 /**
@@ -656,8 +700,8 @@ function ws_digest_sheet_waiting($asker, $now, $agent = 'ai')
 }
 
 /**
- * Flows whose runs failed since yesterday's midnight, of the flows the
- * asker reaches, each with how many and the box the newest stopped at.
+ * Flows whose runs ended failed since yesterday's midnight, whenever they
+ * began, of the flows the asker reaches, each with how many and the box the newest stopped at.
  *
  * @param array  $asker
  * @param int    $now
@@ -673,22 +717,12 @@ function ws_digest_sheet_flows($asker, $now, $agent = 'ai')
     }
 
     $since = strtotime('-1 day', strtotime(date('Y-m-d', (int) $now)));
-    $page = ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'limit' => 100), function ($run) use ($since, $agent) {
-        return ((int) $run['started_at'] >= $since) && (($agent === 'claude') ? ws_digest_claude_run_reached($run) : ws_runs_ai_run_reached($run));
-    });
-    $newest = array();
-    $counts = array();
-
-    foreach ((array) $page['rows'] as $run) {
-        $flow_id = (int) $run['flow_id'];
-        $counts[$flow_id] = ($counts[$flow_id] ?? 0) + 1;
-
-        // Newest first: the first run of a flow is its newest.
-        if (!isset($newest[$flow_id])) {
-            $newest[$flow_id] = $run;
-        }
-    }
-
+    $tally = ws_digest_sheet_flow_tally(function ($before) use ($asker, $flows, $since, $agent) {
+        return ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'finished_since' => $since, 'before_id' => $before, 'limit' => 100), function ($run) use ($agent) {
+            return ($agent === 'claude') ? ws_digest_claude_run_reached($run) : ws_runs_ai_run_reached($run);
+        });
+    }, WS_DIGEST_SHEET_RUN_PAGES);
+    $newest = $tally['newest'];
     $boxes = ws_runs_ai_failed_boxes(array_values($newest));
     $out = array();
 
@@ -696,7 +730,8 @@ function ws_digest_sheet_flows($asker, $now, $agent = 'ai')
         $out[] = array(
             'id'   => $flow_id,
             'name' => (string) $flows[$flow_id]['name'],
-            'runs' => (int) $counts[$flow_id],
+            'runs' => (int) $tally['counts'][$flow_id],
+            'more' => $tally['more'],
             'box'  => (string) ($boxes[(int) $run['id']]['box'] ?? ''),
         );
     }
