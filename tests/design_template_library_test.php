@@ -431,3 +431,20 @@ function test_library_availability_badge_wraps_in_its_card()
 	}
 	pg_assert_true($badges > 0, 'a card shows the availability');
 }
+
+// The Turkish texts name the branches by their Turkish names.
+function test_library_turkish_names_the_branches_in_turkish()
+{
+	$map = pg_test_language_map('tr');
+	$found = 0;
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-library/*.php') as $file) {
+		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $raw) {
+			$key = stripslashes($raw);
+			if (!preg_match('/Riverside|Hillside/', $key)) continue;
+			$found++;
+			pg_assert_false((bool)preg_match('/Riverside|Hillside/', $map[$key] ?? ''), "'$key' in Turkish");
+		}
+	}
+	pg_assert_true($found > 5, 'texts name the branches');
+}
