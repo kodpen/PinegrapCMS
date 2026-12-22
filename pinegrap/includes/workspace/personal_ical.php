@@ -189,6 +189,19 @@ function ws_personal_ical_open($row)
 }
 
 /**
+ * Which row ws_personal_ical_store() writes: a person's, and with $was only
+ * while its sealed part is still that one. Pure.
+ *
+ * @param int    $feed_id
+ * @param string $was     already escaped, '' for whatever it is
+ * @return string
+ */
+function ws_personal_ical_store_where($feed_id, $was = '')
+{
+    return "id = '" . (int) $feed_id . "' AND user_id > 0" . (($was !== '') ? " AND url = '" . $was . "'" : '');
+}
+
+/**
  * Writes a person's row back with its sealed part.
  *
  * @param int    $feed_id
@@ -196,14 +209,15 @@ function ws_personal_ical_open($row)
  * @param bool   $on
  * @param array  $events
  * @param string $more    further SET assignments, already escaped
+ * @param string $was     write only while the sealed part is still this one
  * @return void
  */
-function ws_personal_ical_store($feed_id, $address, $on, $events, $more = '')
+function ws_personal_ical_store($feed_id, $address, $on, $events, $more = '', $was = '')
 {
     $sealed = ws_personal_ical_seal_with(array('url' => $address, 'on' => (bool) $on, 'events' => array_values($events)), ws_personal_ical_key());
 
     db("UPDATE ws_holiday_feeds SET url = '" . e($sealed) . "', updated_at = '" . time() . "'" . (($more !== '') ? ', ' . $more : '') . "
-        WHERE id = '" . (int) $feed_id . "' AND user_id > 0");
+        WHERE " . ws_personal_ical_store_where($feed_id, ($was !== '') ? e($was) : ''));
 }
 
 /**
@@ -362,7 +376,8 @@ function ws_personal_ical_sync($row)
 
     $events = ws_personal_ical_trim(ws_personal_ical_events($body, strtotime('today -' . WS_PERSONAL_ICAL_PAST_DAYS . ' days'), strtotime('today +' . WS_PERSONAL_ICAL_AHEAD_DAYS . ' days')));
 
-    ws_personal_ical_store($feed['id'], $feed['address'], true, $events, "events = '" . count($events) . "', synced_at = '" . $now . "', sync_error = ''");
+    // The person may have hidden the calendar while its server answered.
+    ws_personal_ical_store($feed['id'], $feed['address'], true, $events, "events = '" . count($events) . "', synced_at = '" . $now . "', sync_error = ''", (string) $row['url']);
 
     return array('ok' => true, 'error' => '', 'events' => count($events));
 }
