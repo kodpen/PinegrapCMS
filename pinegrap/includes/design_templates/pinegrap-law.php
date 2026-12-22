@@ -185,7 +185,7 @@ $law_css = implode("\n", array(
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.2',
+    'version'     => '1.3.3',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.
@@ -195,7 +195,7 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Initial consultation'), 'minutes' => 60, 'price' => 15000),
+            array('name' => lang('First consultation'), 'minutes' => 30, 'price' => 0),
             array('name' => lang('Document review'), 'minutes' => 30, 'price' => 8000),
         ),
         'staff'    => array('hours' => array(
