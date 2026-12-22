@@ -121,3 +121,28 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 	// The line a channel gets says somebody left, never the erased name.
 	pg_assert_contains('ws_channels_user_deleted((int) $user_id, 0, $name)', $step, 'the replaced name');
 }
+
+// The person's picture goes with their contact: the photos their account
+// menu stored, and an upload kept as the contact's picture. A library
+// picture chosen for the contact, or one something else shows, stays.
+function test_privacy_erase_takes_the_contacts_own_picture()
+{
+	pg_assert_same("^profile-(7|9)-[0-9a-f]{12}", pg_privacy_erase_photo_pattern(array(7, 9, 0)), 'the names pg_contact_photo_store() gives');
+	pg_assert_same('', pg_privacy_erase_photo_pattern(array()), 'no account, no photo');
+	pg_assert_contains("\$name = 'profile-' . (int) \$user_id . '-' . bin2hex(random_bytes(6))", pg_test_function_source('pg_contact_photo_store'), 'the names are still given that way');
+
+	$scope = pg_test_function_source('pg_privacy_erase_scope');
+
+	pg_assert_contains('pg_privacy_erase_picture_file_ids(', $scope, 'the scope takes them');
+	pg_assert_contains("array('contacts' => _pg_privacy_export_in('id', \$scope['contact_ids']))", $scope, 'an answer\'s upload kept as the picture is not held by the contact that goes');
+
+	$pictures = pg_test_function_source('pg_privacy_erase_picture_file_ids');
+
+	pg_assert_contains('pg_record_files_owned(', $pictures, 'an upload nothing else names');
+	pg_assert_contains('pg_record_files_named(', $pictures, 'a photo nothing else names');
+
+	// The rows that go do not hold a file back; every other table still does.
+	$used = pg_test_function_source('_pg_record_files_used_elsewhere');
+	pg_assert_contains("isset(\$leaving_uses[\$table])", $used, 'rows of a table that go are left out');
+	pg_assert_contains('_pg_record_files_used_elsewhere(', pg_test_function_source('pg_record_files_named'), 'every place is asked');
+}

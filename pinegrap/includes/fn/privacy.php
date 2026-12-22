@@ -1607,7 +1607,12 @@ function pg_privacy_erase_scope(array $found)
     // Uploads: files sent with the person's forms and product forms, their
     // signature images, the attachments of their chats and the files of
     // their volunteer documents.
-    $files = pg_privacy_erase_form_file_ids(pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope), $scope['revision_form_ids']);
+    // The contacts go too, so the picture one of them holds does not keep
+    // the upload it came from.
+    $form_data = pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope);
+    $contacts = array('contacts' => _pg_privacy_export_in('id', $scope['contact_ids']));
+    $files = pg_privacy_erase_form_file_ids($form_data, $scope['revision_form_ids'], $contacts);
+    $files = array_merge($files, pg_privacy_erase_picture_file_ids(array_values($found['contacts']), $scope['user_ids'], $form_data, $contacts));
 
     if ($scope['form_ids'] && pg_schema_has('form_signatures', 'file_id')) {
         $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND " . _pg_privacy_export_in('form_id', $scope['form_ids'])));
@@ -1689,14 +1694,16 @@ function pg_privacy_erase_scope(array $found)
  * @param string $where             the form_data rows that go, built from
  *                                  integers only; '' for none
  * @param int[]  $revision_form_ids records whose revisions go
+ * @param array  $leaving           rows of other places that go too
+ *                                  (pg_record_files_owned())
  * @return int[]
  */
-function pg_privacy_erase_form_file_ids($where, array $revision_form_ids)
+function pg_privacy_erase_form_file_ids($where, array $revision_form_ids, array $leaving = array())
 {
     $files = array();
 
     if ($where !== '') {
-        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where), 'id');
+        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where, $leaving), 'id');
     }
 
     if ($revision_form_ids && pg_schema_has('record_revisions', 'source')) {
@@ -1707,6 +1714,46 @@ function pg_privacy_erase_form_file_ids($where, array $revision_form_ids)
             WHERE " . $revisions_where . " AND (values_json LIKE '%{\"file_id\":%')"));
 
         $files = array_merge($files, array_column(pg_record_revision_files_unnamed($revision_files, $where, $revisions_where), 'id'));
+    }
+
+    return _pg_privacy_export_ids($files);
+}
+
+/**
+ * The names pg_contact_photo_store() gives the photos of these accounts, as
+ * a REGEXP. Pure.
+ *
+ * @param array $user_ids
+ * @return string  '' without an account
+ */
+function pg_privacy_erase_photo_pattern(array $user_ids)
+{
+    $ids = _pg_privacy_export_ids($user_ids);
+
+    return $ids ? '^profile-(' . implode('|', $ids) . ')-[0-9a-f]{12}' : '';
+}
+
+/**
+ * The picture files that go with a person: an upload kept as the picture of
+ * one of their contacts, and every photo their account stored from the
+ * account menu, the replaced ones too. A library picture chosen for a
+ * contact, or a file something that stays names, is not taken.
+ *
+ * @param array[] $contacts   contacts rows
+ * @param int[]   $user_ids
+ * @param string  $form_data  the form_data rows that go, '' for none
+ * @param array   $leaving    rows of other places that go too
+ *                            (pg_record_files_owned())
+ * @return int[]
+ */
+function pg_privacy_erase_picture_file_ids(array $contacts, array $user_ids, $form_data, array $leaving)
+{
+    $files = array_column(pg_record_files_owned(_pg_privacy_export_column($contacts, 'file_id'), $form_data, $leaving), 'id');
+    $pattern = pg_privacy_erase_photo_pattern($user_ids);
+
+    if ($pattern !== '') {
+        $photos = _pg_privacy_export_ids(db_values("SELECT id FROM files WHERE (name LIKE 'profile-%') AND (name REGEXP '" . e($pattern) . "') AND " . _pg_privacy_export_in('user', $user_ids)));
+        $files = array_merge($files, array_diff($photos, pg_record_files_named($photos, $form_data, $leaving)));
     }
 
     return _pg_privacy_export_ids($files);
