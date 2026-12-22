@@ -328,6 +328,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_board_card_order();    // 11.0.339
 	upgrade_2026_11_0_block_rule_fixes();       // 11.0.340
 	upgrade_2026_11_0_perf_stats_key();         // 11.0.341
+	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
 
 }
 
@@ -11676,5 +11677,47 @@ function upgrade_2026_11_0_perf_stats_key() {
 	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'perf_stats PRIMARY')));
 
 	install_note(lang('Performance statistics are stored in the order of their hours, so the last days are read from fewer places on the disk. No record is changed.'));
+
+}
+
+// 11.0.342 - Three indexes for reads that walked a whole table or every mail
+// of a conversation. ws_mail_items.idx_conversation_direction finds the newest
+// incoming mail of a conversation, the menu's unread count
+// (ws_mail_unread_count(), on every panel page of a mail reader);
+// idx_conversation stays for the reads that take both directions in order.
+// idx_box_blocked serves the Blocked e-mail view (ws_mail_blocked_items()).
+// aclfolder.idx_user_folder serves a person's folder rights; the table had no
+// index. It is not UNIQUE: two rows for one person and folder may exist. No
+// column and no row is changed. An index already there is never waited for;
+// one that is missing waits for the next pass once this one's budget is spent.
+function upgrade_2026_11_0_screen_read_indexes() {
+
+	$indexes = array(
+		array('ws_mail_items', 'idx_conversation_direction', 'INDEX idx_conversation_direction (conversation_id, direction, id)'),
+		array('ws_mail_items', 'idx_box_blocked', 'INDEX idx_box_blocked (box_id, blocked_at)'),
+		array('aclfolder', 'idx_user_folder', 'INDEX idx_user_folder (aclfolder_user, aclfolder_folder)'),
+	);
+
+	foreach ($indexes as $index) {
+
+		if (!install_table_exists($index[0])) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $index[0])));
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_index_exists($index[0], $index[1])) {
+
+			install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => $index[0] . '.' . $index[1])));
+
+		}
+
+		install_add_index($index[0], $index[1], $index[2]);
+
+	}
+
+	install_note(lang('The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.'));
 
 }

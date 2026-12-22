@@ -19,8 +19,8 @@ description: Decisions made, schema part 79 (2026-12-22): perf_stats primary key
 - Asked with three choices: all three, only the two measured ones, none. Owner: "Üçü de eklensin".
 - `ws_mail_items` `idx_conversation_direction` (`conversation_id`, `direction`, `id`): the menu's unread mail count, run on every panel page of a person who reads a mailbox, 320 ms to 32 ms on a trial installation. `idx_conversation` (`conversation_id`, `id`) stays.
 - `ws_mail_items` `idx_box_blocked` (`box_id`, `blocked_at`): the Blocked e-mail view's query, 1,319 ms to 0.2 ms at the same place.
-- `aclfolder` `idx_user_folder` (`aclfolder_user`, `aclfolder_folder`): the table had no index, so every read of a person's folder rights walked it whole; the gain was not measured. A plain index, not UNIQUE: two rows for one person and folder may exist.
-- Shape: one migration step of the open version with `install_add_index()` alone, safe to run twice; a step of its own, apart from the `perf_stats` key.
+- `aclfolder` `idx_user_folder` (`aclfolder_user`, `aclfolder_folder`): the table had no index, so every read of a person's folder rights walked it whole; 20,000 rows: 2.5 ms to 0.06 ms. A plain index, not UNIQUE: two rows for one person and folder may exist.
+- Shape: one migration step of the open version with `install_add_index()` alone, safe to run twice; a step of its own (11.0.342, `data/screen-read-indexes.md`).
 
 ## How did the architect settle the rest? (architect, 2026-12-22)
 - The PR measures the rebuild on a 200,000 row table and a write before and after; a rebuild past the upgrade's pass budget or a dearer write comes back to the architect before the step is written.
