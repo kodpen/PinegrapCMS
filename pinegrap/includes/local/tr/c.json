@@ -4718,6 +4718,7 @@
     "Could not be posted": "Gönderilemedi",
     "Could not be read": "Okunamayanlar",
     "Could not be read from Cloudflare.": "Cloudflare'dan okunamadı.",
+    "Could not be sent. Check your internet connection and try again.": "Gönderilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.",
     "Could not cancel, already shipped (notice after the redirect)": "İptal edilemedi, kargoya verilmiş (yönlendirme sonrası bildirim)",
     "Could not check": "Kontrol edilemedi",
     "Could not check whether the buyer is registered for e-invoice: {var:1}": "Alıcının e-fatura mükellefi olup olmadığı kontrol edilemedi: {var:1}",

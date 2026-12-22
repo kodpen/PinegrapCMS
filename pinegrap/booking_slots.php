@@ -14,8 +14,10 @@
  *        -> {"ok": true, "hold": {"until": unix, "label": "…"}}
  *        or {"ok": false, "error": "taken", "message": …}
  *        with "visitor": {name, email, phone} of a signed-in account
- *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?}
+ *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?,
+ *    "staff": id, "start": unix}
  *        -> {"ok": true, "status": "confirmed"|"requested", "message": …}
+ *        (the same again when it is sent twice for one time)
  *        or {"ok": false, "error": "invalid", "fields": {field: sentence}}
  *        or {"ok": false, "error": "expired"|"taken", "message": …}
  *        or {"ok": true, "status": "pay", "pay": {"html": …}} for a service

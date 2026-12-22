@@ -1231,6 +1231,35 @@ function pg_booking_widget_still_offered($service_id, $staff_id, $start, $now, $
 }
 
 /**
+ * The visitor's details as one key, for pg_booking_confirm_repeats(). Pure.
+ *
+ * @param array $values pg_booking_widget_details_clean()['values']
+ * @return string
+ */
+function pg_booking_confirm_key($values)
+{
+    return hash('sha256', (string) json_encode($values));
+}
+
+/**
+ * Whether a confirmation asks for the booking this session has just made:
+ * the same time, staff member and details, sent again because the first
+ * answer never reached the visitor. Pure.
+ *
+ * @param mixed $made    $_SESSION['software']['booking_made']
+ * @param array $request decoded body: staff, start
+ * @param array $values  the visitor's cleaned details
+ * @return bool
+ */
+function pg_booking_confirm_repeats($made, $request, $values)
+{
+    return is_array($made) && isset($made['id'], $made['staff'], $made['start'], $made['key'], $request['staff'], $request['start'])
+        && ((int) $made['staff'] === (int) $request['staff'])
+        && ((int) $made['start'] === (int) $request['start'])
+        && hash_equals((string) $made['key'], pg_booking_confirm_key($values));
+}
+
+/**
  * Books the slot this session holds with the visitor's details. A hold that
  * ran out is booked anyway while its time is still free; otherwise the
  * answer sends the visitor back to the times ("expired" or "taken").
@@ -1252,6 +1281,16 @@ function pg_booking_confirm_request($request, $now)
     $slot = (isset($_SESSION['software']['booking_hold_slot']) && is_array($_SESSION['software']['booking_hold_slot'])) ? $_SESSION['software']['booking_hold_slot'] : array();
 
     if (($id <= 0) || (count($slot) !== 3)) {
+        $made = $_SESSION['software']['booking_made'] ?? null;
+
+        if (pg_booking_confirm_repeats($made, $request, $details['values'])) {
+            $status = (string) db_value("SELECT status FROM bookings WHERE id = '" . (int) $made['id'] . "'");
+
+            if (in_array($status, array('requested', 'confirmed'), true)) {
+                return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $made['id']));
+            }
+        }
+
         return $expired;
     }
 
@@ -1317,8 +1356,10 @@ function pg_booking_confirm_request($request, $now)
         return array('ok' => false, 'error' => 'failed', 'message' => lang('Something went wrong. Please try again.'));
     }
 
-    // The row is a booking now: forget it, so a later release leaves it alone.
+    // The row is a booking now: forget the hold, so a later release leaves it
+    // alone, and keep what it was made from for a confirmation sent again.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
+    $_SESSION['software']['booking_made'] = array('id' => (int) $done['id'], 'staff' => $staff_id, 'start' => $start, 'key' => pg_booking_confirm_key($details['values']));
 
     return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']));
 }
