@@ -168,7 +168,7 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                     <span>' . h(lang('What the site keeps')) . '</span>
                 </div>' . (($privacy_export_rows !== '') ? '
                 <div class="card-body p-0 table-responsive">
-                    <table class="table table-hover mb-0 pg-card-table">
+                    <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
                         <thead>
                             <tr>
                                 <th>' . h(lang('Section')) . '</th>

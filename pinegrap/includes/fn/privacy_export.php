@@ -91,6 +91,7 @@ function pg_privacy_export_sections()
         'support_requests'   => lang('Support requests'),
         'erp_accounts'       => lang('Current accounts'),
         'erp_documents'      => lang('Accounting documents'),
+        'document_mails'     => lang('E-mails sent with accounting documents'),
         'workspace'          => lang('Workspace'),
         'privacy_requests'   => lang('Privacy requests'),
     );
@@ -1402,10 +1403,20 @@ function pg_privacy_export_collect(array $found)
         $sections['consents'] = _pg_privacy_export_select("SELECT * FROM consent_log WHERE " . $consent_where . " ORDER BY created_at DESC, id DESC", ($consent_where !== '') ? array(1) : array(), array(), array('person_token'));
     }
 
+    // What the erasure finds by more than an id or an address is read from
+    // its own scope, so both name the same rows.
+    $erase_scope = pg_privacy_erase_scope($found);
+
     // The ad services' events of the person's orders, with the ids kept for
-    // them until each was sent.
+    // them until each was sent, and their Lead and sign-up rows, which have
+    // no order.
     if (pg_schema_has('ad_conversion_events', 'order_id')) {
-        $sections['ad_conversions'] = _pg_privacy_export_select("SELECT * FROM ad_conversion_events WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+        $conversion_where = _pg_privacy_export_any(array(
+            _pg_privacy_export_in('order_id', $order_ids),
+            _pg_privacy_export_in('id', $erase_scope['ad_conversion_ids']),
+        ));
+
+        $sections['ad_conversions'] = _pg_privacy_export_select("SELECT * FROM ad_conversion_events WHERE " . $conversion_where . " ORDER BY id", ($conversion_where !== '') ? array(1) : array());
     }
 
     // Messages sent to the person, without what the message itself carried.
@@ -1511,6 +1522,23 @@ function pg_privacy_export_collect(array $found)
         $sections['erp_documents'] = pg_privacy_export_join($documents);
     }
 
+    // The e-mails an accounting document went out in. The staff member who
+    // sent one and the mail server's error are not the person's data.
+    if (pg_schema_has('erp_document_mails', 'to_address')) {
+        $own = array();
+
+        foreach (_pg_privacy_erase_document_mail_rows($erase_scope) as $row) {
+            $own[$row['id']] = $row['own'];
+        }
+
+        $mail_ids = array_keys($own);
+        $sections['document_mails'] = _pg_privacy_export_select("SELECT id, doc_type, doc_id, mode, status, to_address, subject, message, attachments, created_at, sent_at FROM erp_document_mails WHERE " . _pg_privacy_export_in('id', $mail_ids) . " ORDER BY id", $mail_ids);
+
+        foreach ($sections['document_mails']['rows'] as $index => $row) {
+            $sections['document_mails']['rows'][$index] = pg_privacy_export_document_mail($row, $own[(int) $row['id']], $emails);
+        }
+    }
+
     // Workspace: the channels kept about the person (by reference), the
     // approvals they were asked for by e-mail, the workflow table cells
     // naming them and the whole-team plans made for them.
@@ -1584,6 +1612,35 @@ function pg_privacy_export_collect(array $found)
     }
 
     return $sections;
+}
+
+/**
+ * An accounting document's e-mail as the export gives it. On a document of
+ * the person's own account every address is kept; on another account's only
+ * the person's, the other recipients being somebody else. Pure.
+ *
+ * @param array    $row     to_address: addresses, comma separated
+ * @param bool     $own     the document is of the person's account
+ * @param string[] $emails  the person's addresses, normalised
+ * @return array
+ */
+function pg_privacy_export_document_mail(array $row, $own, array $emails)
+{
+    if ($own) {
+        return $row;
+    }
+
+    $kept = array();
+
+    foreach (explode(',', (string) $row['to_address']) as $address) {
+        if (in_array(pg_privacy_normalize_email($address), $emails, true)) {
+            $kept[] = trim($address);
+        }
+    }
+
+    $row['to_address'] = implode(', ', $kept);
+
+    return $row;
 }
 
 /**

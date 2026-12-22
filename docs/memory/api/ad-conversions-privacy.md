@@ -14,4 +14,4 @@ module: ad_conversions
 - A registration's event id `reg-<user id>` is not used to find rows; the e-mail hash is.
 
 ## What does the export show?
-- Section `ad_conversions` ("Ad service events") after `consents`: the rows of the person's orders only.
+- Section `ad_conversions` ("Ad service events") after `consents`: the rows of the person's orders, and the Lead and sign-up rows of `ad_conversion_ids`, taken from `pg_privacy_erase_scope()` itself (#17733). Before that the export left the rows without an order out.

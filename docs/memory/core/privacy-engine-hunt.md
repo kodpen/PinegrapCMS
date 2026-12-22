@@ -22,6 +22,6 @@ module: privacy
 - Screens at 1,440 and 390 px, light and dark: the three views, a dry run, an open and a closed request, the erase and export screens.
 
 ## What was left?
-- Issues: #17732 (the Records column on a phone), #17733 (the export lacks document e-mails and Lead rows), #17734 (an erased name in the ERP audit trail, a decision).
+- Issue: #17734 (an erased name in the ERP audit trail, a decision).
 
 Related: docs/memory/core/privacy-centre-hunt.md, docs/memory/data/personal-data-hunt.md, docs/memory/core/personal-data-erasure.md, docs/memory/core/personal-data-export.md
