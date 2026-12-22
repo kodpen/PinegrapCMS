@@ -64,7 +64,7 @@ $session_token = (string) ($_SESSION['software']['token'] ?? '');
 $post_token = (string) ($_POST['token'] ?? '');
 
 if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-    address_suggest_answer(array('error' => 'session', 'message' => lang('Your session has expired. Reload the page and try again.')), 403);
+    address_suggest_answer(array('error' => 'session', 'message' => pg_session_refusal_message($_COOKIE)), 403);
 }
 
 $action = (string) ($_POST['action'] ?? '');
