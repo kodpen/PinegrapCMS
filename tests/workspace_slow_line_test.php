@@ -69,6 +69,46 @@ console.log(JSON.stringify(out));');
 	}
 }
 
+// Runs loadOlder() with an answer that comes after $meanwhile.
+function workspace_slow_line_test_older($answer, $meanwhile)
+{
+	return workspace_slow_line_test_node(workspace_slow_line_test_method('loadOlder') . '
+var told = 0, settle;
+function fail() { told++; }
+function api() { return new Promise(function (resolve, reject) { settle = { resolve: resolve, reject: reject }; }); }
+var screen = { channel: { id: 1 }, era: null, messages: [{ id: 50 }], pane: { scrollHeight: 10, scrollTop: 0 }, leaveEnd: function () {}, drawMessages: function () {} };
+var button = { disabled: false };
+loadOlder.call(screen, button);
+' . $meanwhile . '
+settle.' . $answer . ';
+setTimeout(function () { console.log(JSON.stringify([screen.messages.map(function (m) { return m.id; }), button.disabled, told])); }, 5);');
+}
+
+function test_workspace_slow_line_older_messages()
+{
+	$answer = 'resolve({ messages: [{ id: 49 }], has_more: false })';
+	$plain = workspace_slow_line_test_older($answer, '');
+
+	if ($plain === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(49, 50), true, 0), $plain, 'put before the ones shown');
+	pg_assert_same(array(array(90), true, 0), workspace_slow_line_test_older($answer, 'screen.channel = { id: 2 }; screen.messages = [{ id: 90 }];'), 'another channel opened meanwhile');
+	pg_assert_same(array(array(50), false, 1), workspace_slow_line_test_older('reject(new Error("line"))', ''), 'the button can be pressed again');
+}
+
+function test_workspace_slow_line_last_pressed_channel_opens()
+{
+	$source = workspace_agent_card_js_test_source();
+	$from = (int) strpos($source, "\n        open: function (channelId, messageId, eraId) {");
+	$open = substr($source, $from, (int) strpos($source, "\n        },\n", $from) - $from);
+
+	pg_assert_contains('var opening = self.opening = (self.opening || 0) + 1;', $open);
+	pg_assert_same(2, substr_count($open, 'if (opening !== self.opening) {'), 'an answer and a failure of an earlier press');
+	pg_assert_contains('if (error && error.lost && self.channel) {', $open, 'the channel on the screen stays when no answer came');
+}
+
 function test_workspace_slow_line_lost_answer_is_said_in_words()
 {
 	$once = workspace_agent_card_js_test_function('apiOnce');

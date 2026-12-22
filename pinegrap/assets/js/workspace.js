@@ -16052,7 +16052,15 @@
 
             self.heldUnread = keepUnread;
 
+            // Only the channel asked for last is drawn: on a slow line the
+            // answer for the one pressed before it may come after it.
+            var opening = self.opening = (self.opening || 0) + 1;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
                 if (data.thread_of) {
@@ -16198,7 +16206,18 @@
 
                 self.schedule();
             }).catch(function (error) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 fail(error);
+
+                // No answer: the channel on the screen stays, and goes on.
+                if (error && error.lost && self.channel) {
+                    self.schedule();
+                    return;
+                }
+
                 self.drawEmptyCenter();
             });
         },
@@ -24842,8 +24861,16 @@
         loadOlder: function (trigger) {
             var self = this;
             var first = self.messages.length ? self.messages[0].id : 0;
+            var channelId = self.channel.id;
+            var era = self.era;
 
-            api('ws_messages_before', { channel_id: self.channel.id, before_id: first, era_id: self.era ? self.era.id : 0 }).then(function (data) {
+            api('ws_messages_before', { channel_id: channelId, before_id: first, era_id: era ? era.id : 0 }).then(function (data) {
+                // Another channel or version opened meanwhile, or the
+                // channel was opened again with other messages.
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || !self.messages.length || (self.messages[0].id !== first)) {
+                    return;
+                }
+
                 var height = self.pane.scrollHeight;
 
                 // The place read stays; the end is followed again only when
@@ -24854,7 +24881,10 @@
                 self.hasMore = data.has_more;
                 self.drawMessages();
                 self.pane.scrollTop = self.pane.scrollHeight - height;
-            }).catch(fail);
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
 
             trigger.disabled = true;
         },
