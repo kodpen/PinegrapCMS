@@ -50,6 +50,19 @@ function test_disk_full_installer_keeps_the_server_rules()
 	pg_assert_contains("\$server_config_target['name'], 'warning');", $block, 'a file that was not written is said');
 }
 
+// The disk is the cause, not the database: the installer sent the operator to
+// the software provider with this text as a MySQL error.
+function test_disk_full_restore_names_the_disk_not_the_database()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	$start = (int) strpos($source, '$install_restore_failed = function (');
+	$block = substr($source, $start, strpos($source, '};', $start) - $start);
+	$own = strpos($block, '} else if ($message === pg_restore_state_error()) {');
+
+	pg_assert_true($own !== false, 'the text has its own branch');
+	pg_assert_true($own < strpos($block, 'MySQL error'), 'before the one of the database');
+}
+
 // A restore that cannot record its progress stops before it loads or extracts
 // anything: the next request started from the old record and loaded the same
 // rows again. No cut-off record is left either, one was with every step.

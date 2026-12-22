@@ -6,7 +6,7 @@ module: backup, backup_restore, update
 
 ## What was wrong and is fixed?
 - Installer: config.php was written straight over the old one and its result was not read, so a full `data/` ended in "installed" with a cut-off or empty config.php. It goes through `pg_write_config_file()` now and a failure stops the run; Try again goes on from there. Server rules that do not fit are a warning step.
-- Restore: its steps went on when `data/temp` could not take their progress file, so a killed request could not know where it was. The restore now stops before it loads, extracts or swaps anything.
+- Restore: its steps went on when `data/temp` could not take their progress file, so a killed request could not know where it was. The restore now stops before it loads, extracts or swaps anything, and the installer gives the reason as it is (`pg_restore_state_error()`), not as a MySQL error.
 - Create or Update Backup under an existing name, and the weekly folder backup, wrote over the earlier backup: a full disk left neither.
 - The dump's plain writer (`CompressNone::write()` in `mysqldump.php`) took a short `fwrite()` for a good one.
 - A finished archive moved from `data/temp` with `rename()`: across file systems that is a copy onto the target, so a full `data/backups` cut the week's good archive.
@@ -29,6 +29,5 @@ module: backup, backup_restore, update
 
 ## What is left?
 - Site Migration says a design file that did not fit "already uses" its name: #18225.
-- The installer wraps the restore's reason in "contact the software provider … MySQL error:"; the reason itself is there.
 
 Related: docs/memory/platform/disk-full-hunt.md, docs/memory/platform/backup-restore-4-hunt.md
