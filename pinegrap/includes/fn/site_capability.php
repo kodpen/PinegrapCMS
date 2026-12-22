@@ -618,13 +618,33 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
 
     foreach ($out['widgets'] as $w) {
         if (pg_sw_widget_kind($w['config']) === 'booking' && isset($tpl['booking'])) {
-            $out['booking'] = $tpl['booking'];
+            $out['booking'] = pg_site_capability_booking();
         }
     }
 
     $out['kit_parts'] = array('capability:' . $cap);
 
     return $out;
+}
+
+/**
+ * The sample services Publish makes for the booking page of a site that is
+ * no template's: named by their length, since the trade the template's own
+ * stand for (a salon's haircuts) is not the site's. Free until the person
+ * gives them a price; five working days. Pure but for lang().
+ *
+ * @return array a template's `booking` key (pg_design_template_booking_problems())
+ */
+function pg_site_capability_booking()
+{
+    return array(
+        'services' => array(
+            array('name' => lang('Short appointment'), 'minutes' => 30, 'price' => 0),
+            array('name' => lang('Standard appointment'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Long appointment'), 'minutes' => 90, 'price' => 0),
+        ),
+        'staff' => array('hours' => array_fill(1, 5, array(array('09:00', '17:00')))),
+    );
 }
 
 /**

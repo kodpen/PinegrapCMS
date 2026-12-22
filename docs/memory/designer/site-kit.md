@@ -16,6 +16,9 @@ module: site_kit
 - Hello's key, name, folder, title, flags (`search`, `sitemap`, `noindex`, `requires`), comments and form settings; a form's `sample_records` are left out, so the site starts empty.
 - Its tree is its content in one `main`, with no header, footer, account bar or staff bar: the caller frames it in the site's own (`pg_feature_pages_framed_tree()`).
 - contact and search keep only their page header and widgets: hello's sample address, topics and questions are about hello's other pages.
+- One H1 a page. Cart, checkout, order, profile, e-mail preferences and address book hold a widget whose starter prints none, and hello gives them no page header: `_pg_site_kit_headed_pages()` puts hello's contact page header above the widget, the page's title as the H1 and a line under it. The other starters (sign-in, passwords, favourites, error) bring their own. Before, a run's last line named the six for "no H1" (#17507, PR #17538).
+- The profile, e-mail preferences and address book cards still say their name in an h4 under the header, as in the templates with a page header there.
+- hello-pinegrap itself and the pages a new design's first save writes (`new-design-feature-pages.md`) have no H1 on these six.
 - E-mail pages (`pg_site_kit_email_pages()`; not `email_preferences`, an account page) keep the whole mail frame and the shared `email_header` / `email_footer`.
 
 ## Which widgets keep hello's tree?

@@ -7,7 +7,7 @@ module: site_capability
 ## How are a capability's pages made?
 - With the kit, in the same request: `kit()` in `style_designer_siterun.js` puts `pg_site_plan.capabilities` inside the `kit` it hands to `host.kit()`; `pg_site_kit_prepare()` ends in `pg_site_capability_join()`.
 - Each capability is cut by `pg_site_capability_template()`, the Studio Assistant's builder (`assistant-add-capability.md`), named by the plan with `pg_site_kit_for_plan()` as the kit is, and opened by `pg_design_template_prepare_from()`. Links and settings lead to the kit's pages (`page_links`, `tab_links`), "home" to the plan's first page; the folders are the kit's.
-- The marker part `capability:<key>` joins `kit_parts`: Publish switches on through `pg_site_capability_setup()`. Booking's sample services are listed on the Publish sheet and made only then.
+- The marker part `capability:<key>` joins `kit_parts`: Publish switches on through `pg_site_capability_setup()`. Booking's sample services are listed on the Publish sheet and made only then: three named by their length ("Short appointment" 30 min, "Standard appointment" 60, "Long appointment" 90), free, Monday to Friday 09:00 to 17:00 (`pg_site_capability_booking()`), never the salon template's haircut and manicure (#17507, PR #17538).
 
 ## What does a plan page that stands for a list show?
 - The list of the page it stands for, as one shared component `stood_<key>`: that page's bands without its title, intro and breadcrumb (`pg_site_kit_list()`), so a forum keeps its boards and "Start a topic". The answer's `stood` places it (`formPlace()`).
@@ -25,8 +25,7 @@ module: site_capability
 - Tickets are no row on the plan screen while the shop is off, as the run does not make them.
 
 ## What is left?
-- The Assistant tab's "Build the site from a description" hands over a plan without the plan screen's `kit` and `capabilities`: that run makes neither.
-- Cart, checkout, order, profile, e-mail preferences and address book of the kit have no H1; the last line names them.
+- The booking pages and their form keep the salon's words too: "Stylist", "Treatment", the patch test note.
 
 ## Tests?
 - `tests/site_capability_test.php`, `tests/site_kit_run_test.php` (`test_site_kit_run_stood_lists`), `tests/site_run_test.php` (`test_site_run_capabilities_*`).

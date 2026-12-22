@@ -428,3 +428,17 @@ function test_site_capability_run_wiring()
 	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_true(strpos($designer, "if (!empty(\$sdef['stood'])) \$collect_shared(") !== false, 'the stood list is made though no page of the template places it');
 }
+
+// Booking's sample services name no trade: a clinic or a garage gets none
+// of the salon's, and Publish takes them as a template's own.
+function test_site_capability_booking_services_name_no_trade()
+{
+	$salon = _tpl_threads_tpl('pinegrap-salon');
+	$made = pg_site_capability_template('booking', $salon, true);
+	$names = array_column($made['booking']['services'], 'name');
+	pg_assert_same(array('Short appointment', 'Standard appointment', 'Long appointment'), $names);
+	pg_assert_same(array(), array_values(array_intersect($names, array_column($salon['booking']['services'], 'name'))), 'none of the salon\'s');
+	pg_assert_same(array(), pg_design_template_booking_problems($made), 'the shape Publish reads');
+	$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array(), 'pages' => array()), array('capability:booking'), false, '_tpl_threads_tpl');
+	pg_assert_same($made['booking'], $setup['booking'], 'the Publish sheet lists the same');
+}

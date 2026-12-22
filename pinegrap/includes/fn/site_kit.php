@@ -167,6 +167,54 @@ function _pg_site_kit_bare_content($main)
     return $content;
 }
 
+// The pages that hold a widget whose starter prints no h1, with the line
+// under their title. The other widgets' starters bring an h1 themselves.
+function _pg_site_kit_headed_pages()
+{
+    return array(
+        'cart'              => lang('Check your products before you order.'),
+        'checkout'          => lang('Your details, delivery and payment.'),
+        'order'             => lang('The details of your order.'),
+        'profile'           => lang('Your name, phone and address.'),
+        'email_preferences' => lang('The mailing lists you receive.'),
+        'address_book'      => lang('Where your orders are sent.'),
+    );
+}
+
+// The page header of the template's inner pages, the contact page's, with
+// another title as its h1 and another line under it; null without one. Pure.
+function _pg_site_kit_page_header($tpl, $title, $lead)
+{
+    $header = null;
+    foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
+        if (!isset($p['key'], $p['tree']) || $p['key'] !== 'contact') continue;
+        $main = _pg_feature_pages_main_children($p['tree']);
+        if (isset($main[0]['props']['tag']) && $main[0]['props']['tag'] === 'header') $header = $main[0];
+    }
+    if ($header === null) return null;
+    $fill = function ($node) use (&$fill, $title, $lead) {
+        $type = isset($node['props']['contentType']) ? $node['props']['contentType'] : '';
+        if ($type === 'heading') $node['props']['text'] = $title;
+        if ($type === 'paragraph') $node['props']['text'] = $lead;
+        if (!empty($node['children'])) $node['children'] = array_map($fill, $node['children']);
+        return $node;
+    };
+    return $fill($header);
+}
+
+// A tree whose h1 with the page's old title shows the new one. Pure.
+function _pg_site_kit_retitle($node, $old, $new)
+{
+    if (!is_array($node)) return $node;
+    if (isset($node['props']['tag'], $node['props']['text']) && $node['props']['tag'] === 'h1' && $node['props']['text'] === $old) {
+        $node['props']['text'] = $new;
+    }
+    foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+        $node['children'][$i] = _pg_site_kit_retitle($child, $old, $new);
+    }
+    return $node;
+}
+
 /**
  * Widget settings without their links to pages the kit does not make. Pure.
  *
@@ -196,7 +244,8 @@ function pg_site_kit_config($cfg, $keys)
  * Each page keeps its key, name, folder, title, flags, comments and form
  * settings; a form's sample records are left out (the site starts empty).
  * Its tree is its content in a main element with no header or footer
- * around it; links to pages outside the kit go
+ * around it, under a page header where neither the page nor its widget has
+ * an h1 (_pg_site_kit_headed_pages()); links to pages outside the kit go
  * (pg_feature_pages_prune()). E-mail pages keep their mail frame and the
  * e-mail header and footer they share. The header's widgets ('page' => '')
  * are listed under 'header_widgets' for the site's header to place.
@@ -215,6 +264,14 @@ function pg_site_kit_template($tpl, $parts)
         foreach ($all[$part]['header'] as $wkey) $header[$wkey] = true;
     }
     $cut = pg_site_kit_cut($tpl, $keys, $keys, $header, pg_site_kit_email_pages(), _pg_site_kit_bare_pages());
+    $headed = _pg_site_kit_headed_pages();
+    foreach ($cut['pages'] as $i => $p) {
+        if (!isset($headed[$p['key']])) continue;
+        $top = _pg_site_kit_page_header($tpl, (string)$p['title'], $headed[$p['key']]);
+        if ($top === null) continue;
+        $main = array_merge(array($top), _pg_feature_pages_main_children($p['tree']));
+        $cut['pages'][$i]['tree'] = pg_feature_pages_framed_tree(array('props' => array(), 'before' => array(), 'after' => array()), $main);
+    }
 
     return $cut + array(
         'header_widgets' => array_keys(array_intersect_key($header, $cut['widgets'])),
@@ -373,7 +430,7 @@ function pg_site_kit_stood_lists($shared, $tabs)
  * "Describe it" plan names it. Pure.
  *
  * Each kit page the plan lists takes the row's address as its page name
- * and the row's name as its title. A kit page a plan page stands for
+ * and the row's name as its title and heading. A kit page a plan page stands for
  * (stands: kit key => index in the plan's pages) is not made: the plan's
  * page is it, so its widgets go too and the links to it take the plan
  * page's address ('page_links', read by pg_design_template_prepare_from()).
@@ -438,7 +495,10 @@ function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
         }
         if (isset($rows[$key])) {
             if ($rows[$key]['address'] !== '') $p['name'] = $rows[$key]['address'];
-            if ($rows[$key]['name'] !== '') $p['title'] = $rows[$key]['name'];
+            if ($rows[$key]['name'] !== '') {
+                if (isset($p['title'], $p['tree'])) $p['tree'] = _pg_site_kit_retitle($p['tree'], (string)$p['title'], $rows[$key]['name']);
+                $p['title'] = $rows[$key]['name'];
+            }
         }
         $pages[] = $p;
     }

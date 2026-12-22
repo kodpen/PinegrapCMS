@@ -16,7 +16,7 @@ module: site_capability
 - Of the template's catalog and contact groups only what the pages name comes. A page that sells (`tickets`) goes while the shop is off, and a capability never switches the shop on.
 
 ## What does Publish set up?
-- The marker part `capability:<key>` in the kit's parts: `pg_site_capability_setup()` joins the features its pages need (Forms, Calendars, Courses, Maps) and booking's sample services to the kit's, each once.
+- The marker part `capability:<key>` in the kit's parts: `pg_site_capability_setup()` joins the features its pages need (Forms, Calendars, Courses, Maps) and booking's sample services (named by length, no trade: `site-run-capabilities.md`) to the kit's, each once.
 
 - The answer's `kit_parts` join `_sdSiteKitParts`, so a part added alone (the blog) lists its switches too.
 
