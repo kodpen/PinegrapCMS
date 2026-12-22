@@ -58,6 +58,7 @@ function test_lang_pack_spanish_one_word_for_a_term()
 		array('/rate limit/i', '/límites? de solicitudes/iu', 'rate limit = límite de frecuencia'),
 		array('/File Manager/', '/gestor de archivos/iu', 'File Manager = Administrador de archivos'),
 		array('/exchange rate/i', '/tasas? de cambio/iu', 'exchange rate = tipo de cambio'),
+		array('/scheduled jobs?/i', '/tareas? programadas?/iu', 'scheduled job = trabajo programado'),
 		array('/watcher/i', '/observador/iu', 'watcher = seguidor'),
 		array('/trade-in/i', '/entrega a cuenta|entregas? de usados/iu', 'trade-in = canje'),
 	);
