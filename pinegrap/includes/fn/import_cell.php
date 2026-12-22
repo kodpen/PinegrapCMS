@@ -1,0 +1,132 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * How a file's cell is read as a date, a time or a number: the one reader of
+ * the Data tables' file import (includes/workspace/wtable_import.php) and of
+ * Import Submitted Forms (submitted_form_import.php). Each import turns the
+ * answer into what its own store keeps; the formula guard an export puts on
+ * a cell comes off before, with pg_csv_formula_unguard(). A workbook's own
+ * dates arrive here as ISO text, already counted by the sheet reader.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * A date as written in a file, with an optional time after a space or a T:
+ * 2026-10-29, 2026/10/29, and day, month and year in the site's order
+ * (DATE_FORMAT) with any separator pg_date_input_iso() takes. Null when it
+ * is no real date, or what follows it is no time. Pure.
+ *
+ * @param mixed $text
+ * @return array|null date (YYYY-MM-DD), time (HH:MM, '' for none)
+ */
+function pg_import_cell_date($text)
+{
+    $text = trim((string) $text);
+    $iso = function ($date) {
+        return pg_date_input_iso(preg_replace('#^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]{1,2})$#', '$1-$2-$3', $date));
+    };
+
+    $date = $iso($text);
+
+    if ($date !== '') {
+        return array('date' => $date, 'time' => '');
+    }
+
+    if (!preg_match('/^(\S+?)(?:T|\s+)([0-9].*)$/u', $text, $parts)) {
+        return null;
+    }
+
+    $date = $iso($parts[1]);
+    $time = pg_import_cell_time($parts[2]);
+
+    return (($date === '') || ($time === null)) ? null : array('date' => $date, 'time' => $time);
+}
+
+/**
+ * A time of day as written in a file, as HH:MM: 17:05, 17:05:30, 5:05 PM,
+ * and a 12-hour time with the zone the panel's exports write after it
+ * (pg_csv_export_time()). Null for anything else; two times ("5:00 PM -
+ * 6:00 PM") are not one. Pure.
+ *
+ * @param mixed $text
+ * @return string|null
+ */
+function pg_import_cell_time($text)
+{
+    $text = trim((string) $text);
+
+    if ((pg_time_24_hour_parts($text) === null)
+        && !preg_match('/^[0-9]{1,2}:[0-9]{1,2}(?::[0-9]{1,2})? (?i:AM|PM)(?: (?:[A-Z]{2,5}|[-+][0-9]{2}(?::?[0-9]{2})?))?$/', $text)) {
+        return null;
+    }
+
+    return validate_time($text) ? (string) prepare_form_data_for_input($text, 'time') : null;
+}
+
+/**
+ * A number as written in a file, in machine form ("1234.5"), or null.
+ * Spaces and a thousands separator are dropped, but a mark before a space
+ * separates the numbers of a list, which is no number; with both "." and ","
+ * the last one is the decimal mark, and the same mark more than once
+ * separates thousands (groups of three after one to three digits;
+ * 192.168.1.10 is no number). A lone mark is the decimal, unless it is
+ * $thousands and stands before three digits: with '.', as Turkish writes,
+ * 1.250 is 1250 and 1,25 is 1.25; with ',', as English does, 1,250 is 1250
+ * and 1.25 is 1.25. Pure.
+ *
+ * @param mixed  $text
+ * @param string $thousands the mark that groups thousands when it stands
+ *                          alone: '.', ',' or '' for neither
+ * @return string|null
+ */
+function pg_import_cell_number($text, $thousands)
+{
+    // "1.234, 2" is a list of numbers as a table's download writes one.
+    if (preg_match('/[.,]\s+[-+]?[0-9]/u', (string) $text)) {
+        return null;
+    }
+
+    $text = str_replace(array(' ', "\xC2\xA0", "'"), '', trim((string) $text));
+
+    if (!preg_match('/^[-+]?[0-9.,]+$/', $text) || !preg_match('/[0-9]/', $text)) {
+        return null;
+    }
+
+    $dot = strrpos($text, '.');
+    $comma = strrpos($text, ',');
+
+    if (($dot !== false) && ($comma !== false)) {
+        $mark = ($dot > $comma) ? '.' : ',';
+        $text = str_replace(($mark === '.') ? ',' : '.', '', $text);
+    } else {
+        $mark = ($dot !== false) ? '.' : (($comma !== false) ? ',' : '');
+
+        if (($mark !== '') && (substr_count($text, $mark) > 1)) {
+            // Thousands only in groups of three after a head of one to
+            // three digits: 192.168.1.10 and 1.2.3 are no number.
+            if (!preg_match('/^[-+]?[1-9][0-9]{0,2}(?:' . preg_quote($mark, '/') . '[0-9]{3})+$/', $text)) {
+                return null;
+            }
+
+            $text = str_replace($mark, '', $text);
+            $mark = '';
+        } elseif (($mark !== '') && ($mark === $thousands)
+            && preg_match('/^[-+]?[1-9][0-9]{0,2}[.,][0-9]{3}$/', $text)) {
+            $text = str_replace($mark, '', $text);
+            $mark = '';
+        }
+    }
+
+    $text = ltrim(($mark === ',') ? str_replace(',', '.', $text) : $text, '+');
+
+    return preg_match('/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/', $text) ? $text : null;
+}
