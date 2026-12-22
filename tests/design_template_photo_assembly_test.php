@@ -320,7 +320,7 @@ function test_photo_assembly_pages_on_photo_blocks()
 function test_photo_assembly_features_and_vouchers_link()
 {
 	$tpl = _test_ph_asm_tpl();
-	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
+	pg_assert_same(array('forms', 'commerce', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop and the map');
 	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
 	$nodes = array();
 	_test_ph_asm_tpl_nodes($tpl['shared']['footer']['tree'], $nodes);

@@ -360,6 +360,7 @@
     "Each place is a card on the Getting Here page, and a marker once the map is on.": "Her yer Ulaşım sayfasında bir kart olur; harita açıkken bir işaret de olur.",
     "Each place is a card on the arriving page, and a marker once the map is on.": "Her yer varış sayfasında bir karttır, harita açıldığında da bir işaretçi.",
     "Each place is a card on the contact page, and a marker once the map is on.": "Her şube iletişim sayfasında bir kart, harita açıldığında da bir işaret olur.",
+    "Each place is a card on the contact page. Give its latitude and longitude to mark it on the map too.": "Her yer iletişim sayfasında bir karttır. Haritada da işaretlenmesi için enlemini ve boylamını yazın.",
     "Each place is a card on the getting here page, and a marker once the map is on.": "Her yer, ulaşım sayfasında bir kart, harita açıldığında da bir işarettir.",
     "Each place is a card on the getting-here page, and a marker once the map is on.": "Her yer ulaşım sayfasında bir kart, harita açıldığında da bir işarettir.",
     "Each place of “{var:1}” can now have its own {var:2}. Select a place to change it under “This place”.": "“{var:1}” bileşeninin her yeri artık kendi {var:2} değerine sahip olabilir. Değiştirmek için bir yeri seçin ve “Bu yer” altında düzenleyin.",

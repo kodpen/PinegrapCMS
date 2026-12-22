@@ -105,6 +105,7 @@ $widgets = array_merge($public_part['widgets'], $gallery_part['widgets'], $booki
 $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, studio, opening hours, visit')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, parking, tram, find the studio')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
     ),
 );
@@ -229,10 +230,10 @@ $photo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
-    'features'    => array('forms', 'commerce'),
+    'features'    => array('forms', 'commerce', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -318,7 +319,7 @@ return array(
     // The template's own look: the Photo blocks' pg-photo- rules and its
     // pph- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('photo-hero', 'photo-proofing', 'photo-shot'), $photo_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'photo-hero', 'photo-proofing', 'photo-shot'), $photo_css),
         'fonts' => json_encode($photo_fonts),
     ),
 );

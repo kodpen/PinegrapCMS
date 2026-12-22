@@ -107,7 +107,7 @@ function test_photo_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_galleries', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_galleries', 'google_reviews', 'home_posts'), 'packages' => array('deposit_list')), $widgets, 'the home\'s lists and the packages\' deposits');
 }
 
 // A row of the price table for each package, with its price and deposit
@@ -131,7 +131,7 @@ function test_photo_public_price_table_opens_the_request()
 	pg_assert_same(count($d['packages']), count(array_unique($chosen)), 'every package can be chosen');
 	foreach ($d['packages'] as $key => $p) {
 		pg_assert_true(in_array(call_user_func($d['money'], $d['package_prices'][$key]), $texts, true), "package $key: its price in the table");
-		pg_assert_true(in_array(call_user_func($d['money'], $d['package_deposits'][$key]), $texts, true), "package $key: its deposit in the table");
+		pg_assert_false(in_array(call_user_func($d['money'], $d['package_deposits'][$key]), $texts, true), "package $key: its deposit is the shop's to show");
 	}
 }
 
