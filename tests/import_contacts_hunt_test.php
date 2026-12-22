@@ -159,3 +159,14 @@ function test_import_contacts_makes_no_empty_contact()
 	pg_assert_true($asked > strpos($source, "\$row[\$email_address_key] = \$email_address['value'];"), 'after a refused address is emptied');
 	pg_assert_true($asked < strpos($source, "switch (\$_POST['import_mode'])"), 'before the row is stored');
 }
+
+// A file with only its headings ended on a green "0 contacts were imported".
+function test_import_contacts_refuses_a_file_without_rows()
+{
+	$source = import_contacts_hunt_source();
+	$refusal = strpos($source, "lang('The file has no rows under its headings, so nothing was imported.')");
+	pg_assert_true($refusal !== false, 'the file is refused with its reason');
+	pg_assert_true($refusal > strpos($source, 'fclose($handle);'), 'once every row was read');
+	pg_assert_true($refusal < strpos($source, "new liveform('view_contacts')"), 'before the result is written');
+	pg_assert_contains('$rows_with_values++;', $source, 'a row with a value counts, imported or not');
+}

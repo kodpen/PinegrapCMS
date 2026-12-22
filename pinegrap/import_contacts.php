@@ -349,6 +349,7 @@ if (!$_POST) {
     }
 
     $imported_contacts = 0;
+    $rows_with_values = 0;
 
     // Contacts created and not yet in the audit trail: written in batches, so
     // a large file neither reads every new row at once nor one at a time.
@@ -382,6 +383,7 @@ if (!$_POST) {
 
         // If this line has at least one value, then continue to process it.
         if ($line_has_value == true) {
+            $rows_with_values++;
             $contact_id = 0;
 
             // The address as it is stored, for the insert and for every
@@ -522,6 +524,10 @@ if (!$_POST) {
         }
     }
     fclose($handle);
+
+    if ($rows_with_values === 0) {
+        output_error(h(lang('The file has no rows under its headings, so nothing was imported.')) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
 
