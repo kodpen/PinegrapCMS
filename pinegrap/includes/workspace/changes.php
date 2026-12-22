@@ -62,6 +62,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
 // The fields that are moves rather than stored values.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 
+// Who reads a change's values, and what its record is called.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -3722,6 +3725,13 @@ function ws_change_enum_label($type, $value)
         return pg_return_status_label((string) $value);
     }
 
+    // A booking's status as the agenda names it.
+    if (($type === 'booking') && function_exists('ws_ai_agenda_load')) {
+        ws_ai_agenda_load();
+
+        return (string) (pg_booking_agenda_status_badges()[(string) $value][0] ?? $value);
+    }
+
     return $labels[(string) $value] ?? (string) $value;
 }
 
@@ -4080,7 +4090,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         }
 
         $right = $types[$type]['right'];
-        $sees = ($right === '') || !empty($viewer[$right]);
+        $sees = ws_change_sees($viewer, $type, $right, $row);
         $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
 
         // The one who asked may apply it only with a right to this very record
@@ -4201,6 +4211,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             if (($label === '') && is_string($row['snapshot'] ?? null)) {
                 $label = ws_change_record_name($type, (array) json_decode($row['snapshot'], true));
             }
+        }
+
+        // A customer's name is one of the values the reader may not see.
+        if (!$sees && ws_change_decision_private($type)) {
+            $label = '';
         }
 
         // A comment or an address not found has no tag: its words name it,
@@ -4663,7 +4678,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
 
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done);
+    $named = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $named);
     $body = $decision['body'];
 
     if (function_exists('ws_ai_voice')) {
@@ -4726,24 +4742,10 @@ function ws_change_told_job($change)
 }
 
 /**
- * Does an applied proposal's decision leave a kind's values out? A contact's
- * are personal data (e-mail address, phones, addresses), and the decision is
- * read by every member of the channel, also those without the contacts
- * right; ws_quick_create_save() names a contact by its tag alone as well.
- *
- * @param string $type a kind of ws_change_types()
- * @return bool
- */
-function ws_change_decision_private($type)
-{
-    return $type === 'contact';
-}
-
-/**
  * The decision an applied proposal posts in its channel: who changed what,
  * on Claude's proposal. A kind of record with no tag (a note) is named by its
- * words. A contact is named without its values: every member reads the
- * decision, also those without the contacts right.
+ * words. A contact and a booking are named without the customer's values:
+ * every member reads the decision, also those without the right to them.
  *
  * @param array  $types     ws_change_types()
  * @param string $type      a kind of ws_change_types()
@@ -4753,14 +4755,14 @@ function ws_change_decision_private($type)
  * @param array  $record    the record as the writer was given it
  * @param int    $record_id the record written
  * @param array  $done      the writer's answer: ok, id, binned, invoice_id
+ * @param string $label     what a record without a tag or a name is called
+ *                          (ws_assist_up_record_label())
  * @return array body (the translated sentence), lines (the value lines)
  */
-function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done)
+function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '')
 {
     $record_id = (int) $record_id;
-    $tag = ($types[$type]['tag'] !== '')
-        ? '<#' . $types[$type]['tag'] . ':' . $record_id . '>'
-        : '“' . ws_change_record_name($type, $values) . '” (' . $types[$type]['label'] . ')';
+    $tag = ws_change_decision_name($types[$type], $type, ws_change_record_name($type, $values), $record_id, $label);
 
     if ($type === 'setting') {
         $tag = ws_change_setting_heading(array_keys($values));
@@ -4770,8 +4772,13 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.
     $private = ws_change_decision_private($type);
+    $open = ws_change_decision_open($type);
 
-    foreach ($private ? array() : $fields as $item) {
+    foreach ($fields as $item) {
+        if ($private && !in_array((string) $item['name'], $open, true)) {
+            continue;
+        }
+
         $field = ws_change_field($types[$type], (string) $item['name']);
 
         // A note or a file on a task names its task in the sentence.
