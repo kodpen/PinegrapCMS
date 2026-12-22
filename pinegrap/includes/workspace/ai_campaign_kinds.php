@@ -401,8 +401,9 @@ function ws_ai_campaign_check($viewer, $type, $action, $record, $values)
 
 /**
  * A campaign made (ws_ai_cn_campaign_write()), held, released, cancelled or
- * corrected, or deleted with its queued recipients, as the campaign screens and /campaigns do it. A sent
- * campaign is never written: the UPDATE skips one that completed meanwhile.
+ * corrected, or deleted with its queued recipients, as the campaign screens
+ * and /campaigns do it. A sent campaign is never written: the UPDATE skips
+ * one that completed meanwhile.
  *
  * @param array      $viewer
  * @param string     $action

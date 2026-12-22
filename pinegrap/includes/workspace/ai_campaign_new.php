@@ -54,6 +54,11 @@ function ws_ai_cn_campaign_read($viewer, $values)
         $checked['error'] = lang('A new campaign is kept paused. Make it ready in a change of its own.');
     }
 
+    // Refused when it is proposed, not first when somebody applies it.
+    if (($checked['error'] === '') && (pg_email_campaign_recipient_count($viewer, $checked) === 0)) {
+        $checked['error'] = lang('The contact groups chosen hold no address this campaign may go to.');
+    }
+
     return $checked;
 }
 
@@ -68,6 +73,88 @@ function ws_ai_cn_group_names($ids)
     $ids = array_values(array_filter(array_map('intval', (array) $ids)));
 
     return empty($ids) ? '' : ws_ai_setting_names($ids, (array) db_items("SELECT id, name FROM contact_groups WHERE id IN (" . implode(',', $ids) . ") ORDER BY name"));
+}
+
+/**
+ * Whether a person reaches every one of the contact groups: the contacts
+ * right, and below the manager role the groups given to them.
+ *
+ * @param array $viewer
+ * @param array $ids
+ * @return bool
+ */
+function ws_ai_cn_groups_reached($viewer, $ids)
+{
+    foreach (array_filter(array_map('intval', (array) $ids)) as $id) {
+        if (empty($viewer['contacts']) || !validate_contact_group_access($viewer, $id)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * What stands for contact groups the reader does not reach: neither their
+ * names, their numbers nor how many they are.
+ *
+ * @return string
+ */
+function ws_ai_cn_groups_hidden()
+{
+    return lang('Contact groups you do not have access to');
+}
+
+/**
+ * A new campaign's contact groups as one reader sees them on the card.
+ *
+ * @param array $viewer
+ * @param array $ids
+ * @return string
+ */
+function ws_ai_cn_groups_show($viewer, $ids)
+{
+    return ws_ai_cn_groups_reached($viewer, $ids) ? ws_ai_cn_group_names($ids) : ws_ai_cn_groups_hidden();
+}
+
+/**
+ * The card's line that says how many addresses a new campaign takes as the
+ * contact groups are now. No line for a reader who does not reach every
+ * group it names, nor when they could not be counted.
+ *
+ * @param array $viewer
+ * @param array $values the proposal's fields
+ * @return array[] one card field, or none
+ */
+function ws_ai_cn_recipients_row($viewer, $values)
+{
+    $ids = array_merge((array) ($values['contact_group_ids'] ?? array()), (array) ($values['excluded_contact_group_ids'] ?? array()));
+
+    if (!ws_ai_cn_groups_reached($viewer, $ids)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+
+    $count = pg_email_campaign_recipient_count($viewer, pg_email_campaign_text_check($viewer, (array) $values));
+
+    return ($count === null) ? array() : array(array('name' => 'recipients', 'label' => lang('Recipients'), 'from' => '', 'to' => pg_format_number($count, 0), 'html' => ''));
+}
+
+/**
+ * What a card says beside its fields: the recipients of a new campaign that
+ * waits. Nothing for any other change.
+ *
+ * @param array $viewer
+ * @param array $row    ws_ai_changes
+ * @param array $values the proposal's fields
+ * @return array[] card fields
+ */
+function ws_ai_cn_card_rows($viewer, $row, $values)
+{
+    $waits = ((string) $row['record_type'] === 'campaign') && ((string) $row['action'] === 'create') && ((string) $row['status'] === 'pending');
+
+    return $waits ? ws_ai_cn_recipients_row($viewer, $values) : array();
 }
 
 /**

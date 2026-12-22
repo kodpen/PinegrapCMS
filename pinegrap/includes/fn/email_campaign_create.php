@@ -29,9 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
  * The recipients of a new manual campaign: the addresses of the included
  * groups (opted-in contacts only for a commercial campaign), less every
  * address of the excluded groups, plus one entered address. Each address is
- * kept once, with the first contact found for it. For a user above the user
- * role an entered address that no contact or user has yet becomes a contact,
- * as on the create screen.
+ * kept once, with the first contact found for it. Nothing is written.
  *
  * @param array  $user
  * @param string $purpose  commercial or transactional
@@ -40,23 +38,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
  * @return array|false  recipients (addresses), contact_ids (address => id),
  *                      included and excluded (group ids); false when a query failed
  */
-function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
+function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
 {
     $recipients = array();
     $contact_ids = array();
     $included = array();
     $excluded = array();
 
-    $result = mysqli_query(db::$con, "SELECT id FROM contact_groups");
-
-    if ($result === false) {
-        return false;
-    }
-
     $contact_groups = array();
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        $contact_groups[] = $row['id'];
+    if (!empty($groups)) {
+        $result = mysqli_query(db::$con, "SELECT id FROM contact_groups");
+
+        if ($result === false) {
+            return false;
+        }
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $contact_groups[] = $row['id'];
+        }
     }
 
     foreach ($contact_groups as $contact_group_id) {
@@ -120,7 +120,33 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
 
     if ($entered !== '') {
         $recipients[] = mb_strtolower($entered);
+    }
 
+    return array(
+        'recipients'  => array_values(array_unique($recipients)),
+        'contact_ids' => $contact_ids,
+        'included'    => $included,
+        'excluded'    => $excluded,
+    );
+}
+
+/**
+ * The recipients of a campaign about to be written
+ * (pg_email_campaign_find_recipients()). For a user above the user role an
+ * entered address that no contact or user has yet becomes a contact, as on
+ * the create screen.
+ *
+ * @param array  $user
+ * @param string $purpose
+ * @param array  $groups
+ * @param string $entered
+ * @return array|false
+ */
+function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
+{
+    $picked = pg_email_campaign_find_recipients($user, $purpose, $groups, $entered);
+
+    if (($picked !== false) && ($entered !== '')) {
         // An address nobody has yet becomes a contact, for a user above the
         // user role.
         if ($user['role'] < 3) {
@@ -141,12 +167,7 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
         }
     }
 
-    return array(
-        'recipients'  => array_values(array_unique($recipients)),
-        'contact_ids' => $contact_ids,
-        'included'    => $included,
-        'excluded'    => $excluded,
-    );
+    return $picked;
 }
 
 /**
@@ -314,6 +335,36 @@ function pg_email_campaign_text_check($user, $input)
 }
 
 /**
+ * The groups of a checked campaign as the recipients are picked by them: one
+ * named in both lists is included. Pure.
+ *
+ * @param array $checked pg_email_campaign_text_check()
+ * @return array contact group id => 'included' or 'excluded'
+ */
+function pg_email_campaign_checked_groups($checked)
+{
+    return array_fill_keys($checked['included'], 'included') + array_fill_keys($checked['excluded'], 'excluded');
+}
+
+/**
+ * How many addresses a checked campaign would take now. Nothing is written.
+ *
+ * @param array $user    id, role
+ * @param array $checked pg_email_campaign_text_check()
+ * @return int|null null when it was refused or the groups could not be read
+ */
+function pg_email_campaign_recipient_count($user, $checked)
+{
+    if ($checked['error'] !== '') {
+        return null;
+    }
+
+    $found = pg_email_campaign_find_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
+
+    return is_array($found) ? count($found['recipients']) : null;
+}
+
+/**
  * Makes the campaign pg_email_campaign_text_check() found right: picks its
  * recipients, then writes it paused.
  *
@@ -324,8 +375,7 @@ function pg_email_campaign_text_check($user, $input)
  */
 function pg_email_campaign_text_create($user, $checked)
 {
-    $groups = array_fill_keys($checked['included'], 'included') + array_fill_keys($checked['excluded'], 'excluded');
-    $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], $groups, $checked['entered']);
+    $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
 
     if (is_array($picked) && empty($picked['recipients'])) {
         return array('id' => 0, 'error' => lang('The contact groups chosen hold no address this campaign may go to.'), 'failed' => false);

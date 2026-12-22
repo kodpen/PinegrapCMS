@@ -31054,7 +31054,15 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin: 0 .2rem .2rem 0;
   font-weight: 500;
 }
+/* On a phone the record's name takes the first line; what is done and the
+   kind go under it, or a long name is left a column one word wide. */
 @media (max-width: 575.98px) {
+  .ws-change > .ws-draft-head {
+    flex-wrap: wrap;
+  }
+  .ws-change > .ws-draft-head > .ws-change-record:not(:empty) {
+    flex: 1 0 calc(100% - 1.75rem);
+  }
   .ws-change-fields {
     grid-template-columns: 1fr;
   }

@@ -815,12 +815,13 @@ function ws_ai_setting_method_extras($row, $zone_ids, $dates)
  * @param string $type
  * @param string $name
  * @param mixed  $value
+ * @param int    $record_id the record the value is of, 0 where it is not known
  * @return string|null
  */
-function ws_ai_setting_show($type, $name, $value)
+function ws_ai_setting_show($type, $name, $value, $record_id = 0)
 {
     if (!ws_ai_setting_is($type)) {
-        return ws_ai_store_show($type, $name, $value);
+        return ws_ai_store_show($type, $name, $value, $record_id);
     }
 
     if ($name === 'base_rates') {

@@ -781,26 +781,23 @@ function ws_ai_store_record_of($type, $row)
 
 /**
  * A value of this file's kinds as a card and the decision show it, where the
- * stored form does not read: no option changed as a dash, a refund that may
- * be in another currency than the base. Null for the rest
- * (ws_change_show()).
+ * stored form does not read: no option changed as a dash, a refund in the
+ * currency of its return's order. Null for the rest (ws_change_show()).
  *
- * @param string    $type
- * @param string    $name
- * @param mixed     $value
- * @param bool|null $foreign null reads ws_ai_store_returns_foreign()
+ * @param string $type
+ * @param string $name
+ * @param mixed  $value
+ * @param int    $record_id the record the value is of, 0 where it is not known
  * @return string|null
  */
-function ws_ai_store_show($type, $name, $value, $foreign = null)
+function ws_ai_store_show($type, $name, $value, $record_id = 0)
 {
     if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
         return '—';
     }
 
-    // The value alone does not say whose order it is: bare, with the
-    // currency beside the return's name, where the currencies differ.
-    if (($type === 'return') && ($name === 'amount') && (($foreign === null) ? ws_ai_store_returns_foreign() : $foreign)) {
-        return pg_format_number(((int) $value) / 100, 2);
+    if (($type === 'return') && ($name === 'amount')) {
+        return ws_ai_store_refund_text(ws_ai_store_return_order((int) $record_id), (int) $value);
     }
 
     if (($type === 'cart_quote') && ($name === 'lines')) {
@@ -875,13 +872,7 @@ function ws_ai_store_record_label($type, $id)
     }
 
     if ($type === 'return') {
-        $foreign = ws_ai_store_returns_foreign();
-
-        $row = db_item("SELECT orders.order_number, order_returns.order_id" . ($foreign ? ", orders.charged_currency" : "") . "
-            FROM order_returns LEFT JOIN orders ON orders.id = order_returns.order_id
-            WHERE order_returns.id = '" . (int) $id . "'");
-
-        return ws_ai_store_return_label((int) $id, (array) $row, $foreign, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+        return ws_ai_store_return_label((int) $id, (array) ws_ai_store_return_order((int) $id));
     }
 
     $kind = ws_change_types()[$type] ?? array();
@@ -913,45 +904,59 @@ function ws_ai_store_name_of($kind, $id, $row)
 }
 
 /**
- * A return as its card names it. Where returns are of orders in several
- * currencies, with its order's: the amounts on the card are bare then
- * (ws_ai_store_show()). Pure but for lang().
+ * A return as its card names it. Pure but for lang().
  *
- * @param int    $id
- * @param array  $row     order_number, order_id, charged_currency
- * @param bool   $foreign ws_ai_store_returns_foreign()
- * @param string $base    BASE_CURRENCY_CODE
+ * @param int   $id
+ * @param array $row order_number, order_id
  * @return string
  */
-function ws_ai_store_return_label($id, $row, $foreign, $base)
+function ws_ai_store_return_label($id, $row)
 {
     $number = trim((string) ($row['order_number'] ?? ''));
-    $label = lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $id, ($number !== '') ? $number : (string) (int) ($row['order_id'] ?? 0))));
-    $currency = $foreign ? pg_order_amount_currency((array) $row, $base) : '';
 
-    return $label . (($currency !== '') ? ' · ' . $currency : '');
+    return lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $id, ($number !== '') ? $number : (string) (int) ($row['order_id'] ?? 0))));
 }
 
 /**
- * Whether a return is of an order charged in another currency than the
- * base: such a refund goes back in the order's currency
- * (pg_return_money_text()), so its amount never stands under the base
- * currency's symbol. Read once a request.
+ * The order a return is of: its number and the currency it was charged in.
+ * Read once a request for each return, as one card asks more than once.
  *
- * @return bool
+ * @param int $id
+ * @return array|null order_number, order_id, charged_currency
  */
-function ws_ai_store_returns_foreign()
+function ws_ai_store_return_order($id)
 {
-    static $foreign = null;
+    static $orders = array();
 
-    if ($foreign === null) {
-        $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
-        $foreign = pg_order_charged_ready() && ((int) db_value("SELECT COUNT(*) FROM order_returns
-            INNER JOIN orders ON orders.id = order_returns.order_id
-            WHERE orders.charged_currency <> '' AND orders.charged_currency <> '" . e($base) . "'") > 0);
+    $id = (int) $id;
+
+    if ($id <= 0) {
+        return null;
     }
 
-    return $foreign;
+    if (!array_key_exists($id, $orders)) {
+        $row = db_item("SELECT orders.order_number, order_returns.order_id" . (pg_order_charged_ready() ? ", orders.charged_currency" : "") . "
+            FROM order_returns LEFT JOIN orders ON orders.id = order_returns.order_id
+            WHERE order_returns.id = '" . $id . "'");
+        $orders[$id] = is_array($row) ? $row : null;
+    }
+
+    return $orders[$id];
+}
+
+/**
+ * A refund's amount in the currency of the return's order, the money it goes
+ * back in (pg_return_money_text()). Bare where the order is not known, so it
+ * never stands under a currency that may be the wrong one.
+ *
+ * @param array|null $order   charged_currency
+ * @param int        $minor
+ * @param array|null $symbols code => symbol; null reads the store's currencies
+ * @return string
+ */
+function ws_ai_store_refund_text($order, $minor, $symbols = null)
+{
+    return is_array($order) ? ws_order_money_out($order, (int) $minor, $symbols) : pg_format_number(((int) $minor) / 100, 2);
 }
 
 /**

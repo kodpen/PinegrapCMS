@@ -333,7 +333,7 @@ function ws_ai_parity()
             'routes' => array('campaigns.*', 'contact_groups.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
             'writes' => array(
-                'campaigns.create'               => 'PP4f',
+                'campaigns.create'               => 'propose_change:campaign',
                 'campaigns.schedule'             => 'propose_change:campaign',
                 'campaigns.update'               => 'propose_change:campaign',
                 'campaigns.delete'               => 'propose_change:campaign',

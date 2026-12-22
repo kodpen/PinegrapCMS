@@ -21,7 +21,7 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 
 ## What does its card name?
 - `ws_ai_store_card_type()` and `ws_ai_store_record_label()`, asked by `ws_assist_up_change_label()` and `ws_assist_up_record_label()`: every store kind changed or deleted is headed by its record's name, a return by its number and order, a gift card or cart quote by its number.
-- A refund goes back in the order's currency. Where a return is of an order in another currency, amounts are bare and the return's name carries the currency (`ws_ai_store_returns_foreign()`).
+- A refund goes back in the order's currency, so its amount is printed in it (`ws_ai_store_refund_text()`), on the card, in the decision, the API's answer and the difference drawer: each gives `ws_change_show()` the record's id, without which the amount is bare. It stood under the base currency's symbol, later bare (#17562).
 
 ## What is left?
 - A commission's status, a cart quote made or cancelled, and gift cards, commissions and cart quotes read by search_records (so a gift card is deleted by Pinegrap AI too): `pinegrap-ai-store-writes-more.md` (PP4d).

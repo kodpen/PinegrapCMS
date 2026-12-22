@@ -3765,6 +3765,11 @@ function ws_change_enum_label($type, $value)
         $labels = ws_event_kinds();
     }
 
+    // How a refund goes back, as the return's screen names it.
+    if (($type === 'return') && in_array($value, array('driver', 'manual'), true)) {
+        return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
+    }
+
     // A return's status as its screen names it.
     if (($type === 'return') && function_exists('pg_return_status_label') && (pg_return_status_label((string) $value) !== '')) {
         return pg_return_status_label((string) $value);
@@ -3793,9 +3798,11 @@ function ws_change_enum_label($type, $value)
  * @param string $name
  * @param mixed  $value
  * @param int    $limit characters of text shown
+ * @param int    $record_id the record the value is of, 0 for a new one: a
+ *                          refund is read in the currency of its order
  * @return string
  */
-function ws_change_show($type, $name, $value, $limit = 300)
+function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 {
     $types = ws_change_types();
     $field = isset($types[$type]) ? (ws_change_field($types[$type], $name) ?? array('text')) : array('text');
@@ -3808,7 +3815,7 @@ function ws_change_show($type, $name, $value, $limit = 300)
     }
 
     // A base rate's tiers as money, a setting's zone or country by its name.
-    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value) : null;
+    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null;
 
     if ($setting !== null) {
         return $setting;
@@ -3859,8 +3866,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
                 return ws_change_label_names($value);
             }
 
+            // Contact groups open to some people only: whoever reads the
+            // card is asked first (ws_ai_cn_groups_show()).
             if ($field[1] === 'contact_group') {
-                return ws_ai_cn_group_names($value);
+                return ws_ai_cn_groups_hidden();
             }
 
             return implode(', ', array_map(function ($id) {
@@ -3971,13 +3980,14 @@ function ws_change_ids_tokens($field, $ids)
         return ws_change_people_names($ids);
     }
 
-    // Labels and contact groups have no tag: by their names.
+    // Labels have no tag: by their names. Contact groups are not named to a
+    // channel.
     if ($field[1] === 'label') {
         return ws_change_label_names($ids);
     }
 
     if ($field[1] === 'contact_group') {
-        return ws_ai_cn_group_names($ids);
+        return ws_ai_cn_groups_hidden();
     }
 
     $types = ws_change_types();
@@ -4259,8 +4269,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $entry = array(
                 'name'  => $name,
                 'label' => $field[2],
-                'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '') : '',
-                'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item),
+                'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '', 300, (int) $row['record_id']) : '',
+                'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item, 300, (int) $row['record_id']),
                 'html'  => '',
             );
 
@@ -4275,7 +4285,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $entry = array_merge($entry, $shown);
             }
 
+            if (ws_change_reader_field($type, $name)) {
+                $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
+            }
+
             $items[] = $entry;
+        }
+
+        // How many addresses a new campaign takes, while it waits.
+        if ($sees) {
+            $items = array_merge($items, ws_ai_cn_card_rows($viewer, $row, $values));
         }
 
         // For a new record that is not made yet, or a deleted one, the name
@@ -4887,14 +4906,14 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $lines[] = $field[2] . ': ' . $point;
         } elseif ($action === 'update') {
             $lines[] = ($field[3] === '')
-                ? $field[2] . ': “' . ws_change_item_show($type, $item, 120) . '”'
-                : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
+                ? $field[2] . ': “' . ws_change_item_show($type, $item, 120, $record_id) . '”'
+                : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120, $record_id) . '”';
         } elseif ($action === 'delete') {
             if (!in_array($item['from'], array('', null, false, 0), true)) {
-                $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '”';
+                $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '”';
             }
         } else {
-            $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
+            $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['to'], 120, $record_id) . '”';
         }
     }
 

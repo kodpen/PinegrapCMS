@@ -47,14 +47,49 @@ function ws_change_decision_open($type)
 
 /**
  * The fields a decision leaves out of a kind it lists: a new campaign's one
- * more address is a person's. Pure.
+ * more address is a person's, and its contact groups are open to the people
+ * who reach them, while the whole channel reads the decision. Pure.
  *
  * @param string $type
  * @return string[]
  */
 function ws_change_decision_left_out($type)
 {
-    return ((string) $type === 'campaign') ? array('email_address') : array();
+    return ((string) $type === 'campaign') ? array('contact_group_ids', 'excluded_contact_group_ids', 'email_address') : array();
+}
+
+/**
+ * Whether a field's new value is shown to each reader as they may see it: a
+ * new campaign's contact groups (ws_ai_cn_groups_show()). Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @return bool
+ */
+function ws_change_reader_field($type, $name)
+{
+    return ((string) $type === 'campaign') && in_array((string) $name, array('contact_group_ids', 'excluded_contact_group_ids'), true);
+}
+
+/**
+ * Those fields of a card drawn for one reader, for another place that draws
+ * the same change for them (assist_diff.php). Pure.
+ *
+ * @param string  $type
+ * @param array[] $items the card's fields (ws_changes_map())
+ * @return string[] name => new value
+ */
+function ws_change_reader_shown($type, $items)
+{
+    $out = array();
+
+    foreach ((array) $items as $item) {
+        if (ws_change_reader_field($type, (string) ($item['name'] ?? ''))) {
+            $out[(string) $item['name']] = (string) $item['to'];
+        }
+    }
+
+    return $out;
 }
 
 /**

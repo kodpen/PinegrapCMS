@@ -7605,9 +7605,10 @@ function ws_api_person_brief_ref($person)
  * @param array  $field ws_change_field()
  * @param string $action
  * @param array  $item  the stored {name, from, to}
+ * @param int    $record_id the record changed (ws_change_show())
  * @return array
  */
-function ws_api_change_field_present($type, $name, $field, $action, $item)
+function ws_api_change_field_present($type, $name, $field, $action, $item, $record_id = 0)
 {
     // Only an update of a field with a column, or a deletion, has a value
     // the record held; a deletion has nothing it would get.
@@ -7616,8 +7617,8 @@ function ws_api_change_field_present($type, $name, $field, $action, $item)
     return array(
         'name'       => $name,
         'label'      => (string) $field[2],
-        'from_shown' => $from ? ws_change_show($type, $name, $item['from'] ?? '') : null,
-        'to_shown'   => ($action === 'delete') ? null : ws_change_item_show($type, $item),
+        'from_shown' => $from ? ws_change_show($type, $name, $item['from'] ?? '', 300, $record_id) : null,
+        'to_shown'   => ($action === 'delete') ? null : ws_change_item_show($type, $item, 300, $record_id),
     );
 }
 
@@ -7673,10 +7674,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             continue;
         }
 
-        $shown = ws_api_change_field_present($type, $name, $field, $action, $item);
+        $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file or a note by the name the card gives this reader.
-        if (ws_change_points_to($type, $name) !== '') {
+        // A channel, a file, a note or contact groups by the name the card
+        // gives this reader.
+        if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
         }
 

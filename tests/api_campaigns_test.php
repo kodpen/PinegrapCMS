@@ -200,16 +200,19 @@ function test_api_campaigns_scope_is_not_given_to_existing_keys()
 // which may create a contact. The screen calls the same two functions.
 function test_api_campaigns_create_shares_the_screen_path()
 {
-	$source = function ($name, $file = '/includes/api/resources/campaigns.php') {
-		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = function ($name) {
+		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
 		$start = strpos($text, 'function ' . $name . '(');
 		return substr($text, $start, strpos($text, "\n}\n", $start) - $start);
 	};
 
 	$create = $source('api_campaigns_create');
 
-	$check = $source('pg_email_campaign_text_check', '/includes/fn/email_campaign_create.php');
-	$make = $source('pg_email_campaign_text_create', '/includes/fn/email_campaign_create.php');
+	// What the route and a change proposed in the Workspace share.
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+	$check = pg_test_function_source('pg_email_campaign_text_check');
+	$make = pg_test_function_source('pg_email_campaign_text_create');
 
 	pg_assert_contains('pg_email_campaign_field_errors(', $check, 'the screen\'s field checks');
 	pg_assert_contains("'status'              => 'paused'", $check, 'kept as a draft');
