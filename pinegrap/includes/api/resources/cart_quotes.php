@@ -200,6 +200,30 @@ function api_cart_quote_until_in($params, $now) {
 
 }
 
+// The first field a line of a new quote carries that a line does not have,
+// as 'lines.<field>', '' for none. A price is one: a quote keeps none, and
+// dropped in silence the customer would pay another one than was sent. The
+// fields a line is read with are taken, so a quote's own lines can be sent
+// back. A line that is no object is pg_cart_quote_create_check()'s to
+// refuse. Pure.
+function api_cart_quote_lines_unknown_field($lines) {
+
+	$known = api_cart_quote_line_schema();
+
+	foreach ((array)$lines as $line) {
+
+		foreach (is_array($line) ? array_keys(array_diff_key($line, $known)) : array() as $field) {
+
+			return 'lines.' . mb_substr((string)$field, 0, 60);
+
+		}
+
+	}
+
+	return '';
+
+}
+
 function api_cart_quote_ready_or_fail() {
 
 	if (!pg_cart_quotes_ready()) {
@@ -371,6 +395,17 @@ function api_cart_quotes_create($params) {
 			'string' => '{var:1} must be a date, in ISO-8601 or YYYY-MM-DD form.',
 			'vars'   => 'valid_until'
 		)), 'valid_until');
+
+	}
+
+	$unknown = api_cart_quote_lines_unknown_field($params['lines']);
+
+	if ($unknown !== '') {
+
+		api_fail_validation(lang(array(
+			'string' => 'This endpoint does not take a field called {var:1}.',
+			'vars'   => $unknown
+		)), 'lines');
 
 	}
 

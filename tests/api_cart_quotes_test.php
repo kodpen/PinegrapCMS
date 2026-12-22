@@ -201,6 +201,21 @@ function test_api_cart_quotes_last_day()
 	pg_assert_same(30, PG_CART_QUOTE_DEFAULT_DAYS, 'the screen\'s default');
 }
 
+// A quote keeps no price: a line sent with one was answered 201 and the
+// customer paid the catalogue's price. What a line does not have is named and
+// refused; a line sent back as GET /cart-quotes/{id} answers it is taken.
+function test_api_cart_quotes_line_with_a_field_it_does_not_have_is_refused()
+{
+	pg_assert_same('', api_cart_quote_lines_unknown_field(array(array('product_id' => 7, 'quantity' => 2))), 'a line');
+	pg_assert_same('', api_cart_quote_lines_unknown_field(array(array('product_id' => 7, 'quantity' => 2, 'name' => 'KUPA-01', 'short_description' => 'Kupa'))), 'a line as it is read');
+	pg_assert_same('lines.price', api_cart_quote_lines_unknown_field(array(array('product_id' => 7, 'quantity' => 2), array('product_id' => 8, 'quantity' => 1, 'price' => 4900))), 'a price');
+	pg_assert_same('', api_cart_quote_lines_unknown_field(array('7')), 'no object: left to the shared check');
+
+	$create = api_cart_quotes_test_code('api_cart_quotes_create');
+	$refused = strpos($create, 'api_cart_quote_lines_unknown_field($params[');
+	pg_assert_true(($refused !== false) && ($refused < strpos($create, 'pg_cart_quote_create_check(')), 'before anything is checked or written');
+}
+
 // The screens and the API meet one set of refusals: the writers call the
 // shared checks first, the new cart quote screen keeps only its date parsing,
 // and each API write stops a rehearsal after the check and before the write.
