@@ -98,6 +98,15 @@ function pg_explorer_folder_map()
     return $map;
 }
 
+// The name a folder, page or file row is shown under: its own, also while the
+// row waits in the Recycle Bin under its parked "pgbin_<id>_<name>" name.
+function pg_explorer_own_name($name, $id)
+{
+    $original = pg_recycle_parked_original($name, $id);
+
+    return ($original !== '') ? $original : (string) $name;
+}
+
 // The folders of the Workspace's direct messages (includes/workspace/direct.php)
 // and talks with an assistant (includes/workspace/assistant_talk.php) the
 // signed-in account is not one of the people of. Empty until
@@ -162,7 +171,7 @@ function pg_explorer_breadcrumb($folder_id, $folders_that_user_has_access_to)
 
         array_unshift($trail, array(
             'id' => $current,
-            'name' => $map[$current]['folder_name']));
+            'name' => pg_explorer_own_name($map[$current]['folder_name'], $current)));
 
         $current = (int) $map[$current]['folder_parent'];
     }
@@ -690,7 +699,7 @@ function pg_explorer_page_payload($page, $user)
         'id' => (int) $page['page_id'],
         'name' => $page['page_name'],
         'folder_id' => $page_folder_id,
-        'folder_name' => isset($map[$page_folder_id]) ? $map[$page_folder_id]['folder_name'] : '',
+        'folder_name' => isset($map[$page_folder_id]) ? pg_explorer_own_name($map[$page_folder_id]['folder_name'], $page_folder_id) : '',
         'type' => $page['page_type'],
         'type_name' => pg_explorer_page_type_name($page['page_type']),
         'home' => ($page['page_home'] == 'yes'),
@@ -905,7 +914,7 @@ function pg_explorer_file_payload($file, $user)
         'id' => (int) $file['id'],
         'name' => $file['name'],
         'folder_id' => $folder_id,
-        'folder_name' => isset($map[$folder_id]) ? $map[$folder_id]['folder_name'] : '',
+        'folder_name' => isset($map[$folder_id]) ? pg_explorer_own_name($map[$folder_id]['folder_name'], $folder_id) : '',
         'type' => $type,
         'is_image' => in_array($type, $image_types, true),
         'size' => (int) $file['size'],
