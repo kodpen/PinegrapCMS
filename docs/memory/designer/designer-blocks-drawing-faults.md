@@ -5,7 +5,7 @@ description: Faults a ready block's own rule makes (oval picture, lost overlap, 
 
 ## What was wrong in the Restaurant, Wedding and Photo blocks?
 - Fixed in one go for #17458, seen on the canvas and a published page. `tests/designer_blocks_drawn_as_meant_test.php` reads the three files for all of it; other families were not gone through.
-- A design saved before keeps its old rule text in User Styles (issue #17455).
+- A design saved before gets the corrected rules, not the corrected markup, from an upgrade step (`block-rule-fixes.md`).
 
 ## Why does a round or cut picture become a tall oval?
 - The Image element prints the size set in Options as `width` / `height` attributes. A rule with `width: 100%; aspect-ratio: …` leaves that height standing (670 x 1000 px), without a size set it looks right. Write `height: auto` beside every `aspect-ratio` on an `img`.
