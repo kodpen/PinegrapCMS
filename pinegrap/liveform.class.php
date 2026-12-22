@@ -66,6 +66,14 @@ class liveform {
         $this->index = $index;
     }
 
+    // A select's option label, group label or value as HTML text. Callers pass
+    // some already escaped (&nbsp; indents, h() names) and some as stored, so
+    // an entity that is there is kept and everything else is escaped.
+    private function option_text($text)
+    {
+        return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
+    }
+
     function output_field($attributes) {
 
 
@@ -553,7 +561,7 @@ class liveform {
                     foreach ($options as $option_name => $option_value) {
                         // if the option is a starting optgroup, then prepare starting optgroup
                         if ($option_value == '<optgroup>') {
-                            $output .= '<optgroup label="' . $option_name . '">';
+                            $output .= '<optgroup label="' . $this->option_text($option_name) . '">';
                         
                         // else if option is an ending optgroup, then prepare ending optgroup
                         } elseif ($option_value == '</optgroup>') {
@@ -593,8 +601,8 @@ class liveform {
                             }
                         
                             // The value is escaped here, as every field type's value is; the
-                            // label is printed as it is, so callers escape a stored name.
-                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $option_name . '</option>';
+                            // label may come raw or escaped (option_text()).
+                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $this->option_text($option_name) . '</option>';
                         }
                     }
                 }
@@ -1810,7 +1818,7 @@ class liveform {
                 foreach ($options as $option_name => $option_value) {
                     // if the option is a starting optgroup, then prepare starting optgroup
                     if ($option_value == '<optgroup>') {
-                        $options_html .= '<optgroup label="' . $option_name . '">';
+                        $options_html .= '<optgroup label="' . $this->option_text($option_name) . '">';
                         
                     // else if option is an ending optgroup, then prepare ending optgroup
                     } elseif ($option_value == '</optgroup>') {
@@ -1818,9 +1826,9 @@ class liveform {
                         
                     // else option is a standard option, so prepare standard option
                     } else {
-                        // A value is printed as given, unless the option asks
-                        // to be escaped ('escape' => true): its raw value is then
-                        // compared with the stored value and escaped once here.
+                        // A value may come raw or escaped (option_text()). An
+                        // option that asks for it ('escape' => true) has a raw
+                        // value: every character of it is then escaped.
                         $escape_value = false;
 
                         // If option value is an array, then attributes were passed in an array, so deal with them.
@@ -1858,7 +1866,7 @@ class liveform {
                             $selected = '';
                         }
                         
-                        $options_html .= '<option value="' . ($escape_value ? h((string) $option_value) : $option_value) . '"' . $selected . '>' . $option_name . '</option>';
+                        $options_html .= '<option value="' . ($escape_value ? h((string) $option_value) : $this->option_text($option_value)) . '"' . $selected . '>' . $this->option_text($option_name) . '</option>';
                     }
                 }
             }
