@@ -1,0 +1,22 @@
+---
+name: orders-filters-one-module
+description: The Orders list's filters as SQL live in one module (includes/fn/order_page_list.php) that the figures, the list and the exports read; what the filter array holds and its traps
+module: order_page_list
+---
+
+## Where are the filters of Commerce > Orders?
+- `pg_order_page_list_filter($state, $user)` in `includes/fn/order_page_list.php`; `$state` is `$_SESSION['software']['ecommerce']['view_orders']`. `view_orders.php` calls it once and its figures, its list and its exports use the answer (PR for #17939).
+- A new filter goes there, never into `view_orders.php`: a filter written on the screen would be missed by a reader outside it.
+- The advanced text boxes are a table of name => column (`pg_order_page_list_advanced()`); one more box is one more row.
+
+## What does it answer?
+- `where`: the period, the product and the advanced filters. `where_period` / `where_previous_period`: the period alone, for the change against the period before.
+- `status`, `type`: ready `AND …` text. `type` also carries the profit and the quick filter; `type_only` and `type_rest` take it apart for the count of what the filters hide, `type_without_quick` is for the quick filters' own counts.
+- `joins`: one text for each table a filter needs, '' when not needed. `order_items` and `ship_tos` repeat an order, so a reader takes the orders distinct.
+
+## What are the traps?
+- An unknown value of a choice is no filter, or the default (placed orders) for the status: it never reaches the SQL.
+- `payment_method` '' is a real choice (orders without a method); 'any' or no value is no filter. The same for `address_type`.
+- The ship date as Date Type needs the `ship_tos` join with no shipping filter set.
+
+Related: docs/memory/commerce/orders-list-columns.md, docs/memory/commerce/delivered-date-orders-filter.md
