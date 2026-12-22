@@ -490,17 +490,44 @@ function ws_canvas_ai_photo_tool($tool)
 
     return $tool('find_photos', 'Search free photos for a canvas: openverse (CC0 and public domain, needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
         'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search; openverse when left out.'),
-        'q'      => array('type' => 'string', 'description' => 'The words to search for, in English for the best results.'),
-        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '; twenty photos a page.'),
+        'q'      => array('type' => 'string', 'description' => 'The words to search for, in English for the best results: on openverse one or two common words, as a photo has to match every word.'),
+        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '; twenty photos a page. Ask the next page with the q of the answer: the words that found the photos.'),
     ), array());
 }
 
 /**
+ * The answer of the first search that finds a photo, else the last one's; a
+ * search that fails ends it. Pure but for $search.
+ *
+ * @param string[] $queries at least one
+ * @param callable $search  words => ws_canvas_photo_search()'s answer
+ * @return array ws_canvas_photo_search()'s answer, and q: the words that
+ *               found the photos, the first ones when none did
+ */
+function ws_canvas_ai_photo_first($queries, $search)
+{
+    $found = array('error' => '', 'photos' => array(), 'more' => false);
+
+    foreach ($queries as $q) {
+        $found = $search($q);
+
+        if (($found['error'] !== '') || $found['photos']) {
+            return $found + array('q' => $q);
+        }
+    }
+
+    return $found + array('q' => (string) reset($queries));
+}
+
+/**
  * A page of free photos as the search route answers it, or the refusal:
- * find_photos and Claude's canvas-photos route.
+ * find_photos and Claude's canvas-photos route. The first page of a phrase
+ * Openverse finds nothing for is searched by fewer of its words
+ * (ws_canvas_photo_queries()); q tells which words found the photos, for the
+ * next page.
  *
  * @param array $args source, q, page
- * @return array source, page, more, photos; or error (and code: invalid, busy, down)
+ * @return array source, q, page, more, photos; or error (and code: invalid, busy, down)
  */
 function ws_canvas_ai_photo_search($args)
 {
@@ -520,7 +547,10 @@ function ws_canvas_ai_photo_search($args)
         return array('error' => 'Unsplash is not set up on this site; search openverse.', 'code' => 'invalid');
     }
 
-    $found = ws_canvas_photo_search($checked['source'], $checked['q'], $checked['page'], $key);
+    $queries = (($checked['source'] === 'openverse') && ($checked['page'] === 1)) ? ws_canvas_photo_queries($checked['q']) : array($checked['q']);
+    $found = ws_canvas_ai_photo_first($queries, function ($q) use ($checked, $key) {
+        return ws_canvas_photo_search($checked['source'], $q, $checked['page'], $key);
+    });
 
     if ($found['error'] !== '') {
         return array('error' => ($found['error'] === 'busy') ? 'The photo source is busy; try again later.' : 'The photo source did not answer; try again later.', 'code' => $found['error']);
@@ -532,5 +562,5 @@ function ws_canvas_ai_photo_search($args)
         $photos[] = ws_canvas_photo_answer($checked['source'], $record);
     }
 
-    return array('source' => $checked['source'], 'page' => $checked['page'], 'more' => (bool) $found['more'], 'photos' => $photos);
+    return array('source' => $checked['source'], 'q' => $found['q'], 'page' => $checked['page'], 'more' => (bool) $found['more'], 'photos' => $photos);
 }

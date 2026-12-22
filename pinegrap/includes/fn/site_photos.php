@@ -9,9 +9,10 @@
  * Openverse under its free licences only (CC0 and public domain, no credit
  * needed: ws_canvas_photo_openverse_licences()) and kept as the site's files
  * in the public folder "Photos" under the top folder, so the page shows
- * them from the site itself. A band with no photo found keeps its sample.
+ * them from the site itself. A band whose words find too few photos is
+ * searched again by fewer of them; one with no photo found keeps its sample.
  *
- * Memory: docs/memory/designer/site-photos.md
+ * Memory: docs/memory/designer/site-photos.md, site-photos-search.md
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -113,6 +114,54 @@ function pg_site_photos_pick($records, $n, $used)
 }
 
 /**
+ * The photos of each band. A band whose words find fewer unused photos than
+ * it asks for is searched again by the shorter forms of its words
+ * (ws_canvas_photo_queries()) until it has enough. Words searched for an
+ * earlier band are not searched again. Once a search fails (Openverse is busy
+ * or does not answer) nothing more is searched, for this band or the next
+ * ones; the photos found before it are kept.
+ *
+ * @param array    $asks   pg_site_photos_input()'s
+ * @param string[] $used   ids taken already on the run's other pages
+ * @param callable $search words => ws_canvas_photo_search()'s answer
+ * @return array for each band its records
+ */
+function pg_site_photos_find($asks, $used, $search)
+{
+    $out = array();
+    $answers = array();
+    $failed = false;
+
+    foreach ($asks as $ask) {
+        $records = array();
+
+        foreach (($ask['n'] > 0) ? ws_canvas_photo_queries($ask['q']) : array() as $words) {
+            if (!isset($answers[$words])) {
+                if ($failed) {
+                    continue;
+                }
+
+                $answers[$words] = $search($words);
+                $failed = ($answers[$words]['error'] !== '');
+            }
+
+            foreach (pg_site_photos_pick($answers[$words]['photos'], $ask['n'] - count($records), $used) as $record) {
+                $records[] = $record;
+                $used[] = strtolower((string) $record['id']);
+            }
+
+            if (count($records) >= $ask['n']) {
+                break;
+            }
+        }
+
+        $out[] = $records;
+    }
+
+    return $out;
+}
+
+/**
  * The editor's request (designer/site_photos): for each band, the photos
  * found and kept as the site's files, in its order: {id, url, alt, width,
  * height} (the kept file's size in pixels, 0 when unknown). A band
@@ -157,24 +206,20 @@ function pg_site_photos_request($request, $user)
         session_write_close();
     }
 
-    $used = $in['skip'];
+    $found = pg_site_photos_find($in['asks'], $in['skip'], function ($words) {
+        return ws_canvas_photo_search('openverse', $words, 1, '');
+    });
     $out = array();
 
-    foreach ($in['asks'] as $ask) {
+    foreach ($found as $records) {
         $kept = array();
 
-        if ($ask['n'] > 0) {
-            $found = ws_canvas_photo_search('openverse', $ask['q'], 1, '');
-            $records = ($found['error'] === '') ? pg_site_photos_pick($found['photos'], $ask['n'], $used) : array();
+        foreach ($records as $record) {
+            $file = ws_canvas_photo_keep($record, (int) $folder['folder'], $user);
 
-            foreach ($records as $record) {
-                $file = ws_canvas_photo_keep($record, (int) $folder['folder'], $user);
-                $used[] = strtolower((string) $record['id']);
-
-                if ($file !== null) {
-                    $kept[] = array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
-                        'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
-                }
+            if ($file !== null) {
+                $kept[] = array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
+                    'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
             }
         }
 

@@ -8,7 +8,7 @@ module: site_photos
 - #17166: pages made with "Describe it" were mostly centred text bands on white, no picture in the intro, no buttons, every picture the same sample photo. The model could answer only a box's place, heading and kind.
 
 ## What may a drawn box ask now?
-- The describe prompt (`pg_sketch_ai_messages()`) lets each box say `picture` (true/false), `photo` (two to four English words to search a free photo by), `buttons` (0 to 2) and, for an intro, `slides: 3`. `pg_sketch_ai_box_asks()` keeps them: photo only with a picture, slides only for an intro with a picture.
+- The describe prompt (`pg_sketch_ai_messages()`) lets each box say `picture` (true/false), `photo` (a common two-word phrase, `site-photos-search.md`), `buttons` (0 to 2) and, for an intro, `slides: 3`. `pg_sketch_ai_box_asks()` keeps them: photo only with a picture, slides only for an intro with a picture.
 - Prompt rules: the home intro has a picture and one or two buttons and may be a carousel of three; no more than two text bands in a row; a page about the business has a picture or a gallery; a page ends with a call to action or a form.
 - The editor keeps them on the sketch box only when asked (`_sdSketchAsks()`, also in `_sdSketchClean()`; `_saBoxes()`). sketchbuild reads `picture` as the drawn cross; the reader's section carries `asks`, `slides` and `photo`.
 

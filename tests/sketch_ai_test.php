@@ -120,6 +120,7 @@ function test_sketch_ai_messages()
 	pg_assert_true(strpos($m[1]['content'], 'A yoga studio') !== false, 'words as the user message');
 	pg_assert_contains('one of: ' . implode(', ', pg_sketch_ai_kinds()), $m[0]['content'], 'each box may name a kind');
 	pg_assert_contains('only on the page that is for them', $m[0]['content'], 'a system widget only on its own page');
+	pg_assert_contains('a common two-word English phrase', $m[0]['content'], 'photo words short enough for a search that matches every word');
 
 	// The kinds are the sketch reader's, in its order.
 	preg_match('/var KINDS = \[([^\]]*)\]/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_reader.js'), $js);
