@@ -149,8 +149,12 @@ function test_newsroom_comments_no_fixed_block()
 			}
 		}
 		ksort($kinds);
-		pg_assert_same(array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments'),
-			$kinds, $id . ': the four comments widgets');
+		$want = array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments');
+		if ($id === 'pinegrap-magazine') {
+			$want['home_letters'] = 'comments_recent';
+			ksort($want);
+		}
+		pg_assert_same($want, $kinds, $id . ': the comments widgets');
 	}
 }
 

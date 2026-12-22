@@ -35,8 +35,12 @@
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
  * Memberships group, a product per plan and Unlimited renewed monthly
  * ('catalog', _pg_tpl_catalog()); each renews the buyer's membership, which
- * opens the members folder. Only the shop pages need the shop, and the shared parts never
- * link them.
+ * opens the members folder. The home, the plans and the memberships pages
+ * list that group, and the Gift Cards group sells the plans as a present.
+ * Only the shop pages need the shop.
+ *
+ * The Getting Here page's map reads the Gym Places form, a collection the
+ * staff add to.
  *
  * A trainer is a record of the Trainers form, a collection: the staff add
  * one on the new trainer page and the lists show it at once, filtered by
@@ -215,7 +219,7 @@ $gym_css = implode("\n", array(
 
 return array(
     'name'        => lang('Gym'),
-    'version'     => '1.2.1',
+    'version'     => '1.3.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -234,10 +238,10 @@ return array(
         )),
     ),
     // What Publish switches on when it is off: the shop (the memberships,
-    // the monthly renewal and the reviews with stars on a membership's
-    // page) and the designed forms (the trainers, the class bookings and
-    // the join requests).
-    'features'    => array('commerce', 'forms'),
+    // the monthly renewal, the gift cards and the reviews with stars on a
+    // membership's page), the designed forms (the trainers, the class
+    // bookings, the join requests and the places) and the map.
+    'features'    => array('commerce', 'forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 79,
     'icon'        => 'bi-lightning-charge',
@@ -260,6 +264,7 @@ return array(
         lang('Trainers with a page each, filtered by focus, and personal training booked at a free time.'),
         lang('Membership plans with a free trial pass and a join request followed from the account; with the shop on, memberships that open a members\' area.'),
         lang('With the shop on, Unlimited renewed monthly by card until the member pauses or cancels it from My Account, and member reviews with stars on every membership\'s page.'),
+        lang('Gift cards sent by e-mail with their code, and the gym, its bike racks and its car park on a map with the way to each.'),
         lang('Training Notes, a newsletter, an inbox, a staff area and a member help.'),
     ),
 
@@ -305,7 +310,7 @@ return array(
     // The template's own look: the rules of the blocks its pages place and
     // its pgy- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('gym-hero', 'gym-classes', 'booking-week', 'hero-image-bg'), $gym_css),
+        'css'   => pg_design_template_user_styles(array('gym-hero', 'gym-classes', 'booking-week', 'hero-image-bg', 'locations-map'), $gym_css),
         'fonts' => json_encode($gym_fonts),
     ),
 );

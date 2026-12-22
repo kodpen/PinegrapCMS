@@ -223,6 +223,20 @@ $gift_amounts = array(
         'price' => array('USD' => 250, 'EUR' => 250, 'GBP' => 200, 'TRY' => 11000)),
 );
 
+// The first records of the Places collection, on the contact page's map:
+// the office and where help and gifts in kind are taken in.
+$places = array(
+    array('name' => lang('Our office'), 'address' => lang('Sample Street 1, 34000 Istanbul, Türkiye'), 'hours' => lang('Weekdays, 9:00 to 17:00'),
+        'phone' => '+90 555 000 00 00', 'latitude' => '41.0082', 'longitude' => '28.9784',
+        'getting_here' => lang('Ring the bell marked with our name; we are on the ground floor.')),
+    array('name' => lang('Relief warehouse'), 'address' => lang('Harbour Road 14, 34000 Istanbul, Türkiye'), 'hours' => lang('Saturdays, 10:00 to 16:00'),
+        'phone' => '', 'latitude' => '41.0151', 'longitude' => '28.9553',
+        'getting_here' => lang('Volunteers pack the relief kits here; use the blue door by the loading bay.')),
+    array('name' => lang('Coat and blanket drop-off'), 'address' => lang('Market Square 3, 34000 Istanbul, Türkiye'), 'hours' => lang('Every day, 8:00 to 20:00'),
+        'phone' => '', 'latitude' => '41.0055', 'longitude' => '28.9921',
+        'getting_here' => lang('Leave clean, warm clothes with the market office beside the fountain.')),
+);
+
 // What the charity has done, as figures for the home and impact pages:
 // sample figures the site owner changes to its own.
 $impact = array(
@@ -370,6 +384,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $ca
                     $link(lang('Volunteer'), '{{page:volunteer}}', $plain),
                     $link(lang('Volunteer Shifts'), '{{page:volunteer_shifts}}', $plain),
                     $link(lang('Events'), '{{page:events}}', $plain),
+                    $link(lang('Event Calendar'), '{{page:event_calendar}}', $plain),
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
                 )),
                 $column(lang('The Charity'), array(
@@ -396,7 +411,7 @@ $donate_band = function () use ($el, $heading, $para, $link, $container, $row, $
             $row(array(
                 $col(array(
                     $heading('h2', lang('Every gift reaches someone by name.'), 'h3 fw-bold mb-2'),
-                    $para(lang('Give once, give to a campaign, or give your time: each one is put to work in the field.'), 'text-body-secondary mb-0'),
+                    $para(lang('Give once or every month, give to a campaign, or give your time: each one is put to work in the field.'), 'text-body-secondary mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
@@ -498,7 +513,7 @@ $appeal_hero = function ($key, $donors) use ($el, $heading, $para, $link, $span,
     $cause = $causes[$c['cause']]['title'];
     $give = $donate_for($c['title']);
     $amounts = array();
-    foreach ($gift_amounts as $g) $amounts[] = $link($money($g['price']), $give, 'btn btn-outline-primary pg-charity-figure');
+    foreach ($gift_amounts as $g) $amounts[] = $link(str_replace('{var}', $money($g['price']), lang('Give {var}')), $give, 'btn btn-outline-primary pg-charity-figure');
     $card = $fx($el('aside', 'card border shadow-sm p-4', lang('Give to This Campaign'), array(
         $heading('h2', lang('Give to This Campaign'), 'h5 fw-semibold mb-3'),
         $el('div', 'd-flex flex-wrap align-items-baseline column-gap-2 mb-2', lang('Figures'), array(
@@ -566,38 +581,6 @@ $campaign_cards_band = function ($eyebrow, $title, $cards) use ($el, $heading, $
     ));
 };
 
-// A campaign as a card of the Campaign Cards block: its picture, cause and
-// place, title, line, bar, what is raised of its goal and a way to give.
-// The card is the sample of the our-work page; its title opens the
-// campaigns of its cause and its button the donate page on the campaign,
-// both of which stand without the shop.
-$campaign_card = function ($key) use ($el, $heading, $para, $link, $image, $span, $col, $campaigns, $causes, $photo, $money, $raised, $charity_bar, $campaigns_in, $donate_for) {
-    $c = $campaigns[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pch-lift', $c['title'], array(
-            $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('campaign-' . $key, 800, 450), $c['title'], 'object-fit-cover'),
-            )),
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $para($causes[$c['cause']]['title'] . ' · ' . $c['place'], 'small text-body-secondary mb-1'),
-                $el('h3', 'h5 fw-bold mb-2', lang('Title'), array(
-                    $link($c['title'], $campaigns_in($c['cause']), 'link-body-emphasis text-decoration-none'),
-                )),
-                $para($c['summary'], 'small text-body-secondary mb-4'),
-                $el('div', 'mt-auto', lang('Progress'), array(
-                    $charity_bar($c['percent'], $c['title']),
-                    $el('div', 'd-flex flex-wrap justify-content-between column-gap-2 small mt-2 mb-3', lang('Figures'), array(
-                        $span($money($raised($c['goal'], $c['percent'])), 'fw-bold text-body-emphasis pg-charity-figure', lang('Raised')),
-                        $span(str_replace('{var}', (string)$c['percent'], lang('{var}% of the goal')), 'text-body-secondary pg-charity-figure', lang('Percent')),
-                    )),
-                    $para(lang('of a goal of') . ' ' . $money($c['goal']), 'small text-body-secondary pg-charity-figure mb-3'),
-                    $link(lang('Give to This Campaign'), $donate_for($c['title']), 'btn btn-outline-primary w-100'),
-                )),
-            )),
-        )),
-    ), '6', '4');
-};
-
 // Charity: Gift Amounts — the words with Give another amount beside the
 // four amounts, each with what it pays for and a link to give it; the
 // second, the amount every gift's cart opens on, is marked as the most
@@ -613,7 +596,7 @@ $gift_amounts_block = function ($href, $searchable_extra = array()) use ($el, $h
         $cards[] = $col(array(
             $el('article', 'card h-100 border p-4 d-flex flex-column', lang('Gift Amount'), array(
                 $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Card Head'), $head),
-                $heading('h3', $amount, 'display-6 fw-bold mb-2 pg-charity-figure'),
+                $heading('h3', str_replace('{var}', $amount, lang('A gift of {var}')), 'h4 fw-bold mb-2 pg-charity-figure'),
                 $para($g['text'], 'text-body-secondary mb-4'),
                 $link(str_replace('{var}', $amount, lang('Give {var}')), $href, 'btn btn-outline-primary mt-auto align-self-start'),
             )),
@@ -1064,6 +1047,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Post')),
                 $item('report_new', lang('New Report')),
+                $item('place_entry', lang('Add a Place')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),

@@ -56,13 +56,13 @@ function _test_magr_hrefs($tree)
 	return $out;
 }
 
-// Publish switches on the forms, the shop and visitor notifications, every
+// Publish switches on the forms, the shop, visitor notifications and the ads, every
 // name one the platform knows (the version is checked by
 // design_template_magazine_motion_test.php).
 function test_magazine_refresh_version_and_features()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-magazine');
-	pg_assert_same(array('forms', 'commerce', 'site_push'), $tpl['features'], 'features');
+	pg_assert_same(array('forms', 'commerce', 'site_push', 'ads'), $tpl['features'], 'features');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'known feature names');
 }
 
