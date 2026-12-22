@@ -216,6 +216,7 @@ function erp_late_fee_test_draft_run($open)
 
 	$script = '<?php' . "\n"
 		. 'define("PG_ERP_ENTRY", true);' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
 		. '$GLOBALS["open"] = ' . var_export((int) $open, true) . ';' . "\n"
 		. '$GLOBALS["ran"] = array();' . "\n"
 		. <<<'PHP'

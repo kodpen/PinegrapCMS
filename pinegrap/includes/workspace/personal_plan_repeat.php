@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
+
 /** The most times a reader is given at once. */
 const WS_PERSONAL_PLAN_TIMES_MAX = 1000;
 
@@ -100,24 +102,10 @@ function ws_personal_plan_repeat_step_days($frequency, $interval)
  */
 function ws_personal_plan_repeat_day($first, $frequency, $interval, $k)
 {
-    list($y, $m, $d) = array_map('intval', explode('-', $first));
-    $step = max(1, (int) $interval) * max(0, (int) $k);
+    // A rule that is none of the first three is a yearly one here.
+    $frequency = in_array($frequency, array('daily', 'weekly', 'monthly'), true) ? $frequency : 'yearly';
 
-    if (($frequency === 'daily') || ($frequency === 'weekly')) {
-        return gmdate('Y-m-d', gmmktime(0, 0, 0, $m, $d, $y) + $step * (($frequency === 'weekly') ? 7 : 1) * 86400);
-    }
-
-    if ($frequency === 'monthly') {
-        $months = ($y * 12 + ($m - 1)) + $step;
-        $y = intdiv($months, 12);
-        $m = ($months % 12) + 1;
-    } else {
-        $y += $step;
-    }
-
-    $last = (int) gmdate('t', gmmktime(0, 0, 0, $m, 1, $y));
-
-    return sprintf('%04d-%02d-%02d', $y, $m, min($d, $last));
+    return pg_repeat_date($first, $frequency, $interval, $k);
 }
 
 /**

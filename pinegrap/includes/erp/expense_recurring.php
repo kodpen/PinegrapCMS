@@ -34,6 +34,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
+
 /**
  * Whether the recurrence table is there (2026.4.4, 4.96).
  *
@@ -126,17 +128,7 @@ function erp_start_unlock($kind, $id)
  */
 function erp_expense_recurring_step($date, $months, $day)
 {
-    $year = (int) substr((string) $date, 0, 4);
-    $month = (int) substr((string) $date, 5, 2) + max(1, (int) $months);
-
-    while ($month > 12) {
-        $month -= 12;
-        $year++;
-    }
-
-    $last = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
-
-    return sprintf('%04d-%02d-%02d', $year, $month, min(max(1, (int) $day), $last));
+    return pg_repeat_date((string) $date, 'monthly', (int) $months, 1, (int) $day);
 }
 
 /**
