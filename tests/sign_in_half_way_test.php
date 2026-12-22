@@ -94,3 +94,40 @@ function test_half_way_cart_past_billing_joins_the_account()
 	pg_assert_true(!pg_order_joins_at_sign_in(null), 'nor one that is gone');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/connect_user_to_order.php'), 'if (!pg_order_joins_at_sign_in($order)) {') !== false, 'every sign-in path asks it');
 }
+
+function test_half_way_cart_is_priced_for_the_account()
+{
+	// Signed in at the order preview, a member paid the guest's price: the
+	// preview reads the lines and the offers as the cart left them.
+	$code = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $argv[1]);
+define('ECOMMERCE_SHIPPING', false);
+$GLOBALS['calls'] = array();
+function pg_schema_has($table, $column) { return true; }
+function db_item($sql) { return $GLOBALS['order']; }
+function update_order_item_prices() { $GLOBALS['calls'][] = 'prices'; }
+function apply_offers_to_cart() { $GLOBALS['calls'][] = 'offers'; }
+function pg_order_display_begin($order_id) { return null; }
+require PG_FUNCTIONS_DIR . '/includes/fn/market_cart.php';
+$GLOBALS['order'] = json_decode($argv[2], true);
+$_SESSION = array('ecommerce' => json_decode($argv[3], true));
+pg_cart_follow_sign_in();
+pg_cart_follow_sign_in();
+echo json_encode(array($GLOBALS['calls'], isset($_SESSION['ecommerce']['signed_in_order_id'])));
+PHP;
+	$run = function ($order, $ecommerce) use ($code) {
+		return json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' -- '
+			. escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . escapeshellarg(json_encode($order)) . ' ' . escapeshellarg(json_encode($ecommerce)) . ' 2>&1'), true);
+	};
+	$open = array('status' => 'incomplete', 'type' => '');
+
+	pg_assert_same(array(array('prices', 'offers'), false), $run($open, array('order_id' => 7, 'signed_in_order_id' => 7)), 'worked out again, once');
+	pg_assert_same(array(array(), false), $run($open, array('order_id' => 7)), 'nobody signed in');
+	pg_assert_same(array(array(), false), $run($open, array('order_id' => 8, 'signed_in_order_id' => 7)), 'another cart since');
+	pg_assert_same(array(array(), false), $run(array('status' => 'complete', 'type' => ''), array('order_id' => 7, 'signed_in_order_id' => 7)), 'never a placed order');
+
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/connect_user_to_order.php'), "\$_SESSION['ecommerce']['signed_in_order_id'] = ") !== false, 'the sign-in leaves the mark');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/market_cart.php');
+	$begin = substr($src, (int) strpos($src, 'function pg_market_cart_display_begin()'), 200);
+	pg_assert_true(strpos($begin, 'pg_cart_follow_sign_in();') !== false, 'every cart and checkout page asks before it draws');
+}

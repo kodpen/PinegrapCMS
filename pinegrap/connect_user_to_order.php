@@ -42,6 +42,10 @@ function connect_user_to_order() {
         return;
     }
 
+    // The next cart or checkout page works the prices and offers out for the
+    // account (pg_cart_follow_sign_in()).
+    $_SESSION['ecommerce']['signed_in_order_id'] = (int) $order['id'];
+
     if (!pg_order_joins_at_sign_in($order)) {
         return;
     }
