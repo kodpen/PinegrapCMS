@@ -6,7 +6,9 @@
  * a row of ws_scheduled_queue whose request died is taken again, and what it
  * started must not happen a second time. A flow is started under a key that
  * names the row, the row remembers the run it began, a run that ended is
- * not repeated and an action that stopped half way is told as failed.
+ * not repeated and an action that stopped half way is told as failed. An
+ * action or a scheduled message carried out at its own time has no such row:
+ * its claim (running_at) names the run that was begun under it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -70,7 +72,70 @@ function test_workspace_scheduled_start_once_is_wired()
 	$written = strpos($execute, 'ws_scheduled_record_run(');
 	$linked = strpos($execute, 'ws_scheduled_queue_began(');
 	pg_assert_true(($written !== false) && ($linked !== false) && ($written < $linked), 'the row is told its run as soon as it is written');
-	pg_assert_true(strpos($execute, 'SET finished_at = 0') < $linked, 'and only once the run reads as open');
+	pg_assert_contains("ws_scheduled_record_run(\$row, 'done', array(), \$context, 0, \$now, true)", $execute, 'and the run is written open, never as ended first');
 	pg_assert_true($linked < strpos($execute, 'ws_scheduled_do('), 'before the action does anything');
 	pg_assert_true($linked < strpos($execute, 'ws_flow_anchor_start('), 'and before a flow starts');
+}
+
+function test_workspace_scheduled_start_once_what_a_claim_left_behind_does()
+{
+	$once = array('next_run_at' => '1764500000', 'rules' => array(array('type' => 'at', 'repeat' => 'none')));
+	$daily = array('next_run_at' => '1764500000', 'rules' => array(array('type' => 'at', 'repeat' => 'day')));
+	$chained = array('next_run_at' => '0', 'rules' => array(array('type' => 'trigger')));
+	$open = array('id' => 5, 'started_at' => '1764500030', 'finished_at' => '0');
+	$ended = array('finished_at' => '1764500031') + $open;
+
+	foreach (array($once, $daily, $chained) as $row) {
+		pg_assert_same('run', ws_scheduled_left_behind(null, $row), 'nothing was begun');
+	}
+
+	pg_assert_same('stopped', ws_scheduled_left_behind($open, $once), 'it may have posted already');
+	pg_assert_same('stopped', ws_scheduled_left_behind($open, $daily));
+	pg_assert_same('done', ws_scheduled_left_behind($ended, $once), 'only the row was not closed');
+	pg_assert_same('done', ws_scheduled_left_behind($ended, $daily));
+
+	// By hand, before its time: one that runs once had its run, one that
+	// repeats still has this time to carry out.
+	$early = array('started_at' => '1764400000');
+	pg_assert_same('stopped', ws_scheduled_left_behind($early + $open, $once));
+	pg_assert_same('aside', ws_scheduled_left_behind($early + $open, $daily), 'the earlier run is told, this time is carried out');
+	pg_assert_same('run', ws_scheduled_left_behind($early + $ended, $daily));
+
+	pg_assert_same('aside', ws_scheduled_left_behind($open, $chained), 'one with no time of its own is started again');
+	pg_assert_same('run', ws_scheduled_left_behind($ended, $chained));
+}
+
+function test_workspace_scheduled_start_once_what_comes_after_a_run()
+{
+	$now = 1764500100;
+	$once = array('status' => 'active', 'next_run_at' => 1764500000, 'rules' => array(array('type' => 'at', 'date' => date('Y-m-d', 1764500000), 'time' => date('H:i', 1764500000), 'repeat' => 'none')));
+	$often = array('rules' => array(array('type' => 'at', 'date' => date('Y-m-d', 1764500000), 'time' => date('H:i', 1764500000), 'repeat' => 'day', 'every' => 1))) + $once;
+
+	pg_assert_same(array('failed', 0), ws_scheduled_next_state($once, 'failed', $now, false, false), 'one that ran once does not stay due');
+	pg_assert_same(array('done', 0), ws_scheduled_next_state($once, 'done', $now, false, false));
+
+	list($status, $next) = ws_scheduled_next_state($often, 'failed', $now, false, false);
+	pg_assert_same('active', $status, 'one that repeats goes on');
+	pg_assert_true($next > $now, 'from its next time');
+
+	pg_assert_same('paused', ws_scheduled_next_state(array('status' => 'paused') + $often, 'done', $now, true, false)[0], 'paused and run by hand it stays paused');
+	pg_assert_same(array('active', 1764500000), ws_scheduled_next_state($once, 'done', $now, false, true), 'a start from a chain leaves its time');
+}
+
+function test_workspace_scheduled_start_once_its_own_time_is_wired()
+{
+	$execute = pg_test_function_source('ws_scheduled_execute');
+	$settle = strpos($execute, 'ws_scheduled_settle(');
+	pg_assert_true(($settle !== false) && ($settle < strpos($execute, 'SET running_at')), 'asked before the claim that names the run is written over');
+
+	$convert = pg_test_function_source('ws_scheduled_convert');
+	$settle = strpos($convert, 'ws_scheduled_settle(');
+	pg_assert_true(($settle !== false) && ($settle < strpos($convert, 'SET running_at')), 'a conversion takes the same claim');
+
+	$message = pg_test_function_source('ws_scheduled_message_run');
+	$begun = strpos($message, 'ws_scheduled_record_run(');
+	$sent = strpos($message, 'ws_message_send(');
+	$ended = strpos($message, 'ws_scheduled_run_end(');
+	pg_assert_true(($begun !== false) && ($begun < $sent), 'the run is written before the message is posted');
+	pg_assert_true(($ended > $sent) && ($ended < strpos($message, 'ws_message_ask_assistants(')), 'and reads as ended as soon as it is');
 }
