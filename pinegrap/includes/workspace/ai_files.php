@@ -129,7 +129,8 @@ function ws_ai_text_fitting($text, $room)
 
 /**
  * read_file's answer with a file's text: as much of its start as one tool
- * answer holds, cut told when the file goes on. Pure.
+ * answer holds, cut told when the file goes on, or when the reader stopped
+ * at its own limits (truncated_by_reader). Pure.
  *
  * @param array  $answer what the answer holds beside it: message, name, version
  * @param string $kind   text or office
@@ -139,13 +140,13 @@ function ws_ai_text_fitting($text, $room)
 function ws_ai_file_text_answer($answer, $kind, $text)
 {
     $text = (string) $text;
-    $whole = $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
+    $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
+    $whole = !empty($answer['truncated_by_reader']) ? array('text' => $text) + $cut : $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
 
     if (ws_ai_answer_length($whole) <= WS_AI_ANSWER_MAX) {
         return $whole;
     }
 
-    $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
     $cut['text'] = ws_ai_text_fitting($text, WS_AI_ANSWER_MAX - ws_ai_answer_length($cut));
 
     return $cut;
@@ -234,6 +235,30 @@ function ws_ai_file_office_text($read)
     }
 
     return implode("\n", $lines);
+}
+
+/**
+ * What read_file adds for a .csv or .tsv, which it reads as a sheet but a
+ * message_file change writes back as text: the version that change hands
+ * back, and the separator its cells are written with. Empty for every other
+ * file.
+ *
+ * @param string $path the file on disk
+ * @param string $name its name
+ * @param array  $read pg_office_read()
+ * @return array version, separator, written
+ */
+function ws_ai_file_sheet_facts($path, $name, $read)
+{
+    if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
+        return array();
+    }
+
+    return array(
+        'version'   => pg_office_version($path),
+        'separator' => (string) (pg_office_csv_delimiters()[$read['csv']['delimiter']] ?? ','),
+        'written'   => 'text shows each row after its number, its cells parted by a tab. The file itself has no row numbers and parts its cells with separator: write it that way.',
+    );
 }
 
 /**
@@ -568,6 +593,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         if (isset($extra['version'])) {
             $answer['version'] = $extra['version'];
         }
+
+        $answer += ws_ai_file_sheet_facts($path, $name, $read);
     }
 
     $answer = ws_ai_file_text_answer($answer, $as, $text);

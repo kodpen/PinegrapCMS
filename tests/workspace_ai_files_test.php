@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_ai_file_read_as()
 {
@@ -174,4 +175,36 @@ function test_workspace_ai_files_a_picture_is_not_to_be_read()
 	$files = ws_ai_files_to_read($group[0], $group);
 	pg_assert_same(array(51), array_column($files, 'message_id'), 'of files sent together, the others');
 	pg_assert_same(array(50), array_column(ws_ai_files_to_read(array('file_name' => 'list.csv') + $message, array()), 'message_id'), 'a file is read');
+}
+
+// A .csv is read as a sheet, but changed as a text file: without its version
+// a change saved over it was always refused as changed since, and without its
+// separator a semicolon file would be written back with another one.
+function test_workspace_ai_file_csv_can_be_written_back()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_ai_csv_');
+	file_put_contents($path, "Ad;Tutar\nElma;1,50\n");
+	$read = pg_office_read($path, 'liste.csv');
+	$facts = ws_ai_file_sheet_facts($path, 'liste.csv', $read);
+
+	pg_assert_same(pg_office_version($path), $facts['version']);
+	pg_assert_same(';', $facts['separator']);
+	pg_assert_same('', ws_ai_wf_text_version_refusal(true, $facts['version'], pg_office_version($path)), 'saved over with it');
+	pg_assert_same(array(), ws_ai_file_sheet_facts($path, 'liste.xlsx', array('sheets' => array())), 'a workbook has its own (ws_ai_wf_read_extra())');
+	@unlink($path);
+
+	pg_assert_contains('ws_ai_file_sheet_facts($path, $name, $read)', pg_test_function_source('ws_ai_file_tool_run'));
+}
+
+// The reader stops at its own limits (200 columns): what it left out is not
+// a file read whole, so no change may write it back as one.
+function test_workspace_ai_file_cut_by_the_reader_is_cut()
+{
+	$answer = ws_ai_file_text_answer(array('name' => 'wide.csv', 'truncated_by_reader' => true), 'office', "1\ta\tb");
+	pg_assert_same(true, $answer['cut']);
+	pg_assert_contains('Only the first part', $answer['note']);
+	pg_assert_same("1\ta\tb", $answer['text']);
+
+	$whole = ws_ai_file_text_answer(array('name' => 'list.csv', 'truncated_by_reader' => false), 'office', "1\ta\tb");
+	pg_assert_same(false, $whole['cut']);
 }
