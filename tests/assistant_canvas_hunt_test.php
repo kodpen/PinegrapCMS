@@ -165,3 +165,27 @@ function test_assistant_canvas_hunt_empty_steps()
 	), $asked);
 	pg_assert_same('', $kept['error']);
 }
+
+// The canvas passes over a font it does not have and an alignment it does
+// not know: refused here with the ones there are, and told beforehand.
+function test_assistant_canvas_hunt_font_align()
+{
+	$asked = assistant_canvas_hunt_asked(array(array('l1', 'text', 'Title')));
+
+	foreach (array('Playfair Display', 'g:Inter', 'Serif') as $font) {
+		$got = ws_talk_canvas_ops_check(array(array('op' => 'add', 'type' => 'text', 'text' => 'Yaz', 'font' => $font)), $asked);
+		pg_assert_false($got['ok'], $font);
+		pg_assert_contains('sans, serif, hand, display, mono', $got['error']);
+		pg_assert_false(ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => 'l1', 'font' => $font, 'size' => 40)), $asked)['ok'], $font);
+	}
+
+	pg_assert_contains('left, center or right', ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => 'l1', 'align' => 'justify')), $asked)['error']);
+	pg_assert_same('', ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => 'l1', 'font' => 'display', 'align' => 'right')), $asked)['error']);
+	pg_assert_contains('font (sans, serif, hand, display, mono)', ws_talk_canvas_ops_text());
+
+	// The canvas's own list.
+	$model = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js');
+	preg_match('/var TEXT_FONTS = \{(.*?)\n    \};/s', $model, $list);
+	preg_match_all('/^\s+([a-z]+):/m', $list[1] ?? '', $names);
+	pg_assert_same($names[1], ws_canvas_write_stacks());
+}

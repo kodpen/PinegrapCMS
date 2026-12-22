@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
 // The modern looks a layer and the ground may take (canvas_look_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
 // The most layers an outline names, the characters of a layer's text, and
 // the outline's size as the browser sends it, in bytes: room for that many
@@ -816,7 +817,7 @@ function ws_talk_canvas_add_kind($op)
  */
 function ws_talk_canvas_ops_text()
 {
-    return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font, weight, color, align, name; '
+    return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font (' . implode(', ', ws_canvas_write_stacks()) . '), weight, color, align (left, center or right), name; '
         . 'type shape with shape rectangle, ellipse or line, x, y, w, h, color (a shape with a color comes filled), fill (#rrggbb, or "none" for an outline only), stroke (the outline\'s width), radius (a rectangle\'s corners), name; a line takes x, y, x2, y2 for its two ends, color and stroke; '
         . 'type svg with svg (a whole <svg> element with the SVG namespace, cleaned as the canvas\'s Import cleans a file), x, y, w, name; '
         . 'type image with file_id (a picture of Files the person may add), x, y, w, name: its height follows the picture; '
@@ -968,6 +969,15 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
                 // A photo's source and id: checked with its type.
             } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
+            }
+
+            // The canvas passes over a font or an alignment it does not have.
+            if (($key === 'font') && !in_array($value, ws_canvas_write_stacks(), true)) {
+                return $refuse('"font" is one of ' . implode(', ', ws_canvas_write_stacks()) . '.');
+            }
+
+            if (($key === 'align') && !in_array($value, array('left', 'center', 'right'), true)) {
+                return $refuse('"align" is left, center or right.');
             }
 
             $clean[$key] = $value;
