@@ -67,3 +67,18 @@ function test_every_end_of_a_provider_sign_in_sends_the_new_member_notice()
 		pg_assert_same(true, ($notice !== false) && ($notice > strpos($source, 'pg_session_sign_in($user_id')), $file . ' sends it after signing in');
 	}
 }
+
+function test_the_second_step_goes_back_to_the_screen_the_button_was_on()
+{
+	pg_assert_same(array('index.php', '/sign-in'), pg_signin_step_origin('none', '/sign-in'),
+		'a login form: its own page, which prints the sign-in messages');
+	pg_assert_same(array('index.php', ''), pg_signin_step_origin('none', ''), 'no page known: the login screen');
+	pg_assert_same(array('registration_entrance.php', ''), pg_signin_step_origin('create', '/register'),
+		'a sign-up page prints no sign-in messages: the registration screen, which does');
+	pg_assert_same(array('membership_entrance.php', ''), pg_signin_step_origin('membership', '/join'),
+		'the membership screen');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_same(true, strpos($source, 'pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return)') !== false,
+		'signin.php hands both to the second step');
+}

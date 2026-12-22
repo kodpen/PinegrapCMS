@@ -268,7 +268,8 @@ $remember = (REMEMBER_ME == TRUE);
 
 // A provider is not a second factor: an account that has one (or whose
 // role requires one) is asked for it here exactly as after a password.
-pg_mfa_gate($user_id, $username, $send_to, $remember, 'registration_entrance.php');
+list($step_origin, $step_return) = pg_signin_step_origin($signup_mode, $identity['back']);
+pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return);
 pg_device_limit_gate($user_id, $username, $send_to, $remember);
 
 pg_session_sign_in($user_id, $username);

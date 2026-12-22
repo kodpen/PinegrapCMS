@@ -629,7 +629,7 @@ function test_signin_remembers_only_with_remember_me_on()
 	pg_assert_true(strpos($cb, '$remember = (REMEMBER_ME == TRUE);') !== false, 'the flag follows the setting');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, true)') === false, 'no token is kept regardless');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, $remember)') !== false, 'the token follows the flag');
-	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, 'registration_entrance.php')") !== false, 'the second step carries the flag');
+	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, \$step_origin, \$step_return)") !== false, 'the second step carries the flag');
 	pg_assert_true(strpos($cb, 'pg_device_limit_gate($user_id, $username, $send_to, $remember)') !== false, 'the device limit carries the flag');
 	pg_assert_true(preg_match('/if \(REMEMBER_ME == TRUE\) \{\s*setcookie\(\'software\[remember_me\]\', \'true\'/', $cb) === 1, 'the remember-me box cookie only while the setting is on');
 }

@@ -2710,6 +2710,30 @@ function pg_signin_back_url($back, $signup)
 }
 
 /**
+ * Where the second step of a provider sign-in goes back to on Cancel or when
+ * it runs out (pg_mfa_gate()'s $origin and $return_to). A button on a login
+ * form goes back to its own page, which prints the sign-in messages. A
+ * designed registration or membership page prints only its own form's, so
+ * those go to the classic screen, which shows why the visitor is back.
+ *
+ * @param string $signup 'none', 'create' or 'membership'
+ * @param string $back   the page the button was on, '' when not known
+ * @return array array(origin screen, return path)
+ */
+function pg_signin_step_origin($signup, $back)
+{
+    if ($signup === 'create') {
+        return array('registration_entrance.php', '');
+    }
+
+    if ($signup === 'membership') {
+        return array('membership_entrance.php', '');
+    }
+
+    return array('index.php', (string) $back);
+}
+
+/**
  * Ends a sign-in that did not complete on its own screen: what happened, a
  * way back to the page the button was on, and another try with the same
  * provider while it is on. Does not return.
