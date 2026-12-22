@@ -26,7 +26,7 @@ module: panel_favicon
 - The dot sits top right (`cx=19.5 cy=4.5 r=3.6`, `#e5484d`) with a white ring (stroke 1.6) so it reads on red and pink tiles; the dot variant differs from the plain tile only by the `<circle class="d">`.
 
 ## What do browsers without SVG favicons get?
-- After the SVG link: `assets/images/icon-192.png` as a 192 px icon and as `apple-touch-icon`. No per-row PNGs. The Pinegrap Premium screen (`license_check()`, `'favicon' => 'app'`) shows the app icon only.
+- After the SVG link: `assets/images/icon-192.png` as a 192 px icon and as `apple-touch-icon`. Private label: `LOGO_URL`. The Pinegrap Premium screen (`license_check()`, `'favicon' => 'app'`) shows the app icon only.
 
 ## Which screens wear the site's icon?
 - Visitor screens of `output_header_secure()`: `panel-favicon-visitor-screens.md`.
