@@ -296,3 +296,77 @@ function test_doc_head_menu_escape_from_the_more_button()
 	pg_assert_contains("moreWrap.removeEventListener('keydown', onKey);", $script, 'and let go once closed');
 	pg_assert_false(strpos($script, "menuNode.addEventListener('keydown', onKey);") !== false, 'not on the menu alone');
 }
+
+// On a phone the window's own controls stand in the "⋯" menu. One that acts
+// (the canvas's Versions, Data, Languages, Present) left the menu open over
+// the drawer or dialog it opened; one that works inside the menu (a field, a
+// switch, a button with its own popover: Import, "Filter") keeps it open.
+function test_doc_head_slot_press_closes_the_menu_unless_it_works_inside_it()
+{
+	$out = doc_head_test_node('
+		var root = { tagName: "DIV", parentNode: null, getAttribute: function () { return null; } };
+		function node(tag, attrs, parent) {
+			attrs = attrs || {};
+			return {
+				tagName: tag,
+				disabled: !!attrs.disabled,
+				parentNode: parent || root,
+				getAttribute: function (name) { return attrs[name] === undefined ? null : attrs[name]; }
+			};
+		}
+		var importWrap = node("DIV");
+		var importMenu = node("DIV", { role: "menu" }, importWrap);
+		var filterBox = node("DIV", { role: "dialog" });
+		out = {
+			versions: D.slotCloses(node("BUTTON", { "aria-pressed": "false" }), root),
+			icon: D.slotCloses(node("path", {}, node("svg", {}, node("BUTTON"))), root),
+			data: D.slotCloses(node("BUTTON", { "aria-haspopup": "dialog" }), root),
+			view: D.slotCloses(node("I", {}, node("A", { href: "?view=board" })), root),
+			importRow: D.slotCloses(node("BUTTON", { role: "menuitem" }, importMenu), root),
+			importButton: D.slotCloses(node("BUTTON", { "aria-haspopup": "menu", "aria-expanded": "false" }, importWrap), root),
+			filterOpen: D.slotCloses(node("BUTTON", { "aria-expanded": "true" }), root),
+			filterApply: D.slotCloses(node("BUTTON", {}, filterBox), root),
+			field: D.slotCloses(node("INPUT"), root),
+			label: D.slotCloses(node("LABEL"), root),
+			select: D.slotCloses(node("SELECT"), root),
+			toggle: D.slotCloses(node("BUTTON", { role: "switch" }), root),
+			off: D.slotCloses(node("BUTTON", { "aria-disabled": "true" }), root),
+			disabled: D.slotCloses(node("BUTTON", { disabled: true }), root),
+			gap: D.slotCloses(node("SPAN"), root),
+			itself: D.slotCloses(root, root)
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('versions', 'icon', 'data', 'view', 'importRow') as $key) {
+		pg_assert_same(true, $out[$key], $key . ' closes the menu');
+	}
+
+	foreach (array('importButton', 'filterOpen', 'filterApply', 'field', 'label', 'select', 'toggle', 'off', 'disabled', 'gap', 'itself') as $key) {
+		pg_assert_same(false, $out[$key], $key . ' keeps the menu open');
+	}
+}
+
+// The menu closes before the control's own handler runs, with the focus on
+// "⋯": a dialog the control opens then hands the focus back to a button that
+// can be seen, not to the one hidden with the slot.
+function test_doc_head_slot_press_leaves_the_focus_on_the_more_button()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains("holder.addEventListener('click', onSlotPress, true);", $script, 'heard before the control\'s handler');
+	pg_assert_contains('handFocusOn(control);', $script, 'a hidden slot control hands a returned focus to "⋯"');
+}
+
+// Escape in an open popover of the slot (Import's menu, the Filter box) is
+// the popover's, and so are the arrows in a field: the head closed "⋯" with
+// the popover still open in it, and an arrow left the field.
+function test_doc_head_menu_leaves_the_slot_its_keys()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains("inSlot && event.key === 'Escape' && o.slot.querySelector('[aria-expanded=\"true\"]')", $script, 'the popover closes first');
+	pg_assert_contains("inSlot && event.key !== 'Escape' && event.key !== 'Tab' && DH.isField(event.target)", $script, 'a field keeps its arrows');
+}
