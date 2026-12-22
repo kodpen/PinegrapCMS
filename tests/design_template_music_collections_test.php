@@ -213,6 +213,9 @@ function test_music_collections_bindings_name_fields()
 		pg_assert_contains('"show_if":"' . $t . '"', json_encode($d['widgets']['release_detail']['tree']), "the $t button leaves without an address");
 	}
 	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['show_detail']['tree']), 'the ticket button leaves without an address');
+	$note = strpos(json_encode($d['widgets']['show_detail']['tree']), 'the button opens its page');
+	$rest = substr(json_encode($d['widgets']['show_detail']['tree']), $note, 300);
+	pg_assert_contains('"show_if":"ticket_url"', $rest, 'the words about the button leave with it');
 }
 
 // The discography reads ?format=, the tour ?country= and today's date, the

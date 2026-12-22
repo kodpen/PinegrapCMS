@@ -744,7 +744,8 @@ $track_list = function ($sample_key = 'nightbus') use ($el, $heading, $tracks_te
 // A show's row of the tour list: the date (pg-music-day, the width the
 // Music: Tour Dates block gives a show's day, so the cities line up), the city and the country, the
 // venue, the doors, the ticket state and the ticket link (the venue's or a
-// ticket service's page, in a new window), and the show's own page. Every
+// ticket service's page, in a new window; left out when the show has no
+// ticket address), and the show's own page. Every
 // value is bound to the Shows form's field of the same name.
 $show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $bind, $shows, $countries, $ticket_states, $show_on, $attr) {
     $s = $shows[$sample_key];
@@ -774,7 +775,7 @@ $show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $
         $el('div', 'd-flex flex-wrap align-items-center gap-2 flex-shrink-0', lang('Tickets'), array(
             $span($state['title'], 'badge ' . $state['badge'], lang('Ticket State'), $bind('ticket_state')),
             $link(lang('Tickets'), '#', 'btn btn-sm btn-primary px-3', array($attr('rel', 'noopener')),
-                array('target' => '_blank', '_bindings' => array('href' => 'ticket_url'))),
+                array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
         )),
     ));
 };
