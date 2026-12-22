@@ -131,7 +131,7 @@ function test_form_quiz_an_other_answer_can_be_the_correct_one()
 	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'radio button', $rules), 'Other: paris'), 'the text typed');
 	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Other', 'radio button', $rules), 'Other: none of them'), 'the option itself');
 	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Other: Paris', 'radio button', $rules), 'Other: Paris'));
-	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'check box', $rules), array('Rome', 'Other: Paris')));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'check box', $rules), array('Other: Paris')));
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'radio button', $rules), 'Other: Rome'));
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris'), 'Other: Paris'), 'a field without the option');
 }
@@ -171,6 +171,102 @@ function test_form_quiz_a_question_nothing_can_answer_is_not_scored()
 	pg_assert_same(50, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '', 'check box')), array('1' => 'Paris', '2' => array('Yes'))), 'a box to be left empty');
 	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '', 'check box')), array('1' => 'Paris', '2' => '')));
 	pg_assert_same(100, pg_cf_quiz_score(array(_test_quiz_field(1, '0')), array('1' => '0')), 'zero is an answer');
+}
+
+// Correct Answer took one right choice and one of the ticked boxes was
+// enough: ticking every box answered any question.
+function test_form_quiz_several_choices_are_right_as_the_exact_set()
+{
+	$pick = array('multiple' => '1');
+	$all = array('Red', 'Blue', 'Green');
+
+	foreach (array(array('check box', array()), array('pick list', $pick)) as $kind) {
+		$two = _test_quiz_field(1, "Red\r\n\n blue ", $kind[0], $kind[1]);
+		pg_assert_same(true, pg_cf_quiz_right($two, array('Blue', 'Red')), $kind[0] . ': the set, in any order');
+		pg_assert_same(false, pg_cf_quiz_right($two, 'Red'), $kind[0] . ': one missing');
+		pg_assert_same(false, pg_cf_quiz_right($two, array('Red', 'Green')), $kind[0] . ': one missing, a wrong one');
+		pg_assert_same(false, pg_cf_quiz_right($two, $all), $kind[0] . ': one too many, all ticked');
+		pg_assert_same(false, pg_cf_quiz_right($two, ''), $kind[0] . ': none ticked');
+
+		$one = _test_quiz_field(1, 'Red', $kind[0], $kind[1]);
+		pg_assert_same(true, pg_cf_quiz_right($one, array('Red')), $kind[0] . ': a single line');
+		pg_assert_same(true, pg_cf_quiz_right($one, 'Red'), $kind[0] . ': one stored value');
+		pg_assert_same(false, pg_cf_quiz_right($one, $all), $kind[0] . ': a single line, all ticked');
+	}
+
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, '', 'check box'), $all), 'a box to be left empty');
+}
+
+function test_form_quiz_each_line_may_name_a_choice_by_its_text_or_value()
+{
+	$options = array(
+		array('label' => 'Arkansas', 'value' => 'AK'),
+		array('label' => 'California', 'value' => 'CA'),
+		array('label' => 'Texas', 'value' => 'TX'),
+	);
+	$two = _test_quiz_field(1, "California\nAK", 'check box');
+
+	pg_assert_same(true, pg_cf_quiz_right($two, array('AK', 'CA'), $options));
+	pg_assert_same(false, pg_cf_quiz_right($two, array('AK', 'CA', 'TX'), $options));
+	pg_assert_same(false, pg_cf_quiz_right($two, array('AK'), $options));
+
+	$other = _test_quiz_field(1, "Red\nParis", 'check box', array('rules' => '{"other":{"label":"Other"}}'));
+	pg_assert_same(true, pg_cf_quiz_right($other, array('Red', 'Other: paris')));
+	pg_assert_same(false, pg_cf_quiz_right($other, array('Red', 'Other: Rome')));
+}
+
+function test_form_quiz_one_choice_or_a_typed_answer_takes_any_line()
+{
+	$typed = _test_quiz_field(1, "İstanbul\nConstantinople");
+
+	pg_assert_same(true, pg_cf_quiz_right($typed, 'istanbul'));
+	pg_assert_same(true, pg_cf_quiz_right($typed, 'CONSTANTINOPLE'));
+	pg_assert_same(false, pg_cf_quiz_right($typed, 'Ankara'));
+	pg_assert_same(false, pg_cf_quiz_right($typed, 'İstanbul Constantinople'), 'the lines are no one answer');
+	pg_assert_same(false, pg_cf_quiz_right($typed, ''));
+
+	foreach (array('radio button', 'pick list') as $type) {
+		pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, "4\nfour", $type, array('multiple' => '0')), 'Four'), $type);
+	}
+
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, "2006-01-04\n2006-01-05", 'date'), '2006-01-05'));
+	pg_assert_same(100, pg_cf_quiz_score(array($typed), array('1' => 'Istanbul')));
+}
+
+// A ranking is stored as its options in the visitor's order, one a line.
+function test_form_quiz_a_ranking_is_right_in_its_order()
+{
+	$field = _test_quiz_field(1, "Gold\nSilver\nBronze", 'text area', array('rules' => '{"kind":{"is":"ranking","options":["Silver","Gold","Bronze"]}}'));
+
+	pg_assert_same(true, pg_cf_quiz_right($field, "Gold\r\nSilver\r\nBronze"));
+	pg_assert_same(false, pg_cf_quiz_right($field, "Silver\nGold\nBronze"), 'another order');
+	pg_assert_same(false, pg_cf_quiz_right($field, "Gold\nSilver"), 'one missing');
+	pg_assert_same(false, pg_cf_quiz_right($field, 'Gold'), 'a place alone is no order');
+	pg_assert_same(false, pg_cf_quiz_right($field, ''));
+}
+
+// The field screens store one answer a line; a date line keeps its format.
+function test_form_quiz_the_correct_answer_box_keeps_its_lines()
+{
+	pg_assert_same("Red\nBlue", pg_cf_quiz_answer_for_input(" Red \r\n\r\nBlue\r\n", 'check box'));
+	pg_assert_same('', pg_cf_quiz_answer_for_input(" \r\n", 'text box'));
+	pg_assert_same('0', pg_cf_quiz_answer_for_input('0', 'text box'));
+	pg_assert_same("2006-01-04\n2006-01-05", pg_cf_quiz_answer_for_input("2006-01-04\n2006-01-05", 'date'));
+
+	$shown = pg_cf_quiz_answer_for_output("2006-01-04\n2006-01-05", 'date');
+	pg_assert_same("2006-01-04\n2006-01-05", pg_cf_quiz_answer_for_input($shown, 'date'), 'shown the site\'s way and read back');
+	pg_assert_same("a & b\n<c>", pg_cf_quiz_answer_for_output("a & b\n<c>", 'text box'), 'escaped by the screen, once');
+
+	$form = _test_quiz_source('includes/forms/field_form.php');
+	pg_assert_contains('<textarea name="quiz_answer" id="quiz_answer"', $form);
+	pg_assert_contains('id="quiz_answer_help"', $form);
+	pg_assert_contains('<textarea class="form-control form-control-sm mt-1 sd-cf-answer"', _test_quiz_source('assets/js/style_designer.src.js'));
+
+	foreach (array('add_field.php', 'edit_field.php') as $screen) {
+		pg_assert_contains("pg_cf_quiz_answer_for_input(\$_POST['quiz_answer'] ?? '', \$_POST['type'])", _test_quiz_source($screen), $screen);
+	}
+
+	pg_assert_contains('quiz_answer, multiple, ', _test_quiz_source('includes/fn/custom_form.php'), 'a stored form is scored with the field\'s "multiple"');
 }
 
 // A quiz answered all wrong read as null, "no score", through the API.

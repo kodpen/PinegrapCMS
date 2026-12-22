@@ -3319,7 +3319,8 @@ const StyleDesigner = (function () {
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
                     _cfSwitch('sd-cf-quiz', !!rec.quiz_question, _sdT('Quiz question')) +
                     (rec.quiz_question
-                        ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-answer" maxlength="255" placeholder="' + esc(_sdT('The correct answer')) + '" value="' + esc(rec.quiz_answer || '') + '">'
+                        ? '<textarea class="form-control form-control-sm mt-1 sd-cf-answer" rows="3" maxlength="255" placeholder="' + esc(_sdT('The correct answer')) + '" aria-label="' + esc(_sdT('The correct answer')) + '">' + esc(rec.quiz_answer || '') + '</textarea>' +
+                          _cfHint(esc(_sdT('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')))
                         : '') +
                     '</div></div>';
         }

@@ -7252,7 +7252,7 @@ function pg_cf_article_suggest_script()
  * The score of a quiz form's answers, in percent: the questions answered
  * right of those the visitor was asked, 100 with no question. Pure.
  *
- * @param array $fields form_fields rows (id, type, quiz_question, quiz_answer)
+ * @param array $fields form_fields rows (id, type, multiple, quiz_question, quiz_answer, rules)
  * @param array $values the answers by field id, a list for several choices
  * @param array $hidden the fields the visitor was not shown, id => true
  *                      (pg_cf_shown_when_hidden())
@@ -7300,8 +7300,10 @@ function pg_cf_quiz_asks($field)
 }
 
 /**
- * Whether a question's answer is its correct one; of several choices, one
- * of them is enough. Pure.
+ * Whether a question's answer is its correct one. The correct answer holds
+ * one right answer a line: with several choices what is ticked is exactly
+ * those lines, a ranking is in their order, any other question takes any
+ * one of them. Pure.
  *
  * @param array $field a form_fields row
  * @param mixed $given the answer, or a list of them
@@ -7310,8 +7312,121 @@ function pg_cf_quiz_asks($field)
  */
 function pg_cf_quiz_right($field, $given, $options = array())
 {
+    $lines = pg_cf_quiz_answer_lines($field['quiz_answer']);
+    $given = is_array($given) ? $given : array($given);
+
+    if ((count($lines) > 1) && (pg_cf_field_kind($field)['is'] === 'ranking')) {
+        $places = pg_cf_quiz_answer_lines(implode("\n", $given));
+
+        if (count($places) !== count($lines)) {
+            return false;
+        }
+
+        foreach ($lines as $place => $line) {
+            if (!pg_cf_quiz_same($places[$place], $line)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    $exact = pg_cf_quiz_takes_several($field);
+    $met = array();
+
+    foreach ($given as $value) {
+        if (trim((string) $value) === '') {
+            continue;
+        }
+
+        $found = false;
+
+        foreach ($lines as $i => $line) {
+            if (pg_cf_quiz_meets($field, $value, pg_cf_quiz_accepted($field, $line, $options))) {
+                $met[$i] = true;
+                $found = true;
+            }
+        }
+
+        if ($exact && !$found) {
+            return false;
+        }
+    }
+
+    return $exact ? (count($met) === count($lines)) : (count($met) > 0);
+}
+
+/**
+ * A correct answer's lines, one right answer each: spaces around a line and
+ * empty lines are left out. Pure.
+ *
+ * @param string $text form_fields.quiz_answer
+ * @return string[]
+ */
+function pg_cf_quiz_answer_lines($text)
+{
+    return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $text)), 'strlen'));
+}
+
+/**
+ * The Correct Answer box as it is stored: one right answer a line, each in
+ * the field type's stored form.
+ *
+ * @param string $text the posted text
+ * @param string $type form_fields.type
+ * @return string
+ */
+function pg_cf_quiz_answer_for_input($text, $type)
+{
+    $lines = array();
+
+    foreach (pg_cf_quiz_answer_lines($text) as $line) {
+        $lines[] = prepare_form_data_for_input($line, $type);
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * A stored correct answer as the Correct Answer box shows it: each line the
+ * way the site writes the field type. Not escaped.
+ *
+ * @param string $text form_fields.quiz_answer
+ * @param string $type form_fields.type
+ * @return string
+ */
+function pg_cf_quiz_answer_for_output($text, $type)
+{
+    $lines = array();
+
+    foreach (pg_cf_quiz_answer_lines($text) as $line) {
+        // The designer stores a date as it was typed.
+        $lines[] = prepare_form_data_for_output(prepare_form_data_for_input($line, $type), $type, false);
+    }
+
+    return implode("\n", $lines);
+}
+
+// Whether a question's answer is a set of choices: check boxes, or a pick
+// list that takes several.
+function pg_cf_quiz_takes_several($field)
+{
+    return ($field['type'] === 'check box') || (($field['type'] === 'pick list') && !empty($field['multiple']));
+}
+
+/**
+ * What answers one line of a correct answer: the line itself and the values
+ * of the choices it names by their text. Pure.
+ *
+ * @param array  $field   a form_fields row
+ * @param string $line    a line of its correct answer
+ * @param array  $options the field's choices: label and value
+ * @return string[]
+ */
+function pg_cf_quiz_accepted($field, $line, $options)
+{
     // The designer stores a date as it was typed.
-    $answer = prepare_form_data_for_input(trim((string) $field['quiz_answer']), $field['type']);
+    $answer = prepare_form_data_for_input($line, $field['type']);
 
     // A choice sends its value; a correct answer that is no choice's value
     // is read as the text of one.
@@ -7319,8 +7434,7 @@ function pg_cf_quiz_right($field, $given, $options = array())
 
     foreach ((array) $options as $option) {
         if (pg_cf_quiz_same($option['value'], $answer)) {
-            $named = array();
-            break;
+            return array($answer);
         }
 
         if (((string) $option['value'] !== '') && pg_cf_quiz_same($option['label'], $answer)) {
@@ -7328,28 +7442,37 @@ function pg_cf_quiz_right($field, $given, $options = array())
         }
     }
 
-    $answers = array_merge(array($answer), $named);
+    return array_merge(array($answer), $named);
+}
 
-    foreach (is_array($given) ? $given : array($given) as $value) {
-        $said = array(prepare_form_data_for_input($value, $field['type']));
+/**
+ * Whether one value of a visitor's answer is among the accepted ones. Pure.
+ *
+ * @param array    $field    a form_fields row
+ * @param string   $value    one value of the answer
+ * @param string[] $accepted pg_cf_quiz_accepted()
+ * @return bool
+ */
+function pg_cf_quiz_meets($field, $value, $accepted)
+{
+    $said = array(prepare_form_data_for_input($value, $field['type']));
 
-        // "Other" is stored with the text typed beside it: the option and
-        // the text alone are the visitor's answer as well.
-        $other_text = pg_cf_other_text($field, $value);
+    // "Other" is stored with the text typed beside it: the option and the
+    // text alone are the visitor's answer as well.
+    $other_text = pg_cf_other_text($field, $value);
 
-        if ($other_text !== null) {
-            $said[] = pg_cf_field_other($field)['label'];
+    if ($other_text !== null) {
+        $said[] = pg_cf_field_other($field)['label'];
 
-            if ($other_text !== '') {
-                $said[] = $other_text;
-            }
+        if ($other_text !== '') {
+            $said[] = $other_text;
         }
+    }
 
-        foreach ($said as $one) {
-            foreach ($answers as $answer) {
-                if (pg_cf_quiz_same($one, $answer)) {
-                    return true;
-                }
+    foreach ($said as $one) {
+        foreach ($accepted as $answer) {
+            if (pg_cf_quiz_same($one, $answer)) {
+                return true;
             }
         }
     }
@@ -7475,7 +7598,7 @@ function pg_cf_quiz_rescore($form_id)
     }
 
     $fields = (array) db_items(
-        "SELECT id, name, type, quiz_question, quiz_answer, "
+        "SELECT id, name, type, quiz_question, quiz_answer, multiple, "
             . (pg_schema_has('form_fields', 'rules') ? "rules" : "NULL AS rules") . "
         FROM form_fields
         WHERE (page_id = '" . $page_id . "') AND (type != 'information')

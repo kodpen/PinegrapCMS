@@ -518,7 +518,7 @@ if (!$_POST) {
         $sql_quiz = "";
         if (($form_type == 'custom') && ($quiz == 1)) {
             $sql_quiz = "quiz_question = '" . escape($_POST['quiz_question'] ?? '') . "',
-                    quiz_answer = '" . escape(prepare_form_data_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',";
+                    quiz_answer = '" . escape(pg_cf_quiz_answer_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',";
         }
 
         // Only a custom form's text box or text area can be left out of

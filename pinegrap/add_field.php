@@ -353,7 +353,7 @@ if (!$_POST) {
                 $sql_upload_folder_id_value
                 $sql_translate_values_value
                 '" . escape($_POST['quiz_question'] ?? '') . "',
-                '" . escape(prepare_form_data_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',
+                '" . escape(pg_cf_quiz_answer_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',
                 '" . $user['id'] . "',
                 UNIX_TIMESTAMP())";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

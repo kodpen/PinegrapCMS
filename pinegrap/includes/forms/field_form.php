@@ -1278,7 +1278,8 @@ function pg_field_form_cards($liveform, $field, $context)
                         <div class="row">
                             <div class="col-12 my-3">
                                 <label for="quiz_answer" class="form-label">' . lang('Correct Answer') . '</label>
-                                <input value="' . h(prepare_form_data_for_output($field['quiz_answer'], $field['type'], false)) . '" type="text" name="quiz_answer" id="quiz_answer" class="form-control"  maxlength="255"/>
+                                <textarea name="quiz_answer" id="quiz_answer" class="form-control" rows="3" maxlength="255" aria-describedby="quiz_answer_help">' . h(pg_cf_quiz_answer_for_output($field['quiz_answer'], $field['type'])) . '</textarea>
+                                <div id="quiz_answer_help" class="form-text">' . h(lang('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')) . '</div>
                             </div>
                         </div>
                     </div>
