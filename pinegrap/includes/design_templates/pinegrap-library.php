@@ -228,7 +228,7 @@ $library_css = implode("\n", array(
 
 return array(
     'name'        => lang('Public Library'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     'framework'   => 'bootstrap5',
     'order'       => 103,
     'icon'        => 'bi-book',

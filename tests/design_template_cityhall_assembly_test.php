@@ -294,3 +294,18 @@ function test_cityhall_assembly_sample_events()
 	pg_assert_true(isset($tpl['events']) && count($tpl['events']['items']) >= 3, 'sample events');
 	pg_assert_true(in_array('calendars', $tpl['features'], true), 'Calendars are switched on first');
 }
+
+// The calendar's sample council session starts at the hour the council
+// pages give.
+function test_cityhall_council_session_starts_as_the_pages_say()
+{
+	$tpl = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-cityhall.php';
+	$starts = array();
+	foreach ($tpl['events']['items'] as $e) if ($e['name'] === 'Council session') $starts[] = $e['start'];
+	pg_assert_same(1, count($starts), 'one council session');
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-cityhall/parts.php');
+	foreach ($starts as $start) {
+		pg_assert_true(strpos($src, 'on the first Tuesday of each month at ' . $start) !== false, 'the council page');
+		pg_assert_true(strpos($src, 'First Tuesday of the month, ' . $start) !== false, 'the session details');
+	}
+}
