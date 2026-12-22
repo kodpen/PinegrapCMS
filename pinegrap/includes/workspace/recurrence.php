@@ -211,6 +211,42 @@ function ws_recurrence_weekday_names()
 }
 
 /**
+ * The date() pattern of a day the Workspace heads a list with: "24 September,
+ * Thursday" in English and Turkish, the language's own order where it has one
+ * ("mardi 22 décembre", "Dienstag, 22. Dezember", "martes, 22 de diciembre").
+ * Always the day before the month, whatever order the site's dates have. Pure.
+ *
+ * @param bool        $with_year
+ * @param string|null $language a software language code; the active one when null
+ * @return string
+ */
+function ws_written_day_pattern($with_year, $language = null)
+{
+    if (pg_date_day_dot($language, 'day_month') || pg_date_bare($language, 'day_month')
+        || (pg_date_of_word($language, 'day_month') !== '')) {
+        return pg_date_pattern('long', 'day_month', $with_year, $language);
+    }
+
+    return $with_year ? 'j F Y, l' : 'j F, l';
+}
+
+/**
+ * A day as ws_written_day_pattern() writes it, its names in the panel's
+ * language.
+ *
+ * @param int  $time
+ * @param bool $with_year
+ * @return string
+ */
+function ws_written_day_label($time, $with_year)
+{
+    return strtr(date(ws_written_day_pattern($with_year), $time), array(
+        date('l', $time) => ws_recurrence_weekday_names()[(int) date('N', $time)],
+        date('F', $time) => ws_recurrence_month_names()[(int) date('n', $time)],
+    ));
+}
+
+/**
  * @return array month number => name
  */
 function ws_recurrence_month_names()
