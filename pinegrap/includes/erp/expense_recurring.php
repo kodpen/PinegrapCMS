@@ -714,6 +714,33 @@ function erp_expense_recurring_description($recurrence, $date)
 }
 
 /**
+ * What a repeat says about the dates a run skipped in the locked period, ''
+ * when it skipped none.
+ *
+ * @param array $dates  Y-m-d
+ * @return string
+ */
+function erp_expense_recurring_skipped_text($dates)
+{
+    if (empty($dates)) {
+        return '';
+    }
+
+    $shown = array();
+
+    foreach ($dates as $date) {
+        $shown[] = prepare_form_data_for_output($date, 'date', false);
+    }
+
+    return mb_substr(lang(array(
+        'string' => (count($shown) > 1)
+            ? '{var:1} were not written: the books are locked up to {var:2}.'
+            : '{var:1} was not written: the books are locked up to {var:2}.',
+        'vars' => array(implode(', ', $shown), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
+    )), 0, 255);
+}
+
+/**
  * Write the expense of one due date of a repeat, or skip the date when it
  * falls in a locked period. The repeat's row is locked and read again, its
  * date moved on and the expense written in one transaction: a run beside
@@ -722,11 +749,13 @@ function erp_expense_recurring_description($recurrence, $date)
  * date to the next one.
  *
  * @param int    $id
- * @param string $date  Y-m-d the repeat is due
+ * @param string $date     Y-m-d the repeat is due
+ * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
+ *                         on the repeat beside the expense written after
  * @return array ['state' => 'written' | 'skipped' | 'failed' | 'gone',
  *               'next_date' => string, 'ended' => bool, 'error' => string]
  */
-function erp_expense_recurring_write($id, $date)
+function erp_expense_recurring_write($id, $date, $skipped = array())
 {
     $answer = function ($state, $next_date = '', $ended = false, $error = '') {
         return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error);
@@ -761,10 +790,9 @@ function erp_expense_recurring_write($id, $date)
     };
 
     if (erp_lock_refusal($date) !== '') {
-        db("UPDATE erp_expense_recurrences SET " . $moved . ", last_error = '" . escape(mb_substr(lang(array(
-            'string' => '{var:1} was not written: the books are locked up to {var:2}.',
-            'vars' => array(prepare_form_data_for_output($date, 'date', false), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
-        )), 0, 255)) . "' WHERE id = '" . (int) $id . "'");
+        $skipped[] = $date;
+        db("UPDATE erp_expense_recurrences SET " . $moved . ", last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
+            WHERE id = '" . (int) $id . "'");
 
         return erp_tx_commit() ? $answer('skipped', $following, $ended) : $fail(lang('The repeat could not be saved.'));
     }
@@ -813,7 +841,8 @@ function erp_expense_recurring_write($id, $date)
     }
 
     db("UPDATE erp_expenses SET recurrence_id = '" . (int) $id . "' WHERE id = '" . (int) $saved['id'] . "'");
-    db("UPDATE erp_expense_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_expense_id = '" . (int) $saved['id'] . "', last_error = ''
+    db("UPDATE erp_expense_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_expense_id = '" . (int) $saved['id'] . "',
+            last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
         WHERE id = '" . (int) $id . "'");
 
     return erp_tx_commit() ? $answer('written', $following, $ended) : $fail(lang('The expense was not saved.'));
@@ -844,14 +873,16 @@ function erp_expense_recurring_run($today = null, $limit = 50)
         LIMIT " . max(1, (int) $limit)) as $recurrence) {
 
         $date = (string) $recurrence['next_date'];
+        $skipped = array();
 
         for ($round = 0; ($round < 12) && ($date <= $today); $round++) {
-            $made = erp_expense_recurring_write((int) $recurrence['id'], $date);
+            $made = erp_expense_recurring_write((int) $recurrence['id'], $date, $skipped);
 
             if ($made['state'] === 'written') {
                 $result['written']++;
             } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
+                $skipped[] = $date;
             } else {
                 if ($made['state'] === 'failed') {
                     $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];

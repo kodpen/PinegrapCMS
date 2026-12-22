@@ -241,3 +241,25 @@ function test_erp_expense_repeats_hunt_run_leaves_a_repeat_stopped_meanwhile()
 	pg_assert_same(array(), $run['expenses'], 'stopped since the list was read');
 	pg_assert_same('2026-12-05', $run['row']['next_date'], 'its date stays');
 }
+
+// A date skipped in a locked period was said on the repeat and wiped by the
+// next month written in the same run, so nobody saw that it is missing.
+function test_erp_expense_repeats_hunt_skipped_dates_stay_said()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('next_date' => '2026-10-05'), '2026-12-22', '$GLOBALS["lock"] = "2026-11-30";')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-05'), array_column($run['expenses'], 'date'), 'only the open month is written');
+	pg_assert_same(2, $run['result']['skipped'], 'two are skipped');
+	pg_assert_same('2026-10-05, 2026-11-05 were not written: the books are locked up to 2026-11-30.', $run['row']['last_error'], 'both are named');
+}
+
+function test_erp_expense_repeats_hunt_next_run_clears_the_notice()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('last_error' => 'an old notice'), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same('', $run['row']['last_error'], 'a later month written clears it');
+}
