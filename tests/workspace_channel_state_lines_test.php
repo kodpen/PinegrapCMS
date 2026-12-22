@@ -167,14 +167,19 @@ function test_ws_channel_state_lines_written_where_the_change_is()
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_update'), 'ws_channel_state_lines_write(') !== false, 'ws_channel_update');
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_thread_rename'), 'ws_channel_state_lines_write(') !== false, 'ws_thread_rename');
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_set_summary'), 'ws_channel_summary_line(') !== false, 'ws_channel_set_summary');
-	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_move_group'), 'ws_channel_group_line(') !== false, 'ws_channel_move_group');
+	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_move_group'), 'ws_channel_group_line_write(') !== false, 'ws_channel_move_group');
+
+	$remove = ws_channel_state_lines_test_code('ws_group_remove');
+
+	pg_assert_true(strpos($remove, 'ws_channel_group_line_write(') !== false, 'a group taken away moves its channels, so each says so');
+	pg_assert_true(strpos($remove, 'ws_channel_group_line_write(') < strpos($remove, 'ws_group_sync_channel('), 'before the line of who left with its access');
 }
 
 // The lines ring nobody, are not counted as unread and wake no agent: they
 // go through ws_message_system() alone, which writes a system message.
 function test_ws_channel_state_lines_are_quiet_system_lines()
 {
-	foreach (array('ws_channel_state_lines_write', 'ws_channel_set_summary', 'ws_channel_move_group') as $function) {
+	foreach (array('ws_channel_state_lines_write', 'ws_channel_set_summary', 'ws_channel_group_line_write') as $function) {
 		$code = ws_channel_state_lines_test_code($function);
 
 		pg_assert_true(strpos($code, 'ws_message_system(') !== false, $function . ' writes a system line');

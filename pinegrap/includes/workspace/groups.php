@@ -697,6 +697,12 @@ function ws_group_remove($viewer, $group_id)
         $channel = ws_channel($channel_id);
 
         if ($channel) {
+            // The channel's own group is gone: it says where it went, before
+            // who left with the access.
+            if (in_array((int) $channel_id, $channel_ids, true)) {
+                ws_channel_group_line_write($channel, (int) $viewer['id'], $id, (string) $group['name'], $parent_id);
+            }
+
             $result = ws_group_sync_channel($viewer, $channel);
 
             if (!empty($result['added']) || !empty($result['removed'])) {
@@ -1443,12 +1449,7 @@ function ws_channel_move_group($viewer, $channel, $group_id, $preview = false)
 
     $from_id = (int) ($channel['group_id'] ?? 0);
     $from = ($from_id > 0) ? ws_group($from_id) : null;
-    $line = ws_channel_group_line((int) $viewer['id'], $from_id, is_array($from) ? (string) $from['name'] : '', $group_id,
-        ($group_id > 0) ? (string) ws_group($group_id)['name'] : '');
-
-    if (($line !== '') && ws_channel_state_line_due($channel)) {
-        ws_message_system((int) $channel['id'], $line);
-    }
+    ws_channel_group_line_write($channel, (int) $viewer['id'], $from_id, is_array($from) ? (string) $from['name'] : '', $group_id);
 
     // What the sync really did: somebody the question named may have been
     // let in or taken out by another change in between.

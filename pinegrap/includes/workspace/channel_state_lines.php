@@ -213,3 +213,28 @@ function ws_channel_group_line($actor_id, $from_id, $from_name, $to_id, $to_name
 
     return lang(array('string' => '{var:1} moved this channel out of the group “{var:2}”.', 'vars' => array($actor, ws_channel_tie_name($from_name))));
 }
+
+/**
+ * Writes the line of a channel that changed its group: moved by a person, or
+ * left where the group it was in was taken away.
+ *
+ * @param array  $channel   ws_channels row
+ * @param int    $actor_id
+ * @param int    $from_id   the group it was in, 0 for none
+ * @param string $from_name
+ * @param int    $to_id     the group it is in now, 0 for none
+ * @return bool a line was written
+ */
+function ws_channel_group_line_write($channel, $actor_id, $from_id, $from_name, $to_id)
+{
+    $to = ((int) $to_id > 0) ? ws_group((int) $to_id) : null;
+    $line = ws_channel_group_line($actor_id, $from_id, $from_name, $to_id, is_array($to) ? (string) $to['name'] : '');
+
+    if (($line === '') || !ws_channel_state_line_due($channel)) {
+        return false;
+    }
+
+    ws_message_system((int) $channel['id'], $line);
+
+    return true;
+}
