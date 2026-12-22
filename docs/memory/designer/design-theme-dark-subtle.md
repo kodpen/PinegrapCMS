@@ -21,7 +21,7 @@ module: design_themes
 - Success, info, warning and danger are Bootstrap's own and keep their dark subtle backgrounds.
 
 ## What was left as it is?
-- One role's text on the other role's band is not measured by the rule: `.text-secondary` on `.bg-primary-subtle` is 3.91:1 or more (under 4.5 in Silver), `.text-primary` on `.bg-secondary-subtle` 4.14:1 or more (just under 4.5 in five palettes, Electric Blue the lowest).
+- One role's text on the other role's band is not measured by the rule: `.text-secondary` on `.bg-primary-subtle` is under 4.5:1 in four palettes (Silver 3.91, the others 4.44 to 4.49), `.text-primary` on `.bg-secondary-subtle` in six (Electric Blue 3.88, the others 4.41 to 4.49).
 
 ## What guards it?
 - `tests/design_themes_catalog_test.php`: all 68 colours for the background, its border and the three texts on it, and one hash over the light blocks.
