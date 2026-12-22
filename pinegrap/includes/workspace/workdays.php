@@ -700,6 +700,10 @@ function ws_holiday_feed_sync($feed_id)
         return $fail(lang('That address did not answer with a calendar.'));
     }
 
+    if (!ws_ical_is_whole($body)) {
+        return $fail(lang('The calendar file is too long or was cut off, so what was read before is kept.'));
+    }
+
     $from = date('Y-m-d', strtotime('-' . WS_HOLIDAY_FEED_PAST_DAYS . ' days'));
     $to = date('Y-m-d', strtotime('+' . WS_HOLIDAY_FEED_AHEAD_DAYS . ' days'));
     $events = array();
@@ -829,6 +833,23 @@ function ws_holiday_feed_unpack($body)
     $decoded = @gzdecode($body, 8 * 1024 * 1024);
 
     return is_string($decoded) ? $decoded : '';
+}
+
+/**
+ * Whether an iCalendar text was read to its end: its last calendar is closed.
+ * The read keeps the first 4 MB of an answer without saying so, and a server
+ * can stop in the middle of a file; the events after the cut are missing from
+ * such a text, and writing it would remove them from the site. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function ws_ical_is_whole($text)
+{
+    $begin = strripos((string) $text, 'BEGIN:VCALENDAR');
+    $end = strripos((string) $text, 'END:VCALENDAR');
+
+    return ($begin !== false) && ($end !== false) && ($end > $begin);
 }
 
 /**

@@ -3277,6 +3277,7 @@
     "The calendar could not be saved.": "Takvim kaydedilemedi.",
     "The calendar event": "Takvim etkinliği",
     "The calendar event does not exist.": "Takvim etkinliği bulunamadı.",
+    "The calendar file is too long or was cut off, so what was read before is kept.": "Takvim dosyası çok uzun ya da yarıda kesilmiş; bu yüzden daha önce okunanlar korunuyor.",
     "The calendar is hidden and no longer read.": "Takvim gizlendi ve artık okunmuyor.",
     "The calendar was added, but it could not be read: {var:1}": "Takvim eklendi ama okunamadı: {var:1}",
     "The calendar was read: {var:1} days off.": "Takvim okundu: {var:1} tatil günü.",

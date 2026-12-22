@@ -356,6 +356,10 @@ function ws_personal_ical_sync($row)
         return $fail(lang('That address did not answer with a calendar.'));
     }
 
+    if (!ws_ical_is_whole($body)) {
+        return $fail(lang('The calendar file is too long or was cut off, so what was read before is kept.'));
+    }
+
     $events = ws_personal_ical_trim(ws_personal_ical_events($body, strtotime('today -' . WS_PERSONAL_ICAL_PAST_DAYS . ' days'), strtotime('today +' . WS_PERSONAL_ICAL_AHEAD_DAYS . ' days')));
 
     ws_personal_ical_store($feed['id'], $feed['address'], true, $events, "events = '" . count($events) . "', synced_at = '" . $now . "', sync_error = ''");

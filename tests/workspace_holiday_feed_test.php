@@ -184,3 +184,22 @@ function test_workspace_holiday_feed_add_refuses_a_known_address()
 
 	pg_assert_contains('ws_holiday_feed_known(', substr($save, 0, (int) strpos($save, '$liveform->check_form_errors()')), 'the dialog marks it before anything is written');
 }
+
+// A file read only in part, longer than the read keeps or cut off on its way,
+// is not taken: the days after the cut would leave the working calendar.
+function test_workspace_holiday_feed_cut_file_is_not_taken()
+{
+	$whole = ws_holiday_feed_test_sample();
+	$cut = substr($whole, 0, (int) strpos($whole, 'UID:picnic@example.com'));
+
+	pg_assert_true(ws_ical_is_whole($whole), 'a file read to its end');
+	pg_assert_true(ws_ical_is_whole($whole . "\r\n\r\n"), 'blank lines after the end');
+	pg_assert_true(ws_ical_is_whole(strtolower($whole)), 'names in small letters');
+	pg_assert_false(ws_ical_is_whole($cut), 'a file cut in the middle, though it begins as a calendar');
+	pg_assert_false(ws_ical_is_whole($whole . "\r\n" . $cut), 'a second calendar in the file cut off');
+	pg_assert_false(ws_ical_is_whole(''), 'nothing');
+
+	foreach (array('workdays.php', 'personal_ical.php') as $file) {
+		pg_assert_contains('!ws_ical_is_whole($body)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' asks before it writes the days read');
+	}
+}
