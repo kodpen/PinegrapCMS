@@ -186,13 +186,22 @@ function api_page_comments_present($row) {
 
 }
 
+// The name a page is told under in answers, log lines and events: its own, also
+// while it waits in the Recycle Bin under the parked "pgbin_<id>_" one, as
+// the page screens show it.
+function api_page_name($row) {
+
+	return pg_row_shown_name($row['page_name'], $row['page_id'], $row['page_folder'], pg_recycle_bin_folder_id());
+
+}
+
 function api_page_present($row, $with_issues = false) {
 
 	$base = URL_SCHEME . HOSTNAME_SETTING . PATH;
 
 	$out = array(
 		'id'               => (int)$row['page_id'],
-		'name'             => $row['page_name'],
+		'name'             => api_page_name($row),
 		'url'              => $base . encode_url_path($row['page_name']),
 		'folder_id'        => (int)$row['page_folder'],
 		'type'             => $row['page_type'],
@@ -631,12 +640,12 @@ function api_pages_update($params) {
 
 	log_activity(lang(array(
 		'string' => 'Page ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array($existing['page_name'], $app['name'], $app['api_key'])
+		'vars'   => array(api_page_name($existing), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	// pg_announce() keeps the event for the Workspace too, so a page
 	// changed through the API starts flows without a second record.
-	pg_announce('page.updated', array('id' => $id, 'name' => $existing['page_name']), array('listeners' => false));
+	pg_announce('page.updated', array('id' => $id, 'name' => api_page_name($existing)), array('listeners' => false));
 
 	$row = api_row(api_page_select() . " WHERE page.page_id = '" . $id . "' LIMIT 1");
 
@@ -784,7 +793,7 @@ function api_pages_delete($params) {
 	// a page that is no longer there. A draft waiting in an open release
 	// bundle is held the same way, under a code of its own. Asked for both
 	// paths, before the dry run.
-	$held = pg_experiment_variant_hold_message($id, (string)$page['page_name']);
+	$held = pg_experiment_variant_hold_message($id, api_page_name($page));
 
 	if ($held !== '') {
 
@@ -817,7 +826,7 @@ function api_pages_delete($params) {
 
 		}
 
-		api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => $page['page_name'], 'folder_id' => ($bin_id > 0) ? $bin_id : null));
+		api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => api_page_name($page), 'folder_id' => ($bin_id > 0) ? $bin_id : null));
 
 		if ($bin_id <= 0) {
 
@@ -855,7 +864,7 @@ function api_pages_delete($params) {
 
 		log_activity(lang(array(
 			'string' => 'Page ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
-			'vars'   => array($page['page_name'], $app['name'], $app['api_key'])
+			'vars'   => array(api_page_name($page), $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
 
 		api_ok(array(
@@ -876,7 +885,7 @@ function api_pages_delete($params) {
 	// The refusals above - the home page, a system page, the folder right -
 	// are the whole of what can be checked without deleting. What the cleanup
 	// itself would refuse is not knowable until it runs.
-	api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => $page['page_name']));
+	api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => api_page_name($page)));
 
 	$result = pg_delete_page_record($id, array(
 		'id'           => (int)$app['owner']['id'],
@@ -894,7 +903,7 @@ function api_pages_delete($params) {
 
 	log_activity(lang(array(
 		'string' => 'Page ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array($page['page_name'], $app['name'], $app['api_key'])
+		'vars'   => array(api_page_name($page), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	api_ok(array(
