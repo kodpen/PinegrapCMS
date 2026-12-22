@@ -2507,7 +2507,9 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
                 // when the visitor never came back to the store.
                 'card_brand'      => pg_payment_stripe_event_method_name($object),
                 'log'             => array(pg_log_lang(array('string' => 'Stripe reports that payment {var:1} of {var:2} succeeded', 'vars' => array($text('id'), pg_payment_stripe_log_amount($amount, $currency))))),
-                'raw'             => $raw,
+                // Tells this store's order from one of the same number in
+                // another shop on the account (pg_payment_notify_second_payment()).
+                'raw'             => $raw + array('reference_code' => (isset($object['metadata']['reference_code']) && is_string($object['metadata']['reference_code'])) ? trim($object['metadata']['reference_code']) : ''),
             );
 
         case 'payment_intent.payment_failed':

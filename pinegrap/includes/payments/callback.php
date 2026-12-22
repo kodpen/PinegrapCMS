@@ -123,7 +123,7 @@ function pg_payment_notify_attempt_of_order($answer, $order)
  * The orders row a notify() answer names.
  *
  * @param array $answer pg_payment_answer()
- * @return array|null id, status, transaction_id, payment_method, total,
+ * @return array|null id, status, transaction_id, reference_code, payment_method, total,
  *                    paid_at (0 on a schema without the column)
  */
 function pg_payment_notify_order($answer)
@@ -146,7 +146,7 @@ function pg_payment_notify_order($answer)
     // The cancellation's own void records its refund here, not in
     // refunded_amount (pg_payment_notify_refund_known()).
     $refunded .= pg_schema_has('orders', 'refund_status') ? ', refund_status, refund_reference' : '';
-    $columns = "id, status, transaction_id, payment_method, total, " . $paid_at . $charged . $refunded;
+    $columns = "id, status, transaction_id, reference_code, payment_method, total, " . $paid_at . $charged . $refunded;
     $order = db_item("SELECT " . $columns . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
 
     // A payment of an earlier attempt: the order keeps a later one's id.
@@ -208,6 +208,41 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
 }
 
 /**
+ * Whether a taken payment names an order of this store that keeps another
+ * payment: the shopper paid twice (a first payment whose answer was lost).
+ * The order's reference code, which the message carries beside the order id
+ * (raw.reference_code: Stripe's metadata), tells it from an order of another
+ * shop on the same service account. Pure.
+ *
+ * @param array      $answer pg_payment_answer() of notify()
+ * @param array|null $order  pg_payment_notify_order()
+ * @return bool
+ */
+function pg_payment_notify_second_payment($answer, $order)
+{
+    $code = (isset($answer['raw']['reference_code']) && is_string($answer['raw']['reference_code'])) ? $answer['raw']['reference_code'] : '';
+
+    return is_array($order)
+        && in_array($answer['status'], array('paid', 'authorized'), true)
+        && ($code !== '')
+        && ($code === (string) ($order['reference_code'] ?? ''));
+}
+
+/**
+ * The service's own line of a message: its answer's first log line.
+ *
+ * @param string $key
+ * @param array  $answer
+ * @return string
+ */
+function pg_payment_notify_source($key, $answer)
+{
+    return isset($answer['log'][0])
+        ? $answer['log'][0]
+        : pg_log_lang(array('string' => '{var:1} reports {var:2} for payment {var:3}', 'vars' => array(pg_payment_log_name($key), $answer['status'], $answer['transaction_id'])));
+}
+
+/**
  * What the store does with a notify() answer for the order it names. Pure:
  * the caller writes the log lines and raises the alert.
  *
@@ -233,7 +268,9 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
  *                  earlier attempt of it (pg_payment_notify_attempt_of_order()), for its
  *                  total, in the store's currency: 200, and the caller
  *                  completes the order (complete) and writes the log line
- *   alerted        a payment for an order still incomplete that does not
+ *   alerted        a second payment of an order that keeps another one
+ *                  (pg_payment_notify_second_payment()),
+ *                  a payment for an order still incomplete that does not
  *                  match it, a payment for an order cancelled before its
  *                  payment was recorded, a pending payment for another amount, a refund
  *                  for more than the order records as refunded (made on the
@@ -276,13 +313,17 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
             && !(pg_payment_notify_attempt_of_order($answer, $order) && pg_payment_notify_matches_order($answer, $order, $store_currency)))) {
         $outcome['status'] = 'unknown_order';
 
+        if (pg_payment_notify_second_payment($answer, $order)) {
+            $outcome['status'] = 'alerted';
+            $outcome['alert'] = pg_payment_notify_line($key, pg_payment_notify_source($key, $answer), (int) $order['id'], 'second_payment', array('payment' => $order_transaction));
+            $outcome['log'] = array($outcome['alert']);
+        }
+
         return $outcome;
     }
 
     $order_id = (int) $order['id'];
-    $source = isset($answer['log'][0])
-        ? $answer['log'][0]
-        : pg_log_lang(array('string' => '{var:1} reports {var:2} for payment {var:3}', 'vars' => array(pg_payment_log_name($key), $answer['status'], $answer['transaction_id'])));
+    $source = pg_payment_notify_source($key, $answer);
     $outcome['source'] = $source;
 
     if (($answer['status'] === 'paid') && pg_order_payment_pending($order)) {
@@ -418,8 +459,10 @@ function pg_payment_notify_order_voided($order)
  * @param string $source   the service's line (its answer's first log line)
  * @param int    $order_id
  * @param string $result   recorded, not_total, completed, not_completed,
- *                         cancelled, not_matching, known_refund or unchanged
+ *                         cancelled, not_matching, known_refund,
+ *                         second_payment or unchanged
  * @param array  $detail   completed: number (the order number);
+ *                         second_payment: payment (the one the order keeps);
  *                         not_completed: reason
  * @return string
  */
@@ -447,6 +490,9 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
 
         case 'cancelled':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which was cancelled before its payment was recorded. The order was not changed: refund the payment on {var:3}\'s own screen or restore the order.', 'vars' => array($source, $order_id, $service)));
+
+        case 'second_payment':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which keeps another payment, {var:3}: the customer may have paid twice. The order was not changed: check both payments on {var:4}\'s own screen and refund the one that is not owed.', 'vars' => array($source, $order_id, isset($detail['payment']) ? $detail['payment'] : '', $service)));
 
         case 'known_refund':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}. The order already records this refund: the store made it itself. The order was not changed.', 'vars' => array($source, $order_id)));

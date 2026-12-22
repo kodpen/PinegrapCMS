@@ -6,8 +6,8 @@
  * twice (includes/payments/): a charge whose answer was lost is asked about
  * before the shopper is charged again, the shopper reads that the money may
  * have been taken, and a second payment of one order is told to the staff.
- * No service is reached: the stand-ins of payment_stripe_test.php,
- * payment_paypal_test.php and payment_iyzico_test.php answer.
+ * No service is reached: the stand-ins of payment_stripe_test.php and
+ * payment_paypal_test.php answer.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,7 +21,6 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/paypal.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 
 /* ---------------------------------------------------------------------------
@@ -262,4 +261,40 @@ function test_payment_silent_paypal_unknown_capture_starts_no_second_payment()
 		pg_assert_same(payment_paypal_test_state(), $answer['state'], $label . ': the return can still finish it');
 		pg_assert_same(2, count(payment_paypal_test_calls()), $label);
 	}
+}
+
+/* ---------------------------------------------------------------------------
+   The callback: a second payment of one order
+   --------------------------------------------------------------------------- */
+
+function payment_silent_test_stripe_message($type = 'payment_intent.succeeded', $changes = array())
+{
+	return payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event($type, payment_stripe_webhook_test_intent($changes)));
+}
+
+function test_payment_silent_second_payment_of_an_order_is_told_to_the_staff()
+{
+	$order = array('id' => '438', 'reference_code' => 'AB12CD34EF', 'transaction_id' => 'pi_9Second', 'total' => '4714', 'paid_at' => '1760950000');
+
+	foreach (array('complete', 'exported', 'incomplete', 'cancelled') as $status) {
+		$outcome = pg_payment_notify_outcome('stripe', payment_silent_test_stripe_message(), $order + array('status' => $status), 'TRY');
+
+		pg_assert_same('alerted', $outcome['status'], $status);
+		pg_assert_same(200, $outcome['http'], $status);
+		pg_assert_contains('pi_3Abc', $outcome['alert'], $status);
+		pg_assert_contains('pi_9Second', $outcome['alert'], $status . ': both payments are named');
+		pg_assert_contains('#438', $outcome['alert'], $status);
+		pg_assert_false($outcome['complete'], $status);
+		pg_assert_false($outcome['mark_paid'], $status);
+	}
+
+	// Another shop on the same account, by its order's reference code; a
+	// declined first try; a message without the code.
+	$complete = $order + array('status' => 'complete');
+	pg_assert_same('unknown_order', pg_payment_notify_outcome('stripe', payment_silent_test_stripe_message(), array('reference_code' => 'ZZ99ZZ99ZZ') + $complete, 'TRY')['status']);
+	pg_assert_same('unknown_order', pg_payment_notify_outcome('stripe', payment_silent_test_stripe_message('payment_intent.payment_failed'), $complete, 'TRY')['status']);
+	pg_assert_same('unknown_order', pg_payment_notify_outcome('stripe', payment_silent_test_stripe_message('payment_intent.succeeded', array('metadata' => array('order_id' => '438'))), $complete, 'TRY')['status']);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	pg_assert_contains('"id, status, transaction_id, reference_code, payment_method, total, "', $source, 'the receiver reads the code');
 }
