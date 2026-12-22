@@ -57,7 +57,7 @@ function ws_my_tasks_visible_sql($viewer, $where)
 {
     $me = (int) $viewer['id'];
     $any = array("t.creator_id = '" . $me . "'", ws_tasks_person_sql($me));
-    $channel_ids = array_filter(array_map('intval', (array) db_values('SELECT DISTINCT t.channel_id FROM ws_tasks t WHERE ' . $where)));
+    $channel_ids = array_filter(array_map('intval', (array) db_values('SELECT DISTINCT t.channel_id FROM ws_tasks t WHERE ' . $where . ' AND ' . ws_task_live_sql('t'))));
     $readable = array();
 
     if (!empty($channel_ids)) {
@@ -84,7 +84,8 @@ function ws_my_tasks_visible_sql($viewer, $where)
 /**
  * The tasks a view of My Tasks lists with the filters set, only those the
  * reader may see, as SQL on t: the conditions of ws_tasks_list() without a
- * join, for ws_channel_board_tally().
+ * join, for ws_channel_board_tally(). Each query over it adds
+ * ws_task_live_sql() itself, as over ws_channel_board_where().
  *
  * @param array $viewer
  * @param array $filters scope (mine, created, department or all) and the rest
@@ -96,7 +97,6 @@ function ws_my_tasks_where($viewer, $filters)
     $me = (int) $viewer['id'];
     $scope = (string) ($filters['scope'] ?? 'mine');
     $where = ws_tasks_filters_sql(array_diff_key((array) $filters, array_flip(array('ids', 'after', 'ref_type', 'ref_id'))))['where'];
-    $where[] = ws_task_live_sql('t');
 
     if ($scope === 'created') {
         $where[] = "t.creator_id = '" . $me . "'";
@@ -129,7 +129,7 @@ function ws_my_tasks_where($viewer, $filters)
 function ws_my_tasks_mine_ids($user_id, $where, $count)
 {
     return array_map('intval', (array) db_values("SELECT t.id FROM ws_tasks t
-        INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "' WHERE " . $where . "
+        INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "' WHERE " . $where . " AND " . ws_task_live_sql('t') . "
         ORDER BY (a.position > 0), a.position, FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.due_date IS NULL, t.due_date, t.id DESC
         LIMIT " . max(1, (int) $count)));
 }
