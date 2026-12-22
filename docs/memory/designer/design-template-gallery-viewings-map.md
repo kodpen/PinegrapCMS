@@ -9,7 +9,7 @@ description: Art Gallery template 1.4.0 (TF12): private viewings booked online, 
 - `events` key: calendar "Exhibition Events" with a tour, an artist talk, an opening night and a drawing evening 3 to 24 days after Publish ([[design-template-events-key]]). A description names no weekday: the day is counted from the day of publishing.
 - Visit page, section "Map of Places" (`#gl-places-map`): the Map of places block over the Gallery Places collection (`place_entry`, "Add a Place" in the staff bar and shortcuts; two sample places). The footer's address opens it. "Open in maps" stays: it works without the map being on.
 - Gift Cards range (`gift_cards`, `GL-GIFTCARDS-1` and `-2`, made with `'gift_card'`, not shipped) in `$shop_ranges`, so the shop's range links show it.
-- Footer, only while `ECOMMERCE` is on: Gift Cards, Favourites, Track Your Shipment (`track_shipment.php`).
+- Footer, only with the shop ([[design-template-shop-answer]]): Gift Cards, Favourites, Track Your Shipment (`track_shipment.php`).
 - `features` gains `maps`.
 
 ## What was left out?

@@ -56,7 +56,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
 
     if (($session_token === '') || !hash_equals($session_token, $post_token)) {
         http_response_code(403);
-        $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Your session has expired. Reload the page and try again.')) . '</p>';
+        $answer = '<p class="pg-track-note pg-track-error">' . h(pg_session_refusal_message($_COOKIE)) . '</p>';
 
     // Counted once the request is known to come from this page.
     } elseif (pg_shipment_lookup_throttled()) {

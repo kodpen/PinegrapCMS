@@ -39,7 +39,7 @@ function ws_ai_content_scopes()
         'menu_item'  => array('read' => 'pages:read', 'write' => 'pages:write'),
         'short_link' => array('read' => 'pages:read', 'write' => 'pages:write'),
         'folder'     => array('read' => 'pages:read', 'write' => 'pages:write'),
-    ) + ws_ai_agenda_scopes() + ws_ai_campaign_scopes() + ws_ai_cm_scopes();
+    ) + ws_ai_agenda_scopes() + ws_ai_campaign_scopes() + ws_ai_cm_scopes() + ws_ai_dk_scopes();
 }
 
 /**
@@ -118,7 +118,7 @@ function ws_ai_content_kinds()
             'create_reversible' => true,
             'guide'    => 'A new folder names its parent_id and inherits its access; its access and place are changed in the file manager. update renames it. delete only an empty one: no folder, page or file in it and no draft published back into it',
         ),
-    ) + ws_ai_agenda_kinds() + ws_ai_campaign_kinds() + ws_ai_cm_kinds();
+    ) + ws_ai_agenda_kinds() + ws_ai_campaign_kinds() + ws_ai_cm_kinds() + ws_ai_dk_kinds();
 }
 
 /* ---------------------------------------------------------------------------
@@ -345,6 +345,13 @@ function ws_ai_content_allowed($viewer, $type, $record_id = 0)
 
     if ($more !== null) {
         return $more;
+    }
+
+    // The design's writes (ai_design_kinds.php).
+    $design = ws_ai_dk_allowed($viewer, $type);
+
+    if ($design !== null) {
+        return $design;
     }
 
     $role = (int) ($viewer['role'] ?? 9);
@@ -642,7 +649,7 @@ function ws_ai_content_record_of($type, $row)
         $row['__new_window'] = ((string) ($row['link_target'] ?? '') === 'New Window') ? 1 : 0;
     }
 
-    return ws_ai_cm_record_of($type, $row);
+    return ws_ai_dk_record_of($type, ws_ai_cm_record_of($type, $row));
 }
 
 /* ---------------------------------------------------------------------------
@@ -932,7 +939,7 @@ function ws_ai_content_read_kinds()
         'menu_item'  => array('label' => 'Menu items', 'scope' => 'pages:read'),
         'short_link' => array('label' => 'Short links', 'scope' => 'pages:read'),
         'folder'     => array('label' => 'Folders', 'scope' => 'pages:read'),
-    ) + ws_ai_agenda_read_kinds() + ws_ai_campaign_read_kinds() + ws_ai_cm_read_kinds();
+    ) + ws_ai_agenda_read_kinds() + ws_ai_campaign_read_kinds() + ws_ai_cm_read_kinds() + ws_ai_dk_read_kinds();
 }
 
 /**
@@ -955,6 +962,10 @@ function ws_ai_content_read_right($viewer, $kind)
 
     if (isset(ws_ai_campaign_read_kinds()[$kind])) {
         return ws_ai_campaign_read_right($viewer, $kind);
+    }
+
+    if (isset(ws_ai_dk_read_kinds()[$kind])) {
+        return pg_page_bundle_user_may($viewer);
     }
 
     $role = (int) ($viewer['role'] ?? 9);
@@ -1020,6 +1031,8 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $rows = ws_ai_campaign_rows($viewer, $kind, $try, (int) $id, WS_AI_CONTENT_MAX);
     } elseif ($kind === 'glossary_term') {
         $rows = ws_ai_cm_rows($try, (int) $id, WS_AI_CONTENT_MAX);
+    } elseif (isset(ws_ai_dk_read_kinds()[$kind])) {
+        $rows = ws_ai_dk_rows($viewer, $kind, $try, (int) $id, WS_AI_CONTENT_MAX);
     } elseif ($kind === 'menu_item') {
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
@@ -1059,6 +1072,11 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         if ($kind === 'contact_group') {
             ws_ai_seen_record($state, 'group_members', (int) $row['id']);
         }
+
+        // An earlier version is put back under the page's own id.
+        if ($kind === 'page_restore') {
+            ws_ai_seen_record($state, 'page', (int) $row['id']);
+        }
     }
 
     return $out;
@@ -1090,7 +1108,7 @@ function ws_ai_content_search($viewer, &$state, $kind, $tries)
 
     return array('results' => $found, 'count' => count($found), 'matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try one shorter word, a number, or an empty query for the newest.'
-            : 'At most ' . WS_AI_CONTENT_MAX . ', the newest first. Change one with propose_change (type ' . $kind . ').');
+            : 'At most ' . WS_AI_CONTENT_MAX . ', the newest first.' . (($kind === 'design') ? '' : ' Change one with propose_change (type ' . $kind . ').'));
 }
 
 /**
@@ -1118,3 +1136,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_campaign_kinds.php');
 // The glossary terms, translation updates and contact group members proposed
 // the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_more_kinds.php');
+
+// The design's writes: an earlier version of a page, a release bundle, a
+// page's times, ads, auto dialogs and common regions.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_design_kinds.php');

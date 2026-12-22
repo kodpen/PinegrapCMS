@@ -702,9 +702,10 @@ function mailchimp_sync_orders() {
         }
 
         // A market's order keeps its total in the currency it was charged
-        // in: each is read in base, the store's currency in Mailchimp.
+        // in: each is read in base, the store's currency in Mailchimp. A
+        // refund is no money spent.
         $all_time = db_item("
-            SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql('orders.total') . ") AS total FROM orders
+            SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . ") AS total FROM orders
             WHERE " . pg_mailchimp_order_status_sql() . " AND $sql_filter");
 
         $mailchimp_order['customer']['orders_count'] = (int) $all_time['number_of_orders'];

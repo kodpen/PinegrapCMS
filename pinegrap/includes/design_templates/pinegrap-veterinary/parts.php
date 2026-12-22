@@ -562,7 +562,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // the care by pet, the owners' pages, the practice's pages and how to reach
 // it with the opening hours; at the bottom the year and the site's name. The
 // favourites and the parcel's page are listed only while the shop is on.
-$shop_on   = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on   = pg_design_template_shop_on();
 $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
 $footer = function () use ($shop_on, $track_url, $el, $para, $link, $icon, $span, $heading, $species, $practice, $opening_hours, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
@@ -1397,10 +1397,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

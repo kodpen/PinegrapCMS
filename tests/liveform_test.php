@@ -360,3 +360,68 @@ function test_liveform_prepare_select_escapes_marked_option_values()
 		pg_assert_contains('<option value="a&amp;b" selected>A</option>', $form->prepare('<select name="pick"></select>'), 'an unmarked value is printed as given');
 	});
 }
+
+// A stored name used as an option's label (a pick list choice, a country, a
+// field's label) is text on every path that draws a select; a label or value
+// the caller has escaped already is not escaped a second time.
+function test_liveform_select_option_labels_are_text()
+{
+	$name = 'Ali\'s "Çay & Kahve" <b>Şişli</b> 100% \\ 🎁';
+	$escaped = 'Ali&#039;s &quot;Çay &amp; Kahve&quot; &lt;b&gt;Şişli&lt;/b&gt; 100% \\ 🎁';
+	$options = array(
+		$name => $name,
+		'&nbsp;&nbsp;Ağ &amp; Söz' => 'group',
+		$name . ' 2' => '<optgroup>',
+		' ' => '</optgroup>',
+	);
+
+	_test_liveform_with_session(function ($form) use ($name, $escaped, $options) {
+		$form->set('pick', 'options', $options);
+		$form->assign_field_value('pick', $name);
+
+		foreach (array(
+			'prepare()' => $form->prepare('<select name="pick"></select>'),
+			'output_field()' => $form->output_field(array('type' => 'select', 'name' => 'pick', 'options' => $options)),
+		) as $path => $html) {
+			pg_assert_true(strpos($html, '<b>') === false, $path . ': no markup from a label or a value');
+			pg_assert_true(preg_match('/<option value="' . preg_quote($escaped, '/') . '" selected(="selected")?>' . preg_quote($escaped, '/') . '<\/option>/u', $html) === 1, $path . ': the stored choice is whole and selected');
+			pg_assert_contains('>&nbsp;&nbsp;Ağ &amp; Söz</option>', $html, $path . ': an escaped label stays as it is');
+			pg_assert_contains('<optgroup label="' . $escaped . ' 2">', $html, $path . ': a group label is text');
+		}
+	});
+}
+
+// A box ticked by default that was unticked and posted stays unticked when the
+// refused form is drawn again; a form nobody posted keeps the default.
+function test_liveform_unticked_default_box_stays_unticked_after_a_refused_post()
+{
+	_test_liveform_with_session(function ($form) {
+		$box = array('type' => 'checkbox', 'name' => 'enabled', 'value' => '1', 'checked' => 'checked');
+		$request = $_REQUEST;
+		$method = $_SERVER['REQUEST_METHOD'] ?? null;
+
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'first drawn');
+
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_REQUEST = array('id' => '1');
+		$form->add_fields_to_session();
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'opened with a query string');
+
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_REQUEST = array('name' => '');
+		$form->add_fields_to_session();
+		pg_assert_same(false, strpos($form->output_field($box), 'checked="checked"'), 'posted unticked');
+
+		$_REQUEST = array('name' => '', 'enabled' => '1');
+		$form->add_fields_to_session();
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'posted ticked');
+
+		$_REQUEST = $request;
+
+		if ($method === null) {
+			unset($_SERVER['REQUEST_METHOD']);
+		} else {
+			$_SERVER['REQUEST_METHOD'] = $method;
+		}
+	});
+}

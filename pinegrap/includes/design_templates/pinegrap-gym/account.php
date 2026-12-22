@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // shop is on (the address book is a shop page, and only the shop sells the
 // memberships that open the members' area).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 $account_pages = array();
 

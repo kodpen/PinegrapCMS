@@ -72,12 +72,53 @@ function test_designer_block_rule_fixes_every_row()
 		foreach ($row['old'] as $old) {
 			pg_assert_same(0, strpos($old, $row['selector'] . ' '), $name . ': the old text is that rule');
 			pg_assert_false(strpos($old, "\n") !== false, $name . ': one line, as the writers write a rule');
-			pg_assert_same($today, pg_designer_block_rule_fixes_css($old), $name . ': becomes the rule of today');
+			// A rule that gave a part of itself to another one comes with it.
+			$with = isset($row['with']) ? designer_block_rule_fixes_test_today(substr($row['with'], 1)) . "\n" : '';
+			pg_assert_same($with . $today, pg_designer_block_rule_fixes_css($with . $old), $name . ': becomes the rule of today');
+
+			$edited = $with . str_replace(' }', ' --own: 1; }', $old);
+			pg_assert_same($edited, pg_designer_block_rule_fixes_css($edited), $name . ': changed by hand it stays');
 			pg_assert_same($today, pg_designer_block_rule_fixes_css($today), $name . ': the rule of today stays');
 		}
 	}
 
 	pg_assert_same(array('.pg-museum-no', '.pg-restaurant-plate'), array_slice($selectors, 0, 2), 'the museum number and the restaurant plate are listed');
+
+	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch') as $name) {
+		pg_assert_true(in_array('.pg-' . $name, $selectors, true), $name . ' is listed');
+	}
+
+	pg_assert_same(count($selectors), count(array_unique($selectors)), 'one row a rule');
+}
+
+// The dashed border of a campsite area moved from the plot's rule to the
+// area's own: the plot's gives it up only where the area's has it.
+function test_designer_block_rule_fixes_campsite_border_moves_with_its_rule()
+{
+	$old = array();
+
+	foreach (pg_designer_block_rule_fixes() as $row) {
+		$old[$row['selector']] = $row['old'][0];
+	}
+
+	pg_assert_true(isset($old['.pg-campsite-plot'], $old['.pg-campsite-area']), 'both rules are listed');
+
+	$plot = $old['.pg-campsite-plot'];
+	$area = $old['.pg-campsite-area'];
+	$new_plot = designer_block_rule_fixes_test_today('pg-campsite-plot');
+	$new_area = designer_block_rule_fixes_test_today('pg-campsite-area');
+
+	pg_assert_contains('1px dashed', $plot, 'the border was in the plot\'s rule');
+	pg_assert_contains('1px dashed', $new_area, 'and is in the area\'s');
+	pg_assert_same($new_plot . "\n" . $new_area . "\n", pg_designer_block_rule_fixes_css($plot . "\n" . $area . "\n"), 'both, the plot first');
+	pg_assert_same($new_area . "\n" . $new_plot . "\n", pg_designer_block_rule_fixes_css($area . "\n" . $plot . "\n"), 'both, the area first');
+
+	$own_area = str_replace(' }', ' --own: 1; }', $area);
+	pg_assert_same($plot . "\n" . $own_area, pg_designer_block_rule_fixes_css($plot . "\n" . $own_area), 'an area changed by hand keeps its border');
+	pg_assert_same($plot, pg_designer_block_rule_fixes_css($plot), 'and so does one without a rule');
+
+	$own_plot = str_replace(' }', ' --own: 1; }', $plot);
+	pg_assert_same($own_plot . "\n" . $new_area, pg_designer_block_rule_fixes_css($own_plot . "\n" . $area), 'a plot changed by hand stays, the area\'s rule is put right');
 }
 
 function test_designer_block_rule_fixes_changed_rule_stays()
@@ -320,7 +361,14 @@ function test_designer_block_rule_fixes_step_calls_the_runner()
 	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
 	preg_match_all('#\t(\w+)\(\);\s*// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $calls);
 
-	pg_assert_same(1, count(array_keys($calls[1], 'upgrade_2026_11_0_block_rule_fixes', true)), 'the step is called once');
+	// A row added after a step was published reaches the sites that ran it
+	// only through the next step.
+	$steps = array('upgrade_2026_11_0_block_rule_fixes', 'upgrade_2026_11_0_block_rule_fixes_earlier');
+
+	foreach ($steps as $step) {
+		pg_assert_same(1, count(array_keys($calls[1], $step, true)), $step . ' is called once');
+		pg_assert_true(preg_match('/\nfunction ' . $step . '\(\) \{\s+require_once\([^;]+designer_block_rule_fixes\.php\'\);\s+pg_designer_block_rule_fixes_run\(\);\s+\}\n/', $source) === 1, $step . ' loads the module and runs it, nothing else');
+	}
+
 	pg_assert_same(count($calls[2]), count(array_unique($calls[2])), 'every label of the call list is used once');
-	pg_assert_true(preg_match('/\nfunction upgrade_2026_11_0_block_rule_fixes\(\) \{\s+require_once\([^;]+designer_block_rule_fixes\.php\'\);\s+pg_designer_block_rule_fixes_run\(\);\s+\}\n/', $source) === 1, 'the step loads the module and runs it, nothing else');
 }

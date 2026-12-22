@@ -410,7 +410,7 @@ function pg_short_link_options_list($options)
 // Recycle Bin, the way the classic edit screen keeps it selected; anything else
 // in the bin is refused, since a list drawn before it was deleted can still
 // post it.
-function pg_short_link_read_request($request, $user, $current = null)
+function pg_short_link_read_request($request, $user, $current = null, $shop_on = null)
 {
     // A value posted as a list (product_id[]=x) counts as not given: cast, it
     // logged "Array to string conversion" and the link was saved as "Array".
@@ -422,6 +422,12 @@ function pg_short_link_read_request($request, $user, $current = null)
 
     if (in_array($type, pg_short_link_types(), true) == false) {
         return array('error' => 'destination_type', 'message' => lang('The destination type is not valid.'));
+    }
+
+    // With the shop switched off only the type the link already has may lead
+    // into it.
+    if (pg_shop_choice_refused($type, array('product_group', 'product'), $current['destination_type'] ?? '', $shop_on)) {
+        return array('error' => 'destination_type', 'message' => lang('E-commerce is not enabled on this site.'));
     }
 
     $page_id = 0;

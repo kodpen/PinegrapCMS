@@ -62,7 +62,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 // ── Node builders ───────────────────────────────────────────────────────
 // Same shapes the editor's createNode() produces; the editor gives every
@@ -648,10 +648,10 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -3224,7 +3224,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            'https://placehold.co/128x128/ccfbf1/0f766e?text=Dr', lang('Photo')),
+                            'https://placehold.co/128x128/ccfbf1/0f766e?text=Dr', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Dr. Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                             $para(lang('Family Medicine'), 'small text-primary fw-semibold mb-2', $bind('job_title')),

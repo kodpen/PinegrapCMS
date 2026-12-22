@@ -7,6 +7,7 @@ description: The Workspace windows that make something (block windows, "Add a ta
 - The writing box's block windows built by `modal()` in `assets/js/workspace_editor.js`: "Design a table" (new and edited, My Notes and a channel message), "Calculation", "Design a checklist", "Share code".
 - The channel's "Add a table" window (`open()` in `workspace_table_window.js`) and "Write a note" / Insert › "Document" (`write()` in `workspace_channel_notes.js`).
 - A channel note's Edit window already did (`edit()`, `note-document-head.md`); these copy its pattern since #16192 (issue #16180).
+- The form drawers of `offcanvas()` (New task, poll, event, mail, plan …) and a Data table's drawers, through the panel's keeper: `ui/form-keeper.md`.
 
 ## What happens on a close?
 - The head's Close (Back on a phone; "Cancel" on the old frame without the head's script), Escape or a press outside fires the dialog's `hide`. While the window changed, `event.preventDefault()` keeps it and `PGWsKit.ask()` asks "Close without saving? What you changed in this window is lost." with "Discard the changes". A yes closes it; No or Escape keeps it with its contents.

@@ -558,6 +558,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-284.md: Which record texts join the Translations screen? (architect, 2026-12-22, #17922)
 - decisions-made-product-284.md: What does the booking widget say after a booking? (architect, 2026-12-22, #17785)
 - decisions-made-product-284.md: What does an erasure do to ERP log lines? (architect, 2026-12-22, #17734)
+- decisions-made-product-285.md: Do free photo searches go through Kodpen's API? (owner, 2026-12-22)
+- decisions-made-product-285.md: Which sources, and who chooses them? (owner, 2026-12-22)
+- decisions-made-product-285.md: What happens to an Unsplash key a site typed itself? (owner, 2026-12-22)
+- decisions-made-product-285.md: What leaves the site with a search? (architect, 2026-12-22, following the decision above)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
@@ -2509,6 +2513,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
 - workspace/personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
+- workspace/pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids
 - workspace/pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked
 - workspace/pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes
 - workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone

@@ -179,3 +179,11 @@ function test_application_review_save_fails_once_the_review_was_sent()
 
 	pg_assert_contains("if (mysqli_affected_rows(db::\$con) < 1) {\n            return in_array((int) db_value(\"SELECT status FROM application_reviews WHERE id = '\" . (int) \$review['id'] . \"'\"), array(0, 1), true);", $save, 'nothing written: still open?');
 }
+
+// A reminder the job reaches late says the days really left.
+function test_application_reminder_subject_says_the_days_really_left()
+{
+	pg_assert_same('Grants: the round ends in 3 days', pg_application_reminder_subject('Grants', 3), 'on time');
+	pg_assert_same('Grants: the round ends in 2 days', pg_application_reminder_subject('Grants', 2), 'the three days\' reminder sent a day and a half late');
+	pg_assert_same('Grants: the round ends within a day', pg_application_reminder_subject('Grants', 1), 'the last day');
+}

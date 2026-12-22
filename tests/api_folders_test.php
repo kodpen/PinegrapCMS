@@ -87,8 +87,8 @@ function test_api_folders_within_finds_the_folder_and_its_branch()
 }
 
 // aclfolder rows by folder and user, as api_folder_acl() loads them: user 7
-// reads 10, user 8 edits 10, user 9 reads 20 until 2026-12-31 and is shut out
-// of 12 by an expired row.
+// reads 10, user 8 edits 10, user 9 reads 20 until 2026-12-31 and holds an
+// ended row on 12.
 function api_folders_test_acl()
 {
 	return array(
@@ -105,16 +105,59 @@ function api_folders_test_acl()
 	);
 }
 
-function test_api_folders_readers_come_from_the_nearest_row_of_each_user()
+function test_api_folders_readers_come_from_the_rows_on_the_way_up()
 {
 	$tree = api_folders_test_tree();
 	$acl = api_folders_test_acl();
 
 	pg_assert_same(array(7 => '9999-12-31', 8 => '9999-12-31'), api_folder_readers_walk($tree, $acl, 11, '2026-10-26'), 'inherited from 10');
-	pg_assert_same(array(7 => '9999-12-31', 8 => '9999-12-31'), api_folder_readers_walk($tree, $acl, 12, '2026-10-26'), 'an expired row shuts its user out and stops the walk for them only');
+	pg_assert_same(array(7 => '9999-12-31', 8 => '9999-12-31'), api_folder_readers_walk($tree, $acl, 12, '2026-10-26'), 'an ended row lets nobody in');
 	pg_assert_same(array(9 => '2026-12-31'), api_folder_readers_walk($tree, $acl, 20, '2026-10-26'), 'a row with an end date');
 	pg_assert_same(array(), api_folder_readers_walk($tree, $acl, 20, '2027-01-01'), 'that row once it has ended');
 	pg_assert_same(array(9 => '2026-12-31'), api_folder_readers_walk($tree, $acl, 11, '2026-10-26', array(11 => array('parent' => 20, 'access' => ''))), 'after 11 is moved under 20');
+}
+
+// As pg_folder_private_access(): an ended row counts as no row, so a folder
+// above still opens the one below.
+function test_api_folders_readers_an_ended_row_leaves_the_folder_above_open()
+{
+	$tree = api_folders_test_tree();
+	$ended = array('rights' => 1, 'expires' => '2026-01-01');
+
+	foreach (array('9999-12-31' => array('rights' => 1, 'expires' => '0000-00-00'), '2026-12-31' => array('rights' => 1, 'expires' => '2026-12-31'), '2026-10-26' => array('rights' => 1, 'expires' => '2026-10-26')) as $until => $row) {
+		pg_assert_same(array(7 => $until), api_folder_readers_walk($tree, array(12 => array(7 => $ended), 10 => array(7 => $row)), 12, '2026-10-26'), 'the folder above opens it until ' . $until);
+	}
+
+	pg_assert_same(array(7 => '9999-12-31'), api_folder_readers_walk($tree, array(12 => array(7 => $ended), 10 => array(7 => array('rights' => 2, 'expires' => '0000-00-00'))), 12, '2026-10-26'), 'edit rights above');
+	pg_assert_same(array(), api_folder_readers_walk($tree, array(12 => array(7 => $ended), 10 => array(7 => $ended)), 12, '2026-10-26'), 'ended on both');
+	pg_assert_same(array(8 => '9999-12-31'), api_folder_readers_walk($tree, array(12 => array(7 => $ended), 10 => array(8 => array('rights' => 1, 'expires' => '0000-00-00'))), 12, '2026-10-26'), 'somebody else\'s row above opens it to them only');
+}
+
+// The nearer row ends first and the one above takes over: the last day of
+// access is the latest of the valid rows.
+function test_api_folders_readers_keep_the_latest_end_on_the_way_up()
+{
+	$tree = api_folders_test_tree();
+	$short = array('rights' => 1, 'expires' => '2026-11-30');
+	$long = array('rights' => 1, 'expires' => '2026-12-31');
+	$forever = array('rights' => 1, 'expires' => '0000-00-00');
+
+	pg_assert_same(array(7 => '2026-12-31'), api_folder_readers_walk($tree, array(12 => array(7 => $short), 10 => array(7 => $long)), 12, '2026-10-26'), 'the later end above');
+	pg_assert_same(array(7 => '2026-12-31'), api_folder_readers_walk($tree, array(12 => array(7 => $long), 10 => array(7 => $short)), 12, '2026-10-26'), 'the later end below');
+	pg_assert_same(array(7 => '9999-12-31'), api_folder_readers_walk($tree, array(12 => array(7 => $short), 10 => array(7 => $forever)), 12, '2026-10-26'), 'no end above');
+}
+
+// A page moved from a folder its reader's access has ended on, into a private
+// folder that reader still opens through the folder above, is widened.
+function test_api_folders_a_move_that_reaches_a_reader_with_an_ended_row_widens()
+{
+	$tree = api_folders_test_tree();
+	$acl = array(12 => array(7 => array('rights' => 1, 'expires' => '2026-01-01')), 10 => array(7 => array('rights' => 1, 'expires' => '0000-00-00')));
+
+	$held = api_folder_readers_walk($tree, $acl, 12, '2026-10-26');
+
+	pg_assert_same(true, api_folder_viewers_widen(array(), $held), 'into it from a folder closed to that reader');
+	pg_assert_same(false, api_folder_viewers_widen($held, api_folder_readers_walk($tree, $acl, 11, '2026-10-26')), 'out of it to a folder the same reader opens');
 }
 
 function test_api_folders_readers_widen_when_a_user_gains_or_keeps_access_longer()

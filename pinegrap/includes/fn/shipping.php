@@ -2459,7 +2459,8 @@ function pg_shipping_report_day_name($date, $month_day, $language = null)
  * requires (update_address_book.php) are all filled, the state and the zip
  * code when the country asks for them. A refused or half-typed step (the
  * express order saves its recipients on every update, before any field is
- * required) then never overwrites a saved address with a broken one. Pure.
+ * required) then never overwrites a saved address with a broken one, nor
+ * with one whose end would be cut (pg_address_text_field()). Pure.
  *
  * @param array $values         first_name, last_name, address_1, city, state,
  *                              zip_code, country as posted
@@ -2483,6 +2484,12 @@ function pg_address_book_writable(array $values, $state_required, $zip_required)
         $value = $values[$field] ?? '';
 
         if (!is_scalar($value) || (trim((string) $value) === '')) {
+            return false;
+        }
+
+        $length = pg_address_text_field($field);
+
+        if (($length !== null) && (mb_strlen((string) $value) > $length[0])) {
             return false;
         }
     }

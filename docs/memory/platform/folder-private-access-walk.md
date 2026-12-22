@@ -15,7 +15,7 @@ description: Who opens a private folder: a valid aclfolder row on it or on any f
 - `get_page.php`, `get_file.php`, `get_photo_gallery.php` (two places), `pg_course_member_has_folder()` (`fn/course_blocks.php`), and `pg_folder_view_access()` for everything that asks `check_view_access()`.
 
 ## Which walks decide it on their own?
-- `api_folder_readers_walk()` (`includes/api/resources/folders.php`; also used by `workspace/change_page.php`): the nearest row decides and an ended row shuts out, so the widening check can miss a reader (`api/api-folder-access-widening.md`).
+- `api_folder_readers_walk()` (`includes/api/resources/folders.php`; also used by `workspace/change_page.php`) lists the readers with the same rule, and their last day: the latest of a user's valid rows on the way up (`api/api-folder-readers-ended-access.md`).
 - `pg_course_member_acl_sql()` (`fn/courses_admin.php`) is a list of learners, ended ones too, not an access answer. `pg_folder_edit_access()` reads rights 2 only, which have no end date.
 
-Tests: `tests/folder_private_access_test.php` (every combination of rows over three folders).
+Tests: `tests/folder_private_access_test.php` (every combination of rows over three folders, the API's reader list held to the same answer).

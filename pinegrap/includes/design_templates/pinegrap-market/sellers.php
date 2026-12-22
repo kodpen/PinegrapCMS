@@ -43,7 +43,7 @@ $seller_featured_answers = array('yes' => lang('Yes'), 'no' => lang('No'));
 // under "Shops" whose key is the maker's key in $sellers): the sample of
 // the record's shop address. Without the shop there is no shop page, so
 // the address is empty and the maker page's shop button leaves.
-$seller_shop_on  = defined('ECOMMERCE') && ECOMMERCE;
+$seller_shop_on  = pg_design_template_shop_on();
 $seller_shop_url = function ($key, $shop_on) {
     return $shop_on ? '{{page:shop}}/{{product_group_path:' . $key . '}}' : '';
 };

@@ -563,7 +563,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categories, $studio, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     // The vouchers page is the shop's: linked only while the shop is on.
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $shop_on = pg_design_template_shop_on();
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -1054,10 +1054,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

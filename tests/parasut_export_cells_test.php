@@ -60,5 +60,5 @@ function test_parasut_export_uses_the_shared_writer()
 	pg_assert_same(1, substr_count($block, "pg_xlsx_write_layout(pg_parasut_sheet_layout('contacts'), "), 'the contacts workbook');
 	pg_assert_true(strpos($block, "pg_parasut_sheet_layout('invoices')") !== false, 'invoice sheet head');
 	pg_assert_true(strpos($block, "pg_parasut_sheet_layout('contacts')") !== false, 'contacts sheet head');
-	pg_assert_true(strpos($block, "array(2 => 'd.mm.yyyy', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00')") !== false, 'the column formats');
+	pg_assert_true(strpos($block, "array(2 => 'd.mm.yyyy', 4 => '#,##0.0000', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00')") !== false, 'the column formats');
 }

@@ -662,7 +662,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // on: a visitor who is not signed in has no other way to the flowers they
 // saved.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $occasions, $event_services, $florist, $query, $attr) {
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $shop_on = pg_design_template_shop_on();
     $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
@@ -1256,10 +1256,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

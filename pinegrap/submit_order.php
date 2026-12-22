@@ -3492,9 +3492,11 @@ function submit_order($type) {
     // What auto-registration did, for the address book and the receipt.
     $registration = pg_order_auto_register_none();
 
-    // If auto-registration is enabled and the user is not logged in or is ghosting, then deal with
-    // auto-registration.
-    if ($auto_registration and (!USER_LOGGED_IN or $ghost)) {
+    // If auto-registration is enabled, or a line grants private access to a folder, which needs an
+    // account, and the user is not logged in or is ghosting, then deal with auto-registration.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or

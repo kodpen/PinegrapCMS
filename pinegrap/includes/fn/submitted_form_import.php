@@ -199,3 +199,23 @@ function pg_submitted_form_import_field($matches, $heading)
 
     return pg_field_form_pick_by_name($rows, trim((string) $heading));
 }
+
+/**
+ * Why a form picker has nothing to choose: a User who may edit no form's
+ * folder is told so and who opens one; anybody else has no form yet. ''
+ * while there is a form to choose. Pure.
+ *
+ * @param int|string $role  the user's role
+ * @param int        $forms how many forms the picker offers
+ * @return string plain text, not escaped
+ */
+function pg_form_picker_empty_reason($role, $forms)
+{
+    if ((int) $forms > 0) {
+        return '';
+    }
+
+    return ((int) $role < 3)
+        ? lang('No form yet.')
+        : lang('No form is in a folder you may edit. A manager gives you the folder on your user account.');
+}

@@ -22,6 +22,10 @@
  * back in UTF-8 (pg_request_uri_utf8()): IIS hands the path over in the
  * server's ANSI code page.
  *
+ * Whether the visitor's browser keeps cookies at all is read here as well
+ * (pg_request_sent_no_cookies()), with the sentence a request without a
+ * session is refused with (pg_session_refusal_message()).
+ *
  * Loaded by functions.php, and on its own by get_file.php, router.php, the
  * router's page cache module and prototype.php, which read the request
  * before functions.php. The peer check requires
@@ -503,4 +507,40 @@ function pg_secure_mode_loop_guard_translator($language)
 function pg_secure_mode_loop_guard_message($test_page_url)
 {
     return pg_secure_mode_loop_guard_text($test_page_url, pg_secure_mode_loop_guard_translator(pg_secure_mode_loop_guard_language()));
+}
+
+/**
+ * Whether a request that follows a page of the site came without a single
+ * cookie: the browser refuses them, or shows the page inside another site
+ * and sends none there. The site sets several, so one that did arrive
+ * proves the browser keeps cookies and only the session was lost. A first
+ * request answers true as well, so ask only where a page came before. Pure.
+ *
+ * @param array $cookies $_COOKIE
+ * @return bool
+ */
+function pg_request_sent_no_cookies(array $cookies)
+{
+    return ($cookies === array());
+}
+
+/**
+ * The sentence for a request refused because its token does not match the
+ * session: that cookies are needed where the browser sent none, since a
+ * reload changes nothing there, else that the session has expired. Plain
+ * text; validate_token_field() words the same two cases for a whole page.
+ *
+ * @param array $cookies $_COOKIE
+ * @param bool  $sign_in the page asks for a sign-in after the reload
+ * @return string
+ */
+function pg_session_refusal_message(array $cookies, $sign_in = false)
+{
+    if (pg_request_sent_no_cookies($cookies)) {
+        return lang('This needs cookies, and your browser did not send any. Allow cookies for this site and try again. If this page is shown inside another site, open it in its own window.');
+    }
+
+    return $sign_in
+        ? lang('Your session has expired. Reload the page and sign in again.')
+        : lang('Your session has expired. Reload the page and try again.');
 }

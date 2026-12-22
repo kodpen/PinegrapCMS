@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The control panel's address for the staff area's button, and whether the
 // shop is on (the address book is a shop page).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 $account_pages = array();
 
@@ -636,7 +636,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            $portrait(lang('Selin Aras'), 128), lang('Photo')),
+                            $portrait(lang('Selin Aras'), 128), lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Selin Aras'), 'h6 fw-semibold mb-0', $bind('full_name')),
                             $para(lang('Wedding Planner'), 'small text-primary fw-semibold mb-2', $bind('job_title')),

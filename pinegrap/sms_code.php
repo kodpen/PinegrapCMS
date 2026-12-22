@@ -60,7 +60,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
 pg_request_single_values(array('purpose', 'token', 'phone'));
 
 if (!pg_sms_code_token_ok($_SESSION['software']['token'] ?? '', $_POST['token'] ?? '')) {
-    sms_code_answer('session', lang('Your session has expired. Reload the page and try again.'), 403);
+    sms_code_answer('session', pg_session_refusal_message($_COOKIE), 403);
 }
 
 if ((string) ($_POST['purpose'] ?? '') !== 'cod') {

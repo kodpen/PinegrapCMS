@@ -1629,6 +1629,12 @@ $(document).ready(function () {
             }
         });
 
+        // A send another script stopped after this guard counted it
+        // (pg_form_keeper.js): the next press is a first one.
+        window.pgSubmitGuardForget = function (el) {
+            pg_sent.delete(el);
+        };
+
         // Back to this page from the history: everything on it can be sent
         // again.
         window.addEventListener('pageshow', function (e) {
@@ -13668,6 +13674,9 @@ var pgSettingsModal = (function () {
 
     function working() { return busy > 0; }
 
+    // For the page's leave question (assets/js/pg_form_keeper.js).
+    function unsaved() { return dirty; }
+
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
     // descendants only, so asking the dialog for .pg-sm found nothing.
@@ -15083,8 +15092,13 @@ var pgSettingsModal = (function () {
         // the top right with a padding of its own, so a shortened alert cannot
         // contain it and the button hangs out of the box.
         var alert = $('<div class="alert pg-alert-dismissible show mb-5" role="alert"></div>')
-            .addClass(tone)
-            .text(text);
+            .addClass(tone);
+
+        // A save can say several things (words() keeps them on their own
+        // lines): each stands on its own line, not in one run of text.
+        String(text).split('\n').forEach(function (line, index) {
+            $('<div></div>').addClass(index ? 'mt-2' : '').text(line).appendTo(alert);
+        });
 
         $('<button type="button" class="btn-close no-popover" data-bs-dismiss="alert"></button>')
             .attr('aria-label', say('close'))
@@ -15095,7 +15109,7 @@ var pgSettingsModal = (function () {
 
 
     function words(list) {
-        return (list && list.length) ? list.join(' ') : '';
+        return (list && list.length) ? list.join('\n') : '';
     }
 
 
@@ -15346,6 +15360,10 @@ var pgSettingsModal = (function () {
      *     where the operator was when a save asked for the pane again (send())
      */
     function load(key, place, after) {
+
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.know();
+        }
 
         // Tapping a second category before the first arrives is a normal
         // thing to do on a slow link. Both requests run, but only the newest
@@ -15637,7 +15655,7 @@ window.pgCodeEditorReady = function (markup, done) {
         // send the operator back with something to read. The endpoint hands it
         // over once, on the first pane the dialog asks for.
         if (response.errors && response.errors.length) {
-            notice(response.errors.join(' '), true, words(response.warnings));
+            notice(response.errors.join('\n'), true, words(response.warnings));
         } else {
             notice(words(response.notices), false, words(response.warnings));
         }
@@ -15813,13 +15831,39 @@ window.pgCodeEditorReady = function (markup, done) {
         if (asking) {
             asking.then(function (yes) {
                 if (yes) {
-                    send(button);
+                    sendSignedIn(button);
                 }
             });
             return;
         }
 
-        send(button);
+        sendSignedIn(button);
+    }
+
+
+    /**
+     * Sends the pane once the person is known to be signed in still, with
+     * the form token of the sign-in in force. Signed out, or cut off, the
+     * pane stays as it is and a dialog says why.
+     */
+    function sendSignedIn(button) {
+
+        if (!window.pgFormKeeper || working()) {
+            send(button);
+            return;
+        }
+
+        busy++;
+        setDirty(dirty);
+
+        window.pgFormKeeper.maySend(function () { save(button); }).then(function (yes) {
+            busy--;
+            setDirty(dirty);
+
+            if (yes) {
+                send(button);
+            }
+        });
     }
 
 
@@ -15933,7 +15977,7 @@ window.pgCodeEditorReady = function (markup, done) {
             load(pane, place).done(function (answer) {
                 if (answer && (answer.status === 'success')) {
 
-                    var later = ((answer.errors || []).join(' ') + ' ' + words(answer.warnings)).trim();
+                    var later = ((answer.errors || []).join('\n') + '\n' + words(answer.warnings)).trim();
 
                     if (later) {
                         notice(said, false, later);
@@ -15946,8 +15990,9 @@ window.pgCodeEditorReady = function (markup, done) {
 
         }).fail(function (xhr) {
 
+            // What was typed is only in this pane: the page is not loaded
+            // again over it.
             notice(complaint(xhr), true);
-            expired(xhr);
 
         }).always(function () {
 
@@ -16594,7 +16639,7 @@ window.pgCodeEditorReady = function (markup, done) {
     }
 
 
-    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
+    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh, unsaved: unsaved };
 })();
 
 

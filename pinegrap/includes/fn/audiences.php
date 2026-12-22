@@ -637,8 +637,9 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
         case 'order_count':
         case 'order_total':
             // The amount spent counts an order kept in another currency in
-            // base units at its rate (includes/fn/order_currency.php).
-            $measure = ($c['key'] === 'order_count') ? 'COUNT(*)' : 'SUM(' . pg_order_base_sql('orders.total') . ')';
+            // base units at its rate (includes/fn/order_currency.php), less
+            // what was refunded, as the Customers Report counts it.
+            $measure = ($c['key'] === 'order_count') ? 'COUNT(*)' : 'SUM(' . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . ')';
             $grouped = "SELECT orders.contact_id FROM orders WHERE " . $complete . " GROUP BY orders.contact_id HAVING " . $measure;
 
             if ($op === 'gte') {
