@@ -8,7 +8,7 @@ module: panel_screens
 - One search window drawn by one script, and one server list of record kinds. The two actions, `backend_search` and `ws_palette`, stay: each keeps its own access rules and its other readers (`search-boxes-merge-census.md`).
 
 ## What is shared, whose way wins, and how big is it?
-1. **The match (small).** `ws_ref_search()` folds I/ı in its names as every panel list does (`ws_ref_search_like_sql()`, #17646, done). A contact's full name is taken from the Workspace (#17645). Neither needs a merge.
+1. **The match (small).** `ws_ref_search()` asks its text columns through `pg_list_search_where()`, the panel's way: it already folds I/ı in every panel list. A contact's full name is taken from the Workspace. This is the fix of #17645 and #17646 and needs no merge.
 2. **The fold (small).** `ws_fold()` calls `pg_list_search_fold()`, the same rule written twice; `lower()` in `workspace_palette.js` becomes `pgFoldTR()`. The marks then need a fold that keeps the length: `pgFoldTR()` drops U+0307.
 3. **The window (one step).** The dialog, field, list, keys, marks, group headings and states of `workspace_palette.js` become one panel script that takes its source, its filters and what a choice does. The Workspace's way wins: a listbox with arrows, a kind named in words, marked words. From the panel come the waiting sign and the failure's words (`pgPanelSearchFailText()`). The Workspace moves onto it first and changes nothing a person sees but the waiting sign.
 4. **The panel on that window (one step; two if the toolbar frame needs its own).** `#SearchBox` and its part of `backend.src.js` go. Kept: chips as the first group, Load More, the settings chip that opens after the window closed, the toolbar's `target=_parent`.
