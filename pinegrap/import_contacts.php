@@ -556,9 +556,10 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept_opted_out, 0))))));
     }
 
-    // The first rows changed or skipped, each with its line and reason.
+    // The first rows changed or skipped, each with its line and reason. A
+    // long address breaks, so it does not push a phone's screen sideways.
     if ($problems) {
-        $liveform_view_contacts->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($problems))));
+        $liveform_view_contacts->add_warning('<span class="text-break">' . implode('<br>', array_map('h', pg_csv_problem_list($problems))) . '</span>');
     }
     
     // If there is a send to value then send user back to that screen

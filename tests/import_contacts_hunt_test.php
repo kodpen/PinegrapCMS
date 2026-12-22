@@ -83,6 +83,7 @@ function test_import_contacts_refuses_an_address_longer_than_the_column()
 	pg_assert_contains('100', $read['problem'], 'the limit is named');
 	pg_assert_same($long, pg_contact_import_email($long, 102)['value'], 'an address that fits is kept');
 	pg_assert_same($long, pg_contact_import_email($long, 0)['value'], 'no known length, no limit');
+	pg_assert_contains("'<span class=\"text-break\">' . implode('<br>', array_map('h', pg_csv_problem_list(", import_contacts_hunt_source(), 'the named address breaks on a phone');
 }
 
 // The contacts export doubles every quote and leaves a backslash alone. Read
