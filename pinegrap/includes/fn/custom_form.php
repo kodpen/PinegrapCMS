@@ -7296,3 +7296,87 @@ function pg_cf_quiz_right($field, $given)
 
     return false;
 }
+
+/**
+ * A submission's stored answers as the site's post gives them, by field id:
+ * one row a value, several a list, a file its id. With $mark_other a
+ * chosen "Other" is its mark, as the rules of other fields name it. Pure.
+ *
+ * @param array $fields     form_fields rows
+ * @param array $rows       form_data rows (form_field_id, data, file_id)
+ * @param bool  $mark_other
+ * @return array
+ */
+function pg_cf_quiz_stored_values($fields, $rows, $mark_other = false)
+{
+    $by_id = array();
+
+    foreach ((array) $fields as $field) {
+        $by_id[(string) $field['id']] = $field;
+    }
+
+    $values = array();
+
+    foreach ((array) $rows as $row) {
+        $id = (string) $row['form_field_id'];
+
+        if (!isset($by_id[$id])) {
+            continue;
+        }
+
+        $value = ((int) $row['file_id'] > 0) ? (string) $row['file_id'] : (string) $row['data'];
+
+        if ($mark_other && (pg_cf_other_text($by_id[$id], $value) !== null)) {
+            $value = pg_cf_other_value();
+        }
+
+        $values[$id][] = $value;
+    }
+
+    foreach ($values as $id => $list) {
+        if (count($list) === 1) {
+            $values[$id] = $list[0];
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * Scores a submission from its stored answers and writes forms.quiz_score:
+ * for a record completed outside the site's form (one saved for later and
+ * finished on its page or in the panel, one the API completes). Does
+ * nothing for a form that is no quiz.
+ *
+ * @param int $form_id forms.id
+ * @return int|null the score written, null when there is none
+ */
+function pg_cf_quiz_rescore($form_id)
+{
+    $form_id = (int) $form_id;
+    $page_id = (int) db_value(
+        "SELECT forms.page_id FROM forms
+        INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+        WHERE (forms.id = '" . $form_id . "') AND (custom_form_pages.quiz = '1')");
+
+    if ($page_id === 0) {
+        return null;
+    }
+
+    $fields = (array) db_items(
+        "SELECT id, name, type, quiz_question, quiz_answer, "
+            . (pg_schema_has('form_fields', 'rules') ? "rules" : "NULL AS rules") . "
+        FROM form_fields
+        WHERE (page_id = '" . $page_id . "') AND (type != 'information')
+        ORDER BY sort_order");
+    $rows = (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id");
+
+    $score = pg_cf_quiz_score(
+        $fields,
+        pg_cf_quiz_stored_values($fields, $rows),
+        pg_cf_shown_when_hidden($fields, pg_cf_quiz_stored_values($fields, $rows, true)));
+
+    db_q("UPDATE forms SET quiz_score = ? WHERE id = ?", array((string) $score, (string) $form_id));
+
+    return $score;
+}

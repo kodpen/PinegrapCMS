@@ -69,3 +69,31 @@ function test_form_quiz_the_record_page_shows_no_score_of_a_draft()
 {
 	pg_assert_contains("'quiz' => empty(\$form_row['complete']) ? 0 : (int)db_value(", _test_quiz_source('includes/fn/widgets.php'), 'a draft would read 0%');
 }
+
+// A quiz saved for later kept the score of its half filled draft for good,
+// so its course lesson could never be completed.
+function test_form_quiz_a_form_finished_later_is_scored_from_its_stored_answers()
+{
+	$fields = array(
+		_test_quiz_field(1, 'Red', 'check box'),
+		_test_quiz_field(2, '', 'file upload', array('quiz_question' => '0')),
+		_test_quiz_field(3, 'x', 'radio button', array('rules' => '{"other":{"label":"Other"}}')),
+	);
+	$rows = array(
+		array('form_field_id' => '1', 'data' => 'Blue', 'file_id' => '0'),
+		array('form_field_id' => '1', 'data' => 'Red', 'file_id' => '0'),
+		array('form_field_id' => '2', 'data' => '', 'file_id' => '9'),
+		array('form_field_id' => '3', 'data' => 'Other: Rome', 'file_id' => '0'),
+		array('form_field_id' => '8', 'data' => 'a deleted field', 'file_id' => '0'),
+	);
+
+	pg_assert_same(array(1 => array('Blue', 'Red'), 2 => '9', 3 => 'Other: Rome'), pg_cf_quiz_stored_values($fields, $rows));
+	pg_assert_same('pg-other', pg_cf_quiz_stored_values($fields, $rows, true)[3], 'as "Shown when" names it');
+
+	$mail = _test_quiz_source('includes/fn/mail.php');
+	$mail = substr($mail, strpos($mail, 'function pg_send_custom_form_notifications('));
+	pg_assert_true(strpos($mail, 'pg_cf_quiz_rescore($form_id);') < strpos($mail, "if (!\$custom_form['enabled'])"), 'scored whether or not an e-mail goes, and before it');
+
+	$api = _test_quiz_source('includes/api/resources/forms.php');
+	pg_assert_same(2, substr_count($api, 'pg_cf_quiz_rescore('), 'a record the API completes or makes');
+}

@@ -1862,6 +1862,13 @@ function api_form_submission_update($params) {
 
 	api_exec("UPDATE forms SET " . implode(', ', $set) . " WHERE id = '" . $id . "' LIMIT 1");
 
+	// A quiz saved for later gets its score when it is completed.
+	if ($complete_after && ((int)$row['complete'] !== 1)) {
+
+		pg_cf_quiz_rescore($id);
+
+	}
+
 	// A form with pretty URLs on names its records after their Title field;
 	// a retyped title renames the record, as the submission screen does.
 	if ($answers && check_if_pretty_urls_are_enabled($row['page_id'])) {
@@ -3329,6 +3336,12 @@ function api_form_submission_create($params) {
 	if ($created === false) {
 
 		api_fail(500, 'server_error', lang('The submission could not be saved.'));
+
+	}
+
+	if ($complete) {
+
+		pg_cf_quiz_rescore($created['id']);
 
 	}
 
