@@ -78,7 +78,8 @@ function pg_dashboard_widget_9($request, $user)
  * Which orders the shipping lane looks at: the window and the conditions
  * both its queries add, shared with the Next up card's count.
  *
- * @return array window_days, sql (to append after a WHERE)
+ * @return array window_days, since (the window's first moment), sql (to
+ *               append after a WHERE)
  */
 function pg_dashboard_ops_shipping_scope()
 {
@@ -128,6 +129,7 @@ function pg_dashboard_ops_shipping_scope()
 
     return array(
         'window_days' => $window_days,
+        'since'       => (int) $since,
         'sql'         => " AND (orders.order_date >= " . (int) $since . ")" . $sql_saved_for_later
             . pg_dashboard_ops_shipping_paid_sql(pg_schema_has('orders', 'paid_at'), pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account')),
     );

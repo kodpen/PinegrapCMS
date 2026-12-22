@@ -23,8 +23,7 @@ description: Bug hunt of the daily digest's sheet with data in every row (2026-1
 - 150,000 orders: each topic in 15 ms or less, no index missing.
 
 ## What was left?
-- Issue #17639: tasks due today are pushed out by 200 overdue ones, and stock looks at 500 products in no order.
-- Only the newest 50 approvals are read (`ws_approvals_waiting_sql()`), so the oldest of more is not named.
+- The row limits it found (#17639) are gone: `daily-digest-sheet-counts.md`.
 - A mailbox's, a flow's and a form's name is shown to everybody who reads the digest's channel, a guest it is shared with too: the setting says "Everybody who reads the channel sees the digest."
 - A day marked quiet stays so when a topic is ticked later that day.
 - A shop with one or two orders a day has an orders row most days: only visits have a floor.
