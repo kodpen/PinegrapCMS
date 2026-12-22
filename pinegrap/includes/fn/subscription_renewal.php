@@ -646,6 +646,25 @@ function pg_subscription_renewal_line_rate($item, $figures)
 }
 
 /**
+ * The currency a renewal order is kept in: the first order's own (a
+ * market's), else the one the subscription is charged in. A first order
+ * without a currency was in the base of its day; once the store's base
+ * currency is another one, only the subscription still names what its card
+ * is charged. The base code stands for no currency of its own
+ * (pg_order_charged_for()). Pure.
+ *
+ * @param array $row   the subscriptions row (currency)
+ * @param array $order the first order (charged_currency when read)
+ * @return string
+ */
+function pg_subscription_renewal_charged_code($row, $order)
+{
+    $code = pg_order_currency_code($order['charged_currency'] ?? '');
+
+    return ($code !== '') ? $code : pg_order_currency_code($row['currency'] ?? '');
+}
+
+/**
  * The currency columns a renewal order is written with: the first order's
  * market and charged currency, and the rate of the renewal's own day as a
  * checkout seals one. The renewal is charged the subscription's amount,
@@ -657,8 +676,9 @@ function pg_subscription_renewal_line_rate($item, $figures)
  * read with is left out. Pure.
  *
  * @param array      $order   the first order (pg_subscription_renewal_first_order())
- * @param array|null $charged pg_order_charged_for() of the first order's
- *                            charged currency on the renewal's date
+ * @param array|null $charged pg_order_charged_for() of the renewal's
+ *                            currency (pg_subscription_renewal_charged_code())
+ *                            on the renewal's date
  * @return array column => value
  */
 function pg_subscription_renewal_currency_columns($order, $charged)
@@ -673,7 +693,7 @@ function pg_subscription_renewal_currency_columns($order, $charged)
         if ($column === 'market_id') {
             $columns[$column] = (int) $order[$column];
         } elseif ($column === 'charged_currency') {
-            $columns[$column] = (string) $order[$column];
+            $columns[$column] = ((string) $order[$column] !== '') ? (string) $order[$column] : (string) ($charged['currency'] ?? '');
         } elseif (is_array($charged) && isset($charged['rate'])) {
             $columns[$column] = (string) $charged['rate'];
         }
@@ -711,7 +731,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'user_id'        => (int) $order['user_id'],
         'contact_id'     => (int) $order['contact_id'],
         'currency_code'  => (string) $order['currency_code'],
-    ) + pg_subscription_renewal_currency_columns($order, pg_order_charged_for((string) ($order['charged_currency'] ?? ''), $now));
+    ) + pg_subscription_renewal_currency_columns($order, pg_order_charged_for(pg_subscription_renewal_charged_code($row, $order), $now));
 
     foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
