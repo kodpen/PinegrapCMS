@@ -552,7 +552,7 @@ function ws_mail_eml_store($relative, $raw)
         @file_put_contents($root . '/.htaccess', "deny from all\n");
     }
 
-    return (@file_put_contents($path, (string) $raw) === false) ? '' : $relative;
+    return pg_file_write_whole($path, (string) $raw) ? $relative : '';
 }
 
 /**

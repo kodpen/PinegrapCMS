@@ -341,7 +341,7 @@ function pg_install_samples_write($language, $user_id)
             if ($id <= 0) {
                 $name = get_unique_name(array('name' => $photo['name'], 'type' => 'file'));
 
-                if (!@copy($source_dir . '/' . $photo['source'], FILE_DIRECTORY_PATH . '/' . $name)) {
+                if (!pg_file_copy_new($source_dir . '/' . $photo['source'], FILE_DIRECTORY_PATH . '/' . $name)) {
                     continue;
                 }
 

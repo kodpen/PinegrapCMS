@@ -123,7 +123,7 @@ $size_of_array = count($array_file_extension);
 $file_extension = $array_file_extension[$size_of_array - 1];
 
 // create file; nothing is recorded or inserted for a file that is not on the disk
-if (!@copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
     editor_add_file_refuse(lang(array(
         'string' => 'The server could not accept {var:1}. Please try again.',
         'vars'   => array(pg_basename((string) $_FILES['upload']['name'])))));
