@@ -132,6 +132,25 @@ function ws_digest_sheet_working_days($since, $now)
 }
 
 /**
+ * The midnight before which something has waited for over two working days:
+ * ws_digest_sheet_working_days() is above two for a time before it and for
+ * none after it. Pure.
+ *
+ * @param int $now
+ * @return int
+ */
+function ws_digest_sheet_two_working_days($now)
+{
+    $day = strtotime(date('Y-m-d', (int) $now));
+
+    while (ws_digest_sheet_working_days($day, $now) <= 2) {
+        $day = strtotime('-1 day', $day);
+    }
+
+    return strtotime('+1 day', $day);
+}
+
+/**
  * The mail rows: one a mailbox, its conversations open with no answer for
  * over a day, their count and the oldest one's age. Never a subject, a name
  * or an address. Pure.
@@ -169,12 +188,13 @@ function ws_digest_sheet_mail_rows($boxes, $now)
  * The order rows of one kind: the oldest WS_DIGEST_SHEET_NAMED, each with
  * its tag and how long it waits, then how many more. Pure.
  *
- * @param string  $kind   shipping, cod, refund or payment
- * @param array[] $orders id, since (the time it waits from), oldest first
- * @param int     $now
+ * @param string   $kind   shipping, cod, refund or payment
+ * @param array[]  $orders id, since (the time it waits from), oldest first
+ * @param int      $now
+ * @param int|null $total  how many wait when $orders holds only the oldest
  * @return array[]
  */
-function ws_digest_sheet_order_rows($kind, $orders, $now)
+function ws_digest_sheet_order_rows($kind, $orders, $now, $total = null)
 {
     $about = array(
         'shipping' => 'Paid and not shipped for over two working days',
@@ -182,22 +202,17 @@ function ws_digest_sheet_order_rows($kind, $orders, $now)
         'refund'   => 'A refund asked for and not answered',
         'payment'  => 'A payment waited for over a day',
     );
-    $orders = array_values((array) $orders);
     $rows = array();
 
-    foreach (array_slice($orders, 0, WS_DIGEST_SHEET_NAMED) as $order) {
+    foreach ((array) $orders as $order) {
         $rows[] = ws_digest_sheet_row('waiting', 'orders',
             $about[$kind] . ': waiting ' . ws_digest_sheet_age((int) $order['since'], $now) . '.',
             '<#order:' . (int) $order['id'] . '>');
     }
 
-    $more = count($orders) - WS_DIGEST_SHEET_NAMED;
-
-    if ($more > 0) {
-        $rows[] = ws_digest_sheet_row('waiting', 'orders', $about[$kind] . ': ' . $more . ' more ' . (($more === 1) ? 'order' : 'orders') . ' besides these.');
-    }
-
-    return $rows;
+    return ws_digest_sheet_named($rows, function ($more) use ($about, $kind) {
+        return ws_digest_sheet_row('waiting', 'orders', $about[$kind] . ': ' . $more . ' more ' . (($more === 1) ? 'order' : 'orders') . ' besides these.');
+    }, $total);
 }
 
 /**
@@ -205,18 +220,20 @@ function ws_digest_sheet_order_rows($kind, $orders, $now)
  * questions with their age, the oldest WS_DIGEST_SHEET_NAMED of each, then
  * how many more. Pure.
  *
- * @param array[] $approvals  title ('' when it is not for every reader of
+ * @param array[]  $approvals title ('' when it is not for every reader of
  *                            the digest), message_id, created_at
- * @param array[] $questions  message_id, created_at
- * @param int     $now
+ * @param array[]  $questions message_id, created_at
+ * @param int      $now
+ * @param int|null $approvals_total how many wait when $approvals holds only
+ *                                  the oldest
  * @return array[]
  */
-function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
+function ws_digest_sheet_waiting_rows($approvals, $questions, $now, $approvals_total = null)
 {
     $rows = array();
     $lists = array(
-        'approval' => array((array) $approvals, 'An approval asked for'),
-        'question' => array((array) $questions, 'An agent\'s question'),
+        'approval' => array((array) $approvals, 'An approval asked for', (int) $approvals_total),
+        'question' => array((array) $questions, 'An agent\'s question', 0),
     );
 
     foreach ($lists as $kind => $list) {
@@ -233,7 +250,7 @@ function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
                 '<#message:' . (int) $entry['message_id'] . '>');
         }
 
-        $more = count($entries) - WS_DIGEST_SHEET_NAMED;
+        $more = max(count($entries), $list[2]) - WS_DIGEST_SHEET_NAMED;
 
         if ($more > 0) {
             $rows[] = ws_digest_sheet_row('waiting', 'approvals', $more . ' more ' . (($kind === 'approval') ? 'approvals' : 'agent questions') . ' wait besides these.');
@@ -254,6 +271,8 @@ function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
 function ws_digest_sheet_flow_rows($flows)
 {
     $rows = array();
+    // With runs left unread, flows may be too.
+    $unread = (bool) array_filter(array_column((array) $flows, 'more'));
 
     foreach ((array) $flows as $flow) {
         $runs = (int) ($flow['runs'] ?? 0);
@@ -275,8 +294,8 @@ function ws_digest_sheet_flow_rows($flows)
         ));
     }
 
-    return ws_digest_sheet_named($rows, function ($more) {
-        return ws_digest_sheet_row('broke', 'flows', $more . ' more ' . (($more === 1) ? 'flow' : 'flows') . ' failed since yesterday besides these.');
+    return ws_digest_sheet_named($rows, function ($more) use ($unread) {
+        return ws_digest_sheet_row('broke', 'flows', $more . ($unread ? ' or more other ' : ' more ') . ((($more === 1) && !$unread) ? 'flow' : 'flows') . ' failed since yesterday besides these.');
     });
 }
 
@@ -655,107 +674,104 @@ function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
 }
 
 /**
- * The parcels not shipped for over two working days, once an order, the
- * longest wait first. A paid order waits from the later of its day and its
- * payment's: a transfer that came today has waited for no one. An order
- * whose money is still waited for is not paid and is left to the payment
- * rows, but for cash on delivery, which ships unpaid. Pure.
+ * The conditions the order queries share, on the money and the parcels of
+ * an order. Pure but for the names of the payment methods.
  *
- * @param array[] $parcels pg_dashboard_ops_shipments(): order_id, order_date
- * @param array[] $states  order id => paid_at, awaiting, cod
- * @param int     $now
- * @return array shipping, cod (each id, since), cod_ids (the cash on
- *               delivery orders not shipped yet, however short the wait)
+ * @param int   $now
+ * @param array $known paid (orders.paid_at is there), short
+ *                     (orders.gift_card_short is there), cod
+ *                     (pg_cod_event_on()), on_account
+ *                     (orders.erp_on_account is there), scope
+ *                     (pg_dashboard_ops_shipping_scope(), null when the shop
+ *                     ships nothing)
+ * @return array awaiting (its payment is waited for as the orders list says),
+ *               cod (its money comes with the parcel), parcel (one of its
+ *               parcels is not shipped yet, as the Operations Desk counts)
  */
-function ws_digest_sheet_shipping_waits($parcels, $states, $now)
+function ws_digest_sheet_order_conditions($now, $known)
 {
-    $out = array('shipping' => array(), 'cod' => array(), 'cod_ids' => array());
-    $seen = array();
+    $parcel = '(0 = 1)';
 
-    foreach ((array) $parcels as $parcel) {
-        $id = (int) $parcel['order_id'];
-
-        if (isset($seen[$id])) {
-            continue;
-        }
-
-        $seen[$id] = true;
-        $state = (array) ($states[$id] ?? array());
-        $awaiting = !empty($state['awaiting']);
-        $cod = $awaiting && !empty($state['cod']);
-
-        if ($cod) {
-            $out['cod_ids'][] = $id;
-        }
-
-        $since = max((int) $parcel['order_date'], (int) ($state['paid_at'] ?? 0));
-
-        if (($awaiting && !$cod) || (ws_digest_sheet_working_days($since, $now) <= 2)) {
-            continue;
-        }
-
-        $out[$cod ? 'cod' : 'shipping'][] = array('id' => $id, 'since' => $since);
+    if (!empty($known['scope'])) {
+        $parcel = "(orders.status IN ('complete', 'exported') AND orders.type = 'online' AND EXISTS (SELECT 1 FROM ship_tos
+                INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
+                WHERE ship_tos.order_id = orders.id AND ship_tos.complete = '1'
+                    AND order_items.quantity > order_items.shipped_quantity" . $known['scope']['sql'] . "))";
     }
 
-    foreach (array('shipping', 'cod') as $kind) {
-        usort($out[$kind], function ($a, $b) {
-            return ($a['since'] - $b['since']) ?: ($a['id'] - $b['id']);
-        });
-    }
-
-    return $out;
+    return array(
+        'awaiting' => pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), !empty($known['paid']), false, !empty($known['short'])),
+        'cod'      => pg_order_is_cod_sql(!empty($known['cod']), !empty($known['on_account'])),
+        'parcel'   => $parcel,
+    );
 }
 
 /**
- * How the orders of parcels stand on their money: when it came, whether it
- * is waited for as the orders list says, whether it comes with the parcel.
+ * The queries of the orders with a parcel not shipped for over two working
+ * days, the longest wait first. A paid order waits from the later of its day
+ * and its payment's: a transfer that came today has waited for no one. An
+ * order whose money is still waited for is not paid and is left to the
+ * payment rows, but for cash on delivery, which ships unpaid.
  *
- * @param int[] $ids
- * @param int   $now
- * @return array order id => paid_at, awaiting, cod
+ * @param string $kind  shipping (paid) or cod (to be paid on delivery)
+ * @param int    $now
+ * @param array  $known ws_digest_sheet_order_conditions(), with a scope
+ * @return array ws_digest_sheet_list_sql(), each id, since
  */
-function ws_digest_sheet_order_states($ids, $now)
+function ws_digest_sheet_shipping_sql($kind, $now, $known)
 {
-    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+    $is = ws_digest_sheet_order_conditions($now, $known);
+    $before = ws_digest_sheet_two_working_days($now);
+    // Before paid_at nothing is known to be unpaid.
+    $awaiting = !empty($known['paid']) ? $is['awaiting'] : '(0 = 1)';
+    $since = !empty($known['paid']) ? 'CASE WHEN orders.paid_at > orders.order_date THEN orders.paid_at ELSE orders.order_date END' : 'orders.order_date';
 
-    if (!$ids || !pg_schema_has('orders', 'paid_at')) {
+    return ws_digest_sheet_list_sql(
+        'orders.id, ' . $since . ' AS since',
+        "FROM orders
+        WHERE orders.order_date >= '" . (int) $known['scope']['since'] . "' AND orders.order_date < '" . (int) $before . "'"
+            . (!empty($known['paid']) ? " AND orders.paid_at < '" . (int) $before . "'" : '') . "
+            AND " . (($kind === 'cod') ? $awaiting . ' AND ' . $is['cod'] : 'NOT ' . $awaiting) . "
+            AND " . $is['parcel'],
+        'since ASC, orders.id ASC'
+    );
+}
+
+/**
+ * The queries of the orders whose payment is waited for over a day, 30 days
+ * back: the orders list's Awaiting payment (pg_order_list_quick_sql()), so
+ * the sheet names what that filter lists. Cash on delivery comes with its
+ * parcel, so it is waited for only once that is shipped.
+ *
+ * @param int   $now
+ * @param array $known ws_digest_sheet_order_conditions()
+ * @return array ws_digest_sheet_list_sql(), each id, since; empty before
+ *               both columns
+ */
+function ws_digest_sheet_payments_sql($now, $known)
+{
+    if (empty($known['paid']) && empty($known['short'])) {
         return array();
     }
 
-    $found = (array) db_items("SELECT id, paid_at,
-            " . pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), true, false) . " AS awaiting,
-            " . pg_order_is_cod_sql(pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account')) . " AS cod
-        FROM orders WHERE id IN (" . implode(',', $ids) . ")");
+    $is = ws_digest_sheet_order_conditions($now, $known);
 
-    return array_column($found, null, 'id');
-}
-
-/**
- * The query of the orders whose payment is waited for over a day, 30 days
- * back: the orders list's Awaiting payment (pg_order_list_quick_sql()), so
- * the sheet names what that filter lists. Pure.
- *
- * @param int  $now
- * @param bool $paid_known  orders.paid_at is there
- * @param bool $short_known orders.gift_card_short is there
- * @return string '' before both columns
- */
-function ws_digest_sheet_payments_sql($now, $paid_known, $short_known)
-{
-    if (!$paid_known && !$short_known) {
-        return '';
-    }
-
-    return "SELECT id, order_date FROM orders
-        WHERE " . pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), $paid_known, false, $short_known) . "
-            AND order_date <= '" . ((int) $now - 86400) . "' AND order_date >= '" . ((int) $now - (30 * 86400)) . "'
-        ORDER BY order_date ASC, id ASC LIMIT 100";
+    return ws_digest_sheet_list_sql(
+        'orders.id, orders.order_date AS since',
+        "FROM orders
+        WHERE " . $is['awaiting'] . "
+            AND orders.order_date <= '" . ((int) $now - 86400) . "' AND orders.order_date >= '" . ((int) $now - (30 * 86400)) . "'"
+            . ((!empty($known['paid']) && !empty($known['scope'])) ? "
+            AND NOT (" . $is['cod'] . " AND " . $is['parcel'] . ")" : ''),
+        'orders.order_date ASC, orders.id ASC'
+    );
 }
 
 /**
  * Orders: paid and not shipped for over two working days, a refund asked
  * and not answered, a payment waited for over a day; the Operations Desk's
- * reads where it has them, so the sheet and the dashboard never disagree.
+ * conditions and reads where it has them, so the sheet and the dashboard
+ * never disagree.
  *
  * @param array $asker
  * @param int   $now
@@ -765,40 +781,46 @@ function ws_digest_sheet_orders($asker, $now)
 {
     // The Operations Desk's file wants the widgets' loader (its gate and
     // shared helpers) outside the dashboard too.
-    if (!function_exists('pg_dashboard_ops_shipments')) {
+    if (!function_exists('pg_dashboard_ops_shipping_scope')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
     }
 
-    $waits = array('shipping' => array(), 'cod' => array(), 'cod_ids' => array());
+    $known = array(
+        'paid'       => pg_schema_has('orders', 'paid_at'),
+        'short'      => pg_order_gift_card_short_ready(),
+        'cod'        => pg_cod_event_on(),
+        'on_account' => pg_schema_has('orders', 'erp_on_account'),
+        'scope'      => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) ? pg_dashboard_ops_shipping_scope() : null,
+    );
+    $rows = array();
 
-    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) {
-        $parcels = (array) pg_dashboard_ops_shipments(100);
-        $waits = ws_digest_sheet_shipping_waits($parcels, ws_digest_sheet_order_states(array_column($parcels, 'order_id'), $now), $now);
+    foreach ($known['scope'] ? array('shipping', 'cod') : array() as $kind) {
+        $found = ws_digest_sheet_read(ws_digest_sheet_shipping_sql($kind, $now, $known));
+        $rows = array_merge($rows, ws_digest_sheet_order_rows($kind, $found['rows'], $now, $found['total']));
     }
-
-    $rows = array_merge(ws_digest_sheet_order_rows('shipping', $waits['shipping'], $now), ws_digest_sheet_order_rows('cod', $waits['cod'], $now));
-    $refunds = array();
 
     if (pg_schema_has('orders', 'refund_status')) {
-        foreach ((array) pg_dashboard_ops_refund_list(100) as $order) {
+        $refunds = array();
+
+        foreach (pg_dashboard_ops_refund_list(WS_DIGEST_SHEET_NAMED + 1) as $order) {
             $refunds[] = array('id' => (int) $order['id'], 'since' => (int) $order['cancelled_at']);
         }
+
+        $total = (count($refunds) > WS_DIGEST_SHEET_NAMED)
+            ? (int) db_value("SELECT COUNT(*) FROM orders WHERE refund_status IN " . pg_dashboard_ops_refund_states_sql())
+            : count($refunds);
+        $rows = array_merge($rows, ws_digest_sheet_order_rows('refund', $refunds, $now, $total));
     }
 
-    $rows = array_merge($rows, ws_digest_sheet_order_rows('refund', $refunds, $now));
-    $payments = array();
+    $sql = ws_digest_sheet_payments_sql($now, $known);
 
-    $sql = ws_digest_sheet_payments_sql($now, pg_schema_has('orders', 'paid_at'), pg_order_gift_card_short_ready());
-
-    foreach (($sql !== '') ? (array) db_items($sql) : array() as $order) {
-        // Cash on delivery comes with its parcel, not before.
-        if (!in_array((int) $order['id'], $waits['cod_ids'], true)) {
-            $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
-        }
+    if ($sql) {
+        $found = ws_digest_sheet_read($sql);
+        $rows = array_merge($rows, ws_digest_sheet_order_rows('payment', $found['rows'], $now, $found['total']));
     }
 
-    return array_merge($rows, ws_digest_sheet_order_rows('payment', $payments, $now));
+    return $rows;
 }
 
 /**
@@ -816,6 +838,56 @@ function ws_digest_sheet_title_shown($channel, $digest_channel_id)
 }
 
 /**
+ * The approvals waiting for the asker, the oldest first, in the channels the
+ * digest's writer may be told of: counted by channel first, so each
+ * channel's right is asked once however many wait in it.
+ *
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
+ * @return array rows (title, message_id, created_at), total
+ */
+function ws_digest_sheet_approvals($asker, $now, $agent)
+{
+    $out = array('rows' => array(), 'total' => 0);
+
+    if (!function_exists('ws_approvals_waiting_from_sql') || !ws_approvals_ready()) {
+        return $out;
+    }
+
+    $from = ws_approvals_waiting_from_sql((int) $asker['id'], $now);
+    $channels = array();
+
+    foreach (db_items("SELECT a.channel_id, COUNT(*) AS waiting " . $from . " GROUP BY a.channel_id") as $row) {
+        $channel = ws_digest_sheet_channel($asker, (int) $row['channel_id'], $agent);
+
+        // Only where the answer can be given, as ws_approvals_waiting().
+        if ($channel && ws_can_post_channel($asker, $channel)) {
+            $channels[(int) $row['channel_id']] = $channel;
+            $out['total'] += (int) $row['waiting'];
+        }
+    }
+
+    if (!$channels) {
+        return $out;
+    }
+
+    $digest_channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
+
+    foreach (db_items("SELECT a.message_id, a.channel_id, a.title, a.created_at " . $from . "
+            AND a.channel_id IN (" . implode(',', array_keys($channels)) . ")
+        ORDER BY a.created_at ASC, a.id ASC LIMIT " . WS_DIGEST_SHEET_NAMED) as $row) {
+        $out['rows'][] = array(
+            'title'      => ws_digest_sheet_title_shown($channels[(int) $row['channel_id']], $digest_channel_id) ? (string) $row['title'] : '',
+            'message_id' => (int) $row['message_id'],
+            'created_at' => (int) $row['created_at'],
+        );
+    }
+
+    return $out;
+}
+
+/**
  * Approvals and agent questions waiting for the asker's answer, in the
  * channels the assistant may tell of for them.
  *
@@ -826,30 +898,18 @@ function ws_digest_sheet_title_shown($channel, $digest_channel_id)
  */
 function ws_digest_sheet_waiting($asker, $now, $agent = 'ai')
 {
-    $approvals = array();
+    $approvals = ws_digest_sheet_approvals($asker, $now, $agent);
     $questions = array();
-    $waiting = function_exists('ws_approvals_waiting') ? (array) ws_approvals_waiting($asker, 50) : array();
-    $ids = array_map('intval', array_column($waiting, 'id'));
-    $made = $ids ? (array) db_items("SELECT id, created_at FROM ws_approvals WHERE id IN (" . implode(',', $ids) . ")") : array();
-    $made = array_column($made, 'created_at', 'id');
 
-    $digest_channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
-
-    foreach ($waiting as $approval) {
-        $channel = ws_digest_sheet_channel($asker, (int) $approval['channel']['id'], $agent);
-
-        if ($channel) {
-            $approvals[] = array('title' => ws_digest_sheet_title_shown($channel, $digest_channel_id) ? (string) $approval['title'] : '', 'message_id' => (int) $approval['message_id'], 'created_at' => (int) ($made[(int) $approval['id']] ?? $now));
-        }
-    }
-
-    foreach ((function_exists('ws_agent_questions_for') ? (array) ws_agent_questions_for($asker, 50) : array()) as $question) {
+    // Whom a question waits for is read from its message, so every open one
+    // is looked at anyway: no limit, or the oldest would go unnamed.
+    foreach ((function_exists('ws_agent_questions_for') ? (array) ws_agent_questions_for($asker, PHP_INT_MAX) : array()) as $question) {
         if (ws_digest_sheet_channel($asker, (int) $question['channel']['id'], $agent)) {
             $questions[] = array('message_id' => (int) $question['message_id'], 'created_at' => (int) ($question['created_at'] ?? $now));
         }
     }
 
-    return ws_digest_sheet_waiting_rows($approvals, $questions, $now);
+    return ws_digest_sheet_waiting_rows($approvals['rows'], $questions, $now, $approvals['total']);
 }
 
 /**

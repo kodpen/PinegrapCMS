@@ -5,9 +5,9 @@ description: The daily digest sheet's wider rows (DG2): tasks overdue or due tod
 
 ## Which rows did DG2 add?
 - In `includes/workspace/digest_sheet_ahead.php`, required by `digest_sheet.php`; plan `daily-digest-meaning` step DG2, owner (2026-12-21, `workflow/decisions-made-product-275.md`).
-- Topic `tasks` ("Tasks and deadlines"): the digest channel's tasks not done or cancelled, overdue (kind waiting; also due today at an hour gone by) or due today (kind ahead), five of each, then "N more". Binned tasks are left out (`ws_task_live_sql()` in `ws_digest_sheet_tasks_sql()`, the census of `tests/workspace_task_bin_census_test.php`).
+- Topic `tasks` ("Tasks and deadlines"): the digest channel's tasks not done or cancelled, overdue (kind waiting; also due today at an hour gone by) or due today (kind ahead), five of each, then "N more"; each is read on its own, so 200 overdue never hide today's. Binned tasks are left out (`ws_task_live_sql()` in `ws_digest_sheet_tasks_sql()`, the census of `tests/workspace_task_bin_census_test.php`).
 - Also under `tasks`: form submissions unread for over a day, one row a form, five forms, then "N more", the oldest one's tag (kind waiting). Read state is the bell's (`pg_form_unread_condition()`), as the main menu's Forms count.
-- Topic `stock` ("Stock and campaigns"): products sold in the last 30 days (orders `complete`/`exported`, not cancelled) whose stock lasts 7 days or fewer at that pace (`ws_digest_sheet_stock_days()`), the soonest first; enabled offers ending within 3 days, a coupon when it asks for its code, else a campaign. Kind ahead, five then "N more".
+- Topic `stock` ("Stock and campaigns"): products sold in the last 30 days (orders `complete`/`exported`, not cancelled) whose stock lasts 7 days or fewer at that pace (`ws_digest_sheet_stock_days()`, the same rule in `ws_digest_sheet_stock_sql()`), the soonest first; enabled offers ending within 3 days, a coupon when it asks for its code, else a campaign. Kind ahead, five then "N more".
 - Overdue tasks and unread forms are "waiting", not "ahead": they already wait for somebody, and the instruction words a waiting row as what waits and how long.
 
 ## Who gets which?
