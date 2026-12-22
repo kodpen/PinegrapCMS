@@ -1876,6 +1876,40 @@ function pg_upload_folder_open($folder)
 }
 
 /**
+ * Writes the files row of a file just put on the disk. When the row cannot be
+ * written the file is removed: it would take up room, and its name, with no
+ * record that owns it.
+ *
+ * db_q() and not db(), which would end the request before the removal.
+ *
+ * @param string $path   the new file
+ * @param string $name   its name
+ * @param string $type   its extension
+ * @param array  $values the other columns, column => value; the timestamp is
+ *                       set here
+ * @return int the new row's id, 0 when it was not written
+ */
+function pg_file_record_new($path, $name, $type, array $values)
+{
+    $saved = db_q(
+        'INSERT INTO files (name, type, ' . implode(', ', array_keys($values)) . ', timestamp)
+        VALUES (?, ?, ' . str_repeat('?, ', count($values)) . 'UNIX_TIMESTAMP())',
+        array_merge(array($name, $type), array_values($values)));
+
+    if ($saved) {
+        return (int) mysqli_insert_id(db::$con);
+    }
+
+    if (isset(db::$con) && db::$con) {
+        error_log('Pinegrap: query failed: ' . mysqli_error(db::$con));
+    }
+
+    @unlink($path);
+
+    return 0;
+}
+
+/**
  * Stores one file that arrived for the file library: the rules every
  * library upload goes through (the panel's upload_files action), whether the
  * browser sent it or the server downloaded it from the person's cloud
@@ -1937,12 +1971,14 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
     $file_path = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-    // A failed copy used to be followed by an INSERT anyway, which is how a
-    // row can point at a file that was never written.
-    if (!@copy($source_path, $file_path)) {
-        return $refuse(lang(array(
-            'string' => 'The server could not accept {var:1}. Please try again.',
-            'vars'   => array($file_name))));
+    $not_stored = lang(array(
+        'string' => 'The server could not accept {var:1}. Please try again.',
+        'vars'   => array($file_name)));
+
+    // No row for a file that was not written whole, and nothing left under
+    // the name on a full disk.
+    if (!pg_file_copy_new($source_path, $file_path)) {
+        return $refuse($not_stored);
     }
 
     $original_size = $file_size;
@@ -1954,8 +1990,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
     // image below the minimum is stored as it is and reported back so the
     // screen can say so.
     $image_report = null;
-    $sql_image_1 = "";
-    $sql_image_2 = "";
+    $image_values = array();
 
     if ($image_profile === 'product') {
 
@@ -1978,12 +2013,11 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
             // again: the badge there would promise a saving that has already
             // been taken, and pressing it would recompress an image that is
             // already at its target quality.
-            $sql_image_1 = "optimized, image_width, image_height, optimization_percent,";
-            $sql_image_2 =
-                "'1',
-                 '" . (int) $image_report['width'] . "',
-                 '" . (int) $image_report['height'] . "',
-                 '0',";
+            $image_values = array(
+                'optimized'            => 1,
+                'image_width'          => (int) $image_report['width'],
+                'image_height'         => (int) $image_report['height'],
+                'optimization_percent' => 0);
 
             if ($image_report['changed']) {
                 log_activity(lang(array(
@@ -2007,10 +2041,9 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
             $file_size = filesize($file_path);
 
-            $sql_image_1 = "image_width, image_height,";
-            $sql_image_2 =
-                "'" . (int) $cap_report['width'] . "',
-                 '" . (int) $cap_report['height'] . "',";
+            $image_values = array(
+                'image_width'  => (int) $cap_report['width'],
+                'image_height' => (int) $cap_report['height']);
 
             log_activity(lang(array(
                 'string' => 'image ({var:1}) was shrunk on upload to {var:2} x {var:3} px',
@@ -2018,38 +2051,23 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         }
     }
 
-    $sql_design_1 = "";
-    $sql_design_2 = "";
+    $values = array(
+        'folder'      => (string) ($options['folder'] ?? ''),
+        'description' => (string) ($options['description'] ?? ''),
+        'size'        => (int) $file_size) + $image_values;
 
     // Only a designer or administrator sets the design property.
     if (isset($options['design']) && ($options['design'] !== null)) {
-        $sql_design_1 = "design,";
-        $sql_design_2 = "'" . escape($options['design']) . "',";
+        $values['design'] = (string) $options['design'];
     }
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            description,
-            type,
-            size,
-            " . $sql_image_1 . "
-            " . $sql_design_1 . "
-            user,
-            timestamp)
-        VALUES (
-            '" . escape($file_name) . "',
-            '" . escape($options['folder'] ?? '') . "',
-            '" . escape($options['description'] ?? '') . "',
-            '" . escape($file_extension) . "',
-            '" . escape($file_size) . "',
-            " . $sql_image_2 . "
-            " . $sql_design_2 . "
-            '" . (defined('USER_ID') ? (int) USER_ID : 0) . "',
-            UNIX_TIMESTAMP())");
+    $values['user'] = defined('USER_ID') ? (int) USER_ID : 0;
 
-    $new_file_id = (int) mysqli_insert_id(db::$con);
+    $new_file_id = pg_file_record_new($file_path, $file_name, $file_extension, $values);
+
+    if (!$new_file_id) {
+        return $refuse($not_stored);
+    }
 
     pg_audit_record('create', 'files', $new_file_id);
 

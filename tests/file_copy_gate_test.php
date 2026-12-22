@@ -75,7 +75,7 @@ function _file_copy_gate_source($file, $from, $to)
 
 function test_file_copy_gate_doors_ask_before_copying()
 {
-	$paste = _file_copy_gate_source('includes/explorer/handle_files.php', "case 'file':", '@copy(');
+	$paste = _file_copy_gate_source('includes/explorer/handle_files.php', "case 'file':", 'pg_file_copy_new(');
 	pg_assert_true(strpos($paste, 'pg_chat_attachment_refused(') !== false, 'the paste asks before copy()');
 
 	$folder = _file_copy_gate_source('view_folder_and_files_f.php', '// Files.', 'pg_file_copy_new(');
