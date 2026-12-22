@@ -1,10 +1,10 @@
 ---
-name: decisions-made-product-282
-description: Decisions made, product part 282 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
+name: decisions-made-product-283
+description: Decisions made, product part 283 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-281.md`.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The parts before: `decisions-made-product-282.md` (the live theme's file, written with its fix) and `decisions-made-product-281.md`.
 
 ## What happens when private folder access is bought without an account? (owner, 2026-12-22, agent channel poll, message 5243, #17809)
 - Before: with auto-registration off on the checkout page, or with the address belonging to an account that is not verified, the order was paid, nobody got the access and neither the buyer nor the store was told.
