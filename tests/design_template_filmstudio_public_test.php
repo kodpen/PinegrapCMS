@@ -116,10 +116,10 @@ function test_filmstudio_public_links_name_template_pages()
 
 // The home places the featured projects, the Google reviews and the
 // Journal, the widgets the projects and the standard parts define; this
-// part defines none. The home plays the showreel.
+// part defines the places under the studio page's map. The home plays the showreel.
 function test_filmstudio_public_home_widgets_and_showreel()
 {
-	pg_assert_same(array(), _test_fmp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('studio_places'), array_keys(_test_fmp_load()['part']['widgets']), 'its own widget: the places under the map');
 	$widgets = array();
 	$videos = array();
 	foreach (_test_fmp_pages() as $key => $p) {
@@ -130,7 +130,8 @@ function test_filmstudio_public_home_widgets_and_showreel()
 			if (($n['props']['tag'] ?? '') === 'video') $videos[$key] = true;
 		}
 	}
-	pg_assert_same(array('home' => array('home_projects', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_projects', 'google_reviews', 'home_posts'),
+		'studio' => array('studio_places')), $widgets, 'the home\'s widgets and the studio\'s places');
 	pg_assert_true(isset($videos['home']), 'the home plays the showreel');
 }
 

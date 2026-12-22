@@ -109,10 +109,11 @@ function test_veterinary_public_links_name_template_pages()
 }
 
 // The home places the vets list, the Google reviews and the articles, the
-// widgets the vets and the standard parts define; this part defines none.
+// widgets the vets and the standard parts define; this part
+// defines the places under the map.
 function test_veterinary_public_home_widgets()
 {
-	pg_assert_same(array(), _test_vtp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('practice_places'), array_keys(_test_vtp_load()['part']['widgets']), 'its own widget: the places under the map');
 	$widgets = array();
 	foreach (_test_vtp_pages() as $key => $p) {
 		$nodes = array();
@@ -121,13 +122,14 @@ function test_veterinary_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_vets', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_vets', 'home_plans', 'google_reviews', 'home_posts'),
+		'health_plans' => array('health_plan_list'), 'location' => array('practice_places')), $widgets, 'the widgets of the public pages');
 }
 
 // Each service page asks for an appointment with its own service chosen;
 // the services page links every service page; every appointment link of
 // the public pages names an answer of the Service list; the health plans
-// page joins every plan.
+// page opens the sign-up.
 function test_veterinary_public_links_choose_in_the_request_forms()
 {
 	$d = _test_vtp_load();
@@ -148,8 +150,8 @@ function test_veterinary_public_links_choose_in_the_request_forms()
 		}
 	}
 	$joins = _test_vtp_queries($pages['health_plans']['tree'], 'plan_join');
-	pg_assert_same(count($d['plans']), count($joins), 'a sign-up link per plan');
 	foreach ($joins as $q) pg_assert_true(in_array($q['plan'], $d['plan_choices'], true), 'the link names a Plan answer');
+	pg_assert_contains('{{page:plan_join}}', json_encode($pages['health_plans']['tree']), 'the health plans page opens the sign-up');
 }
 
 // The emergency page calls the emergency line and lists every sign that

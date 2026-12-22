@@ -9,7 +9,7 @@ description: Veterinary template 1.3.0 (veterinary-2): which blocks its home, se
 - Pets: the pet cards, then `veterinary-ages` (`$vt_ages`, `vt-pet-ages`), then the two story bands.
 - Emergency: Clinic (Care Guide) (`$care_level`, `pg-clinic-care` rules from the Clinic family, never changed here): the emergency line now (all `$emergency_signs`, `btn-danger`), see a vet today (the practice's `tel:`), book a visit; then On the way and Out of hours in one band.
 - New clients: Steps (Numbered) from `$first_visit` (each with an `icon`), `veterinary-passport` (`$vt_passport`, `vt-passport`, Book a First Visit as a wellness exam), the three tiles, Ready.
-- Health plans: unchanged but for motion.
+- Health plans: the monthly plans on sale ([[design-template-veterinary-shop]]), then Good to Know, which rises on view.
 
 ## How does it move?
 - `$fx`, `$rise` (slide-up on view, stagger 100) and `$fade_in` in parts.php set `props._fx`; the blocks keep the family's own effects (hero on load, passport scale, table rows fade).

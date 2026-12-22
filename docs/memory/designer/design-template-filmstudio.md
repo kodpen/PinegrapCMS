@@ -6,8 +6,9 @@ description: Film Studio template (pinegrap-filmstudio): showreel, services, pro
 ## What does it ship?
 - Public: `home`, `services`, a `service_<key>` each, `process`, `studio`, `crew`, `about`, `faq`; `projects` (`?industry=`, `?service=`), `project`, `project_new`; `enquiry` (`?service=`) with its view, own and staff lists; `studio_hire` (`?space=`) likewise; `privacy`, `email_reply`.
 - `careers`, `job`, `job_new`, `application` (`?job=`) with its view, own and staff lists; the standard pages with the Journal as the blog, account and staff pages. Full list: `_test_fm_page_keys()`.
+- `studio` has a map of places ([[design-template-practice-studio-taproom-map]]); `features`: forms, maps (2.1.0).
 - No shop and no catalog: only `address_book` carries `requires => ecommerce`, as Law and Construction.
-- Shared: account_bar, notice, header, footer, staff_bar, enquiry_band, email_header/footer. Order 127, icon `bi-film`, look `bold`, palette `midnight`. Contact group `newsletter` (Film Studio Newsletter). Built in #7652 to #8126; 2.0.0 puts the home, services and project page on the Film Studio blocks ([[design-template-filmstudio-pages]]).
+- Shared: account_bar, notice, header, footer, staff_bar, enquiry_band, email_header/footer. Order 127, icon `bi-film`, look `bold`, palette `midnight`. Contact group `newsletter` (Film Studio Newsletter). 2.0.0 puts the home, services and project page on the Film Studio blocks ([[design-template-filmstudio-pages]]).
 
 ## Why a main file plus a folder?
 - As Hotel: `pinegrap-filmstudio.php` includes `parts.php`, `mail.php`, then `pages_public`, `projects`, `enquiries`, `careers`, `standard`, `account` in one scope, returns kept as `$…_part` (`$services`, `$projects`, `$spaces`, `$crew`, `$jobs`, `$testimonials` are parts.php's data).
@@ -25,4 +26,4 @@ description: Film Studio template (pinegrap-filmstudio): showreel, services, pro
 
 ## Which tests cover it?
 - `design_template_filmstudio_test.php` (data, shared parts, `_test_fm_page_keys()`) and the per-part tests; `…_assembly_test.php`: page order equal to the plan's pages, widgets placed once, placeholders, `requires`, search sections, `pfm-` rules, comment threads, samples, Google reviews, the blocks' rules and motion.
-- In the shared lists of the collection-form (`blog_new`, `job_new`, `project_new`, `staff_entry`), account-email, submitter-name, consent-privacy (`fm-enq-consent`, `fm-hire-consent`, `fm-app-consent`), faded-text and custom-form-rules (`fm-hire-date`) tests; the url-params test covers every template on its own.
+- In the shared lists of the collection-form (`blog_new`, `job_new`, `place_entry`, `project_new`, `staff_entry`), account-email, submitter-name, consent-privacy (`fm-enq-consent`, `fm-hire-consent`, `fm-app-consent`), faded-text and custom-form-rules (`fm-hire-date`) tests; the url-params test covers every template on its own.
