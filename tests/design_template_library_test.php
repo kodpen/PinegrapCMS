@@ -448,3 +448,13 @@ function test_library_turkish_names_the_branches_in_turkish()
 	}
 	pg_assert_true($found > 5, 'texts name the branches');
 }
+
+// A figure is a translated text: Turkish groups the thousands with a dot.
+function test_library_figures_are_written_the_language_s_way()
+{
+	$map = pg_test_language_map('tr');
+	foreach (_test_lb_load()['figures'] as $f) {
+		if (strpos($f['value'], ',') === false) continue;
+		pg_assert_same(str_replace(',', '.', $f['value']), $map[$f['value']] ?? '', $f['value'] . ' in Turkish');
+	}
+}

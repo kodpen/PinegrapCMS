@@ -419,8 +419,8 @@ $staff = array(
 // The library in four figures (the home and the about page).
 $figures = array(
     array('value' => '3', 'label' => lang('Libraries in town')),
-    array('value' => '180,000', 'label' => lang('Books, films and magazines')),
-    array('value' => '24,000', 'label' => lang('Members with a library card')),
+    array('value' => lang('180,000'), 'label' => lang('Books, films and magazines')),
+    array('value' => lang('24,000'), 'label' => lang('Members with a library card')),
     array('value' => '600', 'label' => lang('Events and clubs a year')),
 );
 
