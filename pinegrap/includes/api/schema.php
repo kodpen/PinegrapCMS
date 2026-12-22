@@ -3175,7 +3175,7 @@ function api_schema() {
 			'handler' => 'api_commission_recurring_profiles_list',
 			'returns' => array('list' => 'CommissionRecurringProfile'),
 			'summary' => 'Recurring commission profiles',
-			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
+			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). With follows_renewals true (a subscription the store itself renews) one is written per paid renewal order instead, and commission_limit is not read. Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
 			'details' => 'The profile is made by the checkout and switched on its own screen: enabled is switched on the profiles screen; disabled_by_cancel marks one the order\'s cancellation switched off. affiliate_contact_id is the affiliate\'s record under GET /customers/{id}.',
 			'params'  => array(
 				array('name' => 'affiliate_code', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Only the profiles of this affiliate.'),
@@ -3247,7 +3247,7 @@ function api_schema() {
 			'returns' => 'Affiliate',
 			'summary' => 'Approve a contact as an affiliate',
 			'description' => 'Does what the approval link in the affiliate sign-up e-mail does: the contact (id as under GET /customers/{id}) is marked approved, its affiliate code kept or made, a key code for the affiliate group offer given when the site has one, and the welcome e-mail sent. A user-role owner reaches only its contact groups\' customers (404 for the rest). 409 affiliate_already_approved, 409 affiliate_program_off, 422 for a contact without an e-mail address.',
-			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. The commission rate, the name and the code stay the contact screen\'s to write.',
+			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. The commission rate, the name and the code stay the contact screen\'s to write.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4364,7 +4364,7 @@ function api_schema() {
 			'returns' => array('list' => 'LeadSource', 'report' => 'LeadSourcesReport'),
 			'summary' => 'Lead sources: which channel, campaign or landing page brought leads and customers',
 			'description' => 'The Lead sources report: the contacts that became a lead (a form or a booking) or a customer (a first order or a paid invoice) in the window, grouped by the channel, campaign or landing page of their first or last touch, most leads first. converted counts the leads that became customers, share is that in per cent. revenue is the first orders\' total in minor units, only on a shop and to a key that also holds orders:read. Defaults to the last thirty days; a window is at most 400 days. One page.',
-			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a lead with no visit tied or a visit without that value. report.ready is false before the journey\'s tables are there.',
+			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a visit without that value, or, with gone true, a touch whose visit the keep period removed: two groups, so key alone does not name one. report.ready is false before the journey\'s tables are there.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),

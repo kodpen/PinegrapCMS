@@ -457,6 +457,9 @@ function api_lead_source_present($by, $group, $revenue_shown) {
 
 	return array(
 		'key'       => (string)$group['key'],
+		// The touch's visit was trimmed by the keep period: a group of its own
+		// whose key is '' as well as that of the visits without the value.
+		'gone'      => !empty($group['gone']),
 		'label'     => pg_lead_sources_label($by, (string)$group['key'], !empty($group['gone'])),
 		'leads'     => (int)$group['leads'],
 		'converted' => (int)$group['converted'],
@@ -472,6 +475,7 @@ function api_lead_source_schema() {
 
 	return array(
 		'key'       => 'string',
+		'gone'      => 'boolean',
 		'label'     => 'string',
 		'leads'     => 'integer',
 		'converted' => 'integer',
