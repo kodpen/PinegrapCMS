@@ -22,7 +22,7 @@ module: image_editor_design
 - With `pages` (1-based, at most 100) the folder is checked first (edit right, not the Recycle Bin; none: "A design file is opened into Files: save this image in the File Manager first."); pictures become files in their folder and the kept package is removed.
 
 ## How does a picture become a file?
-- `pg_image_editor_design_picture_bytes()`: up to 32 MB; PNG, JPEG, GIF, WebP by bytes. A crop, flip, GIF or WebP is redrawn with GD (50 MP at most): JPEG stays JPEG, the rest PNG. SVG, EMF and others are left out (`left.picture`).
+- `pg_image_editor_design_picture_bytes()`: up to 32 MB; PNG, JPEG, GIF, WebP by bytes. A crop, flip, GIF or WebP is redrawn with GD (50 MP at most): JPEG stays JPEG, the rest PNG. Phone photos: `platform/pptx-picture-turn.md`. SVG, EMF and others are left out (`left.picture`).
 - Saved as a picture from this computer (`ui/image-editor-canvas-save.md`): upload cap, name "<file name> <page>.<ext>", own files row; one part with the same cut once per open; 300 pictures an open.
 - Owner (2026-12-12): into a folder named after the file (`image-editor-design-pictures-folder.md`).
 
@@ -34,4 +34,4 @@ module: image_editor_design
 - Import's "A design file (.pptx)": one page joins as one group (`designPlace()`): board colour a rectangle under it, new ids, scaled and centred (`M.groupScale()`, `M.textResize()`), one undo step, a toast "Page {n} added: {texts} texts, {pictures} pictures.".
 
 ## How is it tested?
-- `tests/image_editor_design_test.php`: pure parts, GD's cut and flips, a two-page presentation the test writes, `designPlace()` under Node; no browser or database.
+- `tests/image_editor_design_test.php`: pure parts, cut and flips, a two-page presentation it writes, `designPlace()` under Node; no browser or database.

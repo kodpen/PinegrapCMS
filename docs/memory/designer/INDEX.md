@@ -387,6 +387,7 @@
 - design-template-forum-layout.md: Forum template look: pf- User Styles, Figtree and JetBrains Mono, tint after card, count strips, vanishing bands, raised badge and byline links, reply cards, focus rings, light e-mail frames.
 - design-template-forum-moderation.md: Forum template moderators: dashboard counts and lists (replies awaiting approval too), desks, reports, the folders a moderator needs, hiding, solving, best answers, e-mails, renaming.
 - design-template-forum-motion.md: Community Forum & Docs 1.4.0: the home's popular tags strip on the News: Trending Topics structure, motion on the public lists, what stays still, the theme check, the test
+- design-template-forum-newsletter.md: Community Forum template 1.5.0 (TF6): the newsletter page with its form, contact group and welcome e-mail, the Notify Me block under it, `features` forms and site_push, why there is no ad zone
 - design-template-forum-private-threads.md: Forum template 1.3.0: the conversation, guide-on-the-desk and report pages draw their messages and notes with two-sided Comments widgets instead of the fixed comments block [decision: here]
 - design-template-forum-replies.md: Forum template on the Comments widget (1.1.0, board list 1.2.0): seven comments widgets, why explicit trees, pages that keep the block, e-mails, page settings, older sites, quirks, checks
 - design-template-forum-theme.md: Community Forum template 1.4.1: Figtree only under its own look (minimal) and with no look, corners from the look, dark theme button edges, neutral portraits; what was opened
@@ -1476,6 +1477,7 @@
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
 - site-plan-site-names.md: The plan of pages of "Describe it" never gives an address the site already uses: pg_site_plan_site_taken() and its -2, -3 endings (#17154)
+- site-run-booking-words.md: The booking pages a "Describe it" run or add_capability cuts from the salon template speak for every trade: the word list, the form's answers, the staff_member field, the two tests that hold it
 - site-run-capabilities.md: How a "Describe it" run makes the capabilities its plan names (SC5b): a forum, booking or jobs opened with the site kit, the plan page that shows the list, the shop's catalog, menu, last line
 - site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
 - site-run-from-assistant.md: The Assistant tab's "Build the site from a description" (SA11): the box's text as the brief, the question first, new sketch frames only, the plan's kit and capabilities, the run's line

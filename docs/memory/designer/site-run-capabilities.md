@@ -24,8 +24,9 @@ module: site_capability
 - At the end: "And 11 pages for what your brief asks for: Member posting (forum)." after the kit's count, and "Not made: … You can add it later in the editor." for the plan's `cannot` and a capability of which no page came (`capsMade()`, from the tab keys `tpl…_<page key>`).
 - Tickets are no row on the plan screen while the shop is off, as the run does not make them.
 
-## What is left?
-- The booking pages and their form keep the salon's words too: "Stylist", "Treatment", the patch test note.
+## Whose words, which switches?
+- Booking says no trade's words, only neutral ones: `site-run-booking-words.md`.
+- A switch comes with its block only (`$blocks`): `maps`, `site_push` (`data-pg-push`), `ads` (an `ad_region` widget); a forum alone switches on Forms.
 
 ## Tests?
 - `tests/site_capability_test.php`, `tests/site_kit_run_test.php` (`test_site_kit_run_stood_lists`), `tests/site_run_test.php` (`test_site_run_capabilities_*`).

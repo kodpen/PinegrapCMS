@@ -716,79 +716,12 @@ function api_contact_group_ids_from($raw) {
 
 }
 
-// What a members change actually does: the contacts not yet in the group are
-// put in, the ones in it are taken out, and anything else is already as asked.
-function api_contact_group_member_changes($add, $remove, $members) {
-
-	return array(
-		'add'    => array_values(array_diff($add, $members)),
-		'remove' => array_values(array_intersect($remove, $members))
-	);
-
-}
-
-// The opt_in value a members change writes (1 or 0), or null when it writes
-// none. The choice is the group's own e-mail, so a group without subscription
-// has none to record; and it is written only for the contacts in add, so a
-// call that only removes ignores it.
-function api_contact_group_opt_in_choice($params, $subscription, $add) {
-
-	if (!isset($params['opt_in']) || ((int)$subscription !== 1) || empty($add)) {
-
-		return null;
-
-	}
-
-	return $params['opt_in'] ? 1 : 0;
-
-}
-
-// Contacts to put in have to exist. Any contact may be put in, as on the screen
-// where a contact is added: an integration that has just made one through
-// POST /customers files it here next. Below the manager role only a contact
-// the account already reaches through one of its groups counts as existing,
-// as on the contact screen, so a contact cannot be pulled into reach this way.
-function api_contact_group_contacts_or_fail($ids, $field) {
-
-	if (empty($ids)) {
-
-		return;
-
-	}
-
-	$app = api_current_app();
-
-	$owner = api_customer_owner_filter($app['owner']);
-
-	$found = array();
-
-	foreach (api_rows("SELECT id FROM contacts WHERE id IN (" . implode(',', $ids) . ")"
-		. (($owner === '') ? '' : ' AND ' . $owner)) as $row) {
-
-		$found[] = (int)$row['id'];
-
-	}
-
-	foreach ($ids as $contact_id) {
-
-		if (!in_array($contact_id, $found, true)) {
-
-			api_fail_validation(lang(array(
-				'string' => 'There is no contact with the id {var:1}.',
-				'vars'   => array($contact_id)
-			)), $field);
-
-		}
-
-	}
-
-}
-
 // Members in and out, as the contact screen ticks a group. Taking a contact
 // out keeps its opt-in row, as that screen does, so a contact who opted out
 // and is put back stays opted out unless opt_in=true is sent. Who actually
 // moved is announced as contact_group.members_changed; a choice written for a
-// member already there is not a move.
+// member already there is not a move. The check and the write are the ones a
+// change proposed in the Workspace makes (includes/fn/contacts.php).
 function api_contact_groups_members_update($params) {
 
 	$app = api_current_app();
@@ -803,33 +736,17 @@ function api_contact_groups_members_update($params) {
 
 	$remove = api_contact_group_ids_from(array_key_exists('remove', $params) ? $params['remove'] : array());
 
-	if (empty($add) && empty($remove)) {
+	$checked = pg_contact_group_members_check($app['owner'], $id, $add, $remove);
 
-		api_fail_validation(lang('Send the contact ids to add, to remove, or both.'));
+	if ($checked['error'] !== '') {
 
-	}
-
-	if (array_intersect($add, $remove)) {
-
-		api_fail_validation(lang('A contact cannot be added to and removed from a group in the same call.'), 'remove');
+		api_fail_validation($checked['error'], $checked['field']);
 
 	}
 
-	api_contact_group_contacts_or_fail($add, 'add');
+	$changes = $checked['changes'];
 
-	$members = array();
-
-	foreach (api_rows("SELECT DISTINCT contact_id FROM contacts_contact_groups_xref
-		WHERE contact_group_id = '" . $id . "'
-			AND contact_id IN (" . implode(',', array_merge($add, $remove)) . ")") as $row) {
-
-		$members[] = (int)$row['contact_id'];
-
-	}
-
-	$changes = api_contact_group_member_changes($add, $remove, $members);
-
-	$opt_in = api_contact_group_opt_in_choice($params, $group['email_subscription'], $add);
+	$opt_in = pg_contact_group_opt_in_choice(isset($params['opt_in']) ? $params['opt_in'] : null, $group['email_subscription'], $add);
 
 	$opt_in_updated = ($opt_in === null) ? 0 : count($add);
 
@@ -840,45 +757,11 @@ function api_contact_groups_members_update($params) {
 		'opt_in_updated' => $opt_in_updated
 	));
 
-	if (!empty($changes['add'])) {
+	if (!pg_contact_group_members_write($group, $changes, $add, $opt_in)) {
 
-		$values = array();
-
-		foreach ($changes['add'] as $contact_id) {
-
-			$values[] = "('" . $contact_id . "', '" . $id . "')";
-
-		}
-
-		api_exec("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES " . implode(', ', $values));
+		api_fail_server();
 
 	}
-
-	if (!empty($changes['remove'])) {
-
-		api_exec("DELETE FROM contacts_contact_groups_xref
-			WHERE contact_group_id = '" . $id . "' AND contact_id IN (" . implode(',', $changes['remove']) . ")");
-
-	}
-
-	if ($opt_in !== null) {
-
-		api_exec("DELETE FROM opt_in
-			WHERE contact_group_id = '" . $id . "' AND contact_id IN (" . implode(',', $add) . ")");
-
-		$values = array();
-
-		foreach ($add as $contact_id) {
-
-			$values[] = "('" . $contact_id . "', '" . $id . "', '" . $opt_in . "')";
-
-		}
-
-		api_exec("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES " . implode(', ', $values));
-
-	}
-
-	pg_announce_contact_group_members($id, $changes['add'], $changes['remove'], $group['name']);
 
 	if (!empty($changes['add']) || !empty($changes['remove']) || ($opt_in !== null)) {
 

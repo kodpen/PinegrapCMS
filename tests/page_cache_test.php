@@ -748,12 +748,15 @@ function test_page_cache_ws_change_dirties()
 	// written as their screens write them, which leave the stored pages alone;
 	// so are a mail campaign, a contact group, a booking (its free times are
 	// asked for as the visitor picks a day), a file of a channel or a message,
-	// a commission and a quote made of a cart.
+	// a commission and a quote made of a cart; a glossary term and an update
+	// started change no translation yet, and a page's texts mark the pages when
+	// they are written.
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder',
 		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
-		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours');
+		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours',
+		'glossary_term', 'translation_update', 'group_members');
 
 	// The store's settings mark the pages old in their own writer
 	// (ws_ai_setting_pages_old()).

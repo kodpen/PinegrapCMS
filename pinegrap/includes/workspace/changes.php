@@ -3021,6 +3021,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'contact_group':
         case 'event_location':
             return function_exists('ws_ai_campaign_check') ? ws_ai_campaign_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A glossary term, a translation update, a contact group's members
+        // (ai_content_more_kinds.php).
+        case 'glossary_term':
+        case 'translation_update':
+        case 'group_members':
+            return function_exists('ws_ai_cm_check') ? ws_ai_cm_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3798,6 +3804,13 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
     if ($setting !== null) {
         return $setting;
+    }
+
+    // A language and a group of texts by their names (ai_content_more_kinds.php).
+    $more = function_exists('ws_ai_cm_show') ? ws_ai_cm_show($type, $name, $value) : null;
+
+    if ($more !== null) {
+        return $more;
     }
 
     switch ($field[0]) {

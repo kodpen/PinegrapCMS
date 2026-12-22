@@ -543,7 +543,8 @@ function ws_canvas_photo_unsplash_track($record, $key)
  * PNG, as a picture from this computer becomes one.
  *
  * @param string $bytes
- * @return array|null array(bytes, 'png'|'jpg', width, height)
+ * @return array|null array(bytes, 'png'|'jpg', width, height), the size it
+ *                    is shown at: a JPEG's Exif orientation applied
  */
 function ws_canvas_photo_checked($bytes)
 {
@@ -564,7 +565,11 @@ function ws_canvas_photo_checked($bytes)
         list($bytes, $type) = $drawn;
     }
 
-    return array($bytes, $type, (int) $size[0], (int) $size[1]);
+    // Orientations 5 to 8 are the quarter turns; the first Exif block counts.
+    $exif = ($type === 'jpg') ? pg_image_editor_design_jpeg_exif($bytes) : array();
+    $turned = $exif && ($exif[0]['orientation'] >= 5);
+
+    return array($bytes, $type, (int) $size[$turned ? 1 : 0], (int) $size[$turned ? 0 : 1]);
 }
 
 /**

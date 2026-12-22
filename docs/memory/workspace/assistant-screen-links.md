@@ -9,6 +9,7 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 ## What is the assistant told now?
 - `includes/workspace/assistant_talk_screens.php`. In a channel, a discussion, a talk and the panel's Assistant column (one brief, `ws_ai_briefing()`), `ws_talk_screens_parts()` adds to the standing part: the rule, the `screens` data block (the Workspace's sections the asker may open, one "label: full address" a line) and where the panel screens are found.
 - The sections come from `ws_nav_groups()` (the main menu's Workspace list, under its gates); the panel screens from the Ctrl+K list `pg_panel_search_screens()` under `pg_panel_search_viewer_gates()` (`api/agent-guide-panel.md`). One list each, no second one.
+- Whose rights: the asker's own (`assistant-screen-rights.md`).
 - Pinegrap AI finds a panel screen with `find_screen` (words; at most `WS_TALK_FIND_SCREENS` screens of the asker's, label and full address), in tool group `screen` so it is sent only when the words call for it or `load_tools` loads it. Claude is pointed to the guide's panel topic, which lists the same screens.
 - The rule, in the brief and in `ws_ai_system_prompt()`: a screen named is a Markdown link to an address given; never a made-up one; never "I do not know the site's address". The link offers the screen; nothing moves the person (`workflow/decisions-made-product-234.md`).
 - Addresses are full (`URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY`).
@@ -28,4 +29,4 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 ## Tests?
 - `tests/assistant_screen_links_test.php`: the block, the panel gates, find_screen, the link check, the buttons, the wiring.
 
-Related: assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md
+Related: assistant-screen-rights.md, assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md
