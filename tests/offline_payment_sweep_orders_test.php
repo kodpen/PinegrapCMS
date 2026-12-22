@@ -98,3 +98,27 @@ function test_offline_payment_sweep_leaves_an_order_shipped_without_a_number()
 
 	pg_assert_same(array(1002), $read);
 }
+
+// A batch is fifty cancellations, each with its e-mail: an order paid,
+// shipped or invoiced after the batch was read is asked again on its turn.
+function test_offline_payment_sweep_asks_each_order_again()
+{
+	$facts = array('order_id' => 1);
+	$read = offline_payment_sweep_test_read(array(), $facts);
+
+	if ($read === null) {
+		pg_assert_true(true, 'no SQLite here');
+		return;
+	}
+
+	pg_assert_same(array(1001), $read, 'still due, and no other order');
+	pg_assert_same(array(), offline_payment_sweep_test_read(array("UPDATE orders SET paid_at = 5500 WHERE id = 1"), $facts), 'paid meanwhile');
+	pg_assert_same(array(), offline_payment_sweep_test_read(array("UPDATE orders SET erp_invoice_id = 9 WHERE id = 1"), $facts), 'invoiced meanwhile');
+	pg_assert_same(array(), offline_payment_sweep_test_read(array("INSERT INTO shipping_tracking_numbers VALUES (1, 'TR1')"), $facts), 'shipped meanwhile');
+
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$loop = substr($job, (int) strpos($job, 'foreach ((array) $unpaid_orders as $unpaid_order)'), 900);
+
+	pg_assert_contains("array('order_id' => (int) \$unpaid_order['id'])", $loop);
+	pg_assert_true(strpos($loop, "'order_id' =>") < strpos($loop, 'process_order_cancellation('), 'asked before the cancellation');
+}

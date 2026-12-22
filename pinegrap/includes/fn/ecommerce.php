@@ -14603,7 +14603,8 @@ function _order_has_shipped($order_id)
  * @param bool $cod_event_on  pg_cod_event_on()
  * @param array $facts        'restores' => the audit trail can be read;
  *                            'bookings' => bookings point at their deposit
- *                            order (pg_booking_deposit_ready())
+ *                            order (pg_booking_deposit_ready());
+ *                            'order_id' => ask about this order alone
  * @return string
  */
 function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false, $facts = array())
@@ -14622,6 +14623,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
             " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
+            " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);
 }
