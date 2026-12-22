@@ -722,6 +722,7 @@ function erp_overdue_notify_customers($rows, $now)
             'format'             => 'html',
             'body'               => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
             'type'               => 'system',
+            'queue'              => true,
         ));
 
         if ($sent) {
@@ -1137,8 +1138,9 @@ function erp_overdue_unsnooze($invoice_id)
  * and from the ERP dashboard on every load, throttled to one attempt an hour
  * so a site without a cron entry still gets its digest on the first visit
  * after the reminder hour. The attempt is recorded before the work, the way
- * the other panel piggybacks do, so a failing mail server is retried a few
- * times a day rather than on every page view.
+ * the other panel piggybacks do, so a digest whose e-mail could not leave is
+ * tried again hourly rather than on every page view. The e-mails go through
+ * the mail queue, which tries again on its own, while the general job runs.
  *
  * @param bool $force     Skip the period and throttle checks (the CLI test
  *                        and a manual run); the once-per-document rule holds.
@@ -1227,6 +1229,23 @@ function erp_overdue_check($force = false, $from_job = false)
             pg_cron_release('erp_overdue_job');
         }
     }
+}
+
+/**
+ * Whether a digest reached nobody because its e-mail was refused and it had
+ * no other channel (pure). Stamping its documents then would drop them for
+ * good: a document is listed once.
+ *
+ * @param bool      $panel       The bell carries it
+ * @param bool      $push        The devices carry it
+ * @param bool|null $email       What email() answered, null when none was sent
+ * @param array     $recipients  The addresses it went to; with none, trying
+ *                               again changes nothing
+ * @return bool
+ */
+function erp_overdue_digest_undelivered($panel, $push, $email, $recipients)
+{
+    return !$panel && !$push && ($email === false) && !empty($recipients);
 }
 
 /**
@@ -1332,10 +1351,21 @@ function erp_overdue_send($result, $now)
                 'format'             => 'html',
                 'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted']),
                 'type'               => 'system',
+                'queue'              => true,
             ));
         } else {
             $result['email'] = false;
         }
+    }
+
+    // Nobody was told: the documents stay unannounced and the period unsent,
+    // so the next attempt lists them again. The customers mailed above carry
+    // their own stamp and are not mailed twice.
+    if (erp_overdue_digest_undelivered((bool) ERP_OVERDUE_NOTIFY_PANEL, (bool) ERP_OVERDUE_NOTIFY_PUSH, $result['email'], $result['recipients'])) {
+        $result['ran'] = false;
+        $result['reason'] = 'mail_failed';
+
+        return $result;
     }
 
     $ids = array();
