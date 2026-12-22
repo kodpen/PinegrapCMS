@@ -12,9 +12,8 @@ description: External API POST /users, POST /users/{id}, DELETE and POST /users/
 - `api_user_write_role()`: the role written is strictly below the owner's, so `administrator` is 422 on create and update (the enum lists it so the handler's bound answers).
 - `api_user_row_writable()`: an administrator's row and the owner's own row are 403 on update and delete.
 - `permissions` only for the role `user` (422 otherwise: the screen shows "every right" for the roles above), and only the rights the screen offers on this site (`api_user_permissions_offered()`, by the modules on); `page_types` replaces the stored list. Enum rights are stored `yes`/`no`, TINYINT ones `1`/`0`.
-- `pg_user_write_problem()`: 422 for a blank username or bad address, 409 `username_taken` / `email_taken`.
+- When the names and the start page are checked: `api/api-users-write-checks.md`. `pg_user_write_problem()`: 422 for a blank username or bad address, 409 `username_taken` / `email_taken`.
 - `customer_id` on create: 422 when the customer does not exist, 409 `customer_taken` when another account is linked to it (`api_user_customer_problem()` on `pg_user_form_contact_problem()`, as Create User). Until PR #13627 a second account was linked to the same customer.
-- The start page is looked up only when the request sends `start_page_id` (`api_user_start_page_to_check()`); before PR #13627 a stored page deleted since refused every update with 422, even one that only sent `disabled`.
 
 ## How is an update written?
 - `api_user_fields_from_row()` reads the stored values (password hint and the "Packing only" right `manage_packing` included, written back but never answered; the columns are `api_user_write_columns()`), the sent fields are laid over them (`api_user_fields_apply()`), then `pg_user_update(..., false)`: folder and item access is not part of the API and stays as it is.

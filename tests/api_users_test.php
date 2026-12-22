@@ -426,3 +426,68 @@ function test_api_users_present_whether_the_account_is_disabled()
 	pg_assert_same(false, api_user_present(api_users_test_row(array('user_disabled_at' => '0')), null)['disabled']);
 	pg_assert_same(false, api_user_present(api_users_test_row(), null)['disabled'], 'a row read before the column existed is enabled');
 }
+
+// An update checks the username and the address only when it changes them: an
+// imported account with no address, or one shared with another account, can
+// still be switched off by an HR sync that sends disabled alone.
+function test_api_users_update_checks_only_the_names_it_changes()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+	$row = api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'user_email' => ''));
+	$stored = api_user_fields_from_row($row);
+
+	$off = api_user_fields_apply($stored, array('disabled' => true), 0, array(), array());
+	pg_assert_same(array(), api_user_names_to_check($off['fields'], $row), 'only disabled is sent');
+	pg_assert_same('', pg_user_write_problem('ayse', '', 17, api_user_names_to_check($off['fields'], $row)), 'the stored blank address refuses nothing');
+
+	$same = api_user_fields_apply($stored, array('username' => 'ayse', 'email' => ''), 0, array(), array());
+	pg_assert_same(array(), api_user_names_to_check($same['fields'], $row), 'the stored values sent back change nothing');
+
+	$bad = api_user_fields_apply($stored, array('email' => 'not an address'), 0, array(), array());
+	pg_assert_same(array('email'), api_user_names_to_check($bad['fields'], $row));
+	pg_assert_same('email_invalid', pg_user_write_problem('', 'not an address', 17, array('email')), 'a sent address is checked, whatever the stored username');
+
+	$blank = api_user_fields_apply($stored, array('username' => ' '), 0, array(), array());
+	pg_assert_same(array('username'), api_user_names_to_check($blank['fields'], $row));
+	pg_assert_same('username_required', pg_user_write_problem('', '', 17, array('username')));
+
+	pg_assert_same(array('username', 'email'), api_user_names_to_check(array(), null), 'a new account checks both');
+	pg_assert_same('email_invalid', pg_user_write_problem('ayse', '', 0), 'and so do the user screens');
+}
+
+// A page in the Recycle Bin is not served, so it is no start page: the person
+// would sign in to "page not found", and the New Account mail would link to
+// the name the bin parked it under.
+function test_api_users_start_page_is_not_in_the_recycle_bin()
+{
+	pg_assert_same('missing', api_user_start_page_problem(null, array(8, 9)), 'no such page');
+	pg_assert_same('binned', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '9'), array('8', '9')), 'in a folder of the bin');
+	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array(8, 9)));
+	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array()), 'a site with no bin');
+}
+
+// The workspace rights behind manage_workspace are stored as 0 without it
+// (pg_user_permission_ws_sql()): giving one to an account that does not hold
+// it is refused, not answered 200 with the right still false.
+function test_api_users_workspace_right_needs_the_workspace()
+{
+	$offered = array('manage_workspace', 'manage_workspace_assign', 'manage_workspace_board');
+	$without = array('role' => 3, 'manage_workspace' => '0', 'manage_workspace_board' => '0');
+	$with = array('role' => 3, 'manage_workspace' => '1', 'manage_workspace_board' => '1');
+
+	$refused = api_user_fields_apply($without, array('permissions' => array('manage_workspace_board' => true)), 0, $offered, array());
+	pg_assert_same('permissions', $refused['field'] ?? '', 'the board without the Workspace');
+
+	$both = api_user_fields_apply($without, array('permissions' => array('manage_workspace_board' => true, 'manage_workspace' => true)), 0, $offered, array());
+	pg_assert_same('1', $both['fields']['manage_workspace_board'] ?? '', 'both in one request, in any order');
+
+	$held = api_user_fields_apply($with, array('permissions' => array('manage_workspace_assign' => true)), 0, $offered, array());
+	pg_assert_same('1', $held['fields']['manage_workspace_assign'] ?? '', 'the account holds the Workspace already');
+
+	$closed = api_user_fields_apply($with, array('permissions' => array('manage_workspace' => false)), 0, $offered, array());
+	pg_assert_same('0', $closed['fields']['manage_workspace'] ?? '', 'taking the Workspace away needs no other field');
+
+	$echoed = api_user_fields_apply($without, array('permissions' => array('manage_workspace' => false, 'manage_workspace_board' => false)), 0, $offered, array());
+	pg_assert_true(isset($echoed['fields']), 'the rights as GET answers them are taken back');
+}

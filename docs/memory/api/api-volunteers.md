@@ -13,6 +13,7 @@ description: GET /volunteer/programmes, GET /volunteer/shifts and GET /volunteer
 ## What do they answer?
 - Programmes: by id, `state` open/paused/all; roles (key, name, skills, course_ids, documents), the sign-up and call settings, `coordinator_ids`, counts applied/active/paused.
 - Shifts: earliest first from today (`from`, `to` as site days YYYY-MM-DD, else 422), `place`; per role places, signed, waiting; `needed`, `called` (how many asked). The cursor is the start (unix of the site's time) and the id.
-- Hours: newest first by id; a shift's row once checked in, or a row outside a shift; `status` approved (default), pending, all; `volunteer_id`, `contact_id`, `from`/`to` by day. Approved minutes are kept ones; pending ones count as `pg_volunteer_signup_minutes()` would now.
+- Hours: newest first by id; a shift's row once checked in, or a row outside a shift; `status` approved (default), pending (unapproved: also a volunteer still on the shift, whom the Hours tab lists only after the check-out or the end), all; `volunteer_id`, `contact_id`, `from`/`to` by day. Approved minutes are kept ones; pending ones count as `pg_volunteer_signup_minutes()` would now.
+- A failed query answers the 500 envelope: the file reads with `api_rows()`, never `db_items()`, which printed an HTML error page with status 200.
 
 Related: docs/memory/core/volunteer-events.md, docs/memory/core/volunteer-programmes.md, docs/memory/api/api-endpoint-rules.md
