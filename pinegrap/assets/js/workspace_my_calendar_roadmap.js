@@ -443,10 +443,25 @@
             drawSteps();
         }
 
+        // The list a save sends is the roadmap: until the plan's steps are
+        // read none is added or drawn, a save waits for them, and one after a
+        // failed read leaves them as they are.
+        var read = Promise.resolve(true);
+
         if (plan && plan.id) {
-            h.api('ws_personal_plan_roadmap', { plan_id: plan.id }).then(function (result) {
+            add.disabled = true;
+            bar.classList.add('d-none');
+            drawFoot();
+            read = h.api('ws_personal_plan_roadmap', { plan_id: plan.id }).then(function (result) {
+                add.disabled = false;
                 take(result.roadmap);
-            }).catch(h.fail);
+
+                return true;
+            }).catch(function (error) {
+                h.fail(error);
+
+                return false;
+            });
         } else if (hooks.steps) {
             take({ can_edit: true, steps: hooks.steps.map(function (step) {
                 return { id: 0, title: step.title, day: step.day, done: false, follows: false, task_id: 0 };
@@ -460,19 +475,21 @@
             // The bar follows the drawer's days.
             redraw: drawBar,
             save: function (planId) {
-                if (!editable) {
-                    return Promise.resolve(null);
-                }
+                return read.then(function (known) {
+                    if (!editable || !known) {
+                        return null;
+                    }
 
-                return h.api('ws_personal_plan_steps_save', {
-                    plan_id: planId,
-                    steps: steps.map(function (step) {
-                        return { id: step.id, title: step.title, day: step.day, done: step.done ? 1 : 0 };
-                    })
-                }).then(function (result) {
-                    take(result.roadmap);
+                    return h.api('ws_personal_plan_steps_save', {
+                        plan_id: planId,
+                        steps: steps.map(function (step) {
+                            return { id: step.id, title: step.title, day: step.day, done: step.done ? 1 : 0 };
+                        })
+                    }).then(function (result) {
+                        take(result.roadmap);
 
-                    return result.roadmap;
+                        return result.roadmap;
+                    });
                 });
             }
         };
