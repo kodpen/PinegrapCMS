@@ -11,11 +11,13 @@ description: Change kinds menu_item, short_link and folder of ai_content_kinds.p
 
 ## Who may propose and apply one?
 - Pinegrap AI through `propose_change` only while its application holds pages:read and pages:write: `ws_ai_store_scope_refusal()` asks `ws_ai_content_scopes()` too. Claude and an application through `workspace.changes.propose` (scope key pages:read); their direct routes stay `menus.*`, `short_links.*`, `folders.*`.
-- A guest's way into the Workspace (`destination_type` workspace_guest) is no short link here, as on the short links screen and the Site API: search_records leaves it out and a change of one is refused as not found (bug hunt, 2026-12-21; before, a proposal could redirect or delete it).
+- A guest's way into the Workspace (`destination_type` workspace_guest) is no short link here, as on the short links screen and the Site API: search_records leaves it out and a change of one is refused as not found.
 - Applying: a menu item, a manager or a user the menu is given to; a short link, a manager (role 2) or above; a folder, whoever may edit it and its parent (`pg_folder_edit_access()`). Asked by `ws_ai_content_allowed()` from `ws_change_allowed()` and again in `ws_ai_content_check()`.
 
 ## How does Pinegrap AI find their ids?
 - `propose_change` takes only ids a tool marked read. `read_site` (ai_reads.php) marks none, so the three kinds are also `search_records` / `read_record` kinds of record_ai_site.php (`ws_ai_content_read_kinds()`), which mark each id with `ws_ai_seen_record()`.
+- The newest 25 the person may change: the reach is in the query (`ws_ai_content_menu_reach_sql()`, `ws_ai_content_folder_reach_sql()`, folders below a given one too), not applied after its limit (#17546).
+- Only roles 0 to 2 get that far: the kinds ask pages:read, which `api_owner_scopes()` keeps from the user role.
 
 ## What does a leave apply at once?
 - All three are classed may in `ws_talk_leave_kinds()`. A delete is tier 3 (always asked). A short link's name and destination fields are tier 3 (visitors' links, as a page's address); its tracking code is not.

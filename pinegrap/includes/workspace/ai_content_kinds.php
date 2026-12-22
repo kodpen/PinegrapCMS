@@ -954,8 +954,44 @@ function ws_ai_content_read_right($viewer, $kind)
 }
 
 /**
+ * The menu items a person reaches, as a condition of the query: every one
+ * below the user role, else those of the menus given to them (the rule of
+ * ws_ai_content_menu_access()). Pure.
+ *
+ * @param array $viewer
+ * @return string SQL starting with AND, or ''
+ */
+function ws_ai_content_menu_reach_sql($viewer)
+{
+    return ((int) ($viewer['role'] ?? 9) < 3) ? ''
+        : " AND mi.menu_id IN (SELECT menu_id FROM users_menus_xref WHERE user_id = '" . (int) ($viewer['id'] ?? 0) . "')";
+}
+
+/**
+ * The folders a person may edit, as a condition of the query: every one
+ * below the user role, else those named (the rule of
+ * pg_folder_edit_access()). Pure.
+ *
+ * @param array $viewer
+ * @param array $folder_ids get_folders_that_user_has_access_to(): the folders
+ *                          given to the person and every folder below them
+ * @return string SQL starting with AND, or ''
+ */
+function ws_ai_content_folder_reach_sql($viewer, $folder_ids)
+{
+    if ((int) ($viewer['role'] ?? 9) < 3) {
+        return '';
+    }
+
+    $ids = array_unique(array_filter(array_map('intval', (array) $folder_ids)));
+
+    return empty($ids) ? ' AND 1 = 0' : ' AND folder_id IN (' . implode(',', $ids) . ')';
+}
+
+/**
  * Rows of a kind by a number (the id) or a word of the name, newest first,
- * each marked read.
+ * each marked read. The person's reach is part of the query, so its limit
+ * counts only rows they may change.
  *
  * @param array  $viewer
  * @param array  $state by reference
@@ -977,10 +1013,7 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
         $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target
-            FROM menu_items mi JOIN menus m ON m.id = mi.menu_id WHERE " . $where . " ORDER BY mi.id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
-        $rows = array_values(array_filter($rows, function ($row) use ($viewer) {
-            return ws_ai_content_menu_access($viewer, (int) $row['menu_id']);
-        }));
+            FROM menu_items mi JOIN menus m ON m.id = mi.menu_id WHERE " . $where . ws_ai_content_menu_reach_sql($viewer) . " ORDER BY mi.id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } elseif ($kind === 'short_link') {
         $recycled = function_exists('pg_schema_has') && pg_schema_has('short_links', 'recycled') ? ' AND recycled = 0' : '';
         $where = (($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
@@ -992,12 +1025,10 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "folder_id = '" . (int) $id . "'" : (ctype_digit($try) ? "folder_id = '" . (int) $try . "'"
             : (($try !== '') ? "folder_name LIKE '%" . $like . "%'" : '1 = 1'));
         $system = ws_ai_content_system_folders();
+        $own = ((int) ($viewer['role'] ?? 9) < 3) ? array() : get_folders_that_user_has_access_to((int) $viewer['id']);
         $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access
             FROM folder WHERE " . $where . (empty($system) ? '' : " AND folder_id NOT IN (" . implode(',', $system) . ")")
-            . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
-        $rows = array_values(array_filter($rows, function ($row) use ($viewer) {
-            return pg_folder_edit_access((int) $row['id'], (int) $viewer['id'], (int) $viewer['role']);
-        }));
+            . ws_ai_content_folder_reach_sql($viewer, $own) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     }
 
     $out = array();
