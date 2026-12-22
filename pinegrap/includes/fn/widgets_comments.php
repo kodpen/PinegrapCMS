@@ -35,7 +35,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The pages whose comment thread a comments widget drew in the current
- * get_page_content() pass, as page id => true.
+ * get_page_content() pass, as page id => true, and under 'ids' the ids their
+ * markup took (pg_comments_page_own_ids()).
  *
  * get_page_content() starts each widget pass with an empty record and puts
  * the previous one back afterwards, keeping the pass's own record for its
@@ -137,6 +138,62 @@ function pg_comments_widget_drawn($page_id, $pages = null)
     $record = is_array($pages) ? $pages : pg_comments_widget_pages();
 
     return isset($record[$id]);
+}
+
+/**
+ * Give a comment thread drawn on a page ids of its own.
+ *
+ * A product page draws two threads, its reviews and its questions, each with
+ * the same form: a label would point at the other form's field. The first
+ * thread drawn keeps every id as it is, for site CSS and scripts name them;
+ * in a later one an id the page already has gets "_form<n>" (n the first
+ * free number from 2 on), and so does what names it inside the same markup:
+ * a label's for, the ARIA references, a toggle's target and a #link.
+ *
+ * @param string $html  the thread as drawn
+ * @param array  $pages the pass's record (pg_comments_widget_pages()); the
+ *                      ids seen so far are kept in it under 'ids'
+ * @return string
+ */
+function pg_comments_page_own_ids($html, &$pages)
+{
+    // Only after whitespace: data-id and data-for carry values.
+    if (!is_string($html) || !preg_match_all('/(?<=\s)id="([^"]+)"/', $html, $found)) {
+        return $html;
+    }
+
+    $taken = (isset($pages['ids']) && is_array($pages['ids'])) ? $pages['ids'] : array();
+    $own = array_fill_keys($found[1], true);
+    $map = array();
+
+    foreach (array_keys(array_intersect_key($own, $taken)) as $id) {
+        $id = (string) $id;
+
+        for ($n = 2; isset($taken[$id . '_form' . $n]) || isset($own[$id . '_form' . $n]); $n++) {
+        }
+
+        $map[$id] = $id . '_form' . $n;
+    }
+
+    if ($map) {
+        $rename = function ($match) use ($map) {
+            $ids = explode(' ', $match[2]);
+
+            foreach ($ids as $i => $id) {
+                if (isset($map[$id])) {
+                    $ids[$i] = $map[$id];
+                }
+            }
+
+            return $match[1] . implode(' ', $ids) . '"';
+        };
+        $html = preg_replace_callback('/(?<=\s)((?:id|for|aria-controls|aria-labelledby|aria-describedby)=")([^"]+)"/', $rename, $html);
+        $html = preg_replace_callback('/(?<=\s)((?:href|data-bs-target|data-bs-parent)="#)([^"]+)"/', $rename, $html);
+    }
+
+    $pages['ids'] = $taken + $own + array_fill_keys(array_values($map), true);
+
+    return $html;
 }
 
 // ============================================================================
@@ -6371,6 +6428,10 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     if ($watching_on && $audience['session']) {
         (new liveform('add_or_remove_watcher', $page_id))->remove_form();
     }
+
+    $form_pages = pg_comments_widget_pages();
+    $html = pg_comments_page_own_ids($html, $form_pages);
+    pg_comments_widget_pages($form_pages);
 
     return pg_sw_parts_css($html) . $html;
 }

@@ -1716,9 +1716,11 @@ var software = {
 
     // Setup add comment publish pick list functionality. The date and time
     // field carries data-pg-datetime: the date-and-time control draws it.
+    // The script stands inside its form, so two forms on a page keep apart.
     init_add_comment_publish: function() {
-        var publish = software_$('#publish');
-        var publish_schedule = software_$('.publish_schedule');
+        var form = software_$(document.currentScript || '#publish').closest('form');
+        var publish = form.find('select[name="publish"]');
+        var publish_schedule = form.find('.publish_schedule');
 
         // If the schedule option is selected by default when the page first loaded,
         // then show fields for it.
@@ -1734,7 +1736,7 @@ var software = {
 
                 // Place the focus in the date & time box,
                 // so that its calendar automatically appears.
-                software.focus_date_field(document.getElementById('publish_date_and_time'));
+                software.focus_date_field(publish_schedule.find('input[name="publish_date_and_time"]')[0]);
 
             // Otherwise the schedule option is not selected, so hide its fields.
             } else {
@@ -2280,11 +2282,11 @@ var software = {
         });
 
         // The small forms, found by the ids and the class the server writes
-        // on them. A second click while the first post is on its way would
+        // on them ("_form2" ends the ids of a page's second thread). A second click while the first post is on its way would
         // send the same change again, and add_or_remove_watcher.php answers
         // a repeated watch or unwatch with an error page. The handlers read
         // hidden inputs only, so a disabled button loses nothing.
-        var small_forms = 'form#software_watcher, form#software_allow_or_disallow_new_comments, .pg-comment-watchers form';
+        var small_forms = 'form#software_watcher, form#software_allow_or_disallow_new_comments, form[id^="software_watcher_form"], form[id^="software_allow_or_disallow_new_comments_form"], .pg-comment-watchers form';
         var submits = 'button[type="submit"], input[type="submit"]';
 
         software_$(document).on('submit', small_forms, function() {
