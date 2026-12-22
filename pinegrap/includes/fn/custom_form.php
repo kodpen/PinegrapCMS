@@ -7012,6 +7012,29 @@ function pg_cf_value_too_long($value, $maxlength)
 }
 
 /**
+ * The field as its length is checked on a form that opens an account for
+ * its sender (auto-registration): an e-mail address holds at most the 100
+ * characters of user.user_email, whatever longer or no limit the field has,
+ * so no account is opened under a cut address. Any other field, and every
+ * field of another form, comes back as it is. Pure.
+ *
+ * @param array $field             form_fields row: type, maxlength
+ * @param mixed $auto_registration custom_form_pages.auto_registration
+ * @return array
+ */
+function pg_cf_account_email_field($field, $auto_registration)
+{
+    if (((int) $auto_registration !== 1) || !isset($field['type']) || ($field['type'] !== 'email address')) {
+        return $field;
+    }
+
+    $maxlength = (int) ($field['maxlength'] ?? 0);
+    $field['maxlength'] = ($maxlength > 0) ? min($maxlength, 100) : 100;
+
+    return $field;
+}
+
+/**
  * The error a text box, text area or e-mail address value gets when it is
  * longer than the field's maximum length, as HTML; null when it passes. A
  * rich text area is left out: its value is HTML, not the text that was
