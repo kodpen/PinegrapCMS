@@ -18,7 +18,7 @@ module: ad_conversions_log
 - The row's `ids` column is never selected; the log and the report carry no e-mail, phone, click id, browser id or address, only whether the event had the person.
 
 ## How is a day counted?
-- A row counts on the site day of its `created_at` (offset of the site zone at reading time, so a day next to a clock change may take an hour of its neighbour). Sent is status 2, failed is status 3. The share is the sent events with the person over the sent events; null with none sent.
+- A row counts on the site day of its `created_at` (`pg_site_day_number_sql()`, each row with the zone's offset at its own moment). Sent is status 2, failed is status 3. The share is the sent events with the person over the sent events; null with none sent.
 
 ## When does the operations alert go?
 - Code `ad_events_refused` (warning, `connections.php`), source `ad_conversions` in `pg_ops_alert_sources()`: once a day, for yesterday, each connected service with failures and nothing sent. The day is claimed in the alert state file (`ad_conversions` key); the alert's subject is the service, so each service is told once a day. The detail names the service, the count, the day and the last reason.

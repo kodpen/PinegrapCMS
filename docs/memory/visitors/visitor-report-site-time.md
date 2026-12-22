@@ -21,7 +21,10 @@ module: site_time_sql
 ## Does the Order Report do the same?
 - Yes (PR #8522): `view_order_report.php` reads its Date filter operand and `get_summarize_by_column()`'s year, month and day through `pg_site_time_sql('orders.order_date', ...)`. The window is the date changer's range, or with a Date filter `MIN(order_date) WHERE order_date > 0` (indexed) through `time()`. `get_summarize_by_column()` keeps the same `($summarize_by, $from = null, $to = null)` signature in both reports, since static analysis compares the two. Test: `tests/order_report_site_time_test.php`.
 
+## Which other helpers are there?
+- No window (a record of any age): `pg_site_datetime_sql($column)`, a DATETIME with every change since 2000. A count by day: `pg_site_day_number_sql($column, $from, $to)` and `pg_site_day_number_start($day)`. A site-clock DATETIME as a timestamp: `pg_site_unixtime_sql($column, $from, $to)`. PR #17906.
+
 ## What is still on the fixed offset?
-- The `view_orders.php` sparkline, the API sales report (`includes/api/resources/reports.php`) and the rollup backfill in `includes/fn/seo.php`; each can reuse the helper in its own step.
+- The account widget's two dates (`includes/fn/widgets.php`, #17908). Who uses the helpers and what was read clean: `data/site-other-time-zone-hunt.md`.
 
 Related: docs/memory/visitors/visitor-rollup-backfill-runtime.md, docs/memory/visitors/visitor-report-sql-pitfalls.md

@@ -120,3 +120,59 @@ function test_site_time_sql_shift_forward_is_unsigned_safe()
 		pg_site_time_sql('v.ts', '%H', $summer, $summer + 3600, 'Europe/Berlin', strtotime('2026-01-15 12:00:00 UTC'))
 	);
 }
+
+// A record's own date is read without a window: the changes of every year
+// since 2000 have their shift, and a zone without one keeps the plain read.
+function test_site_time_datetime_of_a_record()
+{
+	$winter = strtotime('2026-12-22 12:00:00 UTC');
+	$sql = pg_site_datetime_sql('t', 'Europe/Berlin', $winter);
+
+	pg_assert_contains('WHEN t < ' . strtotime('2026-03-29 01:00:00 UTC') . ' THEN t WHEN t < ' . strtotime('2026-10-25 01:00:00 UTC') . ' THEN t + 3600 ELSE t END)', $sql);
+	pg_assert_same(0, strpos($sql, 'FROM_UNIXTIME(CASE WHEN t < ' . strtotime('2000-03-26 01:00:00 UTC') . ' THEN t '));
+	pg_assert_same('FROM_UNIXTIME(t)', pg_site_datetime_sql('t', 'Asia/Tokyo', $winter), 'no change, no shift');
+}
+
+// Berlin's clocks went back on 25 October: an order of 1 October 00:20 is on
+// 1 October, not on the day before.
+function test_site_time_day_number_across_a_change()
+{
+	$from = strtotime('2026-09-25 22:00:00 UTC');
+	$to = strtotime('2026-10-28 12:00:00 UTC');
+
+	pg_assert_same(
+		'FLOOR((CASE WHEN t < ' . strtotime('2026-10-25 01:00:00 UTC') . ' THEN t + 7200 ELSE t + 3600 END) / 86400)',
+		pg_site_day_number_sql('t', $from, $to, 'Europe/Berlin')
+	);
+	pg_assert_same('FLOOR((t + 32400) / 86400)', pg_site_day_number_sql('t', $from, $to, 'Asia/Tokyo'));
+	pg_assert_same('FLOOR((CAST(t AS SIGNED) - 25200) / 86400)', pg_site_day_number_sql('t', $from, $to, 'America/Los_Angeles'));
+
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+	pg_assert_same($from, pg_site_day_number_start(intdiv(gmmktime(0, 0, 0, 9, 26, 2026), 86400)), 'midnight in summer time');
+	date_default_timezone_set($zone);
+}
+
+// A DATETIME on the site's clock back to a timestamp, read under a winter
+// session: what the SQL works out is what strtotime() says. The hour that comes twice
+// is left out: PHP reads it as the first or the second by the zone.
+function test_site_time_unixtime_of_a_site_clock()
+{
+	$now = strtotime('2026-03-20 12:00:00 UTC');
+	$sql = pg_site_unixtime_sql('t', $now, $now + 250 * 86400, 'Europe/Berlin', $now);
+
+	pg_assert_same(1, preg_match('/^CASE WHEN UNIX_TIMESTAMP\(t\) < (\d+) THEN UNIX_TIMESTAMP\(t\) WHEN UNIX_TIMESTAMP\(t\) < (\d+) THEN CAST\(UNIX_TIMESTAMP\(t\) AS SIGNED\) - 3600 ELSE UNIX_TIMESTAMP\(t\) END$/', $sql, $until), $sql);
+
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	foreach (array('2026-03-28 09:00:00', '2026-03-29 01:59:00', '2026-03-29 02:30:00', '2026-03-29 03:00:00', '2026-04-10 09:00:00', '2026-10-25 01:30:00', '2026-10-25 03:00:00', '2026-11-05 09:00:00') as $clock) {
+		$session = strtotime($clock . ' +01:00');
+		$read = ($session < (int) ($until[1] ?? 0)) ? $session : (($session < (int) ($until[2] ?? 0)) ? $session - 3600 : $session);
+
+		pg_assert_same(strtotime($clock), $read, $clock);
+	}
+
+	date_default_timezone_set($zone);
+	pg_assert_same('UNIX_TIMESTAMP(t)', pg_site_unixtime_sql('t', $now, $now + 250 * 86400, 'Asia/Tokyo', $now));
+}

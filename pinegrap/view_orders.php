@@ -3342,8 +3342,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
     // ── Statistics strip ──
     // Daily buckets over the range on screen; a range longer than a year is
-    // drawn by month. The connection runs in the site's time zone (init.php),
-    // so FROM_UNIXTIME() and date() agree on where a day starts.
+    // drawn by month. Each order's day is read with the zone's offset of that
+    // day (pg_site_time_sql()), as date() reads it: the connection has the
+    // offset of today, an hour off for the orders before a clock change.
     $spark_monthly = ($period_days > 366);
     $spark_keys = array();
 
@@ -3362,7 +3363,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $spark_totals = array_fill_keys(array_keys($spark_keys), 0);
 
     foreach ((array) db_items(
-        "SELECT DATE_FORMAT(FROM_UNIXTIME(f.order_date), '" . ($spark_monthly ? '%Y-%m' : '%Y-%m-%d') . "') AS bucket, COUNT(*) AS n, SUM(f.total) AS t
+        "SELECT " . pg_site_time_sql('f.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop))) . " AS bucket, COUNT(*) AS n, SUM(f.total) AS t
         FROM ($orders_filtered_sql) AS f
         GROUP BY bucket") as $spark_row) {
 

@@ -103,8 +103,9 @@ if ($vc_post) {
     go($vc_link . '&done=' . ($vc_done ? $vc_step : 'changed'));
 }
 
+// On the site's clock, as the shift's own hours above it are.
 $vc_time = function ($time) {
-    return get_absolute_time(array('timestamp' => strtotime((string) $time), 'type' => 'time', 'format' => 'plain_text'));
+    return get_absolute_time(array('timestamp' => strtotime((string) $time), 'type' => 'time', 'timezone_type' => 'site', 'format' => 'plain_text'));
 };
 $vc_body = '';
 $vc_done = is_string($_GET['done'] ?? null) ? $_GET['done'] : '';

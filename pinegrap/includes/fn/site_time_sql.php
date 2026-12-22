@@ -21,6 +21,10 @@
  * in the window, in the session's own season, keeps the plain
  * FROM_UNIXTIME(column).
  *
+ * pg_site_datetime_sql() is the same for a column read without a window (a
+ * record's own date), pg_site_day_number_sql() for a count by day, and
+ * pg_site_unixtime_sql() the way back, a DATETIME column as a timestamp.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -116,8 +120,20 @@ function pg_site_time_shifts($from, $to, $zone = null, $now = null)
  */
 function pg_site_time_sql($column, $format, $from, $to, $zone = null, $now = null)
 {
-    $segments = pg_site_time_shifts($from, $to, $zone, $now);
+    $expression = pg_site_time_shifted_sql($column, pg_site_time_shifts($from, $to, $zone, $now));
 
+    return 'FROM_UNIXTIME(' . $expression . ", '" . str_replace(array('\\', "'"), array('\\\\', "''"), (string) $format) . "')";
+}
+
+/**
+ * $column with the shift of its segment added. Pure.
+ *
+ * @param string $column   SQL expression of a Unix timestamp
+ * @param array  $segments pg_site_time_shifts()
+ * @return string
+ */
+function pg_site_time_shifted_sql($column, array $segments)
+{
     $shifted = function ($shift) use ($column) {
         if ($shift == 0) {
             return $column;
@@ -150,5 +166,91 @@ function pg_site_time_sql($column, $format, $from, $to, $zone = null, $now = nul
         $expression .= ' END';
     }
 
-    return 'FROM_UNIXTIME(' . $expression . ", '" . str_replace(array('\\', "'"), array('\\\\', "''"), (string) $format) . "')";
+    return $expression;
+}
+
+/**
+ * The DATETIME of a timestamp column in the site's own time, for a query
+ * that reads rows of any age and so has no window to give: every change of
+ * the zone since 2000 has its shift. A zone without a change since then
+ * keeps the plain FROM_UNIXTIME(column).
+ *
+ * @param string      $column SQL expression of a Unix timestamp, not in the future
+ * @param string|null $zone   Time zone name; the site's when null
+ * @param int|null    $now    The moment whose offset the session has; time() when null
+ * @return string
+ */
+function pg_site_datetime_sql($column, $zone = null, $now = null)
+{
+    // 1 January 2000, UTC: older than any record the software wrote.
+    $segments = pg_site_time_shifts(946684800, ($now === null) ? time() : (int) $now, $zone, $now);
+
+    return 'FROM_UNIXTIME(' . pg_site_time_shifted_sql($column, $segments) . ')';
+}
+
+/**
+ * UNIX_TIMESTAMP($column) of a DATETIME kept on the site's clock: the
+ * session's offset alone puts a time on the other side of a clock change an
+ * hour off.
+ *
+ * @param string      $column SQL expression of a DATETIME
+ * @param int         $from   First timestamp of the window the rows lie in
+ * @param int         $to     Last timestamp of the window
+ * @param string|null $zone   Time zone name; the site's when null
+ * @param int|null    $now    The moment whose offset the session has; time() when null
+ * @return string
+ */
+function pg_site_unixtime_sql($column, $from, $to, $zone = null, $now = null)
+{
+    $value = 'UNIX_TIMESTAMP(' . $column . ')';
+    $shifts = pg_site_time_shifts($from, $to, $zone, $now);
+    $segments = array();
+
+    foreach ($shifts as $index => $shift) {
+        // A clock time that comes twice is read as its first, and one the
+        // clocks skip counts on from before the change, as in strtotime().
+        $segments[] = array(
+            'until' => ($shift['until'] === null) ? null : $shift['until'] + max($shift['shift'], $shifts[$index + 1]['shift']),
+            'shift' => -$shift['shift'],
+        );
+    }
+
+    return pg_site_time_shifted_sql($value, $segments);
+}
+
+/**
+ * The number of the site's day a timestamp falls on (days since 1970-01-01,
+ * as FLOOR((time + offset) / 86400)), each row with the zone's offset at its
+ * own moment: with the offset of today alone, a row of the first or last
+ * hour of a day before a clock change was counted on the day beside it.
+ *
+ * @param string      $column SQL expression of a Unix timestamp
+ * @param int         $from   First timestamp of the window
+ * @param int         $to     Last timestamp of the window
+ * @param string|null $zone   Time zone name; the site's when null
+ * @return string
+ */
+function pg_site_day_number_sql($column, $from, $to, $zone = null)
+{
+    // The shifts are counted from the offset of $to, added to them here.
+    $offset = (new DateTime('@' . (int) $to))->setTimezone(new DateTimeZone(($zone === null) ? date_default_timezone_get() : (string) $zone))->getOffset();
+    $segments = array();
+
+    foreach (pg_site_time_shifts($from, $to, $zone, $to) as $segment) {
+        $segments[] = array('until' => $segment['until'], 'shift' => $segment['shift'] + $offset);
+    }
+
+    return 'FLOOR((' . pg_site_time_shifted_sql($column, $segments) . ') / 86400)';
+}
+
+/**
+ * The first moment of a day number (pg_site_day_number_sql()) in the site's
+ * zone. Pure.
+ *
+ * @param int $day days since 1970-01-01
+ * @return int
+ */
+function pg_site_day_number_start($day)
+{
+    return (int) strtotime(gmdate('Y-m-d', (int) $day * 86400) . ' 00:00:00');
 }

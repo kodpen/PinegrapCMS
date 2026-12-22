@@ -249,12 +249,13 @@ function pg_accounting_sync_log_sql($limit)
  * Values: service, company, since. The settlement pairings are left out as
  * in pg_accounting_sync_log_sql(). Pure.
  *
- * @param int $offset the zone's offset in seconds, written into the expression
+ * @param int $since the window's first moment
+ * @param int $now   its last
  * @return string
  */
-function pg_accounting_sync_counts_sql($offset)
+function pg_accounting_sync_counts_sql($since, $now)
 {
-    return "SELECT status, FLOOR((IF(status = 'sent', sent_at, updated_at) + " . (int) $offset . ") / 86400) AS day, COUNT(*) AS n
+    return "SELECT status, " . pg_site_day_number_sql("IF(status = 'sent', sent_at, updated_at)", $since, $now) . " AS day, COUNT(*) AS n
         FROM accounting_sync
         WHERE service = ? AND company = ? AND status IN ('sent', 'failed') AND kind IN ('sale', 'payment', 'refund')
             AND local_table <> 'erp_settlements'
@@ -318,12 +319,11 @@ function pg_accounting_sync_log_read(array $target, $limit = PG_ACCOUNTING_SYNC_
  */
 function pg_accounting_sync_counts_read(array $target, $now, $days)
 {
-    $offset = (int) date('Z', (int) $now);
-    $last = (int) floor(((int) $now + $offset) / 86400);
-    $since = (($last - max(1, (int) $days) + 1) * 86400) - $offset;
+    $last = (int) floor(((int) $now + (int) date('Z', (int) $now)) / 86400);
+    $since = pg_site_day_number_start($last - max(1, (int) $days) + 1);
     $groups = array();
 
-    $result = db_q(pg_accounting_sync_counts_sql($offset),
+    $result = db_q(pg_accounting_sync_counts_sql($since, (int) $now),
         array((string) $target['service'], (string) $target['company'], $since));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
