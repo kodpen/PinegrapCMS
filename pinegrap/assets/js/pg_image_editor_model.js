@@ -17266,6 +17266,7 @@
     var LAYOUT_GAP = [0, 100];
     var LAYOUT_RADIUS = [0, 200];
     var LAYOUT_MARGIN = [0, 200];
+    var LAYOUT_LEAST = 2;
     var LAYOUT_START = { gap: 16, radius: 24, margin: 40 };
 
     function layoutRound(v) {
@@ -17451,6 +17452,27 @@
         return out;
     }
 
+    // Layout values v held to what box has room for on these cells, each
+    // cell at least LAYOUT_LEAST wide and high: a value past that would
+    // draw as the held one, and the box could not be found again from the
+    // frames (layoutInner()). The one being changed (key) gives way first.
+    function layoutHeld(box, cells, v, side, key) {
+        var u = side / 1000, out = Object.assign({}, v), least = function (at) {
+            return Math.max(0.05, Math.min.apply(null, cells.map(function (c) { return c[at]; })));
+        };
+        var sides = [[box.w, 1 / least(2)], [box.h, 1 / least(3)]];
+        var most = {
+            margin: function (s) { return (s[0] - LAYOUT_LEAST * s[1] - out.gap * u * (s[1] - 1)) / 2; },
+            gap: function (s) { return (s[1] > 1) ? (s[0] - LAYOUT_LEAST * s[1] - 2 * out.margin * u) / (s[1] - 1) : Infinity; }
+        };
+
+        ((key === 'gap') ? ['gap', 'margin'] : ['margin', 'gap']).forEach(function (k) {
+            out[k] = Math.max(0, Math.min(out[k], Math.floor(Math.min(most[k](sides[0]), most[k](sides[1])) / u + 0.1)));
+        });
+
+        return out;
+    }
+
     // The layers with group gid laid again: patch changes its gap, radius
     // or margin (the outer box stays, so a margin grows inward); inner, a
     // new inner box (a resized group), else the one it has. Each frame
@@ -17464,7 +17486,8 @@
 
         m = now.margin * u;
         outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
-        v = layoutValues(Object.assign({}, now, patch || {}));
+        v = layoutHeld(outer, layers.filter(function (l) { return layoutMember(l, gid); }).map(function (l) { return l.layout.cell; }),
+            layoutValues(Object.assign({}, now, patch || {})), side, (patch && (patch.gap !== undefined)) ? 'gap' : 'margin');
 
         return layers.map(function (l) {
             if (!layoutMember(l, gid)) {
@@ -17489,6 +17512,7 @@
 
         m = now.margin * u;
         outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
+        now = Object.assign(layoutHeld(outer, grid.cells, now, side, ''), { id: now.id });
         cells = layoutCells(outer, { cells: grid.cells, gap: now.gap, radius: now.radius, margin: now.margin, side: side });
         order = layers.filter(function (l) { return layoutMember(l, gid); }).sort(function (a, b) {
             return ((b.src ? 1 : 0) - (a.src ? 1 : 0)) || (a.layout.cell[1] - b.layout.cell[1]) || (a.layout.cell[0] - b.layout.cell[0]);

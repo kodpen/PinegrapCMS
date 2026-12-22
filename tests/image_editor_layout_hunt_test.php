@@ -45,3 +45,29 @@ function test_image_editor_layout_hunt_turned()
 		pg_assert_same(array(true, true), $r[$deg], 'turned by ' . $deg . ', laid again and changed: the same frames, upright');
 	}
 }
+
+// A margin or a gap larger than a small group has room for is held to what
+// it draws, so moving the slider back gives the group it was.
+function test_image_editor_layout_hunt_small()
+{
+	$r = image_editor_layout_node(
+		'var grid = { id: "bento-feature", kind: "bento", cells: [[0, 0, 0.6, 1], [0.6, 0, 0.4, 0.5], [0.6, 0.5, 0.4, 0.5]] };'
+		. 'var f = M.layoutFrames(grid, { x: 10, y: 20, w: 150, h: 100 }, { gap: 16, radius: 24, margin: 40 }, 800, "g1"), out = {};'
+		. 'var same = function (g) { return g.every(function (l, i) { return Math.abs(l.x - f[i].x) < 1 && Math.abs(l.y - f[i].y) < 1 && Math.abs(l.w - f[i].w) < 1 && Math.abs(l.h - f[i].h) < 1; }); };'
+		. 'var m = M.layoutLay(f, "g1", { margin: 200 }, 800), g = M.layoutLay(f, "g1", { gap: 100 }, 800);'
+		. 'out.margin = same(M.layoutLay(m, "g1", { margin: 40 }, 800)); out.gap = same(M.layoutLay(g, "g1", { gap: 16 }, 800));'
+		. 'out.seen = [m, g].map(function (list) { return list.every(function (l) { return l.w >= 1 && l.h >= 1; }); });'
+		. 'out.held = [M.layoutOf(m, "g1").margin < 200, M.layoutOf(m, "g1").gap, M.layoutOf(g, "g1").gap < 100, M.layoutOf(g, "g1").margin];'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['margin'], 'the margin up and back gives the same frames');
+	pg_assert_true($r['gap'], 'the gap up and back too');
+	pg_assert_same(array(true, true), $r['seen'], 'every frame stays to be seen');
+	pg_assert_same(array(true, 16, true, 40), $r['held'], 'only the slider that was moved is held');
+}
