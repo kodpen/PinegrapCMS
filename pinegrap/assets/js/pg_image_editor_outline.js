@@ -18,7 +18,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, config = X.config, icon = X.icon;
+    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, icon = X.icon;
 
     // Parsed fonts by family, weight and style, once per page; a failed
     // load is tried again on the next conversion.
@@ -30,15 +30,10 @@
     // A Google or site family's file through the editor's action font
     // (the server keeps the TrueType file Google serves to non-browsers).
     function loadFont(family, weight, italic) {
-        var key = family + '|' + weight + '|' + (italic ? 1 : 0), cfg = config();
+        var key = family + '|' + weight + '|' + (italic ? 1 : 0);
 
         if (!fonts[key]) {
-            fonts[key] = fetch(cfg.api, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: cfg.token || '', action: 'font', family: family, weight: weight, italic: !!italic })
-            }).then(function (res) {
+            fonts[key] = X.post({ action: 'font', family: family, weight: weight, italic: !!italic }).then(function (res) {
                 if (!res.ok || ((res.headers.get('Content-Type') || '').indexOf('font/') !== 0)) {
                     throw new Error('font');
                 }

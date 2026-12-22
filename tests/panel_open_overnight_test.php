@@ -1,0 +1,123 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A panel screen left open until its session is gone: a script that keeps a
+ * form token of its own sends through the page's keeper of it (window.pgPanelToken,
+ * assets/js/pg_token_retry.js), so what was typed or drawn is saved with the
+ * renewed token. The keeper and the senders run in Node; which endpoint
+ * names a stale token is pinned in source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function panel_overnight_source($path)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+}
+
+// One function of a script, by its line and indent, to its closing brace.
+function panel_overnight_function($source, $name, $indent)
+{
+	$start = strpos($source, "\n" . $indent . 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	return substr($source, $start, strpos($source, "\n" . $indent . '}', $start) - $start + strlen($indent) + 2);
+}
+
+// Runs $script with a page whose session holds the token "new" and whose
+// scripts hold "old"; answers its JSON, null without Node.
+function panel_overnight_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgpovernight');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'var R = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_token_retry.js') . ');' . "\n"
+		. 'var window = {}, renewals = 0, signedIn = true, sent = [];' . "\n"
+		. 'window.pgPanelToken = R.keeper(function () { renewals++; return Promise.resolve(signedIn ? { status: "success", data: { token: "new" } } : { status: "error", code: "session", message: "ended" }); });' . "\n"
+		. $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// The canvas: a save, a file's bytes and a picture asked for are each sent
+// again with the renewed token, the file whole.
+function test_panel_open_overnight_canvas_saves_with_the_renewed_token()
+{
+	$post = panel_overnight_function(panel_overnight_source('assets/js/pg_image_editor.js'), 'post', '    ');
+	pg_assert_true($post !== '', 'the canvas has one way to its server');
+
+	$answer = 'var fetch = function (url, o) {'
+		. ' return (typeof o.body === "string" ? Promise.resolve(o.body) : o.body.text()).then(function (text) {'
+		. ' var head = JSON.parse(text.split("\n")[0]); sent.push(url + " " + head.token + " " + (head.action || "") + (text.split("\n")[1] ? " " + text.split("\n")[1] : ""));'
+		. ' if (head.token !== "new") { return new Response(JSON.stringify({ status: "error", code: "token", message: "stale" }), { status: 403, headers: { "Content-Type": "application/json" } }); }'
+		. ' return new Response("pixels", { headers: { "Content-Type": "image/png" } }); }); };' . "\n"
+		. 'window.pgImageEditorConfig = { api: "api", token: "old" }; function config() { return window.pgImageEditorConfig; } var tokenHeld = false;' . "\n"
+		. $post . "\n";
+
+	$r = panel_overnight_node($answer
+		. 'post({ action: "save" }).then(function (res) { return res.text(); }).then(function (a) {'
+		. ' return post({ action: "file" }, "other", new Blob(["bytes"])).then(function () {'
+		. ' console.log(JSON.stringify({ a: a, sent: sent, renewals: renewals, token: config().token })); }); });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('a' => 'pixels', 'sent' => array('api old save', 'api new save', 'other new file bytes'), 'renewals' => 1, 'token' => 'new'), $r, 'renewed once, kept for the next request');
+
+	$r = panel_overnight_node($answer . 'signedIn = false;'
+		. 'post({ action: "file" }, "", new Blob(["bytes"])).then(function (res) { return res.json().then(function (a) {'
+		. ' console.log(JSON.stringify({ ok: res.ok, message: a.message, sent: sent })); }); });');
+	pg_assert_same(array('ok' => false, 'message' => 'ended', 'sent' => array('api old file bytes')), $r, 'the sign-in ended meanwhile: its own sentence, as a refused answer');
+
+	$r = panel_overnight_node($answer . 'window.pgPanelToken = undefined;'
+		. 'post({ action: "save" }).then(function (res) { return res.json(); }).then(function (a) { console.log(JSON.stringify({ message: a.message, sent: sent })); });');
+	pg_assert_same(array('message' => 'stale', 'sent' => array('api old save')), $r, 'a page without the keeper: the refusal can still be read');
+}
+
+function test_panel_open_overnight_canvas_parts_send_through_it()
+{
+	foreach (array('artboard', 'outline', 'render', 'upload', 'versions') as $part) {
+		$source = panel_overnight_source('assets/js/pg_image_editor_' . $part . '.js');
+		pg_assert_contains('X.post(', $source, $part);
+		pg_assert_false(strpos($source, 'cfg.token'), $part . ' keeps no token of its own');
+	}
+
+	$api = panel_overnight_source('image_editor_api.php');
+	pg_assert_contains("\$image_editor_payload['code'] = 'token';", $api, 'the editor\'s endpoint names a stale token');
+	pg_assert_contains("lang('You are signed out, so nothing was saved.", $api, 'signed out: how to keep the drawing');
+
+	$save = panel_overnight_source('workspace_file_save.php');
+	pg_assert_contains("403, 'token');", $save, 'the Workspace\'s save names a stale token');
+	pg_assert_true(strpos($save, "'code' => 'session'") < strpos($save, '$user = validate_user();'), 'signed out is answered in JSON, not with the sign-in page');
+}
