@@ -134,3 +134,11 @@ function test_erp_account_list_row()
 	pg_assert_contains('edit_erp_account.php?id=7&amp;send_to=%2Fpinegrap%2Ferp_accounts.php%3Ffilter%3Dover_limit', $html);
 	pg_assert_contains('edit_contact.php?id=31', pg_list_row_html(erp_account_list_test_row(array('live_contact_id' => '31'))));
 }
+
+function test_erp_account_list_is_a_server_list()
+{
+	$definition = pg_list_table_definition('erp_accounts');
+
+	pg_assert_same('pg_erp_account_list_source', $definition['source'] ?? null);
+	pg_assert_false(in_array('erp_accounts', pg_list_table_printed_lists(), true), 'the browser does not sort it');
+}
