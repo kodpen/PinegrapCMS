@@ -44,6 +44,27 @@ function visitor_slow_line_node($script)
 	return json_decode(implode("\n", $out), true);
 }
 
+// A named function of a script, to its closing brace; for functions whose
+// strings hold braces in pairs.
+function visitor_slow_line_function($source, $name)
+{
+	$start = strpos($source, 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	for ($end = strpos($source, '{', $start), $depth = 0; $end < strlen($source); $end++) {
+		$depth += ($source[$end] === '{') ? 1 : (($source[$end] === '}') ? -1 : 0);
+
+		if ($depth === 0) {
+			break;
+		}
+	}
+
+	return substr($source, $start, $end - $start + 1);
+}
+
 function test_visitor_slow_line_cross_sell_keeps_the_newest_answer()
 {
 	foreach (array('src', 'min') as $kind) {
@@ -77,24 +98,15 @@ function test_visitor_slow_line_chat_keeps_the_text_typed_meanwhile()
 {
 	foreach (array('src' => array('clearSent', 'textarea', 'state', 'autoGrow', 'refreshSendState'), 'min' => array('pgSent', 'V', 'o', 'xe', 'Ce')) as $kind => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/chat_site.' . $kind . '.js');
-		$start = strpos($source, 'function ' . $names[0] . '(');
-		pg_assert_true($start !== false, $kind . ': the sent text is taken out by a function');
+		$function = visitor_slow_line_function($source, $names[0]);
+		pg_assert_true($function !== '', $kind . ': the sent text is taken out by a function');
 
-		if ($start === false) {
+		if ($function === '') {
 			continue;
 		}
 
-		// To its closing brace; the body holds no string with one.
-		for ($end = strpos($source, '{', $start), $depth = 0; $end < strlen($source); $end++) {
-			$depth += ($source[$end] === '{') ? 1 : (($source[$end] === '}') ? -1 : 0);
-
-			if ($depth === 0) {
-				break;
-			}
-		}
-
 		$got = visitor_slow_line_node("var " . $names[1] . " = {}, " . $names[2] . " = {}; function " . $names[3] . "() {} function " . $names[4] . "() {}\n"
-			. substr($source, $start, $end - $start + 1) . "
+			. $function . "
 			console.log(JSON.stringify([['Hello', 'Hello'], ['  Hello\\nand one more', 'Hello'], ['Another text', 'Hello']].map(function (c) {
 				" . $names[1] . ".value = c[0]; " . $names[0] . "(c[1]); return " . $names[1] . ".value;
 			})));");
@@ -112,8 +124,21 @@ function test_visitor_slow_line_chat_says_that_the_connection_failed()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/chat_site.src.js');
 	$min = pg_test_read_source(PG_FUNCTIONS_DIR . '/chat_site.min.js');
 
-	pg_assert_contains("code: 'lost', message: STR.connection || ''", $source, 'no answer is a refusal with words');
-	pg_assert_contains('code:"lost",message:i.connection||""', $min, 'and in the minified twin');
+	foreach (array('src' => array($source, 'api', 'STR', 'config'), 'min' => array($min, 'de', 'i', 'a')) as $kind => $names) {
+		$got = visitor_slow_line_node("var " . $names[2] . " = { connection: 'words' }, " . $names[3] . " = { token: 't', api_url: '/api' };
+			var document = { documentElement: { getAttribute: function () { return null; } } }, reply = '';
+			function XMLHttpRequest() {}
+			XMLHttpRequest.prototype = { open: function () {}, setRequestHeader: function () {}, send: function () { this.readyState = 4; this.responseText = reply; this.onreadystatechange(); } };
+			" . visitor_slow_line_function($names[0], $names[1]) . "
+			console.log(JSON.stringify(['', '<html>', '{\"status\":\"success\"}'].map(function (r) { var said; reply = r; " . $names[1] . "('x', { op: 1 }, function (e) { said = [e.status, e.message]; }); return said; })));");
+
+		if ($got === null) {
+			return;
+		}
+
+		pg_assert_same(array(array('error', 'words'), array('error', 'words'), array('success', null)), $got, $kind . ': no answer is a refusal with words');
+	}
+
 	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php'), "'connection' => lang("), 'both the visitor and the member have the words');
 	pg_assert_same(3, substr_count($source, 'clearSent(message.body)') + substr_count($source, 'clearSent(body);'), 'both sends and the poll use it');
 	pg_assert_contains('!u&&o.lostBody&&a.body===o.lostBody&&pgSent(a.body)', $min, 'a message that did arrive leaves the text area');
