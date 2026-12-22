@@ -16,7 +16,7 @@ description: No expense, receipt, payment or transfer uses a missing till or one
 - The gate read `is_active` and never compared it. The screens list only active tills, so the hole was a repeat "paid from Bank A" after Bank A was taken off: the run kept writing paid expenses out of it, and since "total of active tills" and the cash forecast skip inactive tills, the money left no trace in any summary (#1079, PR #1229).
 
 ## What does a repeat do now?
-- The run's `erp_expense_save()` fails, the date is given back and the reason goes to `last_error` (shown on the expense's repeat card); the next run tries again.
+- The run's `erp_expense_save()` fails, the date stays and the reason goes to `last_error` (shown on the expense's repeat card); the next run tries again.
 - An expense already paid from the till keeps its movement; cancelling it still puts the money back into that till.
 
 ## How is a repeat moved to another till? (#1332, PR #1342)
