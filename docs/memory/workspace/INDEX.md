@@ -207,6 +207,8 @@
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
 - calendar-sync-hunt.md: Bug hunts of calendar sync (2026-12-01, 2026-12-22): tasks, plans and bookings written to a person's Google or Outlook calendar, iCal addresses; what was fixed, read clean and left
+- calendars-merge-census-2.md: MC4 census (2026-12-22), part 2: what the calendars build twice (repeat rules, .ics text, month grids), who else draws one, the shared parts proposed, what needs the owner
+- calendars-merge-census.md: MC4 census (2026-12-22), part 1: what the site's Calendars and events can do and what the Work Calendar and My calendar can, side by side: fields, repeats, rooms, views, rights, code [decision: here]
 - calls-background-stall.md: A call's background effect (#16141): its track sent at once, never the bare camera while chosen, the stall watch, the give-up that turns the camera off, the steadier mask
 - calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first [decision: decisions-made-workspace-78.md]
 - calls-call-back.md: Call back and Call again on a missed or declined Workspace call (#15955), the line tied to its call by ws_refs, Voice call and Video call on a person's card, People and the Direct messages list [decision: here]
