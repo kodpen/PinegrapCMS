@@ -6,6 +6,7 @@ description: Architecture template wording (2.1.2): its own keys where a shared 
 ## Which keys does the template not use, and why?
 - A shared key carries the Turkish of the screen it was written for, which reads wrong on a studio's site. The template has keys of its own instead; the shared keys keep their Turkish.
 - `Service` ("Servis") and `Services` ("Servisler"): `Studio Service` ("Hizmet") labels the field of the project, the enquiry and the consultation; `Our Services` ("Hizmetlerimiz") names the page, the menu item and the footer column.
+- `Setting` ("Ayar") and `Landscape` ("Manzara"): `Surroundings` ("Çevresi") is where a project stands, `Landscape design` ("Peyzaj tasarımı") the credit.
 
 ## What changes on an installed site?
 - Nothing: an installed design keeps the texts it was made with; a design opened again gets the new ones.

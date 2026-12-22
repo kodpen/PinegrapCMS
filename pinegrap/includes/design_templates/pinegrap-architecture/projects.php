@@ -208,7 +208,7 @@ $project_widgets = array(
                 $col(array($field('ai-project-service', lang('Studio Service'), $select('ai-project-service', 'service', lang('Choose a service…'), $service_titles))), '6'),
                 $col(array($field('ai-project-stage', lang('Stage'), $select('ai-project-stage', 'stage', '', $stage_titles, true, $stage_titles[0]))), '6'),
             ), '3'),
-            $field('ai-project-place', lang('Setting'), $input('ai-project-place', 'text', 'place', 'off', false), 'mb-3',
+            $field('ai-project-place', lang('Surroundings'), $input('ai-project-place', 'text', 'place', 'off', false), 'mb-3',
                 sprintf(lang('Where it stands, in words, for example %s.'), $projects['courtyard_house']['place'])),
             $field('ai-project-size', lang('Project Size'), $input('ai-project-size', 'text', 'size', 'off', false), 'mb-3',
                 sprintf(lang('In words, for example %s.'), $projects['print_works']['size'])),

@@ -400,3 +400,18 @@ function test_architecture_services_are_hizmet()
 	pg_assert_contains("lang('Studio Service')", $text);
 	pg_assert_same('Hizmet', isset($map['Studio Service']) ? $map['Studio Service'] : '');
 }
+
+// A project's setting is where it stands and its landscape credit is the
+// garden's design, not the panel's "Ayar" and a picture's "Manzara".
+function test_architecture_project_facts_words()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Setting')", "lang('Landscape')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Surroundings')", $text);
+	pg_assert_same('Çevresi', isset($map['Surroundings']) ? $map['Surroundings'] : '');
+	pg_assert_contains("lang('Landscape design')", $text);
+	pg_assert_same('Peyzaj tasarımı', isset($map['Landscape design']) ? $map['Landscape design'] : '');
+}
