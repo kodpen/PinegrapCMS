@@ -1511,6 +1511,26 @@ function ws_calsync_sync_plans(&$state, $viewer, $connection_id, $limit, $since,
 }
 
 /**
+ * What a run does for this holder of an entry: 'write'; 'wait' for a
+ * disabled account, which is given no more of the team's work (nor customers'
+ * bookings) and keeps its entry, so turning it on again goes on writing; or
+ * 'drop' the entry of a deleted account and of one off the team. Pure.
+ *
+ * @param array|null $user     pg_load_user_row() answer
+ * @param bool       $disabled user.user_disabled_at is set
+ * @param bool       $member   in the workspace team
+ * @return string 'write', 'wait' or 'drop'
+ */
+function ws_calsync_holder_step($user, $disabled, $member)
+{
+    if (!is_array($user) || !$member) {
+        return 'drop';
+    }
+
+    return $disabled ? 'wait' : 'write';
+}
+
+/**
  * Writes the person's tasks to their calendar: new and changed ones, and
  * deletes those no longer carried; then their own plans when they switched
  * that on; up to WS_CALSYNC_WRITES_MAX calls together.
@@ -1546,11 +1566,24 @@ function ws_calsync_sync_now($user_id)
     $user = pg_load_user_row((int) $user_id);
     $viewer = is_array($user) ? ws_viewer($user) : array('member' => false);
 
+    $step = ws_calsync_holder_step($user, is_array($user) && pg_user_id_is_disabled((int) $user_id), $viewer['member'] && ws_enabled());
+
     // An account that left the team stops being written; the calendar stays
     // in their account, theirs to delete.
-    if (!$viewer['member'] || !ws_enabled()) {
+    if ($step === 'drop') {
         pg_connect_service_delete(ws_calsync_state_key($user_id));
         $answer['error'] = lang('This account is no longer in the workspace team.');
+
+        return $answer;
+    }
+
+    // Looked at again an hour later, not at every run of the job.
+    if ($step === 'wait') {
+        $state['error'] = lang('This account is disabled.');
+        $state['synced_at'] = time();
+        $state['left'] = 0;
+        ws_calsync_state_save($user_id, $state);
+        $answer['error'] = $state['error'];
 
         return $answer;
     }

@@ -333,3 +333,16 @@ function test_workspace_calendar_sync_run_keeps_what_was_switched_meanwhile()
 	pg_assert_same('', $on['plans_calendar_id'], 'the removed calendar is not written to again');
 	pg_assert_same(1, $on['left'], 'and the next run makes a new one');
 }
+
+// A disabled account is written no more, and its entry waits for the account
+// to be turned on again; one deleted or off the team loses its entry.
+function test_workspace_calendar_sync_disabled_account_waits()
+{
+	$user = array('id' => 3);
+
+	pg_assert_same('write', ws_calsync_holder_step($user, false, true), 'a member of the team is written');
+	pg_assert_same('wait', ws_calsync_holder_step($user, true, true), 'a disabled one is not, the entry stays');
+	pg_assert_same('drop', ws_calsync_holder_step($user, false, false), 'one off the team is forgotten');
+	pg_assert_same('drop', ws_calsync_holder_step($user, true, false), 'disabled and off the team as well');
+	pg_assert_same('drop', ws_calsync_holder_step(null, false, false), 'a deleted account is forgotten');
+}
