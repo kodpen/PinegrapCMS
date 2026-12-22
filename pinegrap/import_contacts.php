@@ -361,7 +361,7 @@ if (!$_POST) {
     // The group rows written, announced once a group after the file.
     $joins = array();
 
-    $next_line = 2;
+    $next_line = 1 + pg_csv_row_lines($columns);
 
     // loops through all rows of data in CSV file
     while ($row = fgetcsv($handle, 100000, $separator, '"', $csv_escape)) {
@@ -576,8 +576,8 @@ function convert_column_name($column_name)
     // lowercase, with the Turkish I letters as one (İl, IL and ıl are "il"),
     // so a heading typed in Turkish is matched as written below
     $column_name = pg_list_search_fold(trim((string) $column_name));
-    // remove spaces from column name
-    $column_name = str_replace(' ', '', $column_name);
+    // remove spaces and line breaks (Alt+Enter in a spreadsheet) from column name
+    $column_name = preg_replace('/\s+/', '', $column_name);
     // remove underscores from column name
     $column_name = str_replace('_', '', $column_name);
     // remove dashes from column name

@@ -180,3 +180,17 @@ function test_import_contacts_says_how_many_were_kept_opted_out()
 	pg_assert_contains('$kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));', $source, 'and counted');
 	pg_assert_contains("lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}'", $source, 'the result names the number');
 }
+
+// A heading with a line break in it (Alt+Enter in a spreadsheet) put every
+// line number in the result one too low, and the heading was not known.
+function test_import_contacts_counts_the_lines_of_the_headings()
+{
+	pg_assert_contains('$next_line = 1 + pg_csv_row_lines($columns);', import_contacts_hunt_source(), 'the first row starts after the last line of the headings');
+	pg_assert_same(2, 1 + pg_csv_row_lines(array('Email', 'First Name')), 'line 2 after plain headings');
+	pg_assert_same(3, 1 + pg_csv_row_lines(array('Email', "First\nName")), 'line 3 after a broken one');
+
+	preg_match('/^function convert_column_name\(.*?^\}/ms', import_contacts_hunt_source(), $match);
+	eval(str_replace('function convert_column_name(', 'function import_contacts_hunt_heading(', $match[0]));
+	pg_assert_same('first_name', import_contacts_hunt_heading("First\nName"), 'the broken heading is known');
+	pg_assert_same('mobile_phone', import_contacts_hunt_heading("Cep\r\nTelefonu"), 'in Turkish too');
+}
