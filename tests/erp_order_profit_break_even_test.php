@@ -133,6 +133,36 @@ function test_erp_alert_profit_loss_plan_resets_when_profitable()
 	pg_assert_same(array('10|web'), $even['notified'], 'net zero is no loss');
 }
 
+// What is remembered has a bound. Past it the products still at a loss are
+// kept before those with no sales, and nothing is announced that cannot be
+// remembered: a product dropped from the list was announced again every day.
+function test_erp_alert_profit_loss_plan_past_the_bound()
+{
+	$silent = array();
+
+	for ($id = 1; $id <= ERP_ALERT_PROFIT_LOSS_KEEP; $id++) {
+		$silent[] = erp_profitability_key($id, 'web');
+	}
+
+	$groups = array(array('product_id' => 999999, 'channel' => 'web', 'net' => -500));
+	$first = erp_alert_profit_loss_plan($groups, $silent);
+	$kept = erp_alert_profit_loss_state(erp_alert_profit_loss_state_text('2026-12-01', $first['notified']))['keys'];
+
+	pg_assert_same(1, count($first['announce']));
+	pg_assert_same(ERP_ALERT_PROFIT_LOSS_KEEP, count($kept));
+	pg_assert_same(array(), erp_alert_profit_loss_plan($groups, $kept)['announce'], 'not announced again the next day');
+
+	$groups = array();
+
+	for ($id = 1; $id <= ERP_ALERT_PROFIT_LOSS_KEEP + 5; $id++) {
+		$groups[] = array('product_id' => $id, 'channel' => 'web', 'net' => -$id);
+	}
+
+	$first = erp_alert_profit_loss_plan($groups, array());
+	pg_assert_same(ERP_ALERT_PROFIT_LOSS_KEEP, count($first['announce']));
+	pg_assert_same(array(), erp_alert_profit_loss_plan($groups, $first['notified'])['announce']);
+}
+
 function test_erp_alert_profit_loss_state()
 {
 	pg_assert_same(array('day' => '', 'keys' => array()), erp_alert_profit_loss_state(''), 'nothing kept');
