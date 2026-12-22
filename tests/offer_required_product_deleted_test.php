@@ -226,6 +226,9 @@ function test_offer_sentence_names_the_missing_product()
 
 	$r = offer_required_product_deleted_run(5000, 0, array(), $body);
 	pg_assert_same(false, strpos($r[1], 'cart has at least'), 'a rule without products names none');
+
+	$r = offer_required_product_deleted_run(0, 0, array(), $body, array('type' => 'add product', 'add_product_product_id' => 77, 'add_product_quantity' => 1, 'add_product_discount_percentage' => 100));
+	pg_assert_contains('1 × ? added as a gift', $r[1], 'a deleted gift is a question mark');
 }
 
 // A result or a condition that names a product or a group deleted since gives

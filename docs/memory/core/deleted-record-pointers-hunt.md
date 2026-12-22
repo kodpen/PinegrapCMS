@@ -17,7 +17,7 @@ module: checkout_next_page, order_completion
 - The membership warning job and campaign profiles skip a deleted page and say so.
 
 ## What was left?
-- An offer whose required products were all deleted is given to every cart: the delete empties `offer_rules_products_xref`, and `validate_offer()` reads an empty list as "no product required"; Edit Offer then saves it without the condition (issue #17969, tested patch in it; both files were held).
+- An offer whose required products were all deleted is given to every cart: `validate_offer()` reads the emptied list as "no product required" (issue #17969). Edit Offer and All Offers read it as a condition with no product (`commerce/offer-deleted-products.md`).
 - An upload folder in the Recycle Bin still takes files, which the purge deletes: `pg_default_upload_folder()` (chat, product pictures, API) and a form's upload field (issue #17970).
 - The next page of the cart, the order and the up-sell button (issue #17971).
 - A PayPal recurring profile whose product was deleted: its access and membership rules went with the product, so nothing is taken back when it ends (read in the code).

@@ -9,6 +9,9 @@ description: What an offer does once the product or product group it names is de
 - Edit Offer shows the condition with no product and "Please select at least one product."; All Offers marks the offer Incomplete with the chip "? × 2"; an unchanged Save, a quick edit and POST /offers/{id}/duplicate are refused. GET /offers/{id} answers `products: []` and `incomplete: true`.
 - Symptom before: the editor opened with no condition, the list did not mark the offer, and an unchanged Save wrote `offer_rule_id` 0, which gives the offer to every cart.
 
+## What does the cart do with such an offer?
+- `validate_offer()` (`includes/fn/ecommerce.php`) still reads the empty list as "no product required" and gives the offer to every cart whose subtotal is enough, until the offer gets a product or is disabled (issue #17969).
+
 ## How is it told from a rule that never asked for a product?
 - By the quantity: the editor writes 0 for a rule without a products condition. Such a rule stays as it is.
 - With some of the products left, the condition holds the ones left.

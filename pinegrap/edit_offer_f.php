@@ -1809,11 +1809,11 @@ function _pg_offer_action_text($action, $products, $shipping_methods)
                 return lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
             }
             if (_pg_offer_action_targets_group($action)) {
-                return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_group_label($action['group_id']))));
+                return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
             }
-            return lang(array('string' => '{var:1} off {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_product_label($action['product_id'], $products))));
+            return lang(array('string' => '{var:1} off {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
         case 'add product':
-            $label = _pg_offer_product_label($action['product_id'], $products);
+            $label = _pg_offer_action_target_name($action, $products);
             if (($action['unit'] == 'percent') && ($action['value'] >= 100)) {
                 return lang(array('string' => '{var:1} × {var:2} added as a gift', 'vars' => array(max(1, (int) $action['quantity']), $label)));
             }
