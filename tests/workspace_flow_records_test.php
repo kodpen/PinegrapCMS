@@ -153,7 +153,7 @@ function test_workspace_flow_records_start_twice()
 	$claim = strpos($execute, 'SET running_at');
 	$record = strpos($execute, 'ws_scheduled_record_run(');
 	pg_assert_true(($claim !== false) && ($record !== false) && ($claim < $record), 'claimed before the run is written');
-	pg_assert_contains("'sched:'", workspace_flow_records_test_source('ws_flow_anchor_start'));
+	pg_assert_contains("'sched:'", workspace_flow_records_test_source('ws_flow_anchor_start_key'));
 
 	pg_assert_same(1000, ws_flow_records_edge(array(
 		array('started_at' => 3000, 'flow_status' => ''),

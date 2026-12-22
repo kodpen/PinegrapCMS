@@ -183,7 +183,7 @@ function test_workspace_flow_run_now_second_click_finds_the_run()
 	pg_assert_contains('ws_flow_run_for_token($viewer, $flow_id, $token)', $body, 'and after it');
 	pg_assert_contains('return $answer($checked[\'existing\'], false);', $body, 'the first run answered, not started again');
 	pg_assert_contains('return $answer($run[\'id\'], $ran !== \'\');', $body, 'a run another request started is answered too');
-	pg_assert_contains("(string) \$fill['start_key']", ws_flow_run_now_test_source('ws_flow_anchor_start'), 'the anchor start takes the key');
+	pg_assert_contains("(string) \$fill['start_key']", ws_flow_run_now_test_source('ws_flow_anchor_start_key'), 'the anchor start takes the key');
 	pg_assert_contains("'start_key' => (string) (\$context['start_key'] ?? '')", ws_flow_run_now_test_source('ws_scheduled_execute'), 'handed on by the anchor');
 	pg_assert_same(ws_flow_start_key('canvas.0a1b'), ws_flow_start_key('canvas.0a1b'), 'one token, one key');
 	pg_assert_true(ws_flow_start_key('canvas.0a1b') !== ws_flow_start_key('canvas.0A1B'), 'tokens apart by case stay apart');

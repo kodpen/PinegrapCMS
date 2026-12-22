@@ -14,7 +14,7 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 
 ## Where is a run's window read?
 - From the anchor run the run's context names (`sched_run`): its `ws_scheduled_runs.started_at`, written when the anchor is claimed and before the flow starts. `ws_step_action_row()` is not used and still gives 0 for a hidden anchor.
-- From the start of the newest earlier anchor run whose flow run is done or open (`ws_flow_records_edge()`; flow run found by start key `sched:<id>` or the `sched_run` of its context, as Run now keys by token), in; to this run's start, out. A run that failed, was cancelled or started no flow leaves its records to the next.
+- From the start of the newest earlier anchor run whose flow run is done or open (`ws_flow_records_edge()`; flow run found by the `sched_run` of its context, or an old start key `sched:<id>`), in; to this run's start, out. A run that failed, was cancelled or started no flow leaves its records to the next.
 - Architect (2026-11-16): no earlier counted run: the window opens at the run's version's `published_at`; after a long pause it opens at the last counted run (50 records at most). `only_new` needs a flow that starts at a time (`ws_flow_records_time_problems()`).
 
 ## Which date has a record?

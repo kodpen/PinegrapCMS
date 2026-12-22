@@ -1,0 +1,51 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for how a flow starts and reaches people
+ * (includes/workspace/flow_anchors.php, flow_mention.php, flow_no_order.php,
+ * flow_send_hours.php): one run for one event and one time, however often its
+ * start is carried out.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// A start whose request died is carried out again under a new run of the
+// anchor: the key names the event or the time, so it finds the first run.
+function test_workspace_flow_send_start_hunt_one_run_for_one_start()
+{
+	$row = array('id' => 8, 'next_run_at' => 1000);
+
+	pg_assert_same('event:44-1005', ws_flow_anchor_start_key($row, 'event', array('run_id' => 1, 'event' => 'order.created', 'event_payload' => array('id' => 5, '_event' => '44-1005')), 1010));
+	pg_assert_same('event:44-1005', ws_flow_anchor_start_key($row, 'event', array('run_id' => 2, 'event' => 'order.created', 'event_payload' => array('id' => 5, '_event' => '44-1005')), 1700), 'the event taken again');
+	pg_assert_same('at:8:1000', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 1), 1010));
+	pg_assert_same('at:8:1000', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 2), 1700), 'the time run again');
+
+	pg_assert_same('own', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 1, 'by_hand' => true, 'start_key' => 'own'), 1010), 'a Run now names its own key');
+	pg_assert_same('sched:1', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 1, 'by_hand' => true), 1010), 'by hand is no run on its time');
+	pg_assert_same('sched:1', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 1), 900), 'nor is a start before it');
+	pg_assert_same('sched:1', ws_flow_anchor_start_key($row, 'schedule', array('run_id' => 1, 'source' => 'Other'), 1010), 'nor one another action started');
+	pg_assert_same('sched:1', ws_flow_anchor_start_key($row, 'join', array('run_id' => 1, 'newcomer' => 3), 1010));
+	pg_assert_same('sched:1', ws_flow_anchor_start_key($row, 'event', array('run_id' => 1, 'event' => 'order.created', 'event_payload' => array('id' => 5)), 1010), 'an event queued before it carried its number');
+}
+
+// The event's number is for the start alone: the run never keeps it.
+function test_workspace_flow_send_start_hunt_event_number_is_not_kept()
+{
+	$context = ws_flow_anchor_context(array('channel_id' => 0, 'name' => 'A'), array('id' => 's', 'kind' => 'event'),
+		array('run_id' => 3, 'event' => 'order.created', 'event_payload' => array('id' => 5, '_event' => '44-1005')));
+
+	pg_assert_same(array('id' => 5), $context['event_payload']);
+	pg_assert_contains("\$payload + array('_event' => (int) \$event_id . '-' . \$now)", pg_test_function_source('ws_events_start'));
+	pg_assert_contains('ws_flow_anchor_start_key($row, ', pg_test_function_source('ws_flow_anchor_start'));
+}

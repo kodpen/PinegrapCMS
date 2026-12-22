@@ -1037,10 +1037,13 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
 
     if ((string) ($fill['event'] ?? '') !== '') {
         $context['event'] = (string) $fill['event'];
-        $payload = json_encode((array) ($fill['event_payload'] ?? array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $kept = (array) ($fill['event_payload'] ?? array());
+        // The event's number names the start alone (ws_flow_anchor_start_key()).
+        unset($kept['_event']);
+        $payload = json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         if (is_string($payload) && (strlen($payload) <= 8192)) {
-            $context['event_payload'] = (array) ($fill['event_payload'] ?? array());
+            $context['event_payload'] = $kept;
         }
     }
 
@@ -1053,13 +1056,51 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
 }
 
 /**
+ * The start key of a run an anchor starts, unique per flow
+ * (ws_flow_runs.start_key): the event that started it (event:<number>-<second
+ * it was queued>, ws_events_start()), the time it was due
+ * (at:<anchor>:<time>), else the anchor's run (sched:<run id>). A request that dies after its flow started
+ * leaves the start to be carried out again, by a new run of the anchor:
+ * under a key of that run the flow would start a second time and send
+ * everything twice. Pure.
+ *
+ * @param array  $row  the anchor, as its run read it: id, next_run_at
+ * @param string $kind the start box's kind
+ * @param array  $fill what ws_scheduled_execute() hands its step, and by_hand, start_key
+ * @param int    $now
+ * @return string
+ */
+function ws_flow_anchor_start_key($row, $kind, $fill, $now)
+{
+    if ((string) ($fill['start_key'] ?? '') !== '') {
+        return (string) $fill['start_key'];
+    }
+
+    $event = ((array) ($fill['event_payload'] ?? array()))['_event'] ?? '';
+
+    if (is_string($event) && preg_match('/^[1-9][0-9]*-[0-9]+$/', $event)) {
+        return 'event:' . $event;
+    }
+
+    $due = (int) ($row['next_run_at'] ?? 0);
+    $on_time = ((string) $kind === 'schedule') && empty($fill['by_hand']) && ((string) ($fill['source'] ?? '') === '')
+        && ((string) ($fill['event'] ?? '') === '') && ((int) ($fill['newcomer'] ?? 0) <= 0);
+
+    if ($on_time && ($due > 0) && ($due <= (int) $now)) {
+        return 'at:' . (int) ($row['id'] ?? 0) . ':' . $due;
+    }
+
+    return 'sched:' . (int) ($fill['run_id'] ?? 0);
+}
+
+/**
  * Starts a run of a flow from its anchor's step, as its owner: the flow
  * live, started by the box its anchor was written from, the owner on the
  * staff, the open runs and the starts of the hour within their limits. The
- * anchor's run is the start key (sched:<run id>), so a step carried out
- * twice starts one run; a Run now on the canvas hands the key of its
- * client's token instead (ws_flow_run_now()), so the same token sent again
- * finds the run. A converted action also starts a flow whose start box is
+ * start key names what started it (ws_flow_anchor_start_key()), so a start
+ * carried out twice starts one run; a Run now on the canvas hands the key of
+ * its client's token instead (ws_flow_run_now()), so the same token sent
+ * again finds the run. A converted action also starts a flow whose start box is
  * by hand: its card's Run now, or another action's chain.
  *
  * @param array $viewer the anchor's creator, the flow's owner
@@ -1141,7 +1182,7 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     }
 
     $flow_id = (int) $flow['id'];
-    $start_key = ((string) ($fill['start_key'] ?? '') !== '') ? (string) $fill['start_key'] : 'sched:' . (int) ($fill['run_id'] ?? 0);
+    $start_key = ws_flow_anchor_start_key($row, (string) $trigger['kind'], $fill, time());
 
     if ((int) db_value("SELECT id FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND start_key = '" . e($start_key) . "'") > 0) {
         return array('ok' => true, 'text' => lang('the flow was started already'), 'message_id' => 0, 'run_id' => 0);
