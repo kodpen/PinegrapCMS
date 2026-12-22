@@ -21499,6 +21499,71 @@
             });
         },
 
+        // The rows of a card of pictures for many products
+        // (bulk_pictures.php): every one of them, those past the first six
+        // folded until they are opened, each with a button that takes its
+        // product out for the person who may apply the card. Answers the
+        // button that opens the folded ones, null where all of them show.
+        bulkPictureRows: function (list, change) {
+            var self = this;
+            var folded = [];
+            var takes = [];
+
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            change.fields.forEach(function (field, index) {
+                var name = el('dt', '', field.label);
+                var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
+
+                value.appendChild(el('span', 'ws-change-to', field.to));
+
+                if (change.bulk.take_out) {
+                    var out = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('bulk_take_out', field.label));
+
+                    out.addEventListener('click', function () {
+                        takes.forEach(function (one) { one.disabled = true; });
+
+                        api('ws_assist_change_edit', { change_id: change.id, field: 'take_out', value: field.row }).then(function () {
+                            self.sync();
+                        }).catch(function (error) {
+                            takes.forEach(function (one) { one.disabled = false; });
+                            fail(error);
+                            self.sync();
+                        });
+                    });
+                    takes.push(out);
+                    value.appendChild(out);
+                }
+
+                if (index >= 6) {
+                    folded.push(name, value);
+                }
+
+                list.appendChild(name);
+                list.appendChild(value);
+            });
+
+            if (!folded.length) {
+                return null;
+            }
+
+            var fold = button('pg-button pg-button-ghost pg-button-sm', '');
+            var tell = function () {
+                var open = !!self.bulkUnfolded[change.id];
+
+                folded.forEach(function (node) { node.hidden = !open; });
+                fold.textContent = open ? t('bulk_rows_fewer') : t('bulk_rows_all', change.fields.length);
+                fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+
+            fold.addEventListener('click', function () {
+                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
+                tell();
+            });
+            tell();
+            return fold;
+        },
+
         // A flow draft's card: at rest a picture of the flow
         // (ws_flow_draft_card_graph_read(), flowWindowDraw() without
         // per-box tools), so the channel stays light and its wheel scrolls
@@ -21964,7 +22029,7 @@
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length) {
+                    if (change.fields.length && !change.bulk.pictures) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -21976,7 +22041,10 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    change.fields.filter(function (field) {
+                    var many = !!(change.bulk && change.bulk.pictures);
+                    var fold = many ? self.bulkPictureRows(list, change) : null;
+
+                    (many ? [] : change.fields).filter(function (field) {
                         return !change.window || !/^(box_|more$)/.test(field.name || '');
                     }).forEach(function (field) {
                         list.appendChild(el('dt', '', field.label));
@@ -22045,6 +22113,10 @@
                     });
 
                     card.appendChild(list);
+
+                    if (fold) {
+                        card.appendChild(fold);
+                    }
                 }
 
                 // A quiet line under the rows: a settings change says the
