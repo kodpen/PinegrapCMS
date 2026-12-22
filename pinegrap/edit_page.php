@@ -610,7 +610,7 @@ if (!$_POST) {
             '<div class="col-12 d-none" id="name_redirect_row" data-current-name="' . h($page_name) . '">
                 <div class="form-field">
                     <input type="hidden" name="name_redirect" value="0" />
-                    <div class="switch"><input value="1" checked="checked" id="name_redirect" name="name_redirect" type="checkbox" role="switch" /></div>
+                    <div class="switch"><input value="1"' . (pg_page_form_redraw_box($posted, 'name_redirect', true, 'name_redirect') ? ' checked="checked"' : '') . ' id="name_redirect" name="name_redirect" type="checkbox" role="switch" /></div>
                     <label class="" for="name_redirect">' . lang('Send visitors of the old address here (301 redirect)') . ' <span class="fg-secondary">' . OUTPUT_PATH . h($page_name) . '</span></label>
                 </div>
             </div>';

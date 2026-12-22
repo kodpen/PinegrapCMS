@@ -87,6 +87,9 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
 {
     pg_page_form_picker_fields($picker_fields);
 
+    // What a refused save stored, for the boxes kept outside $properties.
+    $posted = pg_page_form_redraw_post();
+
     $layout_type_row_style = ' d-none';
 
     $email_a_friend_submit_button_label_row_style = ' d-none';
@@ -1993,6 +1996,8 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         while ($row = mysqli_fetch_assoc($result)) {
             $selected_form_list_views[$row['form_list_view_page_id']] = $row;
         }
+
+        $selected_form_list_views = pg_page_form_redraw_directory_links($selected_form_list_views, $form_list_views, $posted);
         
         $output_form_view_directory_form_list_view_rows = '';
         
@@ -2063,7 +2068,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' /></div>
                     <label for="custom_form_enabled">' . lang('Enable Form') . '</label> 
                 </div>
-                ' . pg_page_form_awaits_reply_row($custom_form_properties, ($page_type == 'custom form') ? $page_id : 0) . '
+                ' . pg_page_form_awaits_reply_row($custom_form_properties, ($page_type == 'custom form') ? $page_id : 0, $posted) . '
             </div>
             <div class="col-12 my-3' . $custom_form_quiz_row_style . '" id="custom_form_quiz_row">
                 <div class="form-field">
@@ -2230,7 +2235,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     </div>
                 </div>
             </div>
-            ' . (($page_type === 'custom form') ? pg_whatsapp_form_section_html($page_id) . pg_support_form_section_html($page_id) : '') . '
+            ' . (($page_type === 'custom form') ? pg_whatsapp_form_section_html($page_id, $posted) . pg_support_form_section_html($page_id) : '') . '
             <div class="col-12 my-3' . $custom_form_administrator_email_row_style . '" id="custom_form_administrator_email_row">
                 <div class="form-field">
                     <div class="switch"><input value="1"' . $custom_form_administrator_email_checked . ' id="custom_form_administrator_email" name="custom_form_administrator_email" class="collapse-switcher" type="checkbox" role="switch" data-bs-target="#show_or_hide_custom_form_administrator_email" /></div>
@@ -2669,7 +2674,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 $checked = '';
                 
                 // if calendar should be checked, then prepare checkbox to be checked
-                if (mysqli_num_rows($result) > 0) {
+                if (pg_page_form_redraw_box($posted, 'calendar_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
                     $checked = ' checked="checked"';
                 }
                 
@@ -2687,7 +2692,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 $checked = '';
                 
                 // if calendar should be checked, then prepare checkbox to be checked
-                if (mysqli_num_rows($result) > 0) {
+                if (pg_page_form_redraw_box($posted, 'calendar_event_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
                     $checked = ' checked="checked"';
                 }
                 
@@ -3165,9 +3170,11 @@ function pg_page_form_collection_switch($properties)
  *
  * @param array $properties the form's custom_form_pages row
  * @param int   $page_id    the form's page, 0 for a new page
+ * @param array $posted     what a refused save stored (pg_page_form_posted()):
+ *                          the switch is drawn as it was set
  * @return string HTML
  */
-function pg_page_form_awaits_reply_row($properties, $page_id)
+function pg_page_form_awaits_reply_row($properties, $page_id, $posted = array())
 {
     if (!function_exists('pg_cf_awaits_reply_ready') || !pg_cf_awaits_reply_ready()) {
         return '';
@@ -3187,10 +3194,12 @@ function pg_page_form_awaits_reply_row($properties, $page_id)
         return '';
     }
 
+    $waits = pg_page_form_redraw_box($posted, 'custom_form_awaits_reply', $facts['waits'], 'custom_form_awaits_reply_shown');
+
     return '
                 <input type="hidden" name="custom_form_awaits_reply_shown" value="1" />
                 <div class="form-field mt-3">
-                    <div class="switch"><input type="checkbox" role="switch" id="custom_form_awaits_reply" name="custom_form_awaits_reply" value="1"' . ($facts['waits'] ? ' checked="checked"' : '') . ' aria-describedby="custom_form_awaits_reply_help" /></div>
+                    <div class="switch"><input type="checkbox" role="switch" id="custom_form_awaits_reply" name="custom_form_awaits_reply" value="1"' . ($waits ? ' checked="checked"' : '') . ' aria-describedby="custom_form_awaits_reply_help" /></div>
                     <label for="custom_form_awaits_reply">' . h(lang('Waits for a reply')) . '</label>
                 </div>
                 <div class="form-text" id="custom_form_awaits_reply_help">' . h(lang('Submissions count as not answered until someone replies.')) . '</div>';
@@ -4298,6 +4307,8 @@ function pg_page_form_redraw_type($posted, $current, $user)
  */
 function pg_page_form_redraw_type_properties($properties, $page_type, $posted)
 {
+    pg_page_form_redraw_post($posted);
+
     if (!$posted) {
         return $properties;
     }
@@ -4324,6 +4335,72 @@ function pg_page_form_redraw_type_properties($properties, $page_type, $posted)
     $properties[$page_type] = array_merge($properties[$page_type] ?? array(), $redrawn);
 
     return $properties;
+}
+
+/**
+ * What a refused save stored, kept for the boxes pg_page_form_type_fields()
+ * draws from other tables than the type's own: $posted sets it, the call
+ * answers it.
+ *
+ * @param array|null $posted  pg_page_form_posted()
+ * @return array
+ */
+function pg_page_form_redraw_post($posted = null)
+{
+    static $kept = array();
+
+    if ($posted !== null) {
+        $kept = is_array($posted) ? $posted : array();
+    }
+
+    return $kept;
+}
+
+/**
+ * Whether a box is drawn ticked: as a refused save posted it, else as
+ * stored. An unticked box is not posted. Pure.
+ *
+ * @param array  $posted  pg_page_form_posted()
+ * @param string $field   The box
+ * @param mixed  $stored  Whether it is on as stored
+ * @param string $shown   A field the form posts whenever it drew the box
+ * @return bool
+ */
+function pg_page_form_redraw_box($posted, $field, $stored, $shown = 'type')
+{
+    return isset($posted[$shown]) ? !empty($posted[$field]) : (bool) $stored;
+}
+
+/**
+ * The form list views ticked for a directory page: as a refused save posted
+ * them with their name and subject field, else as stored. Pure.
+ *
+ * @param array $stored   Form list view page id => its link row
+ * @param array $offered  pg_page_form_offered_form_list_views()
+ * @param array $posted   pg_page_form_posted()
+ * @return array  Shaped as $stored
+ */
+function pg_page_form_redraw_directory_links($stored, $offered, $posted)
+{
+    if (!isset($posted['type'])) {
+        return $stored;
+    }
+
+    $links = array();
+
+    foreach ($offered as $form_list_view) {
+        $field = 'form_view_directory_form_list_view_' . $form_list_view['page_id'];
+
+        if (!empty($posted[$field])) {
+            $links[$form_list_view['page_id']] = array(
+                'form_list_view_page_id' => $form_list_view['page_id'],
+                'form_list_view_name' => (string) ($posted[$field . '_name'] ?? ''),
+                'subject_form_field_id' => (string) ($posted[$field . '_subject_form_field_id'] ?? ''),
+            );
+        }
+    }
+
+    return $links;
 }
 
 /**
