@@ -194,6 +194,8 @@ function pg_panel_file_explorer($request, $action)
                 files.size,
                 files.design,
                 files.optimized,
+                files.activated_desktop_theme,
+                files.activated_mobile_theme,
                 folder.folder_archived
             FROM files 
             LEFT JOIN folder ON files.folder = folder.folder_id
@@ -233,6 +235,17 @@ function pg_panel_file_explorer($request, $action)
                 );
                 echo encode_json($response);
                 exit();
+            }
+
+            // The theme the site is drawn with stays, as in the File Manager.
+            require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+            $live_theme_refusal = pg_recycle_live_theme_refusal($row);
+
+            if ($live_theme_refusal !== '') {
+                respond(array(
+                    'status' => 'error',
+                    'request' => $request['type'],
+                    'message' => $live_theme_refusal));
             }
 
             $result = db_q("DELETE FROM files WHERE id = ?", array((string) $file_id)) or output_error('Query failed');
