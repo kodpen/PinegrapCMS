@@ -151,7 +151,7 @@ $pharmacy_fonts = array(
 // too. Colours are tokens only, so they follow any palette in both themes.
 // The sector is a quiet one: nothing moves but a card under the pointer.
 $pharmacy_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Lexend",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="modern-soft"],[data-pg-look="modern-soft"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Lexend",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -213,7 +213,7 @@ $pharmacy_css = implode("\n", array(
 
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.1.1',
+    'version'     => '2.1.2',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the pharmacists, the places and the contact page are, the
     // map of the getting here page, and the shop the health products and
@@ -244,9 +244,9 @@ return array(
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
-    // inline colours are this palette's teal. The template's own look
-    // travels in its User Styles ('assets'), so it holds under any look
-    // and palette.
+    // inline colours are this palette's teal. The template's own classes
+    // travel in its User Styles ('assets'); its fonts show under this look
+    // and with none, any other look gives its own.
     'look'        => 'modern-soft',
     'palette'     => 'ocean',
     'palettes'    => array('pine', 'deep-teal', 'ocean'),

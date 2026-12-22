@@ -113,13 +113,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'pfy-display display-6 mb-3'),
                         $para(lang('The booking requests, the group enquiries, the travel notices, the conversations and the News are kept here. Open a request and press Change Status when you confirm a sailing or need something from the traveller; what you write under it reaches the traveller by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Booking Requests'), '{{page:staff_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Group Enquiries'), '{{page:staff_groups}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Booking Requests'), '{{page:staff_bookings}}', 'btn btn-primary px-4'),
+                            $link(lang('Group Enquiries'), '{{page:staff_groups}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -345,7 +345,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -397,25 +397,25 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $request_card(lang('Bookings Card'), 'bi-ticket-perforated', lang('Your booking requests'),
                             lang('Follow each request until your sailing is confirmed, and answer the booking office in one place.'), array(
-                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Request a Booking'), '{{page:booking_request}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
+                                $link(lang('Request a Booking'), '{{page:booking_request}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Groups Card'), 'bi-people', lang('Your group enquiries'),
                             lang('A school trip, a coach tour or a club outing: follow the offer and plan the crossing with us.'), array(
-                                $link(lang('My Group Enquiries'), '{{page:my_groups}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Send a Group Enquiry'), '{{page:group_enquiry}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Group Enquiries'), '{{page:my_groups}}', 'btn btn-primary px-4'),
+                                $link(lang('Send a Group Enquiry'), '{{page:group_enquiry}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Notices Card'), 'bi-exclamation-triangle', lang('Before you travel'),
                             lang('Check the travel notices for disruptions, weather warnings and timetable changes on your route.'), array(
-                                $link(lang('See the Travel Notices'), '{{page:notices}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('See the Timetables'), '{{page:timetables}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('See the Travel Notices'), '{{page:notices}}', 'btn btn-primary px-4'),
+                                $link(lang('See the Timetables'), '{{page:timetables}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-0'),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),

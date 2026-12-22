@@ -98,7 +98,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pfl-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -150,7 +150,7 @@ $hero = function () use ($el, $heading, $para, $link, $span, $icon, $image, $att
     $ways = array();
     foreach ($occasions as $o) {
         $ways[] = $el('li', '', $o['title'], array(
-            $el('a', 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', lang('Link'), array(
+            $el('a', 'btn btn-outline-primary d-inline-flex align-items-center gap-2', lang('Link'), array(
                 $icon($o['icon']),
                 $span($o['title'], '', lang('Text')),
             ), array('href' => '{{page:order_request}}?' . $query(array('occasion' => $o['title'])))),
@@ -167,8 +167,8 @@ $hero = function () use ($el, $heading, $para, $link, $span, $icon, $image, $att
                         $heading('h1', lang('Flowers that say it for you'), 'pfl-display display-3 mb-4'),
                         $para($florist['tagline'] . '.', 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('See the Bouquets'), '{{page:bouquets}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('See the Bouquets'), '{{page:bouquets}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                         $el('div', 'd-inline-flex align-items-center gap-3 px-4 py-3 rounded-4 bg-body-tertiary', lang('Same-day Delivery'), array(
                             $icon('bi-truck', 'text-primary fs-2'),
@@ -264,7 +264,7 @@ $card_band = function ($props = array()) use ($el, $heading, $para, $link, $span
                     $para(lang('Not sure what to write? Start from one of these.'), 'fw-semibold mt-5 mb-3'),
                     $fx($el('ul', 'list-unstyled row row-cols-1 row-cols-sm-2 g-3 mb-4', lang('Sample Messages'), $items),
                         array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'stagger' => 120, 'distance' => 30)),
-                    $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary btn-lg rounded-pill px-4'),
+                    $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary btn-lg px-4'),
                 ), '6', '', '', '12', 'offset-lg-1'),
             ), '4', '', 'g-lg-5 align-items-center'),
         ), 'py-lg-4'),
@@ -447,7 +447,7 @@ $public_pages[] = array(
         $story_band('fl-made-for-you', lang('Made for you'), lang('A bouquet of your own'),
             array(lang('Tell us who it is for, their favourite colours and your budget, and we arrange a bouquet nobody else has.')),
             $photo('bouquets-custom', 1200, 900), lang('A florist choosing stems from buckets of fresh flowers'), true,
-            array($link(lang('Ask for a bouquet of your own'), '{{page:order_request}}?' . $query(array('bouquet' => $custom_bouquet)), 'btn btn-primary rounded-pill px-4')),
+            array($link(lang('Ask for a bouquet of your own'), '{{page:order_request}}?' . $query(array('bouquet' => $custom_bouquet)), 'btn btn-primary px-4')),
             lang('custom, bespoke, personal, colours, budget')),
     )),
 );
@@ -490,7 +490,7 @@ $public_pages[] = array(
             array(lang('Tell us the day'), lang('Pick the weekday and the time; we deliver free in our areas.')),
             array(lang('We confirm'), lang('We write within a day to confirm the first delivery and the payment.')),
             array(lang('Enjoy the season'), lang('Each bouquet is different, made from the best stems of that week.')),
-        ), $link(lang('Start a Subscription'), '{{page:subscribe}}', 'btn btn-primary rounded-pill px-4'),
+        ), $link(lang('Start a Subscription'), '{{page:subscribe}}', 'btn btn-primary px-4'),
             $photo('subscriptions-table', 1200, 900), lang('A vase of seasonal flowers on a kitchen table'),
             lang('how it works, start, gift subscription, pause, skip')),
         $ask_band(lang('Flowers for your office?'), lang('Business flowers are changed every week and billed once a month; ask us for a proposal.')),
@@ -519,14 +519,14 @@ $public_pages[] = array(
             array(lang('Receive your proposal'), lang('A written proposal with every arrangement and its price.')),
             array(lang('Leave it with us'), lang('We bring, set up and later collect everything on the day.')),
         ), $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-            $link(lang('Ask about your event'), '{{page:event_enquiry}}', 'btn btn-primary rounded-pill px-4'),
-            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary rounded-pill px-4'),
+            $link(lang('Ask about your event'), '{{page:event_enquiry}}', 'btn btn-primary px-4'),
+            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary px-4'),
         )), $photo('events-consultation', 1200, 900), lang('A florist showing flower samples to a couple'),
             lang('consultation, proposal, how it works, booking')),
         $story_band('fl-events-work', lang('Our Work'), lang('See what we have made'),
             array(lang('Weddings in the garden, dinners by candlelight and a hotel lobby through the seasons: pictures and the flowers we used.')),
             $photo('events-work', 1200, 900), lang('A table with low runners of peonies and candles'), true,
-            array($link(lang('All Our Work'), '{{page:work}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('All Our Work'), '{{page:work}}', 'btn btn-outline-primary px-4')),
             lang('portfolio, gallery, pictures, examples')),
     )),
 );

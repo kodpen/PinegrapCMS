@@ -118,13 +118,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'prx-display display-6 mb-3'),
                         $para(lang('The prescription requests, the questions to the pharmacist, the pharmacists, the conversations and Health Advice are kept here. Open a request and press Change Status as the medicines are prepared, or when you need something from the customer; what you write under it reaches the customer by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Prescription Requests'), '{{page:staff_prescriptions}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Questions to the Pharmacist'), '{{page:staff_questions}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Prescription Requests'), '{{page:staff_prescriptions}}', 'btn btn-primary px-4'),
+                            $link(lang('Questions to the Pharmacist'), '{{page:staff_questions}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -433,25 +433,25 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $request_card(lang('Prescriptions Card'), 'bi-prescription2', lang('Your prescription requests'),
                             lang('Follow each request until your medicines are ready to collect or on their way; bring the original prescription to the counter.'), array(
-                                $link(lang('My Prescriptions'), '{{page:my_prescriptions}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Send a Prescription Request'), '{{page:prescription}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Prescriptions'), '{{page:my_prescriptions}}', 'btn btn-primary px-4'),
+                                $link(lang('Send a Prescription Request'), '{{page:prescription}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Questions Card'), 'bi-chat-left-dots', lang('Your questions to the pharmacist'),
                             lang('Read our pharmacists\' answers and write back under them; nobody else sees your questions.'), array(
-                                $link(lang('My Questions'), '{{page:my_questions}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Questions'), '{{page:my_questions}}', 'btn btn-primary px-4'),
+                                $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Booking Card'), 'bi-calendar-heart', lang('Vaccinations and health checks'),
                             lang('Book a vaccination or a health check at a free time, and see what each check measures and costs.'), array(
-                                $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Health Checks'), '{{page:health_checks}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-primary px-4'),
+                                $link(lang('Health Checks'), '{{page:health_checks}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

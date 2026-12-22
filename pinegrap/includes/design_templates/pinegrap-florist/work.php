@@ -74,9 +74,9 @@ $work_grid = function () use ($widget_root, $row, $loop, $work_card) {
 $work_filter_bar = function () use ($el, $link, $span, $query, $event_titles, $season_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:work}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:work}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:work}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:work}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -197,9 +197,9 @@ $work_aside = function ($sample_key) use ($el, $heading, $link, $span, $icon, $b
                 $fact('bi-flower2', lang('Season'), $seasons[$w['season']]['title'], 'season'),
             )),
             // Opens the event enquiry with this work's kind chosen (?event=).
-            $link(lang('Ask about your event'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+            $link(lang('Ask about your event'), '#', 'btn btn-primary w-100 mb-2', array(),
                 $work_page_link('event_enquiry', array('event' => 'type'))),
-            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary rounded-pill w-100'),
+            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary w-100'),
         )),
     ));
 };
@@ -292,7 +292,7 @@ $work_widgets['work_detail'] = array(
                 $icon('bi-flower1', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Work page not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This work could not be found. It may have been taken down.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See Our Work'), '{{page:work}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See Our Work'), '{{page:work}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Our Work'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -303,8 +303,8 @@ $work_widgets['work_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($event_services[$work_sample['type']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('type')),
-                    $span($seasons[$work_sample['season']]['title'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Season'), $bind('season')),
+                    $span($event_services[$work_sample['type']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('type')),
+                    $span($seasons[$work_sample['season']]['title'], 'badge bg-body text-body-emphasis border', lang('Season'), $bind('season')),
                 )),
                 $heading('h1', $work_sample['title'], 'pfl-display display-5 mb-2', $bind('title')),
                 $para($work_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
@@ -336,7 +336,7 @@ $work_widgets['work_detail'] = array(
                 $el('section', '', lang('Weddings and Events'), array(
                     $section_header(lang('Your own day'), lang('Flowers like these for your day'), lang('Wedding and event flowers'), '{{page:events}}'),
                     $para(lang('Every work here began with an enquiry. Tell us your date, the place and your guests and we answer within a day.'), 'text-body-secondary mb-3'),
-                    $link(lang('Ask about your event'), '{{page:event_enquiry}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('Ask about your event'), '{{page:event_enquiry}}', 'btn btn-primary px-4'),
                 )),
             ), $show_when('record_found')),
         ), 'py-5'),
