@@ -221,6 +221,35 @@ JS
 }
 
 /**
+ * Each section's texts request says what the section is (the kind the
+ * build kept for it), so the server's section.kind is no longer empty; a
+ * page built before the kind was kept sends none.
+ */
+function test_sketch_ai_texts_send_the_section_kind()
+{
+	$out = sketch_ai_test_node(array('status' => 'success', 'texts' => array('Fresh fish')), 'out = { kind: sent[0].kind, old: sent[1].kind === undefined ? null : sent[1].kind };', <<<'JS'
+var sent = [];
+var post0 = host.post;
+host.post = function (b) { sent.push(b); return post0(b); };
+tab.tree.props._sketch.secs[2].kind = 'cta';
+part.texts(host, 1);
+setTimeout(function () {
+    sec.children[0].props.text = 'Your heading here';
+    tab.tree.props._sketch.secs[2] = { sig: 's', fp: host.fp(sec) };
+    part.texts(host, 1);
+}, 5);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('cta', $out['kind'], 'the section\'s kind goes with its texts');
+	pg_assert_same('', $out['old'], 'a section built before the kind was kept sends an empty kind');
+}
+
+/**
  * The endpoint is wired, cached as read-only for designers, and the part
  * and its rows exist.
  */
