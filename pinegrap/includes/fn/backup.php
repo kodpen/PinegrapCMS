@@ -358,6 +358,36 @@ function pg_backup_folder_finish($folder)
 
 
 /**
+ * Move a finished file into the backup folder. data/temp may sit on another
+ * file system, where rename() copies: straight onto the target it would leave
+ * a cut-off archive in place of a good one when the disk fills. So the move
+ * goes to a dotted name no list shows, and only a whole file takes the target.
+ *
+ * @param string $file the finished file
+ * @param string $target
+ * @return bool false when it did not fit; $target is untouched then
+ */
+function pg_backup_move_in($file, $target)
+{
+    $size = (int) @filesize($file);
+    $part = dirname($target) . '/.' . basename($target) . '.part';
+
+    $moved = @rename($file, $part);
+    clearstatcache(true, $part);
+
+    if ($moved && ((int) @filesize($part) === $size) && @rename($part, $target)) {
+        return true;
+    }
+
+    if (is_file($part)) {
+        @unlink($part);
+    }
+
+    return false;
+}
+
+
+/**
  * Clear what a backup cut short while it replaced an earlier one left beside
  * it, a day later: nothing lists these folders, and they hold as much as a
  * backup does. An earlier backup that was moved aside and never replaced is
@@ -373,6 +403,12 @@ function pg_backup_folder_sweep($directory = null)
     foreach ((array) $entries as $entry) {
 
         $path = $directory . '/' . $entry;
+
+        // an archive whose move was cut off (pg_backup_move_in())
+        if (preg_match('/^\..+\.part$/', (string) $entry) && is_file($path) && ((int) @filemtime($path) < (time() - 86400))) {
+            @unlink($path);
+            continue;
+        }
 
         if (!preg_match('/^\.(.+)\.(new|old)$/', (string) $entry, $parts) || !is_dir($path) || ((int) @filemtime($path) >= (time() - 86400))) {
             continue;
@@ -1622,7 +1658,7 @@ function pg_backup_run_zip($name)
     $work_zip = $work . '/' . $name . '.zip';
     $zip_path = pg_backup_directory() . '/' . $name . '.zip';
 
-    $written = pg_backup_zip_create($work_zip, $sources) && @rename($work_zip, $zip_path);
+    $written = pg_backup_zip_create($work_zip, $sources) && pg_backup_move_in($work_zip, $zip_path);
 
     pg_backup_delete_tree($work);
 
@@ -2203,7 +2239,7 @@ function pg_backup_s3_fetch(array $row)
         $error = lang(array('string' => 'A backup named {var:1} is already on this server.', 'vars' => array($name)));
     }
 
-    if (($error === '') && !@rename($work, $target)) {
+    if (($error === '') && !pg_backup_move_in($work, $target)) {
         $error = lang('The data/temp or data/backups folder cannot be written.');
     }
 

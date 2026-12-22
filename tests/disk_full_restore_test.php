@@ -121,3 +121,87 @@ function test_disk_full_replacing_a_backup_keeps_the_earlier_one()
 		pg_assert_contains('pg_backup_folder_finish(', $source, $writer);
 	}
 }
+
+// data/temp on another disk than data/backups: rename() copies there, and a
+// cut-off copy took the place of the good archive of the same name.
+function test_disk_full_moving_a_backup_in_keeps_the_earlier_one()
+{
+	$root = pg_test_full_disk_folder();
+	$target = $root . '/weekly.zip';
+	$other = is_writable('/dev/shm') ? '/dev/shm/pg_full_disk_' . uniqid() : $root . '/work.zip';
+	file_put_contents($target, 'the earlier backup');
+	file_put_contents($other, str_repeat('b', 20000));
+
+	if (stat($root)['dev'] !== stat(dirname($other))['dev']) {
+		$answer = pg_test_full_disk_run('echo json_encode(array(pg_backup_move_in($argv[1], $argv[2])));', array($other, $target));
+		pg_assert_true(($answer === null) || ($answer === array(false)), 'refused: ' . var_export($answer, true));
+		pg_assert_same('the earlier backup', file_get_contents($target), 'the earlier archive is whole');
+		pg_assert_same(array('weekly.zip'), array_values(array_diff(scandir($root), array('.', '..', 'work.zip'))), 'no cut copy stays');
+		file_put_contents($other, str_repeat('b', 20000));
+	}
+
+	pg_assert_true(pg_backup_move_in($other, $target), 'with room it goes in');
+	pg_assert_same(20000, (int) filesize($target), 'whole');
+	pg_assert_false(file_exists($other), 'moved, not copied');
+
+	foreach (array('pg_backup_run_zip', 'pg_backup_s3_fetch', 'pg_update_backup_pack') as $writer) {
+		pg_assert_contains('pg_backup_move_in(', pg_test_function_source($writer), $writer);
+	}
+
+	pg_backup_delete_tree($root);
+}
+
+// The dump's writer took a short count for a whole write, so the last piece
+// of a dump could be cut off without a word.
+function test_disk_full_dump_says_a_short_write()
+{
+	$root = pg_test_full_disk_folder();
+	$code = 'include PG_FUNCTIONS_DIR . "/mysqldump.php"; $file = new \Ifsnop\Mysqldump\CompressNone(); $file->open($argv[1]); $file->write(str_repeat("a", 5000));'
+		. ' try { $file->write(str_repeat("b", 5000)); echo json_encode("taken"); } catch (\Exception $e) { echo json_encode("refused"); }';
+	$answer = pg_test_full_disk_run($code, array($root . '/sql.sql'));
+	pg_assert_true(($answer === null) || ($answer === 'refused'), var_export($answer, true));
+	pg_backup_delete_tree($root);
+}
+
+// Extracting a backup in the File Manager: the files that did not fit were
+// only counted, and the answer was a success with a folder of holes.
+function test_disk_full_extracting_a_backup_stops_and_clears()
+{
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$root = pg_test_full_disk_folder();
+	$zip = new ZipArchive();
+	$zip->open($root . '/site.zip', ZipArchive::CREATE);
+	$zip->addFromString('files/a.txt', 'small');
+	$zip->addFromString('files/big.txt', str_repeat('0123456789', 2000));
+	$zip->close();
+
+	$code = 'function respond($answer) { echo json_encode($answer); exit; }'
+		. ' function pg_explorer_backup_root() { return $GLOBALS["argv"][1]; }'
+		. ' function pg_explorer_backup_path($path) { return $GLOBALS["argv"][1] . "/" . $path; }'
+		. ' function pg_explorer_archive_size($zip) { return array(20005, 2); }'
+		. ' function pg_explorer_backup_entry_blocked($segments) { return false; }'
+		. ' require_once PG_FUNCTIONS_DIR . "/includes/explorer/handle_backups.php";'
+		. ' pg_explorer_handle_backup_extract("explorer_backup_extract", array("path" => "site.zip"), array("role" => 0, "id" => 1));';
+	$answer = pg_test_full_disk_run($code, array($root));
+
+	if ($answer !== null) {
+		pg_assert_same('error', is_array($answer) ? $answer['status'] : $answer, 'said');
+		pg_assert_contains('files/big.txt', $answer['message'], 'with the file');
+		pg_assert_same(array('site.zip'), array_values(array_diff(scandir($root), array('.', '..'))), 'and nothing keeps the disk full');
+	}
+
+	pg_backup_delete_tree($root);
+}
+
+// Compressing files in the File Manager: the archive is written when it is
+// closed; one that did not fit was "There was nothing to compress."
+function test_disk_full_compressing_says_the_cause()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_zip.php');
+	$start = (int) strpos($source, '$written = @$zip->close();');
+	pg_assert_true($start > 0, 'the close is checked');
+	pg_assert_true(strpos($source, "lang('The zip archive could not be created.')", $start) < strpos($source, "lang('There was nothing to compress.')", $start), 'before the empty selection');
+}
