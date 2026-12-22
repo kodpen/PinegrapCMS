@@ -711,6 +711,8 @@ function ws_ai_setting_pages_old()
  */
 function ws_ai_setting_record_of($type, $row)
 {
+    $row = ws_ai_store_record_of($type, $row);
+
     if (!ws_ai_setting_is($type) || !in_array($type, array('shipping_method', 'shipping_zone', 'tax_zone', 'arrival_date', 'ship_date_adjustment', 'currency'), true)) {
         return $row;
     }
@@ -818,7 +820,7 @@ function ws_ai_setting_method_extras($row, $zone_ids, $dates)
 function ws_ai_setting_show($type, $name, $value)
 {
     if (!ws_ai_setting_is($type)) {
-        return null;
+        return ws_ai_store_show($type, $name, $value);
     }
 
     if ($name === 'base_rates') {

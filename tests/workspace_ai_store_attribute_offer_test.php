@@ -112,6 +112,44 @@ function test_ws_ai_store_attribute_plan()
 	pg_assert_same(array(array('id' => 0, 'label' => 'Red')), ws_ai_store_attribute_plan('create', null, array('options' => array('Red')), array())['options']);
 }
 
+// The attribute's fields as ws_ai_store_kinds() gives them, read from its
+// source: the kind itself is offered only where the tables are.
+function workspace_ai_store_attribute_offer_test_fields()
+{
+	$fields = array();
+	$source = pg_test_function_source('ws_ai_store_kinds');
+	$source = substr($source, (int) strpos($source, "\$kinds['product_attribute']"));
+
+	preg_match_all("/'(name|label|options|remove_options)'\s*=> array\('(\w+)', (?:array\((\d+), (\d+)\)|(\d+)), lang\('([^']+)'\), '(\w*)'\)/", $source, $found, PREG_SET_ORDER);
+
+	foreach ($found as $field) {
+		$fields[$field[1]] = array($field[2], ($field[5] !== '') ? (int) $field[5] : array((int) $field[3], (int) $field[4]), $field[6], $field[7]);
+	}
+
+	return $fields;
+}
+
+// An update that names only options is a change: a field the record keeps no
+// column for is a remark to ws_changes_input(), which refuses an update of
+// remarks alone, so "add XL to Size" was never proposed.
+function test_ws_ai_store_attribute_options_alone_are_a_change()
+{
+	$fields = workspace_ai_store_attribute_offer_test_fields();
+	$record = ws_ai_setting_record_of('product_attribute', array('id' => 4, 'name' => 'size', 'label' => 'Size'));
+
+	pg_assert_same(array('name', 'label', 'options', 'remove_options'), array_keys($fields));
+
+	foreach (array('options' => 'XL', 'remove_options' => '12: M') as $name => $line) {
+		pg_assert_true($fields[$name][3] !== '', $name . ' is no remark');
+		$from = ws_change_current_value($fields[$name], $record);
+		pg_assert_same(array(), $from, $name . ': none changed yet, before and after the proposal');
+		pg_assert_true($from !== ws_change_value($fields[$name], array($line)), $name . ': a line is a change');
+		pg_assert_same($from, ws_change_value($fields[$name], array()), $name . ': no line is none');
+		pg_assert_same('—', ws_ai_setting_show('product_attribute', $name, $from), $name . ' reads as none');
+		pg_assert_same(null, ws_ai_setting_show('product_attribute', $name, array($line)), 'a line as it stands');
+	}
+}
+
 // Its name and label go back as they came and may go under a leave; its
 // options and a delete reach every product in them and are asked. It is
 // asked under the products scope, as its routes are.

@@ -199,9 +199,12 @@ function ws_ai_store_kinds()
                 'name'           => array('text', 100, lang('Name'), 'name'),
                 'label'          => array('text', 255, lang('Label'), 'label'),
                 // As the route takes options and remove_option_ids: only the
-                // options named change, the others stay.
-                'options'        => array('lines', array(100, 270), lang('Options added or renamed'), ''),
-                'remove_options' => array('lines', array(100, 270), lang('Options removed'), ''),
+                // options named change, the others stay. The record holds
+                // none to be changed (ws_ai_store_record_of()): a field with
+                // no column is a remark, and an update of remarks alone is
+                // refused as one that changes nothing.
+                'options'        => array('lines', array(100, 270), lang('Options added or renamed'), '__options_sent'),
+                'remove_options' => array('lines', array(100, 270), lang('Options removed'), '__options_removed'),
             ),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
@@ -719,6 +722,38 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 /* ---------------------------------------------------------------------------
    A product attribute and a new offer
    --------------------------------------------------------------------------- */
+
+/**
+ * A row of this file's kinds with what its fields read beside its columns:
+ * an attribute's two lists of option changes, empty until one is asked. Pure.
+ *
+ * @param string $type
+ * @param array  $row
+ * @return array
+ */
+function ws_ai_store_record_of($type, $row)
+{
+    return ($type === 'product_attribute') ? array_merge($row, array('__options_sent' => array(), '__options_removed' => array())) : $row;
+}
+
+/**
+ * A value of this file's kinds as a card and the decision show it, where the
+ * stored form does not read: no option changed as a dash. Null for the rest
+ * (ws_change_show()).
+ *
+ * @param string $type
+ * @param string $name
+ * @param mixed  $value
+ * @return string|null
+ */
+function ws_ai_store_show($type, $name, $value)
+{
+    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
+        return '—';
+    }
+
+    return null;
+}
 
 /**
  * An attribute's option lines as the route's options take them: "label" is
