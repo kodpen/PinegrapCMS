@@ -28,7 +28,7 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 
 ## What does the Job tab show?
 - "Kind of job" (One job / Over a list). Over a list: "Which records" with "Preview (N)" at its right, the source select, filters as quiet chips with × and the add row (select + "Filter"), "Continue where it left off" with "At most [20] a run", "Skip a record that has not changed"; the instruction becomes "Instruction · for each record".
-- Preview: action `ws_flow_assist_preview` (editors) answers the whole count and the next five titles (`ws_assist_list_preview()`), no assistant. Parts redraw with `redrawFields()` (the phone's list view too).
+- Preview: action `ws_flow_assist_preview` (editors) answers the whole count and the next five titles (`ws_assist_list_preview()`), no assistant. Parts redraw with `drawSettings()` (the phone's List view too).
 - Checks: no source (pure problem), a source gone or unread, a filter that does not fit (`ws_assist_list_refusal()` in `ws_step_assist_check()`).
 
 Related: docs/memory/workspace/workspace-flows-assist-jobs.md, docs/memory/platform/content-review-rules.md
