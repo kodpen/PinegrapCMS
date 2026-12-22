@@ -46,6 +46,8 @@ if (!$_POST) {
     // submissions, as on Add Submitted Form, so it is not offered.
     $custom_form_options = array('-' . lang('Select') . '-' => '')
         + pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()));
+    // The empty choice is not a form.
+    $custom_form_empty = pg_form_picker_empty_reason($user['role'], count($custom_form_options) - 1);
 
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
@@ -94,7 +96,7 @@ if (!$_POST) {
                                     </div>
                                     <div class="col-12 md:col-6 my-3">
                                         <label class="form-label" for="custom_form_page_id">' . lang('Select the Custom Form') . '</label>
-                                        ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . '
+                                        ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
                             </div>
