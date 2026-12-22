@@ -143,3 +143,39 @@ JS
 		pg_assert_same(array('first' => true, 'mouse' => false, 'plain' => false, 'pencil' => false, 'second' => false, 'said' => 'open,close', 'scrolled' => false, 'bound' => 1), $out, $script . ': only the first tap on closed sub-items stays on the page');
 	}
 }
+
+// The first tap on a date box opens the calendar alone; a second one, on the
+// box already in use, brings the keyboard to type or clear the date.
+function test_visitor_phone_date_box_opens_without_the_keyboard()
+{
+	$harness = pg_datetime_hunt_test_harness();
+	$harness = substr($harness, 0, strpos($harness, '// The time row of a calendar'));
+	$out = visitor_phone_test_node('var SOURCE = require("fs").readFileSync(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_datetime.js') . ', "utf8");' . "\n"
+		. preg_replace('/, out = \{\};/', ';', $harness) . <<<'JS'
+
+function box(inline) {
+    var parent = new El(doc, 'div'), field = new El(doc, 'input');
+    parent.appendChild(field);
+    field.control = DT.attach(field, { mode: 'date', inline: inline });
+    return field;
+}
+function press(field, type) { field.dispatch('pointerdown', { pointerType: type }); field.focus(); return field.getAttribute('inputmode'); }
+var a = box(false), b = box(false), c = box(true);
+out = { mouse: press(b, 'mouse'), first: press(a, 'touch') };
+a.control.calendar.show();
+out.second = press(a, 'touch');
+a.control.calendar.opts.onHide();
+out.closed = press(a, 'touch');
+b.focus();
+out.back = press(a, 'touch');
+out.mouseAfter = press(a, 'mouse');
+out.drawer = press(c, 'touch');
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('mouse' => null, 'first' => 'none', 'second' => null, 'closed' => 'none', 'back' => 'none', 'mouseAfter' => null, 'drawer' => null), $out, 'the keyboard stays away until the box is tapped again');
+}
