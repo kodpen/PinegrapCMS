@@ -272,6 +272,12 @@
             },
             count: function () {
                 return open.length;
+            },
+            has: function (el) {
+                return open.indexOf(el) !== -1;
+            },
+            last: function () {
+                return open[open.length - 1] || null;
             }
         };
     }
@@ -323,6 +329,71 @@
             return 'hiding';
         }
         return (opening && opening.has(el)) ? 'opening' : '';
+    }
+
+    // The dialog or drawer Escape is for: the last one opened, unless a
+    // window Bootstrap does not know (the image editor, a picker) or a
+    // popover lies over it.
+    function escapeTarget() {
+        var open = document.querySelectorAll('dialog[open]'), i, top = covers.last();
+        for (i = 0; i < open.length; i++) {
+            if (open[i].matches(':modal') && !covers.has(open[i])) {
+                return null;
+            }
+        }
+        if (!top || top.tagName !== 'DIALOG' || !top.open || document.querySelector(':popover-open')) {
+            return null;
+        }
+        return (find('dialog', top) || find('drawer', top)) ? top : null;
+    }
+
+    // Asks a dialog to close as the browser does; Bootstrap's own listener
+    // and a screen's answer it.
+    function askToClose(el) {
+        if (el.open && !moving(el)) {
+            el.dispatchEvent(new Event('cancel', { cancelable: true }));
+        }
+    }
+
+    // Chromium lets a page refuse a dialog's close request once between two
+    // clicks. The next Escape closed the window past Bootstrap: one only its
+    // buttons close, one that asks about unsaved changes, one still opening.
+    // So the key is taken here and the request made by hand, which can be
+    // refused each time. On the window, after the screens' own listeners.
+    function escapeKey(event) {
+        var el = event.target, top;
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || version() !== 6) {
+            return;
+        }
+        // The browser empties a search field with this key.
+        if (el && el.tagName === 'INPUT' && el.type === 'search' && el.value !== '') {
+            return;
+        }
+        top = escapeTarget();
+        if (!top) {
+            return;
+        }
+        event.preventDefault();
+        if (moving(top) !== 'opening') {
+            askToClose(top);
+        } else if (!escaping || !escaping.has(top)) {
+            if (escaping) {
+                escaping.add(top);
+            }
+            settleOn(top, find('drawer', top) ? 'drawer' : 'dialog', ['shown', 'hidden']).then(function () {
+                if (escaping) {
+                    escaping['delete'](top);
+                }
+                askToClose(top);
+            });
+        }
+    }
+
+    // The dialogs with an Escape waiting for their 'shown'.
+    var escaping = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    if (window.addEventListener) {
+        window.addEventListener('keydown', escapeKey);
     }
 
     // Settles on the first of the events named, or after SETTLE_AFTER.
