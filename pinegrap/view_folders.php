@@ -1216,6 +1216,8 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
     .explorer-item .sel-dot { display: flex; }
     .explorer-item .sel-dot::before { content: ''; position: absolute; inset: -1rem -.85rem -.85rem -1rem; }
     #explorer_list_table .sel-dot::before { inset: -.925rem; }
+    /* Beside the circle, which never goes away here and would lie under it. */
+    #explorer_grid .stock-dot { top: .7rem; left: 1.85rem; }
 }
 #explorer_list_table .sel-dot { position: relative; top: auto; left: auto; display: inline-flex; margin-right: .5rem; vertical-align: middle; }
 .item-thumb-area { height: var(--pg-tile-thumb); display: flex; align-items: center; justify-content: center; margin-bottom: .3rem; }

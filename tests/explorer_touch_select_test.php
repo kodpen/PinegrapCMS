@@ -58,3 +58,12 @@ function test_explorer_touch_rename_field_does_not_zoom_the_screen()
 		'the rename field has 16 px text under a finger'
 	);
 }
+
+function test_explorer_touch_select_sold_out_dot_stands_beside_the_circle()
+{
+	pg_assert_contains(
+		'#explorer_grid .stock-dot { top: .7rem; left: 1.85rem; }',
+		explorer_touch_select_test_source(),
+		'the circle is always drawn on a touch screen, so the sold out dot moves out of it (.4rem + 1.15rem and a gap)'
+	);
+}
