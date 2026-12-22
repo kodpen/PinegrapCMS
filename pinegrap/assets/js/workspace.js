@@ -33462,6 +33462,14 @@
                 more.addEventListener('click', function () {
                     more.disabled = true;
                     listOpen.batches = read + 1;
+
+                    // A later reading failed and left these rows standing:
+                    // the whole list is read again, one batch further.
+                    if (mine !== serial) {
+                        load();
+                        return;
+                    }
+
                     next(after, more);
                 });
                 foot.appendChild(more);
