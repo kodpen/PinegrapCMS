@@ -18,7 +18,7 @@ module: design_template_widget_map
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
 ## What was on the list when it came in?
-- `_test_dtwm_known()`, 73 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 73. The census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (shoot deposits in the price table), whose prices the census's name match missed.
+- `_test_dtwm_known()`, 73 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 73 (72 since Photo left it). The census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (its shoot deposits, listed by the shop since 2.2.0), whose prices the census's name match missed.
 - Pages beyond the census's: bakery cakes, florist subscriptions, launch home, camera, specs and compare, skiresort rental (prices).
 
 ## Which blocks are allowed by name?
