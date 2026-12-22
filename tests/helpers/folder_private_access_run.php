@@ -96,6 +96,27 @@ define('USER_ROLE', 3);
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/includes/authentication.php');
 
+// The API's reader list over the same folders and rows.
+define('PG_API_PANEL', true);
+require_once(dirname(dirname(__DIR__)) . '/pinegrap/includes/api/resources/folders.php');
+
+// user id => last day of access, as api_folder_viewers() asks for it.
+function folder_run_api_readers($folder_id)
+{
+	$tree = array();
+	$acl = array();
+
+	foreach ($GLOBALS['folder_run_parents'] as $id => $parent) {
+		$tree[$id] = array('parent' => $parent, 'access' => $GLOBALS['folder_run_types'][$id]);
+	}
+
+	foreach ($GLOBALS['folder_run_acl'] as $id => $row) {
+		$acl[$id][7] = array('rights' => $row[0], 'expires' => $row[1]);
+	}
+
+	return api_folder_readers_walk($tree, $acl, $folder_id, date('Y-m-d'));
+}
+
 $today = date('Y-m-d');
 
 // Every kind of row a folder can hold for the user.
@@ -122,6 +143,8 @@ foreach ($rows as $own => $own_row) {
 				'folder' => check_private_access(3),
 				'below'  => check_private_access(4),
 				'view'   => check_view_access(3),
+				'api'    => isset(folder_run_api_readers(3)[7]),
+				'api_below' => isset(folder_run_api_readers(4)[7]),
 			);
 		}
 	}
