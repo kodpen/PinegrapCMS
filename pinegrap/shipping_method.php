@@ -339,7 +339,7 @@ if ($liveform->check_form_errors() == false) {
     $liveform->remove_form('shipping_method');
 
     // check to see if there is another recipient that is not complete in this order that the user needs to fill out information for
-    $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0) AND (id > ?) ORDER BY id";
+    $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0) AND (id > ?)" . pg_ship_to_active_sql() . " ORDER BY id";
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) ($_POST['ship_to_id'] ?? ''))) or output_error('Query failed');
 
     // if there is another recipient, send user to shipping address & arrival screen for that recipient

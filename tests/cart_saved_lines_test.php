@@ -57,3 +57,23 @@ function test_cart_saved_lines_restore_goes_through_its_helpers()
 	pg_assert_contains('pg_cart_restore_line($_save_iid)', $source, 'the line joins the cart');
 	pg_assert_same(0, preg_match('/SET saved_for_later = 0/', $source), 'no bare switch left');
 }
+
+// A recipient whose every line is saved for later was still asked for an
+// address and a shipping method: the designer express order drew its empty
+// form, the classic checkout sent the shopper to it, and the order preview
+// refused the order until it was filled in.
+function test_cart_saved_lines_recipient_is_not_asked_for()
+{
+	foreach (array('express_order.php' => 2, 'includes/fn/widgets_cart.php' => 2, 'shopping_cart.php' => 2, 'shipping_method.php' => 1, 'submit_order.php' => 1) as $file => $uses) {
+		pg_assert_same($uses, substr_count(cart_saved_lines_test_source($file), 'pg_ship_to_active_sql()'), $file);
+	}
+}
+
+// The placed order drops such a recipient with its saved lines.
+function test_cart_saved_lines_recipient_leaves_the_placed_order()
+{
+	$source = cart_saved_lines_test_source('includes/fn/ecommerce.php');
+	$from = strpos($source, 'function pg_order_drop_saved_lines(');
+
+	pg_assert_contains('DELETE FROM ship_tos', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
+}

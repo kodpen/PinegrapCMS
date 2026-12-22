@@ -2629,6 +2629,22 @@ function pg_order_item_active_sql($table = 'order_items')
     return " AND (" . $table . ".saved_for_later = 0)";
 }
 
+// The condition that keeps a query of ship_tos to the recipients something is
+// sent to. One whose every line is saved for later stays on the order for the
+// line's return, but is asked for no address or shipping method and holds up
+// no checkout. Appended to a WHERE clause; empty while the column does not
+// exist yet, as pg_order_item_active_sql().
+function pg_ship_to_active_sql()
+{
+    $active = pg_order_item_active_sql('active_items');
+
+    if ($active === '') {
+        return '';
+    }
+
+    return " AND EXISTS (SELECT 1 FROM order_items AS active_items WHERE (active_items.ship_to_id = ship_tos.id)" . $active . ")";
+}
+
 // Whether a line coming back from "saved for later" joins the line the cart
 // already holds of the same product, as a second add does. A line with
 // answers of its own (a product form, gift card recipients, a payment
@@ -2733,8 +2749,10 @@ function pg_cart_restore_line($order_item_id)
 // with their gift card and product form rows. They were not charged, and the
 // shopper cannot reach them once the order has left the session, so the
 // placed order holds what was bought: receipts, print-outs, the API, reorders
-// and reviews read its lines without knowing about the flag. Recipients and
-// shipping stay as they were charged.
+// and reviews read its lines without knowing about the flag. A recipient that
+// held nothing else was charged nothing and is sent nothing: it goes too, or
+// the order would wait for a parcel to it. The others, and the shipping, stay
+// as they were charged.
 function pg_order_drop_saved_lines($order_id)
 {
     $order_id = (int) $order_id;
@@ -2746,11 +2764,23 @@ function pg_order_drop_saved_lines($order_id)
         return;
     }
     $list = implode(', ', $ids);
+    $ship_to_ids = array_filter(array_map('intval', (array) db_values("SELECT DISTINCT ship_to_id FROM order_items WHERE id IN (" . $list . ")")));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id IN (" . $list . ")");
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+
+    foreach ($ship_to_ids as $ship_to_id) {
+        $empty = db_value("SELECT id FROM ship_tos
+            WHERE (id = '" . $ship_to_id . "') AND (order_id = '" . $order_id . "') AND (shipping_cost = 0)
+                AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.ship_to_id = ship_tos.id)");
+
+        if ($empty) {
+            db("DELETE FROM form_data WHERE (ship_to_id = '" . $ship_to_id . "') AND (ship_to_id != '0')");
+            db("DELETE FROM ship_tos WHERE id = '" . $ship_to_id . "'");
+        }
+    }
 }
 
 function get_order_subtotal()
