@@ -182,6 +182,11 @@ $florist_css = implode("\n", array(
     // the brand may shrink in the open bar, and on a phone it leaves room
     // for the menu button on the same line.
     '.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}',
+    // From 1200 px the name, the links and the button share one row: below
+    // 1400 px the links are smaller and closer, so the Turkish menu fits
+    // beside the name. A longer name moves the links under it.
+    '@media (min-width:1200px) and (max-width:1399.98px){.pfl-nav{--bs-nav-link-font-size:.875rem;--bs-navbar-nav-link-padding-x:.25rem}}',
+    '@media (min-width:1400px){.pfl-nav{--bs-nav-link-font-size:.9375rem}}',
     // A palette's text colour is made readable on the page background only:
     // on the tertiary bands (the account bar, the page headers, the grey
     // sections) Coral, Amber and Electric fall just under 4.5:1 in the light

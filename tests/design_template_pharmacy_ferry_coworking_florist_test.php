@@ -171,3 +171,106 @@ function test_coworking_calendar_gives_an_event_its_own_day()
 		pg_assert_same((int)(new DateTime('today'))->diff($day)->days, $days[$name], $name . ': the day of the Events page');
 	}
 }
+
+// From 1200 px the name, the links and the button share one row. In Turkish
+// the ferry's and the florist's links took the name's room, which ended in an
+// ellipsis, and the coworking space's links fell under it: the menu's own
+// class sets the links smaller and closer, and a site name too long for the
+// row moves the links under it instead of being cut.
+function test_ferry_coworking_florist_header_gives_the_name_room()
+{
+	foreach (array('pinegrap-ferry' => 'pfy', 'pinegrap-coworking' => 'pcw', 'pinegrap-florist' => 'pfl') as $name => $prefix) {
+		$tpl = _tpl_threads_tpl($name);
+		$header = json_encode($tpl['shared']['header']['tree']);
+		pg_assert_contains('flex-xl-wrap', $header, "$name: a long name moves the links under it");
+		pg_assert_contains('navbar-nav ' . $prefix . '-nav ', $header, "$name: the menu has its own class");
+		pg_assert_contains('px-xl-3 px-xxl-4', $header, "$name: the button gives up its room below 1400 px");
+		pg_assert_contains($prefix . '-brand fs-4 text-truncate', $header, "$name: on a phone a long name ends in an ellipsis");
+		$css = json_encode($tpl, JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('@media (min-width:1200px) and (max-width:1399.98px){.' . $prefix . '-nav{--bs-nav-link-font-size:.875rem;', $css, "$name: smaller links from 1200 to 1399 px");
+		pg_assert_contains('.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}', $css, "$name: the name leaves room for the menu button");
+	}
+}
+
+// A footer's contact lines are paragraphs. A div inside one ended it in the
+// browser, so the coworking space's hours fell under their icon in larger
+// text, on every page.
+function test_the_four_footers_contact_lines_hold_no_block()
+{
+	foreach (array('pinegrap-pharmacy', 'pinegrap-ferry', 'pinegrap-coworking', 'pinegrap-florist') as $name) {
+		$inside = array();
+		$walk = function ($node, $in_paragraph) use (&$walk, &$inside) {
+			$tag = isset($node['props']['tag']) ? $node['props']['tag'] : '';
+			if ($in_paragraph && in_array($tag, array('div', 'p', 'ul', 'ol'), true)) $inside[] = $tag;
+			foreach (isset($node['children']) ? (array) $node['children'] : array() as $child) {
+				$walk($child, $in_paragraph || $tag === 'p');
+			}
+		};
+		$walk(_tpl_threads_tpl($name)['shared']['footer']['tree'], false);
+		pg_assert_same(array(), $inside, "$name: no block element inside a paragraph");
+	}
+}
+
+// The page that asks for a booking and the page of one booking request had
+// one Turkish address, so Publish numbered the second ("-2"). No two pages
+// of these templates share a name in Turkish.
+function test_the_four_templates_page_names_differ_in_turkish()
+{
+	$words = _test_pfcf_turkish();
+	foreach (array('pinegrap-pharmacy', 'pinegrap-ferry', 'pinegrap-coworking', 'pinegrap-florist') as $name) {
+		$seen = array();
+		foreach (_tpl_threads_tpl($name)['pages'] as $page) {
+			$slug = isset($words[$page['name']]) ? $words[$page['name']] : $page['name'];
+			$seen[$slug][] = $page['key'];
+		}
+		$twice = array_filter($seen, function ($keys) { return count($keys) > 1; });
+		pg_assert_same(array(), $twice, "$name: each page has its own Turkish address");
+	}
+}
+
+// The Turkish language files as one list.
+function _test_pfcf_turkish()
+{
+	static $words = null;
+	if ($words === null) {
+		$words = array();
+		foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+			$words += (array) json_decode((string) file_get_contents($file), true);
+		}
+	}
+	return $words;
+}
+
+// The ferry's islands, town and ship have Turkish names on every page; its
+// news, its sample messages and the hint of the sailing field kept the
+// English ones.
+function test_ferry_place_names_are_turkish_everywhere()
+{
+	$left = array();
+	foreach (_test_pfcf_turkish() as $english => $turkish) {
+		if (preg_match('/Island Star|Gull Island|Cedar Island|Cedar Town|from Pine Bay/', $english)
+			&& preg_match('/Island Star|Gull Island|Cedar Island|Cedar Town|Pine Bay/', $turkish)) {
+			$left[] = $english;
+		}
+	}
+	pg_assert_same(array(), $left, 'no English place name left in the Turkish text');
+}
+
+// The florist's closing band puts the cut-off and the promise in one
+// paragraph: two sentences, with a full stop between them.
+function test_florist_delivery_band_ends_its_first_sentence()
+{
+	$band = json_encode(_tpl_threads_tpl('pinegrap-florist')['shared']['delivery_band']['tree']);
+	pg_assert_contains('for delivery today. We write your message', $band);
+}
+
+// The Favourites widget brings its own heading. A page header with the same
+// title above it showed the word twice, as two h1 headings.
+function test_pharmacy_and_florist_favourites_have_one_title()
+{
+	foreach (array('pinegrap-pharmacy', 'pinegrap-florist') as $name) {
+		$tree = json_encode(_tpl_threads_page(_tpl_threads_tpl($name), 'favourites')['tree']);
+		pg_assert_contains('"templateWidget":"wishlist"', $tree, "$name: the widget is on the page");
+		pg_assert_same(false, strpos($tree, '"tag":"h1"'), "$name: the page writes no title of its own");
+	}
+}

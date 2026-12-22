@@ -13,7 +13,7 @@ description: Florist template: home, occasions, subscriptions and delivery on th
 - Home: hero (six occasions as links to the order request with `?occasion=`), Why Choose Us (`fl-why-us`), favourite bouquets (`home_bouquets`), subscriptions, card band, weddings with Our Work, testimonials with Google reviews, the journal. This order keeps it off the likeness list ([[design-template-likeness]]).
 - Occasions: the occasion cards rise, then the card band (`fl-card-message`). Subscriptions: the plans (`fl-plans`), the renewing products (`renewing_subscriptions`), how it works, the ask band.
 - Delivery: the zones band (`fl-zones`: rings, zone list, time slots, cut-off), then When it arrives (`fl-delivery-times`).
-- The shared header (`$header` in `parts.php`) opens its menu from `xl` and its list may wrap (`flex-wrap`): at `lg` the Turkish menu (seven links and Order Flowers) ran past a 1024 and a 1200 px screen (scroll width 1255 and 1258).
+- The shared header (`$header` in `parts.php`) opens its menu from `xl`: at `lg` the Turkish menu ran past the screen. Name, links and button share one row; the `pfl-nav` rule makes the links smaller and closer (1200-1399 px `.875rem`, from 1400 px `.9375rem`), a longer name moves them under it (`flex-xl-wrap`).
 - Bouquets lists every bouquet of the shop (`bouquet_catalog`). Bouquets, events, care, about: rows rise on view, section headings fade in; the FAQ's accordion fades in. Only the hero and the card band are `overflow-hidden`; rows are `g-4 g-lg-5` so nothing runs past a phone screen.
 
 ## Why do the pages differ from the blocks?
