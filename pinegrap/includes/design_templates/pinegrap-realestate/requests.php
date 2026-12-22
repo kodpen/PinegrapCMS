@@ -203,7 +203,7 @@ $request_pages[] = array(
 // One viewing: the request, its status and the messages under it.
 $request_pages[] = array(
     'key'      => 'viewing_view',
-    'name'     => lang('viewing'),
+    'name'     => lang('viewing-request'),
     'folder'   => 'registration',
     'title'    => lang('Viewing'),
     'search'   => false,

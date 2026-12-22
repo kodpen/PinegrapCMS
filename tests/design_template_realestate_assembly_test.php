@@ -439,3 +439,15 @@ function test_realestate_assembly_pages_on_the_realestate_blocks()
 	}
 	pg_assert_true($moving >= 10, 'the home moves where it fits');
 }
+
+// The key "viewing" is the presence word ("is viewing this record"): named
+// with it, the page's address said "görüntülüyor" on a Turkish site.
+function test_realestate_assembly_viewing_page_address()
+{
+	$names = array();
+	foreach (_test_re_asm_tpl()['pages'] as $page) $names[$page['key']] = $page['name'];
+	pg_assert_same('viewing-request', $names['viewing_view'], 'a key of its own');
+
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/v.json'), true);
+	pg_assert_same('gezme-talebi', $tr['viewing-request'], 'the address says what the page is');
+}
