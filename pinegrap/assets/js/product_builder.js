@@ -95,6 +95,7 @@
 
         var $container = $('#software_image_picker_container');
         var $items = $container.find('.item');
+        var focused = document.activeElement;
 
         /* Firefox ignores -webkit-user-drag, so the attribute is what stops
            the browser tearing the picture out as a drag payload when the
@@ -108,6 +109,11 @@
 
         if (add && add !== $container[0].lastElementChild) {
             $container[0].appendChild(add);
+
+            /* A moved element loses the focus it had. */
+            if (add.contains(focused)) {
+                focused.focus();
+            }
         }
 
         $items.find('.pg-pic-mark-cover').remove();
@@ -135,6 +141,13 @@
         $('#pg_pb_pics_count').text($items.length);
         /* A tile still uploading or refused keeps the grid up too. */
         $('#pg_pb_image_drop').toggleClass('is-empty', !$container.children('.pg-pic').not('.pg-pic-add').length);
+
+        /* The first picture hides the empty card's Choose from Files: the
+           picture's menu takes the focus the button had. */
+        if ($items.length && focused && focused !== document.body && !focused.getClientRects().length
+            && $(focused).closest('#pg_pb_image_drop').length) {
+            $items.last().find('.pg-pic-menu').trigger('focus');
+        }
 
         if (typeof updatePreview === 'function') {
             updatePreview();
