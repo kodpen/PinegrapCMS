@@ -69,6 +69,12 @@
     transition: transform .15s ease, box-shadow .15s ease;
 }
 
+/* Over an open drawer or window of the design the button covered what stands
+   in its lower left corner, and scrolling could not move it away. */
+body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
+    visibility: hidden;
+}
+
 .pg-cc .pg-cc-fab:hover {
     transform: translateY(-1px) rotate(-8deg);
 }

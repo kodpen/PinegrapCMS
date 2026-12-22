@@ -215,3 +215,11 @@ JS
 		pg_assert_same($hidden, $out, 'framed by ' . $frame);
 	}
 }
+
+// Over an open drawer or window of the design the button covered what stood
+// in its lower left corner, a filter's last check box, and nothing moved it.
+function test_visitor_phone_cookie_button_leaves_an_open_drawer()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+	pg_assert_true(preg_match('/body:has\(\.offcanvas\.show, \.modal\.show\) \.pg-cc \.pg-cc-fab \{\s*visibility: hidden;/', $css) === 1);
+}
