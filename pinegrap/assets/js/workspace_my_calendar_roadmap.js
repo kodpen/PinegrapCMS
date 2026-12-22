@@ -432,6 +432,13 @@
                 remove.addEventListener('click', function () {
                     steps.splice(index, 1);
                     drawSteps();
+
+                    // The keyboard stays in the list: the step that took this
+                    // one's place, else the one before, else Add a step.
+                    var tools = list.querySelectorAll('.ws-roadmap-tools');
+                    var next = tools[Math.min(index, tools.length - 1)];
+
+                    (next ? next.children[next.children.length - 1] : add).focus();
                 });
                 tools.appendChild(remove);
             }

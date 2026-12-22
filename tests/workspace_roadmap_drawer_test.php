@@ -258,3 +258,27 @@ JS
 	pg_assert_contains('roadmap.cleared()', $drawer, 'the removed steps go before the rule is saved');
 	pg_assert_same(lang('A roadmap does not repeat. Remove its steps first.'), ws_personal_plan_steps_js_strings()['roadmap_no_repeat'] ?? '', 'in the server\'s words');
 }
+
+// Remove the step draws the list again; the keyboard stays in it, on the
+// step that took its place, else on the one before, else on Add a step.
+function test_workspace_roadmap_removing_a_step_keeps_the_focus_in_the_list()
+{
+	$result = workspace_roadmap_drawer_run(<<<'JS'
+	var part = open({ id: 7, mine: true });
+	calls[0].answer({ roadmap: { plan_id: 7, can_edit: true, steps: [step(4, 'A'), step(5, 'B')] } });
+	await settle();
+	function tools() { return find(part.node, 'ws-roadmap-tools'); }
+	function remove(at) { document.activeElement = null; tools()[at].children[1].fire('click'); }
+	remove(1);
+	out.before = document.activeElement === tools()[0].children[1];
+	remove(0);
+	out.add = document.activeElement === find(part.node, 'ws-roadmap-foot')[0].children[0];
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('before' => true, 'add' => true), $result);
+}
