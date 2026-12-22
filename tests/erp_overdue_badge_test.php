@@ -26,8 +26,8 @@ function test_erp_overdue_badge_counts_what_is_still_owed()
 	pg_assert_contains("i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')", $sql, 'issued sales invoices');
 	pg_assert_contains("IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '2026-11-29'", $sql, 'past their due date, as the aging reads it');
 	pg_assert_contains("i.issue_date <= '2026-11-29'", $sql, 'issued by today, as the list');
-	pg_assert_contains("(SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r", $sql, 'less what was returned');
-	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-11-29') > 0", $sql, 'live returns of the invoice dated by today');
+	pg_assert_contains("- COALESCE(ret.returned, 0) > 0", $sql, 'less what was returned');
+	pg_assert_contains(pg_erp_returns_join_sql('2026-11-29'), $sql, 'live returns of the invoice dated by today');
 }
 
 // A settlement dated after today is not money in hand today.
@@ -56,7 +56,7 @@ function test_erp_overdue_amount_sums_what_is_still_owed_in_base()
 
 	pg_assert_contains('SUM(GREATEST(0, i.grand_total_base', $sql, 'the booked base total, never below zero');
 	pg_assert_contains("SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'less the base of what was paid by today');
-	pg_assert_contains("SUM(r.grand_total_base), 0) FROM erp_invoices r", $sql, 'less the base of live returns');
+	pg_assert_contains("- COALESCE(ret.returned_base, 0))), 0)", $sql, 'less the base of live returns');
 	pg_assert_contains(substr(pg_erp_overdue_badge_sql('2026-12-15'), strpos(pg_erp_overdue_badge_sql('2026-12-15'), 'WHERE')), $sql, 'over the rows the count counts');
 	pg_assert_same(false, strpos($sql, 'paid_total'), 'the stored total counts every settlement whatever its date');
 }
@@ -83,10 +83,23 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_return()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-12-15');
 
-	pg_assert_contains("OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '2026-12-15'))", $sql, 'paid only by a return dated later is still a candidate');
-	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-12-15') > 0", $sql, 'less only what was returned by today');
+	pg_assert_contains("OR ret.last_return > '2026-12-15')", $sql, 'paid only by a return dated later is still a candidate');
+	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total, 0)) AS returned", $sql, 'less only what was returned by today');
+	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total_base, 0)) AS returned_base", pg_erp_overdue_amount_sql('2026-12-15'), 'the amount takes off only the base of what was returned by today');
+}
 
-	$amount = pg_erp_overdue_amount_sql('2026-12-15');
+// parent_invoice_id has no index: a subquery an invoice reads the whole table
+// again for each of them, and the count stands on every panel page. The
+// returns are summed once per query.
+function test_erp_overdue_reads_the_returns_once()
+{
+	$join = pg_erp_returns_join_sql('2026-12-15');
 
-	pg_assert_contains("WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-12-15'))), 0)", $amount, 'the amount takes off only the base of what was returned by today');
+	pg_assert_contains("r.doc_type = 'return' AND r.status <> 'cancelled'", $join, 'live returns only');
+	pg_assert_contains('GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id', $join, 'one row an invoice');
+
+	foreach (array(pg_erp_overdue_badge_sql('2026-12-15'), pg_erp_overdue_amount_sql('2026-12-15')) as $sql) {
+		pg_assert_same(1, substr_count($sql, 'FROM erp_invoices r'), 'the returns are read once');
+		pg_assert_same(false, strpos($sql, 'r.parent_invoice_id = i.id'), 'and not once an invoice');
+	}
 }

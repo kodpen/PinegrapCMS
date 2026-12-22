@@ -27,7 +27,7 @@ function test_market_sums_vat_uninvoiced_orders()
 {
 	$source = pg_test_market_sums_source('includes/erp/vat_report.php');
 
-	pg_assert_true(strpos($source, "pg_order_base_sql('COALESCE(orders.tax, 0)')") !== false, 'the tax is read in base');
+	pg_assert_true(strpos($source, "pg_order_base_sql(erp_profit_order_left_sql('COALESCE(orders.tax, 0)'") !== false, 'the tax is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(COALESCE(orders.tax, 0))'), 'no plain sum of the tax');
 }
 
@@ -84,7 +84,7 @@ function test_market_sums_mailchimp_order()
 
 	pg_assert_true(strpos($source, "\$mailchimp_order['currency_code'] = pg_order_amount_currency(\$order, BASE_CURRENCY_CODE);") !== false, 'the order\'s own currency');
 	pg_assert_same(false, strpos($source, "\$mailchimp_order['currency_code'] = BASE_CURRENCY_CODE;"), 'never the base code for every order');
-	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \") AS total FROM orders") !== false, 'total spent in base');
+	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \") AS total FROM orders") !== false, 'total spent in base');
 	pg_assert_true(strpos($source, "(pg_order_charged_ready() ? \"charged_currency,\" : \"\")") !== false, 'the charged currency is read');
 }
 
@@ -105,4 +105,17 @@ function test_market_sums_to_ship_value()
 
 	pg_assert_true(strpos($source, 'MAX(" . pg_order_base_sql(\'orders.total\') . ") AS order_total') !== false, 'each order\'s total is read in base');
 	pg_assert_same(false, strpos($source, 'MAX(orders.total) AS order_total'), 'no plain total');
+}
+
+// The first dashboard's Activity and Orders cards print an order, and a
+// cart, in the currency it is kept in, as the orders list does.
+function test_market_order_rows_of_the_first_dashboard()
+{
+	foreach (array('widget_7' => 1, 'widget_8' => 2) as $file => $rows) {
+		$source = pg_test_market_sums_source('includes/dashboard/widgets/' . $file . '.php');
+
+		pg_assert_same($rows, substr_count($source, 'pg_order_total_html('), $file . ': each total in its own currency');
+		pg_assert_same($rows, substr_count($source, "', orders.charged_currency'"), $file . ': the currency is read');
+		pg_assert_same(0, preg_match('/(prepare_amount|pg_format_money)\(\$[a-z_]*total/', $source) + preg_match('/prepare_amount\([^)]*total/', $source), $file . ': no total under the base symbol');
+	}
 }

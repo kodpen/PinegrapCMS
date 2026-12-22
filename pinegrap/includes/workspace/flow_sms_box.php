@@ -150,7 +150,7 @@ function ws_step_sms_check($viewer, $config)
 /**
  * The phone number kept on the row of a run's record, as written there: an
  * order's billing phone (none for an order a marketplace sold, whose buyer
- * the marketplace tells, pg_sms_order_texted()), a booking's phone, a
+ * the marketplace tells, ws_flow_marketplace_buyer()), a booking's phone, a
  * contact's mobile phone. Pure.
  *
  * @param string     $kind order, booking, contact
@@ -165,7 +165,7 @@ function ws_step_sms_phone_of($kind, $row)
 
     switch ((string) $kind) {
         case 'order':
-            return (((string) ($row['type'] ?? '') === 'marketplace')) ? '' : trim((string) ($row['billing_phone_number'] ?? ''));
+            return ws_flow_marketplace_buyer($kind, $row) ? '' : trim((string) ($row['billing_phone_number'] ?? ''));
 
         case 'booking':
             return trim((string) ($row['phone'] ?? ''));
@@ -220,6 +220,11 @@ function ws_step_sms_person($owner, $run)
     switch ($kind) {
         case 'order':
             $row = db_item("SELECT billing_phone_number, type FROM orders WHERE id = '" . (int) $id . "'");
+
+            if (ws_flow_marketplace_buyer($kind, $row)) {
+                return array('number' => '', 'error' => ws_flow_marketplace_buyer_line());
+            }
+
             break;
 
         case 'booking':

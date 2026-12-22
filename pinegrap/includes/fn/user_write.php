@@ -428,7 +428,7 @@ function pg_user_new_account_mail($user_id, $fields)
     } elseif (!empty($fields['home_page'])) {
         $login =
             lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($fields['home_page'])) . "\n";
+            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($fields['home_page'])) . "\n";
     }
 
     // The link works for whoever reads it, so the e-mail is 'secret': a

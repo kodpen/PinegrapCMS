@@ -82,7 +82,7 @@ StyleDesigner.definePart('styleguide', function (K) {
             '.sd-sg-strip{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--sd-panel-border);overflow-x:auto;scrollbar-width:none;flex-shrink:0}' +
             '.sd-sg-strip button{border:0;background:none;color:var(--sd-text-muted);font-size:13px;padding:9px 10px;border-bottom:2px solid transparent;white-space:nowrap}' +
             '.sd-sg-strip button[aria-current="true"]{color:var(--sd-text);border-bottom-color:var(--sd-accent)}' +
-            '.sd-sg-strip button:focus-visible{outline:2px solid var(--sd-focus-ring,var(--sd-accent));outline-offset:-2px}' +
+            '.sd-sg-strip button:focus-visible{outline:2px solid var(--sd-accent);outline-offset:-2px}' +
             '.sd-sg-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--sd-panel-border);font-size:13px;color:var(--sd-text)}' +
             '.sd-sg-line[hidden]{display:none}' +
             '.sd-sg-line .bi{color:var(--sd-accent)}' +

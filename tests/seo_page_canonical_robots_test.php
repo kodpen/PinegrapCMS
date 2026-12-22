@@ -83,6 +83,17 @@ function test_page_canonical_href_resolves_and_encodes()
 	pg_assert_same('https://example.com', pg_page_canonical_href('https://example.com', 'https://site.test'));
 }
 
+// A site in a subfolder: a path typed without the folder is an address of the
+// site too; the folder is never written twice, a full address stays.
+function test_page_canonical_href_in_a_subfolder()
+{
+	pg_assert_same('https://site.test/shop/about', pg_page_canonical_href('/about', 'https://site.test', '/shop/'));
+	pg_assert_same('https://site.test/shop/about', pg_page_canonical_href('/shop/about', 'https://site.test', '/shop/'));
+	pg_assert_same('https://site.test/shop/shopping', pg_page_canonical_href('/shopping', 'https://site.test', '/shop/'));
+	pg_assert_same('https://site.test/shop/', pg_page_canonical_href('/', 'https://site.test', '/shop/'));
+	pg_assert_same('https://example.com/about', pg_page_canonical_href('https://example.com/about', 'https://site.test', '/shop/'));
+}
+
 // Nothing stored, or something that no longer passes the check, gives ''.
 function test_page_canonical_href_none_or_broken()
 {

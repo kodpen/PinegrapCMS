@@ -10,7 +10,7 @@ module: designer
 - Buy a Membership's How It Works: a "Rather not buy every month?" box (`#gy-monthly-renewal`, a search section).
 - Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`, no `email_page`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, `requires` ecommerce) in a `py-5 border-top` section `#gy-reviews` under `product_detail`, fading in (`$fx`), as Marketplace 1.1.0 ([[design-template-market-reviews-favourites]]).
 - My Account: "My Subscriptions" and the `subscriptions` section (pause, resume, cancel forms of [[account-subscription-credit-open-blocks]]) above My Orders, both under `has_subscriptions`.
-- Footer's For Members: Buy a Membership (`{{page:memberships}}`) only while `ECOMMERCE` is on; the header and the other shared parts still link no shop page.
+- Footer's For Members: Buy a Membership (`{{page:memberships}}`) only with the shop ([[design-template-shop-answer]]); the header and the other shared parts still link no shop page.
 - `features`: `commerce`, `forms` ([[design-template-features]]). Version 1.1.3 → 1.2.0, a fifth highlight.
 
 ## How does a template product become recurring?

@@ -44,6 +44,7 @@
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
+- block-rule-fixes-earlier.md: Upgrade step 11.0.343 runs the block rule list again for eight rules corrected before it existed (Campsite marker first); the 'with' key; how the rules' history is scanned
 - block-rule-fixes.md: Saved designs get a corrected designer block rule through pg_designer_block_rule_fixes(), the list of old rule texts, and an upgrade step; a PR that changes a block's rule adds its old text there
 - booking-templates.md: The online booking page of the Salon, Clinic and Law templates (BK10): book_online with the booking widget's starter layout beside the request form, the links between them, new installs only
 - booking-widget-confirm.md: Booking widget details step and confirm (#6596): form fields by name, signed-in prefill, auto_confirm status, expired hold rebooked when free, taken path, privacy page link [decision: decisions-made-product-284.md]
@@ -322,6 +323,7 @@
 - design-template-cafe-pages.md: Cafe template 1.4.0 (cafe-2): the home on the Counter Hero and Brew Guide, the paired offers band, motion on the signature pages, what stayed, the theme check, the test
 - design-template-cafe-theme.md: Cafe template 1.3.1 (cafe-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-cafe.md: Cafe and Clinic templates: event weekdays, price hint, rating numbers, guests pattern, consent privacy link, subject dates, booking links that fill the form.
+- design-template-calendar-words.md: What a design template's calendar page and its links may promise (an event may take no booking), and the test that every bi- icon name of templates and block files is in the shipped font
 - design-template-campsite-map.md: Campsite template 2.1.0 (TR24): Map of places over the Places on the Map list on the Getting Here page, the Add a Place to the Map form, links, features forms and maps
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
 - design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
@@ -530,6 +532,7 @@
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
 - design-template-school-theme.md: Private School template 2.1.1: Nunito only under its own look (playful) and with no look, no pill buttons or chips, titles in the look's weight; what keeps a fixed colour
 - design-template-school.md: Private School template (pinegrap-school): programmes with a page each, events collection, admission applications and visit requests followed from the account, News, no shop, psh- look, tests.
+- design-template-shop-answer.md: How a template file asks for the shop (pg_design_template_shop_on(), never ECOMMERCE), so a template opened with the shop off carries its shop links; the staff photo's 64 x 64
 - design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees [decision: decisions-made-product-16.md]
 - design-template-shop-reference-track.md: Store 1.5.0, Boutique 1.5.0, Bookshop 1.6.0, Hello 2.8.0: own product cards print the reference price line, the footer links Track Your Shipment, the store sells gift cards
 - design-template-signature-pages.md: A design template's signature_pages key: the sector's own pages, where they are taken from, what never goes in them, what reads them [decision: here]
@@ -856,6 +859,7 @@
 - designer-interactions-values.md: How an interaction's number fields, Repeat and easing read a value that is not a plain number or bool (pg_fx_number(), the editor's twin), alike in the editor and on the page.
 - designer-interactions.md: Interactions of designer nodes: props._fx, data-pg-fx-* attributes, pg_fx.src.js (every effect), head style, fail-safe, twins, tests.
 - designer-interactive-blocks-hunt.md: Hunt of the designer's carousel, accordion, tabs, dropdown, offcanvas and modal (2026-12-13, PR #15337): fresh ids on copies, paired active state, delete repair, names
+- designer-keyboard-focus.md: How Page Design Studio keeps the keyboard focus: over a redraw, in its windows and menus, on "?" and Enter, on a docked side panel; the focus ring value
 - designer-layer-names.md: Rules for node customName (layer names) in designer blocks: one name per role, contextual generic names, no embedded numbers, no empty names.
 - designer-lazy-dirty-checks.md: When the designer compares a page with its baseline (the 1.5 s poll, the tab strip, save) and how the answer for a page not open is kept (_pgDirtyMemo) (D4, PR #8091)
 - designer-left-column-heads.md: Left column heads of the Page Design Studio (board F4): the palette tab holder as its head, rail icons under 230 px, the Overview in one row, Recently used as a label

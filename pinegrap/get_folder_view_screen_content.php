@@ -37,7 +37,7 @@ function get_folder_view_screen_content($properties)
         && (USER_START_PAGE_ID != $current_page_id)
     ) {
         // Get start page name.
-        $start_page_name = get_page_name(USER_START_PAGE_ID);
+        $start_page_name = pg_live_page_name(USER_START_PAGE_ID);
         
         // If a start page name was found, then the page still exists, so prepare to output start page link.
         if ($start_page_name != '') {

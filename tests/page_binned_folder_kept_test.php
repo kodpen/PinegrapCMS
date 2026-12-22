@@ -90,6 +90,6 @@ function test_edit_page_offers_the_binned_folder()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php');
 	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 
-	pg_assert_contains("pg_page_select_folder(\$form_values['folder'], \$stored_form_folder)", $source, 'Edit Page passes the folder the page is in');
+	pg_assert_contains("pg_page_select_folder(\$form_values['folder'], \$kept_form_folder)", $source, 'Edit Page passes the folder the page is in');
 	pg_assert_contains('pg_folder_options_keep_binned(', $auth, 'the page picker keeps a binned stored folder');
 }

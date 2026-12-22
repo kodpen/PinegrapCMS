@@ -68,8 +68,9 @@ if ((defined('EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS') == true) && (EMAIL_CAMPAIGN_
 
 // Cancel all order abandoned auto campaigns that would have been sent now,
 // if the order has been deleted or the order does not have any enabled
-// products in it (a line saved for later does not count), so we don't annoy
-// the customer with a worthless email.
+// products in it (a line saved for later does not count), or if the shop is
+// switched off, so its cart opens empty, so we don't annoy the customer with
+// a worthless email.
 
 db(
     "UPDATE email_campaigns
@@ -85,6 +86,8 @@ db(
         AND
         (
             (orders.id IS NULL)
+            OR
+            (" . (ECOMMERCE ? '1 = 0' : '1 = 1') . ")
             OR
             NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");

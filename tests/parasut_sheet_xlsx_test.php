@@ -68,7 +68,7 @@ function parasut_sheet_test_erp_rows()
 function parasut_sheet_test_invoice_layout()
 {
 	$layout = pg_parasut_sheet_layout('invoices');
-	$layout['formats'] = array(2 => 'd.mm.yyyy', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
+	$layout['formats'] = array(2 => 'd.mm.yyyy', 4 => '#,##0.0000', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
 
 	return $layout;
 }

@@ -52,6 +52,66 @@ function test_page_type_user_may_set_follows_the_role_ladder()
 	pg_assert_true(pg_page_type_user_may_set($basic, 'calendar event view'));
 }
 
+function test_page_type_of_a_switched_off_module_is_not_set()
+{
+	// The type picker (select_page_type()) leaves out the types of a module
+	// that is off, so a form drawn for such a page would open, and save, on
+	// "Standard" and drop the settings of the page's own type.
+	$on = array('forms' => true, 'calendars' => true, 'ecommerce' => true, 'affiliate_program' => true);
+	$types = array(
+		'forms' => array('custom form', 'custom form confirmation', 'form list view', 'form item view', 'form view directory'),
+		'calendars' => array('calendar view', 'calendar event view'),
+		'ecommerce' => array('catalog', 'catalog detail', 'express order', 'order form', 'shopping cart', 'shipping address and arrival',
+			'shipping method', 'billing information', 'order preview', 'order receipt', 'view order', 'update address book'),
+		'affiliate_program' => array('affiliate sign up form', 'affiliate sign up confirmation', 'affiliate welcome'),
+	);
+
+	foreach ($types as $module => $module_types) {
+		foreach ($module_types as $type) {
+			pg_assert_true(pg_page_type_user_may_set(array('role' => 0), $type, $on), $type . ' with its module on');
+			pg_assert_false(pg_page_type_user_may_set(array('role' => 0), $type, array($module => false) + $on), $type . ' with ' . $module . ' off');
+		}
+	}
+
+	$off = array('forms' => false, 'calendars' => false, 'ecommerce' => false, 'affiliate_program' => false);
+
+	foreach (array('standard', 'folder view', 'photo gallery', 'search results', 'my account', 'login') as $type) {
+		pg_assert_true(pg_page_type_user_may_set(array('role' => 0), $type, $off), $type . ' belongs to no module');
+	}
+
+	// Every type the picker prints inside a module's own block is known here.
+	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$picker = substr($forms, strpos($forms, 'function select_page_type('));
+	$picker = substr($picker, strpos($picker, 'if (FORMS == true)'));
+	$picker = substr($picker, 0, strpos($picker, "\nfunction "));
+	preg_match_all('/<option value="([a-z ]+)"/', $picker, $found);
+	pg_assert_same(array(), array_values(array_filter($found[1], function ($type) {
+		return pg_page_type_module($type) === '';
+	})), 'a type the picker hides with its module');
+}
+
+function test_search_results_page_keeps_its_product_search_while_the_shop_is_off()
+{
+	// With the shop off the form draws no product search rows, so the post
+	// carries none; read as an empty form they switched the product search
+	// off and dropped the page's tag cloud keywords.
+	$stored = array('search_catalog_items' => '1', 'product_group_id' => '37', 'catalog_detail_page_id' => '986', 'search_folder_id' => '1');
+	$posted = array('name' => 'site-search', 'search_results_search_folder_id' => '4');
+
+	pg_assert_same(
+		$posted + array('search_results_search_catalog_items' => '1', 'search_results_product_group_id' => '37', 'search_results_catalog_detail_page_id' => '986'),
+		pg_page_type_search_results_post($posted, $stored, false), 'the shop off: as stored');
+	pg_assert_same($posted, pg_page_type_search_results_post($posted, $stored, true), 'the shop on: the form\'s own answer');
+	pg_assert_same($posted, pg_page_type_search_results_post($posted, array(), false), 'no stored row: a new search results page');
+
+	// Before the properties are read, so the tag cloud, which reads the post
+	// after the save, sees the same values.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$body = substr($source, strpos($source, 'function pg_page_type_properties_for_save('));
+	$kept = strpos($body, 'pg_page_type_search_results_post(');
+	pg_assert_true(($kept !== false) && ($kept < strpos($body, 'pg_page_form_type_properties_from_post(')), 'put back before the properties are read');
+}
+
 function test_page_type_pane_layout_type()
 {
 	pg_assert_same('custom', pg_page_type_pane_layout_type('catalog', 'custom', 'system', 1), 'designer');

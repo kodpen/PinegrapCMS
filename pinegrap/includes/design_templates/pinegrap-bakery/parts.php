@@ -382,7 +382,7 @@ $money = function (array $prices) use ($base_currency) {
 };
 // Whether the shop is on: the footer and the ordering page link its pages
 // only then.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on = pg_design_template_shop_on();
 
 // The query string of a link that opens a list with a filter set
 // (?level=) or a form with a choice made (?cake=, ?occasion=, ?class=, ?range=):

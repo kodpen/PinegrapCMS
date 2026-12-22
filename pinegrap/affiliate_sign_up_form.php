@@ -88,6 +88,12 @@ if (!isset($_POST['submit'])) {
         ? db_item("SELECT next_page_id FROM affiliate_sign_up_form_pages WHERE page_id = '" . (int) $current_page_id . "'")
         : null);
 
+    // A page that was deleted or lies in the Recycle Bin is no page to go on
+    // to, and its content is not mailed.
+    if (pg_live_page_name($next_page_id) === '') {
+        $next_page_id = 0;
+    }
+
     $liveform->validate_required_field('first_name', lang('First Name is required.'));
     $liveform->validate_required_field('last_name', lang('Last Name is required.'));
     $liveform->validate_required_field('address_1', lang(array('string'=>'{var:1} is required.','vars'=>lang('Address') )) );
@@ -496,7 +502,7 @@ if (!isset($_POST['submit'])) {
 
         // if a next page was supplied, forward user to specific page that was supplied
         if ($next_page_id) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($next_page_id));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(pg_live_page_name($next_page_id)));
             
         } elseif ($widget_cfg !== null) {
             $confirmed = new liveform('affiliate_sign_up_form');

@@ -18433,14 +18433,26 @@
             return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
         },
 
+        // The day line over a day's messages: "Thursday 31 December", the
+        // year too when it is not this year's.
+        dayLineText: function (timestamp) {
+            var date = new Date(timestamp * 1000);
+            var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+
+            if (date.getFullYear() !== new Date().getFullYear()) {
+                shape.year = 'numeric';
+            }
+
+            return date.toLocaleDateString(CFG.locale || undefined, shape);
+        },
+
         appendMessage: function (message, previous, pane) {
             var self = this;
 
             pane = pane || self.pane;
 
             if (!previous || self.dayKey(previous) !== self.dayKey(message)) {
-                var date = new Date(message.timestamp * 1000);
-                pane.appendChild(el('div', 'ws-day', date.toLocaleDateString(CFG.locale || undefined, { weekday: 'long', day: 'numeric', month: 'long' })));
+                pane.appendChild(el('div', 'ws-day', self.dayLineText(message.timestamp)));
                 previous = null;
             }
 

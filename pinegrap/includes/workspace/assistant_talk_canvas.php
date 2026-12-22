@@ -124,7 +124,7 @@ function ws_talk_canvas_whole_letters($json)
  * and shape: a JSON text (or its decoded array) of name, size {w, h},
  * scenes (names), scene (the open one), scope (selection | canvas),
  * chosen (layers chosen), layers [{id, kind, name, box [x, y, w, h], text,
- * fill}], left_out and photo (true for a photo, false for a blank canvas;
+ * fill, and locked or hidden, true, on a layer that is}], left_out and photo (true for a photo, false for a blank canvas;
  * an outline without it, from an editor loaded before it, is kept as null
  * and taken as before). Too large, too many layers or a part of the wrong
  * shape refuses it whole. Nothing sent is no outline. Pure but for lang().
@@ -236,6 +236,18 @@ function ws_talk_canvas_check($raw)
             $fill = '';
         }
 
+        $flags = array();
+
+        foreach (array('locked', 'hidden') as $flag) {
+            if (isset($layer[$flag]) && !is_bool($layer[$flag])) {
+                return $refused;
+            }
+
+            if (!empty($layer[$flag])) {
+                $flags[$flag] = true;
+            }
+        }
+
         $layers[] = array(
             'id'   => $layer['id'],
             'kind' => $layer['kind'],
@@ -243,7 +255,7 @@ function ws_talk_canvas_check($raw)
             'box'  => $numbers,
             'text' => ws_talk_canvas_words($layer['text'] ?? '', WS_TALK_CANVAS_TEXT),
             'fill' => $fill,
-        );
+        ) + $flags;
     }
 
     $left = ws_talk_canvas_number($raw['left_out'] ?? 0);
@@ -551,11 +563,13 @@ function ws_talk_canvas_text($outline)
     $lines[] = ($outline['scope'] === 'selection')
         ? 'Scope: the ' . $outline['chosen'] . ' chosen layer' . (($outline['chosen'] === 1) ? '' : 's') . '; change only these.'
         : 'Scope: the whole canvas; any layer may be changed.';
-    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · fill · text):';
+    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden] · fill · text):';
 
     foreach ($outline['layers'] as $layer) {
         $line = '- ' . $layer['id'] . ' · ' . $layer['kind'] . ' · "' . $layer['name'] . '" · '
             . $layer['box'][0] . ', ' . $layer['box'][1] . ', ' . $layer['box'][2] . ' x ' . $layer['box'][3];
+        $line .= empty($layer['locked']) ? '' : ' · [locked]';
+        $line .= empty($layer['hidden']) ? '' : ' · [hidden]';
         $line .= ($layer['fill'] !== '') ? ' · ' . $layer['fill'] : '';
         $line .= ($layer['text'] !== '') ? ' · "' . $layer['text'] . '"' : '';
         $lines[] = $line;
@@ -695,18 +709,23 @@ if (!defined('WS_TALK_CANVAS_OPS_CALL')) {
 
 /**
  * What the work file keeps of an outline: the scope, the layers chosen and
- * the layers' ids, names and kinds, for the operations' check. Pure.
+ * the layers' ids, names, kinds and locks, for the operations' check. Pure.
  *
  * @param array $outline ws_talk_canvas_check()'s outline
  * @return array scope, chosen (ids), layers (id => name), kinds (id => kind),
- *               photo (true, false, or null when the outline did not say)
+ *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say)
  */
 function ws_talk_canvas_asked_of($outline)
 {
     $layers = array();
     $kinds = array();
+    $locked = array();
 
     foreach ((array) ($outline['layers'] ?? array()) as $layer) {
+        if (!empty($layer['locked'])) {
+            $locked[] = (string) $layer['id'];
+        }
+
         $layers[(string) $layer['id']] = (string) $layer['name'];
         $kinds[(string) $layer['id']] = (string) ($layer['kind'] ?? '');
     }
@@ -716,6 +735,7 @@ function ws_talk_canvas_asked_of($outline)
         'chosen' => (($outline['scope'] ?? '') === 'selection') ? array_keys($layers) : array(),
         'layers' => $layers,
         'kinds'  => $kinds,
+        'locked' => $locked,
         'photo'  => is_bool($outline['photo'] ?? null) ? $outline['photo'] : null,
     );
 }
@@ -839,6 +859,7 @@ function ws_talk_canvas_ops_text()
         . ws_canvas_look_text() . ' '
         . 'A modern piece: one grainy gradient or blob ground, one accent colour, big type; glass only over a busy ground. '
         . ws_talk_canvas_over_photo_text() . ' '
+        . 'A [locked] layer takes only lock: when the request asks to change it, unlock it first (locked false), change it and lock it again, or say that it is locked. A [hidden] layer is changed but not seen, and no operation shows it: say that it is hidden. '
         . 'Colours as #rrggbb, numbers in the board\'s pixels. Name a layer by its id or name from the canvas block.';
 }
 
@@ -874,6 +895,42 @@ if (!defined('WS_TALK_CANVAS_SVG_BYTES')) {
 }
 
 /**
+ * The outline's layers an operation's layer may mean: the one with that
+ * id, else every one with that name; none for one the outline does not
+ * know. Pure.
+ *
+ * @param array  $asked ws_talk_canvas_asked()
+ * @param string $layer
+ * @return string[] ids
+ */
+function ws_talk_canvas_layer_ids($asked, $layer)
+{
+    $layers = (array) ($asked['layers'] ?? array());
+
+    return isset($layers[$layer]) ? array((string) $layer) : array_map('strval', array_keys($layers, $layer, true));
+}
+
+/**
+ * The ids of the locked layers after an operation: lock adds or takes one
+ * away, any other leaves them. Pure.
+ *
+ * @param array  $locked ids
+ * @param string $id     the layer the operation names
+ * @param array  $op
+ * @return string[]
+ */
+function ws_talk_canvas_locked_after($locked, $id, $op)
+{
+    if ((($op['op'] ?? '') !== 'lock') || ($id === '')) {
+        return $locked;
+    }
+
+    $locked = array_values(array_diff($locked, array($id)));
+
+    return empty($op['locked']) ? $locked : array_merge($locked, array($id));
+}
+
+/**
  * Operations for the open canvas, checked for their shape and the scope:
  * a known op with its own fields only, a layer named by an id or a name of
  * at most 80 characters, numbers within the board's reach, a colour as
@@ -882,14 +939,16 @@ if (!defined('WS_TALK_CANVAS_SVG_BYTES')) {
  * for (the asker's Files), its address and size written into the op by the
  * server. With the scope Selection an operation on a layer of the outline
  * that was not chosen is refused here too (the canvas checks again, for a
- * layer added since). Pure but for $file and the sanitizer.
+ * layer added since), and so is one on a locked layer not unlocked by an
+ * operation before it, in this call or an earlier one ($before). Pure but for $file and the sanitizer.
  *
  * @param mixed         $value a JSON list in a string, a list, or one operation
  * @param array|null    $asked ws_talk_canvas_asked()
  * @param callable|null $file  file id => array(id, name, url, width, height), or null
+ * @param array         $before the operations of the answer's earlier calls
  * @return array ok, operations, error
  */
-function ws_talk_canvas_ops_check($value, $asked, $file = null)
+function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array())
 {
     if (!is_array($asked)) {
         return array('ok' => false, 'operations' => array(), 'error' => 'change_canvas works only on a request asked from an open Artifact Canvas. Nothing was changed.');
@@ -907,6 +966,13 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
 
     $fields = ws_talk_canvas_op_fields();
     $out = array();
+    $locked = array_map('strval', (array) ($asked['locked'] ?? array()));
+
+    foreach ((array) $before as $op) {
+        $named = ws_talk_canvas_layer_ids($asked, (string) ($op['layer'] ?? ''));
+        $locked = ws_talk_canvas_locked_after($locked, (count($named) === 1) ? $named[0] : '', $op);
+    }
+
     // The names the call gives to the layers it adds.
     $added = array();
 
@@ -1077,7 +1143,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
         $called = $clean['layer'] ?? '';
 
         if (isset($clean['layer'])) {
-            $named = isset($asked['layers'][$called]) ? array($called) : array_map('strval', array_keys((array) $asked['layers'], $called, true));
+            $named = ws_talk_canvas_layer_ids($asked, $called);
 
             if (count($named) > 1) {
                 return $refuse('more than one layer is named "' . $called . '" (' . implode(', ', array_slice($named, 0, 10)) . '); name it by its id.');
@@ -1097,6 +1163,14 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
         if (($id !== '') && (($asked['scope'] ?? '') === 'selection') && !in_array($id, (array) $asked['chosen'], true)) {
             return $refuse('the layer "' . $called . '" is outside the layers the person chose; change only those.');
         }
+
+        // A locked layer: the canvas would refuse the step after the answer
+        // had claimed it.
+        if (($name !== 'lock') && ($id !== '') && in_array($id, $locked, true)) {
+            return $refuse('the layer "' . $called . '" is locked; unlock it first with lock (locked false) when the request asks to change it, or say that it is locked.');
+        }
+
+        $locked = ws_talk_canvas_locked_after($locked, $id, $clean);
 
         // A step the layer's kind does not show: never reported as done.
         $kind = ($id !== '') ? (string) ($asked['kinds'][$id] ?? '') : '';
@@ -1497,7 +1571,8 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 function ws_talk_canvas_tool_run($row, &$state, $args)
 {
     $asker = function_exists('ws_ai_viewer') ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null;
-    $checked = ws_talk_canvas_ops_check($args['operations'] ?? null, ws_talk_canvas_asked((int) $row['id']), ws_talk_canvas_file_reader($asker));
+    $before = (array) (ws_talk_work_file((int) $row['id'])['canvas'] ?? array());
+    $checked = ws_talk_canvas_ops_check($args['operations'] ?? null, ws_talk_canvas_asked((int) $row['id']), ws_talk_canvas_file_reader($asker), $before);
 
     if (!$checked['ok']) {
         return array('error' => $checked['error']);

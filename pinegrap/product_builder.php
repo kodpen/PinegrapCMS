@@ -1307,6 +1307,83 @@ function pg_pb_drop_undrawn_columns($product, $shipping_on, $gift_cards_on, $cus
 
 
 /**
+ * Leave out of a product update the money columns and the Enabled switch
+ * that were not changed on the screen, so what another writer (a second
+ * session, a supplier feed, a bulk edit, the product list) stored while the
+ * screen was open stays.
+ *
+ * The screen posts what each one opened with as <column>_was. Both sides
+ * are read by the same reader, so the money mask rewriting a box ("1234,5"
+ * as "1.234,50") is no change. A post without the was value writes the
+ * column, and so does a changed one, whatever is stored by now.
+ *
+ * @param array $product column => value, as the save read it from the post
+ * @param array $post
+ * @return array column => value
+ */
+function pg_pb_drop_unchanged_columns($product, $post)
+{
+    foreach (array('price', 'extra_shipping_cost', 'compare_at_price', 'enabled') as $column) {
+        if (!array_key_exists($column, $product)
+            || !isset($post[$column . '_was'])
+            || !is_scalar($post[$column . '_was'])) {
+            continue;
+        }
+
+        $was = (string) $post[$column . '_was'];
+
+        if ($column === 'enabled') {
+            $unchanged = (empty($product['enabled']) === empty($was));
+        } elseif ($column === 'compare_at_price') {
+            $unchanged = ($product[$column] === pg_pb_compare_at_price_from_input($was));
+        } else {
+            $unchanged = ((int) $product[$column] === pg_pb_price_to_cents($was));
+        }
+
+        if ($unchanged) {
+            unset($product[$column]);
+        }
+    }
+
+    return $product;
+}
+
+
+/**
+ * The posted variant rows without the options that no longer exist: an
+ * option or an attribute deleted while the screen was open is not written
+ * back as a row that names nothing. Pure.
+ *
+ * @param array $variants   pg_pb_decode_variants()
+ * @param array $attributes pg_pb_attributes()
+ * @return array
+ */
+function pg_pb_variants_existing_options($variants, $attributes)
+{
+    foreach ($variants as $index => $variant) {
+        $kept = array();
+
+        foreach ($variant['attributes'] as $pair) {
+            $options = isset($attributes[$pair['attribute_id']]['options'])
+                ? $attributes[$pair['attribute_id']]['options']
+                : array();
+
+            foreach ($options as $option) {
+                if ((int) $option['id'] === (int) $pair['option_id']) {
+                    $kept[] = $pair;
+                    break;
+                }
+            }
+        }
+
+        $variants[$index]['attributes'] = $kept;
+    }
+
+    return $variants;
+}
+
+
+/**
  * Decode and normalise the variant matrix the browser posted.
  *
  * Shape of one row (same contract assets/js/product_builder.js writes):
@@ -5372,10 +5449,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     $output_tax_rate_value = format_tax_rate($v('tax_rate', ''));
 
+    // The sentence writes the rate with the panel language's decimal mark; the
+    // number box and its placeholder keep the point an <input type="number"> reads.
     $output_tax_rate_help = ($pg_default_tax_rate !== false)
         ? lang(array(
             'string' => 'Leave empty and the tax zone of the delivery address decides, which is {var:1}% for this site.',
-            'vars'   => $output_tax_rate_placeholder
+            'vars'   => str_replace('.', pg_number_separators()['decimal'], $output_tax_rate_placeholder)
         ))
         : lang('Leave empty and the tax zone of the delivery address decides.');
 
@@ -5392,6 +5471,19 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                 <select name="tax_class" id="tax_class" class="form-control" aria-describedby="tax_class_help">' . pg_product_tax_class_options($v('tax_class', 'standard')) . '</select>
                 <div class="form-text" id="tax_class_help">' . lang('For an EU buyer in no tax zone: Reduced charges the member state\'s lowest reduced rate, Zero no tax. A rate typed here and a tax zone come first.') . '</div>
             </div>';
+    }
+
+    // What the money boxes and the Enabled switch opened with, so the save
+    // leaves alone what nobody changed here (pg_pb_drop_unchanged_columns()).
+    // A new product has nothing stored.
+    $output_opened_values = '';
+
+    if ($pg_mode === 'edit') {
+        $output_opened_values =
+            '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .
+            '<input type="hidden" name="compare_at_price_was" value="' . h($v('compare_at_price', '')) . '" />' .
+            '<input type="hidden" name="extra_shipping_cost_was" value="' . h($v('extra_shipping_cost', '0')) . '" />' .
+            '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />';
     }
 
     // The merchant's own "was" price (products.compare_at_price). A switch with
@@ -5982,6 +6074,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_mask_html() . ' style="text-align:right;" />
                                         </label>
+                                        ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
                                     </div>
 
@@ -7149,6 +7242,10 @@ function pg_pb_update_product($product_id)
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
     }
 
+    // A price or the Enabled switch nobody changed on the screen keeps what
+    // is stored now, which may not be what the screen opened with.
+    $product = pg_pb_drop_unchanged_columns($product, $_POST);
+
     // The address is only recalculated when the operator changed it or when the
     // product never had one. Rebuilding it on every save would silently move a
     // published product to a new URL because its short description was edited.
@@ -7392,7 +7489,9 @@ function pg_pb_update_product($product_id)
     pg_pb_sync_tag_cloud_keywords(
         $product_id,
         isset($_POST['keywords']) ? $_POST['keywords'] : '',
-        !empty($_POST['enabled']));
+        array_key_exists('enabled', $product)
+            ? !empty($product['enabled'])
+            : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
 
     // Rewritten, not appended: unticking has to mean something.
     db("DELETE FROM products_images_xref WHERE product = '" . e($product_id) . "'");
@@ -7434,7 +7533,10 @@ function pg_pb_update_product($product_id)
     // note on singleOptionPerAttribute — so what comes back is this product's
     // own description, not a matrix. Rewritten wholesale: unticking an
     // attribute has to remove it, the last one too (pg_pb_attributes_cleared()).
-    $variants = pg_pb_decode_variants(isset($_POST['variants_json']) ? $_POST['variants_json'] : '');
+    // An option deleted while the screen was open is not written again.
+    $variants = pg_pb_variants_existing_options(
+        pg_pb_decode_variants(isset($_POST['variants_json']) ? $_POST['variants_json'] : ''),
+        pg_pb_attributes());
 
     if ($variants || pg_pb_attributes_cleared($_POST)) {
 
@@ -7882,6 +7984,11 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     // its own or filed into a set through the group box. A matrix on Create
     // Product makes a set of its own and is checked there.
     $variant_rows = pg_pb_decode_variants(isset($_POST['variants_json']) ? $_POST['variants_json'] : '');
+
+    // The save of an existing product writes only options that still exist.
+    if ($product_id) {
+        $variant_rows = pg_pb_variants_existing_options($variant_rows, pg_pb_attributes());
+    }
 
     if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
         $variant_problem = pg_pb_variant_set_problem(

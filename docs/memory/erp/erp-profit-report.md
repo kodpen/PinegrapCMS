@@ -18,16 +18,17 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are uninvoiced orders counted?
 - Optional revenue rows: `$options['orders']`. The screen keeps the choice a year in the cookie `pg_erp_profit_orders` (`erp_profit_orders_choice()`); the dashboard card reads the same choice.
+- A refund comes off by its share without tax, over the lines (`erp_profit_order_refunded()`; `commerce/one-sale-same-figures-hunt.md`); the cost stays.
 - Only billable orders with `orders.erp_invoice_id = 0`, by order date (`erp_profit_orders_where()`), costed at today's average: an invoiced order is never counted twice; cancelling its invoice empties the link and the order counts again.
 
 ## How does order profit count revenue?
-- By this report's order rule: `total + gift_card_discount − tax` (`erp_order_profit_revenue()`), less a refund by its part without tax, which this report does not subtract (`erp-order-profit-rates-revenue.md`).
+- By this report's order rule: `total + gift_card_discount − tax` (`erp_order_profit_revenue()`), less a refund by its part without tax (`erp-order-profit-rates-revenue.md`).
 
 ## How is a negative margin written?
 - With `erp_profit_margin_text()`: "-%12,5". `erp_percent_text()` puts the percent sign first in Turkish, so a negative number passed to it reads "%-12,5". No revenue, or a revenue below zero, gives a dash (`erp-profit-report-rows.md`, with the By account row of an order and a bundle's cost).
 
 ## Why do the top cards stack up to 1536 px?
-- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`, like the row below them). With `xl:` the 13-month table (760 px) overflowed its 644 px card at 1280 px and scrolled inside it (#4529, from #4440).
+- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`, like the row below them). (#4529).
 
 ## How are the months and the picker built?
 - `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` `date()` gives `10000-01`, which sorts first, and the loop ran until the 300 s fatal (#5700).
