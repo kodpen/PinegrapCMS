@@ -1,0 +1,304 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for includes/fn/designer_block_rule_fixes.php: a saved design that
+ * still holds the old text of a corrected palette block rule gets the
+ * block's rule of today, and everything else in it stays as it is. The walk
+ * over the tables runs in a child process against a fake database.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Missing until the module exists: every test then fails by its name.
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+}
+
+function designer_block_rule_fixes_test_old_museum()
+{
+	return '.pg-museum-no { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--bs-primary); color: var(--bs-body-bg); font-weight: 700; font-variant-numeric: tabular-nums; }';
+}
+
+function designer_block_rule_fixes_test_today($name)
+{
+	$source = _pg_designer_block_css_source();
+
+	return $source['rules'][$name];
+}
+
+// A design's asset list as the editor stores it: a stylesheet of its own and
+// the User Styles entry with $css.
+function designer_block_rule_fixes_test_assets($css)
+{
+	return json_encode(array(
+		array('id' => 'a1', 'name' => 'own.css', 'type' => 'css', 'content' => $css, 'enabled' => true, 'opts' => new stdClass()),
+		array('id' => 'a2', 'name' => 'Biçem', 'type' => 'css', 'content' => $css, 'enabled' => true, 'meta' => 'user-styles'),
+	), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+function test_designer_block_rule_fixes_old_rule_becomes_todays()
+{
+	$old = designer_block_rule_fixes_test_old_museum();
+	$new = designer_block_rule_fixes_test_today('pg-museum-no');
+
+	pg_assert_contains('color: var(--pg-on-primary, var(--bs-white));', $new, 'the rule of today reads the palette\'s text colour');
+
+	$css = "/* Pinegrap block styles */\n.pg-ratio-1x1 { aspect-ratio: 1; }\n%s\n.own { color: red; }\n";
+
+	pg_assert_same(sprintf($css, $new), pg_designer_block_rule_fixes_css(sprintf($css, $old)), 'between other rules');
+	pg_assert_same($new, pg_designer_block_rule_fixes_css($old), 'alone, without a line end');
+	pg_assert_same($new . "\r\n.own { color: red; }\r\n", pg_designer_block_rule_fixes_css($old . "\r\n.own { color: red; }\r\n"), 'the line ends stay');
+	pg_assert_same($new . "\n" . $new . "\n", pg_designer_block_rule_fixes_css($old . "\n" . $old . "\n"), 'each copy');
+}
+
+function test_designer_block_rule_fixes_every_row()
+{
+	$rows = pg_designer_block_rule_fixes();
+	$selectors = array();
+
+	foreach ($rows as $row) {
+		$name = substr($row['selector'], 1);
+		$selectors[] = $row['selector'];
+		$today = designer_block_rule_fixes_test_today($name);
+
+		foreach ($row['old'] as $old) {
+			pg_assert_same(0, strpos($old, $row['selector'] . ' '), $name . ': the old text is that rule');
+			pg_assert_false(strpos($old, "\n") !== false, $name . ': one line, as the writers write a rule');
+			pg_assert_same($today, pg_designer_block_rule_fixes_css($old), $name . ': becomes the rule of today');
+			pg_assert_same($today, pg_designer_block_rule_fixes_css($today), $name . ': the rule of today stays');
+		}
+	}
+
+	pg_assert_same(array('.pg-museum-no', '.pg-restaurant-plate'), array_slice($selectors, 0, 2), 'the museum number and the restaurant plate are listed');
+}
+
+function test_designer_block_rule_fixes_changed_rule_stays()
+{
+	$old = designer_block_rule_fixes_test_old_museum();
+
+	$kept = array(
+		'another colour' => str_replace('var(--bs-body-bg)', 'gold', $old),
+		'a space more' => str_replace('700;', '700; ', $old),
+		'broken into lines' => str_replace('; ', ";\n\t", $old),
+		'indented' => '  ' . $old,
+		'a declaration after it on the line' => $old . ' .pg-museum-no { color: gold; }',
+		'a selector before it on the line' => '.dark ' . $old,
+		'a selector on the line above' => ".dark,\n" . $old,
+		'wrapped in a media query' => "@media print {\n" . $old . "\n}",
+	);
+
+	foreach ($kept as $label => $css) {
+		pg_assert_same($css, pg_designer_block_rule_fixes_css($css), $label);
+	}
+}
+
+function test_designer_block_rule_fixes_text_that_is_no_rule_stays()
+{
+	$old = designer_block_rule_fixes_test_old_museum();
+
+	$kept = array(
+		'empty' => '',
+		'a comment' => "/* kept for later\n" . $old . "\n*/\n.own { color: red; }",
+		'an unclosed comment' => "/*\n" . $old,
+		'a string' => ".own::before { content: \"\\\n" . $old . "\"; }",
+		'prose' => 'pg-museum-no { color: var(--bs-body-bg)',
+	);
+
+	foreach ($kept as $label => $css) {
+		pg_assert_same($css, pg_designer_block_rule_fixes_css($css), $label);
+	}
+
+	foreach (array('', 'not json', $old, '{}', '[]', '"user-styles"', '[{"meta":"user-styles"}]', '[{"meta":"user-styles","content":5}]', null) as $json) {
+		pg_assert_same(null, pg_designer_block_rule_fixes_assets_json($json), 'no list: ' . var_export($json, true));
+		pg_assert_same(null, pg_designer_block_rule_fixes_template_json($json), 'no template: ' . var_export($json, true));
+	}
+}
+
+function test_designer_block_rule_fixes_only_user_styles()
+{
+	$old = designer_block_rule_fixes_test_old_museum() . "\n";
+	$new = designer_block_rule_fixes_test_today('pg-museum-no') . "\n";
+
+	$before = designer_block_rule_fixes_test_assets($old);
+	$after = json_decode($before);
+	$after[1]->content = $new;
+	$after = json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+	pg_assert_same($after, pg_designer_block_rule_fixes_assets_json($before), 'the User Styles entry only, the rest byte for byte');
+	pg_assert_same(null, pg_designer_block_rule_fixes_assets_json($after), 'nothing left for a second run');
+
+	$template = json_encode(array('name' => 'Müze', 'pages' => array(), 'assets' => array('css' => $before, 'js' => '')), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$fixed = pg_designer_block_rule_fixes_template_json($template);
+
+	pg_assert_same(json_encode(array('name' => 'Müze', 'pages' => array(), 'assets' => array('css' => $after, 'js' => '')), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $fixed, 'a design template\'s list');
+	pg_assert_same(null, pg_designer_block_rule_fixes_template_json($fixed), 'nothing left in the template');
+}
+
+// Runs the walk in PHP processes of their own over fake tables, one process
+// per entry of $budgets: how many rows a pass reads before its time is up
+// (0: no limit). Returns the tables, the updates and what each run said, or
+// null when PHP cannot be started again.
+function designer_block_rule_fixes_test_run($tables, $budgets)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$script = @tempnam(sys_get_temp_dir(), 'pgrules');
+	$state = @tempnam(sys_get_temp_dir(), 'pgrulesdb');
+
+	file_put_contents($state, json_encode(array('tables' => $tables, 'updates' => array(), 'said' => array())));
+
+	$body = <<<'PHP'
+define('DB_DATABASE', 'pg_test_block_rules_' . getmypid_of_parent());
+define('DB_HOST', 'test');
+
+$GLOBALS['fake'] = json_decode(file_get_contents($state), true);
+$GLOBALS['reads'] = 0;
+
+function e($value) { return base64_encode((string) $value); }
+
+function db_item($sql)
+{
+	if (!preg_match("/SELECT `(\w+)` AS id, `(\w+)` AS value FROM `(\w+)`\s+WHERE \(`\\1` > '(\d+)'\) AND \(`\\2` LIKE '%user-styles%'\)\s+ORDER BY `\\1`\s+LIMIT 1/", $sql, $m)) {
+		throw new Exception('unexpected query: ' . $sql);
+	}
+	$GLOBALS['reads']++;
+	$rows = $GLOBALS['fake']['tables'][$m[3] . '.' . $m[2]];
+	ksort($rows);
+	foreach ($rows as $id => $value) {
+		if (($id > (int) $m[4]) && (strpos($value, 'user-styles') !== false)) {
+			return array('id' => (string) $id, 'value' => $value);
+		}
+	}
+	return null;
+}
+
+function db($sql)
+{
+	if (!preg_match("/^UPDATE `(\w+)` SET `(\w+)` = '([^']*)' WHERE `\w+` = '(\d+)'$/", $sql, $m)) {
+		throw new Exception('unexpected statement: ' . $sql);
+	}
+	$GLOBALS['fake']['tables'][$m[1] . '.' . $m[2]][$m[4]] = base64_decode($m[3]);
+	$GLOBALS['fake']['updates'][] = $m[1] . ' ' . $m[4];
+	return true;
+}
+
+class FakePause extends Exception {}
+
+function install_table_exists($table) { return $table !== 'page'; }
+function install_column_exists($table, $column) { return true; }
+function install_pause_budget() { return 30; }
+function install_pass_seconds() { return ($GLOBALS['budget'] && ($GLOBALS['reads'] >= $GLOBALS['budget'])) ? 31 : 0; }
+function install_pause($note) { throw new FakePause($note); }
+function install_ran($text) { $GLOBALS['fake']['said'][] = 'ran: ' . $text; }
+function install_skipped($text) { $GLOBALS['fake']['said'][] = 'skipped: ' . $text; }
+
+require $pg_dir . '/includes/fn/designer.php';
+require $pg_dir . '/includes/fn/output.php';
+require $pg_dir . '/includes/fn/designer_theme_vars.php';
+require $pg_dir . '/includes/fn/designer_block_rule_fixes.php';
+
+try {
+	pg_designer_block_rule_fixes_run();
+	$GLOBALS['fake']['said'][] = is_file(pg_designer_block_rule_fixes_progress_file()) ? 'file left' : 'file gone';
+} catch (FakePause $pause) {
+	$GLOBALS['fake']['said'][] = 'paused';
+}
+
+file_put_contents($state, json_encode($GLOBALS['fake']));
+PHP;
+
+	$failed = '';
+
+	foreach ($budgets as $budget) {
+		file_put_contents($script, "<?php\nfunction getmypid_of_parent() { return " . (int) getmypid() . "; }\n"
+			. "define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
+			. "\$pg_dir = PG_FUNCTIONS_DIR;\n\$state = " . var_export($state, true) . ";\n\$GLOBALS['budget'] = " . (int) $budget . ";\n" . $body);
+
+		$out = array();
+		$status = 0;
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1', $out, $status);
+
+		if (($status !== 0) || (count($out) > 0)) {
+			$failed .= implode("\n", $out) . ' (status ' . $status . ')';
+			break;
+		}
+	}
+
+	$result = json_decode((string) file_get_contents($state), true);
+	$result['failed'] = $failed;
+
+	@unlink($script);
+	@unlink($state);
+
+	return $result;
+}
+
+function designer_block_rule_fixes_test_tables()
+{
+	$old = designer_block_rule_fixes_test_old_museum() . "\n";
+	$assets = designer_block_rule_fixes_test_assets($old);
+
+	return array(
+		'style.style_custom_css' => array(
+			3 => $assets,
+			4 => designer_block_rule_fixes_test_assets(str_replace('700', '600', $old)),
+			9 => $assets,
+		),
+		'page.page_custom_css' => array(1 => $assets),
+		'design_template.template_json' => array(2 => json_encode(array('assets' => array('css' => $assets)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+	);
+}
+
+function test_designer_block_rule_fixes_walk_and_second_run()
+{
+	$tables = designer_block_rule_fixes_test_tables();
+	$result = designer_block_rule_fixes_test_run($tables, array(0, 0));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['failed'], 'the walk ran without a message');
+	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $result['updates'], 'each row with the old rule once; a table that is missing is passed over; the second run writes nothing');
+	pg_assert_same($tables['style.style_custom_css'][4], $result['tables']['style.style_custom_css'][4], 'a changed rule stays');
+	pg_assert_same(4, count($result['said']), 'one note a run');
+	pg_assert_contains('(designs: 2, pages: 0, design templates: 1)', $result['said'][0], 'the counts');
+	pg_assert_same('file gone', $result['said'][1], 'the progress file is deleted at the end');
+	pg_assert_same(0, strpos($result['said'][2], 'skipped: '), 'the second run says there is nothing to do');
+}
+
+function test_designer_block_rule_fixes_walk_goes_on_after_a_pause()
+{
+	$result = designer_block_rule_fixes_test_run(designer_block_rule_fixes_test_tables(), array(1, 1, 0));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['failed'], 'the walk ran without a message');
+	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $result['updates'], 'every row once over three passes');
+	pg_assert_same(array('paused', 'paused'), array_slice($result['said'], 0, 2), 'two passes ran out of time');
+	pg_assert_contains('(designs: 2, pages: 0, design templates: 1)', $result['said'][2], 'the last pass counts the rows of all three');
+}
+
+function test_designer_block_rule_fixes_step_calls_the_runner()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
+	preg_match_all('#\t(\w+)\(\);\s*// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $calls);
+
+	pg_assert_same(1, count(array_keys($calls[1], 'upgrade_2026_11_0_block_rule_fixes', true)), 'the step is called once');
+	pg_assert_same(count($calls[2]), count(array_unique($calls[2])), 'every label of the call list is used once');
+	pg_assert_true(preg_match('/\nfunction upgrade_2026_11_0_block_rule_fixes\(\) \{\s+require_once\([^;]+designer_block_rule_fixes\.php\'\);\s+pg_designer_block_rule_fixes_run\(\);\s+\}\n/', $source) === 1, 'the step loads the module and runs it, nothing else');
+}
