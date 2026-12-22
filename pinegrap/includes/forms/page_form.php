@@ -3863,13 +3863,16 @@ function pg_page_form_link_changes(array $stored, array $offered, array $ticked)
  * The records a page type keeps outside its own table: the site search tag
  * cloud of a search results page, and the form list views or calendars a
  * directory or calendar page shows. Only the links the screen offered the
- * user are changed (pg_page_form_link_changes()); the others stay.
+ * user are changed (pg_page_form_link_changes()); the others stay. Called
+ * before the type's own row is written: the tag cloud compares the posted
+ * catalog search with the stored one.
  *
  * @param string $page_type
  * @param int    $page_id
- * @param array  $user  The signed-in user (validate_user())
+ * @param array  $user        The signed-in user (validate_user())
+ * @param array  $properties  The row the caller is about to write for the type
  */
-function pg_page_form_save_type_links($page_type, $page_id, $user)
+function pg_page_form_save_type_links($page_type, $page_id, $user, $properties)
 {
     switch ($page_type) {
         case 'custom form':
@@ -3879,14 +3882,15 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
             // The support request it opens (includes/fn/support_forms.php),
             // checked before by pg_support_form_errors().
             pg_support_form_save($page_id, $_POST, USER_ID);
-            // "Waits for a reply" follows the form name: saved from a screen
-            // that drew the switch, the page's choice goes to the other pages
-            // its form widget shares the name with.
-            if ((($_POST['custom_form_awaits_reply_shown'] ?? '') === '1') && function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready()) {
+            // "Waits for a reply" follows the form name: the choice this save
+            // writes (in $properties only when the screen drew the switch)
+            // goes to the other pages its form widget shares the name with. A
+            // page without a form row is only now becoming a form.
+            if (isset($properties['awaits_reply'])) {
                 $share = array_diff(pg_cf_page_form_share_pages($page_id), array((int) $page_id));
-                if ($share) {
-                    $stored = db_value("SELECT awaits_reply FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
-                    if ($stored !== null && $stored !== false) pg_cf_awaits_reply_spread_write($stored, $share);
+
+                if ($share && db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
+                    pg_cf_awaits_reply_spread_write($properties['awaits_reply'], $share);
                 }
             }
 

@@ -515,7 +515,7 @@ if (!$_POST) {
             break;
     }
 
-    pg_page_form_save_type_links($type, $page_id, $user);
+    pg_page_form_save_type_links($type, $page_id, $user, $properties);
 
     // if page type has a table for properties, create record in page type table
     if (check_for_page_type_properties($type) == true) {

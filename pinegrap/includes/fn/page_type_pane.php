@@ -815,7 +815,7 @@ function pg_page_type_pane_request($user, $page_id)
     $checked = pg_page_type_properties_for_save($page_type, $page_id, $user);
     $properties = $checked['properties'];
 
-    pg_page_form_save_type_links($page_type, $page_id, $user);
+    pg_page_form_save_type_links($page_type, $page_id, $user, $properties);
 
     if (check_for_page_type_properties($page_type)) {
         create_or_update_page_type_record($page_type, $properties);

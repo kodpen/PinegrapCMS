@@ -1732,7 +1732,7 @@ if (!$_POST) {
                 $current_shipping_address_and_arrival_form = $checked['before']['shipping_address_and_arrival_form'];
                 $current_billing_information_form = $checked['before']['billing_information_form'];
 
-                pg_page_form_save_type_links($_POST['type'], $_POST['id'], $user);
+                pg_page_form_save_type_links($_POST['type'], $_POST['id'], $user, $properties);
                 
                 // A changed type drops the rows the old type kept: its
                 // options, calendars, filters and form list links.
