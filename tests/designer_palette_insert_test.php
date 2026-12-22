@@ -123,6 +123,8 @@ function _sdAnyParent(node) {
     return null;
 }
 function _sdSharedOwnerOf(node) { return ownerSid(node); }
+var alone = false;
+function _sdComponentOnly() { return alone; }
 function _sdBlockFamilyOf() { return null; }
 function _isInsideSystemWidget(node) { var s = ownerSid(node); return (s && _sharedCache[s].system) ? s : 0; }
 function expandAncestorsAnywhere(node) { expanded.push(node.id); }
