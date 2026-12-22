@@ -428,9 +428,9 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             // A profile's delay makes the campaign with a later start time,
             // and the job sends nothing before it: a waiting send's next
             // time is the later of that and the recipient's retry time
-            // (UNIX_TIMESTAMP() reads the session zone init.php sets).
+            // (start_time is the site's clock: pg_site_unixtime_sql()).
             $next = "(CASE WHEN r.complete = 1 THEN r.next_attempt_at
-                ELSE GREATEST(COALESCE(r.next_attempt_at, 0), COALESCE(UNIX_TIMESTAMP(c.start_time), 0)) END)";
+                ELSE GREATEST(COALESCE(r.next_attempt_at, 0), COALESCE(" . pg_site_unixtime_sql('c.start_time', $since, (int) $now + 5 * 366 * 86400) . ", 0)) END)";
             $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'message' AS row_kind,
                 r.email_address AS recipient, c.subject AS what, 'profile' AS source, $state AS state,
                 0 AS done, 0 AS total, r.last_error AS error, r.attempts AS attempts, $next AS next_at, c.created_user_id AS owner, 0 AS expires

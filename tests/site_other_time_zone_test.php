@@ -147,3 +147,15 @@ function test_site_other_time_zone_daily_counts_follow_a_clock_change()
 	date_default_timezone_set($zone);
 	pg_assert_contains("pg_site_day_number_sql('created_at', \$since, (int) \$now)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions_log.php'));
 }
+
+// A waiting send's next time was an hour off when its start lies past a change.
+function test_site_other_time_zone_waiting_send_follows_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	$sends = pg_messages_sends_branch_sql('automatic', pg_messages_sends_filters(array()), array('id' => 4, 'role' => 2), strtotime('2026-03-20 12:00:00'));
+	pg_assert_contains('COALESCE(CASE WHEN UNIX_TIMESTAMP(c.start_time) < ', $sends['sql']);
+
+	date_default_timezone_set($zone);
+}
