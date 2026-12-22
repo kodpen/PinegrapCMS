@@ -468,12 +468,13 @@ window.PgTour = (function () {
 
             // A centred step: no cut-out, the whole screen simply dims.  The
             // dim still has to be painted, and the cut-out element is what
-            // paints it, so it is parked off screen rather than hidden.
+            // paints it, so it is parked off screen rather than hidden: far
+            // enough out that its ring does not show in the corner.
             hole.style.display = '';
             hole.style.width = '0px';
             hole.style.height = '0px';
-            hole.style.left = '0px';
-            hole.style.top = '0px';
+            hole.style.left = '-20px';
+            hole.style.top = '-20px';
 
             bubble.classList.remove('pg-tour-sheet-top');
 

@@ -196,7 +196,7 @@
 .pg-tour-btn {
     border: 0;
     border-radius: 50rem;
-    padding: .3rem .85rem;
+    padding: .3rem .7rem;
     font-size: .82rem;
     line-height: 1.45;
     cursor: pointer;
@@ -303,6 +303,9 @@ body.pg-tour-open { overflow: hidden; }
 .pg-tour-art .a-stroke-dash { stroke: var(--pg-primary); stroke-dasharray: 3 5; opacity: .7; }
 
 @media (max-width: 575.98px) {
+
+    /* The phone sheet runs from edge to edge with a drawing too. */
+    .pg-tour-bubble:has(.pg-tour-art) { width: auto; }
 
     .pg-tour-art { max-height: 30vh; }
 }

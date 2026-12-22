@@ -147,6 +147,22 @@ function test_tour_engine_foot_has_room_for_long_button_words()
 	pg_assert_contains('margin-inline-start: auto', tour_engine_test_rule('.pg-tour-foot [data-part="back"]'), 'Back and the forward button end where the text ends');
 }
 
+// A drawing's fixed width won over the phone rule, and the ring of a centred
+// step's parked cut-out showed in the screen's corner.
+function test_tour_engine_phone_card_with_a_drawing_and_parked_ring()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_tour.css');
+	$fixed = strpos($css, '.pg-tour-bubble:has(.pg-tour-art) { width: 360px; }');
+	$phone = strpos($css, '.pg-tour-bubble:has(.pg-tour-art) { width: auto; }');
+
+	pg_assert_true(($fixed !== false) && ($phone !== false) && ($phone > $fixed), 'on a phone the sheet runs from edge to edge with a drawing too');
+
+	$paint = tour_engine_test_function('paint');
+
+	pg_assert_contains("hole.style.left = '-20px'", $paint, 'a centred step parks the ring past the left edge');
+	pg_assert_contains("hole.style.top = '-20px'", $paint, 'a centred step parks the ring past the top edge');
+}
+
 function test_tour_engine_centred_bubble_is_clamped_to_the_edge()
 {
 	$place = tour_engine_test_function('placeBubble');

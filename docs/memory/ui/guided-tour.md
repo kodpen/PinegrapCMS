@@ -24,7 +24,7 @@ description: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who use
 - `focusBack()`: to the element that started it, unless that is hidden or gone. The Interface tour row (account menu) and Watch the tour (explorer More menu) sit in menus that close on the click, so focus goes to the `[data-bs-toggle="menu"]` toggle of the closest `.menu`'s parent. Nothing usable: the focused bubble button is blurred. Bootstrap 6 Menu never returns focus to its toggle by itself.
 
 ## How does the bubble fit a short screen?
-- `max-height: calc(100dvh - 24px)` (20px under 576px, where it sits at the bottom), `box-sizing: border-box`, a flex column: count, title and text scroll in `.pg-tour-body`, the foot (Skip, dots, Back, Next) keeps its height. No overflow on `.pg-tour-bubble` itself: it would clip `.pg-tour-arrow`, which sits outside the edge.
+- `max-height: calc(100dvh - 24px)` (20px under 576px, where it sits at the bottom), `box-sizing: border-box`, a flex column: count, title and text scroll in `.pg-tour-body`, the foot keeps its height (its two rows: `tour-card-foot.md`). No overflow on `.pg-tour-bubble` itself: it would clip `.pg-tour-arrow`, which sits outside the edge.
 - `centre()` clamps left and top to the 12px edge; the old centred paths gave a negative top at 320x256.
 
 ## How is step text that scrolls reached from the keyboard?
