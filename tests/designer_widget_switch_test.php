@@ -5,7 +5,8 @@
  * Tests for the widget switch of the visual designer's Options panel
  * (assets/js/pg_widget_switch.js, window.PGWidgetSwitch): the system widget
  * an element lies in, the placement its options are shown on, how long the
- * part is remembered, and the section a kind of widget opens on; and the
+ * part is remembered, the section a kind of widget opens on, and the copy
+ * meant when one is drawn several times; and the
  * places of the editor that draw and use it. The module runs under Node;
  * on a machine without Node that half is skipped.
  *
@@ -115,6 +116,44 @@ JS
 	pg_assert_same(null, $res['none'], 'no page');
 }
 
+// Two copies of a widget: the one an element was picked in.
+function test_designer_widget_switch_copies()
+{
+	$res = designer_widget_switch_test_node(<<<'JS'
+var id = function (n) { return n ? n._id : null; };
+var at = function (path) { return id(W.placement(page, 7, shared, path)); };
+shared[9].tree.children.push(ref('ref7n', 7));
+var A = [{ id: 'ref7', sid: 7 }], B = [{ id: 'ref7b', sid: 7 }], in9 = [{ id: 'ref9', sid: 9 }, { id: 'ref7n', sid: 7 }];
+out = {
+    first: at(A), second: at(B), nested: at(in9), none: at(null), page: at([]),
+    gone: at([{ id: 'deleted', sid: 7 }]), other: at([{ id: 'ref7b', sid: 8 }]),
+    elA: W.nearest([A, B, in9], A), elB: W.nearest([A, B, in9], B), elN: W.nearest([A, B, in9], in9),
+    inside: W.nearest([A, B], B.concat([{ id: 'nest', sid: 9 }])),
+    twice: W.nearest([[{ id: 'c1', sid: 9 }, { id: 'ref8', sid: 8 }], [{ id: 'c2', sid: 9 }, { id: 'ref8', sid: 8 }]], [{ id: 'c2', sid: 9 }, { id: 'ref8', sid: 8 }]),
+    noPick: W.nearest([A, B], null), stale: W.nearest([A, B], [{ id: 'deleted', sid: 7 }]), empty: W.nearest([], A)
+};
+JS
+	);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('ref7', $res['first'], 'the copy picked in, the first');
+	pg_assert_same('ref7b', $res['second'], 'and the second');
+	pg_assert_same('ref7n', $res['nested'], 'and one inside a component on the page');
+
+	foreach (array('none' => 'nothing picked', 'page' => 'the page picked', 'gone' => 'the copy deleted', 'other' => 'another widget picked') as $key => $what) {
+		pg_assert_same('ref7', $res[$key], 'the first placement: ' . $what);
+	}
+
+	pg_assert_same(array(0, 1, 2), array($res['elA'], $res['elB'], $res['elN']), 'the element drawn in the copy picked');
+	pg_assert_same(1, $res['inside'], 'also when the pick lies deeper in the copy');
+	pg_assert_same(1, $res['twice'], 'a component placed twice draws its widget under one id: the outer placement tells');
+	pg_assert_same(array(0, 0), array($res['noPick'], $res['stale']), 'the first one without a pick that counts');
+	pg_assert_same(-1, $res['empty'], 'nothing drawn');
+}
+
 function test_designer_widget_switch_memory()
 {
 	$res = designer_widget_switch_test_node(<<<'JS'
@@ -173,6 +212,11 @@ function test_designer_widget_switch_hooks()
 	pg_assert_contains('_sdWidgetSwitchPart()', designer_widget_switch_test_fn('buildTreeItems'), 'and when it is drawn');
 	pg_assert_contains('if (_sdWsStart)', designer_widget_switch_test_fn('renderProperties'), 'the panel opens on the tab and scroll the switch asks for');
 	pg_assert_same(false, strpos($js, 'sd-cmt-open-settings') !== false || strpos($js, 'sd-cf-open-settings') !== false, 'the two old buttons are gone');
+
+	pg_assert_same(false, strpos(designer_widget_switch_test_fn('_sdWidgetSwitchOpen'), "'smooth'"), 'the widget\'s section is reached at once: a redraw while the panel still moves would keep it at the top');
+	pg_assert_contains('_sdCopyAtNow()', designer_widget_switch_test_fn('_sdPlacementOnPage'), 'the placement is the copy picked in');
+	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_findCanvasEl'), 'and so is the element on the canvas');
+	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_sdTreeRowOf'), 'and its row in the overview');
 
 	$bundle = pg_js_bundles()['assets/js/style_designer.min.js'];
 	$module = array_search('assets/js/pg_widget_switch.js', $bundle, true);

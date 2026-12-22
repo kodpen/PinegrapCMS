@@ -1704,11 +1704,80 @@ const StyleDesigner = (function () {
         xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'list_product_groups', token: token }));
     }
 
+    // ── The region lists, read again ──
+    // The names of ad regions, menus and other regions come with the page
+    // (regionData). They are read again when the window is returned to, as a
+    // region may have been made in another tab, and when the Options panel
+    // shows a chosen name the lists do not hold, as Publish and the opening
+    // of a design template make regions too. The panel is drawn again only
+    // when a list changed.
+    var _sdRegionsBusy = false;
+    var _sdRegionsAsked = {};   // 'key:name' not found, already asked for
+
+    function _sdRegionsRefresh() {
+        if (_sdRegionsBusy) return;
+        _sdRegionsBusy = true;
+        _pgApiPost('list_regions', { action: 'shared_component', sub_action: 'list_regions' }).then(function (res) {
+            _sdRegionsBusy = false;
+            if (!res || res.status !== 'success' || !res.regions) return;
+            if (JSON.stringify(res.regions) === JSON.stringify(regionData)) return;
+            regionData = res.regions;
+            renderProperties();
+        }).catch(function () { _sdRegionsBusy = false; });
+    }
+
+    // After a draw of the Options panel. Each missing name is asked for
+    // once, so a region that was deleted does not ask on every draw.
+    function _sdRegionsMissing() {
+        var panel = document.getElementById('sd-properties');
+        if (!panel) return;
+        var ask = false;
+        var look = function (key, name, names) {
+            if (!name || (names || []).indexOf(name) !== -1 || _sdRegionsAsked[key + ':' + name]) return;
+            _sdRegionsAsked[key + ':' + name] = ask = true;
+        };
+        var names = {
+            ad_region_name:   function () { return regionData.ad_regions; },
+            menu_name:        function () { return regionData.menu_regions; },
+            search_page_name: _sdTagCloudPageNames
+        };
+        panel.querySelectorAll('select[data-sw-cfg], select[data-sw-place]').forEach(function (s) {
+            var key = s.getAttribute('data-sw-cfg') || s.getAttribute('data-sw-place');
+            if (Object.prototype.hasOwnProperty.call(names, key)) look(key, s.value, names[key]());
+        });
+        var p = (selectedNode && selectedNode.type === 'region' && selectedNode.props) || {};
+        if (needsName(p.regionType)) look(p.regionType, p.regionName, buildRegionNames(p.regionType).map(function (o) { return o[0]; }));
+        if (ask) _sdRegionsRefresh();
+    }
+
+    // Whether the browser window or the tab was left. The focus also goes
+    // between the canvas frame and the panels: the document keeps it then.
+    var _sdWindowLeft = false;
+    function _sdWindowBack() {
+        if (!_sdWindowLeft || document.hidden) return;
+        _sdWindowLeft = false;
+        _sdRegionsAsked = {};
+        _sdRegionsRefresh();
+        if (_swFoldersCache !== null) _fetchFolders(function (list, changed) { if (changed) renderProperties(); }, true);
+    }
+    window.addEventListener('blur', function () {
+        setTimeout(function () { if (!document.hasFocus()) _sdWindowLeft = true; }, 0);
+    });
+    window.addEventListener('focus', _sdWindowBack);
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) _sdWindowLeft = true;
+        else _sdWindowBack();
+    });
+    // ── end of the region lists ──
+
     // Fetch the folders for the Photo Gallery widget's Folder picker. Cached
-    // for the session; false when the list could not be read (a role that
-    // may not change widget settings is refused it).
-    function _fetchFolders(cb) {
-        if (_swFoldersCache !== null) { if (cb) cb(_swFoldersCache); return; }
+    // until the window is returned to; false when the list could not be read
+    // (a role that may not change widget settings is refused it). `force`
+    // reads the list again and keeps the old one when it cannot; `cb` is
+    // told whether the list changed.
+    function _fetchFolders(cb, force) {
+        if (_swFoldersCache !== null && !force) { if (cb) cb(_swFoldersCache); return; }
+        var had = _swFoldersCache;
         var apiBase = (typeof path !== 'undefined' ? path : '') +
                       (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
@@ -1719,11 +1788,11 @@ const StyleDesigner = (function () {
             if (xhr.readyState !== 4) return;
             try {
                 var resp = JSON.parse(xhr.responseText);
-                _swFoldersCache = (resp && resp.status === 'success' && Array.isArray(resp.folders)) ? resp.folders : false;
-            } catch (e) { _swFoldersCache = false; }
-            if (cb) cb(_swFoldersCache);
+                _swFoldersCache = (resp && resp.status === 'success' && Array.isArray(resp.folders)) ? resp.folders : (had || false);
+            } catch (e) { _swFoldersCache = had || false; }
+            if (cb) cb(_swFoldersCache, JSON.stringify(_swFoldersCache) !== JSON.stringify(had));
         };
-        xhr.onerror = function () { _swFoldersCache = false; if (cb) cb(_swFoldersCache); };
+        xhr.onerror = function () { _swFoldersCache = had || false; if (cb) cb(_swFoldersCache, false); };
         xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'list_folders', token: token }));
     }
 
@@ -5305,6 +5374,49 @@ const StyleDesigner = (function () {
         _cfNotifySeeded[p.key] = true;
     }
 
+    // ── Which copy of a widget ──
+    // A widget placed twice draws one layout twice, so its elements are one
+    // node and one id in both. The placements around the element last picked
+    // on the canvas or in the overview (a path, assets/js/pg_widget_switch.js)
+    // say which copy is meant; it counts on the page it was picked on.
+    var _sdCopyAt = null;   // { page, path }
+
+    function _sdCopyAtNow() {
+        return (_sdCopyAt && _sdCopyAt.page === _activeKey) ? _sdCopyAt.path : null;
+    }
+
+    // The path of a canvas wrapper or an overview row: the placements it
+    // lies in, and itself too with `own`.
+    function _sdCopyPath(el, own) {
+        var path = [], canvas = !!(canvasDoc && el && el.ownerDocument === canvasDoc);
+        var q = canvas ? '.sd-shared-wrap[data-sd-id]' : 'li';
+        for (var e = own ? el.closest(q) : (el.parentElement && el.parentElement.closest(q)); e; e = e.parentElement && e.parentElement.closest(q)) {
+            var n = canvas ? _sdFindNodeForEl(e.getAttribute('data-sd-id'), e) : e._sdNode;
+            if (n && n.type === 'shared_ref') path.unshift({ id: n._id, sid: parseInt(n.props && n.props.sharedId, 10) || 0 });
+        }
+        return path;
+    }
+
+    function _sdCopyKeep(el) {
+        _sdCopyAt = { page: _activeKey, path: _sdCopyPath(el, true) };
+    }
+
+    // Before the element under a click is selected. A press alone selects
+    // form controls only (buildNodeEl()).
+    function _sdCopyFromCanvas(e) {
+        var t = e.target;
+        if (e.type === 'mousedown' && (e.button !== 0 || !/^(input|select|textarea|label|option|button)$/i.test((t && t.tagName) || ''))) return;
+        var wrap = (t && t.closest) ? t.closest('[data-sd-id]') : null;
+        if (wrap) _sdCopyKeep(wrap);
+    }
+
+    function _sdCopyFromTree(e) {
+        var li = (e.target && e.target.closest) ? e.target.closest('#sd-tree-list li') : null;
+        if (li && li._sdNode) _sdCopyKeep(li);
+    }
+    document.addEventListener('click', _sdCopyFromTree, true);
+    document.addEventListener('contextmenu', _sdCopyFromTree, true);
+
     // ── The widget switch ──
     // Under the identity row of an element inside a system widget's layout:
     // two buttons, the element (its own options) and its widget. The
@@ -5365,7 +5477,9 @@ const StyleDesigner = (function () {
             if (!sect) return;
             var hdr = sect.querySelector('.sd-sect-hdr');
             if (hdr && !hdr.classList.contains('sd-sect-open')) hdr.click();
-            sect.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            // At once: the lists the panel asks for draw it again at the
+            // scroll it has then, which stopped a smooth one at the top.
+            sect.scrollIntoView({ block: 'start' });
         }, 0);
     }
 
@@ -10513,6 +10627,7 @@ const StyleDesigner = (function () {
                    el.hasAttribute('data-bs-dismiss')     || el.hasAttribute('data-bs-slide')    ||
                    el.hasAttribute('data-bs-slide-to')    || el.hasAttribute('data-bs-theme-value');
         }
+        ['mousedown', 'click', 'contextmenu'].forEach(function (type) { canvasDoc.addEventListener(type, _sdCopyFromCanvas, true); });
         canvasDoc.addEventListener('click', function(e) {
             var t = e.target;
             // A label of a colour, date or file input: its click would open
@@ -12890,11 +13005,16 @@ const StyleDesigner = (function () {
     // so a bare `[data-sd-id]` query would return the first match in DOM
     // order — usually the wrong widget. The render pass stamps widget-internal
     // wrappers with `data-sw-sid="N"`; we use that here.
+    // A widget placed twice draws the node in each copy: the copy last picked
+    // in is taken (_sdCopyAtNow()), else the first.
     function _findCanvasEl(node) {
         if (!canvasDoc || !node) return null;
         var sid = _resolveSharedSid(node);
         if (sid > 0) {
-            return canvasDoc.querySelector('[data-sw-sid="' + sid + '"][data-sd-id="' + node._id + '"]');
+            var els = canvasDoc.querySelectorAll('[data-sw-sid="' + sid + '"][data-sd-id="' + node._id + '"]');
+            var at = _sdCopyAtNow();
+            if (els.length < 2 || !at) return els[0] || null;
+            return els[PGWidgetSwitch.nearest(Array.prototype.map.call(els, function (el) { return _sdCopyPath(el); }), at)];
         }
         // Main-tree node: explicitly exclude widget-internal matches.
         return canvasDoc.querySelector('[data-sd-id="' + node._id + '"]:not([data-sw-sid])');
@@ -40730,6 +40850,7 @@ const StyleDesigner = (function () {
         if (!row || !row._sdNode) return;
         selectedNodes = [];
         _sdInner = null;
+        _sdCopyKeep(row);
         selectedNode = row._sdNode;
         _sdSelectRender();
         scrollCanvasToNode(row._sdNode);
@@ -41040,11 +41161,14 @@ const StyleDesigner = (function () {
     }
 
     // The overview row drawn for this node object (an id can be on a page
-    // and inside a widget at once).
+    // and inside a widget at once); of a widget placed twice, the row under
+    // the copy last picked in.
     function _sdTreeRowOf(list, node) {
-        var rows = list.querySelectorAll('li[data-nid="' + String(node._id).replace(/["\\]/g, '\\$&') + '"]');
-        for (var i = 0; i < rows.length; i++) if (rows[i]._sdNode === node) return rows[i];
-        return null;
+        var rows = Array.prototype.filter.call(list.querySelectorAll('li[data-nid="' + String(node._id).replace(/["\\]/g, '\\$&') + '"]'),
+            function (r) { return r._sdNode === node; });
+        var at = _sdCopyAtNow();
+        if (rows.length < 2 || !at) return rows[0] || null;
+        return rows[PGWidgetSwitch.nearest(rows.map(function (r) { return _sdCopyPath(r); }), at)];
     }
 
     // Folded chains the operator opened (by their first node), and the row
@@ -44426,6 +44550,7 @@ const StyleDesigner = (function () {
         // Re-apply search filter if user had typed something
         var srch = document.getElementById('sd-props-search');
         if (srch && srch.value.trim()) filterPropertiesPanel(srch.value.toLowerCase().trim());
+        _sdRegionsMissing();
     }
 
     // ── Search section ────────────────────────────────────────────────────
@@ -61900,14 +62025,15 @@ const StyleDesigner = (function () {
         try { return fn(); } finally { _sdPartDrawing = keep; }
     }
 
-    // The placement of shared component `sid` that the open page shows: a
+    // The placement of shared component `sid` that the open page shows: the
+    // copy last picked in (_sdCopyAtNow()), else a
     // shared_ref on the page tree itself first, else the first one inside a
     // component placed on this page (a widget in the header). Cached trees
     // of components that only other pages show are not looked at, so an
     // insert never lands in another page's header. Null when the page does
     // not show `sid`.
     function _sdPlacementOnPage(sid) {
-        return PGWidgetSwitch.placement(tree, sid, _sharedCache);
+        return PGWidgetSwitch.placement(tree, sid, _sharedCache, _sdCopyAtNow());
     }
 
     /* =====================================================================
