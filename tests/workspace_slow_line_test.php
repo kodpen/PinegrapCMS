@@ -109,6 +109,18 @@ function test_workspace_slow_line_last_pressed_channel_opens()
 	pg_assert_contains('if (error && error.lost && self.channel) {', $open, 'the channel on the screen stays when no answer came');
 }
 
+function test_workspace_slow_line_notes()
+{
+	$source = workspace_agent_card_js_test_source();
+	$notes = substr($source, (int) strpos($source, "\n    function startNotes(root)"));
+
+	pg_assert_same(2, substr_count($notes, 'var mine = ++opening;'), 'openNote() and New note');
+	pg_assert_contains('if (!data || (mine !== opening)) {', $notes, 'an older answer opens nothing');
+	pg_assert_contains('var sent = (!force && note.unanswered) || payload(force);', $notes, 'a save without an answer goes first, as it was');
+	pg_assert_contains("apiUpload('ws_note_file', { note_id: note.id, name: file.name }", $notes, 'the file goes to the note it was dropped on');
+	pg_assert_contains('fileIntoClosed(note.id, data.file);', $notes, 'and its link too, when another note is open');
+}
+
 function test_workspace_slow_line_lost_answer_is_said_in_words()
 {
 	$once = workspace_agent_card_js_test_function('apiOnce');

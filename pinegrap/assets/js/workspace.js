@@ -37413,6 +37413,10 @@
             function openThis() {
                 if (!current || current.id !== note.id) {
                     openNote(note.id);
+                } else {
+                    // Back to the open note: another one still on its way
+                    // does not open.
+                    opening++;
                 }
             }
 
@@ -37718,8 +37722,17 @@
 
         // The screen's first load (opened) reads what the Notes cell of the
         // Workspace list counts for the screen alone; its poll reads nothing.
+        var listing = 0;
+
         function loadList(opened) {
+            var mine = ++listing;
+
             return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
+                // An older search answered late.
+                if (mine !== listing) {
+                    return;
+                }
+
                 if (opened && window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
                 }
@@ -37812,6 +37825,36 @@
         // as the page is left would fare no better.
         var unreached = false;
 
+        // What the server says of a note just saved, onto the note here.
+        function noteSaved(note, data) {
+            var wasNew = !note.id;
+
+            ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
+                note[key] = data.note[key];
+            });
+
+            note.unanswered = null;
+
+            if (wasNew) {
+                lists.mine.unshift(data.note);
+
+                if (note.newGroup && groupsCtx()) {
+                    note.group_id = note.newGroup;
+                    data.note.group_id = note.newGroup;
+                    window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
+                }
+            } else {
+                listed(data.note);
+            }
+
+            drawList();
+
+            if (wasNew && (note === current)) {
+                remember(note.id);
+                drawHead();
+            }
+        }
+
         function save(force) {
             clearTimeout(saveTimer);
 
@@ -37824,41 +37867,22 @@
             }
 
             var note = current;
-            var sent = payload(force);
+            // A save whose answer was lost may be stored: it goes first, as
+            // it was, and its answer names the note and its revision. The
+            // words typed since would else make a second note, or be refused
+            // as somebody else's change.
+            var sent = (!force && note.unanswered) || payload(force);
+            var resent = (sent === note.unanswered);
 
-            dirty = false;
+            dirty = resent;
             setStatus('saving');
 
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
                 unreached = false;
-
-                var wasNew = !note.id;
-
-                ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
-                    note[key] = data.note[key];
-                });
-
-                if (wasNew) {
-                    lists.mine.unshift(data.note);
-
-                    if (note.newGroup && groupsCtx()) {
-                        note.group_id = note.newGroup;
-                        data.note.group_id = note.newGroup;
-                        window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
-                    }
-                } else {
-                    listed(data.note);
-                }
-
-                drawList();
+                noteSaved(note, data);
 
                 if (note === current) {
-                    if (wasNew) {
-                        remember(note.id);
-                        drawHead();
-                    }
-
                     note.savedAt = Date.now();
                     drawLastChange();
                     setStatus(dirty ? 'unsaved' : 'saved');
@@ -37868,6 +37892,7 @@
             }).catch(function (error) {
                 saving = null;
                 unreached = true;
+                note.unanswered = error.lost ? sent : null;
 
                 if (note === current) {
                     dirty = true;
@@ -39963,6 +39988,31 @@
             pgUI.dialog.show(node);
         }
 
+        // A file whose note was left while it was on its way: its link goes to
+        // the end of that note, never into the one open now.
+        function fileIntoClosed(noteId, file) {
+            api('ws_note_get', { note_id: noteId }).then(function (data) {
+                var body = String(data.note.body || '').replace(/\s+$/, '');
+
+                if (current && (current.id === noteId) && field) {
+                    field.rich.insertFile(file.name, file.url);
+                    return null;
+                }
+
+                return api('ws_note_save', {
+                    note_id: noteId,
+                    title: data.note.title,
+                    body: body + (body ? '\n' : '') + '[' + file.name.replace(/[\[\]]/g, '') + '](' + new URL(file.url, window.location.href).href + ')',
+                    revision: data.note.revision || 0,
+                    base: data.note.updated_at || 0
+                }).then(function (saved) {
+                    listed(saved.note);
+                    drawList();
+                    toast(file.name + ' → ' + saved.note.name, 'success');
+                });
+            }).catch(fail);
+        }
+
         // Files dropped on the note or picked: kept for those who may read it,
         // and put where the caret was, on a line of their own (insertFile()).
         function attach(files) {
@@ -39974,12 +40024,21 @@
                 return;
             }
 
+            var note = current;
+            var into = field;
+
             save().then(function () {
-                if (!current.id) {
+                if (!note.id && (note === current)) {
                     dirty = true;
                     return save();
                 }
             }).then(function () {
+                // Not saved (save() has said why): there is no note yet to
+                // keep the files in.
+                if (!note.id) {
+                    return;
+                }
+
                 chosen.forEach(function (file) {
                     if (BOOT.upload && BOOT.upload.max && file.size > BOOT.upload.max) {
                         toast(file.name + ': ' + t('file_too_large', Math.floor(BOOT.upload.max / 1048576)), 'danger');
@@ -39989,13 +40048,18 @@
                     var card = uploadCard(t('notes_uploading'), file.name, function () {
                         request.xhr.abort();
                     });
-                    var request = apiUpload('ws_note_file', { note_id: current.id, name: file.name }, file, file.name, function (loaded, total) {
+                    var request = apiUpload('ws_note_file', { note_id: note.id, name: file.name }, file, file.name, function (loaded, total) {
                         card.progress(loaded, total);
                     });
 
                     request.done.then(function (data) {
                         card.remove();
-                        field.rich.insertFile(data.file.name, data.file.url);
+
+                        if ((note === current) && (field === into)) {
+                            field.rich.insertFile(data.file.name, data.file.url);
+                        } else {
+                            fileIntoClosed(note.id, data.file);
+                        }
                     }).catch(function (error) {
                         card.remove();
 
@@ -40502,11 +40566,22 @@
 
         // Answers whether the note opened (false: the open note could not be
         // saved, or the note was refused).
+        var opening = 0;
+
         function openNote(noteId, fresh) {
+            // Only the note asked for last opens: on a slow line the answer
+            // for the one pressed before it may come after it, or after New
+            // note was pressed.
+            var mine = ++opening;
+
             return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {
                 return ok ? api('ws_note_get', { note_id: noteId, seen: 1 }) : null;
             }).then(function (data) {
-                if (!data) {
+                // What was typed in the open note while the answer was on its
+                // way is saved first.
+                return (data && !fresh && (mine === opening) && dirty) ? savedToLeave().then(function (ok) { return ok ? data : null; }) : data;
+            }).then(function (data) {
+                if (!data || (mine !== opening)) {
                     return false;
                 }
 
@@ -40526,6 +40601,10 @@
 
                 return true;
             }).catch(function (error) {
+                if (mine !== opening) {
+                    return false;
+                }
+
                 // Behind the closed notes lock: the pane asks for the PIN.
                 if (error.code === 'note_locked' && lockCtx()) {
                     drawLockPane(noteId, (error.note && error.note.name) || '');
@@ -40542,9 +40621,10 @@
             // A new note goes into the group of the note open, if any (a
             // new note not saved yet: the group it was started in).
             var inGroup = current ? Number((current.id ? current.group_id : current.newGroup) || 0) : 0;
+            var mine = ++opening;
 
             savedToLeave().then(function (ok) {
-                if (!ok) {
+                if (!ok || (mine !== opening)) {
                     return;
                 }
 
