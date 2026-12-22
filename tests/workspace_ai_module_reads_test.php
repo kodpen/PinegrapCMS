@@ -255,7 +255,7 @@ function workspace_ai_module_reads_callerless($areas)
 					}
 
 					// A call given the owner reads no application.
-					preg_match_all('/\b(\w+)\((?!\$owner\b)([^()]*)/', substr($functions[$name], strpos($functions[$name], '{')), $called, PREG_SET_ORDER);
+					preg_match_all('/\b(\w+)\((?!\$owner\b)(?=([^()]*))/', substr($functions[$name], strpos($functions[$name], '{')), $called, PREG_SET_ORDER);
 
 					foreach ($called as $call) {
 						if (isset($functions[$call[1]]) && !isset($seen[$call[1]]) && !in_array($call[1], $senders, true)) {
@@ -282,6 +282,12 @@ function test_workspace_ai_module_reads_calendars_of_the_asker()
 {
 	pg_assert_same(array(), workspace_ai_module_reads_callerless(array('calendars')), 'every calendar read is given the asker');
 	pg_assert_same(null, api_calendar_ids_visible(array('id' => 1, 'role' => 0)), 'every calendar for a manager');
+}
+
+// A booking staff member with the user role reads only their own bookings.
+function test_workspace_ai_module_reads_bookings_of_the_asker()
+{
+	pg_assert_same(array(), workspace_ai_module_reads_callerless(array('bookings')), 'every booking read is given the asker');
 }
 
 // The application's scope is checked first; then the person's.

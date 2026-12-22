@@ -214,12 +214,12 @@ function api_bookings_ready_or_fail() {
 
 // Which staff member's bookings the owner reaches: null for every one, a
 // staff id for a role-3 staff member. The scope ceiling keeps anyone else
-// out; this is the second safety.
-function api_bookings_scope() {
+// out; this is the second safety. $owner is the calling application's when
+// left out; a caller without one (Pinegrap AI's read in a panel request)
+// passes the person who asked.
+function api_bookings_scope($owner = null) {
 
-	$app = api_current_app();
-
-	$scope = pg_booking_agenda_user_scope($app['owner']);
+	$scope = pg_booking_agenda_user_scope(($owner !== null) ? $owner : api_current_app()['owner']);
 
 	if ($scope === false) {
 
@@ -283,9 +283,17 @@ function api_bookings_offered_services() {
 
 function api_bookings_list($params) {
 
+	api_bookings_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_bookings_list() for one owner: the calling application's, or the
+// person who asked an assistant.
+function api_bookings_list_for($owner, $params) {
+
 	api_bookings_ready_or_fail();
 
-	$scope = api_bookings_scope();
+	$scope = api_bookings_scope($owner);
 
 	$statuses = api_booking_list_statuses(isset($params['status']) ? $params['status'] : '');
 
@@ -370,9 +378,16 @@ function api_bookings_list($params) {
 
 function api_bookings_get($params) {
 
+	api_bookings_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_bookings_get() for one owner, as api_bookings_list_for().
+function api_bookings_get_for($owner, $params) {
+
 	api_bookings_ready_or_fail();
 
-	api_booking_answer($params['id'], api_bookings_scope());
+	api_booking_answer($params['id'], api_bookings_scope($owner));
 
 }
 

@@ -282,8 +282,8 @@ function api_calendars_list($params) {
 
 }
 
-// api_calendars_list() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendars_list() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendars_list_for($owner, $params) {
 
 	api_calendars_require();
@@ -318,8 +318,8 @@ function api_calendar_events_list($params) {
 
 }
 
-// api_calendar_events_list() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendar_events_list() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendar_events_list_for($owner, $params) {
 
 	api_calendars_require();
@@ -475,8 +475,8 @@ function api_calendar_events_get($params) {
 
 }
 
-// api_calendar_events_get() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendar_events_get() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendar_events_get_for($owner, $params) {
 
 	api_calendars_require();
@@ -1472,8 +1472,8 @@ function api_calendar_locations_list($params) {
 
 }
 
-// api_calendar_locations_list() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendar_locations_list() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendar_locations_list_for($owner, $params) {
 
 	api_calendar_locations_require($owner);
@@ -1498,8 +1498,8 @@ function api_calendar_locations_get($params) {
 
 }
 
-// api_calendar_locations_get() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendar_locations_get() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendar_locations_get_for($owner, $params) {
 
 	api_calendar_locations_require($owner);
@@ -1710,8 +1710,8 @@ function api_calendar_event_reservations($params) {
 
 }
 
-// api_calendar_event_reservations() for one owner: the calling application's, or the person
-// who asked an assistant.
+// api_calendar_event_reservations() for one owner: the calling
+// application's, or the person who asked an assistant.
 function api_calendar_event_reservations_for($owner, $params) {
 
 	api_calendars_require();
