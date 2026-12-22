@@ -137,6 +137,8 @@ $law_fonts = array(
 // any palette in both themes; a tint mixed with color-mix() comes after a
 // plain fallback.
 $law_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="corporate"],[data-pg-look="corporate"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Source Serif 4",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:0;--pg-heading-line-height:1.2}',
@@ -185,7 +187,7 @@ $law_css = implode("\n", array(
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.4',
+    'version'     => '1.3.5',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.

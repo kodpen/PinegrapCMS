@@ -2780,6 +2780,31 @@ function pg_design_template_user_styles($names, $extra_css = '')
 }
 
 /**
+ * The rule that lets a template header's menu wrap when the visitor's text
+ * is larger than the usual 16 px. The menu opens in one row from a px
+ * breakpoint (navbar-expand-lg, -xl) while its links and gaps are in rem, so
+ * at a large text size the row runs off the window.
+ *
+ * A rem in a media query is the browser's own text size: each band ends just
+ * under the rem width its px start has at 16 px, so none of them holds at
+ * the usual size, whatever the window. For a menu whose links break onto a
+ * second line inside the row there; one whose links always fit takes
+ * Bootstrap's flex-lg-wrap / flex-xl-wrap class instead.
+ *
+ * @param string $expand  'lg' or 'xl', the navbar-expand-* of the header
+ * @return string  CSS for the template's own rules
+ */
+function pg_design_template_large_text_nav_css($expand)
+{
+    $bands = array();
+    foreach (array(992, 1200, 1400, 1600, 1920) as $px) {
+        if ($expand === 'xl' && $px < 1200) continue;
+        $bands[] = '(min-width:' . $px . 'px) and (max-width:' . number_format($px / 16 - 0.01, 2, '.', '') . 'rem)';
+    }
+    return '@media ' . implode(',', $bands) . '{.navbar-expand-' . $expand . ' .navbar-nav{flex-wrap:wrap}}';
+}
+
+/**
  * A template's `assets` 'css' list given the framework rows the editor adds
  * on load (_ensureBootstrapSentinels() in style_designer.js): the
  * 'bootstrap-css' row first and the 'bootstrap-icons' row right after it.

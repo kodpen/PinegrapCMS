@@ -164,6 +164,8 @@ $museum_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $museum_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="editorial"],[data-pg-look="editorial"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Fraunces",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Work Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
@@ -220,7 +222,7 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.2.1',
+    'version'     => '2.2.2',
     // Publish switches these on in Site Settings, Features: the request
     // forms and the volunteer form, the event calendar, the shop (tickets,
     // membership, gifts), the dated tickets an admission gives and the map

@@ -136,6 +136,8 @@ $social_fonts = array(
 // too. Colours are tokens only, so they follow any palette in both themes.
 // A tint mixed with color-mix() comes after a plain fallback.
 $social_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="modern-soft"],[data-pg-look="modern-soft"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15}',
@@ -194,7 +196,7 @@ $social_css = implode("\n", array(
 
 return array(
     'name'        => lang('Social Community'),
-    'version'     => '1.1.1',
+    'version'     => '1.1.2',
     'framework'   => 'bootstrap5',
     'order'       => 78,
     'icon'        => 'bi-camera',

@@ -301,7 +301,7 @@ $header = function () use ($el, $link, $icon, $span, $image, $categories, $categ
         $el('nav', 'navbar navbar-expand-lg py-0 border-top', lang('Category Bar'), array(
             $el('div', 'container', lang('Category Bar Container'), array(
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav flex-lg-wrap w-100 gap-lg-2', lang('Nav Menu'), $items),
+                    $el('ul', 'navbar-nav w-100 gap-lg-2', lang('Nav Menu'), $items),
                 ), array('id' => 'ps-nav')),
             )),
         ), array('smartActive' => true)),
@@ -3197,6 +3197,8 @@ foreach ($pages as $i => $p) {
 // draw everything else. They keep a palette's primary and second coloured
 // text readable where the page's own colours do not reach it.
 $store_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     // The numbered steps of the affiliate page: a round badge of one size.
     '.ps-step-number{width:2rem;height:2rem}',
     // Light theme, grey sections: Coral's primary is made readable on the

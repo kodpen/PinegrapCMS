@@ -228,7 +228,7 @@ $ds_css = implode("\n", array(
 
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.2.0',
+    'version'     => '1.2.1',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment, lesson and contact pages are, the courses the theory lessons
     // are followed as and the contact page's map.

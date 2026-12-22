@@ -215,7 +215,7 @@ $florist_css = implode("\n", array(
 
 return array(
     'name'        => lang('Florist'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // What Publish switches on when it is off (Settings › Features and the
     // shop): the request forms and the shop with its gift card, reviews and
     // Favourites.

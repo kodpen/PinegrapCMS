@@ -101,7 +101,7 @@ $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs
 
 return array(
     'name'        => lang('Bike Shop'),
-    'version'     => '1.0.1',
+    'version'     => '1.0.2',
     'framework'   => 'bootstrap5',
     'order'       => 147,
     'icon'        => 'bi-bicycle',

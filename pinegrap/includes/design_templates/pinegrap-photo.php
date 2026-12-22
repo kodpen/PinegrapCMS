@@ -230,7 +230,7 @@ $photo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce', 'maps'),

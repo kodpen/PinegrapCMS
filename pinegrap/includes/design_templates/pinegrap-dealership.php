@@ -197,7 +197,7 @@ $dealership_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.2.3',
+    'version'     => '2.2.4',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the stock and the contact page are, and the contact page's
     // map.
