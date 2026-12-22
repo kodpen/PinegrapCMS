@@ -19,7 +19,7 @@ module: design_variables
 ## What does the stylesheet hold?
 - `pg_design_variables_css($model, $defaults)`: the head `/*! pg-theme {"kind":"variables","version":1,...} */`, then three rules: `:root, [data-bs-theme]` (type, spacing, shape), `:root, [data-bs-theme=light]` and `[data-bs-theme=dark]` (colours).
 - Every variable writes its own `--pg-var-<key>` token (custom ones `--pg-var-c-<key>`). Only a value that differs from `$defaults` also writes the theme tokens it drives: colour roles through `_pg_theme_role()` (brand = primary, accent = secondary), surface `--bs-body-bg`, text `--bs-body-color`, neutral `--bs-secondary-color`, fonts, size, weights, line height, line width, the radius ladder, the shadow preset. So a file of untouched defaults changes nothing a page reads.
-- A changed brand or accent also resets the role's `-line` tokens and the primary's check marks, or a pale palette's would outlive it.
+- A changed brand or accent also resets the role's `-line` tokens, its soft band shade and the primary's check marks, or the palette's would outlive it.
 - Scale, base unit and section rhythm drive no theme token yet: only `--pg-var-*` (read by bound nodes from DV3).
 - The head stays under `PG_DESIGN_VARIABLES_HEAD_MAX` (8192 bytes); `pg_design_theme_read_header()` reads only 4096 and knows only `look` and `palette`, so a variables file is read by `pg_design_variables_stored()` (`design_themes.php`) over its first 8256 bytes.
 
