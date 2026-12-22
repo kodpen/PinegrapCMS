@@ -26,12 +26,14 @@
  *                                             .bg-accent, <mark>
  */
 
-/* ── Buttons ─────────────────────────────────────────────────────────────── */
+/* ── The edge of a filled part ───────────────────────────────────────────── */
 
-/* A filled button keeps the brand colour as its fill in both colour modes. On a
-   dark page its border is drawn in the line colour, so a colour as dark as the
-   page still shows the button's shape. A light page, and a light section inside
-   a dark one, has no edge colour: the border is the fill's there. */
+/* A part filled with the brand colour keeps that fill in both colour modes. On a
+   dark page its outline is drawn in the line colour, so a colour as dark as the
+   page still shows the part's shape: on the border where the part has one, else
+   as an inner ring of one pixel, which changes no size. A light page, and a
+   light section inside a dark one, has no edge colour: the border is the fill's
+   there, and a ring, written without a fallback, is no shadow at all. */
 [data-bs-theme=dark] {
     --pg-primary-edge: var(--pg-primary-line);
     --pg-secondary-edge: var(--pg-secondary-line);
@@ -41,6 +43,8 @@
     --pg-primary-edge: initial;
     --pg-secondary-edge: initial;
 }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
 
 .btn-primary {
     --bs-btn-color: var(--pg-on-primary, #fff);
@@ -120,6 +124,17 @@
     color: var(--pg-on-secondary, #fff) !important;
 }
 
+/* A badge has no border. One on a see-through fill is not a filled part. */
+.text-bg-primary:where(.badge:not([class*="bg-opacity-"])),
+.bg-primary:where(.badge:not([class*="bg-opacity-"])) {
+    box-shadow: inset 0 0 0 1px var(--pg-primary-edge);
+}
+
+.text-bg-secondary:where(.badge:not([class*="bg-opacity-"])),
+.bg-secondary:where(.badge:not([class*="bg-opacity-"])) {
+    box-shadow: inset 0 0 0 1px var(--pg-secondary-edge);
+}
+
 /* The colour as text: a palette colour too light (or, in dark mode, too
    dark) to read on the page is written in its readable shade. */
 .text-primary {
@@ -192,7 +207,7 @@
 .form-check-input:checked,
 .form-check-input[type=checkbox]:indeterminate {
     background-color: var(--bs-primary);
-    border-color: var(--bs-primary);
+    border-color: var(--pg-primary-edge, var(--bs-primary));
 }
 
 /* The tick, the radio's dot, the dash of an indeterminate checkbox and the
@@ -256,17 +271,35 @@
     --bs-nav-pills-link-active-bg: var(--bs-primary);
 }
 
+.nav-link:where(.nav-pills .active, .nav-pills .show > *) {
+    box-shadow: inset 0 0 0 1px var(--pg-primary-edge);
+}
+
 .pagination {
     --bs-pagination-focus-box-shadow: 0 0 0 var(--bs-focus-ring-width) var(--bs-focus-ring-color);
     --bs-pagination-active-color: var(--pg-on-primary, #fff);
     --bs-pagination-active-bg: var(--bs-primary);
-    --bs-pagination-active-border-color: var(--bs-primary);
+    --bs-pagination-active-border-color: var(--pg-primary-edge, var(--bs-primary));
+}
+
+/* Half of the looks give the page numbers no border: the ring makes up what the
+   border lacks of one pixel. A focused number shows the focus halo instead. */
+.page-link:where(.active, .active > *) {
+    box-shadow: inset 0 0 0 max(0px, 1px - var(--bs-pagination-border-width)) var(--pg-primary-edge);
 }
 
 .list-group {
     --bs-list-group-active-color: var(--pg-on-primary, #fff);
     --bs-list-group-active-bg: var(--bs-primary);
-    --bs-list-group-active-border-color: var(--bs-primary);
+    --bs-list-group-active-border-color: var(--pg-primary-edge, var(--bs-primary));
+}
+
+/* A row of a flush list has no border at its sides: the ring goes all the way
+   round and the lines above and below take the fill. The row's own variables are
+   read, so an active row in another role's colour keeps that colour. */
+:where([data-bs-theme=dark] .list-group-flush) > .list-group-item.active {
+    border-color: var(--bs-list-group-active-bg);
+    box-shadow: inset 0 0 0 1px var(--bs-list-group-active-border-color);
 }
 
 .dropdown-menu {
@@ -274,10 +307,23 @@
     --bs-dropdown-link-active-bg: var(--bs-primary);
 }
 
+.dropdown-item:where(.active, :active) {
+    box-shadow: inset 0 0 0 1px var(--pg-primary-edge);
+}
+
 .progress,
 .progress-stacked {
     --bs-progress-bar-color: var(--pg-on-primary, #fff);
     --bs-progress-bar-bg: var(--bs-primary);
+}
+
+/* A bar with a background class of another role has no edge. */
+.progress-bar:where(.bg-primary, .text-bg-primary, :not([class*="bg-"])) {
+    box-shadow: inset 0 0 0 1px var(--pg-primary-edge);
+}
+
+.progress-bar:where(.bg-secondary, .text-bg-secondary) {
+    box-shadow: inset 0 0 0 1px var(--pg-secondary-edge);
 }
 
 .accordion {

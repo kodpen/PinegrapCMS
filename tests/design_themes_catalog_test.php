@@ -310,6 +310,37 @@ function test_design_themes_catalog_bridge_draws_the_filled_button_border_in_the
 	}
 }
 
+// The other parts filled with the brand colour are found on a dark page the same
+// way. A part with a border draws it in the edge colour; a part without one takes
+// an inner ring, which has no fallback on purpose: without an edge (a light page,
+// a palette without a line) the declaration is void and no shadow is drawn.
+function test_design_themes_catalog_bridge_outlines_the_other_filled_parts_in_the_line_colour()
+{
+	$bridge = (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css');
+	$edge = 'var(--pg-primary-edge, var(--bs-primary))';
+	$checked = ".form-check-input:checked,\n.form-check-input[type=checkbox]:indeterminate";
+	pg_assert_same('var(--bs-primary)', design_themes_catalog_test_raw($bridge, $checked, 'background-color'), 'a checked control stays the brand colour');
+	pg_assert_same($edge, design_themes_catalog_test_raw($bridge, $checked, 'border-color'), 'a checked checkbox, radio and switch draws its border in the edge');
+	foreach (array('.pagination' => '--bs-pagination-active', '.list-group' => '--bs-list-group-active') as $part => $var) {
+		pg_assert_same('var(--bs-primary)', design_themes_catalog_test_raw($bridge, $part, $var . '-bg'), $part . ': the active fill stays the brand colour');
+		pg_assert_same($edge, design_themes_catalog_test_raw($bridge, $part, $var . '-border-color'), $part . ': the active border is the edge, the fill without one');
+	}
+	foreach (array('primary', 'secondary') as $role) {
+		$ring = 'inset 0 0 0 1px var(--pg-' . $role . '-edge)';
+		pg_assert_same($ring, design_themes_catalog_test_raw($bridge, '.bg-' . $role . ':where(.badge:not([class*="bg-opacity-"]))', 'box-shadow'), 'a ' . $role . ' badge takes the inner ring');
+		pg_assert_contains('.text-bg-' . $role . ':where(.badge:not([class*="bg-opacity-"])),' . "\n", $bridge, 'so does .text-bg-' . $role);
+		pg_assert_same($ring, design_themes_catalog_test_raw($bridge, $role === 'primary' ? '.progress-bar:where(.bg-primary, .text-bg-primary, :not([class*="bg-"]))' : '.progress-bar:where(.bg-secondary, .text-bg-secondary)', 'box-shadow'), 'a ' . $role . ' progress bar takes the inner ring');
+	}
+	foreach (array('.nav-link:where(.nav-pills .active, .nav-pills .show > *)', '.dropdown-item:where(.active, :active)') as $part) {
+		pg_assert_same('inset 0 0 0 1px var(--pg-primary-edge)', design_themes_catalog_test_raw($bridge, $part, 'box-shadow'), $part . ' takes the inner ring');
+	}
+	// A look may give the page numbers no border: the ring makes up what the
+	// border lacks of one pixel, and nothing beside a border of its own.
+	pg_assert_same('inset 0 0 0 max(0px, 1px - var(--bs-pagination-border-width)) var(--pg-primary-edge)', design_themes_catalog_test_raw($bridge, '.page-link:where(.active, .active > *)', 'box-shadow'), 'the active page number is outlined in a look without borders');
+	// A ring with a fallback would put a shadow on the parts of a light page.
+	pg_assert_false((bool)preg_match('/box-shadow:[^;]*var\(--pg-(primary|secondary)-edge,/', $bridge), 'no ring falls back to a colour');
+}
+
 // Danger text and the outline danger button read 4.5:1 in dark mode (#9097):
 // Bootstrap keeps its light red there. Light mode and fills stay Bootstrap's.
 function test_design_themes_catalog_bridge_gives_dark_mode_a_readable_danger()
