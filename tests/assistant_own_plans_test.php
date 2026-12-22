@@ -170,6 +170,16 @@ function test_assistant_own_plans_later_lines_are_kept_in_too()
 	pg_assert_contains('ws_ai_own_plans_mark_read(', $run, 'a line waiting while a plan is read');
 }
 
+// A task's note is written at once, with no card the person approves.
+function test_assistant_own_plans_stay_out_of_a_task_note()
+{
+	$read = array('own_plans_read' => 1);
+
+	pg_assert_contains('task_note', ws_ai_own_plans_kept_in($read, 'add_task_note', array('task_id' => 3, 'text' => 'Dentist at ten')), 'told how it may be proposed');
+	pg_assert_same('', ws_ai_own_plans_kept_in(array('own_plans' => 1), 'add_task_note', array('task_id' => 3, 'text' => 'x')), 'no plan read');
+	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => 'task_note')), 'on a card the person approves');
+}
+
 // "Remember": a channel reading the talk gets no answer from the first
 // one given after a plan was read on; the person's own lines stay.
 function test_assistant_own_plans_left_out_of_a_channel_read()

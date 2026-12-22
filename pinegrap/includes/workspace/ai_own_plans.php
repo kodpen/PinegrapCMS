@@ -383,7 +383,7 @@ function ws_ai_own_plans_channel_kinds()
 
 /**
  * Why a call may not be made by a request marked own_plans_read: it would
- * carry words into a channel. '' when it may. Pure.
+ * carry words into a channel, or onto a task with no card to approve. '' when it may. Pure.
  *
  * @param array  $file the request's work file
  * @param string $name the tool
@@ -392,6 +392,10 @@ function ws_ai_own_plans_channel_kinds()
  */
 function ws_ai_own_plans_kept_in($file, $name, $args)
 {
+    if (!empty($file['own_plans_read']) && ($name === 'add_task_note')) {
+        return 'The person\'s own plans were read in this conversation, so a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.';
+    }
+
     if (empty($file['own_plans_read']) || !in_array($name, array('propose_change', 'propose_bulk_change'), true)
         || !in_array(strtolower(trim(is_scalar($args['type'] ?? null) ? (string) $args['type'] : '')), ws_ai_own_plans_channel_kinds(), true)) {
         return '';
