@@ -850,6 +850,12 @@
   background: var(--pgie-surface);
 }
 
+/* Pressed: the dark theme's tint is see-through, so it lies over the rail's
+   own surface and the tools under the button stay covered. */
+.pgie-rail .pgie-layersbtn.on {
+  background: linear-gradient(var(--pgie-pw), var(--pgie-pw)), var(--pgie-surface);
+}
+
 .pgie-rail .pgie-layersbtn::before {
   content: "";
   position: absolute;
