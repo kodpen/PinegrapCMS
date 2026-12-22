@@ -282,4 +282,8 @@ function test_bakery_footer_hours_are_in_the_text_font()
 	$footer = json_encode(_test_bk_load()['footer'], JSON_UNESCAPED_UNICODE);
 	pg_assert_contains('07:00–19:00', $footer, 'the footer has the hours');
 	pg_assert_same(false, strpos($footer, 'pbk-price'), 'no price class in the footer');
+	// The class keeps its use on the pages: the hours table's figures.
+	$used = 0;
+	foreach (_test_bkp_pages() as $page) $used += substr_count(json_encode($page), 'pbk-price');
+	pg_assert_true($used > 0, 'pbk-price is used on a page');
 }
