@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 
 function assistant_own_plans_test_source($file)
 {
@@ -178,6 +179,26 @@ function test_assistant_own_plans_stay_out_of_a_task_note()
 	pg_assert_contains('task_note', ws_ai_own_plans_kept_in($read, 'add_task_note', array('task_id' => 3, 'text' => 'Dentist at ten')), 'told how it may be proposed');
 	pg_assert_same('', ws_ai_own_plans_kept_in(array('own_plans' => 1), 'add_task_note', array('task_id' => 3, 'text' => 'x')), 'no plan read');
 	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => 'task_note')), 'on a card the person approves');
+}
+
+// A daily plan has more times on a quarter than its line tells: it says so,
+// and one read by its id tells the times that come.
+function test_assistant_own_plans_times_left_out_are_said()
+{
+	$plan = array('id' => 4, 'title' => 'Run', 'note' => '', 'all_day' => false, 'start' => '2026-10-01', 'end' => '2026-10-01', 'start_time' => '07:00', 'end_time' => '07:30', 'repeat' => 'daily', 'repeat_every' => 1, 'repeat_until' => '');
+	$times = array_fill(0, 91, array('start' => '2026-12-23', 'start_time' => '07:00'));
+	$line = ws_ai_own_plans_line($plan, $times, false);
+
+	pg_assert_same(31, count($line['times']));
+	pg_assert_same(60, $line['more_times'] ?? null, 'the times the line does not hold');
+	pg_assert_false(isset(ws_ai_own_plans_line($plan, array_slice($times, 0, 31), false)['more_times']), 'all of them told');
+
+	$row = array('id' => 4, 'starts_at' => strtotime('2026-10-01 07:00'), 'ends_at' => strtotime('2026-10-01 07:30'), 'all_day' => 0, 'repeat_frequency' => 'yearly', 'repeat_interval' => 1, 'repeat_until' => 0);
+	list($days, $coming) = ws_ai_own_plans_coming($row, array(), strtotime('2026-12-22 15:00'));
+	pg_assert_same('2026-12-22 to 2027-12-22', $days);
+	pg_assert_same(array('2027-10-01'), array_column($coming, 'start'), 'the next one, a year away');
+	pg_assert_same(array(), ws_ai_own_plans_coming($row, array('2027-10-01'), strtotime('2026-12-22 15:00'))[1], 'one taken out stays out');
+	pg_assert_same(array('', array()), ws_ai_own_plans_coming(array('repeat_frequency' => '') + $row, array(), time()), 'a plan that does not repeat');
 }
 
 // "Remember": a channel reading the talk gets no answer from the first

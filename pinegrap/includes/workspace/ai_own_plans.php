@@ -237,7 +237,7 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
         return array();
     }
 
-    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note. Only their own; one a colleague opened to them is not here. It reads: a plan is never added, changed or deleted with it.', array(
+    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note. A repeating plan is listed once: start and end are its first time, times the days it falls on (more_times: how many more there are; read fewer days for them). Only their own; one a colleague opened to them is not here. It reads: a plan is never added, changed or deleted with it.', array(
         'from' => array('type' => 'string', 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
         'to'   => array('type' => 'string', 'description' => 'The last day, YYYY-MM-DD; 30 days after from when left out; at most a year.'),
         'id'   => array('type' => 'integer', 'description' => 'One plan by its id, in place of the days.'),
@@ -287,9 +287,34 @@ function ws_ai_own_plans_line($plan, $times, $whole)
         $line['times'] = array_map(function ($time) {
             return trim($time['start'] . ' ' . $time['start_time']);
         }, array_slice((array) $times, 0, 31));
+
+        if (count((array) $times) > 31) {
+            $line['more_times'] = count((array) $times) - 31;
+        }
     }
 
     return $line;
+}
+
+/**
+ * The times of a repeating plan from today on, a year at most, for the one
+ * plan read by its id: its own start is the series' first day. Pure.
+ *
+ * @param array    $plan  ws_personal_plans row
+ * @param string[] $skips the days taken out of it
+ * @param int      $now
+ * @return array the days read ('' for a plan that does not repeat), the times
+ */
+function ws_ai_own_plans_coming($plan, $skips, $now)
+{
+    if (!ws_personal_plan_repeats($plan)) {
+        return array('', array());
+    }
+
+    $today = date('Y-m-d', (int) $now);
+    $to = strtotime($today . ' 00:00:00 +366 days');
+
+    return array($today . ' to ' . date('Y-m-d', $to - 1), ws_api_personal_plan_times($plan, strtotime($today . ' 00:00:00'), $to, $skips));
 }
 
 /**
@@ -322,7 +347,13 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
             return array('error' => 'The person has no plan of their own with this id.');
         }
 
-        $lines[] = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), array(), true);
+        list($days, $times) = ws_ai_own_plans_coming($plan, ws_personal_plan_skips(array($id))[$id] ?? array(), time());
+
+        if ($days !== '') {
+            $told['days'] = $days;
+        }
+
+        $lines[] = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), $times, true);
     } else {
         $day = function ($value) {
             return is_string($value) ? trim($value) : null;
@@ -383,7 +414,8 @@ function ws_ai_own_plans_channel_kinds()
 
 /**
  * Why a call may not be made by a request marked own_plans_read: it would
- * carry words into a channel, or onto a task with no card to approve. '' when it may. Pure.
+ * carry words into a channel, or onto a task with no card to approve. ''
+ * when it may. Pure.
  *
  * @param array  $file the request's work file
  * @param string $name the tool
