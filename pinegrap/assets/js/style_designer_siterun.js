@@ -667,7 +667,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var more = capsMenu(plan).concat((plan.there || []).filter(function (t) { return t.index < 0; }).map(function (t) { return { name: t.name, address: t.address }; }));
         m.header = m.header.concat(more);
         m.footer = m.footer.concat(more);
-        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -707,6 +707,19 @@ StyleDesigner.definePart('siterun', function (K) {
             };
         }
         return b;
+    }
+
+    // A request that cannot be called back, asked once: after a Stop its
+    // answer still comes (and its work is done), so "Go on" takes that
+    // answer instead of asking again. The run forgets it (`answered()`)
+    // once the answer is taken, so a refused one can be asked again.
+    function askOnce(name, ask) {
+        if (!run.asked[name]) run.asked[name] = ask();
+        return run.asked[name];
+    }
+
+    function answered(name) {
+        delete run.asked[name];
     }
 
     function current() {
@@ -857,8 +870,9 @@ StyleDesigner.definePart('siterun', function (K) {
         // makes none of them again.
         var had = run.tabs.filter(function (p) { return K.pages.indexOf(p) !== -1; });
         if (had.length) plan = Object.assign({}, plan, { kit: Object.assign({}, plan.kit, { tabs: tabRows(had, K._pgTreeOf, K.sharedCache) }) });
-        host.kit(plan, run.shared).then(function (r) {
+        askOnce('kit', function () { return host.kit(plan, run.shared); }).then(function (r) {
             if (!run || run.end || run.tok !== tok) return;
+            answered('kit');
             if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
             run.kitKeys = Array.isArray(r.keys) ? r.keys.slice() : [];
             run.caps = capsMade(run.plan, run.kitKeys);
@@ -866,7 +880,9 @@ StyleDesigner.definePart('siterun', function (K) {
             run.later = Array.isArray(r.later) ? r.later.slice() : [];
             review();
         }, function () {
-            if (run && !run.end && run.tok === tok) finish('rose', _sdT('The pages the site needs could not be added.'), true);
+            if (!run || run.end || run.tok !== tok) return;
+            answered('kit');
+            finish('rose', _sdT('The pages the site needs could not be added.'), true);
         });
     }
 

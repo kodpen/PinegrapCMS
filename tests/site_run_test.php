@@ -1025,3 +1025,95 @@ JS
 	pg_assert_true(strpos($out['line'], 'Also 2 pages the site needs to work: sign-in, account and the like. And 3 pages for what your brief asks for: Member posting.') !== false, 'counted apart: ' . $out['line']);
 	pg_assert_true(strpos($out['line'], 'Not made: Jobs. You can add it later in the editor.') !== false, 'what did not come is named');
 }
+
+/**
+ * A stand-in host for the runs below: one plan page drawn already, its
+ * build at once, and the requests a test holds open in `hold`.
+ */
+function site_run_test_held($body)
+{
+	return site_run_test_node(<<<'JS'
+var log = [];
+var hold = {};
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }];
+var built = {};
+function img(src) { return { type: 'content', props: { contentType: 'image', src: src, alt: '' }, children: [] }; }
+var tree = { children: [{ type: 'semantic', props: { _sketchPhoto: 'olive grove' }, children: [img('https://picsum.photos/seed/a/800/600'), img('https://picsum.photos/seed/b/800/600')] }] };
+function held(name) { return function () { log.push(name); return new Promise(function (r) { hold[name] = r; }); }; }
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { log.push('write'); return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function () { log.push('build'); pages[0].built = { uid: 'u1' }; built.u1 = true; return Promise.resolve({ ok: true }); } };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { pageOf: function (uid) { return built[uid] ? { key: 't1' } : null; }, treeOf: function () { return tree; }, drawPage: function () {} }; },
+	build: function () { return { site: function () { return { name: 'S', path: '/' }; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	zoom: function () {},
+	tab: function (p) { return { key: p.key, name: 'home', title: 'Home' }; },
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {}
+};
+function line() { var c = document.body.children[0]; return c ? c.innerHTML : ''; }
+function acts() { var a = document.body.children[0].children.filter(function (c) { return c.className === 'sd-sr-acts'; })[0]; return a ? a.children : []; }
+function goOn() { acts()[0].handlers.click({ stopPropagation: function () {} }); }
+function later(steps) { if (steps.length) setTimeout(function () { steps[0](); later(steps.slice(1)); }, 10); }
+function plan(more) { return Object.assign({ brief: { name: 'S' }, pages: [{ name: 'Home', address: 'home', menu: 'main' }] }, more || {}); }
+JS
+	. "\n" . $body . "\n");
+}
+
+/**
+ * Stop while the site's own pages are being added: their tabs still land,
+ * so "Go on" takes that answer and does not ask for them a second time.
+ */
+function test_site_run_kit_asked_once_over_a_stop()
+{
+	$out = site_run_test_held(<<<'JS'
+host.kit = held('kit');
+var kit = { parts: ['search'], pages: [], stands: {} };
+part.start(host, plan({ kit: kit }));
+later([
+	function () { part.stop(); goOn(); },
+	function () { hold.kit({ ok: true, count: 2, keys: ['k1', 'k2'], later: ['Cookie Policy'] }); },
+	function () {
+		console.log(JSON.stringify({ log: log, line: line().indexOf('Also 2 pages the site needs to work') !== -1 && line().indexOf('Legal pages left for later: Cookie Policy.') !== -1 }));
+	}
+]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('build', 'write', 'kit'), $out['log'], 'one request for the site\'s own pages');
+	pg_assert_true($out['line'], 'the pages that landed are counted and the later rows named');
+}
+
+// The answer that lands before "Go on" counts too, and a refused one is
+// asked again by "Try again".
+function test_site_run_kit_landed_while_stopped()
+{
+	$out = site_run_test_held(<<<'JS'
+host.kit = held('kit');
+part.start(host, plan({ kit: { parts: ['search'], pages: [], stands: {} } }));
+later([
+	function () { part.stop(); hold.kit({ ok: false, message: 'down' }); },
+	function () { goOn(); },
+	function () { log.push(line().indexOf('down') !== -1); goOn(); },
+	function () { hold.kit({ ok: true, count: 1, keys: ['k1'] }); },
+	function () { console.log(JSON.stringify({ log: log, line: line().indexOf('Also 1 page the site needs to work.') !== -1 })); }
+]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('build', 'write', 'kit', true, 'kit'), $out['log'], 'the refusal is said, then asked again');
+	pg_assert_true($out['line'], 'the second answer counts');
+}
