@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_till');
 
@@ -119,6 +120,15 @@ if (!$_POST) {
     $balance = (int) $till['balance'];
     $kind_labels = array('cash' => lang('Cash'), 'bank' => lang('Bank'), 'pos' => lang('Card terminal'), 'credit_card' => lang('Credit card'));
 
+    // The head of the printed cash book: the form above it is not printed.
+    $output_paper_head = erp_statement_print_head(lang('Cash Book'), (string) $till['name'], array(
+        lang('Type') => $kind_labels[(string) $till['kind']] ?? (string) $till['kind'],
+        lang('Bank') => (string) $till['bank_name'],
+        lang('IBAN') => (string) $till['iban'],
+        lang('Balance') => html_entity_decode($money($balance), ENT_QUOTES, 'UTF-8'),
+        lang('Period') => erp_statement_print_period($movements),
+    ), (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false));
+
     // The read-only accountant sees the till's details without a way to
     // change or delete it.
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
@@ -126,7 +136,7 @@ if (!$_POST) {
     echo
     pg_page_shell([
         'title' => lang('Edit Till'),
-        'extra classes' => 'erp erp_cash pg-measure-edit',
+        'extra classes' => 'erp erp_cash pg-measure-edit erp-paper-screen',
         'icon' => 'erp',
         'heading' => h($till['name']),
         'heading_description' => lang('The till, and every movement through it.'),
@@ -197,8 +207,8 @@ if (!$_POST) {
     </div>
     ' . ($readonly ? '</fieldset>' : '</form>') . '
 
-    <div class="row">
-        <div class="col-12">
+    <div class="row erp-paper">
+        <div class="col-12">' . $output_paper_head . '
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . lang('Cash Book') . '
