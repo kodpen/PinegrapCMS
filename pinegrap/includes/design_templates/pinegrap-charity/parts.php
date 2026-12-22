@@ -527,7 +527,7 @@ $appeal_hero = function ($key, $donors) use ($el, $heading, $para, $link, $span,
             $span(str_replace('{var}', (string)$donors, lang('{var} donors')), 'pg-charity-figure', lang('Donor')),
         )),
         $para(lang('Choose Your Gift'), 'small fw-semibold text-body-secondary mb-2'),
-        $el('div', 'pg-charity-amounts mb-3', lang('Amounts'), $amounts),
+        $el('div', 'pg-charity-amounts pch-amounts mb-3', lang('Amounts'), $amounts),
         $link(lang('Donate'), $give, 'btn btn-primary btn-lg w-100 mb-3'),
         $el('p', 'small text-body-secondary d-flex align-items-center gap-2 mb-0', lang('Note'), array(
             $icon('bi-shield-check', 'text-primary'),
@@ -1095,10 +1095,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.jpg,.jpeg,.png,.heic') u
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

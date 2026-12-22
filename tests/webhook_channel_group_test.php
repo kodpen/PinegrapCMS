@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_change_events.php');
 function webhook_channel_group_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	// The calls, not the comments that name them.
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
@@ -80,7 +82,7 @@ function test_webhook_channel_group_every_workspace_event_names_its_channel()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php'), array(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php'));
 
 	foreach ($files as $file) {
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		if (preg_match_all("~pg_announce\('(workspace\.[a-z_.]+)',~", $source, $found, PREG_OFFSET_CAPTURE)) {
 			foreach ($found[1] as $match) {
@@ -150,14 +152,14 @@ function test_webhook_channel_group_routes_take_the_group()
 
 	pg_assert_same(array('webhooks.create', 'webhooks.update', 'webhooks.update_post'), $taken);
 
-	pg_assert_contains("'channel_group_id' => 'integer?'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/webhooks.php'), 'the answer says null for a whole-site subscription');
+	pg_assert_contains("'channel_group_id' => 'integer?'", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/webhooks.php'), 'the answer says null for a whole-site subscription');
 }
 
 // The group and the events are checked before the rehearsal stops and
 // before anything is written.
 function test_webhook_channel_group_checked_before_the_write()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/webhooks.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/webhooks.php');
 
 	foreach (array('function api_webhooks_create(' => 'api_webhook_store(', 'function api_webhooks_update(' => 'UPDATE api_webhooks SET') as $start => $write) {
 		$body = substr($source, (int) strpos($source, $start));

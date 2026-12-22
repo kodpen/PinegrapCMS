@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     validate_token_field();
 
-    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back'));
+    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back', 'shown'));
 
     $action = (string) ($_POST['wt_action'] ?? '');
     $table = ws_wtable((int) ($_POST['wt_table'] ?? 0));
@@ -646,6 +646,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ws_wtable_link_texts($viewer, $columns, $read)), $lookup_targets);
                 $answer['revision'] = (int) $read[0]['revision'];
                 $answer['cells'] = (object) ws_wtable_grid_row_cells($columns, $shapes, $read[0], $people, true);
+
+                // The totals lines under the grid, when it has them.
+                $shown = ws_wtable_grid_shown_ids($field('shown'));
+
+                if (!empty($shown)) {
+                    $answer['totals'] = ws_wtable_grid_saved_totals((int) $table['id'], $columns, $shown, $back_qs);
+                }
             }
 
             header('Content-Type: application/json; charset=utf-8');
@@ -1404,20 +1411,7 @@ if (!$table) {
     $totals_switch = '';
 
     if (!empty($total_columns) && !empty($page['rows'])) {
-        $totals = ws_wtable_rows_totals($columns, $totals_all ? (array) $query_rows : $page['rows']);
-        $names = array('sum' => lang('Sum'), 'avg' => lang('Average'), 'min' => lang('Smallest'), 'max' => lang('Largest'));
-
-        $texts = array();
-
-        foreach ($columns as $column_id => $column) {
-            foreach ($names as $key => $label) {
-                if (isset($totals[(string) $column_id])) {
-                    $texts[(string) $column_id][$key] = ws_wtable_query_total_text($column, $totals[(string) $column_id][$key]);
-                }
-            }
-        }
-
-        $totals_foot = ws_wtable_grid_totals_foot(array_keys($columns), $texts, $names, $can_write ? 2 : 0);
+        $totals_foot = ws_wtable_grid_totals_html($columns, $totals_all ? (array) $query_rows : $page['rows'], $can_write);
         $totals_switch = '<div class="pg-seg" role="group" aria-label="' . h(lang('Totals over')) . '">';
 
         foreach (array('page' => lang('Rows shown'), 'all' => $query_on ? lang('All matching rows') : lang('All rows')) as $key => $label) {
@@ -1493,7 +1487,7 @@ if (!$table) {
     // it turns into fields.
     if ($can_write && !empty($columns)) {
         $grid_script = ws_wtable_pick_style() . pg_js_bundle_tags('assets/js/workspace_wtable_grid.min.js') . '
-<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns, ws_ref_types($viewer), $team))) . '</script>';
+<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns, ws_ref_types($viewer), $team, ltrim($page_qs, '&')))) . '</script>';
     }
 
     // "Filter" in the bar holds the query bar; what it sets is a tag under

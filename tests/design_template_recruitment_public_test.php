@@ -225,6 +225,16 @@ function test_recruitment_public_no_fixed_dates()
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }
 
+// A page's address is translated as well: it stays a slug in Turkish.
+function test_recruitment_public_addresses_are_slugs_in_turkish()
+{
+	$map = pg_test_language_map('tr');
+	foreach (_test_rcp_pages() as $key => $p) {
+		$name = $map[$p['name']] ?? $p['name'];
+		pg_assert_true((bool)preg_match('/^[a-z0-9-]+$/', $name), "$key: the Turkish address is a slug, not '$name'");
+	}
+}
+
 // Every literal has its Turkish; an application reads "başvuru", a
 // candidate "aday", an employer "işveren", a consultant "danışman".
 function test_recruitment_public_turkish_words()

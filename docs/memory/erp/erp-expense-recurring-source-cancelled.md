@@ -4,7 +4,7 @@ description: Cancelling the expense a repeat was started from stops that repeat 
 ---
 
 ## What happens to a repeat when its expense is cancelled?
-- `erp_expense_cancel()` stops every active recurrence whose `source_expense_id` is the cancelled expense, in the cancel's own transaction (`erp_expense_recurrences_stop_for_cancel()`): status `stopped`, `stopped_by` the canceller, `last_error` "Stopped: the expense it repeats was cancelled.", shown on the expense's Repeats card and on the repeating expenses list like any stop reason.
+- `erp_expense_cancel()` stops every active recurrence whose `source_expense_id` is the cancelled expense, in the cancel's own transaction and before the till is touched, the order the run locks them in (`erp_expense_recurrences_stop_for_cancel()`): status `stopped`, `stopped_by` the canceller, `last_error` "Stopped: the expense it repeats was cancelled.", shown on the expense's Repeats card and on the repeating expenses list like any stop reason.
 - It returns `repeat_stopped`; Edit expense then says "The expense was cancelled and its repeat stopped." (or "…, its money put back into the till and its repeat stopped." for a paid one).
 - The "Cancel the expense" confirm says "Cancel this expense? It repeats, so its repeat stops too; the expenses it wrote stay." when `erp_expense_recurrences_stopped_by_cancel()` finds such a repeat.
 - The API cancel (`POST /erp/expenses/{id}/cancel`) goes through the same function, so it stops the repeat too.

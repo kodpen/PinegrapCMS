@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
@@ -110,7 +111,7 @@ function test_workspace_wtable_shares_flow_gate()
 // and the bell line written as a line of its own.
 function test_workspace_wtable_shares_writes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
 
 	preg_match('/^function ws_wtable_share_set\(\$viewer, \$table, \$data\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	$body = isset($match[1]) ? $match[1] : '';
@@ -126,6 +127,6 @@ function test_workspace_wtable_shares_writes()
 	preg_match('/^function ws_wtable_share_remove_check\(.*?\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	pg_assert_contains("ws_wtable_may(\$access, 'manage')", isset($match[1]) ? $match[1] : '', 'only the owner takes a share back');
 
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 	pg_assert_contains("case 'wtable_shared':", $notify, 'the bell describes the line');
 }

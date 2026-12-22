@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_MENU')) {
 	define('PG_SETTINGS_MENU', true);
 }
@@ -32,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function settings_workspace_mcp_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // A stand-in for the settings liveform: what reached it.

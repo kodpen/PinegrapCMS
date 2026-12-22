@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function confirm_button_dialog_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 }
 
 function confirm_button_dialog_part($js, $start)
@@ -197,8 +199,8 @@ function test_confirm_button_dialog_ctrl_s_stays_out_of_the_page_behind()
 // designer's dialog asked a second time after the yes.
 function test_confirm_button_dialog_designer_delete_asked_once()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php');
-	$sd = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_system_style.php');
+	$sd = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true(preg_match('/<button[^>]*id="sd-delete-style"[^>]*>/', $php, $match) === 1, 'the designer Delete button is there');
 	pg_assert_contains("getElementById('sd-delete-style')", $sd);

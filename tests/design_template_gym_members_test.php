@@ -155,3 +155,16 @@ function test_gym_members_turkish_words()
 		if (preg_match('/\bMemberships?\b/', $key)) pg_assert_true(mb_stripos($map[$key], 'üyelik', 0, 'UTF-8') !== false, "'$key' says üyelik");
 	}
 }
+
+// The Details tab is one text for every product of the shop, so each line
+// must hold on a monthly plan, on the renewed plan and on a gift card.
+function test_gym_members_product_details_hold_for_every_product()
+{
+	$details = _test_gym_load()['part']['catalog']['details'];
+	$text = implode("\n", $details);
+	pg_assert_contains(lang('Unlimited, Renewed Monthly'), $text, 'the renewed plan is named');
+	pg_assert_contains(lang('gift card'), $text, 'the gift card is named');
+	pg_assert_false(strpos($text, 'buy the plan again before it ends') !== false, 'the renewed plan is not told to be bought again');
+	$map = pg_test_language_map('tr');
+	foreach ($details as $line) pg_assert_true(!empty($map[$line]), "Turkish for '$line'");
+}

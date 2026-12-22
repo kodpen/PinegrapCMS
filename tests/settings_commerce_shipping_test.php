@@ -17,13 +17,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
 
 // The part of commerce.php from one card's id to the next card or the next
 // part's heading comment.
 function settings_commerce_ship_test_card($id)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 	$open = '<div id="' . $id . '" class="pg-set-card">';
 	$start = strpos($source, $open);
 
@@ -47,7 +48,7 @@ function settings_commerce_ship_test_card($id)
 // One function's body in a file under pinegrap/.
 function settings_commerce_ship_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {
@@ -146,7 +147,7 @@ function test_settings_commerce_ship_stock_locations()
 	pg_assert_contains('name="stock_location_card"', $card, 'the card still says it was posted');
 	pg_assert_contains('href="view_stock_moves.php"', $card, 'the stock history lead kept');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 	pg_assert_contains('class="pg-switch" value="1" name="stock_location_enabled[', $source, 'a location\'s on switch is a pg-switch');
 	pg_assert_contains('pg_commerce_settings_reveal_script()', $source, 'the pane prints the reveal script');
 }

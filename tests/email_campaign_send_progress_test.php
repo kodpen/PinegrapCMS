@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function email_campaign_send_progress_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
 }
 
 function test_email_campaign_send_refreshes_only_without_script()

@@ -20,11 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_side_branch_test_source($file = 'workspace_side.js')
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 }
 
 // One function of the script's top level, from its line to the closing
@@ -251,7 +252,7 @@ function test_workspace_side_branch_drag_moves_the_box()
 // The fold's look: its rules beside the list's, the touch rule.
 function test_workspace_side_branch_rules()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains('.ws-menu-side .ws-branch-toggle {', $css);
 	pg_assert_contains('.ws-menu-side .ws-side-branch {', $css);

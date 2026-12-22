@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function picture_menu_keys_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js');
 }
 
 function picture_menu_keys_function($js, $name)

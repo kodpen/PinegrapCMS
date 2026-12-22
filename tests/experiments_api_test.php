@@ -214,3 +214,22 @@ function test_api_experiment_present_binned_pages_named_without_prefix()
 	pg_assert_same('home', $out['page_name'], 'the live page in the bin');
 	pg_assert_same('home-b', $out['variants'][1]['page_name'], 'the variant draft in the bin');
 }
+
+// The route says why a p_value below 0.05 can stand beside significant false:
+// a few visits are not called a result.
+function test_api_experiment_significant_told_with_its_minimum()
+{
+	$out = api_experiment_present(_test_api_experiment_row(), array(
+		'a' => array('id' => '71', 'draft_page_id' => '0', 'variant_key' => 'a', 'weight' => '50', 'page_name' => null, 'views' => 3, 'goals' => 3),
+		'b' => array('id' => '72', 'draft_page_id' => '91', 'variant_key' => 'b', 'weight' => '50', 'page_name' => 'home-b', 'views' => 3, 'goals' => 0),
+	));
+	pg_assert_true($out['variants'][1]['p_value'] < 0.05, 'p below 0.05');
+	pg_assert_same(false, $out['variants'][1]['significant'], 'but too few visits');
+
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'experiments.list') {
+			pg_assert_contains('at least 5 conversions and 5 visits without one', $route['details']);
+			pg_assert_true(strpos($route['description'], 'significant below 0.05') === false, 'not by the p_value alone');
+		}
+	}
+}

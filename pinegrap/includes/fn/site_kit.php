@@ -202,12 +202,14 @@ function _pg_site_kit_page_header($tpl, $title, $lead)
     return $fill($header);
 }
 
-// A tree whose h1 with the page's old title shows the new one. Pure.
+// A tree whose h1 with the page's old title shows the new one. Titles are
+// plain text and a heading prints its text as markup. Pure.
 function _pg_site_kit_retitle($node, $old, $new)
 {
     if (!is_array($node)) return $node;
-    if (isset($node['props']['tag'], $node['props']['text']) && $node['props']['tag'] === 'h1' && $node['props']['text'] === $old) {
-        $node['props']['text'] = $new;
+    if (isset($node['props']['tag'], $node['props']['text']) && $node['props']['tag'] === 'h1'
+        && ($node['props']['text'] === $old || $node['props']['text'] === htmlspecialchars($old, ENT_NOQUOTES, 'UTF-8'))) {
+        $node['props']['text'] = htmlspecialchars($new, ENT_NOQUOTES, 'UTF-8');
     }
     foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
         $node['children'][$i] = _pg_site_kit_retitle($child, $old, $new);

@@ -50,8 +50,8 @@ foreach ($positions as $p) $position_titles[] = $p['title'];
 $position_titles[] = lang('Open application');
 
 // The statuses, in the order a matter moves through them.
-$consultation_statuses = array(lang('Received'), lang('Conflict check'), lang('Consultation scheduled'), lang('Engaged'), lang('Declined'));
-$application_statuses = array(lang('Received'), lang('Invited to interview'), lang('Offer made'), lang('Not taken forward'));
+$consultation_statuses = array(lang('Request received'), lang('Conflict check'), lang('Consultation scheduled'), lang('Engaged'), lang('Declined'));
+$application_statuses = array(lang('Application received'), lang('Invited to interview'), lang('Offer made'), lang('Not taken forward'));
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
@@ -256,7 +256,7 @@ foreach ($positions as $p) {
                 $heading('h2', $p['title'], 'h5 fw-semibold mb-2'),
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $el('a', 'btn btn-sm btn-outline-primary align-self-start mt-auto', lang('Link'), array(
-                    $span(lang('Apply'), '', lang('Link Text')),
+                    $span(lang('Apply now'), '', lang('Link Text')),
                     $span($p['title'], 'visually-hidden', lang('Name')),
                 ), array('href' => '{{page:application}}?' . $consultation_query(array('position' => $p['title'])))),
             )),
@@ -288,10 +288,10 @@ $consultation_pages[] = array(
     'key'              => 'application',
     'name'             => lang('apply'),
     'folder'           => 'public',
-    'title'            => lang('Apply'),
+    'title'            => lang('Apply for a Job'),
     'meta_description' => lang('Apply for a position at the firm: your CV and a few words about you.'),
     'form'             => array(
-        'form_name'            => lang('Applications'),
+        'form_name'            => lang('Job Applications'),
         'confirmation_message' => lang('Thank you, your application has reached us. We answer every application within two weeks.'),
         'confirmation_page_id' => '{{tab:application_view}}',
         'auto_registration'    => 1,
@@ -303,7 +303,7 @@ $consultation_pages[] = array(
         'confirm_page_id'      => '{{tab:email_application_received}}',
     ),
     'tree'             => $page(array(
-        $page_header(lang('Apply'), lang('Your CV and a few words about you. We answer every application within two weeks.')),
+        $page_header(lang('Apply for a Job'), lang('Your CV and a few words about you. We answer every application within two weeks.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -323,7 +323,7 @@ $consultation_pages[] = array(
     'key'     => 'application_view',
     'name'    => lang('application'),
     'folder'  => 'registration',
-    'title'   => lang('Application'),
+    'title'   => lang('Job Application'),
     'search'  => false,
     'sitemap' => false,
     'tree'    => $page(array($widget('application_detail')), false),
@@ -334,11 +334,11 @@ $consultation_pages[] = array(
     'key'     => 'staff_applications',
     'name'    => lang('applications'),
     'folder'  => 'private',
-    'title'   => lang('Applications'),
+    'title'   => lang('Job Applications'),
     'search'  => false,
     'sitemap' => false,
     'tree'    => $staff_page(array(
-        $page_header(lang('Applications'), lang('Every application, newest first, with its position and status.')),
+        $page_header(lang('Job Applications'), lang('Every application, newest first, with its position and status.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array($widget('staff_applications_list'))),
         )),
@@ -419,7 +419,7 @@ $consultation_row = function ($staff = false) use ($el, $span, $icon, $bind, $pe
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Consultation'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -427,13 +427,13 @@ $consultation_row = function ($staff = false) use ($el, $span, $icon, $bind, $pe
 
 // An application in the staff's list.
 $application_row = function () use ($el, $span, $icon, $bind, $person_name) {
-    return $el('a', 'list-group-item list-group-item-action p-3', lang('Application'), array(
+    return $el('a', 'list-group-item list-group-item-action p-3', lang('Job Application'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $el('span', 'fw-semibold', lang('Applicant'), array_merge($person_name(), array(
                 $span(' · ', 'text-body-secondary', lang('Text')),
-                $span(lang('Legal Intern'), 'text-body-secondary fw-normal', lang('Position'), $bind('position')),
+                $span(lang('Legal Intern'), 'text-body-secondary fw-normal', lang('Position applied for'), $bind('position')),
             ))),
-            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Application received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
             $el('span', 'd-inline-flex align-items-center gap-1', lang('Sent'), array($icon('bi-calendar3'), $span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')))),
@@ -509,7 +509,7 @@ $record_title = function ($kind, $sample, $field) use ($el, $heading, $para, $sp
             $para($kind, 'small text-uppercase fw-semibold text-primary mb-1'),
             $heading('h1', $sample, 'h3 fw-semibold mb-0', $bind($field)),
         )),
-        $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.
@@ -613,7 +613,7 @@ $consultation_widgets = array(
                 $col(array($field('lw-con-email', lang('Email'), $input('lw-con-email', 'email', 'email', 'email', true, array('contact_field' => 'email_address')))), '6'),
                 $col(array($field('lw-con-phone', lang('Phone'), $input('lw-con-phone', 'tel', 'phone', 'tel', true, array('contact_field' => 'mobile_phone')))), '6'),
             ), '3'),
-            $field('lw-con-status', lang('Status'), $select('lw-con-status', 'status', '', $consultation_statuses, false, lang('Received'), array('office_use_only' => true))),
+            $field('lw-con-status', lang('Status'), $select('lw-con-status', 'status', '', $consultation_statuses, false, lang('Request received'), array('office_use_only' => true))),
             $agree('lw-con-consent', 'consent', lang('I agree that the firm keeps these details to answer my request and check for conflicts, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
@@ -749,7 +749,7 @@ $consultation_widgets = array(
         'slug'   => 'form',
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
-            $field('lw-app-position', lang('Position'), $select('lw-app-position', 'position', lang('Choose a position…'), $position_titles, true, '', array('url_param' => 'position'))),
+            $field('lw-app-position', lang('Position applied for'), $select('lw-app-position', 'position', lang('Choose a position…'), $position_titles, true, '', array('url_param' => 'position'))),
             $row(array(
                 $col(array($field('lw-app-first-name', lang('First Name'), $input('lw-app-first-name', 'text', 'first_name', 'given-name', true, array('contact_field' => 'first_name')))), '6'),
                 $col(array($field('lw-app-last-name', lang('Last Name'), $input('lw-app-last-name', 'text', 'last_name', 'family-name', true, array('contact_field' => 'last_name')))), '6'),
@@ -762,7 +762,7 @@ $consultation_widgets = array(
                 $attr('type', 'file'), $attr('name', 'cv'), $attr('accept', '.pdf,.doc,.docx,.odt'), $attr('required', ''),
             ), '_cf' => array('upload_folder_id' => '{{folder:private}}'))), 'mb-3', lang('PDF or Word.')),
             $field('lw-app-letter', lang('A few words about you'), $textarea('lw-app-letter', 'cover_letter', 6)),
-            $field('lw-app-status', lang('Status'), $select('lw-app-status', 'status', '', $application_statuses, false, lang('Received'), array('office_use_only' => true))),
+            $field('lw-app-status', lang('Status'), $select('lw-app-status', 'status', '', $application_statuses, false, lang('Application received'), array('office_use_only' => true))),
             $agree('lw-app-consent', 'consent', lang('I agree that the firm keeps my application to consider it, as its privacy notice explains.'), true),
             $captcha(),
             $submit(lang('Send Application'), 'btn btn-primary btn-lg px-4'),
@@ -787,7 +787,7 @@ $consultation_widgets = array(
             array(
                 $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Application Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
-                        $record_title(lang('Application'), lang('Legal Intern'), 'position'),
+                        $record_title(lang('Job Application'), lang('Legal Intern'), 'position'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
                             $detail(lang('Applicant'), '', lang('Applicant'), $person_name(), true),
                             $detail(lang('Sent'), '', lang('Sent'), array_merge(array('text' => lang('Date')), $bind('submitted_date_and_time'))),
@@ -862,13 +862,13 @@ $consultation_widgets = array(
             $mail_heading(lang('A new application')),
             $mail_para(lang('It came from the careers page. Read the CV, then set the status on the application\'s page.')),
             $mail_box(array(
-                $mail_line(lang('Position'), array($span(lang('Legal Intern'), '', lang('Position'), $bind('position')))),
+                $mail_line(lang('Position applied for'), array($span(lang('Legal Intern'), '', lang('Position applied for'), $bind('position')))),
                 $mail_line(lang('Applicant'), $person_name()),
                 $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
                 $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
                 $mail_line(lang('Profile link'), array($span('https://example.com/profile', '', lang('Link'), $bind('profile_link')))),
                 $mail_line(lang('A few words about you'), array($span($sample_letter, '', lang('Text'), $bind('cover_letter')))),
-            ), lang('Application')),
+            ), lang('Job Application')),
             $mail_button(lang('Open the application'), '{{page:application_view}}?r=^^reference_code^^'),
             $mail_reference(),
         )),
@@ -879,8 +879,8 @@ $consultation_widgets = array(
             $mail_greeting(),
             $mail_para(lang('Thank you for your interest in the firm. We read every application and answer within two weeks.')),
             $mail_box(array(
-                $mail_line(lang('Position'), array($span(lang('Legal Intern'), '', lang('Position'), $bind('position')))),
-            ), lang('Application')),
+                $mail_line(lang('Position applied for'), array($span(lang('Legal Intern'), '', lang('Position applied for'), $bind('position')))),
+            ), lang('Job Application')),
             $mail_button(lang('Open my application'), '{{page:application_view}}?r=^^reference_code^^'),
             $mail_new_account(),
         )),

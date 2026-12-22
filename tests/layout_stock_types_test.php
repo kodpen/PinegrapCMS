@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
 
@@ -147,7 +148,7 @@ function test_layout_dry_run_names_held_settings()
 
 function test_layout_editor_twin()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('_sdClassicTreeSeed(_buildStarterTree(o.kind), o.tree)', $js, 'the editor puts the layout settings into the starter');
 	pg_assert_contains('_sdClassicTreeSeed(_buildStarterTree(o.kind), o.tree), function (newId, newName)', $js, 'beside a custom layout too');
 	pg_assert_contains("_sdT('The widget has no setting for: {var}. The page loses it.'", $js, 'the confirm names what the widget cannot hold');

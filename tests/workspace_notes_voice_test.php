@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 
 function ws_notes_voice_test_screen()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // A recording is kept as a note's file (ws_note_file_store_bytes() refuses
@@ -86,6 +87,6 @@ function test_ws_notes_voice_wiring()
 	pg_assert_contains("drawVoices(current.body || '');", $screen);
 	pg_assert_contains('drawVoices(field.value());', $screen);
 	pg_assert_contains('voicesLater();', $screen);
-	pg_assert_contains("'notes_voice'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php'));
-	pg_assert_contains("'notes_voices'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php'));
+	pg_assert_contains("'notes_voice'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php'));
+	pg_assert_contains("'notes_voices'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php'));
 }

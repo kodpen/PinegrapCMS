@@ -19,14 +19,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_composer_phone_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 function workspace_composer_phone_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // The rules of every phone block (@media (max-width: 767.98px)) of the sheet.

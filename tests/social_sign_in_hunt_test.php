@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_a_provider_that_is_off_is_not_another_way_in()
 {
 	pg_assert_same(false, pg_signin_other_way_in(3, array('google', 'microsoft'), array('microsoft'), 'microsoft'),
@@ -32,7 +34,7 @@ function test_a_provider_that_is_off_is_not_another_way_in()
 
 function test_can_remove_asks_which_providers_are_on()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
 	$start = strpos($source, 'function pg_signin_can_remove(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -57,12 +59,12 @@ function test_the_new_member_notice_waits_for_the_account_that_was_opened()
 
 function test_every_end_of_a_provider_sign_in_sends_the_new_member_notice()
 {
-	$signin = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$signin = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_same(true, strpos($signin, 'pg_signin_opened_mark($user_id)') < strpos($signin, 'pg_mfa_gate($user_id'),
 		'marked before the second step can end the request');
 
 	foreach (array('signin.php', 'mfa.php', 'device_limit.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$notice = strpos($source, 'pg_signin_opened_notice($user_id)');
 		pg_assert_same(true, ($notice !== false) && ($notice > strpos($source, 'pg_session_sign_in($user_id')), $file . ' sends it after signing in');
 	}
@@ -78,7 +80,7 @@ function test_the_second_step_goes_back_to_the_screen_the_button_was_on()
 	pg_assert_same(array('membership_entrance.php', ''), pg_signin_step_origin('membership', '/join'),
 		'the membership screen');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_same(true, strpos($source, 'pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return)') !== false,
 		'signin.php hands both to the second step');
 }
@@ -91,13 +93,13 @@ function test_the_membership_hand_over_reaches_the_designed_page()
 	pg_assert_same('/pinegrap/membership_entrance.php?send_to=%2Fmembers', pg_signin_membership_landing('', '/pinegrap/membership_entrance.php', '/members'),
 		'no designed page: the classic screen');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_same(true, strpos($source, 'pg_signin_membership_landing(pg_signin_membership_page_url()') !== false, 'signin.php asks for it');
 }
 
 function test_an_answer_that_comes_after_the_provider_was_turned_off_is_refused()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
 	$start = strpos($source, 'function pg_signin_finish(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	$enabled = strpos($body, '!pg_signin_enabled($key)');

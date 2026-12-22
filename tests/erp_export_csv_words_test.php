@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
@@ -64,7 +66,7 @@ function test_erp_export_payment_method_label()
 
 function test_erp_export_invoices_csv_writes_the_status_in_words()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
 	$start = strpos($src, 'function erp_export_rows_csv_invoices(');
 	pg_assert_true($start !== false, 'the invoices row builder exists');
 	$body = substr($src, $start, strpos($src, "\nfunction ", $start + 10) - $start);
@@ -93,13 +95,13 @@ function test_erp_export_receipts_csv_writes_a_cancellation_signed()
 	pg_assert_same(13, count($rows[0]), 'every row has the thirteen columns');
 	pg_assert_same(13, count($rows[1]), 'the cancel row too');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
 	pg_assert_contains("lang('Receipt ID'), lang('Cancelled receipt ID'));", $src, 'the thirteenth heading');
 }
 
 function test_erp_export_receipts_fetch_takes_their_cancellations()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
 	$start = strpos($src, 'function erp_export_fetch_receipts(');
 	$body = substr($src, $start, strpos($src, "\nfunction ", $start + 10) - $start);
 

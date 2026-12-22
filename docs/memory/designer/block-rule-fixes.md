@@ -21,12 +21,17 @@ module: designer_block_rule_fixes
 - Only a rule that is the whole line, at the top level, byte for byte the old text. One changed character, a rule inside `@media`, a comment or a string, or one ending a selector list stays. There is no near match.
 - The markup is not touched: classes a block's markup gained or lost with the correction stay as saved, so such a block gets its rule's part of the correction only.
 - It pauses past the pass budget and goes on after the last id (`data/temp/upgrade_block_rule_fixes_<hash>.json`, dropped after ten minutes). A second run changes no byte.
+- The first change in each table raises the page cache's generation. Steps that run again at the version the site already had (another beta build, Repair Software) end with the same cache key, so stored pages kept the old rule for up to the cache's lifetime. An update to a new version needs no raise: the version is part of the key.
+
+## Which places need no walk?
+- Page revisions, drafts and scheduled pages hold the tree and the settings, a shared component only its tree; the rules are in the design. An e-mail page reads its design's User Styles. A design in the Recycle Bin keeps its `style` row and is walked with the rest.
 
 ## Which corrections are in the first list?
 - `pg-museum-no` (#17457); `pg-restaurant-plate`, `-menu`, `-counter`, `-evening`, `pg-wedding-invite`, `pg-wedding-rule`, `pg-photo-strip`, `-sheet`, `-exif` (#17474).
 - Not in it: `pg-wedding-quote` and `pg-photo-step`, which were added, and App Studio's `pg-appstudio-switch` (#17457), whose saved copies still read 3.43:1 in dark mode without a palette.
+- Missing: seven rules corrected before the list existed, `pg-campsite-marker` and `pg-cn-stages` first (#17717).
 
 ## How is it tested?
-- `tests/designer_block_rule_fixes_test.php`: every row, a changed rule, text that is no rule, the walk, a pause, a second run.
+- `tests/designer_block_rule_fixes_test.php`: every row, a changed rule, text that is no rule, the walk, a pause, a second run, the page cache.
 
 Related: docs/memory/designer/designer-theme-light-selector-upgrade.md, docs/memory/designer/designer-block-style.md, docs/memory/designer/designer-block-text-on-primary.md

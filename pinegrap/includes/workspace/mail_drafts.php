@@ -655,7 +655,8 @@ function ws_mail_draft_held_files_unused($lines, $used)
  * and the replies' of the conversations whose channel they read.
  *
  * @param array    $viewer
- * @param array    $filters kind (reply | new | ''), conversation_id, box_id
+ * @param array    $filters kind (reply | new | ''), conversation_id, box_id, q (words
+ *                          of the draft, or of the conversation it answers)
  * @param int      $limit
  * @param array    $cursor  v (created_at), i (id) of the last row, or null
  * @param callable $reached as ws_mail_draft_reached()
@@ -702,6 +703,13 @@ function ws_mail_drafts_list($viewer, $filters, $limit, $cursor = null, $reached
 
     if ((int) ($filters['box_id'] ?? 0) > 0) {
         $where[] = "box_id = '" . (int) $filters['box_id'] . "'";
+    }
+
+    if (trim((string) ($filters['q'] ?? '')) !== '') {
+        $charset = function_exists('pg_list_search_connection_charset') ? pg_list_search_connection_charset() : '';
+        $where[] = '(' . ws_search_like_sql((string) $filters['q'], array('subject', 'to_list', 'cc_list', 'body_text'), $charset)
+            . ' OR conversation_id IN (SELECT c.id FROM ws_mail_conversations c WHERE '
+            . ws_search_like_sql((string) $filters['q'], array('c.subject', 'c.customer_name', 'c.customer_email'), $charset) . '))';
     }
 
     if (is_array($cursor)) {

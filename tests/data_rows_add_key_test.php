@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_data_rows_add_key_is_checked()
@@ -68,13 +69,13 @@ function test_data_rows_add_repeat_answers_the_first_row()
 
 function test_data_rows_add_repeat_is_asked_before_the_address_is_counted()
 {
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data_rows.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/data_rows.php');
 	$repeat = strpos($endpoint, 'pg_data_rows_add_repeat(');
 	$throttle = strpos($endpoint, 'pg_data_rows_throttled(');
 
 	pg_assert_true(($repeat !== false) && ($throttle !== false) && ($repeat < $throttle), 'a repeat counts against no limit by address');
 
-	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
+	$write = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
 	$start = strpos($write, 'function pg_data_rows_write(');
 	$body = substr($write, $start, strpos($write, "\n}\n", $start) - $start);
 

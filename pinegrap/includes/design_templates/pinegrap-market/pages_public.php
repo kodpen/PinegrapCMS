@@ -180,7 +180,7 @@ $public_pages[] = array(
                                 $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary btn-lg px-4'),
                                 $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-secondary btn-lg px-4'),
                             )),
-                            $para(lang('Browse'), 'small fw-semibold text-body-secondary mb-2'),
+                            $para(lang('Browse by category'), 'small fw-semibold text-body-secondary mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Categories'), $hero_categories),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '6'),
@@ -196,7 +196,7 @@ $public_pages[] = array(
         // The categories, each opening its part of the categories page.
         $el('section', 'py-5 border-top', lang('Categories'), array(
             $container(array(
-                $section_header(lang('Browse'), lang('Shop by category'), lang('All categories'), '{{page:categories}}'),
+                $section_header(lang('Categories'), lang('Shop by category'), lang('All categories'), '{{page:categories}}'),
                 $rise($row($category_tiles, '3'), 100),
             )),
         )),
@@ -397,7 +397,7 @@ $public_pages[] = array(
             lang('Send a piece back within 30 days, whichever shop it came from; ask from your account and we tell you how.'),
             array(lang('One return address for every shop'), lang('Refunds to the card you paid with'), lang('Food and made-to-measure pieces are not returnable once opened or made')),
             $photo('returns', 1200, 900), lang('A parcel being taped shut for its return'), true, lang('returns, refund, exchange, money back'), 'py-5 bg-body-tertiary'),
-        $market_band('reviews', lang('Reviews'), lang('Tell the maker what you think'),
+        $market_band('reviews', lang('Customer reviews'), lang('Tell the maker what you think'),
             lang('Every maker\'s page carries the reviews of the people who bought from them; we read every one, and so do they.'),
             array(lang('Stars and a few words on the maker\'s page or under the piece you bought'), lang('Photos of the piece at home are welcome'), lang('A problem goes to Help, not a review: we answer it faster')),
             $photo('review', 1200, 900), lang('A handmade bowl of fruit on a kitchen table'), false, lang('reviews, ratings, feedback')),
@@ -413,7 +413,7 @@ $sell_reasons = array(
     array('icon' => 'bi-people', 'title' => lang('Buyers who care how it is made'), 'text' => lang('Your shop sits beside a small number of makers, chosen by hand, not thousands.')),
 );
 $sell_steps = array(
-    array(lang('Apply'), lang('Tell us about your work and send a few photos; it takes ten minutes.')),
+    array(lang('Apply to sell'), lang('Tell us about your work and send a few photos; it takes ten minutes.')),
     array(lang('We get to know you'), lang('We call or visit, see the work and agree the pieces and prices together.')),
     array(lang('Your shop opens'), lang('Your page, story and products go live, and the market tells its readers.')),
     array(lang('You keep making'), lang('We send you the orders to make or restock, and pay for what has sold every month.')),
@@ -503,7 +503,7 @@ $about_values = array(
 );
 $about_figures = array(
     array((string)count($sellers), lang('makers')),
-    array((string)count($categories), lang('categories')),
+    array((string)count($categories), lang('product categories')),
     array((string)count($cities), lang('cities')),
     array('30', lang('days to return')),
 );

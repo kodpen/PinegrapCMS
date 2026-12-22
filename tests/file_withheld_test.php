@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 function test_file_withheld_is_the_dkim_key()
@@ -64,12 +65,12 @@ function file_withheld_test_section($source, $start)
 // well.
 function test_file_withheld_is_asked_by_the_file_doors()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_zip.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_zip.php');
 
 	$doors = array(
 		'function pg_explorer_handle_file_get('   => 'file_get_contents(',
@@ -107,7 +108,7 @@ function file_withheld_test_asks_first($section, $asked, $acted)
 // paperclip).
 function test_file_withheld_is_asked_by_the_workspace_doors()
 {
-	$library = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
+	$library = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
 
 	pg_assert_true(file_withheld_test_asks_first(file_withheld_test_section($library, 'function ws_library_refusal('), 'pg_file_withheld($name)', 'ws_upload_refused('), 'the picker shows it as one that cannot be picked');
 	pg_assert_true(file_withheld_test_asks_first(file_withheld_test_section($library, 'function ws_library_file('), "pg_file_withheld(\$row['name'])", "'ok' => true"), 'the picker does not hand it on');
@@ -157,7 +158,7 @@ function test_file_withheld_prepare_file_name_asks_the_stored_name()
 // overwrites them; both ask the rule before they touch the disk.
 function test_file_withheld_is_asked_by_the_designer_file_doors()
 {
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 
 	$between = function ($start, $end) use ($designer) {
 		$from = strpos($designer, $start);

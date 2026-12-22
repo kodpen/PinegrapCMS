@@ -243,6 +243,20 @@ function test_brewery_assembly_home_and_tours()
 	pg_assert_contains('{{page:book_online}}', json_encode(_tpl_threads_page($tpl, 'tours')['tree']), 'the tours lead to the private tastings');
 }
 
+// An event row's day has a column of its own width, so the titles under each
+// other start on one line however long the day is written.
+function test_brewery_assembly_event_days_share_a_column()
+{
+	$tpl = _test_bw_asm_tpl();
+	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
+	pg_assert_contains('.pbw-date-col{min-width:', $css, 'the column has a width');
+	foreach (array('home_events', 'events_list') as $key) {
+		$days = _test_bw_asm_with_class($tpl['widgets'][$key]['tree'], 'pbw-date');
+		pg_assert_same(1, count($days), $key . ': a row shows its day');
+		pg_assert_contains('pbw-date-col', $days[0]['props']['cssClass'], $key . ': the day stands in the column');
+	}
+}
+
 // The nodes of a tree whose class list holds $class, depth first.
 function _test_bw_asm_with_class($tree, $class)
 {

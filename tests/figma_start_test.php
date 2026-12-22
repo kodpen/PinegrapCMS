@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/figma.php');
 
 function figma_start_test_frame($id)
@@ -210,7 +211,7 @@ function test_figma_report_notes_pictures_never_fetched()
 // source check: the reads need Figma.
 function test_figma_import_start_marks_a_refused_token()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
 	$start = substr($source, strpos($source, 'function pg_figma_import_start('));
 	$start = substr($start, 0, strpos($start, "\n}\n"));
 	pg_assert_contains('pg_figma_connection_refused()', $start, 'the start marks the token');
@@ -252,11 +253,11 @@ function test_figma_work_file_name()
 // source check: the window's close is a browser event.
 function test_figma_abandoned_start_stops()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_figma.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_figma.js');
 	pg_assert_contains("pgUI.dialog.on(win, 'hidden'", $js, 'the window\'s close is heard');
 	pg_assert_true(substr_count($js, 'abandon(s)') >= 3, 'close, a failed finish and Back abandon the import');
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
 	pg_assert_contains('pg_figma_stop_targets(', $php);
-	$sweep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
+	$sweep = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
 	pg_assert_contains('pg_figma_import_stop_path(', $sweep, 'the sweep stops a work file before removing it');
 }

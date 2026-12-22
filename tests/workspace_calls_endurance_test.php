@@ -19,12 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of calls.php, or ''.
 function workspace_calls_endurance_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -52,7 +53,7 @@ function workspace_calls_endurance_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -101,8 +102,8 @@ function test_workspace_calls_endurance_a_window_without_its_place()
 	pg_assert_true(strpos($sweep, 'ws_call_member_is_gone(') !== false, 'the clean-up takes silent members out');
 	pg_assert_true(strpos($sweep, 's.from_member_id = m.id') !== false, 'by their own newest signal (idx_from)');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$guests = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$guests = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 
 	pg_assert_true(strpos($actions, "!empty(\$request['again'])") !== false && strpos($guests, "!empty(\$request['again'])") !== false, 'the panel and the guest page pass Join here');
 	pg_assert_true(strpos($actions, "(int) (\$request['member_id'] ?? 0)") !== false && strpos($guests, "(int) (\$request['member_id'] ?? 0)") !== false, 'and the window\'s place');
@@ -166,7 +167,7 @@ JS
 
 function test_workspace_calls_endurance_the_browser_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, 'createOffer({ iceRestart: true })') !== false, 'the route is found again with an ICE restart');
 	pg_assert_true(strpos($js, "window.addEventListener('online'") !== false, 'when the device comes back online');
@@ -178,7 +179,7 @@ function test_workspace_calls_endurance_the_browser_wiring()
 
 function test_workspace_calls_endurance_the_phone_layout()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-call:not\(\.is-stage\) \{[^}]*left: \.5rem;/', $css) === 1, 'on a phone the window spans the width');
 	pg_assert_true(strpos($css, 'max-height: calc(100dvh - ') !== false, 'and never runs off a short screen (landscape)');

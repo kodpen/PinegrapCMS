@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_stock_plan_bin_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	pg_assert_true($start !== false, $function . ' is there');
 

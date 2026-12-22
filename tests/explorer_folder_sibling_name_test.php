@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_folder_name_in_use_query_compares_in_the_database()
 {
 	$sql = pg_folder_name_in_use_sql(12, ' İzmir ', 34);
@@ -41,7 +43,7 @@ function test_folder_names_are_not_compared_in_php()
 
 function folder_sibling_name_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = (int) strpos($source, 'function ' . $name . '(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 

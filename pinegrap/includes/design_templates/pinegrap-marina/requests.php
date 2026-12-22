@@ -337,11 +337,14 @@ $mn_dates = function ($from = 'arrival_date', $to = 'departure_date') use ($span
 };
 // A detail of a record's card: the label, then the value. $value is either
 // the value's props (its sample text and binding) or, with $children, the
-// nodes it is made of.
+// nodes it is made of. An empty value takes its label with it; nodes are
+// judged by their own pg-field-value element.
 $mn_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $mn_bound = function ($sample, $field) use ($bind) {
@@ -695,8 +698,8 @@ $request_widgets = array(
                 $mn_detail(lang('Boat name'), '', lang('Boat name'), $mn_bound($rq_sample_boat, 'boat_name')),
                 $mn_detail(lang('Type of boat'), '', lang('Type of boat'), $mn_bound($vessel_choices[0], 'vessel')),
                 $mn_detail(lang('Length overall'), '', lang('Length overall'), $mn_bound(lang('12 metres'), 'boat_length')),
-                $mn_detail(lang('Beam'), 'pg-hide-if-empty', lang('Beam'), $mn_bound(lang('4 metres'), 'beam')),
-                $mn_detail(lang('Draught'), 'pg-hide-if-empty', lang('Draught'), $mn_bound(lang('2 metres'), 'draught')),
+                $mn_detail(lang('Beam'), '', lang('Beam'), $mn_bound(lang('4 metres'), 'beam')),
+                $mn_detail(lang('Draught'), '', lang('Draught'), $mn_bound(lang('2 metres'), 'draught')),
                 $mn_detail(lang('Crew'), '', lang('Crew'), $mn_bound('4', 'crew')),
                 $mn_detail(lang('Shore power'), '', lang('Shore power'), $mn_bound($power_choices[0], 'power')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),

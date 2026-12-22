@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // Settings as the card saves them; the firewall switches on unless told.
@@ -277,7 +278,7 @@ function test_seo_ai_crawlers_llms_line()
 // the site publishes one; under a language directory it is sent to the root.
 function test_seo_ai_crawlers_router_dispatch()
 {
-	$router = file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$router = pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
 
 	$dispatch = strpos($router, "(\$item_name_lowercase == 'llms.txt') && router_llms_txt_enabled()");
 	$files = strpos($router, "// Check if item is a file.");

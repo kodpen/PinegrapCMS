@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_ENTRY')) {
 	define('PG_API_ENTRY', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 function assistant_screen_block_test_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
 }

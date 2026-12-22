@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_perf_monitor_shutdown_defers_once()
 {
 	$state = array('start_time' => 1.0);
@@ -30,7 +32,7 @@ function test_perf_monitor_shutdown_defers_once()
 
 function test_perf_monitor_shutdown_closes_session_before_database_work()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/seo.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/seo.php');
 	$start = strpos($source, "\nfunction perf_monitor_shutdown()");
 	pg_assert_true($start !== false, 'perf_monitor_shutdown() is found');
 
@@ -49,7 +51,7 @@ function test_perf_monitor_shutdown_closes_session_before_database_work()
 
 function test_session_state_closes_session_once_read()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/session_state.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/session_state.php');
 	$close = strpos($source, 'session_write_close()');
 	$view = strpos($source, 'pg_session_view_key()');
 	$echo = strpos($source, 'echo json_encode');

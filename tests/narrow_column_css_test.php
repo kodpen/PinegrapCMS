@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The declarations of the first rule whose selector is exactly $selector.
 function narrow_column_css_test_rule($css, $selector)
 {
@@ -31,12 +33,12 @@ function narrow_column_css_test_rule($css, $selector)
 
 function narrow_column_css_test_guest()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/workspace_guest.css');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/workspace_guest.css');
 }
 
 function test_status_row_dot_stays_beside_first_line()
 {
-	$rule = narrow_column_css_test_rule((string) pg_css_bundle_text('assets/css/backend.min.css'), '.pg-job-panel-text:has(> .pg-health-dot:first-child)');
+	$rule = narrow_column_css_test_rule((string) pg_test_css_bundle_text('assets/css/backend.min.css'), '.pg-job-panel-text:has(> .pg-health-dot:first-child)');
 
 	pg_assert_true($rule !== null, 'a label led by its dot has its own rule');
 	pg_assert_true(strpos($rule, 'display: grid') !== false, 'the dot and the words are laid out as a grid');
@@ -46,7 +48,7 @@ function test_status_row_dot_stays_beside_first_line()
 function test_message_table_frame_draws_its_bar()
 {
 	$sheets = array(
-		'panel' => (string) pg_css_bundle_text('assets/css/backend.min.css'),
+		'panel' => (string) pg_test_css_bundle_text('assets/css/backend.min.css'),
 		'guest' => narrow_column_css_test_guest(),
 	);
 

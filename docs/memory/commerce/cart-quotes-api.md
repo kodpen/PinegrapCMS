@@ -17,7 +17,7 @@ module: cart_quotes
 ## Which checks do the screens and the API share?
 - `pg_cart_quote_create_check()` (tables, then the pure `pg_cart_quote_create_refusal()`): the contact is there (for a user-role maker, in their contact groups: `cart-quotes-hunt.md`), `valid_until` is not over, lines clean (at most `PG_CART_QUOTE_MAX_LINES`), each product in the catalogue, out of the Recycle Bin, enabled, no donation. `add_cart_quote.php` puts a `contact_id` / `valid_until` refusal on its field.
 - `pg_cart_quote_open_check()` (pure part `pg_cart_quote_open_refusal()`): the quote is there and open now; cancel and new link both need it.
-- The API maps a refusal in `api_cart_quote_refuse()`: `not_installed` 503 `service_unavailable`, `not_found` 404, `not_open` 409 `cart_quote_not_open` (named in the routes' descriptions, so no catalogue row), a field refusal 422 `validation_failed`.
+- The API maps a refusal in `api_cart_quote_refuse()`: `not_installed` 503 `service_unavailable`, `not_found` 404, `not_open` 409 `cart_quote_not_open` (named in the routes' descriptions, so no catalogue row), a field refusal 422 `validation_failed`. Refused by the API itself: `api/api-cart-quotes-key-codes-hunt.md`.
 
 ## Dry run?
 - All three writes are `dry_run`; `api_dry_run_stop()` sits after the shared check, directly above the write (`api/api-dry-run.md`). A rehearsal makes no link and announces nothing.

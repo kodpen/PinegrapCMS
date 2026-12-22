@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -45,7 +47,7 @@ function ws_api_channel_access_test_routes()
 // The body of one function of api_channel_access.php.
 function ws_api_channel_access_test_source($function)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_access.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_access.php');
 	$body = substr($source, strpos($source, 'function ' . $function . '('));
 
 	return substr($body, 0, strpos($body, "\n}\n"));

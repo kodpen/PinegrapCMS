@@ -15,10 +15,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function of a file under pinegrap/.
 function workspace_acks_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

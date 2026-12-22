@@ -22,7 +22,7 @@ module: files
 - All Design Files: read clean by `design-files-list-hunt.md` the same day; not read again.
 
 ## What was left?
-- The themes list and the Page Style picker list themes in the Recycle Bin, and Edit Theme opens them, while Edit CSS refuses them (404). Whether a theme in the bin is listed and editable is a product question.
+- The themes list and the Page Style picker list themes in the Recycle Bin, and Edit Theme opens them, while Edit CSS refuses them (404). Whether a theme in the bin is listed and editable is a product question; it cannot be made the live theme (`binned-page-theme-screens-hunt.md`).
 - Edit Theme's rename and Create Theme's upload write over a file of the same name on the disk that has no record (`check_name_availability()` reads records only).
 - The theme export writes CSV with `""` quoting while the import reads with `\` as the escape character: a value with `\"` does not come back the same. An empty escape needs PHP 7.4, the code supports 7.1.
 

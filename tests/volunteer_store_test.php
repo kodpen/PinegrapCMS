@@ -21,7 +21,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function volunteer_store_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The step's function, read from the migration file (it is loaded only by

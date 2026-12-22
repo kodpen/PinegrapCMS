@@ -25,7 +25,7 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 - `ws_mail_block_sweep()` in `workspace_recurring_job.php`, before `ws_mail_eml_sweep()`, deletes items with `blocked_at > 0` older than `WS_MAIL_BLOCK_DAYS` (30), row and `.eml` together, 500 a run; a row whose `.eml` will not go waits. The `.eml` sweep skips blocked items.
 
 ## What do the Blocked view and Move to the inbox do? (IB4b, #9531)
-- "Blocked e-mail" is a view of the E-mails screen (`view=blocked`): the blocked mails of the boxes the person may answer in (`ws_mail_blocked_box_ids()`), newest first, at most 200 (`ws_mail_blocked_html()`); no button when the `.eml` is gone, no status, holder or kind filter.
+- "Blocked e-mail" is a view of the E-mails screen (`view=blocked`): the blocked mails of the boxes the person may answer in (`ws_mail_blocked_box_ids()`), newest first, at most 200; no button without the `.eml`; only Mailbox and search narrow it.
 - "Move to the inbox" (architect 2026-11-14, channel 3307; action `ws_mail_unblock`, `ws_mail_unblock()`): deletes the kept row, then takes its `.eml` through `ws_mail_ingest($raw, $box, array('past_block' => true))`, so it becomes a conversation; the screen opens it. The sender stays on the list. If the ingest keeps nothing the row is put back; a missing `.eml` refuses. A Site Log line; refused on a demonstration site.
 
 ## Which schema?

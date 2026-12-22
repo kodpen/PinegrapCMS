@@ -222,3 +222,13 @@ function test_travel_bookings_turkish_words()
 		}
 	}
 }
+
+// Shared keys whose Turkish names another thing: Room reads Salon, Deal
+// reads İşlem.
+function test_travel_bookings_no_word_of_another_thing()
+{
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-travel/*.php') as $file) {
+		$src = file_get_contents($file);
+		foreach (array('Room', 'Deal') as $k) pg_assert_false(strpos($src, "lang('$k')") !== false, basename($file) . " does not say '$k' alone");
+	}
+}

@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
 // The body of one function in a source file, up to the next top-level function.
 function erp_receipt_till_hunt_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -58,7 +59,7 @@ function test_erp_receipt_till_hunt_passive_till_must_be_empty()
 	pg_assert_same('', erp_till_passive_refusal(0, '0', 125000), 'a till already passive is saved as it is');
 	pg_assert_same('', erp_till_passive_refusal(0, '1', 0), 'a passive till may be made active again');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_till.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_till.php');
 	pg_assert_true(strpos($source, 'erp_till_passive_refusal(') !== false, 'the till form asks it');
 }
 
@@ -91,7 +92,7 @@ function test_erp_receipt_till_hunt_rate_refusal_names_its_box()
 	pg_assert_same('exchange_rate', erp_receipt_rate_refusal_field(100, 1000000000000.0), 'a rate the column cannot store is the Exchange rate box');
 	pg_assert_same('amount', erp_receipt_rate_refusal_field(999999999999999, 99999.0), 'a base figure past the bound is the Amount box');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 	pg_assert_true(strpos($source, 'erp_receipt_rate_refusal_field(') !== false, 'Add Receipt marks the box before it posts');
 }
 

@@ -458,11 +458,14 @@ $st_dates = function () use ($span, $bind, $st_sample_arrival, $st_sample_depart
 };
 // A detail of a record's card: the label, then the value. $value is either
 // the value's props (its sample text and binding) or, with $children, the
-// nodes it is made of.
+// nodes it is made of. An empty value takes its label with it; nodes are
+// judged by their own pg-field-value element.
 $st_detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $st_bound = function ($sample, $field) use ($bind) {
@@ -815,7 +818,7 @@ $stay_widgets = array(
                 $st_detail(lang('Children'), '', lang('Children'), $st_bound('1', 'children')),
                 $st_detail(lang('Pets'), '', lang('Pets'), $st_bound($pet_choices[1], 'pets')),
                 $st_detail(lang('Outfit'), '', lang('Outfit'), $st_bound($outfit_choices[2], 'outfit')),
-                $st_detail(lang('Outfit length (m)'), 'pg-hide-if-empty', lang('Outfit length (m)'), $st_bound('7', 'outfit_length')),
+                $st_detail(lang('Outfit length (m)'), '', lang('Outfit length (m)'), $st_bound('7', 'outfit_length')),
                 $st_detail(lang('Guest'), '', lang('Guest'), $st_person(), true),
                 $st_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $st_bound('ABC123', 'reference_code'))
             ),
@@ -910,8 +913,11 @@ $stay_widgets = array(
                 $st_detail(lang('How the group sleeps'), '', lang('How the group sleeps'), $st_bound($kind_titles[0], 'stay_kind')),
                 $st_detail(lang('Best way to reach you'), '', lang('Contact by'), $st_bound(lang('E-mail'), 'contact_method')),
                 $st_detail(lang('Guest'), '', lang('Guest'), $st_person(), true),
-                $st_detail(lang('School, club or organisation'), 'pg-hide-if-empty', lang('Organisation'), $st_bound(lang('Pine Valley Scouts'), 'organisation')),
-                $st_detail(lang('Programme or list'), 'pg-hide-if-empty text-break', lang('Documents'), array(
+                $st_detail(lang('School, club or organisation'), '', lang('Organisation'), $st_bound(lang('Pine Valley Scouts'), 'organisation')),
+                $st_detail(lang('Programme or list'), 'text-break', lang('Documents'), array(
+                    // A link counts as content even without an address, so the
+                    // file itself is the value the row is judged by.
+                    $span('programme.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                     $link('programme.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
                 ), true),

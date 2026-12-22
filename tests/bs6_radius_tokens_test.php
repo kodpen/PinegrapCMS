@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // backend.src.css with the comments taken out.
 function bs6_radius_tokens_test_code()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	return preg_replace('~/\*.*?\*/~s', '', $css);
 }
 

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 
 // The part of a source from one marker to the next top-level closing brace.
@@ -50,7 +51,7 @@ function test_bell_actions_kinds()
 // check of the action it calls and returns null when it refuses.
 function test_bell_actions_need_the_right()
 {
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 	$act = bell_actions_part($notify, 'function ws_bell_act($viewer, $row)');
 	$row_act = bell_actions_part($notify, 'function ws_bell_row_act($inbox_id, $user_id)');
 
@@ -62,7 +63,7 @@ function test_bell_actions_need_the_right()
 	pg_assert_contains("AND user_id = '\" . (int) \$user_id . \"'", $row_act);
 	pg_assert_contains('return ws_inbox_row_visible($viewer, $row) ? ws_bell_act($viewer, $row) : null;', $row_act);
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
 	pg_assert_contains("? ws_bell_row_act((int) (\$notification['reference_id'] ?? 0), (int) \$user['id'])", $endpoint, 'checked for the signed-in reader');
 }
 
@@ -70,7 +71,7 @@ function test_bell_actions_need_the_right()
 // read and the list drawn anew, a refusal shows the bell's toast.
 function test_bell_actions_in_the_drawer()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$at = strpos($js, "\$(document).on('click', '#notifications .pg-bell-do', function () {");
 	pg_assert_true($at !== false, 'the action handler is there');
 	$handler = (string) substr($js, (int) $at, (int) strpos($js, "\n});\n", (int) $at) - (int) $at);
@@ -90,7 +91,7 @@ function test_bell_actions_in_the_drawer()
 	pg_assert_contains("act: { approve: lang('Approve'), retry: lang('Try again'), done: lang('Mark as done') },", $js);
 	pg_assert_contains("var act = words.act[act_row.kind] ? String(act_row.kind) : '';", $row);
 
-	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains("'Try again' => lang('Try again'),", $output);
 	pg_assert_contains("'Mark as done' => lang('Mark as done'),", $output);
 }

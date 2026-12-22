@@ -31,7 +31,7 @@ function pg_test_ws_bulk_rows($type, $rows)
 
 function pg_test_ws_bulk_create_code($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	pg_assert_true($start !== false, $function . ' exists');
@@ -118,7 +118,7 @@ function test_ws_bulk_step_claims_a_create_row_before_writing_it()
 // names it with the ceiling.
 function test_ws_bulk_create_is_taught_to_the_assistants()
 {
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains("'enum' => array('update', 'delete', 'create')", $ai, 'the tool\'s actions');
 	pg_assert_contains("'rows'        => array('type' => 'string'", $ai, 'the tool\'s rows');
@@ -126,13 +126,13 @@ function test_ws_bulk_create_is_taught_to_the_assistants()
 
 	pg_assert_contains('action create and rows', pg_test_ws_bulk_create_code('ws_bulk_guide'), 'the guide');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
 	pg_assert_contains('or create with rows', $api, 'the shared changes text');
 }
 
 function pg_test_ws_bulk_ai_code($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	$start = strpos($source, 'function ' . $function . '(');
 	$end = strpos($source, "\nfunction ", $start + 1);
 

@@ -649,7 +649,7 @@ $footer = function () use ($shop_on, $track_url, $el, $para, $link, $icon, $span
                         $link($practice['emergency'], $tel($practice['emergency']), $plain . ' fw-semibold'),
                     )), lang('Emergency Line')),
                     $contact_line('bi-envelope', $link($practice['email'], 'mailto:' . $practice['email'], $plain . ' text-break'), lang('Email')),
-                    $contact_line('bi-clock', $el('div', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
+                    $contact_line('bi-clock', $el('span', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(

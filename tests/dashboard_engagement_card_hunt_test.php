@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
 
@@ -55,7 +56,7 @@ function test_dashboard_engagement_entry_pages_one_home_row()
 // The source of the card's function, up to the next one.
 function dashboard_engagement_hunt_card_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
 	$start = (int) strpos($source, "\nfunction pg_dashboard_v2_card_engagement(");
 	pg_assert_true($start > 0, 'the card function');
 

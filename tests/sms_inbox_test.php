@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
@@ -123,7 +124,7 @@ function test_sms_inbox_box_and_field()
 function test_sms_inbox_wiring()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	};
 
 	pg_assert_contains('pg_sms_webhook_receive();', $read('sms_webhook.php'));
@@ -251,7 +252,7 @@ function test_sms_inbox_dates_in_turkish_time()
 // checkout phone wrote nothing and the campaigns to that phone went on.
 function test_sms_inbox_stop_reaches_checkout_contacts()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 	$start = strpos($source, 'function pg_sms_stop_refusal(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	pg_assert_contains('pg_sms_marketing_contacts(', $body, 'the stop reads the marketing lookup');

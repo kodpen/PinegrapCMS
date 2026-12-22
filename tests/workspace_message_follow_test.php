@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The function's source, cut out of workspace.js.
 function pg_message_follow_test_source()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	return preg_match('/\n    function sameSender\(a, b\) \{\n.*?\n    \}\n/s', $js, $match) ? $match[0] : '';
 }
@@ -56,7 +58,7 @@ function pg_message_follow_test_run($cases)
 
 function test_workspace_message_follow_rule_is_used()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(pg_message_follow_test_source() !== '', 'sameSender() is in workspace.js');
 	pg_assert_contains("previous.kind !== 'system' && sameSender(previous, message)", $js, 'the follow rule reads it');

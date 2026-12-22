@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
 
 // The address, the link and the sign-in lines; no password line.
@@ -42,7 +43,7 @@ function test_add_user_email_body_without_link()
 // notice of a notified user, and sends the link as a secret e-mail.
 function test_add_user_does_not_mail_the_password()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_user.php') . file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_user.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 	pg_assert_same(0, preg_match('/lang\(\'Password\'\)\s*\.\s*":\s*\$random_password/', $source), 'password line in the e-mail');
 	pg_assert_false(strpos($source, 'has been emailed to the user.\',\'vars\'=>h($random_password)') !== false, 'password in the notice');
@@ -55,7 +56,7 @@ function test_add_user_does_not_mail_the_password()
 // e-mail.
 function test_import_users_does_not_mail_the_password()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	pg_assert_same(0, preg_match('/lang\(\'Password\'\)\s*\.\s*":\s*\$random_password/', $source), 'password line in the e-mail');
 	pg_assert_contains('pg_new_user_email_body(', $source);
@@ -96,8 +97,8 @@ function test_new_user_notice_link_box()
 // pg_user_create() hands back no password.
 function test_add_user_issues_the_link_without_notify()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_user.php');
-	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_user.php');
+	$write = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 	pg_assert_contains('pg_set_password_link_issue(', $add);
 	pg_assert_contains('pg_new_user_notice_link_box(', $add);

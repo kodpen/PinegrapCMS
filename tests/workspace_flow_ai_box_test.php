@@ -291,7 +291,7 @@ function test_workspace_flow_ai_box_reader()
 // handed over.
 function test_workspace_flow_ai_box_canvas()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("['ai', 'fl_kind_ai']", $source, 'in the palette');
 	pg_assert_contains("((item[0] !== 'ai') || stepLists().ai)", $source, 'only while the site has Pinegrap AI');
@@ -302,8 +302,8 @@ function test_workspace_flow_ai_box_canvas()
 	pg_assert_contains("add(prefix, { key: 'found'", $source);
 	pg_assert_contains('return [on, outcomeText(from, on)];', $source, 'the arrow picker names a class by its name');
 	pg_assert_contains('edgePill(group, path, outcomeText(from, edge.on));', $source);
-	pg_assert_contains("\$steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'));
+	pg_assert_contains("\$steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'));
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.min.js');
 	pg_assert_contains('fl_ai_mode_help_classify', $min, 'the bundle carries it');
 }

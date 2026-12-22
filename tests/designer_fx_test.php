@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The interactions both sides are compared on.
 function _test_fx_cases()
 {
@@ -244,7 +246,7 @@ function test_designer_fx_count_numbers()
 		'two decimal marks' => '1,234.5,6',
 		'no number' => 'Many',
 	);
-	$script = 'var window = {};' . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js')
+	$script = 'var window = {};' . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js')
 		. 'var fx = window.pgFx, texts = ' . json_encode($texts) . ', out = {};'
 		. 'Object.keys(texts).forEach(function (k) { var n = fx.number(texts[k]);'
 		. ' out[k] = n ? [fx.countText(n, 0), fx.countText(n, 0.5), fx.countText(n, 1), fx.countText(n, 2)] : null; });'
@@ -347,7 +349,7 @@ function test_designer_fx_inside_widgets_and_shared_components()
 	pg_assert_contains('<div data-pg-fx="fade" data-pg-fx-trigger="view">', $html);
 	pg_assert_contains('data-pg-fx="scale" data-pg-fx-trigger="hover"', $html, 'a component inside a widget');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$inject = strpos($page, '$content = pg_fx_inject($content);');
 	pg_assert_true($inject !== false, 'the page injects the script');
 	pg_assert_true(strpos($page, '$content = _expand_shared_refs($content);') < $inject, 'after the shared components');
@@ -374,12 +376,12 @@ function test_designer_fx_inject()
 	pg_assert_contains('prefers-reduced-motion:no-preference', $style, 'hidden only where motion is allowed');
 	pg_assert_contains('[data-pg-fx-trigger="view"]:not(.pg-fx-armed)', $style);
 	pg_assert_contains('pg-fx-failsafe 0s 3s forwards', $style, 'a script that never comes lets them show');
-	pg_assert_contains('pg_fx_inject($content)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for it');
+	pg_assert_contains('pg_fx_inject($content)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for it');
 }
 
 function test_designer_fx_preview_pattern()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$found = preg_match("~\\{ test: (/[^\\n]*?/[a-z]*), files: function \\(\\) \\{ return _sdFxScriptUrls\\(\\); \\} \\}~", $js, $m);
 	pg_assert_true((bool) $found, 'the preview has a row for the interactions script');
 	pg_assert_same(pg_fx_pattern(), $found ? $m[1] : '', 'the preview tests the same expression as the server');
@@ -393,14 +395,14 @@ function test_designer_fx_script_urls_one_source()
 {
 	pg_assert_same(pg_js_bundle_urls('assets/js/pg_fx.min.js'), pg_fx_script_urls(), 'the bundle as the site serves it');
 
-	$fx = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_fx.php');
+	$fx = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_fx.php');
 	pg_assert_contains('pg_fx_script_urls()', $fx, 'pg_fx_inject() asks the same list');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'fxScripts'", $screen, 'the editor gets the list');
 	pg_assert_contains('pg_fx_script_urls()', $screen, 'the editor gets the same list');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_false(strpos($js, "'assets/js/pg_fx.min.js', document.baseURI") !== false, 'the canvas does not name the bundle itself');
 	pg_assert_false(strpos($js, "file: 'assets/js/pg_fx.min.js'") !== false, 'the Preview does not name the bundle itself');
 }
@@ -409,7 +411,7 @@ function test_designer_fx_script_urls_one_source()
 // address, in order; without the list, the bundle's name.
 function test_designer_fx_editor_script_urls()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, '    // The interactions script\'s addresses');
 	$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
 	pg_assert_true($start !== false && $end !== false, '_sdFxScriptUrls() is found');
@@ -459,7 +461,7 @@ function _test_fx_node($script)
 // The editor's twins give the same interaction and the same attributes.
 function test_designer_fx_editor_twins()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, '    // The lists are first-is-default');
 	$end = strpos($js, '    // The id, the title and tooltip, the interaction');
 	pg_assert_true($start !== false && $end !== false, 'the twins are found');
@@ -493,7 +495,7 @@ function test_designer_fx_script_reads_the_page()
 		$cases[$name] = array('norm' => $norm, 'attrs' => $attrs);
 	}
 
-	$script = 'var window = {};' . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js')
+	$script = 'var window = {};' . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js')
 		. 'var fx = window.pgFx, cases = ' . json_encode($cases) . ', out = {};'
 		. 'Object.keys(cases).forEach(function (k) { var a = cases[k].attrs;'
 		. ' out[k] = fx.read(function (n) { return Object.prototype.hasOwnProperty.call(a, n) ? a[n] : null; }); });'
@@ -596,9 +598,9 @@ function test_designer_fx_script_reads_the_page()
 function test_designer_fx_panel()
 {
 	// The code view's attribute writes are in its part (style_designer_code.js).
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js')
-		. "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js')
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
 	$twins = strpos($js, '    // The lists are first-is-default');
 	$twins_end = strpos($js, '    // The id, the title and tooltip, the interaction');
 	$panel = strpos($js, '    var _SD_FX_CONTENT');
@@ -757,8 +759,8 @@ function test_designer_fx_panel()
 // value.
 function test_designer_fx_switch_drops_a_distance_of_another_meaning()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
 	$twins = strpos($js, '    // The lists are first-is-default');
 	$twins_end = strpos($js, '    // The id, the title and tooltip, the interaction');
 	pg_assert_true($twins !== false && $twins_end !== false && $part !== '', 'the code is found');
@@ -905,7 +907,7 @@ timers.shift()(); timers.shift()();
 out.revealAfter = reveal.style.clipPath;
 console.log(JSON.stringify(out));
 JS;
-	$script = $fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
+	$script = $fake . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
 	$got = _test_fx_node($script);
 	if ($got === null) {
 		return;
@@ -953,7 +955,7 @@ window.pgFx.replay(plain);
 out.plain = plain.style.transform;
 console.log(JSON.stringify(out));
 JS;
-	$script = $fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
+	$script = $fake . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
 	$got = _test_fx_node($script);
 	if ($got === null) {
 		return;
@@ -1012,7 +1014,7 @@ timers.shift()(); timers.shift()();
 out.playedAfter = played.style.display;
 console.log(JSON.stringify(out));
 JS;
-	$script = $fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
+	$script = $fake . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
 	$got = _test_fx_node($script);
 	if ($got === null) {
 		return;
@@ -1067,7 +1069,7 @@ fire(late, 'mouseenter'); fire(press, 'click');
 out.turnedOff = [up(late), press.style.transform.indexOf('scale(') !== -1, press.classList.contains('pg-fx-on')];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node($fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node($fake . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1115,7 +1117,7 @@ run();
 out.again = [again.style.transition, again.style.opacity];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node($fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node($fake . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1182,7 +1184,7 @@ mmChange();
 out.back = [zoom.style.transform, rise.style.transform, rise.style.transition, halfSeen.style.opacity];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1241,7 +1243,7 @@ winOn.scroll();
 out.none = [low.style.transform, document.documentElement.scrollHeight];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1344,7 +1346,7 @@ tick(16);
 out.calmPressed = [calm.firstChild.data, frames.length];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1423,7 +1425,7 @@ var window = {
 	addEventListener: function () {}
 };
 JS;
-	$script .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js');
+	$script .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js');
 	$script .= <<<'JS'
 var out = {};
 out.started = [video.paused, video.muted, video.loop, video.playsInline, video.attrs.playsinline, btn.attrs['aria-pressed']];
@@ -1514,7 +1516,7 @@ winOn.scroll();
 out.editing = [s.backgroundColor, s.color];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}
@@ -1581,7 +1583,7 @@ winOn.scroll();
 out.editing = [edited.attrs['data-pg-scene-step'] === undefined, on(edited)];
 console.log(JSON.stringify(out));
 JS;
-	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	$got = _test_fx_node(_test_fx_fake_dom() . $nodes . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
 	if ($got === null) {
 		return;
 	}

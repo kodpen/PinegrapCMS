@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of a file, up to the next top-level function.
 function _shipping_rates_hunt_function($file, $name)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", $start + 1);
@@ -51,7 +53,7 @@ function test_shipping_recipient_without_cart_lines_is_charged_nothing()
 // the recipients' state on a payment's return.
 function test_express_order_stops_when_the_rate_marks_the_recipient_incomplete()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
 	$call = strpos($src, "update_shipping_cost_for_ship_to(\$recipient['id']);");
 	pg_assert_true($call !== false, 'the recipient is priced');
 	$after = substr($src, $call, 900);

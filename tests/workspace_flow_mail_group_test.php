@@ -165,7 +165,7 @@ function test_workspace_flow_mail_group_opt_in_and_bounces()
 	pg_assert_true(pg_email_campaign_opt_in_required('commercial'));
 	pg_assert_contains(pg_email_campaign_opt_in_condition(true), pg_email_campaign_recipient_query('commercial', true), 'opted in only');
 
-	$send = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+	$send = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 	pg_assert_contains('function pg_email_campaign_skip_suppressed(', $send);
 	pg_assert_contains('pg_mail_address_blocked(', $send, 'a bounced address is held back by the campaign');
 }
@@ -245,7 +245,7 @@ function test_workspace_flow_mail_group_try_said()
 // offered no group.
 function test_workspace_flow_mail_group_canvas()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("if (group || (mailGroups().length > 0)) {\n            ways.push(['group', t('fl_email_group')]);", $js);
 	pg_assert_contains("emailGroupFields(box, node);", $js);

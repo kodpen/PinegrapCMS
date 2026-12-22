@@ -10,7 +10,7 @@ description: Charity template 1.2.0 (charity-2): home and signature pages on the
 ## Where does each block sit?
 - Home: Appeal Hero on the featured campaign `wells` (its title is the page's `h1`, 318 donors as sample), then impact figures, the Campaign Cards band holding `home_campaigns`, Gift Amounts, causes, how it works, promises, events, News, donate band. The old mission hero and gift cards went.
 - Donate: Gift Amounts in place of the gift cards, keeping the `gift-amounts` search anchor; its links open `#give-online` (the gift list).
-- Campaign page (`campaign_detail`): the Appeal Hero's gift card filled from the record: raised, goal, bar on `{{percent}}`, four amounts and Donate to This Campaign, each a `$page_link('donate', campaign => title)`.
+- Campaign page (`campaign_detail`): the Appeal Hero's gift card filled from the record: raised, goal, bar on `{{percent}}`, four amounts and Donate to This Campaign, each a `$page_link('donate', campaign => title)`. `pch-amounts` keeps the amounts two to a row at every width, on the home too: the block's four columns from 576 px pushed "Give $250" out of its button.
 - Campaign cards (our_work samples, `campaigns_list`, `home_campaigns`): the Campaign Cards card: title links its campaigns (sample) or its page (record), Give to This Campaign opens the donate page on the campaign.
 
 ## Where do the links go?
@@ -23,6 +23,9 @@ description: Charity template 1.2.0 (charity-2): home and signature pages on the
 
 ## What stayed as it was?
 - Campaigns collection and its filters, donations as donation products, pledges, events, volunteer offers and shifts, account and staff pages, e-mails. The spending bars keep `pch-progress` (`$progress` takes a class); a campaign's bar is `pg-charity-progress`.
+
+## Why did a report without a file show a Download button?
+- Its `pg-hide-if-empty` box took its value from an element holding only the link, and `pg_sw_has_content()` counts a link as content even without an address (issue #17743). The file is bound as text in a hidden `pg-field-value d-none` span before the link, and that span decides (PR #17777, `test_charity_report_no_button_without_file`).
 
 ## Which tests cover it?
 - `test_charity_assembly_pages_on_the_charity_blocks` (`tests/design_template_charity_assembly_test.php`): version, labels, one `h1`, motion kept by `pg_fx_normalize()`, every `pg-charity-` class ruled, the appeal's links and bar, four amounts and one marked, the record cards' and campaign page's donate links.

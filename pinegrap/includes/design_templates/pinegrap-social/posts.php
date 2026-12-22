@@ -163,7 +163,7 @@ $post_live_card = function ($member_key = 'tom', $n = 0) use ($el, $para, $link,
                     $link(lang('Open the post'), '#', 'fw-semibold link-primary text-decoration-none', array(),
                         array('_bindings' => array('href' => 'form_item_view'))),
                 )),
-                $el('li', '', lang('Report'), array($post_report_link(lang('Report')))),
+                $el('li', '', lang('Report'), array($post_report_link(lang('Report a post')))),
             )),
             $para($p['caption'], 'mb-2', $bind('caption')),
             $el('p', 'd-flex align-items-center gap-2 small text-body-secondary mb-0 pg-hide-if-empty', lang('Tags'), array(

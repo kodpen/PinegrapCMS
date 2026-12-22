@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -266,7 +268,7 @@ function test_api_order_returns_present_the_withdrawal_timing()
 // returns reads each delivery once.
 function test_api_order_returns_routes_prepare_the_deliveries()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 
 	foreach (array('api_orders_returns', 'api_orders_returns_create') as $handler) {
 		$start = strpos($source, "\nfunction " . $handler . "(");
@@ -424,7 +426,7 @@ function test_api_order_returns_order_lines_name_their_delivery()
 
 	pg_assert_same('integer?', $schema['items'][0]['ship_to_id'] ?? null, 'declared, null for a line sent to no address');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 	$start = strpos($source, "\nfunction api_order_full(");
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -436,7 +438,7 @@ function test_api_order_returns_order_lines_name_their_delivery()
 // own code, mapped from the check's code and never from its sentence.
 function test_api_order_returns_customer_rule_refusals()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 	$start = strpos($source, "\nfunction api_orders_returns_refuse(");
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -455,7 +457,7 @@ function test_api_order_returns_customer_rule_refusals()
 // The customer's words fit their column: a TEXT, wider than the limit.
 function test_api_order_returns_note_fits_its_column()
 {
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(preg_match('/^\s*customer_note\s+TEXT NULL,\s*$/m', $step) === 1, 'order_returns.customer_note is TEXT (65535 bytes, 2000 characters of four bytes fit)');
 }

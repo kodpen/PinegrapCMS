@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_direct_first_use_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -52,7 +52,7 @@ function test_workspace_direct_door_by_switches_and_right()
 	pg_assert_contains("pg_settings_may_open('contact', \$user)", $switch, 'the right of the Communication screen');
 	pg_assert_contains("pg_settings_return_url('contact', 'pgset-chat')", $switch, 'opened on the Chat card');
 
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	pg_assert_contains("if (!data.directs && data.directDoor && !talksOnly && !chatsShut && !unreadOnly) {", $side);
 	pg_assert_contains("sectionToggle(chatsHead, 'directs', t('side_chats')", $side, 'the row stands under the "Chats" head');
@@ -82,7 +82,7 @@ function test_workspace_direct_picker_empty_by_team_and_right()
 	pg_assert_same('', $editor['add_url'], 'an editor is not offered the link');
 	pg_assert_same('', $editor['add_label']);
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('alone = data.empty || null;', $js);
 	pg_assert_contains("list.appendChild(el('div', 'pg-text-meta py-3', t('dm_none')));", $js, 'a search without a match keeps "Nobody found."');
@@ -145,12 +145,12 @@ function test_workspace_direct_command_rows_text()
 
 	pg_assert_contains("'command_texts' => ws_direct_command_texts(),", $present);
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('var offered = direct ? directCommandRows(BOOT.commands, direct) : BOOT.commands;', $js);
 	pg_assert_contains("(item.wrap ? ' ws-picker-wrap' : '')", $js);
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains(".ws-picker-item.ws-picker-wrap .ws-picker-meta {\n  flex: 1 0 100%;", $css);
 }

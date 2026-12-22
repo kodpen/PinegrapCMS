@@ -94,7 +94,7 @@ function test_assistant_panel_open_stamp_for_the_answer_writer()
 
 	// assistant_panel_state writes it beside the session; every reading of
 	// an open column refreshes it.
-	pg_assert_contains('pg_assistant_panel_mark((int) $user[\'id\'], !empty($request[\'open\']));', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'));
+	pg_assert_contains('pg_assistant_panel_mark((int) $user[\'id\'], !empty($request[\'open\']));', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'));
 	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_send', 'pg_assistant_talk_attach', 'pg_assistant_talk_sync') as $function) {
 		pg_assert_contains('pg_assistant_panel_mark((int) $viewer[\'id\'], true);', pg_test_function_source($function), $function . ' refreshes it');
 	}
@@ -135,11 +135,11 @@ function test_assistant_panel_studio_tab_keeps_the_stamp()
 	$keep = strpos($panel, 'pg_assistant_panel_studio_keep((int) $user[\'id\'], $request);');
 	pg_assert_true(($gate !== false) && ($keep !== false) && ($keep > $gate), 'kept after the designer\'s gate');
 	pg_assert_contains("case 'ai_tab_open':", $panel, 'the tab coming into or leaving sight has its call');
-	pg_assert_contains("'ai_tab_open'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'routed');
+	pg_assert_contains("'ai_tab_open'", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'routed');
 
 	// The script says it with every call while the tab is in sight, and
 	// once when the tab leaves sight.
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 	pg_assert_contains('extra.assistant_open = 1;', $js, 'every call while in sight');
 	pg_assert_contains("post('ai_tab_open', { assistant_open: 0 })", $js, 'leaving sight takes the stamp away');
 	pg_assert_contains("if (!wasOpen) {\n                post('ai_tab_open').catch(", $js, 'coming into sight with the tab read already writes it at once');
@@ -172,7 +172,7 @@ function test_assistant_panel_answer_rings_the_bell_only_while_shut()
 
 	// Reading the talk in the column reads the line.
 	pg_assert_contains('ws_channel_mark_read((int) $talk[\'id\'], (int) $viewer[\'id\'], $newest);', pg_test_function_source('pg_assistant_talk_open'));
-	pg_assert_contains('window.location.hash !== "#assistant"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
+	pg_assert_contains('window.location.hash !== "#assistant"', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
 }
 
 function test_assistant_panel_header_prints_the_state()
@@ -256,7 +256,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.
-	pg_assert_contains("'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains("'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
 	$screens = array('view_orders.php' => 'Orders');
 	pg_assert_same('panel:view_orders.php', ws_talk_place_tag('panel', 'view_orders.php', null, $screens));
 	pg_assert_same('panel', ws_talk_place_tag('panel', 'evil.php', null, $screens), 'a screen the server does not know is left out');
@@ -270,7 +270,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_contains("\$place = pg_assistant_panel_place(\$request['place'] ?? '');", $attach, 'the Workspace\'s talk names its own place for a file too');
 	pg_assert_contains("'place'        => \$place,", $attach);
 	pg_assert_false(strpos($attach, 'asked_place') !== false, 'no tag from the browser');
-	pg_assert_same(3, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',"), 'a line, a file of this device and a file of the file manager');
+	pg_assert_same(3, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',"), 'a line, a file of this device and a file of the file manager');
 }
 
 function test_assistant_panel_attach_from_the_file_manager()
@@ -296,7 +296,7 @@ function test_assistant_panel_attach_from_the_file_manager()
 
 	// The copy goes through ws_library_send(): the picker's file checked
 	// again for this person, the same refusals and ceiling.
-	$library = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$library = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = substr($library, strpos($library, "case 'ws_library_attach':"), 2000);
 	pg_assert_contains("ws_library_send(\$viewer, \$channel, (int) (\$request['file_id'] ?? 0)", $case);
 	pg_assert_contains("'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',", $case, 'its line carries where it was sent from');
@@ -311,7 +311,7 @@ function test_assistant_panel_attach_from_the_file_manager()
 	pg_assert_same('From this device', $words['from_device']);
 	pg_assert_same('From the file manager', $words['from_manager']);
 
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_contains('var library = !!data.library && !!(window.pgPicker && window.pgPicker.open);', $talk, 'where the screen printed the picker');
 	pg_assert_contains('window.pgPicker.open({kind: "channel_file", title: words.from_manager})', $talk);
 	pg_assert_contains('request.file_id = file.library;', $talk);
@@ -321,18 +321,18 @@ function test_assistant_panel_attach_from_the_file_manager()
 function test_assistant_panel_workspace_picker_and_ring()
 {
 	// The picker in the Workspace opens the other talk in place.
-	$workspace = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$workspace = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("onPick: function (key) {\n                        self.showAssistant(key);", $workspace);
 
 	// The ring's hole is see-through: no ground laid over a pie.
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
 	$after = substr($css, strpos($css, '.pg-assistant-ring::after {'), 600);
 	pg_assert_contains('mask: radial-gradient(farthest-side, transparent', $after);
 	pg_assert_false(strpos($after, 'var(--pg-field-bg)') !== false, 'no hole painted over the fill');
 
 	// The picker's list shares the popover's floating surface, blur included.
 	pg_assert_contains(".pg-assistant-pop,\n.pg-assistant-commands,\n.pg-assistant-pick-list {", $css);
-	$backend = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$backend = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$list = substr($backend, strpos($backend, '.pg-assistant-pick-list {'), 300);
 	pg_assert_false(strpos(substr($list, 0, strpos($list, '}')), 'surface-float') !== false, 'no second rule of the surface');
 }
@@ -371,7 +371,7 @@ function test_assistant_panel_talk_lines()
 	$file = ws_talk_line(array('id' => 12, 'mine' => true, 'html' => '', 'timestamp' => $now, 'file' => array('id' => 3, 'name' => 'report.pdf', 'url' => '/files/report.pdf', 'thumb' => '')), 'Workspace', $now);
 	pg_assert_same(array('name' => 'report.pdf', 'url' => '/files/report.pdf'), $file['file']);
 	pg_assert_contains("&& empty(\$payload['file']['name'])", pg_test_function_source('ws_talk_view_lines'), 'a file alone is a line');
-	pg_assert_contains('if (item.file && item.file.name) {', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
+	pg_assert_contains('if (item.file && item.file.name) {', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
 function test_assistant_panel_script()
@@ -379,8 +379,8 @@ function test_assistant_panel_script()
 	$bundles = pg_js_bundles();
 	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text, then the column');
 
-	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// A closed column asks nothing; an open one reads only while a request runs.
 	pg_assert_contains("if (isOpen()) {\n            load();\n        }", $panel, 'printed open, it reads the talk');
@@ -401,8 +401,8 @@ function test_assistant_panel_script()
 
 function test_assistant_panel_folds_lines_asked_elsewhere()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
-	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 
 	pg_assert_contains('here: "panel"', $panel, 'the panel is the column\'s own place');
 	pg_assert_contains('button.setAttribute("aria-expanded"', $talk, 'the fold says whether it is open');
@@ -488,7 +488,7 @@ function test_assistant_panel_talk_line_reply_and_reactions()
 
 function test_assistant_panel_send_keeps_words_typed_meanwhile()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// The field stays open while a line or a command is out: what was
 	// typed after it is kept when the answer empties the field.
@@ -500,7 +500,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 
 function test_assistant_panel_try_again_takes_up_go_on()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// A failed "Go on" tried again takes up the same answer, never a new
 	// line "Go on" carrying the file and reply waiting in the box.
@@ -510,7 +510,7 @@ function test_assistant_panel_try_again_takes_up_go_on()
 
 function test_assistant_panel_copy_a_file_line()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// A line that carries only a file copies its name, as Reply quotes it,
 	// never an empty text over what the clipboard held.
@@ -519,7 +519,7 @@ function test_assistant_panel_copy_a_file_line()
 
 function test_assistant_panel_picker_keeps_the_draft()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// Picking the other assistant draws its talk afresh in the same holder:
 	// the words written and the file waiting go with the box, the reply
@@ -532,7 +532,7 @@ function test_assistant_panel_picker_keeps_the_draft()
 
 function test_assistant_panel_phone_keeps_the_focus()
 {
-	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 
 	// Below 768 px the column covers the screen: the top bar, the menu and
 	// the screen behind it are inert while it is open, so Tab stays in the
@@ -546,8 +546,8 @@ function test_assistant_panel_phone_keeps_the_focus()
 
 function test_assistant_panel_about_line_shown_whole()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
 
 	// What leaves the screen is read before it goes: the list's line wraps
 	// in the about line instead of ending in an ellipsis, and the field
@@ -559,8 +559,8 @@ function test_assistant_panel_about_line_shown_whole()
 
 function test_assistant_panel_about_strip_takes_its_own_height()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$words = pg_assistant_panel_words();
 
 	// The strip is a flex item above the scroller; it ends with room and an
@@ -579,7 +579,7 @@ function test_assistant_panel_about_strip_takes_its_own_height()
 
 function test_assistant_panel_answer_said_as_text()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
 	// A screen reader hears a new answer as its words, never its markup's
 	// entities ("&amp;", "&#039;").
@@ -589,8 +589,8 @@ function test_assistant_panel_answer_said_as_text()
 
 function test_assistant_panel_line_bar_never_covers_or_pins()
 {
-	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	// With a pointer the bar sits in a room above the line as tall as the
 	// bar, so it covers no words of its line or of the line above.

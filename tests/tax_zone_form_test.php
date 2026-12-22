@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
 
 function test_tax_zone_form_option_list_keeps_the_order()
@@ -65,7 +66,7 @@ function test_tax_zone_form_cards_name_field()
 function test_tax_zone_form_both_screens_draw_the_shared_cards()
 {
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_tax_zone_form_cards(', $source, $file . ' draws the shared cards');
 		pg_assert_contains('pg_store_tax_zone_save(', $source, $file . ' writes through the shared tax zone function');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
@@ -73,7 +74,7 @@ function test_tax_zone_form_both_screens_draw_the_shared_cards()
 		pg_assert_contains('parse_tax_rate($values[\'tax_rate\'])', $source, $file . ' reads the rate the form has read');
 		pg_assert_same(0, substr_count($source, '$_POST[\'tax_rate\']'), $file . ' never casts a raw posted rate (a list would warn)');
 	}
-	pg_assert_same(0, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php'), '(string) ($_POST[\'name\']'), 'a deleted zone name sent as a list is no warning');
+	pg_assert_same(0, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_tax_zone.php'), '(string) ($_POST[\'name\']'), 'a deleted zone name sent as a list is no warning');
 }
 
 function test_tax_zone_form_post_values()
@@ -101,13 +102,13 @@ function test_tax_zone_form_name_error()
 function test_tax_zone_form_screens_refuse_a_blank_name()
 {
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_tax_zone_form_name_error($values[\'name\'])', $source, $file . ' checks the name');
 		pg_assert_contains('pg_tax_zone_form_cards($values, $choices[\'countries\'], $choices[\'states\'], $errors', $source, $file . ' draws the message');
 		pg_assert_same(0, substr_count($source, "(string) (\$_POST['name'] ?? ''), \$tax_rate"), $file . ' writes the trimmed name, not the posted one');
 	}
 
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
 	pg_assert_contains("if ((\$_POST['submit_delete'] ?? '') != 'Delete') {\n        \$values = pg_tax_zone_form_post_values(\$_POST);", $edit, 'delete is never held back by the name');
 
 	$html = pg_tax_zone_form_cards(array('name' => '', 'tax_rate' => '18'), '', '', array('name' => 'Enter a name.'));
@@ -139,7 +140,7 @@ function test_tax_zone_form_wide_layout()
 	pg_assert_contains('justify-content-center"><button>X</button>', $layout, 'the buttons go into the bar');
 
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		pg_assert_contains('pg_tax_zone_form_layout(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' uses the shared layout');
+		pg_assert_contains('pg_tax_zone_form_layout(', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' uses the shared layout');
 	}
 }
 
@@ -149,7 +150,7 @@ function test_tax_zone_form_wide_layout()
 // Before, the tax form wrote two "Vatikan" rows alike.
 function test_tax_zone_form_pickers_tell_twins_apart()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
 	$choices = substr($source, strpos($source, 'function pg_tax_zone_form_choices('));
 	$choices = substr($choices, 0, strpos($choices, "\n}\n"));
 
@@ -169,8 +170,8 @@ function test_tax_zone_form_rate_label()
 	pg_assert_same('', pg_tax_zone_form_rate_label(''), 'no rate, no sign');
 	pg_assert_same(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(8.25, 2)))), pg_tax_zone_form_rate_label('8.25'), 'the decimals the rate has, in the panel separators');
 	pg_assert_same(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(20, 0)))), pg_tax_zone_form_rate_label('20'), 'a whole rate has no decimals');
-	pg_assert_contains('pg_list_when(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php'), 'Last Modified says who, as every list does');
-	pg_assert_contains('formnovalidate', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_zone.php'), 'Delete is not held back by an empty name');
+	pg_assert_contains('pg_list_when(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_tax_zone.php'), 'Last Modified says who, as every list does');
+	pg_assert_contains('formnovalidate', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_zone.php'), 'Delete is not held back by an empty name');
 }
 
 // The fields carry the Summary's words, not the shipping form's.
@@ -209,11 +210,11 @@ function test_tax_zone_form_no_country_notice()
 	pg_assert_same('', pg_tax_zone_form_no_country_notice(array('3')), 'a country');
 
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains("pg_tax_zone_form_saved_warnings(\$liveform_view_tax_zones", $source, $file . ' leaves the warnings for the list after a save');
 	}
 
-	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
+	$form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
 	$start = strpos($form, 'function pg_tax_zone_form_saved_warnings(');
 	$body = substr($form, $start, strpos($form, "\nfunction ", $start + 10) - $start);
 
@@ -287,8 +288,8 @@ function test_tax_zone_form_overlap_text()
 // The list says after Create, Save and Delete, and warns once after a save.
 function test_tax_zone_screens_leave_a_notice()
 {
-	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_tax_zone.php');
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
+	$add = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_tax_zone.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
 
 	pg_assert_contains("add_notice(lang('The tax zone has been created.'))", $add, 'Create');
 	pg_assert_contains("add_notice(lang('The tax zone has been saved.'))", $edit, 'Save');
@@ -303,7 +304,7 @@ function test_tax_zone_screens_leave_a_notice()
 // as stored, as the API's delete does, never the box's text.
 function test_tax_zone_delete_names_the_stored_zone()
 {
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
 
 	pg_assert_same(0, substr_count($edit, "\$_POST['name']"), 'the delete never reads the name box');
 	pg_assert_contains("db_value(\"SELECT name FROM tax_zones WHERE id = '\" . \$id . \"'\")", $edit, 'the delete reads the stored name');

@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each handler is loaded by the explorer's functions and called from its
 // case in pg_explorer_handle().
 function test_explorer_bulk_edit_and_folder_access_handlers_live_in_their_own_files()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$files = array(
 		'handle_bulk_edit.php' => array(
@@ -41,7 +42,7 @@ function test_explorer_bulk_edit_and_folder_access_handlers_live_in_their_own_fi
 	);
 
 	foreach ($files as $file => $calls) {
-		$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
+		$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
 
 		foreach ($calls as $case => $call) {
 			$function = substr($call, 0, strpos($call, '('));
@@ -94,7 +95,7 @@ function test_explorer_folder_access_expiration_date()
 // names what it left alone next to the count, not instead of it.
 function test_explorer_bulk_pages_skip_unchanged_pages()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_bulk_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_bulk_edit.php');
 	$start = strpos($source, 'function pg_explorer_handle_pages_bulk_edit(');
 	$body = substr($source, (int) $start, (int) strpos($source, 'function pg_explorer_handle_bulk_file_options(') - (int) $start);
 

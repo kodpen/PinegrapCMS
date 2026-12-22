@@ -1,6 +1,6 @@
 ---
 name: api-datetime-end-bound
-description: External API datetime parameters: only the documented forms are read (no relative words or rolled-over days); a bare day as an end bound (to, *_to) counts to 23:59:59 site time (PR #4091)
+description: External API datetime parameters: which forms are read (no relative words, no timestamp in milliseconds); a bare day as an end bound (to, *_to) counts to 23:59:59 site time (PR #4091)
 ---
 
 ## What does `to=2026-10-20` mean?
@@ -10,6 +10,7 @@ description: External API datetime parameters: only the documented forms are rea
 ## Which values does a datetime parameter take?
 - `api_time_split()` (`includes/api/time.php`) reads only: a unix integer; a day `YYYY-MM-DD` or basic `YYYYMMDD`; a day with a time (`T` or space, seconds and fraction optional) and an optional zone (`Z`, `+hh:mm`, `+hhmm`, `+hh`). No zone means the site's zone. Anything else is 422.
 - Eight digits are a basic ISO day, never a 1970 unix stamp. A day the calendar lacks (`2026-02-30`), an hour over 23 and relative words (`next monday`) are refused. Before, `strtotime()` took them in silence and filters returned the wrong rows (issue #5986).
+- A moment past 9999-12-31 23:59:59 in the site's zone is refused (`api_time_split_unix()`), so a timestamp in milliseconds (`Date.now()`, 13 digits) is 422 on every `datetime` parameter. Before, it was read as seconds, year 58967: a gift card's `expires_on` was stored as 0000-00-00 (never expires), an order's `ship_date` / `delivery_date` likewise, and `updated_since` answered an empty list (issue #17692).
 
 ## Where is it done?
 - Once, in the parameter reader: `api_validate_value()` (`includes/api/router.php`), case `datetime`, picks `api_time_parse_end_bound()` when `api_param_is_end_bound($name)` (both in `includes/api/time.php`), else `api_time_parse()`. MCP tool calls pass the same reader.
@@ -24,4 +25,4 @@ description: External API datetime parameters: only the documented forms are rea
 - Workspace `to` parameters are `string` YYYY-MM-DD, read by their own handlers.
 
 ## Tests
-- `tests/api_end_bound_test.php`: names, Istanbul day end, a New York clock-change day, times and stamps kept, the router pin.
+- `tests/api_end_bound_test.php`: names, Istanbul day end, a New York clock-change day, times and stamps kept, the router pin, the forms read, a moment past the year 9999.

@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one PHP function, from its declaration to the next top-level
 // function declaration (or the end of the file).
 function pg_test_forgot_password_function_source($file, $function)
 {
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	if ($start === false) {
 		return '';
@@ -42,7 +44,7 @@ function test_forgot_password_no_hint_screens_hold_no_hint()
 	);
 
 	foreach ($files as $file) {
-		$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(stripos($source, 'user_password_hint') !== false, $file . ' reads user_password_hint');
 		pg_assert_false(strpos($source, "'password_hint')") !== false, $file . ' has a password_hint screen');
 	}
@@ -65,7 +67,7 @@ function test_forgot_password_no_hint_widget_holds_no_hint()
 // token and section lists offer none for this widget.
 function test_forgot_password_no_hint_designer_twin()
 {
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_false(strpos($source, 'only on the hint screen') !== false, 'designer lists a hint-screen section or token');
 	pg_assert_false(strpos($source, 'Password hint (filled only on the hint screen)') !== false, 'designer lists the hint token');
 }

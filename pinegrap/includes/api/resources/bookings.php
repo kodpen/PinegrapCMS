@@ -514,6 +514,16 @@ function api_bookings_create($params) {
 
 }
 
+// Whether a booking may not be confirmed for want of its customer: a
+// visitor's hold is written before the details step, with no name, e-mail
+// address or phone. The agenda's rule (pg_booking_agenda_change_errors());
+// the other moves need no customer. Pure.
+function api_booking_confirm_blocked($row, $status) {
+
+	return ($status === 'confirmed') && (bool)pg_booking_agenda_change_errors($row, $status, $row['name'], $row['email'], $row['phone']);
+
+}
+
 // The booking a status move is for, once the agenda offers the move for it
 // now: 409 booking_state otherwise.
 function api_bookings_move_check($params, $status, $scope) {
@@ -531,7 +541,32 @@ function api_bookings_move_check($params, $status, $scope) {
 
 	}
 
+	if (api_booking_confirm_blocked($row, $status)) {
+
+		api_fail(409, 'booking_state', lang('The booking has no customer details yet, so it cannot be confirmed.'));
+
+	}
+
 	return $row;
+
+}
+
+// The status and code of a refused status write, from mysqli_errno() after
+// it: another booking on the start (1062, a request without its slot
+// confirmed), a failed query (any other number), or no row matched because
+// the booking was changed meanwhile. pg_booking_agenda_write_error() has the
+// words. Pure.
+function api_booking_write_failure($errno) {
+
+	$errno = (int)$errno;
+
+	if ($errno === 1062) {
+
+		return array(409, 'slot_taken');
+
+	}
+
+	return ($errno !== 0) ? array(500, 'server_error') : array(409, 'booking_state');
 
 }
 
@@ -565,15 +600,11 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 	if (!$done) {
 
-		// 1062: a request without its slot (a deposit paid after its hold
-		// ran out) confirmed while another booking sits on its start.
-		if ((int)mysqli_errno(db::$con) === 1062) {
+		$errno = (int)mysqli_errno(db::$con);
 
-			api_fail(409, 'slot_taken', lang('Another booking has this time. Move or cancel it before confirming this one.'));
+		$failure = api_booking_write_failure($errno);
 
-		}
-
-		api_fail(409, 'booking_state', lang('The booking was changed meanwhile. Check it and save again.'));
+		api_fail($failure[0], $failure[1], pg_booking_agenda_write_error($errno));
 
 	}
 

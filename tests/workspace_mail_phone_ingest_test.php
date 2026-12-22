@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of ws_mail_phone_ingest(), for the checks of what it writes.
 function workspace_mail_phone_ingest_test_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
 	preg_match('/\nfunction ws_mail_phone_ingest\(.*?\n\}\n/s', $source, $found);
 
 	return isset($found[0]) ? $found[0] : '';

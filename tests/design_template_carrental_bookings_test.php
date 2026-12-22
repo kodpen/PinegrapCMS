@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template (_test_cr_page_keys()).
 require_once __DIR__ . '/design_template_carrental_test.php';
 
@@ -289,7 +291,7 @@ function test_carrental_bookings_links_ids_and_classes()
 	pg_assert_contains(trim(json_encode($d['company']['address']), '"'), $footer, 'the e-mail footer names the address');
 	pg_assert_contains($d['company']['phone'], $footer, 'the e-mail footer names the phone');
 	foreach (array('mail.php', 'bookings.php') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
 		preg_match_all('/#[0-9a-f]{6}\b/i', $src, $colors);
 		foreach (array_unique($colors[0]) as $hex) {
 			pg_assert_true(in_array(strtolower($hex), array('#b45309', '#e7e5e4', '#fafaf9', '#ffffff', '#1f2937', '#4b5563'), true), "$file: e-mail colour $hex is the template's");
@@ -302,7 +304,7 @@ function test_carrental_bookings_links_ids_and_classes()
 function test_carrental_bookings_no_fixed_dates()
 {
 	foreach (array('mail.php', 'bookings.php') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
 		$src = preg_replace('/@copyright[^\n]*/', '', $src);
 		pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), "$file: no year");
 		pg_assert_false((bool)preg_match('/\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b/', $src), "$file: no fixed day");
@@ -317,7 +319,7 @@ function test_carrental_bookings_turkish_words()
 	$map = pg_test_language_map('tr');
 	$words = array('/\b[Pp]ick-up\b/' => '/teslim/iu', '/\b[Rr]eturn (day|desk|time)\b/' => '/(İ|i)ade/u', '/\bExtras\b/' => '/ek hizmet/iu', '/\bDeal\b/' => '/kampanya/iu');
 	foreach (array('mail.php', 'bookings.php') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/' . $file);
 		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 		foreach (array_unique($m[1]) as $raw) {
 			$key = stripslashes($raw);

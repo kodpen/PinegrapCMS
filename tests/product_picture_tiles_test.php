@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
 
@@ -59,7 +60,7 @@ function test_picture_tile_escapes_the_name()
 function test_picture_upload_labels_cover_every_word_the_card_script_says()
 {
 	$labels = pg_pb_picture_upload_labels();
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 
 	preg_match_all("/label\\('(pics?_[a-z_]+)'\\)/", $script, $matches);
 
@@ -76,7 +77,7 @@ function test_picture_upload_labels_cover_every_word_the_card_script_says()
 
 function test_picture_uploads_no_longer_use_the_bar_and_notice_under_the_card()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 
 	pg_assert_true(strpos($script, 'pg_pb_image_progress') === false, 'no bar under the card');
 	pg_assert_true(strpos($script, 'pg_pb_image_notice') === false, 'no notice box under the card');
@@ -157,7 +158,7 @@ function picture_menu_js_run($body)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js') . "\n"
 		. "var P = window.pgPicsMenu.pure;\n"
 		. 'process.stdout.write(JSON.stringify((function () {' . $body . '})()));';
 
@@ -276,7 +277,7 @@ function test_picture_menu_facts_line()
 // that strip and the card's tile was not replaced.
 function test_picture_replace_goes_to_the_card_after_a_variant_strip_pick()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 	$start = strpos($script, 'function replacePicture(');
 	pg_assert_true($start !== false, 'product_builder.js has replacePicture()');
 

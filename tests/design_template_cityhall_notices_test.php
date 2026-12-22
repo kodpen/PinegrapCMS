@@ -289,3 +289,31 @@ function test_cityhall_notices_turkish_words()
 		if (preg_match('/^(City Events|New Event|Event not found|More events of this category)$/', $key)) pg_assert_true(mb_stripos($tr, 'etkinli', 0, 'UTF-8') !== false, "'$key' says etkinlik");
 	}
 }
+
+// A link counts as content whatever its address, so the box of the
+// notice's document is judged by the file itself: a notice without one
+// shows no download button.
+function test_cityhall_notices_no_button_without_document()
+{
+	$boxes = array();
+	foreach (_test_cyn_load()['widgets'] as $w) {
+		if (!isset($w['tree'])) continue;
+		$nodes = array();
+		_test_cyn_nodes($w['tree'], $nodes);
+		foreach ($nodes as $n) {
+			if (strpos((string)($n['props']['cssClass'] ?? ''), 'pg-hide-if-empty') === false) continue;
+			$inner = array();
+			_test_cyn_nodes($n, $inner);
+			$link = false;
+			$value = null;
+			foreach ($inner as $i) {
+				if (($i['props']['_bindings']['href'] ?? '') === 'document') $link = true;
+				if ($value === null && strpos(' ' . ($i['props']['cssClass'] ?? '') . ' ', ' pg-field-value ') !== false) $value = $i;
+			}
+			if ($link) $boxes[] = $value;
+		}
+	}
+	pg_assert_same(1, count($boxes), 'one download box');
+	pg_assert_same('document', $boxes[0]['props']['_bindings']['text'] ?? '', 'judged by the file');
+	pg_assert_same(array(), $boxes[0]['children'] ?? array(), 'the link is not its value');
+}

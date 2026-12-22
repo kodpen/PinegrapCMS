@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The sound's pieces of workspace.js, or null when one is not found.
 function workspace_channel_sound_test_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$parts = array();
 
 	foreach (array('SOUND_KINDS', 'SOUND_KEY', 'soundChosen') as $name) {
@@ -247,9 +249,9 @@ JS
 
 function test_workspace_channel_sound_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 
 	pg_assert_contains("sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,", $js, 'the look asks for the lines only from the channel screen with the switch on');
 	pg_assert_contains("sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark", $js, 'the first look asks for the mark only');

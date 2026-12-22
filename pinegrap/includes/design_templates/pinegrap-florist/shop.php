@@ -259,10 +259,10 @@ $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary')
 // Favourites: the bouquets saved with the hearts of the shop and the product
 // page. Every visitor can open it: one who is not signed in keeps a list in
 // this browser until they sign in, and the footer's link is their way in.
+// The widget brings its own title and container.
 $shop_pages[] = array_merge($shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array(
     'tree' => $page(array(
-        $page_header(lang('Favourites'), lang('The flowers you saved with the heart, ready for the day you need them.')),
-        $el('section', 'py-5', lang('Favourites'), array($container(array($widget('wishlist')))), array('_fx' => $fade_in)),
+        $el('section', 'py-4', lang('Favourites'), array($widget('wishlist')), array('_fx' => $fade_in)),
     )),
 ));
 

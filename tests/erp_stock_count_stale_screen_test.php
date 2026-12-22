@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
@@ -28,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
 
 function erp_stock_count_stale_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 function erp_stock_count_stale_test_function($source, $name)

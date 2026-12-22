@@ -24,7 +24,7 @@ description: Task labels on the task screens (BD5): the drawer's "Labels" row an
 
 ## What does "Label" in Filter do?
 - Board tab (both views) and My Tasks: "Every label", "No label", then the labels. The Board tab offers the team's and the channel's, My Tasks the team's alone (it mixes channels).
-- `label` on `ws_channel_board`, `ws_channel_tasks` and `ws_tasks`, read by `ws_tasks_for_label()` (a label id, -1 none). Not kept between visits.
+- `label` on `ws_channel_board`, `ws_channel_tasks` and `ws_tasks`, a label id, -1 none. Not kept between visits.
 
 ## How does "By label" group the board?
 - The fourth grouping of `ws_channel_board_groupings()`, after "By date"; the API's `group_by` enum takes it too.

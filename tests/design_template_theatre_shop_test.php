@@ -55,7 +55,7 @@ function test_theatre_shop_catalog_follows_the_data()
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_theatre_catalog', $catalog['folder']);
 	pg_assert_same(4, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('tickets', 'friends', 'gift_cards', 'gifts'), array_keys($catalog['groups']), 'four groups');
+	pg_assert_same(array('tickets', 'seats', 'concessions', 'friends', 'gift_cards', 'gifts'), array_keys($catalog['groups']), 'four groups, two inside the tickets');
 	$want = array(
 		'tickets'    => array('THEATRE-TICKET-', $d['ticket_prices']),
 		'friends'    => array('THEATRE-FRIEND-', $d['tier_prices']),
@@ -86,6 +86,21 @@ function test_theatre_shop_catalog_follows_the_data()
 		pg_assert_same($expect, $got, "$g: a product per item in the data's order, at its prices");
 		pg_assert_same(1, $featured, "$g: one product featured");
 	}
+	// The seat plan's levels and the concessions hold the tickets' own
+	// products, found again by their SKU, each ticket in one of them.
+	$tickets = array_column($catalog['groups']['tickets']['products'], null, 'sku');
+	$held = array();
+	foreach (array('seats' => array('STALLS', 'CIRCLE', 'BALCONY'), 'concessions' => array('CONCESSION', 'YOUNG')) as $g => $keys) {
+		pg_assert_same('tickets', $catalog['groups'][$g]['parent'], "$g inside the tickets");
+		$got = array();
+		foreach ($catalog['groups'][$g]['products'] as $p) {
+			$got[] = str_replace('THEATRE-TICKET-', '', $p['sku']);
+			$held[] = $p['sku'];
+			pg_assert_same($tickets[$p['sku']], $p, $p['sku'] . ': the same product');
+		}
+		pg_assert_same($keys, $got, "$g: its tickets in order");
+	}
+	pg_assert_same(array_keys($tickets), $held, 'every ticket in one of the two');
 	foreach (array_merge($d['cards'], $d['gifts']) as $key => $p) {
 		foreach (array('USD', 'EUR', 'GBP', 'TRY') as $c) pg_assert_true(isset($p[$c]) && $p[$c] > 0, "$key: $c price");
 	}
@@ -132,7 +147,7 @@ function test_theatre_shop_widgets_point_at_each_other()
 {
 	$d = _test_ths_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('home_seats', 'production_seats', 'visit_seats', 'visit_concessions', 'support_friends', 'ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -140,12 +155,19 @@ function test_theatre_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		// The home, a production, the visit and the support page place theirs
+		// (their own tests).
+		if ($def['page'] !== '' && isset($d['pages'][$def['page']])) pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
 	pg_assert_same(count($w) - 1, count($slugs), 'every other slug is its own');
 	$listings = array(
+		'home_seats'        => array('seats', $d['ticket_prices']['stalls']),
+		'production_seats'  => array('seats', $d['ticket_prices']['stalls']),
+		'visit_seats'       => array('seats', $d['ticket_prices']['stalls']),
+		'visit_concessions' => array('concessions', $d['ticket_prices']['concession']),
+		'support_friends'   => array('friends', $d['tier_prices']['best']),
 		'ticket_catalog'  => array('tickets', $d['ticket_prices']['stalls']),
 		'gift_card_catalog' => array('gift_cards', $d['cards']['two_seats']),
 		'gift_catalog'      => array('gifts', $d['gifts']['doors']),
@@ -158,8 +180,20 @@ function test_theatre_shop_widgets_point_at_each_other()
 		pg_assert_same('{{tab:product}}', $c['detail_page_id']);
 		pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id'], 'the notice names this shop\'s cart');
 		$tree = json_encode($w[$wk]['tree']);
-		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
+		// The shop pages sell from the card; the other pages' lists lead to
+		// the product.
+		pg_assert_same(in_array($wk, array('ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog'), true), strpos($tree, '"catalog_add_to_cart"') !== false, "$wk: Add to cart");
+		foreach (array('"__detail_url"', '"__price_formatted"', '"__short_description"', '"__description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
 		pg_assert_contains(json_encode(call_user_func($d['money'], $price)), $tree, "$wk: the sample card's price");
+	}
+	// A level's colour is its place in the seat plan: a swatch each for the
+	// first three.
+	foreach (array('home_seats', 'production_seats', 'visit_seats') as $wk) {
+		$tree = json_encode($w[$wk]['tree']);
+		foreach (array(1, 2, 3) as $n) {
+			pg_assert_contains('pg-theatre-band-' . $n, $tree, "$wk: the colour of level $n");
+			pg_assert_contains('"_bindParams":{"show_if":{"op":"eq","value":"' . $n . '"}}', $tree, "$wk: shown on row $n");
+		}
 	}
 	pg_assert_same('{{tab:tickets}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the tickets page');
 	// A product's reviews: with stars, from signed-in buyers, under the

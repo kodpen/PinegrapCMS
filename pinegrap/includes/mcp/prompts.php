@@ -290,6 +290,22 @@ function pg_mcp_prompt_read_line($key, $values) {
 
 }
 
+// What an empty list of tasks means in the two answers that name what they
+// left out (GET /workspace/my-day, GET /workspace/channels/{id}/context).
+function pg_mcp_prompt_left_out_text() {
+
+	return 'If its left_out names tasks:read, the tasks were not read: say that this connection may not read them, never that there are none.';
+
+}
+
+// How the tools a prompt names are run on the compact list's address, whose
+// tools/list does not hold them.
+function pg_mcp_prompt_compact_text() {
+
+	return 'A tool named here that is not in your list is run by its name: read its arguments with tools_describe, then run it with tools_read when it only reads or with tools_write when it writes.';
+
+}
+
 // The rules every prompt of the site ends with, as the prompt's last lines.
 function pg_mcp_prompt_rules_text() {
 
@@ -301,8 +317,9 @@ function pg_mcp_prompt_rules_text() {
 // (pg_mcp_prompt_arguments()): its description and messages. $embedded is
 // the resource's content item when it was read for the caller
 // (pg_mcp_resource_contents()), null otherwise; only resources the caller may
-// read are named. $site is the site's name.
-function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
+// read are named. $site is the site's name; $compact says the request came to
+// the compact list's address (pg_mcp_is_compact()).
+function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded, $compact = false) {
 
 	$kinds = pg_mcp_prompt_kinds();
 
@@ -317,14 +334,13 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 			: 'Read the channel\'s context from ' . pg_mcp_prompt_read_line('channel_context', $channel) . '.';
 
 		$text = 'Summarise channel ' . $values['channel_id'] . ' of the Workspace of ' . $site . ' for the person who asked.' . "\n\n"
-			. $read . ' It holds the channel\'s summary, its latest decisions and notes, its latest messages (oldest first) and its open tasks.' . "\n\n"
+			. $read . ' It holds the channel\'s summary, its latest decisions and notes, its latest messages (oldest first) and its open tasks. ' . pg_mcp_prompt_left_out_text() . "\n\n"
 			. 'Write a short summary:' . "\n"
 			. '- What the channel is about.' . "\n"
 			. '- What was decided, with the dates.' . "\n"
 			. '- What is still open: the open tasks, who has them and when they are due.' . "\n"
 			. '- Questions left unanswered, and who is waiting for whom.' . "\n"
-			. 'Write in the language the channel is written in. If the context cannot be read or is empty, say so and stop.' . "\n\n"
-			. pg_mcp_prompt_rules_text();
+			. 'Write in the language the channel is written in. If the context cannot be read or is empty, say so and stop.';
 
 	} else if ($name === 'blog_post') {
 
@@ -341,7 +357,7 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 	} else {
 
 		$text = 'Write a weekly report for the person who connected you to the Workspace of ' . $site . ', from what you can read there now.' . "\n\n"
-			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, and what was written to them lately.' . "\n";
+			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, the questions agents asked them, and what was written to them lately. ' . pg_mcp_prompt_left_out_text() . "\n";
 
 		if (isset($values['channel_id'])) {
 
@@ -351,16 +367,26 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 
 		}
 
+		// What is read above holds open tasks only.
+		$finished = pg_mcp_prompt_offers($routes, 'workspace.tasks.list');
+
+		$text .= $finished
+			? 'Read the tasks finished this week with the tool ' . pg_mcp_tool_name('workspace.tasks.list') . ' (scope mine, status done, updated_since seven days ago)'
+				. (isset($values['channel_id']) ? ', and the channel\'s with scope channel and channel_id ' . $values['channel_id'] : '')
+				. ', and keep those whose completed_at is within the week.' . "\n"
+			: 'This connection cannot read finished tasks: say so instead of guessing what was done.' . "\n";
+
 		$text .= "\n" . 'Structure the report as:' . "\n"
-			. '- Done this week.' . "\n"
+			. ($finished ? '- Done this week.' . "\n" : '')
 			. '- In progress.' . "\n"
-			. '- Waiting: on the person (approvals, answers, proposed changes) and on others.' . "\n"
+			. '- Waiting: on the person (approvals, questions, answers, proposed changes) and on others.' . "\n"
 			. '- Overdue and at risk.' . "\n"
 			. '- Next week\'s priorities.' . "\n"
-			. 'Keep to short bullet points, in the language the person writes in, and leave out a section with nothing in it. Report only what you read; say what could not be read.' . "\n\n"
-			. pg_mcp_prompt_rules_text();
+			. 'Keep to short bullet points, in the language the person writes in, and leave out a section with nothing in it. Report only what you read; say what could not be read.';
 
 	}
+
+	$text .= "\n\n" . ($compact ? pg_mcp_prompt_compact_text() . "\n\n" : '') . pg_mcp_prompt_rules_text();
 
 	$messages[] = array('role' => 'user', 'content' => array('type' => 'text', 'text' => $text));
 
@@ -406,7 +432,7 @@ function pg_mcp_prompt_blog_post_text($values, $site, $routes, $attached) {
 		. '3. Read the record page with the tool ' . pg_mcp_tool_name('forms.record_view') . $id . ': its parts in the order drawn, each heading\'s heading_level, the cover\'s width and ratio, the body field and its width, and live_when, the conditions a record must meet to be shown.' . "\n"
 		. $pictures . "\n"
 		. '5. Write the record: the title in the title field, the body in the body field, an answer in every required field, a choice by its option value exactly as listed. The body is HTML within html_allowed and max_length: headings below the title\'s heading_level, paragraphs, lists, links, emphasis, tables. Fit the cover to its ratio and the pictures to the body\'s width.' . "\n"
-		. '6. Send it with the tool ' . pg_mcp_tool_name('forms.submission_create') . ' with dry_run true first, fix what it refuses, then send it again without dry_run. Send it as a draft (a status option whose publishes is false) unless the person asked to publish.' . "\n"
+		. '6. Send it with the tool ' . pg_mcp_tool_name('forms.submission_create') . ' with dry_run true first, fix what it refuses, then send it again without dry_run. Send it as a draft (a status option whose publishes is false) unless the person asked to publish. If no option has publishes false, the form has no draft and the record can show on the site at once: unless the person asked to publish, tell them so and ask before you send it without dry_run.' . "\n"
 		. '7. Tell the person the record\'s id and reference code; visible, whether the site shows it now; preview_url, where they can see it (preview_kind page: the public page; panel: the panel, signed in); its url; and what removed lists, the parts the filter took out of the body.' . "\n\n"
 		. 'Do not:' . "\n"
 		. '- Use framework classes or any class attribute in the body: none is kept, whatever the framework.' . "\n"
@@ -414,8 +440,7 @@ function pg_mcp_prompt_blog_post_text($values, $site, $routes, $attached) {
 		. '- Put an h1 in the body: the record page draws the title as the page\'s heading.' . "\n"
 		. '- Publish on your own: only when the person asked to publish.' . "\n"
 		. $reply
-		. 'Write in the language the person writes in. If the form has no field for the body, or the fields cannot be read, say so and stop.' . "\n\n"
-		. pg_mcp_prompt_rules_text();
+		. 'Write in the language the person writes in. If the form has no field for the body, or the fields cannot be read, say so and stop.';
 
 }
 
@@ -444,10 +469,10 @@ function pg_mcp_prompt_canvas_chart_text($values, $site, $attached) {
 		. '- Choose the chart kind by what the data says (amounts, parts, a change over time, one figure) and the board by where it will be seen; the card board unless the person asked for a slide or a post.' . "\n"
 		. '- Use only data you were given or read; if a number is missing, ask for it instead of making one up.' . "\n"
 		. '- When a ready layout fits (three figures over a bar chart, a report page, a comparison, a slide), send it instead: layout, theme (the board) and fill with its named layers\' words and chart_values, as listed under layouts by ' . pg_mcp_tool_name('workspace.canvas.templates') . ', dry_run true first.' . "\n"
-		. '- Write the SVG with the guide\'s sizes, font and colours, each part a top-level element with an id (title, subtitle, legend, axis, bars or lines, note), and send it with the tool ' . pg_mcp_tool_name('workspace.channels.canvases.create') . ' with layers split and background the board\'s colour, dry_run true first, then for real.' . "\n"
+		. '- When a chart kind fits (bar, stacked_bar, line, area, donut, sparkline, figure_tile), send the data as chart (kind, title, labels and values, or series of {name, values}, board, theme) with the tool ' . pg_mcp_tool_name('workspace.channels.canvases.create') . ', dry_run true first, then for real: the server draws it by the guide.' . "\n"
+		. '- Only when neither fits, draw it yourself. Write the SVG with the guide\'s sizes, font and colours, each part a top-level element with an id (title, subtitle, legend, axis, bars or lines, note), and send it with the tool ' . pg_mcp_tool_name('workspace.channels.canvases.create') . ' with layers split and background the board\'s colour, dry_run true first, then for real.' . "\n"
 		. '- Report the message the canvas was posted as.' . "\n"
-		. 'Write the chart\'s words in the language the channel is written in.' . "\n\n"
-		. pg_mcp_prompt_rules_text();
+		. 'Write the chart\'s words in the language the channel is written in.';
 
 }
 
@@ -470,8 +495,7 @@ function pg_mcp_prompt_design_change_text($values, $site, $attached) {
 		. '- Write the smallest operations that do the wish, keeping every <pg-keep> part and the data-pg of every element you keep.' . "\n"
 		. '- Send them with the tool ' . pg_mcp_tool_name('design.proposals.create') . ' (id ' . $page . ') with dry_run true first; fix the operation a refusal names in its field (ops[N]) and try again; then send them without dry_run, with a summary of one or two sentences.' . "\n"
 		. '- Report what you proposed: nothing on the page changes until a designer applies it.' . "\n"
-		. 'Write the page\'s words in the page\'s language and your answer in the language the person writes in. If the page cannot be read, say so and stop.' . "\n\n"
-		. pg_mcp_prompt_rules_text();
+		. 'Write the page\'s words in the page\'s language and your answer in the language the person writes in. If the page cannot be read, say so and stop.';
 
 }
 
@@ -560,12 +584,12 @@ function pg_mcp_prompt_get($id, $params, $modern) {
 
 		pg_mcp_route_run($route, $arguments, function ($status_code, $body) use ($id, $modern, $name, $values, $site, $routes, $uri) {
 
-			pg_mcp_result($id, pg_mcp_prompt_result($name, $values, $site, $routes, pg_mcp_prompt_embedded($uri, $status_code, $body)), $modern);
+			pg_mcp_result($id, pg_mcp_prompt_result($name, $values, $site, $routes, pg_mcp_prompt_embedded($uri, $status_code, $body), pg_mcp_is_compact()), $modern);
 
 		});
 
 	}
 
-	pg_mcp_result($id, pg_mcp_prompt_result($name, $values, $site, $routes, null), $modern);
+	pg_mcp_result($id, pg_mcp_prompt_result($name, $values, $site, $routes, null, pg_mcp_is_compact()), $modern);
 
 }

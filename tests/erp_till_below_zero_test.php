@@ -22,12 +22,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
 // The body of one function in a source file, up to the next top-level function.
 function erp_till_below_zero_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -180,7 +181,7 @@ function test_erp_till_below_zero_expense_payment_is_checked()
 
 function test_erp_till_below_zero_cheque_postings_skip_the_check()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 	$doors = substr_count($source, '= erp_post_receipt(array(') + substr_count($source, '= erp_post_transfer(array(');
 
 	pg_assert_same(3, $doors, 'the cheque module posts through three calls');
@@ -201,7 +202,7 @@ function test_erp_till_below_zero_api_gives_the_same_refusal()
 	pg_assert_true(($check !== false) && ($check < $stop), 'a transfer is checked before the dry run stops');
 
 	foreach (array('includes/erp/api_cash.php', 'includes/erp/api_resources.php') as $file) {
-		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'allow_below_zero') !== false, $file . ' never skips the check');
+		pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'allow_below_zero') !== false, $file . ' never skips the check');
 	}
 }
 
@@ -217,6 +218,6 @@ function test_erp_till_below_zero_kind_change_to_cash()
 	pg_assert_same('', erp_till_kind_refusal('cash', 'cash', -4250), 'a drawer already below zero keeps its kind');
 	pg_assert_same('', erp_till_kind_refusal('cash', 'bank', -4250), 'any till may become a bank till');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_till.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_till.php');
 	pg_assert_contains("\$liveform->mark_error('kind', \$refusal)", $edit, 'the edit screen refuses the kind on its field');
 }

@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -29,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function settings_claude_setup_drawer_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is defined in ' . $file);
 	$end = strpos($source, "\n}\n", $start);
@@ -116,6 +118,6 @@ function test_settings_claude_setup_drawer_row()
 	pg_assert_contains("lang('When @claude is written in a channel, your routine on claude.ai answers.')", $card, 'one sentence beside the switch');
 	pg_assert_false(strpos($card, 'A discussion Claude follows') !== false, 'the rest is in the drawer');
 
-	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.php');
+	$pane = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.php');
 	pg_assert_contains('$pg_settings_modals[] = ws_settings_claude_setup_drawer(!empty($pg_settings_in_dialog), (int) $ws_viewer[\'role\'] === 0);', $pane, 'the pane draws the drawer');
 }

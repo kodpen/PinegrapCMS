@@ -271,7 +271,7 @@ function test_workspace_mail_reply_off_is_offered_disabled()
 	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
 
-	pg_assert_contains("'reply_off'  => \$pane['can_post'] ? ws_mail_reply_off(\$box, (string) \$conversation['customer_email'], ws_mail_reply_site_domain()) : '',", $pane, 'the pane');
+	pg_assert_contains("'reply_off'  => (\$pane['can_post'] && (\$phone['phone'] === '')) ? ws_mail_reply_off(\$box, (string) \$conversation['customer_email'], ws_mail_reply_site_domain()) : '',", $pane, 'the pane');
 	pg_assert_contains("\$items[\$id]['reply_off'] = \$conversation ? ws_mail_reply_off(", $map, 'the card\'s mail');
 	pg_assert_contains("'mail_reply_off' =>", $messages, 'the card');
 	pg_assert_contains('replyButton(', $script, 'drawn by one function in both places');

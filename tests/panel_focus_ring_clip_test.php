@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The panel stylesheet with the comments taken out.
 function panel_focus_ring_clip_css()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	return preg_replace('~/\*.*?\*/~s', '', $css);
 }
 
@@ -41,7 +43,7 @@ function panel_focus_ring_clip_rule($css, $selector)
 // The inset 2px primary-ink ring.
 function panel_focus_ring_clip_assert_inset($css, $selector)
 {
-	$body = panel_focus_ring_clip_rule($css, $selector);
+	$body = panel_focus_ring_clip_rule($css, pg_test_lf($selector));
 	pg_assert_true(preg_match('/outline:\s*2px solid var\(--pg-primary-ink\);/', $body) === 1, $selector . ' draws the primary-ink ring');
 	pg_assert_true(preg_match('/outline-offset:\s*-2px;/', $body) === 1, $selector . ' draws it inset');
 }

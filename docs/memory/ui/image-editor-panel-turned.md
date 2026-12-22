@@ -19,4 +19,10 @@ module: image_editor
 ## What does the phone sheet keep?
 - Its place and height. In a body of parts the play bar and the scene strip keep 12 px from the sides, the clip's rows 16 px (`.pgie-pb.pgie-parts > .pgie-mbar` and the rules after it).
 
+## How do long words fit the 304 px panel?
+- Foot bar: the spacer brings no gap and Reset starts 8 px earlier; three words still too long (German) take a second row, the buttons at the right.
+- Mode bar: the closed tabs shrink to 28 px first, then the open one's word ends in an ellipsis (its full name is the button's title); no tab leaves the panel.
+- Canvas: "Fit to content" and "Fit to selection" (`.pgie-boardfits`) take a second line.
+- Symptom: in Spanish and German Apply and "Fit to content" ran past the panel's edge.
+
 Related: docs/memory/ui/image-editor-panel-parts.md, docs/memory/ui/image-editor-panel-use.md

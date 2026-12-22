@@ -266,6 +266,7 @@
 - data-view-widget-rows-editor.md: The Data widget's designed rows in the editor: the designed table starter in its three places, the sample columns and their refill, "Show as" and "Design the rows", undo
 - data-view-widget-rows.md: The Data widget's designed rows (show 'rows'): the layout's main loop printed once per visible row, the column tokens and flags, sort by a column, who gets nothing
 - data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for and its staff line, the page cache [decision: here]
+- describe-made-site-hunt.md: Bug hunt of what "Build the site from a description" makes (2026-12-22): the site's own pages, free photos, home banner, pages the design has; what was fixed, what read clean, what was left
 - describe-start-hunt.md: Bug hunt of the "Describe it" start (2026-12-18): the brief, the plan request and the plan screen; what was fixed, what read clean, what was left
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
 - describe-widget-placement.md: Where "Describe it" and "Describe the page" place the catalog, blog and booking system widgets: the kind each drawn box carries, the noun-alone rule, and the run's one page per widget (#17165)
@@ -310,7 +311,7 @@
 - design-template-brewery-calendar.md: Craft Brewery template 2.1.0 (TR23): the calendar page of tastings and events with its event page, the home page's Google reviews, its features; what a site made from it still has to add
 - design-template-brewery-club-tickets.md: Craft Brewery 2.2.0: the Beer Club term renewed every three months, tasting tickets with a code, sample calendar events, why the shop is switched on.
 - design-template-brewery-pages.md: Craft Brewery template 2.0.0: home, taproom and beer page on the Brewery blocks, motion on about: the builders, each page's composition, what could not be done, the test
-- design-template-brewery-theme.md: Brewery template 2.1.1: its fonts only under organic and with no look, no pill corner on a button or badge, the beer availability badges from the palette; what keeps a fixed colour
+- design-template-brewery-theme.md: Brewery template theme: its fonts only under organic and with no look, no pill corner on a button or badge, the beer availability badges from the palette; what keeps a fixed colour
 - design-template-brewery.md: Craft Brewery template (pinegrap-brewery): beers and taproom events as collections, tour booking requests, private tastings booked online, packs and Beer Club terms in the shop, pbw- look, tests.
 - design-template-brief.md: What a design template's brief holds and who writes it: first screen, the home in order, signature pages, type, motion, widgets, what it is unlike; the worker opens no other template [decision: here]
 - design-template-bundles.md: A bundle in a design template's catalog key: contents by SKU, own price, sum or sum less a discount, made after every product, left alone when found, which contents make none
@@ -356,7 +357,7 @@
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
-- design-template-dealership-theme.md: Car Dealership template 2.2.2: its fonts only under its own look (corporate) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
+- design-template-dealership-theme.md: Car Dealership template 2.2.3: its fonts only under its own look (corporate) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-dealership.md: Car Dealership template (pinegrap-dealership): vehicles as a collection with filters, test drive, trade-in and finance requests followed from the account, pdl- look, tests.
 - design-template-drivingschool-pages.md: Driving School home and sector pages on its block family since 1.1.0: the block behind each section, entrances, what was dropped
 - design-template-drivingschool-theme.md: Driving School template 1.1.5: fonts only under its own look (bold), no pill buttons or badges, licence plates in a sans under every look, aligned test day, card edges, neutral portraits
@@ -376,7 +377,7 @@
 - design-template-ferry.md: Ferry template (pinegrap-ferry): routes with a page each, ports with a map, timetables and fares as words, Travel Notices collection, booking requests, group enquiries, no shop, pfy- look, tests.
 - design-template-field-id-prop.md: A template gives a field's id as the node's id prop, never in _attrs (never printed); App Studio app switch and 12 map search boxes fixed (#14259), the guarding test
 - design-template-filmstudio-pages.md: Film Studio template 2.0.0: home, services and project page on the Film Studio blocks, motion elsewhere, names in their own case; builders, pages, limits, test
-- design-template-filmstudio-theme.md: Film Studio template 2.0.4: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
+- design-template-filmstudio-theme.md: Film Studio template theme: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
 - design-template-filmstudio.md: Film Studio template (pinegrap-filmstudio): showreel, services, projects as a collection by industry and service, studio hire, crew, project enquiries, crew calls, no shop, pfm- look, tests.
 - design-template-fit-planetarium-zoo.md: Templates Planetarium to Zoo: header menu opens at 1200 px, smaller links to 1399 px, row wraps, image sizes in props, restaurant hours, social counts; the numbers
 - design-template-fit.md: Templates App Studio to Events (#8997): header menu opens at 1200 px and wraps, image sizes in props not _attrs, grey and primary-tinted surfaces tint primary and second text
@@ -409,7 +410,7 @@
 - design-template-hello-motion.md: Hello 2.7.0 polish: home feature tiles on the Bento: Features structure, quiet motion on home, about and services, colours fixed for dark mode
 - design-template-hello.md: Hello template 2.7.0: Comments widget threads, product reviews, Favourites page with shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
 - design-template-homeservices-booking.md: Home Services 2.1.0 (TR31): a visit booked at a free time on book_online beside the visit request, features, sample visits and hours
-- design-template-homeservices-fit.md: Home Services 2.0.0 browser fixes: the header opens out at 1200 px, the price tables' scroll boxes are positioned, dark tertiary bands mix their text colour lighter; why and the numbers
+- design-template-homeservices-fit.md: Home Services browser fixes: the header opens out at 1200 px, price tables' scroll boxes, the text colour of dark tertiary bands, the Google reviews' place on Customer Reviews
 - design-template-homeservices-pages.md: Home Services 2.0.0: home on the Home Services blocks and Arrival Windows, service areas on the Zones block, motion elsewhere; builders, data, limits, test
 - design-template-homeservices-shop.md: Home Services shop: the Home Care Plan renewed yearly, what a plan card shows, why the shop is switched on and why there is no parcel link.
 - design-template-homeservices-theme.md: Home Services template 2.1.1: its fonts only under modern-sharp and with no look, no pill corner on a badge, the check icons on the palette; what keeps a fixed colour
@@ -548,9 +549,10 @@
 - design-template-store-theme.md: Online Store template 1.3.1 (store-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, designer/template_theme, the test
 - design-template-text-contrast.md: Text colours and names in the hello-pinegrap and pinegrap-playground templates: no faded text, no primary text on grey sections, one owner name, Parola wording.
-- design-template-theatre-map-events.md: Theatre template 2.1.0: the map on the visit page, sample calendar events, the reference price line; the hand-written ticket and Friends prices that are left
+- design-template-theatre-map-events.md: Theatre template 2.1.0: the map on the visit page, sample calendar events, the reference price line
 - design-template-theatre-pages.md: Theatre 2.0.0 (theatre-2): home, season, a production's page, visit and hire on the Theatre blocks and Spaces to Hire; builders, data, motion, what the preview cannot draw, tests
 - design-template-theatre-refresh.md: Theatre template 1.1.0 (TR13): the Theatre Calendar and its event page, ticket products that give tickets, gift cards, gifts to the theatre, product reviews with stars, footer links, its features
+- design-template-theatre-shop-prices.md: Theatre template 2.2.0: the seat plan, concession and Friends prices are listings of the shop's products; the groups inside Tickets, the level colours, the pretty address limit
 - design-template-theatre-theme.md: Theatre template 2.0.1: fonts only under its own look (luxe), no pill buttons or badges, rounded panels, card edges and seat plan readable on a dark page, neutral portraits
 - design-template-theatre.md: Theatre template (pinegrap-theatre): productions and performances as collections, hire, school group and youth place requests, tickets, friends, gift cards and gifts in the shop, pth- look, tests.
 - design-template-theme-colours.md: Design template files carry no fixed colour class (PR #8976): the test that fails on one, what each class became (primary band, dark band, ink buttons, light chips), its list
@@ -582,11 +584,13 @@
 - design-templates-from-design.md: Templates made from a design (2026.4.8): design_template table, custom-<n> ids, same shape as a template file, the pg_dtc_* placeholder export, assets, deleting, the same-request cache trap.
 - design-templates-newsroom.md: News Portal and Magazine templates as one effort: the owner's decisions (2026-10-22), the platform steps built for them, the follow-ups still open (search, feeds, caching).
 - design-templates-rows.md: Rows a template or import makes on opening: origin markers, pagehide discard, 12-hour reuse read in one pass, page names freed on the first save, testing Publish inside them.
+- design-templates-services-hunt.md: Bug hunt of the Campsite, City Hall, Library and Marina templates opened on a site (2026-12-22, #17741): empty details and links, hours, sample times, figures; what read clean, what is left
 - design-templates-standard-pages.md: What every design template carries: account, inbox, staff and blog pages under fixed keys, sample records, the support-center search sections, e-mail pages, settings keys checked against the renderer.
 - design-theme-dark-filled-parts.md: How a part filled with a dark brand colour is told apart on a dark page: button, badge, checkbox, switch, page number, progress bar, active row drawn with --pg-<role>-edge (#17414, #17439) [decision: here]
 - design-theme-dark-lines.md: Dark mode lines and text of a palette colour: lifted to 3:1 for outlines, focus and range (#9057); the readable text shade; danger red as #ea868f (#9097)
 - design-theme-dark-subtle.md: Dark mode subtle background of a palette colour (alert, soft band, badge, table row): lighter than the page, 20% of the line colour; emphasis, link and border shades lifted for it [decision: here]
 - design-theme-field-corner.md: The corner of a field taller than one line (text area, open list, input group beside one) in a look: at most a surface's, so Pill draws no oval; why :where() and min() in base.css
+- design-theme-light-soft-band.md: Light mode: links and .text-primary / .text-secondary inside a soft band or alert of their own colour read 4.5:1; the shade 26 palette colours write, where bridge.css draws it [decision: here]
 - design-theme-look-and-palette.md: A visual design's look and colour palette (style.style_look / style_palette, 2026.4.5): values, the stylesheets and their load order on site, canvas and preview, tokens for new component styles. [decision: decisions-made-product-184.md, decisions-made-product-44.md]
 - design-theme-look-drawing.md: The small drawing of a look (_sdLookDrawing() in the editor, the Themes tab's head row): what it draws from the preview row, where it shows, its test
 - design-theme-new-palettes-drawing.md: The drawing of plan template-refresh's TF3: twelve palettes of four colours (primary, secondary, paper, accent) and three looks (Pill, Layered, Paper), with their values [decision: decisions-made-product-156.md]
@@ -687,6 +691,7 @@
 - designer-blocks-law.md: The Law Firm block family (law- prefix, own palette group): counsel hero, case results ledger, conflict check; general blocks placed instead; rules, test
 - designer-blocks-library.md: The Library block family (library- prefix): shelf hero with today's hours and formats, shelf mark guide with the ten subject classes, library card with its loans table
 - designer-blocks-listen.md: The listen- block family (Listen group): the "Listen" block that reads the article aloud in the visitor's browser; its buttons, canvas and Preview, the d-flex trap, what is left out
+- designer-blocks-map-loading.md: Map of places: when pg_map.js draws the map after Leaflet's script and stylesheet, broken marker pictures and /marker-icon.png 404 (#17756), a stylesheet that fails, two maps on one page
 - designer-blocks-map.md: The map of the "Map of places" block (#10581): the Maps switch and its tiles in Site Settings, Features, consent before any tile, the vendored Leaflet, the Firewall copy line, headers unchanged [decision: decisions-made-product-64.md, decisions-made-product-65.md, decisions-made-product-74.md]
 - designer-blocks-marina.md: The Marina block family (marina- prefix, its own palette group): the pontoon plan and the arrival by sea, the blocks a marina places instead of adding, its pg-marina-* rules, its test
 - designer-blocks-market.md: Marketplace block family (market-, own group): makers' hero with tagged pieces, maker spotlight, one cart basket; blocks placed instead; test
@@ -812,7 +817,7 @@
 - designer-focus-shape-layers-fixes.md: Image focus, Clip shape, curve and background layer rules since the #12015 hunt: canvas width, shape outline, curve keys, Position and Repeat rows, stale focus
 - designer-fonts-part.md: The Google Fonts browser of the designer as the part 'fonts' (D5 part 6): what moved, what the core keeps, the host it works through
 - designer-form-palette-and-fields.md: Designer form controls: label[for] protection, fieldset radio/checkbox groups, CF_PALETTE rules, overview-tree option folding.
-- designer-form-uploads-for-readers.md: Designed-form uploads open for visitors when a public designed record view or list shows the record and prints the field (get_file.php, includes/record_files.php); what keeps them closed
+- designer-form-uploads-for-readers.md: Designed-form uploads open for visitors when a public designed record view or list shows the record and prints the field, and for the sender of the record (get_file.php, includes/record_files.php) [decision: decisions-made-product-281.md]
 - designer-frame-tidy-drawing.md: Drawing of the Page Design Studio editor's frame (2026-11-26): the one bar, the left column's heads, the bottom panel, the status bar; which board is which step of designer-frame-tidy [decision: here]
 - designer-google-font-links.md: How a design's Google font is linked on the site, the canvas, Preview and code view: the regular face beside the weighted request, pg_google_font_hrefs() and its JS twin _sdGfHrefs() (#12243)
 - designer-grid-areas.md: Advanced › Layout's "Areas" on a grid box and "Area" on its child (DO6): the small grid, what each change writes, the lines, per screen size, the canvas tint, the part 'grid'
@@ -998,6 +1003,7 @@
 - designer-record-edit-drawing-save.md: Drawing of record edit in place, boards R4 to R6: the foot bar with "Save to the record" and "Discard", a field changed meanwhile, the canvas menu's row, the narrow window
 - designer-record-edit-drawing.md: Drawing of record edit in place, boards R1 to R3: the switch "Edit content here" of the "Preview as" bar, the dashed frames and their five states, each field's control in place
 - designer-records-site-search.md: How the search index finds records of visual-editor pages: qualifying lists, item fields and folder, no record page items, failure isolation (#1197)
+- designer-region-lists-refresh.md: The designer's lists of ad regions, menus, other regions and folders are read again on return to the window and for a chosen name they lack, so a region made meanwhile is not "(not found)"
 - designer-region-to-shared-component.md: A classic designer region made a designer-only shared component from the designer (R3): PHP blocks as custom_php nodes, placeholders as region nodes, nested refs
 - designer-regions-api-missing-fields.md: api.php get_designer_regions reads missing content and search fields as not sent, so the LiveSite migration's request gets clean JSON (#4722)
 - designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
@@ -1237,6 +1243,7 @@
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.
 - member-widgets-tokens-and-fields.md: Membership widget tokens/sections, Google rules, core vs contacts-column fields, login-screen redirect, register-link tri-state, reset screens, page-name box. [decision: decisions-made-product-13.md]
+- membership-designed-sign-in.md: A signed-out visitor of a members' page or a closed classic gallery album goes to the designed sign-in page (pg_sw_sign_in_url()), else to the classic screen; no membership means the refusal (#17784)
 - membership-entrance-hunt.md: Bug hunt of the classic membership entrance (get_membership_entrance.php, membership_entrance.php): the Google prefill and sign-in buttons fixed, what read clean, what was left
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes
 - menu-sequence-widget.md: Menu Sequence widget (menu_sequence_region, #1817): the classic <menu_sequence> region in the designer; reading order of a menu's pages, previous and next links, wrap to the first, tokens, flags.
@@ -1545,6 +1552,7 @@
 - tag-cloud-widget-hunt.md: Bug hunt of the Tag Cloud widget (2026-12-18): private pages' keywords were shown to every visitor; what read clean.
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
 - template-publish-hunt.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
+- template-walk-pharmacy-ferry-coworking-florist-hunt.md: Bug hunt of the Pharmacy, Ferry, Coworking and Florist templates published on a site (2026-12-22): header room in Turkish, footer hours, page names, place names, Favourites title; what read clean [decision: decisions-made-product-181.md]
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.
 - theme-picker-catalogue.md: Theme picker catalogue (sdDesign.themes): look families, palette tones, the twelve ready pairs, a template's pairs, a palette's dark colours
 - theme-picker-data.md: Theme picker lists: which look is in which family chip (Soft, Sharp, Classic, Plain), which palette in which tone chip, the twelve ready pairs, a template's pairs, a pair's name [decision: decisions-made-product-177.md]
@@ -1572,6 +1580,7 @@
 - widget-condition-panel.md: The Bind Data row "Show only when a value…" (#1665): token, operator, compared text, the canvas chip, the twin lists, no condition on a required control, the compared text translated. [decision: decisions-made-widgets.md]
 - widget-condition-rows.md: Several value conditions on one widget node (W25): show_if_2/_3 beside show_if, the All/Any join, the marker with several tests, translation per row, the twin, the panel rows. [decision: here]
 - widget-conditions.md: Value conditions on system widget nodes (show_if): operators, how a value reads as text or a number, refused tokens, tree checks, fail closed (#1592).
+- widget-copies-on-canvas.md: Two copies of one system widget on a page: which copy a click on the canvas or in the Overview means, the path of placements that tells it, what reads it, what does not
 - widget-copy-for-this-page.md: Designer "Make a copy for this page": when the widget panel offers it, the dialog's choices for unsaved edits, what the copy keeps (field row ids, name), the tab open at the answer, what Save writes.
 - widget-currency-symbol-once.md: System widgets print the stored currency symbol (&#8378;) once: raw in markup, decoded before a token map, list row or h() escapes it (pg_visitor_money_text()); spots fixed, tests
 - widget-default-overview.md: Start file for the widget-default-* files: default parts drawing a system widget's old HTML blocks (breadcrumb, stars, cross-sell, filter chips, cart and order forms, returns) as design elements [decision: here]

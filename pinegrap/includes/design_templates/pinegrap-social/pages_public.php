@@ -472,7 +472,7 @@ $pub_help_topics = array(
     array('icon' => 'bi-plus-square', 'title' => lang('Sharing a photo'), 'text' => lang('Picture, alt text, caption, topic and tags.'), 'href' => '{{page:post_new}}', 'link' => lang('Share a Photo')),
     array('icon' => 'bi-person-badge', 'title' => lang('Your profile'), 'text' => lang('Your name, picture and the topic you love most.'), 'href' => '{{page:my_profile}}', 'link' => lang('My Profile')),
     array('icon' => 'bi-bookmark', 'title' => lang('Comments and saved posts'), 'text' => lang('Talk under a picture and keep the ones you love.'), 'href' => '{{page:saved}}', 'link' => lang('Saved Posts')),
-    array('icon' => 'bi-flag', 'title' => lang('Reports'), 'text' => lang('Tell the moderators about a post that breaks a rule.'), 'href' => '{{page:my_reports}}', 'link' => lang('My Reports')),
+    array('icon' => 'bi-flag', 'title' => lang('Report a post'), 'text' => lang('Tell the moderators about a post that breaks a rule.'), 'href' => '{{page:my_reports}}', 'link' => lang('My Reports')),
     array('icon' => 'bi-gear', 'title' => lang('Your account'), 'text' => lang('Password, e-mail address and the e-mails you receive.'), 'href' => '{{page:my_account}}', 'link' => lang('My Account')),
 );
 $pub_help_cols = array();

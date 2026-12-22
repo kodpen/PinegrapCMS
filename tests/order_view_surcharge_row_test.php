@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _order_view_surcharge_row($token, $label, $props = array())
 {
 	return array('type' => 'semantic', 'props' => $props + array('tag' => 'div'), 'children' => array(
@@ -67,7 +69,7 @@ function test_order_view_surcharge_row_not_with_another_figure()
 function test_order_view_surcharge_row_starter_and_wiring()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	pg_assert_contains("totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge')", file_get_contents($root . 'assets/js/style_designer.src.js'));
-	$source = file_get_contents($root . 'includes/fn/widgets.php');
+	pg_assert_contains("totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge')", pg_test_read_source($root . 'assets/js/style_designer.src.js'));
+	$source = pg_test_read_source($root . 'includes/fn/widgets.php');
 	pg_assert_contains("pg_ov_stamp_surcharge_row(\$tree_decoded);\n    if (function_exists('_eo_apply_visibility_bindings')) {\n        _eo_apply_visibility_bindings(\$tree_decoded, \$_ov_vis_ctx);", $source);
 }

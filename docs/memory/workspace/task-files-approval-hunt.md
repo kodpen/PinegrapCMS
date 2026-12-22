@@ -23,7 +23,6 @@ description: Bug hunt of a task's files, cover picture and Customer approval for
 
 ## What was left?
 - Cancel in the file chooser closes the whole task page (a panel-wide fault of file inputs in drawers): issue #17590.
-- A description the store refuses loses the words typed: issue #17591.
 - The channel's own "Ask for approval" form does not read `unsent` yet.
 
 Tests: `tests/workspace_task_approval_test.php`.

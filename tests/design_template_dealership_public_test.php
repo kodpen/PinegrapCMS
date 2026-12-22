@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/language_map.php');
+
 // The public pages as the template file reads them: parts.php first, then
 // pages_public.php in the same scope. Read once per run.
 function _test_dlp_load()
@@ -128,4 +130,40 @@ function test_dealership_home_places_the_other_parts()
 	$json = json_encode($pages['home']['tree']);
 	pg_assert_true(strpos($json, '{{page:vehicles}}?make=Aster') !== false, 'a make chip filters the stock list');
 	pg_assert_true(strpos($json, '{{page:finance_apply}}?plan=') !== false, 'a finance card chooses the plan');
+}
+
+// The finance page promises the answer the finance request gives: its form,
+// its confirmation and its e-mail say a working day.
+function test_dealership_public_finance_promises_the_requests_answer()
+{
+	$pages = _test_dlp_load();
+	$json = json_encode($pages['finance']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"An answer within a working day"', $json, 'the heading over the steps');
+	pg_assert_false(strpos($json, 'working days'), 'no longer time on the page');
+	$request = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/finance_requests.php');
+	pg_assert_contains('Our adviser calls you within a working day.', $request, 'what the request answers');
+}
+
+// A mileage is plain digits, as the vehicle widgets print the field: "3,200"
+// reads as three kilometres where the comma is the decimal sign.
+function test_dealership_public_mileage_has_no_thousands_comma()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/';
+	foreach (array('parts.php', 'vehicles.php') as $file) {
+		pg_assert_same(0, preg_match('/number_format\([^;]*mileage/', file_get_contents($dir . $file)), $file . ': the mileage is not grouped');
+	}
+	$pages = _test_dlp_load();
+	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_same(0, preg_match('/"\d{1,3},\d{3}"/', $json), 'no grouped number on the home page');
+}
+
+// "Range" alone is a span between two values in the language packs; an
+// electric car's is how far it drives.
+function test_dealership_public_electric_range_is_a_distance()
+{
+	$pages = _test_dlp_load();
+	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"Driving range"', $json, 'the figure of the electric car');
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('Menzil', isset($tr['Driving range']) ? $tr['Driving range'] : '', 'its Turkish');
 }

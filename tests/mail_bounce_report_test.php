@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Only positive ids reach the query, each once; none leaves no query.
 function test_mail_bounce_campaign_id_list()
 {
@@ -115,16 +117,16 @@ function test_mail_bounce_screens_call_the_helpers()
 {
 	// The Campaigns tab builds its e-mail rows in includes/fn/messages_campaigns.php.
 	foreach (array('includes/fn/messages_campaigns.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_mail_bounce_campaign_counts(', $source, $file);
 		pg_assert_contains('pg_mail_bounce_campaign_cell(', $source, $file);
 	}
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact.php');
 	pg_assert_contains('pg_mail_bounce_contact_badge(', $card);
 	pg_assert_contains('pg_mail_bounce_allow_contact(', $card);
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 	pg_assert_contains('pg_mail_bounce_status_sql(', $list);
 	pg_assert_contains(',mail_status', $list);
 }
@@ -133,7 +135,7 @@ function test_mail_bounce_screens_call_the_helpers()
 // lift returned at once and the card's edits were lost without a word.
 function test_mail_bounce_allow_again_keeps_the_card_edits()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact.php');
 	$lift = strpos($card, 'pg_mail_bounce_allow_contact(');
 	$update = strpos($card, 'UPDATE contacts');
 	$problem = strpos($card, 'pg_contact_form_problem(');
@@ -146,7 +148,7 @@ function test_mail_bounce_allow_again_keeps_the_card_edits()
 // UNKNOWN; a visitor's own answer or a job keeps UNKNOWN.
 function test_mail_bounce_clear_logs_the_signed_in_user()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php');
 	$clear = substr($source, (int) strpos($source, 'function pg_mail_bounce_clear('));
 	$clear = substr($clear, 0, (int) strpos($clear, "\n}\n"));
 

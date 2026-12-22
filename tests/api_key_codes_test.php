@@ -24,6 +24,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/key_codes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A key_codes row as api_key_code_select() reads it.
 function api_key_codes_test_row($changes = array())
@@ -80,6 +81,25 @@ function test_api_key_codes_expiry_reads_the_empty_date_as_none()
 	pg_assert_same(null, api_key_code_date('0000-00-00'));
 	pg_assert_same(null, api_key_code_date(''));
 	pg_assert_same('2026-12-31', api_key_code_date('2026-12-31'));
+}
+
+// A day the date column cannot hold was kept as another one or as
+// 0000-00-00, which never expires: a timestamp in milliseconds made a code
+// that works for good, answered as created.
+function test_api_key_codes_expiry_past_what_a_date_holds_is_refused()
+{
+	pg_assert_same('0000-00-00', api_key_code_expiry_in(array()), 'left out: never');
+	pg_assert_same('0000-00-00', api_key_code_expiry_in(array('expires_on' => '')), 'emptied: never');
+	pg_assert_same('2026-12-31', api_key_code_expiry_in(array('expires_on' => mktime(9, 15, 0, 12, 31, 2026))), 'a day');
+	pg_assert_same('9999-12-31', api_key_code_expiry_in(array('expires_on' => mktime(0, 0, 0, 12, 31, 9999))), 'the last day a date holds');
+	pg_assert_same(null, api_key_code_expiry_in(array('expires_on' => mktime(0, 0, 0, 12, 31, 2026) * 1000)), 'milliseconds: no day');
+
+	foreach (array('api_key_codes_create', 'api_key_codes_update') as $handler) {
+		$source = pg_test_function_source($handler);
+		$check = strpos($source, 'api_key_code_expiry_or_fail(');
+
+		pg_assert_true(($check !== false) && ($check < strpos($source, 'api_dry_run_stop(')), $handler . ': refused before the rehearsal stops');
+	}
 }
 
 function test_api_key_codes_made_codes_are_ten_capitals_and_digits()

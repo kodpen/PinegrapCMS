@@ -19,11 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_person_card_js_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // One "function name(" of workspace.js up to the closing brace at its own
@@ -107,7 +108,7 @@ function test_workspace_person_card_texts()
 	}
 
 	pg_assert_same(7, count($texts['pc_days']), 'a short name for each day, Monday first');
-	pg_assert_contains('ws_person_card_js_strings()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen gives them');
+	pg_assert_contains('ws_person_card_js_strings()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen gives them');
 }
 
 // api.php answers only the actions its table lists: the card's read is in

@@ -249,7 +249,7 @@ $vehicle_figures = function ($key) use ($el, $heading, $bind, $vehicles) {
     };
     return $el('dl', 'pg-dl-figures col-lg-8 mx-auto', lang('Figures'), array(
         $figure(lang('Model year'), (string)$s['year'], 'year', ''),
-        $figure(lang('Mileage'), number_format($s['mileage']), 'mileage', lang('km')),
+        $figure(lang('Mileage'), (string)$s['mileage'], 'mileage', lang('km')),
         $figure(lang('Power'), (string)$s['power'], 'power', lang('hp')),
     ));
 };
@@ -279,7 +279,7 @@ $vehicle_spec = function ($key) use ($el, $span, $heading, $bind, $vehicles, $ma
                 $line(lang('Fuel'), $fuels[$s['fuel']]['title'], 'fuel'),
                 $line(lang('Gearbox'), $transmissions[$s['gearbox']], 'transmission'),
                 $line(lang('Power'), (string)$s['power'], 'power', lang('hp')),
-                $line(lang('Mileage'), number_format($s['mileage']), 'mileage', lang('km')),
+                $line(lang('Mileage'), (string)$s['mileage'], 'mileage', lang('km')),
             )),
         )),
     ));

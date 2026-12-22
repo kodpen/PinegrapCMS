@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_email_designs_inline_puts_the_block_look_first()
 {
 	$styles = pg_mail_block_styles();
@@ -39,7 +41,7 @@ function test_email_designs_looks_are_mail_safe()
 
 function test_email_designs_canvas_twin_has_the_same_map()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, 'var _SD_MAIL_STYLES = {');
 	$end = ($start === false) ? false : strpos($js, '};', $start);
 	pg_assert_true($start !== false && $end !== false, 'the twin is in the designer');
@@ -133,7 +135,7 @@ function test_email_designs_mail_blocks_family()
 
 function test_email_designs_palette_and_canvas_follow_the_root()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("var isMail = (typeof tree !== 'undefined') && !!(tree && tree.props && tree.props.pgEmail);", $js, 'the palette asks the root');
 	pg_assert_contains("return g.items.length && (isMail || g.match.indexOf('mail-') === -1);", $js, 'the mail group only in an e-mail design');
@@ -153,8 +155,8 @@ function test_email_designs_page_name_is_free_and_their_own()
 
 function test_email_designs_offer_nothing_a_mail_cannot_carry()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("document.body.classList.toggle('sd-email-design', on);", $js, 'the editor knows it is an e-mail');
 	foreach (array('#sd-vb-motion', '#sd-vb-proto', '#sd-as-sec-js') as $id) {
@@ -192,7 +194,7 @@ function test_email_designs_footer_address_skips_empty_parts()
 
 function test_email_designs_check_line_for_ordinary_blocks()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains('_sdMailCheckIssues(root).forEach(function (mi) { issues.push(mi); });', $js, 'the validation runs it');
 	pg_assert_contains("if (!root || !root.props || !root.props.pgEmail) return out;", $js, 'only in an e-mail design');
@@ -364,7 +366,7 @@ function test_email_designs_footer_without_a_way_out_keeps_the_campaign_footer()
 	pg_assert_false(pg_mail_footer_has_unsubscribe('<p>Write to #pgmail-unsubscribe to leave</p>'), 'the words in a sentence are no link');
 	pg_assert_false(pg_mail_footer_has_unsubscribe('<a href="#pgmail-unsubscribed">x</a>'), 'another anchor');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 	pg_assert_contains('$with_footer = !$own_footer || !pg_mail_footer_has_unsubscribe($body);', $src, 'the fixed footer stays when the design gives no way out');
 	pg_assert_contains('if ($own_footer) {', $src, 'the design\'s own footer is still filled');
 }
@@ -379,7 +381,7 @@ function test_email_designs_page_name_skips_names_taken_elsewhere()
 	pg_assert_same('e-mail-design-4', pg_email_design_page_name('E-mail design', array('e-mail-design-3'), $elsewhere), 'pages and the rest together');
 	pg_assert_same('e-mail-design', pg_email_design_page_name('E-mail design', array(), null), 'no check: as before');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_designs.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_designs.php');
 	pg_assert_contains('pg_designer_page_name_taken_elsewhere($name)', $src, 'the save\'s own check');
 	pg_assert_contains('pg_tr_is_reserved_name($name)', $src, 'a language directory');
 }

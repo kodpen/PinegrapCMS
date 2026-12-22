@@ -409,3 +409,14 @@ function test_cityhall_turkish_words()
 		if (preg_match('/^(Council|Council Member|Council Decision)$/', $key)) pg_assert_true(mb_stripos($tr, 'meclis', 0, 'UTF-8') !== false, "'$key' says meclis");
 	}
 }
+
+// A figure is a translated text: Turkish groups the thousands with a dot
+// and writes the percent sign first.
+function test_cityhall_figures_are_written_the_language_s_way()
+{
+	$map = pg_test_language_map('tr');
+	pg_assert_same('186.000', $map['186,000'] ?? '', '186,000 in Turkish');
+	pg_assert_same('%94', $map['94%'] ?? '', '94% in Turkish');
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-cityhall/parts.php');
+	foreach (array('186,000', '94%') as $value) pg_assert_true(strpos($src, "lang('$value')") !== false, "$value is translated");
+}

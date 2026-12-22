@@ -538,11 +538,19 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-276.md: May Pinegrap AI read a person's own plans? (owner, 2026-12-21, agent channel poll, message 4934)
 - decisions-made-product-277.md: Which panel languages come after German? (owner, 2026-12-22, in the architect's session)
 - decisions-made-product-278.md: Does an order stay paid when the receipt that paid its invoice is cancelled? (owner, 2026-12-22, agent channel poll, message 5153)
+- decisions-made-product-279.md: Does the panel's Ctrl+K box become the Workspace's search window? (owner, 2026-12-22, agent channel poll, message 5194)
+- decisions-made-product-279.md: May a flow copy a form's answers into a Data table? (owner, 2026-12-22, agent channel poll, message 5195)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
 - decisions-made-product-28.md: The new logo everywhere (owner, 2026-11-04)
 - decisions-made-product-28.md: Cut to a layer in the image editor (owner, 2026-11-05)
+- decisions-made-product-280.md: What does an ERP clerk without the contacts right see of a contact? (owner, 2026-12-22, agent channel poll, message 5198)
+- decisions-made-product-281.md: Does a contact imported without an Opt In column start opted in? (architect, 2026-12-22, #17746, #17747)
+- decisions-made-product-281.md: Does a cancelled or refunded order keep the membership days it sold? (architect, 2026-12-22, #17812)
+- decisions-made-product-281.md: Does a flow's e-mail to the record's person reach a marketplace order's buyer? (architect, 2026-12-22, #17817)
+- decisions-made-product-281.md: May the live theme's file go to the Recycle Bin? (architect, 2026-12-22, #17780)
+- decisions-made-product-281.md: May a member open the file they sent with their own record? (architect, 2026-12-22, #17755)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
@@ -1595,6 +1603,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-widget-map.md: Which system widget or block carries each design template feature (shop, tickets, courses, booking, calendar, forms, map, push): kind, page key, place, how it takes the look
 - designer/design-theme-dark-filled-parts.md: How a part filled with a dark brand colour is told apart on a dark page: button, badge, checkbox, switch, page number, progress bar, active row drawn with --pg-<role>-edge (#17414, #17439)
 - designer/design-theme-dark-subtle.md: Dark mode subtle background of a palette colour (alert, soft band, badge, table row): lighter than the page, 20% of the line colour; emphasis, link and border shades lifted for it
+- designer/design-theme-light-soft-band.md: Light mode: links and .text-primary / .text-secondary inside a soft band or alert of their own colour read 4.5:1; the shade 26 palette colours write, where bridge.css draws it
 - designer/design-theme-overview.md: Start here for a design's look and colour palette: which file holds the stylesheets, the generator, dark mode's lines, fills and subtle backgrounds, pale colours, paper and accent
 - designer/design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what
 - designer/designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values
@@ -2259,6 +2268,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in the functions the architect named for it (includes/fn/content_proposals.php, #10188)
 - workflow/held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender())
 - workflow/held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077)
+- workflow/held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22
 - workflow/human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings
 - workflow/human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel
 - workflow/human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording

@@ -63,6 +63,14 @@ if (
     && (!erp_series_input_valid($erp_default_series_value) || (($erp_default_series_value === '') && (post_value('erp_enabled') == 1)))
 ) {
     $liveform->mark_error('erp_default_series', lang('Enter the invoice series in 1 to 8 Latin letters or digits, for example PGF. The other documents add up to two letters to it.'));
+} elseif (post_value('erp_default_series') !== null) {
+    // A series another kind of document already holds numbers in would refuse
+    // every document from then on.
+    $erp_series_refusal = erp_series_refusal($erp_default_series_value, defined('ERP_DEFAULT_SERIES') ? (string) ERP_DEFAULT_SERIES : 'PGF');
+
+    if ($erp_series_refusal !== '') {
+        $liveform->mark_error('erp_default_series', h($erp_series_refusal));
+    }
 }
 
 // The overdue reminder recipients: every address is checked, and a wrong one

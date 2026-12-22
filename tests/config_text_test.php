@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A name is lower-case letters, digits and underscores, 1 to 64 characters.
 function test_config_text_name_valid()
 {
@@ -39,8 +41,8 @@ function test_config_text_refuses_bad_names()
 // tables, so a reinstall into the same database replaces it.
 function test_config_text_table_is_created_and_listed()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("install_create_table('config_text'", $migration, 'created by a migration step');
 	pg_assert_contains("\t\t'config_text',\n", $install, 'listed in get_tables()');

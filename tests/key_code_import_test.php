@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_key_code_import_column()
 {
 	pg_assert_same('code', pg_key_code_import_column('key_code'), 'export heading');
@@ -164,13 +166,13 @@ function test_key_code_export_line_guards_text_cells()
 
 function test_key_code_import_screen_skips_an_offers_own_code()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_key_codes.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_key_codes.php');
 
 	pg_assert_contains("This is an offer\\'s own code.", $source, 'a code that is an offer\'s own code is refused with the form\'s words');
 	pg_assert_contains('aria-hidden="true">file_upload', $source, 'the button icon is not read out');
 	pg_assert_contains('key_code, offer_code', $source, 'the screen names the columns it reads');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_key_codes.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_key_codes.php');
 	pg_assert_contains('pg_key_code_export_line(', $source, 'the export writes guarded lines');
 }
 

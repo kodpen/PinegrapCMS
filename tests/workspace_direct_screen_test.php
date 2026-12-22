@@ -24,7 +24,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_direct_screen_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -156,7 +156,7 @@ function test_workspace_direct_head_parts()
 // the line of a talk whose other person left the team.
 function test_workspace_direct_composer_and_lines()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$strings = ws_direct_js_strings();
 
 	pg_assert_contains("t('direct_message_to', self.channel.direct.person.name)", $js);
@@ -183,19 +183,19 @@ function test_workspace_direct_composer_and_lines()
 // on; the chat's ?with=N and chat_open hand a person of the team there.
 function test_workspace_direct_doors()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("window.location.href = CFG.urls.workspace + '?direct=' + parseInt(userId, 10);", $js);
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/conversations.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/conversations.php');
 
 	pg_assert_contains("\$pg_chat_direct = pg_chat_direct_url((int) (\$_GET['with'] ?? 0));", $page);
 
-	$chat = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	$chat = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 
 	pg_assert_contains("return array('status' => 'success', 'data' => array('direct_url' => \$direct_url));", $chat);
 
-	$workspace = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace.php');
 
 	pg_assert_contains("\$ws_direct = ws_direct_open(\$viewer, (int) \$_GET['direct']);", $workspace);
 
@@ -209,7 +209,7 @@ function test_workspace_direct_doors()
 // visitors", and the Workspace row's count adds them.
 function test_workspace_direct_side_section()
 {
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	pg_assert_contains("sectionToggle(chatsHead, 'directs', t('side_chats')", $side);
 	pg_assert_contains("workspaceUrl('view=home&new=direct')", $side);
@@ -234,7 +234,7 @@ function test_workspace_direct_composer_no_send_later()
 // to that same person: it led back to the talk already open.
 function test_workspace_direct_card_no_message_to_same_talk()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("if ((person.id !== BOOT.me.id) && !(channel && channel.direct && channel.direct.person && (channel.direct.person.id === person.id))) {", $js);
 }
@@ -243,7 +243,7 @@ function test_workspace_direct_card_no_message_to_same_talk()
 // ring covered most of the letters, so the face takes a smaller dot.
 function test_workspace_direct_side_face_dot()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$start = (int) strpos($css, "\n.ws-side-face {");
 	$rule = substr($css, $start, (int) strpos($css, '}', $start) - $start);
 

@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_message_table_phone_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The inner text of every @media block opened by $head.

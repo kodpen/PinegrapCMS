@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_agents_panel.php');
 
 // Runs speaksAnswer() over the cases, each array(message, parent, channel);
 // false when node is missing, null when the function is not found.
 function ws_voice_channel_agents_test_run($cases)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function speaksAnswer\(message, parent, channel\) \{.*?^    \}$/ms', $source, $match)) {
 		return null;
@@ -123,7 +124,7 @@ function test_ws_voice_channel_agents_member_app_id()
 // assistant is set up, in the channel menu and in Channel info.
 function test_ws_voice_channel_agents_switch_offered()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_same(2, substr_count($screen, "window.PGWsVoice.speakSupported() && (BOOT.claude || BOOT.ai || (BOOT.mcp || []).length || (channel.agents || []).length)"));
 	pg_assert_contains('!speaksAnswer(message, parent, this.channel)', $screen);

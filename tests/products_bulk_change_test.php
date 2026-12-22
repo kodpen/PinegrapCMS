@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // A tracked product whose count drops to zero is marked, stamped only on the
@@ -61,8 +62,8 @@ function test_products_mass_change_besides_price()
 // (only ever clearing it) is gone.
 function test_products_bulk_paths_use_the_shared_stock_rule()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
-	$bulk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$bulk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
 	pg_assert_contains('pg_products_bulk_out_of_stock_sql(', $screen, 'Change Selected');
 	pg_assert_contains('pg_products_bulk_out_of_stock_sql(', substr($bulk, (int) strpos($bulk, 'function pg_explorer_handle_products_bulk_edit(')), 'Catalog Manager bulk edit');
@@ -74,7 +75,7 @@ function test_products_bulk_paths_use_the_shared_stock_rule()
 // skipped, and reports a price change only for products whose price moved.
 function test_products_mass_change_skips_binned_and_refused()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 	$loop = substr($screen, (int) strpos($screen, 'foreach ($_POST[\'products\'] as $product_id)'));
 
 	$binned = strpos($loop, 'pg_catalog_product_binned(');
@@ -90,7 +91,7 @@ function test_products_mass_change_skips_binned_and_refused()
 // already had a barcode); before, the list came back with no word.
 function test_products_mass_assign_barcodes_says_when_none_was_assigned()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 	$case = substr($screen, (int) strpos($screen, "case 'assign_barcodes':"), 4000);
 
 	pg_assert_contains("lang('No barcode was assigned: a product that already has a barcode keeps it.')", $case, 'the message');
@@ -118,7 +119,7 @@ function test_products_mass_bundle_skips()
 // as an update when nothing else was asked.
 function test_products_mass_change_bundle_and_location_refusals()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 
 	pg_assert_contains('pg_products_mass_bundle_skips(', $screen, 'the bundle rule');
 	pg_assert_contains("lang('A bundle priced as the sum of its products takes no price of its own.')", $screen, 'says why the price stayed');

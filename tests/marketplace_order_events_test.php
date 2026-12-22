@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -27,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
 function marketplace_order_events_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {

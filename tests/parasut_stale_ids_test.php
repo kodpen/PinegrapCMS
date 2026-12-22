@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The source of one function of includes/fn/parasut.php, from its
  * declaration to the next one.
@@ -28,7 +30,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function parasut_stale_ids_test_source($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -390,7 +392,7 @@ function test_parasut_stale_ids_forget_record_clears_only_the_id_it_read()
 // what a press left out beside its outcome.
 function test_parasut_stale_ids_order_screen_offers_the_buttons_and_shows_the_notice()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	parasut_stale_ids_test_has('$result = parasut_create_invoice($order_id, $parasut_notices);', $source, 'Create Invoice hands its notices over');
 	parasut_stale_ids_test_has('$result = parasut_create_shipment($order_id, $parasut_notices);', $source, 'E-Shipment hands its notices over');

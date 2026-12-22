@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
 
 function test_search_index_delta_full_pass_due()
@@ -57,7 +58,7 @@ function test_search_index_delta_records_changed_since_their_row()
 
 function test_search_index_delta_wiring()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/update_search_index.php');
 
 	// Only a dispatched run with no pass under way and a full pass not due.
 	$decide = substr($src, strpos($src, '$search_index_delta = null;'), 900);
@@ -75,6 +76,6 @@ function test_search_index_delta_wiring()
 	pg_assert_true(strpos($end, 'if ($search_index_delta !== null) {') < strpos($end, 'db(pg_search_index_sweep_sql($timestamp));'), 'the delta branch comes before the sweep');
 
 	// The job comes hourly; a new design asks for a full pass.
-	pg_assert_contains("'interval'    => 3600,", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cron.php'));
-	pg_assert_contains("WHERE job_name = 'update_search_index_done'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php'));
+	pg_assert_contains("'interval'    => 3600,", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cron.php'));
+	pg_assert_contains("WHERE job_name = 'update_search_index_done'", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php'));
 }

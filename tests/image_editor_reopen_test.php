@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A canvas with two scenes: a clip in the open one, a clip in the closed
 // one, a picture from Files and a detached sound plus music.
 function image_editor_reopen_doc()
@@ -156,7 +158,7 @@ function test_image_editor_reopen_pictures_go_along()
 // and takes the pictures, the File Manager offers the editor on a project.
 function test_image_editor_reopen_wired()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 	$save = substr($php, strpos($php, 'function pg_image_editor_action_animation('));
 	$open = substr($php, strpos($php, 'function pg_image_editor_animation_open('));
 	$open = substr($open, 0, strpos($open, "\n}\n"));
@@ -176,14 +178,14 @@ function test_image_editor_reopen_wired()
 	pg_assert_true(strpos($canvas, 'pg_files_include_erp_document(array($file_id))') !== false, 'an ERP document stays read-only');
 	pg_assert_true(strpos($open, 'pg_image_editor_doc_media_fresh') < strpos($open, "'doc'       => \$made['doc']"), 'before the document is answered');
 
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
 	$send = substr($render, strpos($render, 'Editor.prototype.saveAnimationFile'), 1600);
 
 	pg_assert_true(strpos($send, 'M.animPictures(this.doc)') !== false && strpos($send, 'head.pictures = pictures') !== false, 'Save to Files sends the pictures');
 	pg_assert_true(strpos($send, 'M.picturesTaken(self.doc, r.pictures)') !== false, 'and takes the files back');
 
-	$window = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php');
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$window = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_true(strpos($window, "pg_image_editor_video_project(pg_file_versions_newest((int) \$file['id']))") !== false, 'the file window tells a video project');
 	pg_assert_true(strpos($folders, "((kind === 'video') && file.on_disk && (CANVAS_VIDEO_TYPES.indexOf(file.type) !== -1))") !== false, 'and offers Design Canvas on every MP4 or WebM on disk');

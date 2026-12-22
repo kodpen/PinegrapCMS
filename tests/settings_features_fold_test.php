@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -33,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/features_fold.php');
 
 function settings_features_fold_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // The part of features.php that draws one card: from the section comment
@@ -191,8 +193,8 @@ function test_settings_features_fold_cards_keep_ids_and_names()
 	// A unit stands after the number in every language.
 	$pane = settings_features_fold_test_source('includes/settings/features.php');
 	pg_assert_false(strpos($pane, '$image_quality_adorn') !== false, 'no unit before the number');
-	pg_assert_same(2, substr_count($pane, '<label class="form-control form-adorn form-adorn-end">
-                                    <span class="form-adorn-text" aria-hidden="true">%</span>'), 'both qualities take % after the number');
+	pg_assert_same(2, substr_count($pane, pg_test_lf('<label class="form-control form-adorn form-adorn-end">
+                                    <span class="form-adorn-text" aria-hidden="true">%</span>')), 'both qualities take % after the number');
 	pg_assert_same(0, substr_count($pane, '<label class="form-control form-adorn">'), 'every unit is a suffix');
 	pg_assert_contains("\$features_parts['images'] = array('html' => \$output_image_settings_card)", $pane, 'Images holds the image card');
 

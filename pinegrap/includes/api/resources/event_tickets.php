@@ -151,6 +151,21 @@ function api_event_ticket_counts_schema() {
 
 }
 
+// How many tickets of a series are checked in, for the tickets $where picks.
+// On a date: those entered on it, as the door counts them
+// (pg_check_in_counts_sql()). Without one: those entered on any date, and
+// those used before the event was a series; each ticket counts once. Pure.
+function api_event_ticket_series_checked_in_sql($where, $date) {
+
+	$entered = "EXISTS (SELECT 1 FROM event_ticket_checkins AS c WHERE (c.ticket_id = event_tickets.id)"
+		. (($date !== null) ? " AND (c.recurrence_number = '" . (int)$date . "')" : '') . ")";
+
+	return "SELECT COUNT(*) FROM event_tickets
+		WHERE " . $where . " AND (event_tickets.state <> 'void')
+			AND (" . (($date === null) ? "event_tickets.state = 'used' OR " : '') . $entered . ")";
+
+}
+
 // The tickets of an event, oldest first, cursor paged, with the counts of
 // the event (or of the repeat asked for) whatever the state filter.
 function api_calendar_event_tickets($params) {
@@ -178,15 +193,10 @@ function api_calendar_event_tickets($params) {
 		WHERE " . implode(' AND ', $where) . "
 		GROUP BY event_tickets.state"));
 
-	// Checked in on a series: the tickets entered on the date asked, or on any
-	// date when none is asked.
+	// A series counts its entries, not the tickets' state.
 	if ($series !== null) {
 
-		$counts['checked_in'] += (int)api_value("SELECT COUNT(DISTINCT c.ticket_id)
-			FROM event_ticket_checkins AS c
-			INNER JOIN event_tickets ON event_tickets.id = c.ticket_id
-			WHERE " . implode(' AND ', $where) . " AND (event_tickets.state <> 'void')"
-			. ($series_date ? " AND (c.recurrence_number = '" . $date . "')" : ''));
+		$counts['checked_in'] = (int)api_value(api_event_ticket_series_checked_in_sql(implode(' AND ', $where), $date));
 
 	}
 

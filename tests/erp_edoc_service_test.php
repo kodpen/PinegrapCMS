@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 
@@ -69,18 +70,18 @@ function test_erp_edoc_invoice_send_stalled()
 // provider.
 function test_erp_edoc_stalled_send_is_offered_again()
 {
-	$service = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$service = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$from = strpos($service, 'function erp_edoc_invoice_can_send(');
 	$gate = substr($service, $from, strpos($service, "\n}\n", $from) - $from);
 	$note = "The last send stopped before {var:1} answered, so a draft of the document may already be there.";
 
 	pg_assert_true(strpos($gate, "array('queued', 'sending', 'sent', 'accepted'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the send gate');
 
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 	pg_assert_true(strpos($flow, "elseif (in_array(\$status, array('queued', 'sending', 'sent'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the order card waits only for a send in flight');
 	pg_assert_true(strpos($flow, "if (erp_edoc_invoice_send_stalled(\$invoice)) {\n                \$step['facts'][] = array('text' => lang(array('string' => '" . $note) !== false, 'the order card says why');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	pg_assert_true(strpos($screen, "(erp_edoc_invoice_send_stalled(\$invoice)\n                            ? '<div class=\"col-12 my-3\"><div class=\"form-text\">' . h(lang(array('string' => '" . $note) !== false, 'the invoice screen says why');
 }
 
@@ -141,7 +142,7 @@ function test_erp_edoc_fix_carrier_refusal_only_for_a_typed_carrier()
 // and one it answered with a rejection are still let go without a call.
 function test_erp_edoc_provider_cancel_asks_the_driver_after_an_unanswered_send()
 {
-	$service = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$service = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$from = strpos($service, 'function erp_edoc_invoice_provider_cancel(');
 	$cancel = substr($service, $from, strpos($service, "\n}\n", $from) - $from);
 	$early = strpos($cancel, "if ((\$external_id === '') && in_array((string) \$invoice['edoc_status'], array('none', 'error', 'rejected'), true)) {");
@@ -179,7 +180,7 @@ function test_erp_edoc_invoice_send_claim_where()
 // The send claims the row with that condition and stops when it matched none.
 function test_erp_edoc_invoice_send_stops_when_the_claim_fails()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$start = strpos($source, "\nfunction erp_edoc_invoice_send(");
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	$claim = strpos($body, 'erp_edoc_invoice_send_claim_where($invoice)');
@@ -196,7 +197,7 @@ function test_erp_edoc_invoice_send_stops_when_the_claim_fails()
 // lines, so a store default set since the issue goes with the document.
 function test_erp_edoc_invoice_send_refuses_a_zero_rated_line_without_a_code_first()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$start = strpos($source, "\nfunction erp_edoc_invoice_send(");
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	$lines = strpos($body, 'erp_edoc_invoice_lines_exemption($lines)');
@@ -236,9 +237,9 @@ function test_erp_edoc_invoice_submit_refusal()
 	pg_assert_contains('already gone', erp_edoc_invoice_submit_refusal(array('edoc_status' => 'sent') + $row));
 	pg_assert_contains('already gone', erp_edoc_invoice_submit_refusal(array('edoc_status' => 'accepted') + $row));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	pg_assert_true(strpos($screen, "(\$edoc_status === 'created') && (erp_edoc_invoice_submit_refusal(\$invoice) === '')") !== false, 'the screen offers the hand-over by the same gate');
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_invoices.php');
 	pg_assert_true(strpos($list, "=== 'created') && (erp_edoc_invoice_submit_refusal(\$bulk_invoice) === '')") !== false, 'so does the bulk action');
 }
 
@@ -261,7 +262,7 @@ function test_erp_edoc_invoice_cancellable_waits_for_a_send_in_flight()
 // Cancel button without a word. Its reason is printed under a disabled one.
 function test_erp_edoc_invoice_screen_says_why_it_is_not_cancelled()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
 	pg_assert_true(strpos($screen, "\$cancel_note = (\$cancel_locked !== '') ? \$cancel_locked : (string) \$provider_cancellable['reason'];") !== false, 'the provider\'s reason is the note');
 	pg_assert_true(strpos($screen, "((!\$can_cancel && (\$cancel_note !== ''))\n                            ? '<button type=\"button\" class=\"btn my-1 btn-outline theme-danger\" disabled aria-describedby=\"erp_cancel_note\">") !== false, 'a disabled button beside it');

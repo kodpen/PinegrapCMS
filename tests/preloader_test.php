@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_preloader_prints_the_curtain_and_the_leaving_bar()
 {
 	$html = pg_preloader_markup();
@@ -121,7 +123,7 @@ function test_every_session_end_clears_the_browser_cache()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
 	foreach (array('includes/fn/forms.php', 'includes/fn/auth.php', 'account_security.php', 'kiosk.php', 'login_as_user.php') as $file) {
-		$source = (string) file_get_contents($root . $file);
+		$source = (string) pg_test_read_source($root . $file);
 		$ends = preg_match_all('/session_destroy\(\);/', $source);
 		$cleared = preg_match_all('/session_destroy\(\);(?:\s*\/\/[^\n]*)*\s*pg_session_end_clear_cache\(\);/', $source);
 		pg_assert_true($ends > 0, $file . ' ends a session');

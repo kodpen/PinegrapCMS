@@ -26,6 +26,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The parts as the template file reads them: parts.php first, then each
 // page file in the same scope. Read once per run.
 function _test_bw_load()
@@ -378,7 +380,7 @@ function test_brewery_classes_are_its_own()
 // beer names its season in words.
 function test_brewery_no_fixed_dates()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/parts.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/parts.php');
 	// The header block's copyright years are not a date of the sample.
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	// Nor are the prices of a price table ('USD' => 2000).
@@ -393,7 +395,7 @@ function test_brewery_no_fixed_dates()
 function test_brewery_turkish_words()
 {
 	$map = pg_test_language_map('tr');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/parts.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/parts.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

@@ -65,3 +65,42 @@ function test_optimize_image_answers_through_the_helper()
 	pg_assert_contains("pg_optimize_failure_message(\$report['reason'], \$file['name'])", $source);
 	pg_assert_true(strpos($source, 'image optimization service') === false, 'no service sentence');
 }
+
+// A document the ERP module keeps and a file in the Recycle Bin are never
+// written over, whichever screen names them: refused before the file is read.
+function test_optimize_refuses_erp_documents_and_binned_files()
+{
+	$file = array('id' => 7, 'name' => 'pgbin_7_photo.jpg');
+
+	pg_assert_same('', pg_optimize_refusal($file, false, false), 'an ordinary file');
+	pg_assert_same(lang('ERP documents are read-only in the file manager.'), pg_optimize_refusal($file, true, false), 'an ERP document');
+	pg_assert_same(lang('ERP documents are read-only in the file manager.'), pg_optimize_refusal($file, true, true), 'the document rule comes first');
+
+	$binned = pg_optimize_refusal($file, false, true);
+	pg_assert_contains('photo.jpg', $binned, 'names the file');
+	pg_assert_true(strpos($binned, 'pgbin_') === false, 'by its own name');
+	pg_assert_contains('holiday.png', pg_optimize_refusal(array('id' => 8, 'name' => 'holiday.png'), false, true), 'a file inside a binned folder keeps its name');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/optimize_image.php');
+	$gate = strpos($source, 'pg_optimize_refusal($file, pg_files_include_erp_document(array($file[\'id\'])), pg_recycle_file_binned($file[\'id\']))');
+	pg_assert_true($gate !== false, 'optimize_image() asks');
+	pg_assert_true($gate < strpos($source, 'pg_process_image_file('), 'before the file is written');
+}
+
+// Resize on a picture that is optimized and within the trigger has nothing
+// to scale and nothing left to compress: it was encoded again on every
+// press, and lost a little of the picture each time.
+function test_resize_leaves_a_small_optimized_picture_alone()
+{
+	pg_assert_true(pg_optimize_resize_done(1, 1500, 1000, 2000), 'optimized, within the trigger');
+	pg_assert_true(pg_optimize_resize_done('1', 1000, 2000, 2000), 'on the trigger, as the engine counts');
+	pg_assert_false(pg_optimize_resize_done(1, 2001, 100, 2000), 'above it: scaled');
+	pg_assert_false(pg_optimize_resize_done(1, 100, 2001, 2000), 'the longer edge counts');
+	pg_assert_false(pg_optimize_resize_done(0, 1500, 1000, 2000), 'not optimized yet: compressed once');
+	pg_assert_false(pg_optimize_resize_done(1, 0, 0, 2000), 'an unreadable size is the engine\'s to answer');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/optimize_image.php');
+	$ask = strpos($source, "pg_optimize_resize_done(\$file['optimized'], ");
+	pg_assert_true($ask !== false, 'optimize_image() asks');
+	pg_assert_true($ask < strpos($source, 'pg_process_image_file('), 'before the file is written');
+}

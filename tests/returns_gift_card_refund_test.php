@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function returns_gift_card_refund_body($file, $function)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	pg_assert_true($start !== false, $function . ' exists');
@@ -90,7 +92,7 @@ function test_returns_gift_card_refund_writes_rows()
 // The API refund checks the same split.
 function test_returns_gift_card_refund_api_split()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
 
 	pg_assert_contains('pg_return_refund_split(', $source, 'API uses the split');
 	pg_assert_false(strpos($source, "if (\$amount > (int)\$plan['remaining'])") !== false, 'no flat payment cap left');

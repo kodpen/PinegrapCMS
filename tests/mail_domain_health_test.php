@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
 
@@ -189,7 +190,7 @@ function test_mail_reputation_alert_is_registered()
 // the SMTP Settings screen stop at "Query failed".
 function test_mail_reputation_counts_compare_campaign_start_as_datetime()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
 	$start = strpos($source, 'function pg_mail_reputation_counts(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -356,6 +357,6 @@ function test_mail_reputation_window_is_the_queue_week()
 	$health['rates'] = pg_mail_reputation_rates(10, 0, 0);
 	pg_assert_contains('sent in the last 7 days: too few to judge', pg_mail_domain_health_card($health, false));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
 	pg_assert_contains("'Last 7 days, {var:1} e-mail(s) sent: {var:2}.", $source);
 }

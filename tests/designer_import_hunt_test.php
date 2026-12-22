@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 
 // The context a page conversion needs, with no archive and no database.
@@ -132,7 +133,7 @@ function test_designer_import_hunt_blocked_entry_not_written()
 
 function test_designer_import_hunt_blocked_entry_warned()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 
 	pg_assert_contains("pg_di_entry_type(\$norm)", $src);
 	pg_assert_contains("files of that type are not allowed", $src);
@@ -153,7 +154,7 @@ function test_designer_import_hunt_folder_segment_cut_before_lookup()
 	// and looked up whole, so it was never found and made again.
 	pg_assert_same(str_repeat('ğ', 100), pg_di_folder_segment('  ' . str_repeat('ğ', 140) . ' '));
 	pg_assert_same('css', pg_di_folder_segment(' css '));
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 	pg_assert_contains('$seg = pg_di_folder_segment($seg);', $src);
 }
 

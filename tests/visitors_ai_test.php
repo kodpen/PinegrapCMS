@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_VISITORS_SCREEN')) {
 	define('PG_VISITORS_SCREEN', true);
 }
@@ -33,14 +35,14 @@ function test_visitors_ai_screen_redirects_and_anchors()
 {
 	pg_assert_true(function_exists('pg_visitors_section_ai'));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/visitor_ai.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/visitor_ai.php');
 	pg_assert_contains('validate_visitors_access($user);', $screen);
 	pg_assert_contains("pg_visitor_insight_overview_query(\$_GET)) . '#ai', true, 301);", $screen);
 
-	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
+	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
 	pg_assert_contains("'visitors.php#ai'", $search);
 
-	$section = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/ai.php');
+	$section = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/visitors/ai.php');
 	pg_assert_contains("if (!pg_ai_visibility_ready()) {\n        return '';", $section, 'nothing before the table exists');
 	pg_assert_contains('pg_visitor_ai_section($period, $user)', $section, 'the overview\'s period is the window');
 }

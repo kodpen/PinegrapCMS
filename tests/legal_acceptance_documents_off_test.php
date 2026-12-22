@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function legal_acceptance_documents_off_test_function_text($path, $name)
 {
 	$source = (string) file_get_contents($path);
@@ -77,7 +79,7 @@ function test_legal_acceptance_documents_off_keeps_no_copies()
 // The redirect writes the JSON on every store, not only while a document is on.
 function test_legal_acceptance_documents_off_redirect_writes_json()
 {
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_false(strpos($submit, "'legal_acceptance' => (pg_legal_documents_enabled() || pg_legal_kvkk_enabled())\n") !== false, 'no NULL while the documents are off');
 	pg_assert_contains("pg_tr_active() ? pg_tr_language() : '',\n                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),\n", $submit, 'the shown flag follows the two switches');

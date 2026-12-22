@@ -331,10 +331,10 @@ function pg_dashboard_widget_18($request, $user)
 }
 
 /**
- * The files condition for what the person may edit: archived folders left
- * out, design files only for designers and administrators, a contributor
- * narrowed to the folders granted. Shared with the new dashboard's File
- * management card.
+ * The files condition for what the person may edit: archived folders and
+ * the Recycle Bin left out, design files only for designers and
+ * administrators, a contributor narrowed to the folders granted. Shared
+ * with the new dashboard's File management card.
  *
  * @param array $user
  * @return string|null SQL condition on files and folder; null when nothing
@@ -343,6 +343,10 @@ function pg_dashboard_widget_18($request, $user)
 function pg_dashboard_files_where($user)
 {
     $fm_where = "(folder.folder_archived = '0')";
+
+    // A folder in the Recycle Bin is not archived itself, so its files are
+    // left out by the bin's folder ids.
+    $fm_where .= pg_designer_not_binned_sql('files.folder');
 
     // Design files belong to designers and administrators.
     if ($user['role'] > 1) {

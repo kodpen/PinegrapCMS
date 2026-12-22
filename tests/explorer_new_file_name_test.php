@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The kind gives the extension: a typed name gets it, a typed copy of it at
@@ -53,16 +54,16 @@ function test_explorer_new_presentation_title()
 	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title(array('x')), 'not text');
 	pg_assert_same(lang('Untitled presentation') . '.pptx', pg_explorer_new_kind_default('presentation'), 'the default');
 	pg_assert_same('pptx', pg_explorer_new_kind_extension('presentation'), 'saved as a .pptx');
-	pg_assert_contains("var NEW_NAME_EXTENSIONS = { presentation: 'pptx' };", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the window shows .pptx');
+	pg_assert_contains("var NEW_NAME_EXTENSIONS = { presentation: 'pptx' };", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the window shows .pptx');
 	pg_assert_same('', pg_explorer_new_kind_extension('pdf'), 'a kind not made here');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 	$door = substr($handler, (int) strpos($handler, "if (\$kind === 'presentation') {\n        \$title"), 900);
 
 	pg_assert_contains('pg_explorer_new_presentation_title(', $door, 'the door answers the title');
 	pg_assert_true(strpos($door, 'check_name_availability(') === false, 'a taken name is not refused');
 
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$image = substr($folders, (int) strpos($folders, 'function createBlankImage('), 1500);
 
 	pg_assert_contains("fileName: presentation ? name : name + '.png',", $image, 'the title heads the canvas');
@@ -84,9 +85,9 @@ function test_explorer_new_kind_default()
 // rename's sentence instead of numbering it.
 function test_explorer_new_name_doors()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
 
 	pg_assert_contains("case 'explorer_new_name':\n            pg_explorer_handle_new_name(\$type, \$request, \$user);\n            break;", $explorer, 'the File Manager checks a name');
 	pg_assert_contains("case 'explorer_new_name':", $panel, 'through the panel\'s explorer door');
@@ -107,7 +108,7 @@ function test_explorer_new_name_doors()
 // shown, not typed; a refusal is said under the field.
 function test_explorer_new_name_window()
 {
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains('id="new_file_modal"', $folders, 'the window');
 	pg_assert_contains('id="new_file_ext" class="pg-input-end"', $folders, 'the extension beside the field');
@@ -134,7 +135,7 @@ function test_explorer_new_created_notice()
 	pg_assert_same('', pg_explorer_new_created_notice('Report.docx', ''), 'nothing stored');
 	pg_assert_same('', pg_explorer_new_created_notice(null, 'Report.docx'), 'not text');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 	$door = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_new_name('), 3000);
 
 	pg_assert_contains("'notice' => isset(\$request['name']) ? pg_explorer_new_created_notice(pg_explorer_new_kind_file_name(\$kind, \$request['name']), \$name) : '',", $door, 'the window\'s check answers the notice');
@@ -144,7 +145,7 @@ function test_explorer_new_created_notice()
 // the rows beside it and is made under it, refused when taken.
 function test_explorer_new_menu_rows()
 {
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$menu = substr($folders, (int) strpos($folders, 'id="new_folder_item"'), 2500);
 
 	foreach (array('New Folder', 'Upload Files or Folders', 'New File', 'New Spreadsheet', 'New Document', 'New Image', 'New Presentation', 'New Page') as $label) {
@@ -169,7 +170,7 @@ function test_explorer_new_menu_rows()
 	pg_assert_contains("var name = (ask.kind === 'txt') ? response.file_name : response.name;", $folders, 'a typed ending is kept');
 	pg_assert_contains("ending.hidden = !!typed;", $folders, '".txt" is shown until an ending is typed');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 	$create = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_create_file('), 1500);
 
 	pg_assert_contains("pg_explorer_new_name_check('txt', isset(\$request['name']) ? \$request['name'] : '')", $create, 'a taken or blocked name is refused');
@@ -180,7 +181,7 @@ function test_explorer_new_menu_rows()
 // save closing only once it answered.
 function test_explorer_file_close_question()
 {
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$dialog = substr($folders, (int) strpos($folders, '<dialog class="dialog pg-dialog-centered" id="file_close_modal"'), 1800);
 
 	pg_assert_contains("'changes_not_saved' => lang('Your changes to {var:1} are not saved.'),", $folders, 'the question names the file');

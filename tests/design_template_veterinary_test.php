@@ -269,6 +269,27 @@ function test_veterinary_emergency_line_on_every_page()
 	pg_assert_contains('{{page:emergency}}', json_encode($d['notice']), 'the notice links the emergency page');
 }
 
+// The opening hours stand beside their clock: a paragraph holds only inline
+// elements, since a browser closes it before a div, which puts the hours
+// under the icon in the page's own text size.
+function test_veterinary_footer_paragraphs_hold_inline_elements()
+{
+	$nodes = array();
+	_test_vt_nodes(_test_vt_load()['footer'], $nodes);
+	$paragraphs = 0;
+	foreach ($nodes as $n) {
+		if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') !== 'p') continue;
+		$paragraphs++;
+		$inside = array();
+		foreach (isset($n['children']) ? $n['children'] : array() as $child) _test_vt_nodes($child, $inside);
+		foreach ($inside as $child) {
+			$tag = isset($child['props']['tag']) ? $child['props']['tag'] : '';
+			pg_assert_false(in_array($tag, array('div', 'p', 'ul', 'ol', 'dl', 'table', 'section'), true), 'a <' . $tag . '> inside a footer paragraph');
+		}
+	}
+	pg_assert_true($paragraphs > 0, 'the footer has paragraphs');
+}
+
 // The footer's pet links open the vet list filtered on each pet, in the
 // words the Pets list uses.
 function test_veterinary_footer_filters_the_vet_list()

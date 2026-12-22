@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The finder keeps a zone and country only when the zone lists none of that
 // country's states.
 function test_zone_whole_country_rows()
@@ -47,7 +49,7 @@ function test_zone_whole_country_line()
 // with states is read.
 function test_zone_whole_country_step_tells_once()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_zones.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_zones.php');
 	$start = strpos($source, 'function pg_zone_whole_country_notice_run(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
@@ -59,7 +61,7 @@ function test_zone_whole_country_step_tells_once()
 	$read = substr($source, strpos($source, 'function pg_zone_whole_country_read('));
 	pg_assert_contains('WHERE EXISTS (SELECT 1 FROM states s2 WHERE s2.country_id = c.id)', $read, 'only a country with states');
 
-	$migration = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains("upgrade_2026_11_0_zones_whole_country();     // 11.0.301", $migration, 'the step is called');
 }
 
@@ -72,7 +74,7 @@ function test_zone_whole_country_new_site()
 	pg_assert_false(pg_zone_whole_country_new_site(null), 'a running site, no installation state');
 	pg_assert_false(pg_zone_whole_country_new_site(array('phase' => 'done', 'owed' => array('language' => 'tr'))), 'an installation already done');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_zones.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_zones.php');
 	$start = strpos($source, 'function pg_zone_whole_country_notice_run(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 

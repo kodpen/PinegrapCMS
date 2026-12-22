@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_MCP_ENTRY')) {
 	define('PG_MCP_ENTRY', true);
 }
@@ -269,11 +271,11 @@ function test_mcp_compact_describe()
 // this one defines none and checks the addresses only where they exist.
 function test_mcp_compact_address_is_the_mcp_resource()
 {
-	$router = (string)file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$router = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
 
 	pg_assert_contains("if (\$item_name_lowercase == 'mcp_compact.php') {\n    require(dirname(__FILE__) . '/mcp_compact.php');", $router, 'the router hands the site address to the file');
 
-	$entry = (string)file_get_contents(PG_FUNCTIONS_DIR . '/mcp_compact.php');
+	$entry = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/mcp_compact.php');
 
 	pg_assert_contains("define('PG_MCP_COMPACT', true);", $entry);
 	pg_assert_contains("require(dirname(__FILE__) . '/mcp.php');", $entry, 'the same server');

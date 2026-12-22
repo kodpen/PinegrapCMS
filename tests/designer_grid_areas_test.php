@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the areas model as A; returns what `out` holds.
 function designer_grid_areas_run($script)
 {
@@ -163,7 +165,7 @@ function test_designer_grid_areas_wiring()
 	pg_assert_same(array('assets/js/pg_grid_tracks.js', 'assets/js/pg_grid_areas.js', 'assets/js/style_designer_grid.js'),
 		isset($parts['grid']['sources']) ? $parts['grid']['sources'] : null, 'the areas model loads with the grid part');
 
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
 	foreach (array('Areas', 'Area', 'Remove area', 'Reset this size', 'Drag across the cells to make an area.',
 		'Areas cannot overlap. An area is one rectangle of free cells.', 'This name is taken.',
 		'Use letters, digits, - and _, starting with a letter.',
@@ -171,9 +173,9 @@ function test_designer_grid_areas_wiring()
 		pg_assert_true(strpos($part, "_sdT('" . $key . "'") !== false, 'the part says ' . $key);
 	}
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($src, 'parentOf: function (n) {') !== false, 'the size host hands the part a child\'s grid box');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_true(strpos($css, '.sd-ga-grid') !== false, 'the small grid has its look');
 }

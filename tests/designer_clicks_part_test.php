@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__FILE__) . '/page_clicks_script_test.php');
 require_once(dirname(__FILE__) . '/designer_blocks_test.php');
 require_once(dirname(__FILE__) . '/designer_parts_test.php');
@@ -28,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
 
 function designer_clicks_part_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_clicks.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_clicks.js');
 }
 
 // The part's entry points under Node, handed a kit like the core's: _sdT
@@ -107,7 +108,7 @@ function test_designer_clicks_part_names_the_canvas_as_the_script_and_matches_ro
 	);
 
 	$out = page_clicks_script_test_node(designer_clicks_part_test_prelude() . designer_clicks_part_test_canvas() . '
-var script = (function () { var window = {}; ' . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js') . '; return window.pgClicks; })();',
+var script = (function () { var window = {}; ' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js') . '; return window.pgClicks; })();',
 		'var rows = ' . json_encode($rows) . ';
 		var m = api.match(nodes, rows, "www.example.com", "https://www.example.com/home");
 		out = {
@@ -259,6 +260,6 @@ function test_designer_clicks_part_turn_on_trusts_only_the_switch()
 	pg_assert_same(0, count($taken['toasts']), 'no error when the switch is on');
 	pg_assert_false($taken['button'], 'the figures replace the empty state');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("'on'     => pg_page_clicks_switch_on(),", $panel, 'the read says whether the switch is on');
 }

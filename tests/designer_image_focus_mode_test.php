@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // "Cover" fills the frame and cuts the longer side; a picture drawn at its
 // own size is cut where it is larger; "Contain" and "Fill" show it whole.
 function test_image_focus_mode_drawn_size()
@@ -102,8 +104,8 @@ function test_image_focus_mode_offset()
 // and starts the mode through the part; the bars get no button.
 function test_image_focus_mode_wiring()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
 
 	pg_assert_contains("focusBtn.className = 'sd-tb-focus-btn bi bi-bullseye';", $core, 'the toolbar button');
 	pg_assert_contains("focusBtn.title = _sdT('Set focus');", $core, 'its tooltip');
@@ -163,15 +165,15 @@ var part = null;
 var StyleDesigner = { definePart: function (n, f) { part = f({ _sdT: function (s) { return s; }, esc: String }); } };
 JS;
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    function _sdFocusParse(');
 	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
 	pg_assert_true(($from !== false) && ($to !== false), 'the designer has the twins');
 
 	$script = $fake . "\n"
 		. substr($source, $from, $to - $from) . "\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_focus.js') . "\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_focus.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js') . "\n"
 		. "var commits = [];\n"
 		. "function hostOf() { var pic = new El('div'); return { kind: 'background', src: 'a.jpg', pic: pic, doc: doc, id: 1, values: { desktop: '', tablet: '', phone: '' }, screen: 'desktop',"
 		. " drawnAs: function () { return { fit: 'cover', position: '50% 50%' }; }, F: { parse: _sdFocusParse, format: _sdFocusFormat, forScreen: _sdFocusForScreen, set: _sdFocusSet, same: _sdFocusSameEverywhere },"
@@ -219,7 +221,7 @@ function test_image_focus_mode_second_start_opens_once()
 // keys' write still waiting, which landed after it and put their point back.
 function test_image_focus_mode_scroll_and_press_wiring()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
 	pg_assert_contains("doc.addEventListener('scroll', onScroll, true);", $part, 'the mode follows a scroll');
 	pg_assert_contains("doc.removeEventListener('scroll', onScroll, true);", $part, 'and lets it go when it ends');
 	pg_assert_contains("clearTimeout(keyTimer);\n            keyed = null;\n            var rect = pic.getBoundingClientRect();", $part, 'a press drops the keys\' pending write');

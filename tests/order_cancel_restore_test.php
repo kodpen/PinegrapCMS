@@ -119,7 +119,7 @@ function test_order_cancel_gift_card_note_languages()
 // by its number.
 function test_cancel_order_door_audit_and_log()
 {
-	$code = pg_test_order_cancel_code(file_get_contents(PG_FUNCTIONS_DIR . '/cancel_order.php'));
+	$code = pg_test_order_cancel_code(pg_test_read_source(PG_FUNCTIONS_DIR . '/cancel_order.php'));
 
 	pg_assert_contains("\$audit_before = pg_audit_fetch('orders', \$order_id);", $code, 'the row is read before');
 	pg_assert_contains("pg_audit_record('cancel', 'orders', \$order_id, \$audit_before);", $code, 'the cancel is recorded');

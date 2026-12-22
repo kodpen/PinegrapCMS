@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 
@@ -256,7 +257,7 @@ function test_products_import_quantity_refusal()
 // reason: too large, not whole, or not a number / amount.
 function test_products_import_names_the_reason_a_row_is_left_out()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 
 	pg_assert_contains("if (\$row_read['too_large']) {\n                    \$rows_price_too_large[] = ", $source, 'a price above the top has its own list');
 	pg_assert_contains('is too large (at most {var:1}): {var:2}.', $source, 'and says the top');
@@ -273,7 +274,7 @@ function test_products_import_names_the_reason_a_row_is_left_out()
 // by id, not by name.
 function test_products_import_leaves_a_binned_product_alone()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 
 	pg_assert_contains("\$bin_ready = pg_catalog_bin_ready();", $source, 'the bin column is read only where it exists');
 	pg_assert_contains("(\$bin_ready ? ', recycled' : '')", $source, 'the product lookup reads it');
@@ -310,7 +311,7 @@ function test_products_import_headings_keep_positions_after_submit_form_columns(
 // The import reads its heading row through the helper above.
 function test_products_import_reads_headings_through_the_helper()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 
 	pg_assert_true(strpos($source, "pg_products_import_headings(\$columns, 'convert_column_name')") !== false, 'heading row read by position');
 }
@@ -330,7 +331,7 @@ function test_products_import_enabled_cell_disables()
 	pg_assert_same(false, pg_products_import_disables('1'), 'one');
 	pg_assert_same(false, pg_products_import_disables('0.6'), 'rounded up to 1 by the column');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 	pg_assert_true(strpos($source, '&& pg_products_import_disables($enabled)') !== false, 'update path asks the reader');
 	pg_assert_true(strpos($source, '($enabled == 0)') === false, 'no loose comparison with an empty cell');
 }
@@ -405,7 +406,7 @@ function test_products_import_xlsx_to_csv()
 // memory_limit does not count.
 function test_products_import_xlsx_reads_node_by_node()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_products_f.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products_f.php');
 
 	pg_assert_true(strpos($source, 'readOuterXml(') === false, 'no readOuterXml()');
 	pg_assert_true(strpos($source, 'readString(') === false, 'no readString()');

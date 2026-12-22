@@ -217,19 +217,15 @@
 
     // ---- the panel ----
 
-    // A word's first letter, the number field's letter (W and H, G and Y).
-    function initial(word) {
-        return String(word || '').charAt(0).toLocaleUpperCase();
-    }
-
     // Canvas size, then (the Canvas tool) the anchor, fitting and the
     // presets, then the background; of the panel's parts: the size as two
     // number fields, the anchor's grid, the presets as tiles drawing their
     // shape (the chosen one named in the head).
     Editor.prototype.boardSection = function (body, full) {
         var self = this, box = this.boardBox(), a = { width: Math.round(box.w), height: Math.round(box.h) }, b = this.board;
-        var size = function (key, label) {
-            return X.numField({ value: a[key], label: label, letter: initial(label), unit: 'px', min: 16, max: 8000, step: 1,
+        var letters = M.sizeLetters(t('width'), t('height'));
+        var size = function (key, letter, label) {
+            return X.numField({ value: a[key], label: label, letter: letter, unit: 'px', min: 16, max: 8000, step: 1,
                 change: function (v) {
                     a[key] = v;
                     self.setBoardSize(a.width, a.height);
@@ -238,9 +234,9 @@
 
         body.classList.add('pgie-parts');
         body.appendChild(X.part(t('canvasSize'), [el('div', { class: 'pgie-size' }, [
-            size('width', t('width')),
+            size('width', letters[0], t('width')),
             el('span', { text: '\u00d7', 'aria-hidden': 'true' }),
-            size('height', t('height'))
+            size('height', letters[1], t('height'))
         ])]));
 
         if (full) {

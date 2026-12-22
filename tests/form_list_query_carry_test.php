@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Plain values and lists are carried; skipped names are not.
 function test_form_list_carry_query_plain_and_lists()
 {
@@ -45,7 +47,7 @@ function test_form_list_carry_query_empty()
 // address's query only when there is one.
 function test_form_list_carry_query_view_wiring()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/get_form_list_view.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_form_list_view.php');
 	pg_assert_same(false, strpos($source, 'urlencode($subvalue)'));
 	pg_assert_same(2, substr_count($source, 'pg_form_list_carry_query('));
 	pg_assert_same(false, strpos($source, "parse_str(\$url_parts['query'], \$query_string_parameters);\n                }"));

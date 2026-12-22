@@ -254,7 +254,7 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $travell
     $items = array(
         $item('bi-calendar-event', lang('Departure'), array($span($sample_departure, '', lang('Departure'), $bind('departure_date')))),
         $item('bi-people', lang('Travellers'), array($span('2', '', lang('Travellers'), $bind('travellers')))),
-        $item('bi-door-closed', lang('Room'), array($span($sample_room, '', lang('Room'), $bind('room')))),
+        $item('bi-door-closed', lang('Room choice'), array($span($sample_room, '', lang('Room choice'), $bind('room')))),
     );
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
@@ -294,8 +294,8 @@ $mail_booking = function () use ($mail_box, $mail_line, $span, $bind, $sample_to
         $mail_line(lang('Tour'), array($span($sample_tour, '', lang('Tour'), $bind('tour')))),
         $mail_line(lang('Departure'), array($span($sample_departure, '', lang('Departure'), $bind('departure_date')))),
         $mail_line(lang('Travellers'), array($span('2', '', lang('Travellers'), $bind('travellers')))),
-        $mail_line(lang('Room'), array($span($sample_room, '', lang('Room'), $bind('room')))),
-        $mail_line(lang('Deal'), array($span($sample_deal, '', lang('Deal'), $bind('deal')))),
+        $mail_line(lang('Room choice'), array($span($sample_room, '', lang('Room choice'), $bind('room')))),
+        $mail_line(lang('Deal name'), array($span($sample_deal, '', lang('Deal name'), $bind('deal')))),
     ), lang('Booking Request'));
 };
 // A reference code line under a staff e-mail.
@@ -400,9 +400,9 @@ $booking_widgets = array(
                 $col(array($field('tv-bk-travellers', lang('Travellers'), $input('tv-bk-travellers', 'number', 'travellers', 'off', true, array(),
                     array($attr('min', '1'), $attr('max', '12'), $attr('step', '1'), $attr('value', '2'))))), '6'),
             ), '3'),
-            $field('tv-bk-deal', lang('Deal'), $select('tv-bk-deal', 'deal', '', $deal_choices, false, $deal_choices[0], array('url_param' => 'deal'))),
+            $field('tv-bk-deal', lang('Deal name'), $select('tv-bk-deal', 'deal', '', $deal_choices, false, $deal_choices[0], array('url_param' => 'deal'))),
             $form_step(2, lang('Your room')),
-            $radios('tv-bk-room', 'room', lang('Room'), $room_choices, $room_choices[0][0]),
+            $radios('tv-bk-room', 'room', lang('Room choice'), $room_choices, $room_choices[0][0]),
             $field('tv-bk-wishes', lang('Wishes'), $textarea('tv-bk-wishes', 'wishes', 3, false), 'mb-3',
                 lang('An occasion, a diet, the ages of children, who you are travelling with.')),
             $form_step(3, lang('How to reach you')),
@@ -473,8 +473,8 @@ $booking_widgets = array(
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Departure'), '', lang('Departure'), $bound($sample_departure, 'departure_date')),
                                         $detail(lang('Travellers'), '', lang('Travellers'), $bound('2', 'travellers')),
-                                        $detail(lang('Room'), '', lang('Room'), $bound($sample_room, 'room')),
-                                        $detail(lang('Deal'), '', lang('Deal'), $bound($sample_deal, 'deal')),
+                                        $detail(lang('Room choice'), '', lang('Room choice'), $bound($sample_room, 'room')),
+                                        $detail(lang('Deal name'), '', lang('Deal name'), $bound($sample_deal, 'deal')),
                                         $detail(lang('Traveller'), '', lang('Traveller'), $traveller_name(), true),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),

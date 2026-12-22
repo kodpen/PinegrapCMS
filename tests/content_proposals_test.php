@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 
 // A save that would be held: every condition met.
@@ -94,7 +95,7 @@ function test_content_proposals_one_waiting_change()
 	pg_assert_same('withdraw', pg_content_proposals_plan(true, false), 'the page saved as it is');
 	pg_assert_same('none', pg_content_proposals_plan(false, false), 'nothing waiting, nothing changed');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains("WHERE page_id = ? AND agent = ? AND requested_by = ? AND status = 'pending'", $source, 'the waiting change is the page\'s and the editor\'s');
 	pg_assert_contains("SET status = 'dismissed', decided_by = requested_by", $source, 'withdrawn is dismissed by the editor');
 }
@@ -191,8 +192,8 @@ function test_content_proposals_ops_fields()
 // Studio's save marks itself and tells the editor.
 function test_content_proposals_save_wiring()
 {
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_contains('if (pg_content_proposals_on() && pg_content_proposals_editor_save() && $page_id > 0) {', $designer, 'the setting is read first');
 	pg_assert_contains('$held = pg_content_proposals_hold($user, $page_id, $style_id, $tree, $page);', $designer, 'the gate\'s result is held');
@@ -205,9 +206,9 @@ function test_content_proposals_save_wiring()
 // None of the assistant's readers returns an editor's row.
 function test_content_proposals_assistant_readers_skip_editor_rows()
 {
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
-	$threads = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$threads = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
 
 	pg_assert_contains("define('PG_DESIGN_AI_ROWS', \"agent <> 'editor'\");", $ai);
 
@@ -241,9 +242,9 @@ function test_content_proposals_switch_is_designers_only()
 	pg_assert_false(pg_content_proposals_may_set(array('role' => 3)), 'user');
 	pg_assert_false(pg_content_proposals_may_set(null), 'nobody');
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
-	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
+	$registry = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 
 	pg_assert_contains('$features_content_approval_shown = pg_content_proposals_ready() && pg_content_proposals_may_set($user);', $card, 'the card and its board row are drawn for a designer only');
 	pg_assert_contains('if ($features_content_approval_shown) {', $card, 'the card is drawn under that gate');
@@ -257,8 +258,8 @@ function test_content_proposals_channel_offered()
 {
 	pg_assert_same("kind IN ('public', 'private') AND archived_at = 0", PG_CONTENT_PROPOSALS_CHANNELS);
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
 
 	pg_assert_contains("FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name", $card, 'the select lists the same channels');
 	pg_assert_contains('pg_content_proposals_channel_offered(', $save, 'the save checks the posted channel');
@@ -274,8 +275,8 @@ function test_content_proposals_failed_write_fails_the_save()
 	pg_assert_false(pg_content_proposals_written('withdraw', false), 'withdraw');
 	pg_assert_true(pg_content_proposals_written('none', null), 'nothing to write');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 
 	pg_assert_contains("if (!\$held['ok']) {", $designer, 'the save reads the hold\'s answer');
 	pg_assert_contains("'errors' => array(\$held['error'])", $designer, 'and answers with its error');
@@ -301,7 +302,7 @@ function test_content_proposals_apply_puts_each_op()
 	pg_assert_same($merged, $applied['tree'], 'the page as the editor saved it');
 	pg_assert_same('New', $applied['fields']['page_title']);
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains('$tree = pg_designer_merge_restricted_tree($page[\'tree\'], $applied[\'tree\']);', $module, 'the gate stays the authority');
 	pg_assert_contains("if (!pg_collab_may_edit_page('', (int) \$row['page_id'])) {", $module, 'the page lock');
 	pg_assert_true(substr_count($module, '$saved = pg_designer_save_page(') === 1, 'one save: one revision');
@@ -314,7 +315,7 @@ function test_content_proposals_history_names_both()
 	pg_assert_contains('mehmet', pg_content_proposals_revision_by('ayse', 'mehmet'));
 	pg_assert_contains('ayse', pg_content_proposals_revision_by('ayse', 'mehmet'));
 
-	$revisions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
+	$revisions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
 	pg_assert_contains("\$by = pg_content_proposals_revision_by(\$by, \$editor);", $revisions);
 }
 
@@ -342,7 +343,7 @@ function test_content_proposals_stale_refused()
 	$tree_ops = array(array('op' => 'tree', 'tree' => $no_ids, 'base_hash' => 'not this page'));
 	pg_assert_same('changed', pg_content_proposals_apply_ops($no_ids, array(), $tree_ops)['error'], 'whole tree, page changed');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains("UPDATE design_proposals SET status = 'stale'", $module, 'marked stale');
 }
 
@@ -375,7 +376,7 @@ function test_content_proposals_take_back()
 // A7: the list is the module's own screen, for roles 0 and 1 only.
 function test_content_proposals_list_screen()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/content_changes.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/content_changes.php');
 
 	pg_assert_contains("validate_area_access(\$user, 'designer');", $screen);
 	pg_assert_contains('validate_token_field();', $screen);
@@ -437,7 +438,7 @@ function test_content_proposals_bell_lines()
 		pg_assert_same('content', pg_notification_module($action), $action);
 	}
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains("pg_content_proposals_bell_editor(\$row, 'applied');", $module, 'the editor told on apply');
 	pg_assert_contains("pg_content_proposals_bell_editor(\$row, 'stale');", $module, 'the editor told when stale');
 	pg_assert_contains("pg_content_proposals_bell_editor(\$row, 'dismissed');", $module, 'the editor told on dismiss');
@@ -462,14 +463,14 @@ function test_content_proposals_bell_words()
 	pg_assert_same('Change can no longer be applied', pg_content_proposals_bell_words('content_stale', 'p')['short']);
 	pg_assert_same('Content change waiting', pg_content_proposals_bell_words('content_change', 'p')['short']);
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains("array('content_' . \$kind, mb_substr(\$page, 0, 250)", $module, 'the title is the page name');
 }
 
 // A7: the count of waiting changes above the page list, for designers.
 function test_content_proposals_count_on_page_list()
 {
-	$pages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_pages.php');
+	$pages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_pages.php');
 
 	pg_assert_contains('pg_content_proposals_waiting_count()', $pages);
 	pg_assert_contains('content_changes.php', $pages);
@@ -502,7 +503,7 @@ function test_content_proposals_write_logs_in_the_actors_name()
 	pg_content_proposals_name_restore($state);
 	pg_assert_same(array('sessionusername' => 'panel.user'), $_SESSION);
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 	pg_assert_contains("\$name = pg_content_proposals_name_set(\$user);\n    \$saved = pg_designer_save_page(\$style_id, \$fields, \$user);\n    pg_content_proposals_name_restore(\$name);", $module, 'the write sets and puts back the name around the save');
 
 	if ($keep === null) {

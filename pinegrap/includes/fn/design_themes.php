@@ -846,6 +846,14 @@ function _pg_theme_role($role, $c)
         '--pg-' . $role . '-fg-rgb'         => _pg_theme_rgb_list($fg_dark),
         '--pg-' . $role . '-hover-rgb'      => _pg_theme_rgb_list(_pg_theme_tint($fg_dark, 0.2)),
     );
+    // The readable shade is made for white. On the colour's own subtle
+    // background, a fifth of the colour, it can fall under 4.5:1: such a colour
+    // gets the first darker shade that reads there, for bridge.css to draw
+    // inside a soft band or an alert only. The hover shade reads on every one.
+    $on_subtle = _pg_theme_readable($fg_light, _pg_theme_rgb($light['--bs-' . $role . '-bg-subtle']), 4.5, false, true);
+    if (_pg_theme_hex($on_subtle) !== _pg_theme_hex($fg_light)) {
+        $light['--pg-' . $role . '-on-subtle-rgb'] = _pg_theme_rgb_list($on_subtle);
+    }
     // Written in both blocks whenever either differs from the colour: a light
     // section inside a dark page would otherwise inherit the dark line.
     if ($pale || ($line_dark !== $c)) {

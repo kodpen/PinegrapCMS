@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -39,7 +41,7 @@ function test_api_catalog_row_binned_reads_the_recycled_column()
 // The body of a handler, from its declaration to the next one.
 function _api_catalog_binned_handler_source($file, $function)
 {
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file);
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	pg_assert_true($start !== false, $function . ' is in ' . $file);

@@ -5,6 +5,7 @@ description: Charity template 1.1.0 (TR7): the public Volunteer Shifts page link
 
 ## What did 1.1.0 add?
 - Page `volunteer_shifts` (public, name `volunteer-shifts`, built in `pinegrap-charity/volunteer.php` after `volunteer`): "How shifts work", four step cards (send your application, get approved, pick your shifts, check in on the day) that slide up one after another (`_fx` slide-up, view, stagger 120 on the row); then "What you can do on your shift list" beside a box leading to My Account and the volunteer page.
+- Its Turkish says "siz", as the rest of the template does (`test_charity_volunteer_shifts_page_says_siz`).
 - Linked from the footer's Get Involved column ("Volunteer Shifts", after "Volunteer") and from the volunteer page's header ("How volunteer shifts work").
 - `features`: `forms`, `commerce` ([[design-template-features]]). Volunteer shifts have no switch in Settings › Features.
 

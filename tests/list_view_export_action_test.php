@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
 
@@ -295,7 +296,7 @@ function test_list_view_export_ticket_action_row()
 
 function test_list_view_export_printed_hook_in_the_driver()
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 	$start = strpos($code, 'function pg_list_table_printed(array $spec)');
 	$body = substr($code, $start, strpos($code, "\n}\n", $start) - $start);
 
@@ -318,7 +319,7 @@ function test_list_view_export_printed_browser_part()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgvx');
-	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
+	file_put_contents($file, "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
 
 var T = window.PGListTable, out = {};
 out.address = T.exportAddress('https://example.test/panel/view_countries.php?filter=eu#top', 'ab12');
@@ -369,7 +370,7 @@ function test_list_view_export_frame_answer()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgvx');
-	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
+	file_put_contents($file, "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
 
 var T = window.PGListTable, out = {};
 function frame(href, text) { return { contentWindow: { location: { href: href } }, contentDocument: { body: { textContent: text } } }; }
@@ -395,5 +396,5 @@ JS
 
 	$texts = pg_list_table_texts();
 	pg_assert_same('The Excel file could not be written.', $texts['exportFailed'] ?? null, 'a failed export says so, not that the list could not be loaded');
-	pg_assert_contains('self.texts.exportFailed', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js'));
+	pg_assert_contains('self.texts.exportFailed', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js'));
 }

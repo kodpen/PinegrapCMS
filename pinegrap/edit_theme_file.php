@@ -138,7 +138,9 @@ if (!$_POST) {
         } else {
             $output_edit_theme_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.location=\'' . h(escape_javascript(PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . urlencode($_GET['id']) . '&send_to=' . urlencode(get_request_uri()) . '&from=edit_theme_file')) . '\'"><i class="bi bi-filetype-css me-2" aria-hidden="true"></i>' . lang('Edit CSS') . '</button>';
             $output_export_button = '';
-            $output_download_file_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.open(\'' . h(escape_javascript(PATH . encode_url_path($file_name))) . '\')"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Download File') . '</button>';
+            // One in the Recycle Bin is saved under its own name, as Export
+            // names it; its address carries the parked one.
+            $output_download_file_button = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(PATH . encode_url_path($file_name)) . '"' . ($theme_binned ? ' download="' . h($shown_name) . '"' : ' target="_blank"') . '><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Download File') . '</a>';
         }
 
         // The editors open no design file in the Recycle Bin.
@@ -163,6 +165,24 @@ if (!$_POST) {
         }
 
         $summary_rows[lang('Access')] = '<span class="' . h(get_access_control_type($file_folder)) . '">' . h(get_access_control_type_name(get_access_control_type($file_folder))) . '</span>';
+
+        // A theme in the Recycle Bin, or in a folder there, is not activated:
+        // the switch of a device type it is not active for cannot be turned on.
+        $bin_activations = pg_theme_file_bin_activations(
+            array('activated_desktop_theme' => 1, 'activated_mobile_theme' => 1),
+            array('activated_desktop_theme' => $activated_desktop_theme, 'activated_mobile_theme' => $activated_mobile_theme),
+            (int) $file_folder,
+            pg_recycle_bin_folder_ids());
+        $switch_field = function ($field, $html) use ($bin_activations) {
+            return in_array($field, $bin_activations, true)
+                ? str_replace('<input ', '<input disabled aria-describedby="activation_hint" ', $html)
+                : $html;
+        };
+
+        // A switch turned on by a refused save is drawn as it is stored.
+        foreach ($bin_activations as $field) {
+            $liveform->assign_field_value($field, '');
+        }
 
         print
             pg_page_shell([
@@ -216,13 +236,14 @@ if (!$_POST) {
                                 </h2>
                                 <div class="card-body">
                                     <div class="form-field my-3">
-                                        <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_desktop_theme', 'id'=>'activated_desktop_theme', 'value'=>'1', 'class'=>'no-bs')) . '</div>
+                                        <div class="switch">' . $switch_field('activated_desktop_theme', $liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_desktop_theme', 'id'=>'activated_desktop_theme', 'value'=>'1', 'class'=>'no-bs'))) . '</div>
                                         <label for="activated_desktop_theme">' . lang('Activate for Desktop') . '</label>
                                     </div>
                                     <div class="form-field my-3">
-                                        <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_mobile_theme', 'id'=>'activated_mobile_theme', 'value'=>'1', 'class'=>'no-bs')) . '</div>
+                                        <div class="switch">' . $switch_field('activated_mobile_theme', $liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_mobile_theme', 'id'=>'activated_mobile_theme', 'value'=>'1', 'class'=>'no-bs'))) . '</div>
                                         <label for="activated_mobile_theme">' . lang('Activate for Mobile') . '</label>
                                     </div>
+                                    ' . ($bin_activations ? '<div class="form-text" id="activation_hint">' . h(pg_theme_file_binned_activation_text()) . '</div>' : '') . '
                                 </div>
                             </div>' . pg_design_file_form_access_card(pg_theme_file_folder_options(select_folder($file_folder), (int) $file_folder, (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $file_folder . "'"), pg_recycle_bin_folder_ids(), pg_recycle_bin_folder_id()),
                             array('extra_rows' => $theme_binned ? '<div class="form-text">' . h(pg_theme_file_binned_text()) . '</div>' : '')),

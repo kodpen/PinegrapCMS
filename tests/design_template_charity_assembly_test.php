@@ -405,3 +405,26 @@ function test_charity_assembly_pages_on_the_charity_blocks()
 	pg_assert_contains('"page_id":"{{tab:donate}}","params":[{"name":"campaign","token":"title"}]', $card, 'a list card gives to its campaign');
 	pg_assert_contains('{{percent}}', $card, 'a list card\'s bar reads the record');
 }
+
+// The gift amounts stand two to a row at every width: in the gift card's
+// narrow column four would push "Give $250" out of its button.
+function test_charity_assembly_gift_amounts_two_to_a_row()
+{
+	$tpl = _test_ch_asm_tpl();
+	$seen = 0;
+	foreach (array($tpl['pages'], $tpl['widgets']) as $set) foreach ($set as $key => $part) {
+		$nodes = array();
+		_test_ch_asm_nodes($part['tree'] ?? array(), $nodes);
+		foreach ($nodes as $n) {
+			$classes = explode(' ', $n['props']['cssClass'] ?? '');
+			if (!in_array('pg-charity-amounts', $classes, true)) continue;
+			$seen++;
+			pg_assert_true(in_array('pch-amounts', $classes, true), "$key: the amounts carry the template's own rule");
+		}
+	}
+	pg_assert_true($seen >= 2, 'the home\'s and the campaign page\'s amounts');
+	$css = $tpl['assets']['css'];
+	$block = strrpos($css, '.pg-charity-amounts');
+	$own = strpos($css, '.pch-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}');
+	pg_assert_true($own !== false && $block !== false && $own > $block, 'the two columns come after the block\'s own rule');
+}

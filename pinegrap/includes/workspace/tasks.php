@@ -1698,29 +1698,6 @@ function ws_task_app_label($app)
 }
 
 /**
- * The tasks a person is on, of a list of briefs: the board's and the List
- * view's person choice (0 everybody, -1 the tasks nobody is on).
- *
- * @param array[] $tasks briefs with their assignees
- * @param int     $person a user id, 0 or -1
- * @return array[]
- */
-function ws_tasks_for_person($tasks, $person)
-{
-    $person = (int) $person;
-
-    if ($person === 0) {
-        return array_values($tasks);
-    }
-
-    return array_values(array_filter($tasks, function ($task) use ($person) {
-        $ids = array_map('intval', array_column((array) ($task['assignees'] ?? array()), 'id'));
-
-        return ($person < 0) ? empty($ids) : in_array($person, $ids, true);
-    }));
-}
-
-/**
  * The conditions of ws_tasks_list()'s filters that do not depend on its
  * scope, the agent channels or "Made by agents", as SQL on t: shared with
  * the views' counts (ws_tasks_view_counts()) so a count reads what its list
@@ -1788,6 +1765,11 @@ function ws_tasks_filters_sql($filters)
         $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
     }
 
+    // Given to each of these people (-1: to nobody; 0 is no condition).
+    foreach (array_filter(array_map('intval', (array) ($filters['people'] ?? array()))) as $person) {
+        $where[] = ws_tasks_person_sql($person);
+    }
+
     // Standing in one column of a channel's own board (channel_stages.php).
     if (!empty($filters['stage'])) {
         $where[] = ws_tasks_stage_sql($filters['stage'], (array) ($filters['stages'] ?? array()));
@@ -1843,7 +1825,9 @@ function ws_tasks_filters_sql($filters)
  *                       "overdue" read; the site's day when left out),
  *                       ids (int[]: these tasks alone; none when empty),
  *                       search (words of the title), priority (a priority
- *                       or hot), label (a label id; -1 none), stage (a
+ *                       or hot), label (a label id; -1 none), people
+ *                       (int[]: user ids that are all on the task; -1
+ *                       nobody is, 0 no condition), stage (a
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
  *                       after (a place in the list: ws_tasks_after_sql())
@@ -2257,6 +2241,23 @@ function ws_tasks_label_sql($label)
     }
 
     return "EXISTS (SELECT 1 FROM ws_task_labels tl WHERE tl.task_id = t.id AND tl.label_id = '" . $label . "')";
+}
+
+/**
+ * The tasks a person is on, or those nobody is on for -1, as SQL on t. Pure.
+ *
+ * @param int $person a user id or -1
+ * @return string
+ */
+function ws_tasks_person_sql($person)
+{
+    $person = (int) $person;
+
+    if ($person < 0) {
+        return 'NOT EXISTS (SELECT 1 FROM ws_task_assignees ta WHERE ta.task_id = t.id)';
+    }
+
+    return "EXISTS (SELECT 1 FROM ws_task_assignees ta WHERE ta.task_id = t.id AND ta.user_id = '" . $person . "')";
 }
 
 /**

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_walk_in_queue_desk_staff_list_is_clean_ids()
 {
 	pg_assert_same(array(7, 3), pg_waiting_place_staff(array('staff' => array('7', 3, 7, 0, -2, 'x'))));
@@ -110,8 +112,8 @@ function test_walk_in_queue_desk_transfer_offers_the_other_services()
 
 function test_walk_in_queue_desk_wiring()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_desk.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue_desk.php');
 
 	// Two desks never call one person: the call takes the row only while it waits.
 	pg_assert_contains("SET state = 'called'", $module);
@@ -133,7 +135,7 @@ function test_walk_in_queue_desk_call_lock_is_per_desk_and_database()
 	// Two clicks of Call next at one desk ran side by side, both found the
 	// desk free and each called a person: the call holds the desk's lock and
 	// looks at the desk again inside it.
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
 	$call = substr($module, strpos($module, 'function pg_waiting_call_next('));
 	$call = substr($call, 0, strpos($call, "\n}\n"));
 	pg_assert_contains('pg_waiting_desk_locked(', $call);
@@ -153,10 +155,10 @@ function test_walk_in_queue_desk_call_lock_is_per_desk_and_database()
 function test_walk_in_queue_desk_staff_is_on_every_role_3_ladder()
 {
 	foreach (array('welcome.php', 'get_page.php', 'includes/fn/content.php', 'set_password.php') as $file) {
-		pg_assert_contains("pg_waiting_user_is_staff(\$user)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' knows a desk\'s staff');
+		pg_assert_contains("pg_waiting_user_is_staff(\$user)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' knows a desk\'s staff');
 	}
 
-	pg_assert_contains("pg_waiting_user_is_staff(array('id' => \$_POST['user_id'] ?? 0, 'role' => \$user_role))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/reset_password.php'), 'reset_password.php names the panel login for a desk\'s staff');
+	pg_assert_contains("pg_waiting_user_is_staff(array('id' => \$_POST['user_id'] ?? 0, 'role' => \$user_role))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reset_password.php'), 'reset_password.php names the panel login for a desk\'s staff');
 
 	pg_assert_false(pg_waiting_user_is_staff(array('id' => 5, 'role' => 2)), 'a manager is no staff member: the role passes the ladder already');
 	pg_assert_false(pg_waiting_user_is_staff(array('id' => 0, 'role' => 3)), 'no account');
@@ -165,7 +167,7 @@ function test_walk_in_queue_desk_staff_is_on_every_role_3_ladder()
 // The body of one function of the desk module, for the wiring checks below.
 function walk_in_queue_desk_test_body($name)
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
 	$body = substr($module, strpos($module, 'function ' . $name . '('));
 
 	return substr($body, 0, strpos($body, "\n}\n"));
@@ -236,7 +238,7 @@ function test_walk_in_queue_desk_two_call_next_clicks_on_one_call_send_one_messa
 	pg_assert_same('queue:31:ahead', pg_waiting_notice_reference($ticket, 'ahead'));
 	pg_assert_same('queue:31:called:1000000', pg_waiting_notice_reference($ticket, 'called'));
 
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php');
 	pg_assert_contains('WHERE id = ? AND (notices & ?) = 0', $notify, 'the claim stays one conditional UPDATE');
 }
 

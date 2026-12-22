@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of style_designer.js, from its declaration to its closing
 // brace.
 function designer_overview_drop_fn($js, $name)
@@ -46,7 +48,7 @@ function designer_overview_drop_run($script)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$src = '';
 
 	foreach (array('_sdT', '_sdTreeDropWhy', '_sdTreeDropPick', '_sdTreeDropLabelPlace') as $name) {
@@ -229,7 +231,7 @@ function test_designer_overview_drop_label_stays_in_window()
 // A long text wraps inside the label rather than being cut.
 function test_designer_overview_drop_label_wraps()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$start = strpos($css, '#sd-tree-drop-label {');
 	$block = ($start === false) ? '' : substr($css, $start, strpos($css, '}', $start) - $start);
 

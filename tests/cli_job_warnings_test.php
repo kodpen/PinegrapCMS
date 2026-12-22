@@ -24,9 +24,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function cli_job_warnings_test_source($file)
 {
-	return file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // The source between two markers, so a check reads one function only.

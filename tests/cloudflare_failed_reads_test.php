@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
 
 function cloudflare_failed_reads_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/cloudflare.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/cloudflare.php');
 }
 
 function test_cloudflare_rest_answer_failed()
@@ -140,7 +141,7 @@ function test_cloudflare_answer_reason_known_errors()
 		pg_assert_true(isset($tr[$text]), 'Turkish for: ' . $text);
 	}
 
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/cloudflare.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/cloudflare.php');
 	pg_assert_false(strpos($source, "h(\$resp['json']['errors'][0]['message'])") !== false, 'no action prints Cloudflare\'s message raw');
 	pg_assert_false(strpos($source, "h(\$resp_audit['json']['errors'][0]['message'])") !== false, 'nor the audit log');
 	pg_assert_contains("h(pg_cloudflare_answer_reason(\$resp_dns))", $source, 'nor the DNS read');

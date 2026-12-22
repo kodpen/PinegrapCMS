@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
 
 function test_gsc_settings_parse_fills_and_types_every_key()
@@ -266,7 +267,7 @@ function test_gsc_page_label()
 // between writing the code and asking Google to look.
 function test_gsc_link_makes_cached_pages_old_before_google_reads_the_tag()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
 	$start = strpos($source, 'function pg_gsc_link(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -332,7 +333,7 @@ function test_gsc_first_window_covers_the_90_day_period_despite_the_delay()
 // every spelling Google gave apart, never by the text column.
 function test_gsc_top_lists_keep_every_spelling_apart()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
 	$start = strpos($source, 'function pg_gsc_top(');
 	$body = substr($source, $start);
 
@@ -348,7 +349,7 @@ function test_gsc_top_lists_keep_every_spelling_apart()
 // days; the row key settles every tie.
 function test_gsc_top_lists_settle_ties()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
 	$start = strpos($source, 'function pg_gsc_top(');
 	$body = substr($source, $start, 2000);
 

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/save_bar.php');
 
 function test_save_bar_helper_frames_the_buttons()
@@ -47,7 +48,7 @@ function test_save_bar_helper_options()
 
 function test_save_bar_helper_frame_rules_exist()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array(
 		'.pg-savebar > nav.buttons.navigation,',
@@ -77,7 +78,7 @@ function test_save_bar_helper_no_bare_sticky_rows()
 			continue;
 		}
 
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		pg_assert_true(preg_match('/<nav class="buttons navigation[^"]*position-sticky[^"]*"[^>]*bottom:\.5rem/', $source) !== 1, $relative . ' draws its sticky bar through pg_save_bar()');
 	}

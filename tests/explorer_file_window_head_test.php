@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The window's markup, from its opening tag to its closing one.
 function explorer_file_window_head_test_markup()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($source, '<dialog class="dialog pg-dialog-centered dialog-xl" id="file_edit_modal"');
 
 	pg_assert_true($start !== false, 'the file window is in view_folders.php');
@@ -41,7 +43,7 @@ function test_explorer_file_window_has_the_head_and_no_foot()
 
 function test_explorer_file_window_builds_the_head()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains('pg_code_editor_includes() . pg_doc_head_includes()', $source, 'the page prints the head\'s words and script');
 	pg_assert_contains('fileEditHead = window.pgDocHead.build({', $source, 'the window builds the shared head');
@@ -58,7 +60,7 @@ function test_explorer_file_window_builds_the_head()
 
 function test_explorer_file_window_office_view_hands_over_undo()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 
 	pg_assert_same(2, substr_count($source, "var headHistory = (editable && options && typeof options.history === 'function') ? options.history : null;"), 'a workbook and a document both take the option');
 	pg_assert_same(2, substr_count($source, 'headHistory(stepHistory.canUndo(), stepHistory.canRedo());') + substr_count($source, 'headHistory(steps.canUndo(), steps.canRedo());'), 'both tell the window when the pair would be drawn');
@@ -73,7 +75,7 @@ function test_explorer_file_window_office_view_hands_over_undo()
 // title and the buttons.
 function test_file_window_close_question_has_no_empty_body()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($js, 'window.pgConfirm = function');
 	$confirm = substr($js, $start, strpos($js, 'document.body.appendChild(modalEl);', $start) - $start);
 

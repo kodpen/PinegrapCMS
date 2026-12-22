@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of the script's top level, from its line to the closing
 // brace at its own indent; '' when it is not found.
 function workspace_side_cell_notices_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	if ($start === false) {
@@ -104,7 +106,7 @@ function test_workspace_side_cell_notices_on_a_workspace_screen()
 // workspace.js gives the list the hook that writes the sum back.
 function test_workspace_side_cell_notices_hook_on_the_channel_screen()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, 'sideHooks: function () {');
 	pg_assert_true($start !== false, 'sideHooks() is found');
 
@@ -159,13 +161,13 @@ function test_workspace_side_cell_notices_list_not_loaded()
 // and every screen's read through ws_notice_menu_count().
 function test_workspace_side_cell_notices_menu_count_is_the_row()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
 	pg_assert_same(2, substr_count($panel, "'menu_notices' => pg_notification_menu_count(\$user['id'])"), 'the bell answers the row');
 
-	$backend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$backend = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains('window.PGWsSide.notices(response.notices, response.menu_notices);', $backend, 'the bell passes it on');
 
-	$places = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+	$places = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
 	$start = strpos($places, 'function ws_notice_menu_count(');
 	pg_assert_contains('ws_notice_row_rest(', (string) substr($places, (int) $start, 600), 'a screen answers the row');
 }

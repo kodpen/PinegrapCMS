@@ -110,8 +110,8 @@ function test_workspace_command_create_contact_required_list()
 	pg_assert_same(array('name'), ws_quick_create_starred(pg_test_ws_change_types()['product']['required']), 'a product\'s name is');
 
 	// The card and the save ask the same helper.
-	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$quick = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	pg_assert_contains('ws_quick_create_missing(', workspace_command_create_contact_test_body($quick, 'ws_quick_create_input'), 'the save');
 	pg_assert_contains('ws_quick_create_missing(', workspace_command_create_contact_test_body($commands, 'ws_command_create_card'), 'the card');
 	pg_assert_contains("'required' => ws_quick_create_starred(", workspace_command_create_contact_test_body($quick, 'ws_quick_create_fields'), 'the drawer\'s stars');
@@ -138,7 +138,7 @@ function test_workspace_command_create_contact_strip()
 		pg_assert_same('contact', ws_command_create_kinds()[$word] ?? '', $word . ' is a kind the parser reads');
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$argument = workspace_command_create_contact_test_js($js, 'commandArgument');
 	pg_assert_contains('return item.words.indexOf(foldText(done[0])) !== -1;', $argument, 'the typed kind word picks its line');
 	pg_assert_contains("entry = Object.assign({}, entry, { args: variant.args, example: variant.example });", $argument, 'with its arguments and example');
@@ -155,11 +155,11 @@ function test_workspace_command_create_contact_has_no_switch()
 	pg_assert_false(array_key_exists('enabled', ws_quick_create_change('contact', array('first_name' => 'Ada'))['fields']), 'no enabled in a contact\'s create');
 	pg_assert_false(isset(pg_test_ws_change_types()['contact']['fields']['enabled']), 'the catalogue has none for it');
 
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$card = workspace_command_create_contact_test_body($commands, 'ws_command_create_card');
 	pg_assert_contains("'on_sale' => \$switch ? (string) \$types[\$type]['fields']['enabled'][2] : ''", $card, 'the card names no tick for a contact');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$draw = workspace_command_create_contact_test_js($js, 'drawCreatePreview');
 	pg_assert_contains("if (preview.on_sale) {\n                onSale = tick(", $draw, 'the tick only with a label');
 	pg_assert_contains("if (onSale) {\n                    values.enabled = onSale.checked;", $draw, '"All fields" sends no enabled without the tick');
@@ -186,7 +186,7 @@ function test_workspace_command_create_kinds_by_right()
 	pg_assert_same('ws_command_gate_create', ws_command_registry()['create']['gate'], '/create is gated per kind');
 	pg_assert_same('ws_command_gate_product', ws_command_registry()['product']['gate'], '/product keeps the product right');
 
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$gate = workspace_command_create_contact_test_body($commands, 'ws_command_gate_create');
 	pg_assert_contains('ws_command_create_types_for($viewer) !== array()', $gate, 'offered when one kind is the person\'s');
 
@@ -200,7 +200,7 @@ function test_workspace_command_create_kinds_by_right()
 	// The popup's kinds: only what the person may make.
 	$suggest = workspace_command_create_contact_test_body($commands, 'ws_command_suggestions');
 	pg_assert_contains('array_intersect_key($kinds, array_flip(ws_command_create_types_for($viewer)))', $suggest, 'the kind popup leaves out the others');
-	pg_assert_contains("ws_command_suggestions(null, \$viewer)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the screen gives the person');
+	pg_assert_contains("ws_command_suggestions(null, \$viewer)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the screen gives the person');
 }
 
 // Nothing is written before Create: the card is checked, never saved, and
@@ -208,7 +208,7 @@ function test_workspace_command_create_kinds_by_right()
 // missing, after the right is checked, and the composer opens the drawer.
 function test_workspace_command_create_contact_nothing_before_create()
 {
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$card = workspace_command_create_contact_test_body($commands, 'ws_command_create_card');
 	$save = strpos($card, 'ws_quick_create_save(');
 
@@ -223,11 +223,11 @@ function test_workspace_command_create_contact_nothing_before_create()
 	pg_assert_contains("ws_command_create_card(\$viewer, \$channel, 'contact', \$fields, \$options)", $contact, 'a contact through the card');
 	pg_assert_false(strpos($contact, 'ws_change_write') !== false, 'and never written from the line');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$draw = workspace_command_create_contact_test_js($js, 'drawCreatePreview');
 	pg_assert_contains("if (preview.missing && preview.missing.length) {\n                self.pending = null;\n                openRecord(preview.kind, 0, '', { values: command.values || {}", $draw, 'a line missing a field opens the drawer\'s new mode, filled');
 
-	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+	$quick = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	$input = workspace_command_create_contact_test_body($quick, 'ws_quick_create_input');
 	pg_assert_contains('ws_quick_create_missing(', $input, 'the save checks the same required list');
 }
@@ -236,7 +236,7 @@ function test_workspace_command_create_contact_nothing_before_create()
 // would show the e-mail address to members without the contacts right.
 function test_workspace_command_create_contact_decision_is_the_tag()
 {
-	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+	$quick = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	$save = workspace_command_create_contact_test_body($quick, 'ws_quick_create_save');
 
 	pg_assert_true(ws_quick_edit_private('contact'), 'a contact is a private kind');

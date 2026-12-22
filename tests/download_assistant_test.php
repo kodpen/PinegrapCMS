@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * Loads the assistant's functions without running it.
  */
@@ -34,7 +36,7 @@ function download_assistant_test_load()
  */
 function download_assistant_test_source()
 {
-	return (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php');
+	return (string) pg_test_read_source(dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php');
 }
 
 // A stream wrapper whose tree is a table of paths and modes, so a read-only

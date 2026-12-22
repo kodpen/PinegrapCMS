@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a named function in the completion module, '' when absent.
 function order_completion_hunt_test_function_text($name)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

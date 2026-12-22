@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
@@ -249,7 +250,7 @@ function test_parasut_order_invoice_refusal_names_a_line_below_zero()
 // otherwise be refused by its totals without the line being named.
 function test_parasut_create_invoice_names_a_line_below_zero_before_the_totals()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function _parasut_create_invoice_claimed(');
 	pg_assert_true($start !== false, 'parasut_create_invoice() is found');
 
@@ -595,7 +596,7 @@ function test_parasut_order_invoice_status_badge()
 // when nothing was found; only a real id refuses the press outright.
 function test_parasut_create_invoice_looks_before_it_writes_again()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function _parasut_create_invoice_claimed(');
 	pg_assert_true($start !== false, 'parasut_create_invoice() is found');
 	$end = strpos($source, "\nfunction ", (int) $start + 1);
@@ -632,7 +633,7 @@ function test_parasut_create_invoice_takes_a_queued_conversion_as_accepted()
 	pg_assert_false(erp_edoc_parasut_ok(array('http_code' => 422, 'body' => array('errors' => array(array('title' => 'Geçersiz'))), 'raw' => '{"errors":[{"title":"Geçersiz"}]}')), '422');
 	pg_assert_false(erp_edoc_parasut_ok(array('http_code' => 0, 'curl_error' => 'Operation timed out')), 'no answer');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function _parasut_create_invoice_claimed(');
 	pg_assert_true($start !== false, '_parasut_create_invoice_claimed() is found');
 	$end = strpos($source, "\nfunction ", (int) $start + 1);
@@ -653,7 +654,7 @@ function test_parasut_create_invoice_takes_a_queued_conversion_as_accepted()
 // press on a record reads it first (parasut_stale_ids_test.php).
 function test_parasut_order_screen_reads_the_mark()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	pg_assert_contains('$parasut_invoice_sent = ($parasut_invoice_id !== \'\') && !$parasut_invoice_unsure;', $source);
 	pg_assert_contains('$output_parasut_invoice_badge = parasut_order_invoice_status_badge($parasut_invoice_id, true, $parasut_exported);', $source);
@@ -812,7 +813,7 @@ function test_parasut_order_contact_attributes_keep_an_address_abroad_folded()
 // The order screen's buttons open the buyer card with those attributes.
 function test_parasut_sync_contact_writes_the_card_with_the_order_attributes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function parasut_sync_contact(');
 	pg_assert_true($start !== false, 'parasut_sync_contact() is found');
 

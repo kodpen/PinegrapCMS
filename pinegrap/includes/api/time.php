@@ -116,20 +116,30 @@ function api_time_split($value) {
 }
 
 // The unix moment of a split value; a value without a zone is in the site's
-// zone (date_default_timezone_get(), set by init.php).
+// zone (date_default_timezone_get(), set by init.php). Null past 9999-12-31 in
+// that zone: a date column keeps a five-digit year as 0000-00-00, and such a
+// moment is in practice a timestamp in milliseconds.
 function api_time_split_unix($split, $default_time) {
 
 	if (isset($split['unix'])) {
 
-		return $split['unix'];
+		$unix = $split['unix'];
+
+	} else {
+
+		$time = ($split['time'] === null) ? $default_time : $split['time'];
+
+		$unix = strtotime($split['day'] . ' ' . $time . ($split['zone'] === 'Z' ? ' UTC' : $split['zone']));
 
 	}
 
-	$time = ($split['time'] === null) ? $default_time : $split['time'];
+	if (($unix === false) || ($unix > strtotime('9999-12-31 23:59:59'))) {
 
-	$parsed = strtotime($split['day'] . ' ' . $time . ($split['zone'] === 'Z' ? ' UTC' : $split['zone']));
+		return null;
 
-	return ($parsed === false) ? null : (int)$parsed;
+	}
+
+	return (int)$unix;
 
 }
 

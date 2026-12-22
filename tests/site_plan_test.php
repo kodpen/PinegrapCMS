@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
 
 function _site_plan_brief()
@@ -140,7 +141,7 @@ function test_site_plan_pages_site_names_taken()
  */
 function test_site_plan_request_reads_site_names()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
 	pg_assert_contains('pg_site_plan_site_taken()', $source, 'the request passes the site\'s names');
 	pg_assert_contains("check_name_availability(array('name' => \$name))", $source, 'read with the site\'s own name check');
 }
@@ -152,7 +153,7 @@ function test_site_plan_request_reads_site_names()
  */
 function test_site_plan_editor_start_tab_and_name()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('if (siteRun && _pgDropBlankStartTab(p.key)) _pgTabsSwitch(p.key);', $js, 'the blank start tab is dropped when the run adds a page');
 	pg_assert_contains("if (p.key === keep || p.page_id || p.page_name) return true;", $js, 'only an unsaved, unnamed tab is dropped');
 	pg_assert_contains("_sdSiteRunName();\n        _sdPartCall('siterun', 'start'", $js, 'the design is named before the run starts');
@@ -280,7 +281,7 @@ function test_site_plan_unread()
 	pg_assert_same('The plan of pages could not be made. Please try again.', $plain['message'], 'not cut');
 	pg_assert_same('', $plain['hint'], 'no hint');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
 	pg_assert_contains("'max_tokens'  => pg_site_plan_room(count(\$in['brief']['pages']))", $source, 'the request asks for its pages\' room');
 	pg_assert_contains("pg_site_plan_unread(!empty(\$reply['cut']))", $source, 'the cut is passed on');
 }
@@ -381,10 +382,10 @@ function test_site_plan_messages()
  */
 function test_site_plan_wiring()
 {
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("case 'site_plan':", $designer, 'the sub action');
 	pg_assert_contains("pg_site_plan_request(\$request, \$user)", $designer, 'calls the module');
 
-	$cache = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+	$cache = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 	pg_assert_contains("'site_plan'", $cache, 'read-only for the page cache');
 }

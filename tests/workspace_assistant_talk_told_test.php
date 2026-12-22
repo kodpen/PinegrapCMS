@@ -267,7 +267,7 @@ function test_workspace_assistant_talk_told_actions_for_its_person()
 
 function test_workspace_assistant_talk_told_the_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains('upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326', $source);
 	pg_assert_contains("install_add_column('ws_channels', 'assistant_compact_after', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $source);

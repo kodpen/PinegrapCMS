@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comment_likes_test_facts($change = array())
 {
 	return array_merge(array(
@@ -124,7 +126,7 @@ function test_comment_likes_the_comment_id_is_a_positive_int()
 
 function comment_likes_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function comment_likes_test_step()

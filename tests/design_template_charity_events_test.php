@@ -142,3 +142,30 @@ function test_charity_events_links_dates_and_words()
 		}
 	}
 }
+
+// A link counts as content whatever its address, so the box of a report's
+// file is judged by the file itself: a report without one shows no
+// Download button.
+function test_charity_report_no_button_without_file()
+{
+	$boxes = array();
+	$walk = function ($v) use (&$walk, &$boxes) {
+		if (!is_array($v)) return;
+		if (strpos((string)($v['props']['cssClass'] ?? ''), 'pg-hide-if-empty') !== false) {
+			$nodes = array();
+			_test_charity_nodes($v, $nodes);
+			$link = false;
+			$value = null;
+			foreach ($nodes as $n) {
+				if (($n['props']['_bindings']['href'] ?? '') === 'file') $link = true;
+				if ($value === null && strpos(' ' . ($n['props']['cssClass'] ?? '') . ' ', ' pg-field-value ') !== false) $value = $n;
+			}
+			if ($link) $boxes[] = $value;
+		}
+		foreach ($v as $child) $walk($child);
+	};
+	$walk(_test_charity_events_load()['part']);
+	pg_assert_same(1, count($boxes), 'one download box');
+	pg_assert_same('file', $boxes[0]['props']['_bindings']['text'] ?? '', 'judged by the file');
+	pg_assert_same(array(), $boxes[0]['children'] ?? array(), 'the link is not its value');
+}

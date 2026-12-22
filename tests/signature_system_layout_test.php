@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _signature_system_layout_form_info()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	$start = strpos($source, 'function get_form_info(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 
@@ -48,7 +50,7 @@ function test_signature_system_layout_passes_the_plain_label()
 // The system layout loads the capture script when the form has a pad.
 function test_signature_system_layout_loads_the_script()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_custom_form_screen_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_custom_form_screen_content.php');
 
 	pg_assert_contains("!empty(\$form_info['signature_exists'])", $source);
 }

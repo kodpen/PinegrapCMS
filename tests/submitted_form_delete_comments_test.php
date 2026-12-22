@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Every screen that deletes a forms row does it through
 // pg_submitted_form_delete(), which clears the record's thread right after its
 // signature and view rows.
@@ -29,13 +31,13 @@ function test_submitted_form_delete_comments_every_path()
 	);
 
 	foreach ($paths as $file => $call) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(1, substr_count($source, $call), $file . ' deletes through the shared path');
 		pg_assert_same(0, substr_count($source, 'DELETE FROM forms WHERE'), $file . ' keeps no delete of its own');
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 	$start = strpos($source, 'function pg_submitted_form_delete(');
 	pg_assert_true($start !== false, 'shared delete exists');
 
@@ -53,7 +55,7 @@ function test_submitted_form_delete_comments_every_path()
 // submitted_form_id, and keeps a file another comment still uses.
 function test_submitted_form_delete_comments_tables()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 	$start = strpos($source, 'function pg_comment_delete_record_thread(');
 	pg_assert_true($start !== false, 'helper exists');
 

@@ -20,11 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function in the designer source, from its declaration up to
 // the next function declared at the same depth.
 function designer_page_tabs_test_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, "\n    function " . $name . '(');
 
 	if ($from === false) {
@@ -39,7 +41,7 @@ function designer_page_tabs_test_body($name)
 // The page settings a tab carries and the save sends (_PG_PAGE_FIELDS).
 function designer_page_tabs_test_fields()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	if (preg_match('/var _PG_PAGE_FIELDS = \[(.*?)\];/s', $source, $m) !== 1) {
 		return array();

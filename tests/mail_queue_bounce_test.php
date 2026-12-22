@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php';
@@ -73,8 +74,8 @@ function test_mail_queue_bounce_badges()
 
 function test_mail_queue_bounce_wiring()
 {
-	$sends = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
-	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
+	$sends = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
+	$queue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
 
 	pg_assert_contains("\$bounced = pg_mail_queue_bounced(pg_mail_queue_bounce_candidates(\$mail, 'state', 'source'));", $sends, 'the Sends page\'s rows');
 	pg_assert_contains("WHERE conversation_id = 0 AND direction = 'in' AND user_id > 0", $queue, 'bounces through idx_conversation');
@@ -110,7 +111,7 @@ function test_mail_queue_sent_app_ties()
 // before, a page with a Workspace mail stopped at "Query failed".
 function test_mail_queue_sent_apps_waits_for_the_column()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
 	$start = strpos($source, 'function pg_mail_queue_sent_apps(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	$guard = strpos($body, "pg_schema_has('ws_mail_items', 'sent_app_id')");

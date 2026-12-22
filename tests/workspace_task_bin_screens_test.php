@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_task_bin_screens_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 function test_workspace_task_bin_days_left()
@@ -74,15 +76,15 @@ function test_workspace_task_bin_views()
 	pg_assert_contains("statuses.push(['deleted', t('task_bin_view')]);", $js, 'a choice of a channel\'s Tasks tab');
 	pg_assert_contains("taskBinRows(listBody, 0, function () {", $js, 'every task the reader may bring back');
 	pg_assert_contains("taskBinRows(list, channel.id, redraw,", $js, 'the channel\'s');
-	pg_assert_contains("statuses.push(['deleted', t('task_bin_view')]);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'the Board tab\'s List view');
+	pg_assert_contains("statuses.push(['deleted', t('task_bin_view')]);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'the Board tab\'s List view');
 	pg_assert_contains("emptyState('tasks', t('task_bin_empty'))", $js, 'the empty view');
 	pg_assert_contains("api('ws_task_purge'", $js, 'Delete for good');
 }
 
 function test_workspace_task_bin_actions_registered()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	foreach (array('ws_task_delete', 'ws_task_restore', 'ws_task_purge', 'ws_task_bin') as $action) {
 		pg_assert_contains("'" . $action . "'", $panel, $action . ' reaches the module');

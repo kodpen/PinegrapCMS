@@ -1,6 +1,6 @@
 ---
 name: design-template-brewery-theme
-description: Brewery template 2.1.1: its fonts only under organic and with no look, no pill corner on a button or badge, the beer availability badges from the palette; what keeps a fixed colour
+description: Brewery template theme: its fonts only under organic and with no look, no pill corner on a button or badge, the beer availability badges from the palette; what keeps a fixed colour
 ---
 
 ## What did 2.1.1 change?
@@ -11,5 +11,8 @@ description: Brewery template 2.1.1: its fonts only under organic and with no lo
 ## What keeps a fixed colour, and why?
 - The rating stars (`text-warning`, with the rating in words) and the comment status (`text-danger-emphasis`) say a status.
 - The e-mail pages keep their inline colours and 6 px button: a mail client reads no theme.
+
+## Why has the event list's day column a least width?
+- `pbw-date-col` (6.5em from 768 px): each row sized its own day column, so the event names started at a different place in every row (2.2.1, PR #17768; `test_brewery_assembly_event_days_share_a_column`).
 
 Related: docs/memory/designer/design-template-brewery.md, docs/memory/designer/design-template-theme-colours.md

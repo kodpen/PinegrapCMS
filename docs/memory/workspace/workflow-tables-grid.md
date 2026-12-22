@@ -12,7 +12,7 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 - A double click (the second click of a pair), Enter or F2 on the cell turns it into its field: a one-line text box, a native date or datetime-local box, a check box, or a select of the status choices with "(none)".
 - Enter or leaving the field saves; Escape gives it up; Tab and Shift+Tab save and open the next or previous changeable cell of the grid. An unchanged value (spaces around it not counted) sends nothing.
 - One cell a post: `wt_action=row_cell` with `wt_column`, `wt_row`, `revision`, `value`. `ws_wtable_grid_cell_change()` reads it as the row drawer reads its field (`ws_wtable_screen_cell_from_form()`) and the store writes it (`ws_wtable_row_update()`): rights, limits and key checks are the store's.
-- The JSON answer: `ok`, `error`, `message`; when saved or changed meanwhile also `revision` and `cells`, the row's cells as drawn now (a formula or lookup may follow the cell), which replace the row's `td`s.
+- The JSON answer: `ok`, `error`, `message`; when saved or changed meanwhile also `revision` and `cells`, the row's cells as drawn now (a formula or lookup may follow the cell), which replace the row's `td`s, and `totals`, the lines under the grid (`workflow-tables-totals.md`).
 
 ## What does a refusal show?
 - The typed value stays in its field, marked invalid, the reason under it in the store's words (`ws_wtable_grid_cell_refusal_text()`: the cell's own code, else the refusal as a whole). The same value left again is not sent again; Escape puts the cell back.
@@ -29,5 +29,4 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 
 ## Where is it?
 - `assets/js/workspace_wtable_grid.js`, its own bundle `workspace_wtable_grid.min.js`, printed with its settings (`ws_wtable_grid_script_config()`, `#ws-wt-grid-config`) for a writer of a table with columns.
-- The totals rows are not worked out again after a cell is saved: they follow on the next page load.
 - Tests: `tests/workspace_wtable_grid_test.php` (the PHP parts) and `tests/workspace_wtable_grid_js_test.php` (sameValue, step, incomplete in Node).

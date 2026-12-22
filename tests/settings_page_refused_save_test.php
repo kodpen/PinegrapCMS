@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_MENU')) {
 	define('PG_SETTINGS_MENU', true);
 }
@@ -73,14 +75,14 @@ function test_settings_typed_restorable_drops_secrets()
 
 function test_settings_page_puts_typed_values_back()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/screen.php');
 
 	pg_assert_contains("\$_SESSION['software']['pg_settings_typed'][\$pg_settings_key] = pg_settings_typed_values(\$_POST);", $screen, 'a refused save keeps what was typed');
 	pg_assert_contains('pgSettingsRestore(', $screen, 'the redrawn page puts it back');
 	pg_assert_contains('pg_settings_typed_restorable(', $screen, 'secrets are not printed back');
 	pg_assert_contains('JSON_HEX_TAG', $screen, 'the values cannot close the script element');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains('window.pgSettingsRestore = function (form, data)', $js);
 
@@ -99,7 +101,7 @@ function test_settings_page_puts_typed_values_back()
 
 function test_settings_refused_field_in_a_drawer_opens_it()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	// The dialog: a save module that names no drawer (languages.save.php)
 	// still opens the drawer holding the first refused field, unfolds the
@@ -132,7 +134,7 @@ function test_settings_refused_field_in_a_drawer_opens_it()
 
 function test_settings_restore_raises_a_native_change()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	$start = strpos($js, 'window.pgSettingsRestore = function (form, data)');
 	$restore = substr($js, $start, strpos($js, "\n};\n", $start) - $start);
@@ -145,6 +147,6 @@ function test_settings_restore_raises_a_native_change()
 	pg_assert_contains("control.dispatchEvent(new Event('change', { bubbles: true }));", $restore, 'a restored select or box raises a native change');
 	pg_assert_true(strpos($restore, "\$(control).trigger('change')") === false, 'not a jQuery-only change');
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
 	pg_assert_contains('type.addEventListener("change", sync);', $card, 'the Backups card listens natively');
 }

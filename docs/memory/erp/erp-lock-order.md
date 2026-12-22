@@ -26,14 +26,14 @@ description: The one order in which ERP writes lock their rows (tills, invoices,
 
 ## What does a request say when its wait runs out?
 - `erp_lock_rows()` returns false and the save rolls back with "Another entry for the same account or till is still being saved; try again in a moment." No number is used up. There is no automatic retry of a save.
+- A wait for the number series has its own sentence (`erp_number_error_text()`, erp-series-clash.md).
 - Outside a transaction the lock ends with its statement.
 
 ## Who refreshes the balance after an exchange difference?
 - `erp_fx_post_difference()` and `erp_fx_reverse_difference()` themselves. An allocation, or its removal, posts nothing else to the account; before, its balance stayed off by the difference until the next posting.
 
 ## Where can a deadlock still happen?
-- Two new drafts at once: the insert into `erp_invoices` meets the unique number key (`_D`, 0) before the draft has its own number (`erp_invoice_draft_save()`).
-- The first two documents of a new series or year: both lock the gap where the series row will be.
+- Not between new drafts, nor the first documents of a new series or year (#17596, `erp-document-numbering.md`).
 - A purchase beside a purchase return, or a cancel of either, with the same products in another line order: `erp_product_costs` is locked line by line (`erp_stock_record()`).
 
 Tests: `tests/erp_lock_order_test.php`. Related: erp-receipt-rate-and-invoice-lock.md, erp-invoice-settlement.md

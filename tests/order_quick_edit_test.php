@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function order_quick_edit_row($changes = array())
 {
 	return array_merge(array(
@@ -115,7 +117,7 @@ function test_order_quick_edit_cell_carries_the_status_to_open_with()
 // shape is pinned in the source.
 function test_order_quick_edit_status_change_is_audited()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($source, 'function pg_order_quick_update(');
 	pg_assert_true($start !== false, 'pg_order_quick_update() is there');
 	$end = strpos($source, "\n}\n", $start);

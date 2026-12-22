@@ -401,3 +401,20 @@ function test_carrental_sample_has_no_fixed_year()
 	}
 	foreach ($words as $w) pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $w), 'no fixed year: ' . $w);
 }
+
+// The figures and the missing booking are written the Turkish way.
+function test_carrental_turkish_figures_and_booking_words()
+{
+	$map = pg_test_language_map('tr');
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/';
+	$parts = file_get_contents($dir . 'parts.php');
+	foreach (array('24/7' => '7/24', '4.8' => '4,8') as $en => $tr) {
+		pg_assert_true(strpos($parts, "'value' => lang('$en')") !== false, "$en is translated");
+		pg_assert_same($tr, $map[$en] ?? '', "$en in Turkish");
+	}
+	// A car is booked ("rezervasyon"), not given an appointment.
+	foreach (glob($dir . '*.php') as $file) {
+		preg_match_all("/\\blang\\('([^'\\\\]*\\bbooking[^'\\\\]*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $key) pg_assert_false(stripos($map[$key] ?? '', 'randevu') !== false, "'$key' reads '" . ($map[$key] ?? '') . "'");
+	}
+}

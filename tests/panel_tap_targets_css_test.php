@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The concatenated bodies of every "@media (pointer: coarse)" block.
 function panel_tap_targets_coarse_css()
 {
-	$source = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$source = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$source = preg_replace('~/\*.*?\*/~s', '', $source);
 	$bodies = '';
 	$offset = 0;

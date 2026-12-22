@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 
 function _delivery_problems_test_problem(array $more = array())
@@ -149,8 +150,8 @@ function test_delivery_problems_transit_and_usual_days()
 
 function test_delivery_problems_screen_pins()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_delivery_problems.php');
-	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_delivery_problems.php');
+	$module = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 
 	pg_assert_contains('validate_ecommerce_access($user);', $screen, 'the orders right');
 	pg_assert_contains('validate_token_field();', $screen, 'every change carries the token');
@@ -162,7 +163,7 @@ function test_delivery_problems_screen_pins()
 	pg_assert_contains('AND closed_at = 0', $module, 'a problem the pass closed meanwhile is not written over');
 
 	pg_assert_true(in_array('delivery_problems', pg_list_table_printed_lists(), true), 'the printed list keeps its sort');
-	pg_assert_contains('/view_delivery_problems.php', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'Orders › Delivery problems in the menu');
+	pg_assert_contains('/view_delivery_problems.php', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'Orders › Delivery problems in the menu');
 }
 
 function test_delivery_problems_settings_input()
@@ -215,7 +216,7 @@ function test_delivery_problems_settings_drawer()
 
 function test_delivery_problems_settings_screen_pins()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_delivery_problems.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_delivery_problems.php');
 
 	pg_assert_contains("class=\"pg-button pg-button-quiet\" data-delivery-drawer=\"delivery_problems_settings\"", $screen, 'the head\'s quiet Settings opens the drawer');
 	pg_assert_same(2, substr_count($screen, "((int) \$user['role'] < 3)"), 'the button and the save are for Manager and up');
@@ -229,7 +230,7 @@ function test_delivery_problems_close_reasons_wrap_on_a_phone()
 	$html = pg_delivery_problem_close_fields('delivery_problem_close');
 	pg_assert_contains('<span class="pg-seg pg-seg-wrap" role="group"', $html, 'the reasons wrap inside the drawer');
 
-	pg_assert_contains('pg_delivery_problem_close_fields(\'delivery_problems_close\', $form)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php'), 'the bulk Close… draws the same reasons');
+	pg_assert_contains('pg_delivery_problem_close_fields(\'delivery_problems_close\', $form)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php'), 'the bulk Close… draws the same reasons');
 }
 
 function test_delivery_problems_drawers_fit_a_phone()
@@ -241,7 +242,7 @@ function test_delivery_problems_drawers_fit_a_phone()
 	$html = pg_delivery_problem_drawer($problem, array('view' => 'open', 'kind' => 0, 'carrier' => ''), null, 2000);
 	pg_assert_contains('--pg-drawer-height:88vh', $html, 'the long problem drawer is a sheet 88% high, its body scrolling between head and foot');
 
-	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	$module = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 	pg_assert_same(2, substr_count($module, 'array(\'form\' => $form, \'fit\' => true)'), 'so do Assign to… and Close…');
 }
 
@@ -249,7 +250,7 @@ function test_delivery_problems_assignees_skip_disabled_accounts()
 {
 	// A disabled account cannot sign in, yet it was offered in Assignee and
 	// Assign to…: a problem given to it was worked by nobody.
-	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	$module = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 	$start = strpos($module, 'function pg_delivery_problem_assignees()');
 	$body = substr($module, $start, strpos($module, "\n}\n", $start) - $start);
 	pg_assert_contains("(user_manage_ecommerce = 'yes'))\" . pg_user_enabled_sql() . \"", $body, 'only enabled accounts with the orders right are offered');

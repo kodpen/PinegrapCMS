@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A parent row as pg_comment_parent_row() reads it: comment 9 on the record
 // 12 of page 5, published unless told otherwise.
 function comment_parent_test_row($published = '1', $page_id = 5, $item_type = 'submitted_form', $item_id = 12)
@@ -40,7 +42,7 @@ function comment_parent_test_check($posted, $parent, $page_id = 5, $item_type = 
 
 function comment_parent_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // Whether a whole file holds $needle, without printing the file on a failure.

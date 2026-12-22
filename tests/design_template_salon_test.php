@@ -47,6 +47,7 @@ function _test_salon_load()
 	$out = array(
 		'categories' => $categories,
 		'services'   => $services,
+		'online_prices' => isset($online_prices) ? $online_prices : array(),
 		'team'       => $team,
 		'times'      => $time_windows,
 		'pages'      => $public,
@@ -818,4 +819,40 @@ function test_salon_pages_on_the_salon_blocks()
 	$titles = array();
 	foreach ($d['services'] as $s) $titles[] = $s['title'];
 	foreach ($row_heads as $h) pg_assert_true(in_array($h, $titles, true), "$h is a service");
+}
+
+// The sample services of the online booking are treatments of the price
+// list, as long and as dear as it says.
+function test_salon_online_booking_sells_the_price_list()
+{
+	$d = _test_salon_load();
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	$list = array();
+	foreach ($d['services'] as $s) $list[$s['title']] = $s;
+	$samples = pg_design_template_booking($tpl)['services'];
+	pg_assert_true(count($samples) >= 3, 'a few sample services');
+	foreach ($samples as $s) {
+		pg_assert_true(isset($list[$s['name']]), $s['name'] . ': a treatment of the price list');
+		if (!isset($list[$s['name']])) continue;
+		$row = $list[$s['name']];
+		pg_assert_same((int) $row['duration'], $s['minutes'], $s['name'] . ': as long as the price list says');
+		pg_assert_same((int) preg_replace('/\D/', '', $row['price']) * 100, $s['price'], $s['name'] . ': the price of the price list');
+	}
+}
+
+// A Turkish salon's price list is in lira: the bookings sold online cost
+// what it says, not the dollar's figure with a lira sign.
+function test_salon_online_booking_costs_the_lira_price_list()
+{
+	$d = _test_salon_load();
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true)
+		+ json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/f.json'), true);
+	$tr = isset($tr['strings']) ? $tr['strings'] : $tr;
+	pg_assert_same(3, count($d['online_prices']), 'a price for each treatment booked online');
+	foreach ($d['online_prices'] as $key => $prices) {
+		$en = $d['services'][$key]['price'];
+		pg_assert_same((int) preg_replace('/\D/', '', $en), $prices['USD'], $key . ': the dollar price of the list');
+		pg_assert_same((int) preg_replace('/\D/', '', $tr[$en]), $prices['TRY'], $key . ': the lira price of the list');
+	}
+	pg_assert_contains("isset(\$prices[\$shop_currency])", file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php'), 'the site\'s base currency picks the price');
 }

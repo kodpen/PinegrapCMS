@@ -106,7 +106,7 @@ function test_menu_header_draws_a_navigator_screen_from_its_own_cookie()
 
 function test_menu_script_keeps_a_navigator_screen_open_or_narrowed()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	// Read before the init calls: syncMenuMode() paints the saved state there.
 	$flag = strpos($js, "var MENU_NAVIGATOR = document.querySelector('.software-container[data-pg-menu-navigator]') !== null;");
@@ -119,8 +119,8 @@ function test_menu_script_keeps_a_navigator_screen_open_or_narrowed()
 
 function test_menu_widening_never_animates_the_page_grid()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_same(0, preg_match('/transition:[^;]*grid-template-columns\s+0?\.\d+s/', $css), 'an animated grid column lays the whole page out on every frame');
 	pg_assert_contains(".software-container.pg-menu-grows {\n  transition: grid-template-columns 0s linear 0.3s;", $css, 'a growing column waits for the rail\'s slide');

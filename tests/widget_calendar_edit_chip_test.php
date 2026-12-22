@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Staff (role 0-2) edit every event, whatever their calendars and rights.
 function test_widget_calendar_edit_chip_rule_staff()
 {
@@ -86,7 +88,7 @@ function test_widget_calendar_edit_chip_tone_and_host()
 // helper asks the calendar rule before it draws.
 function test_widget_calendar_edit_chip_renderers_call_it()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	$list = strpos($source, 'function _render_system_widget_calendar_view(');
 	$event = strpos($source, 'function _render_system_widget_calendar_event_view(');

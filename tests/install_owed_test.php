@@ -21,7 +21,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function install_owed_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function install_owed_test_design()

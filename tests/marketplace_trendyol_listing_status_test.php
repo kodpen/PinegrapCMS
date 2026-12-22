@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The outbound files sit behind init.php's gate and only declare functions
 // behind it, so the gate is answered here.
 if (!defined('PG_INIT_LOADED')) {
@@ -332,7 +334,7 @@ function test_marketplace_trendyol_listing_status_leaves_rows_with_a_line_in_fli
 
 function listing_status_test_function_source($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 
 	$start = strpos($source, "\nfunction " . $name . '(');
 
@@ -500,7 +502,7 @@ function test_marketplace_trendyol_listing_status_runs_last_and_keeps_the_deadli
 // leaves it to be read again.
 function test_marketplace_trendyol_listing_status_matching_again_forgets_the_content_id()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/product_matches.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/product_matches.php');
 
 	pg_assert_contains('SET remote_code = \'" . e($code) . "\', remote_id = \'\', status = \'active\', last_error = \'\'', $source);
 }
@@ -509,7 +511,7 @@ function test_marketplace_trendyol_listing_status_matching_again_forgets_the_con
 
 function test_marketplace_trendyol_listing_status_screen_shows_the_state()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_products.php');
 
 	pg_assert_contains("'string' => 'On {var:1}'", $source);
 	pg_assert_contains("lang('Awaiting approval')", $source);

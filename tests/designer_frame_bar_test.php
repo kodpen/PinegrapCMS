@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of style_designer.js, from its declaration to its closing
 // brace.
 function designer_frame_bar_fn($js, $name)
@@ -32,7 +34,7 @@ function designer_frame_bar_fn($js, $name)
 // The right end of the page bar, from its group to the closing of the bar.
 function designer_frame_bar_actions()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	$start = strpos($screen, 'sd-toolbar-group sd-toolbar-actions');
 	$end = ($start === false) ? false : strpos($screen, '<!-- 3-Panel Body -->', $start);
 
@@ -41,7 +43,7 @@ function designer_frame_bar_actions()
 
 function test_designer_bar_menu_button_is_a_list()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_true(preg_match('/<button[^>]*id="sd-left-toggle".*?<\/button>/', $screen, $m) === 1, 'the menu button is there');
 	pg_assert_contains('bi bi-list pg-mt-shut', $m[0], 'shut: a list');
@@ -82,13 +84,13 @@ function test_designer_bar_right_end_order()
 	pg_assert_contains("aria-label=\"' . h(lang('Redo')) . '\"", $r[0], 'Redo is named');
 	pg_assert_true(strpos($bar, 'sd-vb-btn') === false, 'no view bar button in the page bar');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-history-btn { width: 28px; height: 28px;', $css, 'the 28 px icon button');
 }
 
 function test_designer_clicks_is_a_view_menu_row()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	// No button in the page bar any more.
 	pg_assert_true(strpos($js, 'function _sdClicksPartInit(') === false, 'the bar button is no longer made');
@@ -126,7 +128,7 @@ function test_designer_clicks_is_a_view_menu_row()
 // or the label runs out of the 32 px box over the next control (#11965).
 function test_designer_bar_labelled_icon_buttons_outweigh_icon_btn()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$base = strpos($css, "\n.sd-icon-btn {");
 
 	pg_assert_true($base !== false, 'the .sd-icon-btn rule is there');

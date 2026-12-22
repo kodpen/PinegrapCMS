@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The text of one method of the channel screen in workspace.js, or ''.
 function workspace_poll_question_box_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        (' . preg_quote($name, '/') . ': function \([^)]*\) \{\n.*?\n        \}),\n/s', $source, $match)) {
 		return '';
@@ -204,7 +206,7 @@ function test_workspace_poll_question_picture_of_message()
 // the large picture opens the viewer on it, the options' pictures after it.
 function test_workspace_poll_question_picture_drawn_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($source, 'if (message.file && !self.pollQuestionPicture(message)) {') !== false, 'the file card leaves out the question\'s picture');
 	pg_assert_true(strpos(workspace_poll_question_box_test_method('pollPictureList'), 'images.push({ src: question.src, alt: question.alt, caption: question.alt });') !== false, 'the question\'s picture comes first in the viewer');
@@ -215,7 +217,7 @@ function test_workspace_poll_question_picture_drawn_once()
 function test_workspace_poll_question_picture_text()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($source, "'poll_question_picture_open' => lang('Open the question\\'s picture')") !== false, 'the figure\'s name is a translated text');
 }
@@ -278,10 +280,10 @@ function test_workspace_poll_pictures_start_of_listed()
 // number as a placeholder; pollPictures() opens the distinct list.
 function test_workspace_poll_pictures_count_mark()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$figure = workspace_poll_question_box_test_method('pollQuestionFigure');
 	$pictures = workspace_poll_question_box_test_method('pollPictures');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($figure, 'self.pollFigureCount(figure, poll, question);') !== false, 'the question\'s figure carries the mark');
 	pg_assert_true(strpos(workspace_poll_question_box_test_method('pollFigureCount'), "el('span', 'ws-poll-picture-count')") !== false, 'the mark has its own class, apart from a row\'s vote count (ws-poll-count)');

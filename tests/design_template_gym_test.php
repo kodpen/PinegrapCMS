@@ -42,6 +42,7 @@ function _test_gy_load()
 	$out = array(
 		'gym'               => $gym,
 		'days'              => $days,
+		'places'            => $places,
 		'opening_hours'     => $opening_hours,
 		'focuses'           => $focuses,
 		'levels'            => $levels,
@@ -404,4 +405,11 @@ function test_gym_turkish_words()
 	foreach (array('Classes', 'Strength') as $k) {
 		pg_assert_false(strpos($src, "lang('$k')") !== false, "the template does not say '$k' alone");
 	}
+}
+
+// The gym's own place on the map opens when the opening hours say.
+function test_gym_place_hours_follow_the_opening_hours()
+{
+	$d = _test_gy_load();
+	pg_assert_contains($d['days']['mon']['open'], $d['places'][0]['hours'], 'the map card names the weekday opening');
 }

@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of a script under assets/js/, '' when it is not there.
 function workspace_channel_activity_js_test_source($name = 'workspace_channel_activity.js')
 {
@@ -396,7 +398,7 @@ function test_workspace_channel_activity_js_block_source()
 	pg_assert_contains('window.PGWsChannelActivity.place(body)', $screen, 'drawInfo() places the block without the tabs');
 	pg_assert_contains('window.PGWsChannelActivity.forget()', $screen, 'closing the panel drops its open rows');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array('.ws-act-agent', '.ws-act-summary-line', '.ws-act-state', '.ws-act-context') as $rule) {
 		pg_assert_same(0, preg_match('/' . preg_quote($rule, '/') . '[\s,{.:]/', $css), 'no ' . $rule . ' rule is left');
@@ -470,7 +472,7 @@ function test_workspace_channel_activity_js_strings()
 	pg_assert_contains('{1}', $strings['act_context'], 'the context\'s words take the numbers');
 	pg_assert_false(isset($strings['act_agents']) || isset($strings['act_asked_by']), 'the old lists\' texts are gone');
 	pg_assert_false(isset($strings['act_agents']) || isset($strings['act_asked_by']), 'the old lists\' texts are gone');
-	pg_assert_contains('ws_channel_activity_js_strings()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen sends them');
+	pg_assert_contains('ws_channel_activity_js_strings()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen sends them');
 }
 
 function test_workspace_channel_activity_js_requests_shown()

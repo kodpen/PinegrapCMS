@@ -17,12 +17,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The tab's words are the sheet's and go through lang().
  */
 function test_designer_ai_site_build_words()
 {
-	$php = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$php = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 	pg_assert_contains("'start_site'       => lang('Build the site from a description')", $php, 'the wide row');
 	pg_assert_contains("'start_site_small' => lang('Describe it')", $php, 'its small word');
@@ -36,7 +38,7 @@ function test_designer_ai_site_build_words()
  */
 function test_designer_ai_site_build_tab()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 
 	pg_assert_contains("if (siteOffered()) {", $js, 'the row is offered by the editor');
 	pg_assert_contains("var text = el.input.value.trim();", $js, 'the box\'s text');
@@ -52,7 +54,7 @@ function test_designer_ai_site_build_tab()
  */
 function test_designer_ai_site_build_editor()
 {
-	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("siteBuildOn: function () { return _sdAccess() === 'full' && !!(_design && _design.sketchAi) && !!_sdPartUrls('siterun'); }", $core, 'designers with Pinegrap AI writing');
 	pg_assert_contains('siteBuild: _sdSiteBuild,', $core, 'the bridge');
@@ -62,6 +64,6 @@ function test_designer_ai_site_build_editor()
 	pg_assert_contains("host.where = function () { return (where && !_sdProto.open && _sdAiTabShown()) ? where : null; };", $core, 'in the tab while it is in sight');
 	pg_assert_same(3, substr_count($core, "\n        _sdSiteRunPlace();\n"), 'the line moves when the Prototype view opens or closes and when the column\'s tab changes');
 
-	$run = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_siterun.js');
+	$run = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_siterun.js');
 	pg_assert_contains("var where = (typeof host.where === 'function') ? host.where() : null;", $run, 'the line where the host says');
 }

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_designer_guides_is_a_part_after_its_geometry()
 {
 	$parts = pg_designer_parts();
@@ -32,7 +34,7 @@ function test_designer_guides_is_a_part_after_its_geometry()
 
 function test_designer_guides_key_bound_only_with_one_selection()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($core, '    // ── Canvas guides: Measure');
 	pg_assert_true($from !== false, 'the core has the Measure hook');
 	$hook = substr($core, (int) $from, 3000);
@@ -45,7 +47,7 @@ function test_designer_guides_key_bound_only_with_one_selection()
 
 function test_designer_guides_part_draws_outside_the_page()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
 
 	pg_assert_true(strpos($js, "StyleDesigner.definePart('guides', function (K) {") !== false, 'registers the part');
 	pg_assert_true(strpos($js, "closest('.sd-canvas-wrapper')") !== false, 'the layer goes into the canvas wrapper of the editor');
@@ -59,7 +61,7 @@ function test_designer_guides_part_draws_outside_the_page()
 // bands and the layout lines away.
 function test_designer_guides_switch_in_the_view_menu()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true((bool) preg_match('/id="sd-vb-guides" role="menuitemcheckbox"[^\n]*_sdT\(\'Canvas guides\'\)/', $core), 'a switch row named Canvas guides');
 	pg_assert_true(strpos($core, "_sdT('Measure: point at another element')) + '</span><kbd class=\"sd-vb-kbd\">Alt</kbd>") !== false, 'the Measure key under it');
@@ -81,7 +83,7 @@ function test_designer_guides_switch_in_the_view_menu()
 
 function test_designer_guides_lines_drawn_by_the_part_outside_the_page()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
 
 	pg_assert_true(strpos($js, 'return { measure: measure, stop: stop, lines: lines, linesOff: linesOff };') !== false, 'the part answers lines and linesOff');
 	pg_assert_true(strpos($js, 'G.layout(') !== false, 'from the pure layout');
@@ -96,8 +98,8 @@ function test_designer_guides_lines_drawn_by_the_part_outside_the_page()
 // canvas, and Alt during a drag drew Measure's lines over the bands.
 function test_designer_guides_leave_a_held_handle_alone()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
-	$bands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	$bands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
 
 	pg_assert_true(strpos($js, "return !!document.querySelector('.sd-cgb-layer.is-live');") !== false, 'a held handle is read from the bands\' layer');
 	pg_assert_true(strpos($bands, "S.layer.classList.add('is-live');") !== false, 'which the bands mark while a change is under way');
@@ -111,15 +113,15 @@ function test_designer_guides_leave_a_held_handle_alone()
 // to the part, which looks for the content box only then.
 function test_designer_guides_lines_without_bootstrap()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($core, '    // ── Canvas guides: the switch and the layout lines');
 	$sec = substr($core, $from, 8000);
 	pg_assert_true(strpos($sec, "bootstrap: _sdUsesBootstrap(),") !== false, 'the core says whether the design uses Bootstrap');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
 	pg_assert_true(strpos($js, "if (L.host.bootstrap === false) {") !== false, 'the part draws a design without Bootstrap apart');
 	pg_assert_true(strpos($js, 'G.contentLayout(pageBox, ') !== false, 'from its content box');
 	pg_assert_true(strpos($js, 'G.layout(pageBox, {') !== false, 'a Bootstrap design keeps the container grid');
 	pg_assert_true(strpos($js, "out.push(el('sd-gl-mid', ") !== false, 'the content box\'s centre line');
-	pg_assert_true(strpos(pg_css_bundle_text('assets/css/style_designer.min.css'), '.sd-gl-mid') !== false, 'the centre line has its rule');
+	pg_assert_true(strpos(pg_test_css_bundle_text('assets/css/style_designer.min.css'), '.sd-gl-mid') !== false, 'the centre line has its rule');
 }

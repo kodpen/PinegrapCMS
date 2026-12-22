@@ -1,6 +1,6 @@
 ---
 name: mail-phone-pane
-description: A WhatsApp or SMS conversation in the Incoming e-mail reading pane: the number in the head, no Add to my calendar, no Forward as e-mail; what is still open on its reply (#14289)
+description: A WhatsApp or SMS conversation in the Incoming e-mail reading pane: the number in the head, no Add to my calendar, no Forward as e-mail, and its Reply by WhatsApp or SMS
 ---
 
 ## How does the pane know a conversation is a phone one?
@@ -13,7 +13,11 @@ description: A WhatsApp or SMS conversation in the Incoming e-mail reading pane:
 ## What does the head show for the customer?
 - `ws_mail_pane_html()`: name `<address>` for e-mail; for a conversation with no address the number (`customer_phone`, shown with "+"); the name alone with neither. Before PR #14366 a WhatsApp head read "Ayşe Yılmaz <>".
 
-## What is still open?
-- The pane's reply area offers "Reply by e-mail" with "This conversation has no address to answer." on a WhatsApp conversation; the WhatsApp reply form is drawn by `assets/js/workspace_mail.js` (`whatsappForm()`), held by an open PR when #14289 was fixed. Seen on a sandbox with no WhatsApp account connected.
+- With no subject the heading is the customer's name, else their number, as on the list's row; "(no subject)" is an e-mail's.
 
-Tests: `tests/workspace_personal_plan_mail_test.php`, `tests/workspace_mail_list_test.php` (`test_workspace_mail_pane_html`), `tests/workspace_mail_forward_test.php`.
+## How is it answered from the pane?
+- `ws_mail_pane_phone_reply()` gives `phone` (whatsapp | sms | none) and `phone_window` (the seconds left) by the card's rules; `phoneAnswer()` in `workspace_mail.js` draws Reply by WhatsApp or Reply by SMS and opens the card's form, and says so once the 24 hours or 7 days passed. No Reply by e-mail, no Reply to all.
+- Symptom fixed (PR #17764): the pane offered only a disabled Reply by e-mail, "This conversation has no address to answer."
+- With the Workspace off Reply by SMS is not drawn until its two actions are in `ws_mail_actions_without_workspace()`.
+
+Tests: `tests/workspace_personal_plan_mail_test.php`, `tests/workspace_mail_list_test.php` (`test_workspace_mail_pane_html`, `test_workspace_mail_pane_phone_conversation`), `tests/workspace_mail_forward_test.php`.

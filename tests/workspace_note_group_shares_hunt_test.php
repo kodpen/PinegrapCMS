@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_group_shares.php');
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_group_shares.php');
  */
 function workspace_note_group_shares_hunt_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {

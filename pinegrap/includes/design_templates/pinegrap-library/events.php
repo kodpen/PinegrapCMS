@@ -172,11 +172,14 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
 
 // A detail of the record's card: the label, then the value. $value is
 // either the value's props (its sample text and binding) or, with
-// $children, the nodes it is made of.
+// $children, the nodes it is made of. An empty value takes its label with
+// it; nodes are judged by their own pg-field-value element.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {

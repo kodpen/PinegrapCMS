@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One four-space function of a designer script, from its declaration to its
 // closing brace.
 function designer_pages_window_fn($js, $name)
@@ -144,7 +146,7 @@ function test_designer_pages_window_keys_and_f2()
 	pg_assert_same('sepetim', $res['typed'], 'the typed name is trimmed');
 	pg_assert_same('sepet', $res['esc'], 'Escape keeps the old name');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "rename: function (key, val) {\n                var p = _pgPageByKey(key);\n                if (!p) return;\n                _pgPageNameSet(p, val);") !== false, 'the window renames through the strip rename\'s own setter');
 	pg_assert_true(strpos($core, 'var apply = function (val) { _pgPageNameSet(p, val); };') !== false, 'which the strip rename uses');
 }
@@ -190,7 +192,7 @@ function test_designer_pages_window_drag_onto_a_group_writes_the_tab_layout()
 // The JS part's drop function is added to the core run above.
 function designer_pages_window_fn_part_drop()
 {
-	return designer_pages_window_fn((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js'), '_pwDropGroup');
+	return designer_pages_window_fn((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js'), '_pwDropGroup');
 }
 
 function test_designer_pages_window_keeps_recently_opened_per_browser()
@@ -205,16 +207,16 @@ function test_designer_pages_window_keeps_recently_opened_per_browser()
 
 	pg_assert_same(array(array(5), array(6, 5), array(5, 6), array(4, 1, 2)), $res, 'the latest first, once, at most the limit');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "function _pgPagesRecentKey() { return 'pg_sd_recent_' + ((_design && _design.styleId) || 0); }") !== false, 'kept in the browser, per design');
 	pg_assert_true(strpos($core, "_pgTabsSyncUrl();\n        _pgPagesRecentNote(next);") !== false, 'noted when a page is opened');
 }
 
 function test_designer_pages_window_is_a_part_opened_by_ctrl_p()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_true(strpos($part, "StyleDesigner.definePart('pages', function (K) {") !== false, 'the part registers');
 	pg_assert_same('assets/js/style_designer_pages.min.js', pg_designer_parts()['pages'], 'and is a part of its own');
@@ -257,7 +259,7 @@ function test_designer_pages_window_content_tab_heads_and_more()
 // The tab is kept per browser; the host reads through designer/content_records and opens a row's record in the Preview with "Edit content here".
 function test_designer_pages_window_content_tab_wiring()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
 	pg_assert_true(strpos($part, "var TAB_KEY = 'pg_sd_pw_tab';") !== false, 'the tab is kept in the browser');
 	pg_assert_true(strpos($part, 'data-tab="content"') !== false && strpos($part, 'role="tablist"') !== false, 'two tabs under the head');
 	pg_assert_true(strpos($part, 'h.openRecord(r.group.page_id, r.group.sid, r.row.id, r.row.title)') !== false, 'a row opens its record');

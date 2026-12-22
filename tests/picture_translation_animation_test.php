@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 }
@@ -56,10 +58,10 @@ function test_picture_translation_animation_queue_switch()
 	pg_assert_true(pg_picture_tr_marked($mark), 'an empty answer without animations keeps the mark');
 	@unlink($mark);
 
-	$server = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
+	$server = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 	pg_assert_contains("null, null, pg_file_versions_ready() ? \$animations : true);", $server, 'the job passes the switch: a video\'s only where ffmpeg makes one');
 
-	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+	$queue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 	pg_assert_contains('if (is_array($rows) && !$rows && $animations) {', $queue, 'the footer\'s query keeps the mark');
 }
 
@@ -112,7 +114,7 @@ function test_picture_translation_animation_words_written()
 	pg_assert_contains('if (pg_image_editor_animation_copied($format)) {', $action, 'action animation writes the words of a format with copies');
 	pg_assert_contains("(int) \$user['id'], true);", $action, 'read as an animation, opened by the user who saved it');
 
-	$extract = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
+	$extract = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
 	pg_assert_contains('pg_picture_tr_row_words(pg_file_versions_newest($file_id))', $extract, 'the extraction reads by the version\'s kind');
 }
 
@@ -210,8 +212,8 @@ JS
 // and its Cancel; the draw after a Save leaves an animation.
 function test_picture_translation_animation_list()
 {
-	$board = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$board = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
 
 	pg_assert_contains('(r.animation && r.animation.id) || (r.file && r.file.id)', $board, 'an animation opened from Files lists its own languages');
 	pg_assert_contains("M.languageDoc(opened, lang.texts, lang.code, true)", $board, 'its words over every scene it plays');
@@ -233,7 +235,7 @@ function test_picture_translation_animation_list()
  */
 function picture_animation_body($file, $name)
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$at = strpos($code, "\nfunction " . $name . '(');
 
 	if ($at === false) {

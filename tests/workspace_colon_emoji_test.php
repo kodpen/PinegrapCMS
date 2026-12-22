@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_colon_emoji_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // One "function name(" of workspace.js up to the closing brace at its own
@@ -190,7 +192,7 @@ function test_workspace_colon_emoji_wiring()
 	pg_assert_contains('rememberEmoji(', $pick, 'a pick is remembered');
 	pg_assert_contains('.change(', $pick, 'one step of the box\'s undo');
 
-	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
+	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
 	pg_assert_contains("\n        caretBlocked: function (", $editor, 'the editor answers where nothing may be inserted');
 	pg_assert_true(substr_count(substr($editor, (int) strpos($editor, "\n        slashCheck: function (")), 'this.caretBlocked(') > 0, 'the slash list asks the same');
 }

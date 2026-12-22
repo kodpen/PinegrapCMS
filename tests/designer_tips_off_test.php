@@ -14,9 +14,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_tips_off_test_fn()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	if (!preg_match('/\n    function _sdTipsOff\(\) \{\n.*?\n    \}\n/s', $js, $m)) {
 		return '';
@@ -27,7 +29,7 @@ function designer_tips_off_test_fn()
 
 function test_tips_off_core_hands_the_reading_to_the_parts()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true(designer_tips_off_test_fn() !== '', 'the core has _sdTipsOff()');
 	pg_assert_true(strpos($js, "            _sdTipsOff: _sdTipsOff,\n") !== false, 'the part kit hands it');
@@ -46,13 +48,13 @@ function test_tips_off_every_older_first_use_line_asks_it()
 	);
 
 	foreach ($parts as $part => $needle) {
-		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_' . $part . '.js');
+		$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_' . $part . '.js');
 		pg_assert_true(strpos($src, $needle) !== false, 'the ' . $part . ' line is not drawn with "Tips" off');
 	}
 
 	// The bands and side by side lines go through the tour model's tipDue().
 	foreach (array('bands', 'mirror') as $part) {
-		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_' . $part . '.js');
+		$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_' . $part . '.js');
 		pg_assert_true(strpos($src, 'if (!T.tipDue(state, TIP)) return;') !== false, 'the ' . $part . ' line reads the switch through tipDue()');
 	}
 }

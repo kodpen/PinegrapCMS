@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Cancels receipt 40 (ledger row 70) while another request has just
 // committed its own cancel: reads made before the transaction see no
 // reversal, one made under the locks sees reversal 41. Returns the answer,
@@ -159,7 +161,7 @@ function test_erp_receipt_cancel_once_second_press_writes_nothing()
 // taken off and before the first reversal is written.
 function test_erp_receipt_cancel_once_lock_comes_before_the_writes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$start = strpos($source, 'function erp_receipt_cancel($cash_id');
 	$end = strpos($source, "\nfunction ", $start + 1);
 	$body = ($end === false) ? substr($source, $start) : substr($source, $start, $end - $start);

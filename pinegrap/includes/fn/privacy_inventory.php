@@ -204,6 +204,8 @@ function pg_privacy_inventory()
             'purpose' => 'Order conversions sent to the ad services', 'ground' => 'consent', 'retention' => 'ad_conversions'),
         'gift_cards' => array('categories' => array('identity', 'contact', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Gift cards and store credit', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
+        'order_item_gift_cards' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Gift card details on order lines', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
         'subscriptions' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
             'purpose' => 'Subscriptions charged from a stored card', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $user),
         'customer_rhythm' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
@@ -250,6 +252,8 @@ function pg_privacy_inventory()
             'purpose' => 'Quotes', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
         'erp_waybills' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Waybills', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_document_mails' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'E-mails sent with accounting documents', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('to_address', 'text')),
 
         // Forms and uploads.
         'forms' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('customer', 'visitor', 'applicant'),

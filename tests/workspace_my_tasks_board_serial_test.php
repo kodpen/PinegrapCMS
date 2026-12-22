@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // drawTaskBoard() of workspace.js up to the closing brace at its own indent;
 // '' when it is not there.
 function workspace_my_tasks_board_serial_test_function()
@@ -30,7 +32,7 @@ function workspace_my_tasks_board_serial_test_function()
 function test_workspace_my_tasks_board_is_handed_the_serial_of_its_load()
 {
 	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace.js';
-	$source = (string) file_get_contents($file);
+	$source = (string) pg_test_read_source($file);
 
 	pg_assert_true(strpos($source, "drawTaskBoard(mine);") !== false, 'load() hands its serial to the board');
 	pg_assert_true(strpos(workspace_my_tasks_board_serial_test_function(), 'function drawTaskBoard(mine) {') !== false, 'drawTaskBoard() takes the serial');
@@ -57,7 +59,7 @@ function test_workspace_my_tasks_board_writes_the_counts_only_for_the_latest_ans
 
 function test_workspace_my_tasks_counts_write_every_view_and_the_agent_switch()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$body = preg_match('/\n        function taskCounts\(data\) \{\n.*?\n        \}\n/s', $source, $match) ? $match[0] : '';
 
 	pg_assert_true($body !== '', 'taskCounts() found');

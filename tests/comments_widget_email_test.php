@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comments_widget_email_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // Whether the functions a test calls exist. A missing one is a failure, and
@@ -46,7 +48,7 @@ function comments_widget_email_test_php_body($name)
 	}
 
 	$fn = new ReflectionFunction($name);
-	$lines = file($fn->getFileName());
+	$lines = pg_test_read_source_lines($fn->getFileName());
 
 	return implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 }

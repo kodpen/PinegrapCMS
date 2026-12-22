@@ -341,8 +341,8 @@ function test_workspace_flow_records_try_texts()
 // from ws_flow_js_config().
 function test_workspace_flow_records_canvas()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$icons = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$icons = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("list_records: { name: 'fl_kind_list_records', group: 'system', into: true, out: ['done', 'failed'] }", $js);
 	pg_assert_contains("['list_records', 'fl_kind_list_records']", $js);

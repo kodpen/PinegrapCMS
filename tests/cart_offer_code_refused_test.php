@@ -20,12 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Both refusals (not found, not running) mark the code refused instead of
 // emptying it.
 function test_cart_offer_code_refusal_keeps_the_code()
 {
 	foreach (array('shopping_cart.php', 'express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(2, substr_count($source, '$special_offer_code_refused = true;'), $file . ': both refusals marked');
 		pg_assert_true(strpos($source, "\$liveform->set('special_offer_code', '');") === false, $file . ': box no longer emptied');
@@ -39,7 +41,7 @@ function test_cart_offer_code_refusal_keeps_the_code()
 function test_cart_offer_code_written_only_when_kept()
 {
 	foreach (array('shopping_cart.php', 'express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		$guard  = strpos($source, 'if ($special_offer_code_refused) {');
 		$read   = strpos($source, 'SELECT special_offer_code FROM orders WHERE id = ?');
@@ -61,7 +63,7 @@ function test_cart_offer_code_written_only_when_kept()
 // only when one of its offers runs, as the classic cart decides.
 function test_designer_cart_refuses_a_code_whose_offers_do_not_run()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	$start  = strpos($source, "if (isset(\$_POST['submit_special_offer_code']) && \$oid > 0) {");
 	$check  = ($start !== false) ? strpos($source, 'pg_special_offer_code_running($code)', $start) : false;

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of a function of the canvas script, up to its closing brace at
 // the module's indentation.
 function workspace_flow_web_box_js($name)
@@ -65,7 +67,7 @@ function test_workspace_flow_web_box_field_row_columns()
 // The flow list draws the globe of the web box beside a flow it starts.
 function test_workspace_flow_web_box_list_icon()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_same(1, preg_match("/var START_BOXES = \\{[^}]*\\bweb: 'web'/", $source));
 }

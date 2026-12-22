@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_groups.php');
 
 /**
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_groups.php');
  */
 function workspace_note_group_lock_delete_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -78,7 +79,7 @@ function test_workspace_note_group_lock_delete_refuses_before_writing()
 // The panel action sends the PIN on and answers the refusal's code.
 function test_workspace_note_group_lock_delete_action_answers_the_code()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($source, "case 'ws_note_group_delete':");
 
 	pg_assert_true($start !== false, 'the action is found');
@@ -94,11 +95,11 @@ function test_workspace_note_group_lock_delete_action_answers_the_code()
 function test_workspace_note_group_lock_delete_screen_asks_the_pin()
 {
 	$groups = workspace_note_group_lock_delete_body('assets/js/workspace_note_groups.js', 'deleteGroup');
-	$lock = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_note_lock.js');
+	$lock = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_note_lock.js');
 
 	pg_assert_contains("error.code === 'note_locked'", $groups, 'the refusal is told apart');
 	pg_assert_contains('PGWsNoteLock.withPin(', $groups, 'the PIN is asked');
 	pg_assert_contains("kit.api('ws_note_group_delete', { group_id: group.id, pin: pin })", $groups, 'and sent again with the delete');
 	pg_assert_contains('withPin: withPin,', $lock, 'the lock script hands the dialog over');
-	pg_assert_contains("'nlock_delete_ask'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/note_lock_screen.php'), 'its text is in the screen\'s texts');
+	pg_assert_contains("'nlock_delete_ask'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/note_lock_screen.php'), 'its text is in the screen\'s texts');
 }

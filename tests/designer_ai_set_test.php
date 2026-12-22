@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -186,7 +188,7 @@ function test_designer_ai_set_takes_back_the_newest_first()
 function test_designer_ai_set_held_words_do_not_promise_an_apply()
 {
 	$note = pg_design_ai_site_list_present(array(), array(), array(), array(), '/')['note'];
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 	pg_assert_false(strpos($note, 'it is applied when') !== false, 'list_pages does not say the change applies itself');
 	pg_assert_contains('can be applied once the page is free', $note);
@@ -233,7 +235,7 @@ function test_designer_ai_set_proposal_is_never_applied_by_its_application()
 // list_pages and find_text to the designer's tool runner.
 function test_designer_ai_set_pinegrap_ai_loop_reaches_the_site_tools()
 {
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains('return array_merge($tools, pg_design_ai_tools($row));', $ai, 'the editor request\'s tools are chosen by its row');
 	pg_assert_contains("|| (ws_design_ai() && in_array(\$name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array('draw_picture')), true))) {\n        if (!ws_design_ai()) {", $ai, 'the site tools run through the designer');

@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Menu Items: the subheading is empty before the role check fills it.
 function test_menu_items_subheading_default()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_menu_items.php');
 	$default = strpos($source, "\$output_subheading = '';");
 
 	pg_assert_true($default !== false, 'subheading default');
@@ -33,7 +35,7 @@ function test_menu_items_subheading_default()
 // Saved visitor report: the date changer is empty before the date filter check.
 function test_visitor_report_date_changer_default()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
 	$default = strpos($source, "\$output_date_changer = '';");
 
 	pg_assert_true($default !== false, 'date changer default');
@@ -43,7 +45,7 @@ function test_visitor_report_date_changer_default()
 // Pages list: every row starts with no mobile style warning class.
 function test_pages_list_mobile_warning_class_per_row()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
 	$row = strpos($source, "\$page_id = (int) \$page['page_id'];\n        \$class = 'align-middle';");
 
 	pg_assert_true($row !== false, 'class set for each row of the style column');

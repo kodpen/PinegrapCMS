@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A deposit is a part of a price and names its product.
 function test_booking_deposit_clean()
 {
@@ -161,7 +163,7 @@ function test_booking_deposit_mark_paid_query()
 // pg_booking_insert() books under; a cancelled hold keeps its hold_until.
 function test_booking_deposit_mark_paid_lock()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
 	$body = substr($source, strpos($source, 'function pg_booking_deposit_mark_paid('));
 	$lock = strpos($body, 'GET_LOCK');
 	$check = strpos($body, 'pg_booking_deposit_time_free(');
@@ -174,24 +176,24 @@ function test_booking_deposit_mark_paid_lock()
 	pg_assert_contains('pg_booking_created($id, $status);', $body, 'a lost booking reaches staff as a new request');
 	pg_assert_contains('awaits a refund', $body, 'and the Site Log');
 
-	$bookings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+	$bookings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
 	pg_assert_contains("SET status = 'cancelled', slot_at = NULL, updated_at = ? WHERE staff_id = ? AND start_at = ? AND status = 'held'", $bookings);
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
 	pg_assert_contains("SET status = 'cancelled', slot_at = NULL, updated_at = ? WHERE id = ? AND status = 'held'", $widget);
-	$privacy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	$privacy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 	pg_assert_contains("SET status = 'cancelled', slot_at = NULL, hold_until = 0,", $privacy, 'an erased booking is never booked again');
 }
 
 // The completion and Payment Received mark the booking as they mark a form record.
 function test_booking_deposit_wiring()
 {
-	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	pg_assert_contains("pg_form_payment_mark_paid(\$order_id);\n        pg_booking_deposit_mark_paid(\$order_id);", $completion);
 
-	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("pg_form_payment_mark_paid(\$order_id);\n    pg_booking_deposit_mark_paid(\$order_id);", $ecommerce);
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_booking_deposit();         // 11.0.169', $migration);
 	pg_assert_contains("install_add_index('bookings', 'idx_order_id', \"INDEX idx_order_id (order_id)\");", $migration);
 }

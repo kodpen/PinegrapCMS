@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_ws_mail_saved_reply_plain()
 {
 	$out = array();
@@ -37,7 +39,7 @@ function test_ws_mail_saved_reply_plain()
 		array(),
 	);
 	$script = "'use strict';\nvar window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js')
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js')
 		. "\nvar cases = " . json_encode($cases) . ";\n"
 		. "console.log(JSON.stringify(cases.map(function (one) { return window.PGWsMail.plain(one); })));\n";
 
@@ -59,7 +61,7 @@ function test_ws_mail_saved_reply_plain()
 
 function test_ws_mail_saved_reply_wiring()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
 
 	pg_assert_contains('!h.cfg || !h.cfg.saved_replies', $js, 'only where saved replies are on');
 	pg_assert_contains('R.at(text.value.slice(0, caret))', $js, 'the same ; rule as the composer');
@@ -71,6 +73,6 @@ function test_ws_mail_saved_reply_wiring()
 	pg_assert_contains("setSelectionRange(start, caret)", $js, 'the pick replaces ;word');
 	pg_assert_contains("'ws-picker-meta', R.meta(item, h.t)", $js, 'a team reply is marked as in the composer');
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-mail-reply-box .ws-picker', $css, 'the list opens under the answer');
 }

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 
@@ -33,7 +34,7 @@ function test_pack_before_label_refusal()
 
 function test_pack_before_label_read_in_the_one_check()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 	$start = strpos($source, 'function pg_shipment_label_create_check(');
 	$end = strpos($source, "\nfunction ", $start + 1);
 	$body = substr($source, $start, $end - $start);
@@ -44,7 +45,7 @@ function test_pack_before_label_read_in_the_one_check()
 
 	// Create Label, Create Labels, the automatic label and the API all reach it.
 	pg_assert_true(strpos($source, '$check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection);') !== false, 'create() under its lock');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php'), 'pg_shipment_label_create_check(') !== false, 'the automatic run');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php'), 'pg_shipment_label_create_check(') !== false, 'the automatic run');
 }
 
 function test_pack_before_label_api_answer()

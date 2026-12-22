@@ -195,7 +195,7 @@ $tours = array(
             array(lang('Balloons and the underground city'), lang('The balloon flight at dawn, then the underground city and the pottery town of Avanos.')),
             array(lang('Farewell breakfast'), lang('A last breakfast on the terrace and the transfer to the airport.')),
         ), 'featured' => true),
-    'amalfi' => array('name' => lang('Amalfi Coast by Boat and Path'), 'destination' => 'amalfi', 'style' => 'beach',
+    'amalfi' => array('name' => lang('Amalfi Coast by Boat and Path'), 'destination' => 'amalfi', 'style' => 'food',
         'days' => 5, 'group' => 10, 'departures' => lang('Every Saturday'),
         'summary'    => lang('Five days between the cliffs and the sea: the Path of the Gods, a boat to Capri and long lunches.'),
         'highlights' => array(lang('A day on a private boat to Capri'), lang('The Path of the Gods above Positano'), lang('A cooking class in a lemon grove'), lang('Four nights in a family hotel in Amalfi')),
@@ -218,7 +218,7 @@ $tours = array(
             array(lang('Arashiyama and the ryokan'), lang('The bamboo grove, a river boat and a night in a ryokan with dinner.')),
             array(lang('Departure'), lang('Breakfast in the ryokan and the train to the airport.')),
         ), 'featured' => true),
-    'bali' => array('name' => lang('Bali Rice Terraces and Beaches'), 'destination' => 'bali', 'style' => 'nature',
+    'bali' => array('name' => lang('Bali Rice Terraces and Beaches'), 'destination' => 'bali', 'style' => 'beach',
         'days' => 7, 'group' => 12, 'departures' => lang('Every Sunday'),
         'summary'    => lang('A week on the island: Ubud\'s rice terraces, a volcano at sunrise and three days by the sea.'),
         'highlights' => array(lang('Sunrise on Mount Batur'), lang('A cycle ride through the rice terraces'), lang('A Balinese cooking class in a village home'), lang('Three nights by the beach')),
@@ -1157,10 +1157,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A list that names no folder is the list of everything; folder 0 stays the
 // top, which the dialog asks for today and which holds no items.
 function test_picker_all_request()
@@ -145,10 +147,10 @@ function test_picker_keyset_where()
 // rule of a role 3 user and the Recycle Bin left out, no folder named.
 function test_picker_all_same_access_as_search()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
 
 	pg_assert_true(strpos($source, '$where = pg_picker_where_for($kind, $user);') !== false);
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picker.php'), "pg_picker_select(\$kind, pg_picker_where_for(\$kind, \$user))\n") !== false, 'search reads the same condition');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picker.php'), "pg_picker_select(\$kind, pg_picker_where_for(\$kind, \$user))\n") !== false, 'search reads the same condition');
 	pg_assert_true(strpos($source, "'path'") === false && strpos($source, 'pg_picker_file_details($kind, array_map(') !== false, 'items carry path through pg_picker_file_details');
 }
 

@@ -698,18 +698,15 @@ $public_pages[] = array(
         $page_header(lang('Customer Reviews'), lang('What our customers say. Every service page carries the reviews of that service, with their stars.')),
         // Sample words for the company to replace, then its own Google
         // reviews, which show once Google Reviews is set up under Site
-        // Settings.
+        // Settings. One section holds both: until then the widget prints
+        // nothing, and a section of its own would be an empty band.
         $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
                 $rise($row($testimonial_cols, '4'), 120),
-            )),
-        ), $searchable('hs-reviews', lang('reviews, ratings, testimonials, feedback, stars'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('Google Reviews'), array(
-            $container(array(
                 $widget('google_reviews'),
             )),
-        )),
-        $el('section', 'py-5', lang('Leave a Review'), array(
+        ), $searchable('hs-reviews', lang('reviews, ratings, testimonials, feedback, stars'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Leave a Review'), array(
             $container(array(
                 $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
                     $el('div', '', lang('Text'), array(

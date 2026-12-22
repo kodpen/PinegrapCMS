@@ -2,11 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for a channel's one Board tab: the List view's person filter over
- * the channel's tasks (ws_tasks_for_person(), includes/workspace/tasks.php),
- * the same choice the board's "Filter" holds, and the channel screen's
- * sources that make Tasks and Board one tab while a room without the board
- * keeps its Tasks tab.
+ * Tests for a channel's one Board tab: the channel screen's sources that make
+ * Tasks and Board one tab while a room without the board keeps its Tasks tab.
+ * What its List view reads: workspace_channel_board_list_read_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,34 +25,6 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
-
-function workspace_channel_board_tab_tasks()
-{
-	return array(
-		array('id' => 1, 'assignees' => array(array('id' => 4), array('id' => 9))),
-		array('id' => 2, 'assignees' => array()),
-		array('id' => 3, 'assignees' => array(array('id' => 9))),
-		array('id' => 4),
-	);
-}
-
-function workspace_channel_board_tab_ids($tasks)
-{
-	return array_map(function ($task) {
-		return (int) $task['id'];
-	}, $tasks);
-}
-
-function test_workspace_channel_board_tab_person_filter()
-{
-	$tasks = workspace_channel_board_tab_tasks();
-
-	pg_assert_same(array(1, 2, 3, 4), workspace_channel_board_tab_ids(ws_tasks_for_person($tasks, 0)), 'no person: every task');
-	pg_assert_same(array(1, 3), workspace_channel_board_tab_ids(ws_tasks_for_person($tasks, 9)), 'a person: the tasks they are on');
-	pg_assert_same(array(1), workspace_channel_board_tab_ids(ws_tasks_for_person($tasks, 4)), 'one of two people on a task');
-	pg_assert_same(array(2, 4), workspace_channel_board_tab_ids(ws_tasks_for_person($tasks, -1)), 'nobody: the tasks without a person');
-	pg_assert_same(array(), workspace_channel_board_tab_ids(ws_tasks_for_person($tasks, 77)), 'a person on no task');
-}
 
 function workspace_channel_board_tab_js($file)
 {
@@ -107,17 +77,4 @@ function test_workspace_channel_board_tab_board_address_opens_the_board()
 	// ?view=board opens the Board view even when List is the view kept in
 	// the browser, as ?view=list opens the List view.
 	pg_assert_contains("self.boardView = (self.tab === 'board') ? 'board' : '';", $js, 'the board asked for in the address is the view opened');
-}
-
-function test_workspace_channel_board_tab_list_mine_and_person_together()
-{
-	$tasks = workspace_channel_board_tab_tasks();
-
-	// The board and its figures keep the tasks the reader and the person
-	// chosen are both on; the List view narrows the same way.
-	pg_assert_same(array(1), workspace_channel_board_tab_ids(ws_tasks_for_person(ws_tasks_for_person($tasks, 9), 4)), 'a person and the reader: the tasks both are on');
-
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-
-	pg_assert_contains("\$tasks = ws_tasks_for_person(ws_tasks_for_person(\$tasks, (int) (\$request['person'] ?? 0)), !empty(\$request['mine']) ? (int) \$viewer['id'] : 0);", $php, 'the List view keeps both the person and "Only mine"');
 }

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // 1 and 0 are the two choices; anything else is not chosen (2).
 function test_cf_awaits_reply_value()
 {
@@ -44,7 +46,7 @@ function test_cf_copy_carries_awaits_reply()
 		pg_assert_same($stored, $copy['awaits_reply'], 'awaits_reply ' . $stored . ' goes with the copy');
 	}
 
-	$cf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$cf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($cf, 'function pg_cf_copy_form_settings(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'SELECT * FROM custom_form_pages') !== false, 'the original row is read with every column');
@@ -54,7 +56,7 @@ function test_cf_copy_carries_awaits_reply()
 // A template's form writes the value it carries, once the column is there.
 function test_cf_write_form_settings_writes_awaits_reply()
 {
-	$cf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$cf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($cf, 'function pg_cf_write_form_settings(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, "array_key_exists('awaits_reply', \$settings) && pg_cf_awaits_reply_ready()") !== false, 'written only when given and the column is there');
@@ -64,7 +66,7 @@ function test_cf_write_form_settings_writes_awaits_reply()
 // The step adds the column with default 2 and rewrites no row.
 function test_cf_awaits_reply_migration_step()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_true(preg_match('/upgrade_2026_11_0_form_awaits_reply\(\);\s*\/\/ 11\.0\.312/', $file) === 1, 'called from the open version with its label');
 
 	$start = strpos($file, 'function upgrade_2026_11_0_form_awaits_reply(');
@@ -97,13 +99,13 @@ function test_cf_awaits_reply_spread()
 // of the same save already wrote keeps that value; the panel save spreads too.
 function test_cf_awaits_reply_spread_wired()
 {
-	$cf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$cf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($cf, 'function pg_cf_reconcile_page_form(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'pg_cf_awaits_reply_spread($settings, $awaits_before, $page_id, $shared[\'pages\'])') !== false, 'the reconcile spreads over the shared pages');
 	pg_assert_true(strpos($body, 'pg_cf_awaits_reply_spread_write(') !== false, 'and writes them');
 
-	$pf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$pf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	$start = strpos($pf, 'function pg_page_form_save_type_links(');
 	$body = substr($pf, $start, strpos($pf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'pg_cf_page_form_share_pages(') !== false && strpos($body, 'pg_cf_awaits_reply_spread_write(') !== false, 'the panel save spreads too');

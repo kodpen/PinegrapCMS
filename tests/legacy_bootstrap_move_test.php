@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
 
 function test_lbs_move_state()
@@ -100,7 +102,7 @@ function test_lbs_move_stranded()
 	pg_assert_same(array(), pg_lbs_move_stranded($kept, array(), 12), 'a page gone is not stranded');
 	pg_assert_same(array(), pg_lbs_move_stranded(array(), $styles, 12));
 
-	$trial = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$trial = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 	$make = strpos($trial, 'function pg_lbs_trial_make(');
 	pg_assert_same(true, strpos($trial, 'pg_lbs_move_stranded_pages(', $make) < strpos($trial, 'save_system_style(', $make),
 		'a second trial is refused while pages sit on an earlier one');
@@ -108,7 +110,7 @@ function test_lbs_move_stranded()
 
 function test_lbs_move_wiring()
 {
-	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
+	$module = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
 	pg_assert_same(true, strpos($module, "(int)\$user['role'] > 1") !== false, 'only a designer starts a move');
 	pg_assert_same(true, strpos($module, "GET_LOCK(CONCAT('pg_lbs_move_', MD5(DATABASE())), 0)") !== false, 'one request at a time');
 	$write = strpos($module, 'function pg_lbs_move_write_page');
@@ -119,7 +121,7 @@ function test_lbs_move_wiring()
 	$back = strpos($module, 'function pg_lbs_move_back_page(');
 	pg_assert_same(true, strpos($module, 'pg_lbs_move_write_page(', $back) < strpos($module, '@unlink(pg_lbs_move_kept_path(', $back), 'the kept tree goes only once the page is back');
 
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	$post = strpos($screen, "if (isset(\$_POST['bootstrap_move']))");
 	pg_assert_same(true, $post !== false, 'the screen has the move branch');
 	pg_assert_same(true, strpos($screen, 'validate_token_field()') < $post, 'the token is checked first');
@@ -127,9 +129,9 @@ function test_lbs_move_wiring()
 	pg_assert_same(true, strpos($screen, 'pg_lbs_move_run(8)') !== false, 'the screen works the move');
 	pg_assert_same(3, substr_count($screen, 'pg_lbs_moves_running()'), 'back, trial and the screen state wait for either move');
 
-	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_same(true, strpos($run, 'legacy_to_bootstrap.json') !== false, 'a move to the Page Design Studio waits for a page move');
-	$job = (string)file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_same(true, strpos($job, "is_file(PG_FUNCTIONS_DIR . '/data/temp/legacy_to_bootstrap.json')") !== false, 'the job loads the module only for a running move');
 	pg_assert_same(true, strpos($job, 'pg_lbs_move_job_tick(') !== false);
 }

@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A whole number is the new quantity; 0 removes the line.
 function test_cart_posted_quantity_whole_numbers()
 {
@@ -92,7 +94,7 @@ function test_cart_posted_quantity_space_and_no_grouping()
 // skips a line it keeps.
 function test_cart_action_reads_quantity_through_the_helper()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_contains('$q = pg_cart_posted_quantity($q);', $source, 'helper used');
 	pg_assert_contains('if ($q === null) continue;', $source, 'kept line skipped');
@@ -104,7 +106,7 @@ function test_cart_action_reads_quantity_through_the_helper()
 // upper bound.
 function test_cart_action_quick_add_reads_quantity_through_the_helper()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_contains("\$qa_qty = pg_cart_posted_quantity(isset(\$_POST['quick_add_quantity']) ? \$_POST['quick_add_quantity'] : '');", $source, 'quick add uses the helper');
 	pg_assert_true(strpos($source, "preg_replace('/[^\\d]/', '', (string)(isset(\$_POST['quick_add_quantity'])") === false, 'no digit stripping left');
@@ -116,14 +118,14 @@ function test_cart_action_quick_add_reads_quantity_through_the_helper()
 function test_storefront_handlers_read_quantity_through_the_helper()
 {
 	foreach (array('shopping_cart.php', 'express_order.php', 'order_form.php', 'catalog_detail.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, 'pg_cart_posted_quantity(') !== false, $file . ': helper used');
 		pg_assert_same(0, preg_match("/str_replace\\(',', '', [^;]*quantity/", $source), $file . ': no comma stripping left');
 	}
 
 	foreach (array('shopping_cart.php', 'express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("\$posted_quantity = pg_cart_posted_quantity(\$_POST['quantity'][\$order_item['id']]);", $source, $file . ': line quantity read');
 		pg_assert_contains("if (\$posted_quantity === null) {\n" . ($file === 'express_order.php' ? '                ' : '            ') . "\$liveform->mark_error('quantity[' . \$order_item['id'] . ']', lang('Please enter a valid quantity.'));", $source, $file . ': refused box marked');

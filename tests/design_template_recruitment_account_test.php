@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys (_test_rc_page_keys()) and the tree helpers
 // (_test_rca_nodes(), _test_rca_controls()).
 require_once(__DIR__ . '/design_template_recruitment_test.php');
@@ -78,7 +80,7 @@ function test_recruitment_account_pages_and_widgets()
 		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode($d['pages'][$w['page']]['tree']), "$key is placed on its page");
 	}
 	// The account bar places the login region.
-	pg_assert_contains("\$widget('login_region')", file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/parts.php'), 'the account bar places the login region');
+	pg_assert_contains("\$widget('login_region')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/parts.php'), 'the account bar places the login region');
 }
 
 function test_recruitment_account_menus_and_mail()
@@ -184,7 +186,7 @@ function test_recruitment_account_links_ids_and_classes()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'rc-') === 0, "id $id is the template's");
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/account.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/account.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $mm);
 	foreach ($mm[1] as $raw) {
 		pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/', $raw), "'$raw' names no fixed date");
@@ -204,7 +206,7 @@ function test_recruitment_account_turkish_words()
 		'/\bconsultants?\b/i'     => 'danışman',
 		'/\bcandidates?\b/i'      => 'aday',
 	);
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/account.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/account.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

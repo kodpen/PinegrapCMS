@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function ws_nested_test_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/' . $path);
 }
 
 // The text between $from and the first $to after it.

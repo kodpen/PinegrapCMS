@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function of a product file, up to the next one.
 function _site_search_query_fn($file, $name)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", (int) $start + 10);
@@ -241,7 +243,7 @@ function test_site_search_query_promoted_row_skips_gone_pages()
 
 function test_legacy_simple_search_asks_for_a_keyword_in_the_page_language()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
 	pg_assert_contains("h(lang('Please enter a keyword or phrase to search.'))", $src);
 	pg_assert_true(strpos($src, 'bold">Please enter a keyword') === false, 'no English sentence written as is');
 }

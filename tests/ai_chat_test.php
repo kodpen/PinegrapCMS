@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
 
@@ -56,7 +57,7 @@ function test_ai_chat_answer_text()
  */
 function test_ai_chat_returns_cut()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
 	$start = strpos($source, 'function pg_ai_chat(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

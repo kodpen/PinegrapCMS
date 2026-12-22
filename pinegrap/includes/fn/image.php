@@ -2472,6 +2472,53 @@ function pg_optimize_unsupported_message($name, $type)
 }
 
 /**
+ * Why optimize_image() may not write over a file at all: a document the ERP
+ * module keeps (pg_files_include_erp_document()) or a file waiting in the
+ * Recycle Bin, a folder inside it included.
+ *
+ * @param array $file   the files row: id, name
+ * @param bool  $erp    the row is an ERP document
+ * @param bool  $binned the row is in the Recycle Bin
+ * @return string plain text, '' when the file may be written
+ */
+function pg_optimize_refusal($file, $erp, $binned)
+{
+    if ($erp) {
+        return lang('ERP documents are read-only in the file manager.');
+    }
+
+    if ($binned) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
+        return pg_recycle_binned_message($file['name'], $file['id']);
+    }
+
+    return '';
+}
+
+/**
+ * Whether Resize has nothing to do: the picture is optimized and its longer
+ * edge is within the trigger, the engine's own test
+ * (pg_process_image_file()'s resize_trigger). Encoding it again would only
+ * cost another generation of compression. A size that could not be read
+ * leaves the answer to the engine. Pure.
+ *
+ * @param mixed $optimized files.optimized
+ * @param int   $width     pixels, as the file on the disk has them
+ * @param int   $height
+ * @param int   $trigger   the longest edge that is left as it is
+ * @return bool
+ */
+function pg_optimize_resize_done($optimized, $width, $height, $trigger)
+{
+    if (!$optimized || ((int) $width < 1) || ((int) $height < 1)) {
+        return false;
+    }
+
+    return max((int) $width, (int) $height) <= max(1, (int) $trigger);
+}
+
+/**
  * The answer for a picture the image optimizer left alone, by the reason
  * pg_process_image_file() gave. Each reason is a different thing to do
  * about it, so each gets its own sentence; one catch-all sentence sends

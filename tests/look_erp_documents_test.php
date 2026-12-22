@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_erp_documents_test_read($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_erp_document_screens_take_the_edit_width()
@@ -80,5 +82,5 @@ function test_erp_drawer_has_no_style_block()
 	$drawer = look_erp_documents_test_read('includes/erp/drawer.php');
 	pg_assert_same(false, strpos($drawer, '<style'), 'the drawer prints no style block');
 	pg_assert_contains('<h6 class="pg-group-label mb-3">', $drawer, 'a drawer section is titled with the group label');
-	pg_assert_contains('.pg-erp-drawer { --pg-drawer-width: min(560px, 100vw); }', pg_css_bundle_text('assets/css/backend.min.css'), 'the stylesheet sizes the drawer');
+	pg_assert_contains('.pg-erp-drawer { --pg-drawer-width: min(560px, 100vw); }', pg_test_css_bundle_text('assets/css/backend.min.css'), 'the stylesheet sizes the drawer');
 }

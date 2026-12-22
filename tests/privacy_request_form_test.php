@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
 
@@ -106,13 +107,13 @@ function test_privacy_request_rate_limit()
 
 	// Counted in the rate store itself, which runs with the firewall off;
 	// checked after the form and the spam check, before the row is written.
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_request.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_request.php');
 	$throttle = strpos($page, 'pg_privacy_request_throttled(');
 	pg_assert_true($throttle !== false, 'the page counts');
 	pg_assert_true($throttle > strpos($page, 'validate_captcha_answer('), 'after the spam check');
 	pg_assert_true($throttle < strpos($page, 'pg_privacy_request_submit('), 'before the row');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
 	pg_assert_false(strpos($module, 'waf_mode') !== false, 'not tied to the firewall mode');
 	pg_assert_true(in_array('privacy_request.php', privacy_request_form_test_sensitive_scripts(), true), 'a sensitive script');
 }
@@ -150,7 +151,7 @@ function test_privacy_request_proof_link()
 // the proof a POST with the form token.
 function test_privacy_request_page_rules()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_request.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_request.php');
 
 	pg_assert_contains("if (\$pr_access === 'off') {\n    output_error(lang('This page is not available.'), 404);", $page, '404 while off');
 	pg_assert_contains("if (!\$pr_form_on || !pg_privacy_requests_ready()) {", $page, 'the proof link only while on');
@@ -162,7 +163,7 @@ function test_privacy_request_page_rules()
 function privacy_request_form_test_sensitive_scripts()
 {
 	if (!function_exists('waf_sensitive_scripts')) {
-		$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+		$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 		$start = strpos($waf, 'function waf_sensitive_scripts()');
 		$body = substr($waf, $start, strpos($waf, "\n}\n", $start) - $start);
 		preg_match_all("/'([a-z_]+\\.php)'/", $body, $match);

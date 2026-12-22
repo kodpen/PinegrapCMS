@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
 
 // Folder 50 is the Drafts folder, 60 the Recycle Bin, 1 the site.
@@ -636,7 +637,7 @@ function test_prototype_viewer_admits_roles_zero_to_two_only()
 
 function test_prototype_php_gates_the_viewer_and_the_frame()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 
 	// The viewer: signed in (validate_user() sends anyone else to sign-in)
 	// and a manager or above; a role-3 user is refused there.
@@ -689,7 +690,7 @@ function test_background_render_prints_no_analytics_tag()
 	// The SEO pass and the prototype frame are nobody's visit: the Google
 	// tag is not printed, so no page view is reported with the frame's
 	// address.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_same(1, preg_match("~if \(\(GOOGLE_ANALYTICS == TRUE\) && \(\\\$google_analytics_tag_id !== ''\) && !pg_seo_rendering\(\)\)~", $source));
 }
@@ -1144,7 +1145,7 @@ function test_prototype_shell_without_flows_draws_no_groups()
 
 function test_prototype_php_reads_the_flow_beside_the_page()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 
 	pg_assert_contains("pg_proto_flow_id(isset(\$_GET['flow']) ? \$_GET['flow'] : '')", $source);
 	pg_assert_contains('pg_proto_design_flows(', $source);

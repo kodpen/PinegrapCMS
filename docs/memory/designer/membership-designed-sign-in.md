@@ -1,0 +1,27 @@
+---
+name: membership-designed-sign-in
+description: A signed-out visitor of a members' page or a closed classic gallery album goes to the designed sign-in page (pg_sw_sign_in_url()), else to the classic screen; no membership means the refusal (#17784)
+module: widgets_account, membership
+---
+
+## Where does a members' page send a signed-out visitor?
+- `get_page.php`, `case 'membership'`, asks `pg_sw_sign_in_url()` as the private and registration cases do, with the classic type `membership entrance`. The designed sign-in page (a page carrying the login widget) gets the page as `send_to`.
+- The classic `membership_entrance.php` stays the answer when the site has no designed sign-in page the visitor can open, and for a classic page while the site has a live classic membership entrance page.
+- A page of a visual design goes to the designed sign-in page even when a classic entrance page is live: every new site has one among its sample pages.
+
+## Which symptom did it fix?
+- Online Courses, Members' library: the visitor landed on the sample site's classic entrance, with another header and English menu words, while "My courses" (a registration folder) opened the design's own sign-in page.
+
+## Can it send the visitor round in a circle?
+- No. Only a signed-out visitor is redirected; an account without a membership, or with an ended one, meets the 403 refusal.
+- A sign-in page that lies in a members' folder itself does not count (`_pg_sw_open_widget_page_name()` keeps only pages the visitor can open), so the classic screen answers.
+
+## What does the classic entrance have that the sign-in page may not?
+- The member id form: a member on the club's list opens an account with the member id and surname. A designed sign-in page offers it only when it links to a page with the Membership widget; `membership_entrance.php` still answers at its own address.
+
+## What about the classic photo gallery page?
+- `get_photo_gallery.php` (both layouts): an album in a private, registration or membership folder sends its visitor the same way, and the classic screen keeps the page's language (`pg_tr_script_url()`). The guest case stays on `registration_entrance.php?allow_guest=true`, which offers going on as a guest.
+
+Tests: `tests/membership_designed_sign_in_test.php`.
+
+Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/core/translation-sign-in-redirects.md

@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The form inside the dialog with the given id, from its opening tag to its end.
 function return_key_buttons_test_form($file, $dialog_id)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$dialog = strpos($source, 'id="' . $dialog_id . '"');
 
 	if ($dialog === false) {
@@ -79,8 +81,8 @@ function test_return_key_buttons_marketplace_drawer_starts_with_a_nameless_submi
 // starts with its hidden Save (includes/settings/screen.php).
 function test_return_key_buttons_smtp_settings_start_with_a_hidden_save()
 {
-	$cards = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/screen.php');
+	$cards = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/screen.php');
 
 	pg_assert_false(strpos($cards, 'visually-hidden" tabindex="-1"') !== false, 'the cards bring no hidden button of their own');
 	pg_assert_false(strpos($cards, '<form') !== false && strpos($cards, '<form method="post" action="connect.php"') === false, 'the cards open no form but the Connect forms');
@@ -90,7 +92,7 @@ function test_return_key_buttons_smtp_settings_start_with_a_hidden_save()
 // onKey() of the tour, up to the next function.
 function test_return_key_buttons_tour_leaves_enter_to_a_focused_button()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_tour.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_tour.js');
 	$from = strpos($source, 'function onKey(event)');
 	$to = ($from === false) ? false : strpos($source, "\n    function ", $from + 1);
 	$body = ($to === false) ? '' : substr($source, $from, $to - $from);

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/country_form.php');
 
 function test_country_form_values()
@@ -60,7 +61,7 @@ function test_country_form_transit_days_take_whole_numbers_only()
 	pg_assert_contains('data-inputmask-alias="integer"', $card, 'the box takes whole numbers');
 
 	foreach (array('add_country.php', 'edit_country.php') as $file) {
-		pg_assert_contains("pg_country_form_transit_days(\$values['transit_adjustment_days'])", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the days as an integer');
+		pg_assert_contains("pg_country_form_transit_days(\$values['transit_adjustment_days'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the days as an integer');
 	}
 }
 
@@ -82,7 +83,7 @@ function test_country_form_card_prints_stored_values()
 function test_country_form_both_screens_draw_the_shared_card()
 {
 	foreach (array('add_country.php', 'edit_country.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_country_form_card(', $source, $file . ' draws the shared card');
 		pg_assert_contains('pg_country_form_values($_POST)', $source, $file . ' reads the posted values through the shared helper');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
@@ -115,7 +116,7 @@ function test_country_form_edit_delete_skips_the_browser_check()
 	// A blank name or code, or days the browser refuses, must not hold back
 	// Delete: the server never checks the fields on a delete.
 	pg_assert_true(
-		(bool) preg_match('/name="submit_delete" value="Delete"[^>]*formnovalidate/', file_get_contents(PG_FUNCTIONS_DIR . '/edit_country.php')),
+		(bool) preg_match('/name="submit_delete" value="Delete"[^>]*formnovalidate/', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_country.php')),
 		'Edit Country\'s Delete button carries formnovalidate, as Edit State\'s does');
 }
 
@@ -134,11 +135,11 @@ function test_country_form_card_marks_a_missing_name()
 function test_country_form_screens_refuse_a_blank_name_and_code()
 {
 	foreach (array('add_country.php', 'edit_country.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_country_form_required_errors($values)', $source, $file . ' checks the required fields');
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_country.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_country.php');
 	pg_assert_contains("'cancel'=>array('enable'=>'true','url'=>'view_countries.php')", $source, 'add_country.php has the back arrow');
 	pg_assert_true(strpos($source, 'all_ad_regions') === false, 'the breadcrumb goes to the plain list');
 }
@@ -169,7 +170,7 @@ function test_country_form_wide_layout()
 	pg_assert_contains('<div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">', $layout, 'the sticky save bar');
 
 	foreach (array('add_country.php', 'edit_country.php') as $file) {
-		pg_assert_contains('pg_country_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared layout');
+		pg_assert_contains('pg_country_form_layout(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared layout');
 	}
-	pg_assert_contains('pg_country_form_card($values, $errors, $status_rows)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_country.php'), 'edit passes its Summary rows');
+	pg_assert_contains('pg_country_form_card($values, $errors, $status_rows)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_country.php'), 'edit passes its Summary rows');
 }

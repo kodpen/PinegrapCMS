@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_calls_screen_test_call($started_by = 3, $started_at = 1000, $state = 'live')
@@ -67,7 +68,7 @@ function test_workspace_calls_screen_public_route_and_texts()
 		}
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 	preg_match_all("/t\\('(call_[a-z_]+)'/", $source, $used);
 	preg_match_all("/'(call_[a-z_]+)'/", $source, $named);
 	$strings = ws_call_js_strings();
@@ -98,7 +99,7 @@ function workspace_calls_screen_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -162,9 +163,9 @@ JS
 
 function test_workspace_calls_screen_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('ws_call_rings_for($viewer)', $actions, 'the channel screen\'s look carries the rings');
 	pg_assert_contains("case 'ws_call_sync':", $actions, 'a browser in a call reads it without the channel\'s look');
@@ -178,10 +179,10 @@ function test_workspace_calls_screen_wiring()
 	pg_assert_true(in_array('assets/js/workspace_calls.js', $parts, true), 'the module is in the Workspace bundle');
 	pg_assert_true(array_search('assets/js/workspace_calls.js', $parts, true) < array_search('assets/js/workspace.js', $parts, true), 'before the screen that calls it');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	pg_assert_true((bool) preg_match('/Permissions-Policy: [^\']*camera=\(self\)/', $waf), 'the camera is let through on the site\'s own pages, the Workspace and the guest page among them');
 	pg_assert_true((bool) preg_match('/Permissions-Policy: [^\']*microphone=\(self\)/', $waf), 'so is the microphone');
-	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_guest.php'), 'Permissions-Policy') !== false, 'the guest page sends no narrower policy of its own');
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_guest.php'), 'Permissions-Policy') !== false, 'the guest page sends no narrower policy of its own');
 }
 
 function test_workspace_calls_screen_a_group()
@@ -246,8 +247,8 @@ JS
 
 function test_workspace_calls_screen_group_wiring()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$config = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$config = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 	$strings = ws_call_js_strings();
 
 	pg_assert_contains('window.PGWsCalls.channelCall(self.channel.id, data.call', $screen, 'the channel\'s look hands its call to the head\'s Join button');
@@ -310,8 +311,8 @@ JS
 
 function test_workspace_calls_screen_the_share_stage_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($js, "el('div', 'alert theme-info small ws-call-notice')") !== false, 'b: the notice is a small info alert');
 	pg_assert_true(strpos($js, "makeButton('pg-button pg-button-danger pg-button-sm', t('call_share_stop'), '')") !== false, 'b: with a small danger Stop sharing');

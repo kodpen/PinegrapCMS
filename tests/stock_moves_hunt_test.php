@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
 
 function stock_moves_hunt_function_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$body = substr($source, (int) strpos($source, 'function ' . $function . '('));
 
 	return substr($body, 0, (int) strpos($body, "\n}\n"));
@@ -72,7 +73,7 @@ function test_stock_moves_hunt_card_links_the_history_by_id()
 	// The Transfer dialog takes the product from the filter as it was typed,
 	// so a history opened by #id transfers that product, not the first of
 	// its SKU.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 	pg_assert_true(strpos($screen, "(\$stock_product_filter ? \$stock_product_text : '')") !== false, 'the dialog is filled with the filter\'s own reference');
 }
 
@@ -106,7 +107,7 @@ function test_stock_moves_hunt_every_refusal_has_its_field_and_text()
 
 	pg_assert_same('transfer_quantity', pg_stock_transfer_error_field('write'), 'anything else marks the quantity');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 	pg_assert_true(strpos($screen, "mark_error(pg_stock_transfer_error_field(\$stock_done['error'])") !== false, 'the screen marks the field the module names');
 }
 
@@ -114,7 +115,7 @@ function test_stock_moves_hunt_every_refusal_has_its_field_and_text()
 // "Süzgeçleri temizle" ran past the row and the page scrolled sideways at 1440.
 function test_stock_moves_hunt_filter_buttons_take_their_width()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 
 	pg_assert_true(strpos($screen, '<div class="col-12 lg:col-auto d-flex gap-2">') !== false, 'the buttons\' column is as wide as they are');
 	pg_assert_true(strpos($screen, 'lg:col-1 d-flex gap-2') === false, 'never a twelfth of the row');
@@ -125,7 +126,7 @@ function test_stock_moves_hunt_filter_buttons_take_their_width()
 // pgUI.dialog.show() found no Dialog and the marked field stayed hidden.
 function test_stock_moves_hunt_refused_transfer_reopens_after_bootstrap()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 	$script = substr($screen, (int) strpos($screen, "getElementById(\\'stock_transfer_dialog\\')"), 600);
 
 	pg_assert_true((bool) preg_match('/pgUI\.ready\(function \(\) \{\s*pgUI\.dialog\.show\(dialog\);/', $script), 'the dialog opens once pgUI is ready');
@@ -136,7 +137,7 @@ function test_stock_moves_hunt_refused_transfer_reopens_after_bootstrap()
 // The reopened dialog focused Product even when From or Quantity was marked.
 function test_stock_moves_hunt_refused_transfer_focuses_the_marked_field()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 
 	foreach (array('transfer_product', 'transfer_from', 'transfer_to', 'transfer_quantity') as $field) {
 		pg_assert_true(strpos($screen, 'id="' . $field . '" name="' . $field . '"\' . $stock_autofocus(\'' . $field . '\')') !== false, $field . ' can take the focus');

@@ -638,7 +638,7 @@ $vehicle_facts = function ($sample_key, $bound = true) use ($el, $icon, $span, $
     };
     return $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small mb-0', lang('Facts'), array(
         $fact('bi-calendar3', (string)$s['year'], '', lang('Year'), 'year'),
-        $fact('bi-speedometer2', number_format($s['mileage']), lang('km'), lang('Mileage'), 'mileage'),
+        $fact('bi-speedometer2', (string)$s['mileage'], lang('km'), lang('Mileage'), 'mileage'),
         $fact($fuels[$s['fuel']]['icon'], $fuels[$s['fuel']]['title'], '', lang('Fuel'), 'fuel'),
         $fact('bi-gear', $transmissions[$s['gearbox']], '', lang('Gearbox'), 'transmission'),
     ));
@@ -1126,18 +1126,18 @@ $fx = function ($node, $effect) {
 // number and its unit. Power and mileage come from the sample vehicle.
 $panel_figures = array(
     'velo-volt'  => array(
-        array(lang('Range'), '520', 'km'),
+        array(lang('Driving range'), '520', 'km'),
         array(lang('Charge 10–80%'), '28', lang('min')),
         array(lang('Power'), (string)$vehicles['velo-volt']['power'], lang('hp')),
     ),
     'kestrel-gt' => array(
         array(lang('Power'), (string)$vehicles['kestrel-gt']['power'], lang('hp')),
-        array(lang('Mileage'), number_format($vehicles['kestrel-gt']['mileage']), 'km'),
+        array(lang('Mileage'), (string)$vehicles['kestrel-gt']['mileage'], 'km'),
         array(lang('Warranty'), '24', lang('months')),
     ),
     'norda-tour' => array(
         array(lang('Boot'), '640', 'L'),
-        array(lang('Mileage'), number_format($vehicles['norda-tour']['mileage']), 'km'),
+        array(lang('Mileage'), (string)$vehicles['norda-tour']['mileage'], 'km'),
         array(lang('Warranty'), '12', lang('months')),
     ),
 );

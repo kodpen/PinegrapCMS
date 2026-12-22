@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Rows newest first, one a day back from $now.
 function page_revisions_test_rows($count, $now)
 {
@@ -122,7 +124,7 @@ function test_page_revisions_settings_from_row()
 function test_page_revisions_settings_cover_the_designer_save()
 {
 	$fn = new ReflectionFunction('pg_designer_save_page');
-	$lines = file($fn->getFileName());
+	$lines = pg_test_read_source_lines($fn->getFileName());
 	$body = implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 
 	$columns = array();
@@ -254,7 +256,7 @@ function test_page_revisions_seed_row_takes_the_style_tree()
 // round revision 1 would be the new state and History would have no way back.
 function test_page_revisions_seed_written_before_the_update()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$from = strpos($source, 'function pg_designer_save_page(');
 	$end = ($from === false) ? false : strpos($source, "\nfunction ", $from + 1);
 	$body = ($from === false) ? '' : (($end === false) ? substr($source, $from) : substr($source, $from, $end - $from));
@@ -300,7 +302,7 @@ function test_page_revisions_seed_then_identical_save()
 function test_page_revisions_compare_fetches_the_revision_shared_components()
 {
 	// The Compare window is the designer part `compare`.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
 	$from = strpos($source, 'function prefetch(');
 	$section = ($from === false) ? '' : substr($source, $from, strpos($source, 'function markupOf(', $from) - $from);
 
@@ -363,7 +365,7 @@ function test_page_revisions_no_retry_on_other_errors()
 // so; neither stops on the first error that is not a duplicate any more.
 function test_page_revisions_writers_ask_the_retry_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
 
 	foreach (array('pg_page_revision_seed' => ', true)', 'pg_page_revision_record' => ', $attempt)') as $name => $call) {
 		$from = strpos($source, 'function ' . $name . '(');
@@ -399,14 +401,14 @@ function test_page_revisions_sweep_pages_sql()
 	pg_assert_true(strpos($sql, 'LIMIT 1000') !== false, 'still 1,000 pages a day');
 	pg_assert_true(strpos(pg_page_revisions_sweep_pages_sql('5 OR 1', '9; x'), 'COUNT(*) > 5 AND MIN(created_at) < 9') !== false, 'numbers only');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
 	pg_assert_true(strpos($source, 'db_items(pg_page_revisions_sweep_pages_sql(') !== false, 'the sweep uses it');
 }
 
 // The History panel's revisions section, as the editor's source has it.
 function page_revisions_test_history_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'var revState = {');
 	$end = ($from === false) ? false : strpos($source, 'function _sdRevisionFetch(', $from);
 
@@ -447,7 +449,7 @@ function test_page_revisions_history_more_asks_once()
 // release bundle wrote showed the bare word "bundle", untranslated.
 function test_page_revisions_history_names_every_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '_sdRevisionSourceLabels = {');
 	$map = ($from === false) ? '' : substr($source, $from, strpos($source, '};', $from) - $from);
 
@@ -473,7 +475,7 @@ function test_page_revisions_new_page_forgets_reused_id()
 	);
 
 	foreach ($paths as $file => $insert_id) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$inserts = preg_match_all('/INSERT\s+INTO\s+page\s*\(/', $source);
 		$at = strpos($source, $insert_id);
 		pg_assert_true($at !== false, $file . ' reads the new page id');
@@ -489,7 +491,7 @@ function test_page_revisions_new_page_forgets_reused_id()
 		if (substr($f->getFilename(), -4) !== '.php') {
 			continue;
 		}
-		if (preg_match('/INSERT\s+INTO\s+`?page`?\s*\(/', (string) file_get_contents($f->getPathname()))) {
+		if (preg_match('/INSERT\s+INTO\s+`?page`?\s*\(/', (string) pg_test_read_source($f->getPathname()))) {
 			$found[] = str_replace('\\', '/', substr($f->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
 		}
 	}

@@ -312,3 +312,14 @@ function test_filmstudio_assembly_home_services_project_on_blocks()
 		pg_assert_same('film_url', isset($n['props']['_bindings']['href']) ? $n['props']['_bindings']['href'] : '', 'project_detail: the play mark opens the film');
 	}
 }
+
+// Every icon the template names is in the Bootstrap Icons font: a name that
+// is not there draws an empty circle.
+function test_filmstudio_assembly_icons_are_in_the_font()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
+	preg_match_all('/\.(bi-[a-z0-9-]+)::before/', $css, $known);
+	preg_match_all('/(?<![\w-])bi-[a-z0-9-]*[a-z0-9]/', json_encode(_test_fm_asm_tpl()), $used);
+	pg_assert_true(count($used[0]) > 0, 'the template names icons');
+	pg_assert_same(array(), array_values(array_diff(array_unique($used[0]), $known[1])), 'icons the font does not have');
+}

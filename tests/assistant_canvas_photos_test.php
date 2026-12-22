@@ -120,7 +120,7 @@ function test_assistant_canvas_photos_limit()
 	pg_assert_contains('has added 5', ws_canvas_ai_photo_edit_ops(array($ops[0], $ops[0]), 5)['error']);
 
 	// The open canvas's work file keeps the count beside the steps.
-	$run = pg_test_function_source('ws_talk_canvas_tool_run');
+	$run = pg_test_function_source('ws_talk_canvas_ops_keep');
 	pg_assert_contains('ws_canvas_ai_photo_room(', $run);
 	pg_assert_contains("\$file['photos']", $run);
 }

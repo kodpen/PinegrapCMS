@@ -22,9 +22,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_blocks_architecture_test_file()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_architecture.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_architecture.js');
 }
 
 // The core between $from and the first $to after it, asserted found.
@@ -32,7 +34,7 @@ function designer_blocks_architecture_test_cut($from, $to)
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	$start = strpos($js, $from);
 	$end = $start === false ? false : strpos($js, $to, $start + strlen($from));

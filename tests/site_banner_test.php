@@ -76,6 +76,29 @@ function test_site_banner_svg()
 
 	pg_assert_same($svg, pg_site_banner_svg("Here it is:\n```svg\n" . $svg . "\n```"), 'out of a fence');
 	pg_assert_same($svg, pg_site_banner_svg($svg), 'alone');
+	pg_assert_same($svg, pg_site_banner_svg("The <svg> element you asked for:\n" . $svg), 'past the words that name it');
+	pg_assert_same('<svg><rect/></svg>', pg_site_banner_svg('<svg><rect/></svg>'), 'one with no attributes');
 	pg_assert_same('', pg_site_banner_svg('No drawing.'), 'none');
 	pg_assert_same('', pg_site_banner_svg(array($svg)), 'not a string');
+}
+
+/**
+ * The drawing fills the banner's board whatever size the model wrote on it;
+ * what it drew keeps its place.
+ */
+function test_site_banner_board()
+{
+	$root = function ($attributes) {
+		preg_match('~^<svg\b[^>]*>~', pg_site_banner_board('<svg xmlns="http://www.w3.org/2000/svg"' . $attributes . '><g/></svg>'), $m);
+		return $m[0];
+	};
+	$size = ' width="1600" height="900" preserveAspectRatio="xMidYMid slice">';
+
+	pg_assert_same('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"' . $size, $root(' viewBox="0 0 800 450"'), 'a small board');
+	pg_assert_same('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"' . $size, $root(' width="100%" height="100%" viewBox="0 0 1600 900" preserveAspectRatio="none"'), 'a size in percent');
+	pg_assert_same('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"' . $size, $root(" width='800px' height='400'"), 'no viewBox: its own size');
+	pg_assert_same('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"' . $size, $root(''), 'no size at all: the one asked for');
+	pg_assert_same('<svg xmlns="http://www.w3.org/2000/svg" stroke-width="2" viewBox="0 0 1600 900"' . $size, $root(' stroke-width="2"'), 'another attribute stays');
+	pg_assert_same('', pg_site_banner_board(''), 'no drawing');
+	pg_assert_contains('pg_site_banner_keep(pg_site_banner_board(pg_site_banner_svg(', pg_test_function_source('pg_site_banner_request'));
 }

@@ -178,6 +178,10 @@ $brewery_css = implode("\n", array(
     // of one width.
     '.pbw-abv,.pbw-price,.pbw-date{font-variant-numeric:tabular-nums}',
     '.pbw-date{font-family:var(--pg-font-heading)}',
+    // In the event rows the days share one column, so the titles start on
+    // one line whether a day is written 1/1/2027 or 12/24/2026. On a phone
+    // the day stands over its title.
+    '@media (min-width:768px){.pbw-date-col{min-width:6.5em}}',
     // What a drinker says: the slab serif, a little larger.
     '.pbw-quote{font-family:var(--pg-font-heading);font-size:1.125rem;line-height:1.5}',
     // The home page's first section and the tastings box: a warm glow of
@@ -211,7 +215,7 @@ $brewery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Craft Brewery'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.

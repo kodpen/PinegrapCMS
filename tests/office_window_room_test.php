@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The declarations of the first rule whose selector is exactly $selector.
 function office_window_room_rule($css, $selector)
 {
@@ -32,7 +34,7 @@ function office_window_room_rule($css, $selector)
 
 function test_office_window_room_grid_and_page_keep_height()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-pane'), 'the grid keeps rows under the bars');
 	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-doc'), 'the page keeps lines under the bars');
 	pg_assert_contains('flex: 0 0 auto;', office_window_room_rule($css, '.office-tabs'), 'the sheet tabs, a scroll box, are not squeezed');
@@ -42,7 +44,7 @@ function test_office_window_room_grid_and_page_keep_height()
 
 function test_office_window_room_file_window()
 {
-	$php = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_folders.php');
+	$php = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_folders.php');
 	pg_assert_contains('#file_edit_preview:has(> .office-view) { max-height: none; }', $php, 'the preview box does not cut the editor');
 	pg_assert_contains('@media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }', $php, 'a phone gives the editor most of the window');
 	pg_assert_contains("document.getElementById('file_edit_office') : null;", $php, 'the editor takes focus when the window opens');
@@ -57,7 +59,7 @@ function test_office_window_room_file_window()
 // could scroll to it: the line now shrinks and scrolls inside the editor.
 function test_office_window_room_status_line_scrolls()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$rule = office_window_room_rule($css, '.office-status');
 	pg_assert_contains('flex: 0 .001 auto;', $rule, 'the status line gives up room after the grid, before it is cut');
 	pg_assert_contains('min-height: 0;', $rule, 'the status line may shrink below its text');
@@ -70,7 +72,7 @@ function test_office_window_room_status_line_scrolls()
 // menu item has no gap of its own, the panel's menus give it one.
 function test_office_window_room_menu_glyph_has_room()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('gap: .625rem;', office_window_room_rule($css, '.office-head-menu .menu-item'), 'a menu item keeps its glyph apart from its words');
 	pg_assert_contains('width: 1rem;', office_window_room_rule($css, '.office-head-menu .menu-item > .bi'), 'the glyphs stand in one column');
 }
@@ -79,7 +81,7 @@ function test_office_window_room_menu_glyph_has_room()
 // columns: half the grid on a sheet of one column, about 130 px beside ten.
 function test_office_window_room_row_numbers_stay_narrow()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('width: 1%;', office_window_room_rule($css, '.office-sheet tbody th'), 'the row number column is as wide as its numbers');
 }
 
@@ -89,7 +91,7 @@ function test_office_window_room_row_numbers_stay_narrow()
 // The editor names its grid's first cell and its typed page instead.
 function test_office_window_room_editor_named_for_first_focus()
 {
-	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_office_view.js');
+	$js = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/pg_office_view.js');
 	pg_assert_contains("first.setAttribute('autofocus', '');", $js, 'the grid\'s first cell takes focus when a window opens on it');
 	pg_assert_contains("paper.setAttribute('autofocus', '');", $js, 'the typed page takes focus when a window opens on it');
 }

@@ -20,13 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php';
 
 // The --pg-* tokens of a look's block, by its selector; empty when the look
 // has no such block. $where receives the block's place in the file.
 function dark_card_edge_test_block($key, $selector, &$where = null)
 {
-	return dark_card_edge_test_css_block(file_get_contents(pg_design_theme_dir() . '/looks/' . $key . '.css'), $selector, $where);
+	return dark_card_edge_test_css_block(pg_test_read_source(pg_design_theme_dir() . '/looks/' . $key . '.css'), $selector, $where);
 }
 
 // The same, out of a stylesheet.
@@ -142,7 +143,7 @@ function test_dark_card_edge_a_custom_look_keeps_the_ring_of_its_base()
 	$controls = array('font_body' => 'serif', 'font_heading' => 'mono', 'heading_weight' => '800', 'radius' => 'round', 'button_shape' => 'square', 'button_case' => 'upper', 'density' => 'compact');
 	foreach (dark_card_edge_test_looks() as $key) {
 		foreach (array(array(), $controls, array('border' => '', 'shadow' => 'unknown')) as $picked) {
-			$css   = pg_design_custom_look_css($key, $picked, 'Ours');
+			$css   = pg_test_lf(pg_design_custom_look_css($key, $picked, 'Ours'));
 			$own   = dark_card_edge_test_css_block($css, ":root,\n[data-bs-theme]", $own_at);
 			$dark  = dark_card_edge_test_css_block($css, '[data-bs-theme=dark]', $dark_at);
 			$light = dark_card_edge_test_css_block($css, '[data-bs-theme=light]', $light_at);

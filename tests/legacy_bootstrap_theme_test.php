@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
 
 function test_lbs_theme_hex()
@@ -107,13 +108,13 @@ function test_lbs_theme_card()
 
 function test_lbs_theme_wiring()
 {
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	$post = strpos($screen, "if (isset(\$_POST['bootstrap_theme']))");
 	pg_assert_true($post !== false, 'the screen has the branch');
 	pg_assert_true(strpos($screen, 'validate_token_field()') < $post, 'the token is checked first');
 	pg_assert_true(strpos($screen, 'pg_lbs_theme_make(', $post) < strpos($screen, 'pg_ltd_plan(', $post), 'it redirects before the dry run');
 	pg_assert_contains("'theme' => \$trial !== null ? pg_lbs_theme_card_html(", $screen);
-	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
+	$module = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
 	$make = strpos($module, 'function pg_lbs_theme_make(');
 	pg_assert_true(strpos($module, "pg_design_theme_save_file('palette'", $make) < strrpos($module, 'UPDATE style SET style_palette'), 'the files are saved before the trial wears them');
 	pg_assert_true(strpos($module, "pg_design_theme_header(array('kind' => 'palette'", $make) !== false, 'the palette carries its header, as the editor saves one');
@@ -179,7 +180,7 @@ function test_lbs_theme_name()
 
 function test_lbs_theme_make_reuses_its_files()
 {
-	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
+	$module = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
 	$make = strpos($module, 'function pg_lbs_theme_make(');
 	$reuse = strpos($module, 'pg_lbs_theme_made_files(', $make);
 	pg_assert_true($reuse !== false && $reuse < strpos($module, "pg_design_theme_save_file('palette'", $make), 'a second Make finds the files made before it writes');
@@ -202,7 +203,7 @@ function test_lbs_theme_make_takes_the_trial_lock()
 {
 	// trials.json is read and written back: a trial made or deleted at the
 	// same moment would lose its record (Make and Delete take this lock).
-	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
+	$module = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
 	$make = strpos($module, 'function pg_lbs_theme_make(');
 	$body = substr($module, $make, strpos($module, "\n}\n", $make) - $make);
 	pg_assert_contains('pg_lbs_trial_lock()', $body);
