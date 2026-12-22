@@ -433,6 +433,43 @@ $getting_there = array(
     array('icon' => 'bi-car-front', 'title' => lang('By car'), 'text' => lang('A public car park behind the square, open until after the last show.')),
 );
 
+// The places the visit page's map opens with, records of the staff's "Add a
+// Place" form: the theatre and the car park behind the square.
+$map_places = array(
+    array(
+        'name'         => lang('The Theatre'),
+        'address'      => $theatre['address'],
+        'hours'        => $theatre['hours'],
+        'phone'        => $theatre['phone'],
+        'latitude'     => '41.0313',
+        'longitude'    => '28.9764',
+        'getting_here' => lang('Cross the square from the metro: the main doors are under the lights, the step-free entrance is to their right.'),
+    ),
+    array(
+        'name'         => lang('Theatre Square Car Park'),
+        'address'      => lang('Curtain Street 2, Old Town'),
+        'hours'        => lang('Open until after the last show'),
+        'phone'        => $theatre['phone'],
+        'latitude'     => '41.0321',
+        'longitude'    => '28.9779',
+        'getting_here' => lang('Leave by the stairs or the lift on the square side: the theatre is two minutes away.'),
+    ),
+);
+
+// The events of the calendar Publish makes ('events' in
+// pinegrap-theatre.php), in days from today: what goes on beside the
+// performances, which keep their own list.
+$calendar_events = array(
+    array('name' => lang('Meet the Company'), 'day' => 6, 'start' => '18:00', 'minutes' => 45,
+        'description' => lang('The actors and the director talk about the play before the curtain goes up. Bring your questions.')),
+    array('name' => lang('Backstage Tour'), 'day' => 11, 'start' => '11:00', 'minutes' => 60,
+        'description' => lang('Under the stage, up to the lights and through the wardrobe, with one of our stage managers.')),
+    array('name' => lang('New Play Reading'), 'day' => 17, 'start' => '19:00', 'minutes' => 120,
+        'description' => lang('A play nobody has seen yet, read aloud by our company in the Studio, with a drink afterwards.')),
+    array('name' => lang('Open Rehearsal'), 'day' => 24, 'start' => '14:00', 'minutes' => 90,
+        'description' => lang('Sit in the stalls while the next production finds its feet, and hear the director at work.')),
+);
+
 // The theatre's people (the about page). Fixed data, not a collection.
 $people = array(
     array('name' => lang('Kerem Aksoy'), 'role' => lang('Artistic Director'),
@@ -773,7 +810,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $theatre, 
                     ), array('href' => '{{page:home}}')),
                     $para($theatre['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($theatre['address'], '{{page:visit}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($theatre['address'], '{{page:visit}}#th-getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($theatre['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $theatre['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($theatre['email'], 'mailto:' . $theatre['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($theatre['hours'], '', lang('Text')), lang('Box Office Hours')),
@@ -1348,6 +1385,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('production_new', lang('New Production')),
                 $item('performance_new', lang('New Performance')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

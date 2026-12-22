@@ -511,8 +511,12 @@ $public_pages[] = array(
                     $col(array(
                         $heading('h2', lang('Learn it in the classroom'), 'pdr-display h3 mb-3'),
                         $para(lang('Our theory teacher runs short evening classes at the main branch, one topic at a time, with questions like the ones in the test.'), 'text-body-secondary mb-3'),
-                        $para(lang('Every course learner also gets the practice app, so the questions can be tried at home until they feel easy.'), 'text-body-secondary mb-4'),
-                        $link(lang('Enrol Now'), '{{page:enrol}}', 'btn btn-primary px-4'),
+                        $para(lang('Every course learner also gets the practice app, so the questions can be tried at home until they feel easy.'), 'text-body-secondary mb-3'),
+                        $para(lang('The same six topics are short lessons online: read one an evening and mark it as done.'), 'text-body-secondary mb-4'),
+                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $link(lang('Enrol Now'), '{{page:enrol}}', 'btn btn-primary px-4'),
+                            $link(lang('My Theory Lessons'), '{{page:my_theory}}', 'btn btn-outline-primary px-4'),
+                        )),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'h-100 p-4 rounded-4 bg-body border', lang('Tips'), array(
@@ -608,7 +612,7 @@ $public_pages[] = array(
         ), $searchable('drv-about-why', lang('same instructor, dual control, pick-up, price'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Branches'), array(
             $container(array(
-                $section_header(lang('Where we are'), lang('Our branches'), lang('Contact Us'), '{{page:contact}}'),
+                $section_header(lang('Where we are'), lang('Our branches'), lang('See them on the map'), '{{page:contact}}#drv-map'),
                 $row($branch_tiles, '4'),
             )),
         ), $searchable('drv-branches', lang('address, branch, office, where, location, training ground'))),

@@ -17,13 +17,14 @@
  * story forms, the enrolment and lesson requests, the blog and staff
  * directory forms), a learner help that searches the whole site and the
  * e-mails. No shop: the school takes the payment at its office once an
- * enrolment is confirmed. Built on Bootstrap 5. Read by
+ * enrolment is confirmed. The six topics of the theory test are lessons
+ * online too, on the Courses blocks. Built on Bootstrap 5. Read by
  * pg_design_templates() (includes/fn/designer.php).
  *
  * The pages are built in includes/design_templates/pinegrap-drivingschool/
  * (not read as templates of their own): parts.php holds the node builders,
  * the school's data and the parts every page repeats; mail.php the e-mail
- * builders; pages_public.php, courses.php, enrolments.php, lessons.php,
+ * builders; pages_public.php, theory.php, courses.php, enrolments.php, lessons.php,
  * stories.php, standard.php and account.php the pages and widgets. Each is
  * included here in this one scope, in that order, and uses the variables
  * the files before it set (stories.php reuses courses.php's list pieces,
@@ -45,6 +46,13 @@
  * Status is an office-use-only field the staff change in the control
  * panel; the messages under it are the page's comments, mailed to the
  * learner and to the school.
+ *
+ * The theory lessons sit in the private theory folder. Publish switches
+ * Courses on; the school sets the course up on the Courses screen (the
+ * theory folder, theory_course as its classroom, the six lessons) and gives
+ * the folder to a learner's account with the enrolment. The contact page
+ * shows the branches (the School Places collection) as cards with a search
+ * box, on a map once the visitor allows it.
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -75,6 +83,7 @@ $ds_dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-drivingschool'
 include $ds_dir . '/parts.php';
 include $ds_dir . '/mail.php';
 $public_part    = include $ds_dir . '/pages_public.php';
+$theory_part    = include $ds_dir . '/theory.php';
 $course_part    = include $ds_dir . '/courses.php';
 $enrolment_part = include $ds_dir . '/enrolments.php';
 $lesson_part    = include $ds_dir . '/lessons.php';
@@ -85,7 +94,7 @@ $account_part   = include $ds_dir . '/account.php';
 // The pages in the order the editor lists them: the visitor's pages, the
 // courses, the requests, the stories, the standard pages, the account and
 // staff pages, the e-mails last of each part.
-$pages = array_merge($public_part['pages'], $course_part['pages'], $enrolment_part['pages'], $lesson_part['pages'],
+$pages = array_merge($public_part['pages'], $theory_part['pages'], $course_part['pages'], $enrolment_part['pages'], $lesson_part['pages'],
     $story_part['pages'], $standard_part['pages'], $account_part['pages']);
 $widgets = array_merge($public_part['widgets'], $course_part['widgets'], $enrolment_part['widgets'], $lesson_part['widgets'],
     $story_part['widgets'], $standard_part['widgets'], $account_part['widgets']);
@@ -219,7 +228,11 @@ $ds_css = implode("\n", array(
 
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.1.5',
+    'version'     => '1.2.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // enrolment, lesson and contact pages are, the courses the theory lessons
+    // are followed as and the contact page's map.
+    'features'    => array('forms', 'courses', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -258,6 +271,7 @@ return array(
         lang('The licence classes with a page each: what they let you drive, the minimum age, the lessons and the tests.'),
         lang('Courses with their prices as words, filtered by licence and format, each opening its enrolment request.'),
         lang('Course enrolment and lesson requests followed from the account, and lessons booked online at a free time.'),
+        lang('The theory test as six short lessons online, marked as done one by one, and the branches on a map.'),
         lang('Pass stories, the News, a newsletter, an inbox, a staff area and a learner help.'),
     ),
 
@@ -267,6 +281,9 @@ return array(
         'public'       => array('name' => 'public', 'parent' => 'root', 'access' => 'public'),
         'registration' => array('name' => 'registration', 'parent' => 'root', 'access' => 'registration'),
         'private'      => array('name' => 'private', 'parent' => 'root', 'access' => 'private'),
+        // The theory lessons: a folder of its own, so a learner given it
+        // reads the lessons and nothing of the staff's.
+        'theory'       => array('name' => 'theory', 'parent' => 'root', 'access' => 'private'),
     ),
 
     'contact_groups' => array(
@@ -302,7 +319,7 @@ return array(
     // pages place beside its pdr- rules in one User Styles entry, and its
     // two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('drivingschool-licences', 'drivingschool-signs', 'drivingschool-test-sheet'), $ds_css),
+        'css'   => pg_design_template_user_styles(array('drivingschool-licences', 'drivingschool-signs', 'drivingschool-test-sheet', 'locations-map'), $ds_css),
         'fonts' => json_encode($ds_fonts),
     ),
 );

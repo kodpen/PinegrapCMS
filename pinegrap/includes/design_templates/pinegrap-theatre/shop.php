@@ -319,7 +319,8 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 };
 
 // A product's card of a listing: an icon, its name (the link to its
-// page), the sample's words, its price and Add to cart.
+// page), the sample's words, its price, the reference price line a reduced
+// price asks for, and Add to cart.
 $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
         $el('article', 'card h-100 shadow-sm pth-lift', lang('Product Card'), array(
@@ -331,7 +332,13 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                 )),
                 $para($who, 'small text-body-secondary mb-0'),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),

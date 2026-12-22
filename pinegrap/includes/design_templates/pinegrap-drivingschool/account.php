@@ -135,6 +135,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-tags', lang('New Course'), lang('Add a course with its price and what it includes; it appears in the course list at once.'), '{{page:course_new}}'),
                     $staff_shortcut('bi-trophy', lang('New Pass Story'), lang('Add a learner\'s pass story with their words and a photo, once they agree to it.'), '{{page:story_new}}'),
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the News; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Put a branch, the training ground or the test centre on the contact page\'s map.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory learners see.'), '{{page:staff_entry}}'),
                 ), '4'),
@@ -222,6 +223,20 @@ $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use
         )),
     );
 };
+// The map's places: the coordinates come from the two number fields, the
+// rest from the fields' names (name, address, hours, phone). The sample
+// places are written in when the form is made, so the map does not open
+// empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the contact page. Give its latitude and longitude to mark it on the map too.'), 'place_form',
+    array(
+        'form_name'            => lang('School Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page now.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $map_places,
+    ));
 $account_pages[] = $staff_form_page('blog_new', lang('new-article'), lang('New Article'),
     lang('Write the article; it appears in the News as soon as you send it.'), 'blog_form',
     array(
@@ -301,6 +316,7 @@ $account_link = function ($icon_name, $text, $href, $token = '', $flag = '') use
 $account_links = array(
     $account_link('bi-person-plus', lang('My Enrolments'), '{{page:my_enrolments}}'),
     $account_link('bi-calendar-check', lang('My Lesson Requests'), '{{page:my_lesson_requests}}'),
+    $account_link('bi-journal-check', lang('My Theory Lessons'), '{{page:my_theory}}'),
 );
 $account_links[] = $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}');
 $account_links[] = $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url');
@@ -556,6 +572,30 @@ $account_widgets = array(
             $field('drv-post-cover', lang('Cover Image'), pg_cf_with_role($file('drv-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('drv-post-content', lang('Content'), $textarea('drv-post-content', 'content', 14)),
             $submit(lang('Publish'), 'btn btn-primary px-4'),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('drv-place-name', lang('Name'), $input('drv-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('drv-place-phone', lang('Phone'), $input('drv-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('drv-place-address', lang('Address'), $input('drv-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('drv-place-hours', lang('Opening Hours'), $input('drv-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('drv-place-lat', lang('Latitude'), $input('drv-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('drv-place-lng', lang('Longitude'), $input('drv-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('drv-place-way', lang('How to get here'), $textarea('drv-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

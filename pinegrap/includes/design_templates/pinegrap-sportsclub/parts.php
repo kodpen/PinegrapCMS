@@ -466,6 +466,49 @@ $events = array(
         'summary' => lang('Five days of football, games and a tournament on the last day for children aged 6 to 14.')),
 );
 
+// The events of the calendar Publish makes ('events' in
+// pinegrap-sportsclub.php), in days from today: the quiz on the first Friday
+// of a month, as its own words above say, the rest on the weekday given.
+$quiz_day = new DateTime('first friday of this month');
+if ($quiz_day <= new DateTime('today')) $quiz_day = new DateTime('first friday of next month');
+$calendar_events = array(
+    array('name' => $events['quiz']['title'], 'date' => $quiz_day->format('Y-m-d'), 'start' => '20:00', 'minutes' => 150,
+        'description' => $events['quiz']['summary']),
+    array('name' => lang('New Players\' Evening'), 'date' => $match_on(3, 0), 'start' => '19:00', 'minutes' => 90,
+        'description' => lang('Meet the coaches of every team, try a short session under the floodlights and ask anything about joining.')),
+    array('name' => lang('Under-12s Tournament'), 'date' => $match_on(7, 2), 'start' => '10:00', 'minutes' => 300,
+        'description' => lang('Eight teams, short matches and a medal for every child. The clubhouse kitchen is open all day.')),
+    array('name' => lang('Coaching Course for Parents'), 'date' => $match_on(6, 3), 'start' => '09:30', 'minutes' => 180,
+        'description' => lang('A morning on the pitch and in the clubhouse for parents who want to help with a youth team.')),
+);
+foreach ($calendar_events as $n => $e) {
+    $calendar_events[$n]['day'] = (int)round((strtotime($e['date'] . ' 12:00') - strtotime('today 12:00')) / 86400);
+    unset($calendar_events[$n]['date']);
+}
+
+// The places the ground page's map opens with, records of the staff's "Add
+// a Place" form: the ground and the free car park behind the clubhouse.
+$map_places = array(
+    array(
+        'name'         => $ground['name'],
+        'address'      => $club['address'],
+        'hours'        => lang('Gates open an hour before kick-off'),
+        'phone'        => $club['phone'],
+        'latitude'     => '41.0452',
+        'longitude'    => '28.9371',
+        'getting_here' => lang('Follow the river path from the station: the gate is on Mill Lane, beside the covered stand.'),
+    ),
+    array(
+        'name'         => lang('Clubhouse Car Park'),
+        'address'      => lang('Mill Lane 3, Riverside'),
+        'hours'        => lang('Open on match days and training nights'),
+        'phone'        => $club['phone'],
+        'latitude'     => '41.0459',
+        'longitude'    => '28.9383',
+        'getting_here' => lang('Free for visitors. Leave by the path beside the clubhouse: the pitch is a minute away.'),
+    ),
+);
+
 // The club in four figures (the home and the club page).
 $figures = array(
     array('value' => '7', 'label' => lang('Teams from Under-8s to Veterans')),
@@ -725,6 +768,10 @@ $header = function () use ($el, $link, $icon, $span, $attr, $crest) {
 // ground; at the bottom the year and the site's name.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $teams, $club, $ground, $attr, $crest) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // The kit shop's pages are linked only while the shop is on, so a site
+    // without it has no dead link. The parcel page is the software's own.
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -769,24 +816,30 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $teams, $c
                         $link(lang('Club Events'), '{{page:events}}', $plain),
                         $link(lang('Club Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
+                        $link(lang('Match Day Notifications'), '{{page:newsletter}}#sp-notify', $plain),
                     )),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Club'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('About the Club'), '{{page:club}}', $plain),
                         $link(lang('Youth Academy'), '{{page:academy}}', $plain),
                         $link(lang('Ask for a Trial'), '{{page:trial}}', $plain),
                         $link(lang('Book a Trial Session'), '{{page:book_online}}', $plain),
                         $link(lang('Sponsors'), '{{page:sponsors}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Club Kit'), '{{page:kit_shop}}', $plain),
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array(), array(
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Contact Details'), array(
                     $heading('h2', lang('Find Us'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $contact_line('bi-geo-alt', $link($club['address'], '{{page:ground}}', $plain), lang('Address')),
+                    $contact_line('bi-geo-alt', $link($club['address'], '{{page:ground}}#sp-map', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($club['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $club['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($club['email'], 'mailto:' . $club['email'], $plain . ' text-break'), lang('Email')),
                     $contact_line('bi-chat-dots', $link(lang('Contact Us'), '{{page:contact}}', $plain), lang('Contact Us')),
@@ -1123,6 +1176,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('player_new', lang('New Player')),
                 $item('event_new', lang('New Club Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
