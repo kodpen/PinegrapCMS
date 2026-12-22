@@ -352,6 +352,14 @@ if (!$_POST) {
                         ?,
                         UNIX_TIMESTAMP())";
                 $complete = ($status_key !== false) ? pg_submitted_form_import_complete($row[$status_key] ?? '') : '1';
+
+                // A word that is no status is not taken for complete, which
+                // would enter the record in an application programme.
+                if ($complete === null) {
+                    $complete = '0';
+                    $file_problems[] = array($line, lang(array('string' => 'The status "{var:1}" is not Complete or Incomplete, so the record was imported as incomplete.', 'vars' => array(mb_strimwidth(trim((string) $row[$status_key]), 0, 60, '…', 'UTF-8')))));
+                }
+
                 $result = db_q($query, array((string) $custom_form_page_id, $complete, (string) $user['id'], (string) generate_form_reference_code(), (string) $user['id'])) or output_error('Query failed.');
                 
                 $submitted_form_id = mysqli_insert_id(db::$con);
