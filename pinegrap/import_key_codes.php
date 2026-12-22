@@ -188,6 +188,7 @@ if (!$_POST) {
     $summary = array('added' => 0, 'changed' => 0, 'unchanged' => 0);
     $problems = array();
     $offer_found = array();
+    $zero_codes = null;
     $next_line = 2;
 
     // loops through all rows of data in CSV file
@@ -231,6 +232,16 @@ if (!$_POST) {
 
         if (($problem === '') && !$existing && !isset($values['offer_code'])) {
             $problem = lang('Offer Code is required.');
+        }
+
+        // A code that is not on file may be one a spreadsheet changed when
+        // it saved the export.
+        if (($problem === '') && !$existing) {
+            if ($zero_codes === null) {
+                $zero_codes = db_values("SELECT code FROM key_codes WHERE code LIKE '0%'");
+            }
+
+            $problem = pg_key_code_import_damaged($values['code'], (array) $zero_codes);
         }
 
         if ($problem !== '') {

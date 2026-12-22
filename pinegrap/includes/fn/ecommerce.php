@@ -13138,6 +13138,30 @@ function pg_key_code_import_row($row, $columns, $date_format)
 }
 
 /**
+ * Why a code of the file that is not on file is not added: the spreadsheet
+ * the export was opened in changed it. Added as read, 123 stood beside the
+ * 00123 it was, and 1,23457E+15 was a code nobody holds.
+ *
+ * @param string $code         the code as the file has it
+ * @param array  $zero_codes   the codes on file that start with a zero
+ * @return string the reason, '' when the code can be added
+ */
+function pg_key_code_import_damaged($code, array $zero_codes)
+{
+    if (pg_sheet_shortened_number($code)) {
+        return lang(array('string' => 'The spreadsheet shortened the number {var:1}. Format the column as text and save the file again.', 'vars' => array($code)));
+    }
+
+    foreach ($zero_codes as $stored) {
+        if (pg_sheet_damaged_number($code, $stored)) {
+            return lang(array('string' => 'The spreadsheet dropped the leading zeros of {var:1}. Format the column as text and save the file again.', 'vars' => array($stored)));
+        }
+    }
+
+    return '';
+}
+
+/**
  * The rows of a code already there that belong to the offer code a file
  * line names (import_key_codes.php): the code has one row per offer in the
  * affiliate flows, and each line of an export updates its own. Offer codes

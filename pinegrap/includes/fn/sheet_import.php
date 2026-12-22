@@ -931,3 +931,52 @@ function pg_sheet_import_hint()
 {
     return '<div class="form-text">' . h(lang('A CSV file, or an .xlsx, .ods or .xls workbook. A workbook with more than one sheet asks which sheet to import.')) . '</div>';
 }
+
+/**
+ * Whether a cell is a long number as Excel saves it to a CSV file: a number
+ * of twelve digits or more is written the way the cell shows it
+ * (1,23457E+15), so its digits are lost.
+ *
+ * @param string $cell
+ * @return bool
+ */
+function pg_sheet_shortened_number($cell)
+{
+    return preg_match('/^\d(?:[.,]\d+)?E\+\d{2,}$/i', trim((string) $cell)) === 1;
+}
+
+/**
+ * Whether a cell is what a spreadsheet leaves of a stored number when it
+ * opens an exported file and saves it: the leading zeros or the plus sign
+ * dropped (06100 comes back as 6100), or a long number shortened to
+ * 9,05321E+11. An importer keeps the stored value then. Pure.
+ *
+ * @param string $cell    the cell of the imported file
+ * @param string $stored  the value on file
+ * @return bool
+ */
+function pg_sheet_damaged_number($cell, $stored)
+{
+    $cell = trim((string) $cell);
+    $stored = trim((string) $stored);
+
+    if (($cell === $stored) || (preg_match('/^\+?\d+$/', $stored) !== 1)) {
+        return false;
+    }
+
+    $digits = ltrim($stored, '+0');
+
+    if (preg_match('/^\d+$/', $cell) === 1) {
+        return (strlen($cell) < strlen($stored)) && ($cell === (($digits === '') ? '0' : $digits));
+    }
+
+    if (!pg_sheet_shortened_number($cell) || ($digits === '')) {
+        return false;
+    }
+
+    list($figure, $power) = explode('E+', strtoupper(str_replace(',', '.', $cell)));
+    $decimals = (strpos($figure, '.') === false) ? 0 : (strlen($figure) - 2);
+    list($stored_figure, $stored_power) = explode('E+', strtoupper(sprintf('%.' . $decimals . 'e', (float) $digits)));
+
+    return ($figure === $stored_figure) && ((int) $power === (int) $stored_power);
+}
