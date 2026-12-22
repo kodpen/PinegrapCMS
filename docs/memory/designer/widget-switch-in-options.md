@@ -9,8 +9,8 @@ description: The widget switch in the designer's Options panel: from a part insi
 - Owner (2026-12-20): from a selected part the panel reaches the widget's options, and the two sets are never drawn mixed (`workflow/decisions-made-product-269.md`).
 
 ## What does each button do?
-- Right: selects the widget's placement (on the page first, else inside a component on the page), so the panel is the one of its outer box, on Content. No second subject is given to the panel: every section reads `selectedNode`.
-- A kind may open on a section of its own (`SECTIONS` in the module): comments on `sd-cmt-settings`, a custom form on `sd-sw-cf-source`; the others open at the top. A new kind is one line there.
+- Right: selects the widget's placement (the copy the part was picked in, [[widget-copies-on-canvas]]; else on the page first, else inside a component on the page), so the panel is the one of its outer box, on Content. No second subject is given to the panel: every section reads `selectedNode`.
+- A kind may open on a section of its own (`SECTIONS` in the module): comments on `sd-cmt-settings`, a custom form on `sd-sw-cf-source`; the others open at the top. A new kind is one line there. The scroll is at once, never smooth: the lists a panel asks for draw it again at the scroll it has then, which left the first opening at the top (#17712).
 - Left: selects the part again, on the tab and at the scroll it was left (`_sdWsStart`, read once by `renderProperties()`).
 - The element toolbar's "Comment settings" and "Form settings" buttons call the same switch. The keyboard focus stays on the pressed button over the redraw.
 
@@ -30,4 +30,4 @@ description: The widget switch in the designer's Options panel: from a part insi
 ## Where is it tested?
 - `tests/designer_widget_switch_test.php`.
 
-Related: docs/memory/designer/comments-widget-panel.md, docs/memory/designer/custom-form-settings-shortcut.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/designer/designer-options-section-cards.md
+Related: docs/memory/designer/widget-switch-hunt.md, docs/memory/designer/comments-widget-panel.md, docs/memory/designer/custom-form-settings-shortcut.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/designer/designer-options-section-cards.md

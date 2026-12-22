@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The channel's agents as ws_message_seen_agents_of() gives them.
@@ -101,7 +102,7 @@ function test_workspace_message_seen_agent_row_words()
 // seenByParts() cut out of workspace.js and run with Node; null without it.
 function workspace_message_seen_agents_test_parts($cases)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n    function seenByParts\(data\) \{\n.*?\n    \}\n/s', $js, $match) || !function_exists('exec')) {
 		return null;
@@ -131,7 +132,7 @@ function workspace_message_seen_agents_test_parts($cases)
 
 function test_workspace_message_seen_agents_drawer_parts()
 {
-	pg_assert_contains('function seenByParts(data)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	pg_assert_contains('function seenByParts(data)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 
 	$person = array('id' => 1, 'name' => 'Ayşe');
 	$agent = array('key' => 'agent-7', 'name' => 'Mimar');
@@ -154,7 +155,7 @@ function test_workspace_message_seen_agents_drawer_parts()
 
 function test_workspace_message_seen_agents_texts()
 {
-	$texts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$texts = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('seen_by_quiet', 'seen_by_agents_help') as $key) {
 		pg_assert_contains("'" . $key . "'", $texts, $key . ' has its text');

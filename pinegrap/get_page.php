@@ -510,9 +510,10 @@ case 'registration':
 	break;
 case 'membership':
 	// if user is not logged in or has an invalid login, then forward user to Membership Entrance page
+	// (the site's designed sign-in page when it has one, see pg_sw_sign_in_url())
 	if (pg_session_signed_in() == false)
 	{
-		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(REQUEST_URL, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(REQUEST_URL)), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 	}
 	// if user does not have edit rights to this folder, then we need to validate membership

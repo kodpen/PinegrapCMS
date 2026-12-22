@@ -20,13 +20,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!function_exists('ws_record_loader')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 }
 
 function workspace_datetime_source($path)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function test_workspace_date_inputs_carry_their_hook()
@@ -119,7 +121,7 @@ function test_workspace_recurrence_end_date_box()
 function test_workspace_timeline_dates_are_named_and_fit()
 {
 	$src = workspace_datetime_source('assets/js/workspace.js');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("var dates = el('div', 'd-flex gap-1 ws-tl-dates');", $src);
 	pg_assert_contains('input.placeholder = label;', $src, 'the label is the placeholder too');

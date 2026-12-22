@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_offer_pick_list_escapes_description()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$start = strpos($source, 'function select_offer(');
 	pg_assert_true($start !== false, 'select_offer() exists');
 	$end = strpos($source, "\nfunction ", $start + 1);

@@ -675,3 +675,40 @@ function test_courses_preview_draws_one_buy_box()
 		pg_assert_same($drawn, count($tree['children']), "max_results $most: $drawn drawn");
 	}
 }
+
+// The shared "Ask" is a request and "Submitted" a column of dates in the
+// panel; a lesson's question button and an assignment's status have words
+// of their own meaning.
+function test_courses_question_button_and_status_words()
+{
+	$text = '';
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-courses{,/*}.php', GLOB_BRACE) as $file) {
+		$text .= file_get_contents($file);
+	}
+	foreach (array('Ask', 'Submitted') as $shared) {
+		pg_assert_true(strpos($text, "lang('" . $shared . "')") === false, "the school does not use the shared key: $shared");
+	}
+	$map = pg_test_language_map('tr');
+	pg_assert_same('Soruyu gönder', $map['Send question']);
+	pg_assert_same('Gönderildi', $map['Sent']);
+}
+
+// The about page's figures stand beside a picture, in half the page: two by
+// two there, a quarter of that column is narrower than "12,000+".
+function test_courses_about_figures_stand_two_by_two()
+{
+	$t = _test_courses_load();
+	$widths = array();
+	foreach ($t['pages'] as $page) {
+		if (!in_array($page['key'], array('home', 'about'), true)) continue;
+		$nodes = array();
+		_test_courses_nodes($page['tree'], $nodes);
+		foreach ($nodes as $n) {
+			if ((($n['type'] ?? '') !== 'col') || !isset($n['children'][0]['children'][0]['props']['cssClass'])) continue;
+			if (strpos($n['children'][0]['children'][0]['props']['cssClass'], 'display-6') === false) continue;
+			$widths[$page['key']][] = $n['props']['md'];
+		}
+	}
+	pg_assert_same(array('3', '3', '3', '3'), $widths['home'] ?? array(), 'four in a row over the whole page');
+	pg_assert_same(array('6', '6', '6', '6'), $widths['about'] ?? array(), 'two by two in half the page');
+}

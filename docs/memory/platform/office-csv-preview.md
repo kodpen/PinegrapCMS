@@ -9,6 +9,7 @@ module: office
 - Only looked at: `pg_office_preview_kind()` gives `csv`, while `pg_office_kind()`, which every edit asks, still gives ''. The file window keeps opening it in the text editor and a channel keeps its Edit text window: that is where it is changed. Editing a .csv as a sheet is not built (`office-files-scope.md`).
 
 ## How are the character set and the separator guessed?
+- A UTF-16 byte order mark (Excel's and other programs' "Unicode" export, tabs between the cells): converted to UTF-8 first (`pg_csv_utf16_mark_encoding()`), whichever set is chosen above the sheet; the answer's `csv` says utf-8. Before, it was read as Windows-1254: one cell a line with a NUL after each letter.
 - Character set (`pg_office_csv_encoding()`): a UTF-8 byte order mark, or bytes that are all valid UTF-8, read as UTF-8; anything else as Windows-1254, which Excel and older programs on a Turkish Windows save in, converted by the code page's table (`pg_mail_single_byte_to_utf8()`). The mark is never shown; a byte that is not UTF-8, read as UTF-8, shows as U+FFFD.
 - Separator (`pg_office_csv_delimiter()`): of comma, semicolon and tab, the one that splits the first 20 records (of the first 64 KB) into the same number of cells, two or more, most often; then the one giving more cells; then the name's own, tab for .tsv and comma otherwise, which is also the answer for one column. A separator inside quotes is not counted, so Turkish Excel's semicolon file with decimal commas reads as semicolon.
 

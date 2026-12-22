@@ -21,11 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
 
 function checkout_blocks_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of the named function, up to the next function at the same indentation.
@@ -227,7 +228,7 @@ function test_checkout_blocks_section_twins()
 // The plans the canvas lists are the ones the box's script writes.
 function test_checkout_blocks_installment_plans_markup()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
 	$plans = checkout_blocks_test_run('_sdInstallmentPlansHtml([{ n: 1, label: "Single payment", total: "$10.00", increase: "" }, { n: 3, label: "3x $3.40", total: "$10.20", increase: "$0.20" }], 1)');
 	if ($plans === null) {
 		return;
@@ -245,7 +246,7 @@ function test_checkout_blocks_installment_plans_markup()
 // opens the three parts.
 function test_checkout_blocks_wiring()
 {
-	$op = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php');
+	$op = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php');
 	$publish = strpos($op, "if (pg_sw_list_wanted('checkout')) pg_sw_list_publish('checkout', pg_op_list_rows(\$d));");
 	pg_assert_true($publish !== false, 'the renderer publishes the lists');
 	// The lists a tree holds are known once it is drawn: published before,
@@ -276,12 +277,12 @@ function test_checkout_blocks_wiring()
 	// The architect's note (channel 6539): the bullets clear the frame's
 	// line, the words stay where the site puts them.
 	pg_assert_contains("'ul > .sd-wrap > .sd-loop-area, ol > .sd-wrap > .sd-loop-area { margin-left:-.5rem; padding-left:.5rem; width:calc(100% + .5rem); }'", $js);
-	$starters = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_starters.php');
+	$starters = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_starters.php');
 	pg_assert_contains("pg_op_part('applied_gift_cards')", $starters, 'the server\'s layouts open the gift cards too');
 	pg_assert_same(false, strpos($starters, "_pg_st_keep('section:applied_gift_cards')"), 'no layout looks for the old section');
 	pg_assert_contains("pg_op_part('order_recipients')", $starters, 'nor for the recipients\' section');
 	pg_assert_same(false, strpos($starters, "_pg_st_keep('section:order_recipients')"), 'the recipients come open');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'installments'         => (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY === 'Iyzipay'", $screen);
 }
 

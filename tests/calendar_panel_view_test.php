@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_calendar_availability_icon_site_keeps_its_dot()
 {
 	pg_assert_same('<span style="color: green; font-weight: bold; font-size: 130%; margin-right: .25em">&#9679;</span>', pg_calendar_availability_icon(true, false));
@@ -37,8 +39,8 @@ function test_calendar_availability_icon_panel_names_what_it_means()
 
 function test_calendar_panel_view_markup()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// A removed instance was drawn like a live one: the class had no rule.
 	pg_assert_contains('.calendar_event_exception,', $css);
@@ -60,7 +62,7 @@ function test_calendar_panel_view_markup()
 // md: classes keep the wide layout as it was.
 function test_calendar_panel_head_is_two_phone_rows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
 	pg_assert_same(2, substr_count($source, '<div class="pg-toolbar-head">'));
 	pg_assert_contains('<form id="form" method="get" class="row gx-0 md:gx-7 md:justify-content-end pg-toolbar-tools">', $source);
@@ -75,7 +77,7 @@ function test_calendar_panel_head_is_two_phone_rows()
 
 function test_calendar_panel_has_no_upcoming_view()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/calendars.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/calendars.php');
 
 	// The panel never fills the events' calendars the upcoming list reads.
 	pg_assert_contains("array('', 'monthly', 'weekly'), true)", $source);
@@ -88,7 +90,7 @@ function test_calendar_panel_has_no_upcoming_view()
 // site keeps its markup.
 function test_calendar_panel_month_box_holds_its_hidden_labels()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
 	pg_assert_contains("\$output_calendar = '<div class=\"monthly' . (\$user ? ' position-relative' : '') . '\">", $source);
 }
@@ -105,7 +107,7 @@ function test_calendar_occurrence_query_names_a_repeat()
 // the first occurrence and showed and saved its Remaining Spots.
 function test_calendar_every_view_links_the_occurrence()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 	$start = strpos($source, 'function get_calendar(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 

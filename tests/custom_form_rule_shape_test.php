@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_cf_shape_vectors()
 {
 	$data = json_decode((string)file_get_contents(dirname(__FILE__) . '/fixtures/form_rules/vectors.json'), true);
@@ -251,7 +253,7 @@ function test_custom_form_rule_shape_old_rule_parity()
 
 function test_custom_form_rule_shape_script()
 {
-	$fn    = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$fn    = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($fn, 'function pg_cf_validation_script()');
 	$body  = substr($fn, $start, strpos($fn, "\n}\n", $start) - $start);
 	pg_assert_contains('pg_cf_rules_script_source()', $body, 'the twin goes inline');

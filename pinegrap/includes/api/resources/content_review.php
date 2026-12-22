@@ -375,6 +375,22 @@ function api_content_review_update_plan(array $sent, $stored, $owner_id, $role) 
 
 }
 
+// What a dry run tells of a plan (api_content_review_update_plan()), pure: the
+// item as the writes would leave it. "reviewed" is written last and moves the
+// date to $today plus the interval, or clears it.
+function api_content_review_planned($kind, $item_id, array $plan, $today) {
+
+	return array(
+		'kind'            => (string)$kind,
+		'id'              => (int)$item_id,
+		'user_id'         => ($plan['user_id'] > 0) ? $plan['user_id'] : null,
+		'review_on'       => $plan['reviewed'] ? pg_content_review_next_date($today, $plan['interval_months']) : $plan['review_on'],
+		'interval_months' => $plan['interval_months'],
+		'reviewed'        => $plan['reviewed']
+	);
+
+}
+
 // POST /content-review/{kind}/{id}
 function api_content_review_update($params) {
 
@@ -441,14 +457,7 @@ function api_content_review_update($params) {
 
 	}
 
-	api_dry_run_stop('update', 'content_review', array(
-		'kind'            => $kind,
-		'id'              => $item_id,
-		'user_id'         => ($plan['user_id'] > 0) ? $plan['user_id'] : null,
-		'review_on'       => $plan['review_on'],
-		'interval_months' => $plan['interval_months'],
-		'reviewed'        => $plan['reviewed']
-	));
+	api_dry_run_stop('update', 'content_review', api_content_review_planned($kind, $item_id, $plan, pg_content_review_today()));
 
 	if ($plan['save'] && (pg_content_review_save($kind, $item_id, $plan['user_id'], $plan['review_on'], $plan['interval_months']) !== '')) {
 

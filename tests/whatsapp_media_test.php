@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_media.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/whatsapp/cloud_api.php');
@@ -80,7 +81,7 @@ function test_whatsapp_media_size()
 function test_whatsapp_media_wiring()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_contains('pg_whatsapp_media_run(', $read('job.php'), 'the general job fetches');

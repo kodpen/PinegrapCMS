@@ -403,6 +403,28 @@ function erp_api_purchase_order_answer($order_id, $status = 200)
 }
 
 /**
+ * The place of the first line sent with a key the order does not carry, or
+ * -1 when there is none. Such a line would be a new one to the invoices and
+ * drafts made from the order, and what came against it would not count.
+ *
+ * @param array $lines  From erp_api_lines_in(), source_line '' for a new line
+ * @param array $kept   The order's lines, erp_purchase_order_lines()
+ * @return int
+ */
+function erp_api_purchase_order_unknown_key($lines, $kept)
+{
+    $known = array_map('strtolower', array_column($kept, 'source_line'));
+
+    foreach (array_values($lines) as $index => $line) {
+        if (($line['source_line'] !== '') && !in_array(strtolower($line['source_line']), $known, true)) {
+            return $index;
+        }
+    }
+
+    return -1;
+}
+
+/**
  * An order as erp_purchase_order_save() takes it - the shape the panel's form
  * reads - from what was sent over the order as it is kept. The day the goods
  * are expected travels as due_date, the way the form sends it.
@@ -433,8 +455,11 @@ function erp_api_purchase_order_in($params, $order)
 
     $account_id = $sent('account_id') ? (int) $params['account_id'] : (int) ($kept['account_id'] ?? 0);
 
-    if (!is_array(erp_account($account_id))) {
-        api_fail_validation(lang('Choose an account.'), 'account_id');
+    // An account kept as a customer only is refused by the save too.
+    $account_refusal = erp_purchase_order_account_refusal(erp_account($account_id), (int) ($kept['account_id'] ?? 0));
+
+    if ($account_refusal !== '') {
+        api_fail_validation($account_refusal, 'account_id');
     }
 
     $header = erp_api_document_header($params, $kept, 'expected_date', 'expected_date');
@@ -442,6 +467,11 @@ function erp_api_purchase_order_in($params, $order)
     // A line sent back with its key stays the line it was, so the drafts made
     // from the order keep counting against it. A new order gives the keys.
     $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key') : erp_purchase_order_lines($order);
+
+    if ($sent('lines') && !empty($order) && (($unknown = erp_api_purchase_order_unknown_key($lines, erp_purchase_order_lines($order))) >= 0)) {
+        $field = 'lines[' . $unknown . '].key';
+        api_fail_validation(lang(array('string' => '{var:1} is not the key of a purchase order line.', 'vars' => $field)), $field);
+    }
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {
         api_fail_validation(lang('The goods cannot be expected before the order\'s date.'), 'expected_date');
@@ -506,6 +536,11 @@ function erp_api_purchase_orders_update($params)
     $saved = erp_purchase_order_save($data, (int) $order['id'], erp_api_owner()['id']);
 
     if (empty($saved['success'])) {
+        // Goods came in against it, or it was cancelled, meanwhile.
+        if (!erp_purchase_order_editable(erp_api_purchase_order_for_write((int) $order['id']))) {
+            api_fail(409, 'purchase_order_not_editable', lang('Only an open or sent purchase order can be changed.'));
+        }
+
         api_fail_validation((string) $saved['error'], erp_api_document_field((string) $saved['field'], array('due_date' => 'expected_date')));
     }
 
@@ -555,23 +590,30 @@ function erp_api_purchase_orders_invoice($params)
         api_fail_validation(lang('Choose an account.'), 'id');
     }
 
-    $lines = 0;
-
-    foreach ($progress as $row) {
-        $lines += ((float) $row['remaining'] > 0) ? 1 : 0;
-    }
+    // The draft the order becomes, checked as its save will check it: a
+    // currency taken off the list, or a total today's rate cannot convert,
+    // is refused on a rehearsal too.
+    $built = erp_api_document_check(erp_purchase_order_invoice_data($order, $progress, (int) erp_api_owner()['id']),
+        array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id'));
 
     api_dry_run_stop('created', 'erp_invoice', array(
         'status' => 'draft',
         'direction' => 'purchase',
         'purchase_order_id' => (int) $order['id'],
         'issue_date' => date('Y-m-d'),
-        'lines' => $lines,
+        'lines' => count($built['lines']),
     ));
 
     $made = erp_purchase_order_to_invoice((int) $order['id'], erp_api_owner()['id']);
 
     if (empty($made['success'])) {
+        // Another request drafted what was left, or cancelled it, meanwhile.
+        $now = erp_api_purchase_order_for_write((int) $order['id']);
+
+        if (($refusal = erp_purchase_order_invoice_refusal($now, erp_purchase_order_order_progress($now))) !== '') {
+            api_fail(409, 'purchase_order_not_invoiceable', $refusal);
+        }
+
         api_fail_validation((string) $made['error'], 'id');
     }
 

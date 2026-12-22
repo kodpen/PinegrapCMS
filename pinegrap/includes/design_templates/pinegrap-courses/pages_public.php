@@ -31,8 +31,9 @@ $course_card = function ($key) use ($col, $widget) {
     return $col(array($widget('course_card_' . $key)), '6', '4');
 };
 
-// The school's figures, in a row of four.
-$figure_row = function ($class = '') use ($figures, $el, $row, $col, $span) {
+// The school's figures, in a row of four; $md 6 stacks them two by two where
+// the row is half a page wide and a quarter of it is too narrow for a number.
+$figure_row = function ($class = '', $md = '3') use ($figures, $el, $row, $col, $span) {
     $cols = array();
     foreach ($figures as $f) {
         $cols[] = $col(array(
@@ -40,7 +41,7 @@ $figure_row = function ($class = '') use ($figures, $el, $row, $col, $span) {
                 $span($f['value'], 'd-block display-6 fw-bold text-primary', lang('Number')),
                 $span($f['label'], 'small text-body-secondary', lang('Label')),
             )),
-        ), '3', '', '', '6');
+        ), $md, '', '', '6');
     }
     return $row($cols, '4', '', $class);
 };
@@ -581,7 +582,7 @@ $public_pages[] = array(
                         $heading('h2', lang('From evening classes to a school online'), 'h3 fw-bold mb-3'),
                         $para(lang('We began with evening classes for friends who wanted to change careers. When the classes filled up, we recorded them and kept what worked: short lessons, one project, and answers from a real person.'), 'text-body-secondary'),
                         $para(lang('Every course is planned, recorded and kept up to date by its instructor, and every project gets written feedback.'), 'text-body-secondary mb-4'),
-                        $figure_row('text-start'),
+                        $figure_row('text-start', '6'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),

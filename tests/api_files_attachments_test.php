@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 
 // The shared condition keeps the public-folder rule and leaves attachments out.
 function test_api_files_public_clause_leaves_out_attachments()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 	$clause = pg_files_public_sql_for(array(2));
 
 	pg_assert_contains('return pg_files_public_sql();', $source, 'the resolved public folders');
@@ -34,7 +35,7 @@ function test_api_files_public_clause_leaves_out_attachments()
 // The list, its count and the single read all go through that condition.
 function test_api_files_reads_use_the_public_clause()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 
 	foreach (array('api_files_list', 'api_files_get') as $function) {
 		$start = strpos($source, 'function ' . $function . '(');

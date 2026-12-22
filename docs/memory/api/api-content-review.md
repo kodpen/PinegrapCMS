@@ -13,7 +13,7 @@ description: GET /content-review and POST /content-review/{kind}/{id} (CH4): the
 - No name search and no other sort: a record's name is a subquery.
 
 ## Where is the dry run?
-- After every check (item, role 3 rule, date, person), directly above the first write; it answers what would be written.
+- After every check (item, role 3 rule, date, person), directly above the first write; it answers the item as the writes would leave it (`api_content_review_planned()`): with `reviewed` the date is today plus the interval, or null without one, not the date sent.
 
 ## Who may call it?
 - Scopes `content_review:read` / `content_review:write`, their own group in `api_scope_groups()`, offered to roles 0-3 (`api_owner_scopes()`), since the screen opens to a user (role 3) too. Architect (2026-11-16, agent channel message 7025): this pair, not `pages:*`, which ends at role 2; opening it to role 3 would open every page endpoint. Roles 0-2 see the screen's rows.

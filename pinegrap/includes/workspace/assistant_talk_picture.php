@@ -274,7 +274,7 @@ function ws_talk_picture_card($picture, $name, $base, $site)
 
     return array(
         'file_id' => $file_id,
-        'name'    => (string) $name,
+        'name'    => pg_row_own_name((string) $name, $file_id),
         'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)),
         'width'   => $width,
         'height'  => $height,

@@ -19,15 +19,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function product_group_status_followups_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
 }
 
 // The body of update_tag_cloud_keywords_for_search_results_page_product_group().
 function product_group_status_followups_test_rebuild()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 	$start = strpos($source, 'function update_tag_cloud_keywords_for_search_results_page_product_group(');
 
 	if ($start === false) {

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 function test_waf_deny_kind()
@@ -86,7 +87,7 @@ function test_waf_deny_texts()
 // refusal, whether a ban now covers the address.
 function test_waf_deny_uses_the_kind()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_deny($status');
 	$body = substr($waf, $start, strpos($waf, "\nfunction ", $start + 1) - $start);
 

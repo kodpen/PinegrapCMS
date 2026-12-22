@@ -95,7 +95,7 @@ function test_application_queue_previous_and_next()
 
 function test_my_reviews_opens_by_membership_and_reads_only_own_reviews()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/my_reviews.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/my_reviews.php');
 
 	// No Forms right asked; the review is looked up with the signed-in user.
 	pg_assert_false(strpos($source, 'validate_forms_access') !== false, 'no Forms gate');

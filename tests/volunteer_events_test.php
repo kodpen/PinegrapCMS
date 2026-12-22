@@ -204,3 +204,13 @@ function test_api_volunteer_day_valid()
 	pg_assert_false(api_volunteer_day_valid('2026-02-30'), 'no such day');
 	pg_assert_false(api_volunteer_day_valid('5.12.2026'), 'another form');
 }
+
+// The shared db_items() answers a failed query with an HTML page and status
+// 200; api_rows() answers the 500 envelope with a request id.
+function test_api_volunteer_reads_fail_as_the_api_does()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/volunteers.php');
+
+	pg_assert_same(0, preg_match_all('/\bdb_(items|item|value|values)\(/', $source), 'no read through the page helpers');
+	pg_assert_same(5, preg_match_all('/\bapi_rows\(/', $source), 'programmes, their counts, shifts, their places, hours');
+}

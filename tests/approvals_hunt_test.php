@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Function definitions only: nothing in the file runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 
@@ -110,7 +112,7 @@ function test_approvals_hunt_close_settles_an_expired_request_as_expired()
 function approvals_hunt_function_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -126,7 +128,7 @@ function test_approvals_hunt_a_deleted_request_message_closes_the_request()
 	pg_assert_true(strpos($source, "'withdrawn'") !== false, 'it settles the request as withdrawn');
 	pg_assert_true(strpos($source, "closed_at") !== false, 'only an open request');
 
-	$messages = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$messages = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$start = strpos($messages, 'function ws_message_delete($viewer');
 	$end = strpos($messages, "\n}\n", $start);
 	pg_assert_true(($start !== false) && (strpos(substr($messages, $start, $end - $start), 'ws_approval_message_deleted(') !== false),

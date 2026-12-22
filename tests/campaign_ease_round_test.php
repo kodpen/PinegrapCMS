@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 
@@ -31,7 +32,7 @@ function campaign_ease_posted_names()
 		. pg_email_campaign_from_card(array())
 		. pg_email_campaign_schedule_card('', false, true)
 		. pg_email_campaign_purpose_card('commercial')
-		. file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 
 	preg_match_all('/\bname="([a-z_]+)/', $html, $match);
 	$names = array_values(array_unique($match[1]));
@@ -58,7 +59,7 @@ function test_campaign_ease_posted_names_unchanged()
 		'subject',
 		'submit_create',
 	), campaign_ease_posted_names(), 'New Campaign posts the same fields');
-	pg_assert_contains('get_token_field()', file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php'), 'the token field stays');
+	pg_assert_contains('get_token_field()', pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php'), 'the token field stays');
 }
 
 function test_campaign_ease_purpose_in_plain_words()
@@ -77,7 +78,7 @@ function test_campaign_ease_purpose_in_plain_words()
 
 function test_campaign_ease_recipients_without_banners()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 	pg_assert_false(strpos($src, 'alert theme-primary') !== false, 'no banner above the groups');
 	pg_assert_false(strpos($src, 'alert theme-secondary') !== false, 'no box round the extra address');
 	pg_assert_contains('aria-describedby="contact_groups_help"', $src, 'the groups table is described by its help line');
@@ -94,7 +95,7 @@ function campaign_ease_edit_posted_names()
 		. pg_email_campaign_from_card(array())
 		. pg_email_campaign_schedule_card('', false, true)
 		. pg_email_campaign_purpose_card('commercial')
-		. file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
 
 	preg_match_all('/\bname="([a-z_]+)/', $html, $match);
 	$names = array_values(array_unique($match[1]));
@@ -127,13 +128,13 @@ function test_campaign_ease_edit_posted_names_unchanged()
 
 function test_campaign_ease_groups_table_stacks_on_a_phone()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 	pg_assert_contains('<table class="table pg-campaign-groups"', $src, 'the groups table carries its phone class');
 	foreach (array('Ignore' => 'ignored', 'Include' => 'included', 'Exclude' => 'excluded') as $label => $value) {
 		pg_assert_contains('data-label="' . "' . h(lang('" . $label . "')) . '" . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . "' . \$id . '" . '" value="' . $value . '"', $src, 'the ' . $value . ' cell names its column');
 	}
 
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_contains('.pg-campaign-groups tbody > tr > td:first-child { grid-column: 1 / -1;', $css, 'on a phone the group name takes the whole width');
 }
 
@@ -160,13 +161,13 @@ function test_campaign_ease_send_time_says_it_waits_on_new_campaign()
 	pg_assert_false(strpos(pg_email_campaign_schedule_card('', false, true), $wait) !== false, 'Edit Campaign does not say it');
 	pg_assert_same('', pg_email_campaign_schedule_card('', false, false, null, true), 'no card while the campaign job is off');
 
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 	pg_assert_contains("pg_email_campaign_posted_text(\$_POST, 'start_time') : null,\n                        // Create stores the campaign paused.\n                        true\n", $src, 'New Campaign asks for the line');
 }
 
 function test_campaign_ease_edit_recipients_take_the_look()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
 	pg_assert_false(strpos($src, 'Send message to all Subscribers in my selected Contact Groups') !== false, 'the old banner sentence is gone');
 	pg_assert_false(strpos($src, 'alert theme-warning') !== false, 'no warning box round the excluded groups');
 	pg_assert_false(strpos($src, 'alert theme-secondary') !== false, 'no grey box round an address');

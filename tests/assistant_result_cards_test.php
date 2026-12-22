@@ -115,7 +115,7 @@ function test_assistant_result_document_write_keeps_newest()
 	$source = assistant_result_cards_test_source('includes/workspace/assistant_talk_results.php', 'ws_talk_document_write');
 
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', $source, 'only in a talk');
-	pg_assert_contains('-WS_TALK_DOCUMENTS', $source, 'the newest kept');
+	pg_assert_contains('ws_talk_documents_add(', $source, 'the newest kept');
 	pg_assert_false(strpos($source, 'ws_store_file_bytes') !== false, 'never a file');
 	pg_assert_false(strpos($source, 'INSERT') !== false, 'no row');
 }
@@ -143,6 +143,8 @@ function test_assistant_result_video_card()
 	$gone = ws_talk_video_card($video, 'spring sale.mp4', false, '/pinegrap/', '/');
 
 	pg_assert_same('/pinegrap/view_folders.php?file=31&window=1', $gone['open'], 'the canvas gone');
+	pg_assert_same('sale.mp4', ws_talk_video_card($video, 'pgbin_31_sale.mp4', true, '/', '/')['name'], 'a file in the Recycle Bin, under its own name');
+	pg_assert_same('/pgbin_31_sale.mp4', ws_talk_video_card($video, 'pgbin_31_sale.mp4', true, '/', '/')['url'], 'the address stays the stored one');
 	pg_assert_same(null, ws_talk_video_card($video, '', true, '/', '/'), 'the video gone');
 	pg_assert_same(null, ws_talk_video_card(array('file_id' => 0), 'x.mp4', false, '/', '/'));
 }
@@ -210,4 +212,25 @@ function test_assistant_result_words()
 	foreach (array('open', 'save_note', 'send_channel', 'draw_again', 'draw_again_video_text', 'doc_title', 'doc_channel', 'doc_saved', 'doc_sent', 'doc_open_note', 'doc_no_channel', 'doc_send_line', 'doc_note_line', 'send', 'cancel') as $key) {
 		pg_assert_true(isset($words[$key]) && ($words[$key] !== ''), $key . ' is given');
 	}
+}
+
+// An answer carries four documents: a fifth took the first one's place while
+// the assistant was told only that the new one is shown.
+function test_assistant_result_cards_a_document_left_out_is_told()
+{
+	$kept = array();
+
+	foreach (array('One', 'Two', 'Three', 'Four') as $title) {
+		$added = ws_talk_documents_add($kept, array('title' => $title, 'text' => 'x'));
+		$kept = $added['documents'];
+		pg_assert_same(array(), $added['left'], $title . ' fits');
+	}
+
+	$fifth = ws_talk_documents_add($kept, array('title' => 'Five', 'text' => 'x'));
+	pg_assert_same(array('Two', 'Three', 'Four', 'Five'), array_column($fifth['documents'], 'title'));
+	pg_assert_same(array('One'), $fifth['left']);
+
+	pg_assert_same('Shown under your answer as "Five". Do not repeat its text.', ws_talk_document_note('Five', array()));
+	pg_assert_contains('"One" is no longer shown', ws_talk_document_note('Five', array('One')));
+	pg_assert_contains('ws_talk_document_note(', assistant_result_cards_test_source('includes/workspace/assistant_talk_results.php', 'ws_talk_document_write'));
 }

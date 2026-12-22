@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/aws_sign.php');
 
 // One case: its context, and request.txt read into method, path, query,
@@ -24,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/aws_sign.php');
 function aws_sign_test_case($name)
 {
 	$directory = dirname(__FILE__) . '/fixtures/aws_sigv4/' . $name;
-	$context = json_decode(file_get_contents($directory . '/context.json'), true);
+	$context = json_decode(pg_test_read_source($directory . '/context.json'), true);
 	$raw = str_replace("\r\n", "\n", file_get_contents($directory . '/request.txt'));
 	$parts = explode("\n\n", $raw, 2);
 	$lines = explode("\n", $parts[0]);

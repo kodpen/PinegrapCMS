@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -175,7 +177,7 @@ function test_api_privacy_request_detail()
 // Before the table exists the request routes answer 503, not an empty list.
 function test_api_privacy_requests_503_before_the_table()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/privacy.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/privacy.php');
 
 	foreach (array('function api_privacy_requests_list(', 'function api_privacy_request_read(') as $head) {
 		$handler = substr($file, strpos($file, $head));

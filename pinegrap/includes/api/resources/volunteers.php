@@ -35,7 +35,7 @@ function api_volunteer_programmes_seen($owner, $programme_id = 0) {
 
 	$list = array();
 
-	foreach ((array)db_items("SELECT * FROM volunteer_programmes" . (((int)$programme_id > 0) ? " WHERE id = '" . (int)$programme_id . "'" : '') . " ORDER BY id") as $row) {
+	foreach (api_rows("SELECT * FROM volunteer_programmes" . (((int)$programme_id > 0) ? " WHERE id = '" . (int)$programme_id . "'" : '') . " ORDER BY id") as $row) {
 
 		$programme = pg_volunteer_programme_decode($row);
 		$programme['roles'] = pg_volunteer_roles_live($programme['roles'], pg_volunteer_course_ids());
@@ -118,7 +118,7 @@ function api_volunteer_programmes_for($owner, $params) {
 
 	if ($programmes) {
 
-		foreach ((array)db_items("SELECT programme_id, state, COUNT(*) AS n FROM volunteers WHERE programme_id IN (" . implode(', ', array_keys($programmes)) . ") GROUP BY programme_id, state") as $row) {
+		foreach (api_rows("SELECT programme_id, state, COUNT(*) AS n FROM volunteers WHERE programme_id IN (" . implode(', ', array_keys($programmes)) . ") GROUP BY programme_id, state") as $row) {
 
 			$counts[(int)$row['programme_id']][(string)$row['state']] = (int)$row['n'];
 
@@ -286,7 +286,7 @@ function api_volunteer_shifts_for($owner, $params) {
 
 	$shifts = array();
 
-	foreach ((array)db_items($sql . " ORDER BY start_time, id LIMIT " . ($limit + 1)) as $row) {
+	foreach (api_rows($sql . " ORDER BY start_time, id LIMIT " . ($limit + 1)) as $row) {
 
 		$shifts[(int)$row['id']] = pg_volunteer_shift_decode($row);
 
@@ -306,7 +306,7 @@ function api_volunteer_shifts_for($owner, $params) {
 
 	if ($shifts) {
 
-		foreach ((array)db_items("SELECT shift_id, role, state, COUNT(*) AS n FROM volunteer_signups WHERE shift_id IN (" . implode(', ', array_keys($shifts)) . ") AND state IN ('signed', 'waiting') GROUP BY shift_id, role, state") as $row) {
+		foreach (api_rows("SELECT shift_id, role, state, COUNT(*) AS n FROM volunteer_signups WHERE shift_id IN (" . implode(', ', array_keys($shifts)) . ") AND state IN ('signed', 'waiting') GROUP BY shift_id, role, state") as $row) {
 
 			$shifts[(int)$row['shift_id']][($row['state'] === 'signed') ? 'filled' : 'waiting'][(string)$row['role']] = (int)$row['n'];
 
@@ -462,7 +462,7 @@ function api_volunteer_hours_for($owner, $params) {
 
 	}
 
-	$rows = (array)db_items($sql . " ORDER BY volunteer_signups.id DESC LIMIT " . ($limit + 1));
+	$rows = api_rows($sql . " ORDER BY volunteer_signups.id DESC LIMIT " . ($limit + 1));
 
 	$next = null;
 

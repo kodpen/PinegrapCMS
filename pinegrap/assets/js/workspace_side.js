@@ -2394,12 +2394,7 @@
             draw();
 
             if (API_URL) {
-                fetch(API_URL, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'tour_seen', key: card.key, token: (typeof window.software_token !== 'undefined') ? window.software_token : '' })
-                }).catch(function () {});
+                request('tour_seen', { key: card.key }).catch(function () {});
             }
         });
         head.appendChild(close);
@@ -2488,14 +2483,22 @@
         });
     }
 
-    // One action of the panel's api.php (includes/workspace/actions.php).
-    function request(action) {
+    // One action of the panel's api.php (includes/workspace/actions.php),
+    // sent again once when the page's token had gone stale
+    // (window.pgPanelToken, backend.src.js).
+    function request(action, data) {
+        return window.pgPanelToken ? window.pgPanelToken.ask(function () {
+            return requestOnce(action, data);
+        }) : requestOnce(action, data);
+    }
+
+    function requestOnce(action, data) {
         return fetch(API_URL, {
             method: 'POST',
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: action, token: (typeof window.software_token !== 'undefined') ? window.software_token : '' })
+            body: JSON.stringify(Object.assign({}, data, { action: action, token: (typeof window.software_token !== 'undefined') ? window.software_token : '' }))
         }).then(function (response) {
             return response.json();
         });

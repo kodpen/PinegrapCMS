@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * Every name="…", 'name' => '…' and picker field in the screen's drawing
  * functions,
@@ -25,7 +27,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function pg_pb_field_names_drawn()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/product_builder.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/product_builder.php');
 	preg_match_all('/\nfunction (pg_pb_render_[a-z_]+)\(/', $source, $functions);
 
 	$names = array();

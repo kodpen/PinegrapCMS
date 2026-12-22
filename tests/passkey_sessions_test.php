@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The mark is for one account, taken once, and only shortly after the
 // passkey was checked: a sign-in left at the device limit screen and given
 // up must not name the passkey on a later password sign-in.
@@ -47,7 +49,7 @@ function test_passkey_sessions_mark()
 // under its own label, and writes no ALTER of its own.
 function test_passkey_sessions_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains("upgrade_2026_11_0_session_passkey();", $source, 'called');
 	pg_assert_true((bool) preg_match('/upgrade_2026_11_0_session_passkey\(\);\s*\/\/ 11\.0\.46/', $source), 'labelled 11.0.46');
@@ -80,7 +82,7 @@ function test_passkey_sessions_forget_ends_row()
 // after the passkey, and removing the passkey would end it.
 function test_passkey_sessions_refused_signin_leaves_no_mark()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/passkeys.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/passkeys.php');
 	$start = strpos($source, 'function pg_passkey_passwordless_signin()');
 	pg_assert_true($start !== false, 'pg_passkey_passwordless_signin() found');
 

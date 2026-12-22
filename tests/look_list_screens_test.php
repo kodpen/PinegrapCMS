@@ -17,17 +17,19 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_list_screens_test_source($path)
 {
 	$file = dirname(__DIR__) . '/pinegrap/' . $path;
 
-	return is_file($file) ? (string) file_get_contents($file) : '';
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
 }
 
 /** The driver's own rules in backend.src.css, from its banner to the next. */
 function look_list_screens_test_block()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '/* List table driver (assets/js/pg_list_table.js');
 	$end = ($start === false) ? false : strpos($css, '/* Bookings week', $start);
 
@@ -42,7 +44,7 @@ function test_list_screens_take_the_list_width()
 
 	foreach ($screens as $file) {
 		$name = basename($file);
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		// The form designer prints a list beside its own editor.
 		if ($name === 'view_fields.php' || !preg_match('/pg_list_table_(html|printed)\(/', $source)) {

@@ -1,6 +1,6 @@
 ---
 name: design-template-filmstudio-theme
-description: Film Studio template 2.0.4: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
+description: Film Studio template theme: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
 ---
 
 ## What did 2.0.4 change?
@@ -11,5 +11,8 @@ description: Film Studio template 2.0.4: its fonts only under bold and with no l
 ## What keeps a fixed colour, and why?
 - The rating stars (`text-warning`, with the rating in words) and the comment status (`text-danger-emphasis`) say a status.
 - The e-mail pages keep their inline colours and 6 px button: a mail client reads no theme.
+
+## Why is the Commercials icon `bi-tv`?
+- `bi-badge-tv` is not in the shipped icon font, so the card had an empty place where its neighbours have an icon (2.1.1, PR #17768). `test_filmstudio_assembly_icons_are_in_the_font` compares every icon name of the template with the font's stylesheet.
 
 Related: docs/memory/designer/design-template-filmstudio.md, docs/memory/designer/design-template-theme-colours.md

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_login_email_block_refuses_a_blocked_member()
 {
 	pg_assert_true(pg_login_email_block_refuses(3, true));
@@ -34,7 +36,7 @@ function test_login_email_block_leaves_staff_and_unblocked_alone()
 // The body of initialize_user(), up to the next function.
 function login_email_block_test_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_photo_gallery_classic_script_lists_albums_with_a_picture()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
 	pg_assert_contains("if ((\$album['name'] != '') && (\$album['thumbnail_name'] != '')) {\n                        \$script_objects[] = '[\"album_' . (int) \$album['id'] . '\"]';", $source, 'an album with a picture');
 	pg_assert_contains("implode(',' . \"\\r\\n\", \$script_objects)", $source, 'one list');
 }

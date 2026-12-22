@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 
 function short_link_form_test_shown($destination_type)
@@ -56,7 +57,7 @@ function test_short_link_form_destination_column()
 function test_short_link_form_screens_use_the_shared_form()
 {
 	foreach (array('add_short_link.php', 'edit_short_link.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');", $source, $file . ': the form');
 		pg_assert_contains('pg_short_link_form_cards($liveform, ', $source, $file . ': the cards');
@@ -67,8 +68,8 @@ function test_short_link_form_screens_use_the_shared_form()
 	}
 
 	// A one-time link has no name to check; an edited link may keep its own.
-	pg_assert_contains("if (\$link_mode !== 'once') {\n        \$name = pg_short_link_form_validate_name(\$liveform, null);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_short_link.php'), 'create');
-	pg_assert_contains("pg_short_link_form_validate_name(\$liveform, \$liveform->get_field_value('id'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_short_link.php'), 'edit');
+	pg_assert_contains("if (\$link_mode !== 'once') {\n        \$name = pg_short_link_form_validate_name(\$liveform, null);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_short_link.php'), 'create');
+	pg_assert_contains("pg_short_link_form_validate_name(\$liveform, \$liveform->get_field_value('id'))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_short_link.php'), 'edit');
 }
 
 function test_short_link_form_posted_answer()
@@ -151,17 +152,17 @@ function test_short_link_form_wide_layout_columns_and_save_bar()
 	pg_assert_contains('col-12 order-3 position-sticky', $layout, 'the save bar is sticky under both columns');
 	pg_assert_contains('<button id="b"></button>', $layout, 'the buttons go in the bar');
 
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 	pg_assert_contains('col-12 lg:col-8 2xl:col-9 order-1', $src, 'the form column');
 	pg_assert_contains('col-12 lg:col-4 2xl:col-3 order-2', $src, 'the status column, after the form column in the source');
 	pg_assert_contains("'maxlength'=>pg_short_link_name_max()", $src, 'the name stops at its column (#5338)');
 	pg_assert_contains("lang('File is required.')", $src, 'an empty file asks for a file (#5338)');
 
 	foreach (array('add_short_link.php', 'edit_short_link.php') as $path) {
-		pg_assert_contains('pg_short_link_form_layout(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $path), $path . ': the shared layout');
+		pg_assert_contains('pg_short_link_form_layout(', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path), $path . ': the shared layout');
 	}
 
-	pg_assert_contains("'status' => \$output_short_link_qr_card", file_get_contents(PG_FUNCTIONS_DIR . '/edit_short_link.php'), 'the QR code sits in the status column');
+	pg_assert_contains("'status' => \$output_short_link_qr_card", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_short_link.php'), 'the QR code sits in the status column');
 }
 
 function test_short_link_form_blank_option_gets_a_label()
@@ -194,7 +195,7 @@ function test_short_link_form_state_row()
 	pg_assert_true(strpos($row, 'Valid until &lt;b&gt;9 Dec&lt;/b&gt;') !== false, 'escaped label');
 	pg_assert_true(strpos($row, h(lang('How it opens'))) !== false, 'named as the create screen names it');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_short_link.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_short_link.php');
 
 	pg_assert_true(strpos($edit, 'short_links.link_mode, short_links.expires_at, short_links.used_at,') !== false, 'the edit screen reads the link mode');
 	pg_assert_true(strpos($edit, "'state' => pg_short_link_state(\$short_link)['label']") !== false, 'and shows its state');
@@ -204,8 +205,8 @@ function test_short_link_form_state_row()
 // name as its address.
 function test_short_link_form_one_time_hides_the_address()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_short_link.php');
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_short_link.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 
 	pg_assert_true(strpos($form, 'id="short_link_summary_address_row"') !== false, 'the address row has an id');
 	pg_assert_true(strpos($add, "document.getElementById(\\'short_link_summary_address_row\\').style.display = (mode === \\'once\\') ? \\'none\\' : \\'\\';") !== false, 'one-time hides it');
@@ -220,7 +221,7 @@ function test_short_link_name_check_requires_a_name()
 	pg_assert_same('', $checked['name'], 'no name');
 	pg_assert_same(lang('Name is required.'), $checked['error'], 'required');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 	$start = strpos($source, 'function pg_short_link_form_validate_name(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

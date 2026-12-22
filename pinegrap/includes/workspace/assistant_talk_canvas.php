@@ -38,9 +38,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
 // The modern looks a layer and the ground may take (canvas_look_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
 // The most layers an outline names, the characters of a layer's text, and
-// the outline's size as the browser sends it, in bytes.
+// the outline's size as the browser sends it, in bytes: room for that many
+// layers with their longest texts in a script of three bytes a letter.
 if (!defined('WS_TALK_CANVAS_LAYERS')) {
     define('WS_TALK_CANVAS_LAYERS', 200);
 }
@@ -50,7 +52,7 @@ if (!defined('WS_TALK_CANVAS_TEXT')) {
 }
 
 if (!defined('WS_TALK_CANVAS_BYTES')) {
-    define('WS_TALK_CANVAS_BYTES', 98304);
+    define('WS_TALK_CANVAS_BYTES', 262144);
 }
 
 // The canvas's picture: its long side in pixels, its JPEG's bytes, and how
@@ -102,6 +104,22 @@ function ws_talk_canvas_number($value)
 }
 
 /**
+ * A JSON text without the halves of letters outside the basic plane: the
+ * browser cuts a text by UTF-16 units, so an emoji at the cut leaves a lone
+ * surrogate escape, for which json_decode() refuses the whole text. A pair,
+ * and a backslash that is itself escaped, stay as they are. Pure.
+ *
+ * @param string $json
+ * @return string
+ */
+function ws_talk_canvas_whole_letters($json)
+{
+    return (string) preg_replace_callback('/\\\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}|(u[dD][89a-fA-F][0-9a-fA-F]{2})|.)/s', function ($m) {
+        return isset($m[1]) ? '' : $m[0];
+    }, $json);
+}
+
+/**
  * The outline a line sent from the canvas carries, checked for its size
  * and shape: a JSON text (or its decoded array) of name, size {w, h},
  * scenes (names), scene (the open one), scope (selection | canvas),
@@ -131,7 +149,13 @@ function ws_talk_canvas_check($raw)
         }
 
         $length = strlen($raw);
-        $raw = json_decode($raw, true);
+        $decoded = json_decode($raw, true);
+
+        if (($decoded === null) && (json_last_error() === JSON_ERROR_UTF16)) {
+            $decoded = json_decode(ws_talk_canvas_whole_letters($raw), true);
+        }
+
+        $raw = $decoded;
 
         if (is_array($raw) && array_key_exists('picture', $raw)) {
             $picture = $raw['picture'];
@@ -775,8 +799,13 @@ function ws_talk_canvas_style_fields($kind)
         return array_merge(array('font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'opacity'), $looks);
     }
 
-    // The Draw tool's kinds (M.DRAW_KINDS) and the Pen tool's path.
-    if (in_array($kind, array('rect', 'ellipse', 'triangle', 'polygon', 'star', 'bubble', 'arrow', 'line', 'pen', 'path'), true)) {
+    // A line, an arrow and a pen stroke have no inside to fill.
+    if (in_array($kind, array('line', 'arrow', 'pen'), true)) {
+        return array_merge(array('color', 'stroke', 'opacity'), $looks);
+    }
+
+    // The Draw tool's other kinds (M.DRAW_KINDS) and the Pen tool's path.
+    if (in_array($kind, array('rect', 'ellipse', 'triangle', 'polygon', 'star', 'bubble', 'path'), true)) {
         return array_merge(in_array($kind, array('rect', 'bubble'), true) ? array('color', 'fill', 'stroke', 'radius', 'opacity') : array('color', 'fill', 'stroke', 'opacity'), $looks);
     }
 
@@ -813,7 +842,7 @@ function ws_talk_canvas_add_kind($op)
  */
 function ws_talk_canvas_ops_text()
 {
-    return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font, weight, color, align, name; '
+    return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font (' . implode(', ', ws_canvas_write_stacks()) . '), weight, color, align (left, center or right), name; '
         . 'type shape with shape rectangle, ellipse or line, x, y, w, h, color (a shape with a color comes filled), fill (#rrggbb, or "none" for an outline only), stroke (the outline\'s width), radius (a rectangle\'s corners), name; a line takes x, y, x2, y2 for its two ends, color and stroke; '
         . 'type svg with svg (a whole <svg> element with the SVG namespace, cleaned as the canvas\'s Import cleans a file), x, y, w, name; '
         . 'type image with file_id (a picture of Files the person may add), x, y, w, name: its height follows the picture; '
@@ -866,19 +895,19 @@ if (!defined('WS_TALK_CANVAS_SVG_BYTES')) {
 }
 
 /**
- * The outline's layer an operation names, by its id, else by its name; ''
- * for one the outline does not know. Pure.
+ * The outline's layers an operation's layer may mean: the one with that
+ * id, else every one with that name; none for one the outline does not
+ * know. Pure.
  *
  * @param array  $asked ws_talk_canvas_asked()
  * @param string $layer
- * @return string
+ * @return string[] ids
  */
-function ws_talk_canvas_layer_id($asked, $layer)
+function ws_talk_canvas_layer_ids($asked, $layer)
 {
     $layers = (array) ($asked['layers'] ?? array());
-    $id = isset($layers[$layer]) ? (string) $layer : (string) array_search($layer, $layers, true);
 
-    return isset($layers[$id]) ? $id : '';
+    return isset($layers[$layer]) ? array((string) $layer) : array_map('strval', array_keys($layers, $layer, true));
 }
 
 /**
@@ -940,8 +969,12 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
     $locked = array_map('strval', (array) ($asked['locked'] ?? array()));
 
     foreach ((array) $before as $op) {
-        $locked = ws_talk_canvas_locked_after($locked, ws_talk_canvas_layer_id($asked, (string) ($op['layer'] ?? '')), $op);
+        $named = ws_talk_canvas_layer_ids($asked, (string) ($op['layer'] ?? ''));
+        $locked = ws_talk_canvas_locked_after($locked, (count($named) === 1) ? $named[0] : '', $op);
     }
+
+    // The names the call gives to the layers it adds.
+    $added = array();
 
     foreach ($ops as $n => $op) {
         $name = is_string($op['op'] ?? null) ? $op['op'] : '';
@@ -1007,6 +1040,15 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
                 // A photo's source and id: checked with its type.
             } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
+            }
+
+            // The canvas passes over a font or an alignment it does not have.
+            if (($key === 'font') && !in_array($value, ws_canvas_write_stacks(), true)) {
+                return $refuse('"font" is one of ' . implode(', ', ws_canvas_write_stacks()) . '.');
+            }
+
+            if (($key === 'align') && !in_array($value, array('left', 'center', 'right'), true)) {
+                return $refuse('"align" is left, center or right.');
             }
 
             $clean[$key] = $value;
@@ -1090,18 +1132,42 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
             return $refuse('order takes to front, back, forward or backward.');
         }
 
+        $why = ws_talk_canvas_empty_fault($clean);
+
+        if ($why !== '') {
+            return $refuse($why);
+        }
+
         // The layer of the outline the op names: by its id, else its name.
-        $id = isset($clean['layer']) ? ws_talk_canvas_layer_id($asked, $clean['layer']) : '';
+        $id = '';
+        $called = $clean['layer'] ?? '';
+
+        if (isset($clean['layer'])) {
+            $named = ws_talk_canvas_layer_ids($asked, $called);
+
+            if (count($named) > 1) {
+                return $refuse('more than one layer is named "' . $called . '" (' . implode(', ', array_slice($named, 0, 10)) . '); name it by its id.');
+            }
+
+            if ($named && ($named[0] !== $called) && isset($added[$called])) {
+                return $refuse('"' . $called . '" is both a layer of the canvas (' . $named[0] . ') and one these operations add; name the first by its id, or give the new one a name of its own.');
+            }
+
+            // Sent on by its id: the canvas takes the first layer of a name,
+            // which may be one this outline does not hold.
+            $id = $named ? $named[0] : '';
+            $clean['layer'] = ($id !== '') ? $id : $called;
+        }
 
         // A layer of the outline outside the layers chosen.
         if (($id !== '') && (($asked['scope'] ?? '') === 'selection') && !in_array($id, (array) $asked['chosen'], true)) {
-            return $refuse('the layer "' . $clean['layer'] . '" is outside the layers the person chose; change only those.');
+            return $refuse('the layer "' . $called . '" is outside the layers the person chose; change only those.');
         }
 
         // A locked layer: the canvas would refuse the step after the answer
         // had claimed it.
         if (($name !== 'lock') && ($id !== '') && in_array($id, $locked, true)) {
-            return $refuse('the layer "' . $clean['layer'] . '" is locked; unlock it first with lock (locked false) when the request asks to change it, or say that it is locked.');
+            return $refuse('the layer "' . $called . '" is locked; unlock it first with lock (locked false) when the request asks to change it, or say that it is locked.');
         }
 
         $locked = ws_talk_canvas_locked_after($locked, $id, $clean);
@@ -1110,7 +1176,11 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
         $kind = ($id !== '') ? (string) ($asked['kinds'][$id] ?? '') : '';
 
         if (($kind !== '') && ($name === 'text') && ($kind !== 'text')) {
-            return $refuse('the layer "' . $clean['layer'] . '" is a ' . $kind . ' layer, not a text.');
+            return $refuse('the layer "' . $called . '" is a ' . $kind . ' layer, not a text.');
+        }
+
+        if (($kind === 'text') && ($name === 'box') && (isset($clean['w']) || isset($clean['h']))) {
+            return $refuse('the box of the text "' . $called . '" follows its letters: box takes x, y and rot for it; its size is set with style.');
         }
 
         if (($kind !== '') && ($name === 'style')) {
@@ -1118,7 +1188,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
 
             foreach (array_keys($clean) as $key) {
                 if (!in_array($key, array('op', 'layer'), true) && !in_array($key, $shown, true)) {
-                    return $refuse('"' . $key . '" does not apply to the ' . $kind . ' layer "' . $clean['layer'] . '"; it takes ' . implode(', ', $shown) . '.');
+                    return $refuse('"' . $key . '" does not apply to the ' . $kind . ' layer "' . $called . '"; it takes ' . implode(', ', $shown) . '.');
                 }
             }
         }
@@ -1133,10 +1203,57 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
             $clean = array_merge($clean, $looks['looks']);
         }
 
+        if (($name === 'add') && isset($clean['name'])) {
+            $added[$clean['name']] = true;
+        }
+
         $out[] = $clean;
     }
 
     return array('ok' => true, 'operations' => $out, 'error' => '');
+}
+
+/**
+ * What a layer's operation lacks to change anything, '' for nothing: the
+ * canvas would show it as done all the same, and a lock that does not say
+ * true or false would unlock. Pure.
+ *
+ * @param array $op the operation, its fields' types already checked
+ * @return string
+ */
+function ws_talk_canvas_empty_fault($op)
+{
+    $name = $op['op'];
+
+    if (($name === 'lock') && !isset($op['locked'])) {
+        return 'lock takes locked, true or false.';
+    }
+
+    if (($name === 'text') && !preg_match('/\\S/u', $op['text'] ?? '')) {
+        return 'text takes text, the layer\'s new words; to take the layer away use remove.';
+    }
+
+    if (($name === 'name') && !preg_match('/\\S/u', $op['name'] ?? '')) {
+        return 'name takes name, the layer\'s new name.';
+    }
+
+    if (($name === 'style') && (count($op) < 3)) {
+        return 'style takes at least one field to change beside the layer.';
+    }
+
+    if ($name === 'box') {
+        if (!array_intersect_key($op, array('x' => 1, 'y' => 1, 'w' => 1, 'h' => 1, 'rot' => 1))) {
+            return 'box takes at least one of x, y, w, h and rot.';
+        }
+
+        foreach (array('w', 'h') as $side) {
+            if (isset($op[$side]) && ($op[$side] <= 0)) {
+                return '"' . $side . '" must be more than 0.';
+            }
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1201,12 +1318,22 @@ function ws_talk_canvas_add_fault($op)
         return 'a line takes x, y, x2 and y2 for its two ends.';
     }
 
+    if (($shape === 'line') && isset($op['fill'])) {
+        return 'a line has no fill: give it a color.';
+    }
+
     if (isset($op['radius']) && (($type !== 'shape') || !in_array($shape, array('', 'rectangle'), true))) {
         return 'radius is a rectangle\'s corners.';
     }
 
-    if (isset($op['w']) && ($op['w'] <= 0)) {
-        return '"w" must be more than 0.';
+    foreach (array('w', 'h') as $side) {
+        if (isset($op[$side]) && ($op[$side] <= 0)) {
+            return '"' . $side . '" must be more than 0.';
+        }
+    }
+
+    if (($type === 'text') && !preg_match('/\\S/u', $op['text'] ?? '')) {
+        return 'type text takes text, its words.';
     }
 
     if (($type === 'svg') && !isset($op['svg'])) {
@@ -1395,6 +1522,43 @@ function ws_talk_canvas_tool($tool)
 }
 
 /**
+ * Keeps an answer's checked operations in its request's work file, after
+ * those it already carries; '' when they are kept, else why not: no room
+ * left in the answer, or a file that could not be written.
+ *
+ * @param int     $request_id
+ * @param array[] $operations
+ * @param int     $photos the free photos among them
+ * @return string
+ */
+function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
+{
+    $refused = '';
+
+    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($operations, $photos, &$refused) {
+        $ops = array_values((array) ($file['canvas'] ?? array()));
+        $refused = ws_talk_canvas_room(count($ops), count($operations));
+
+        if ($refused === '') {
+            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
+        }
+
+        if ($refused === '') {
+            $file['canvas'] = array_merge($ops, $operations);
+            $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
+        }
+
+        return $file;
+    });
+
+    if (($refused === '') && !$written) {
+        return 'The operations could not be kept for the canvas. Nothing was changed: send them once more, and if that fails too say in the answer that the canvas was not changed.';
+    }
+
+    return $refused;
+}
+
+/**
  * Runs change_canvas: the operations checked, kept in the request's work
  * file for its answer's line (at most WS_TALK_CANVAS_OPS an answer; a call
  * past it is refused whole).
@@ -1420,24 +1584,8 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
         return array('error' => $steps['error']);
     }
 
-    $refused = '';
     $photos = ws_canvas_ai_photo_count($checked['operations']);
-
-    ws_talk_work_file_change((int) $row['id'], function ($file) use ($steps, $photos, &$refused) {
-        $ops = array_values((array) ($file['canvas'] ?? array()));
-        $refused = ws_talk_canvas_room(count($ops), count($steps['operations']));
-
-        if ($refused === '') {
-            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
-        }
-
-        if ($refused === '') {
-            $file['canvas'] = array_merge($ops, $steps['operations']);
-            $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
-        }
-
-        return $file;
-    });
+    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos);
 
     if ($refused !== '') {
         return array('error' => $refused);
@@ -1455,6 +1603,28 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
     $state['canvas_done'] = 1;
 
     return array('ok' => true, 'operations' => count($checked['operations']), 'note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
+}
+
+/**
+ * The picture step a free photo becomes (ws_canvas_ai_photo_step()), with
+ * the looks its operation was checked with. Pure.
+ *
+ * @param array  $op     the add operation of type photo, as checked
+ * @param string $source
+ * @param array  $record ws_canvas_photo_find()'s
+ * @return array
+ */
+function ws_talk_canvas_photo_step($op, $source, $record)
+{
+    $step = ws_canvas_ai_photo_step($op, $source, $record);
+
+    foreach (ws_canvas_look_keys() as $key) {
+        if (array_key_exists($key, $op)) {
+            $step[$key] = $op[$key];
+        }
+    }
+
+    return $step;
 }
 
 /**
@@ -1489,7 +1659,7 @@ function ws_talk_canvas_photo_steps($row, $state, $ops)
     }
 
     foreach ($found['found'] as $n => $photo) {
-        $ops[$n] = ws_canvas_ai_photo_step($ops[$n], $photo['source'], $photo['record']);
+        $ops[$n] = ws_talk_canvas_photo_step($ops[$n], $photo['source'], $photo['record']);
     }
 
     return array('error' => '', 'operations' => $ops, 'found' => $found['found']);

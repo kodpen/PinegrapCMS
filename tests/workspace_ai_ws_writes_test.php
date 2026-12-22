@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -84,7 +86,7 @@ function test_ws_ai_ws_task_data_maps_the_values()
 // in place.
 function test_ws_ai_ws_writes_kinds_in_changes_php()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 
 	pg_assert_contains("'actions'  => array('update', 'create', 'delete'),\n            'required' => array('title'),", $source, 'a task is made, changed and deleted, a new one with its title');
 	pg_assert_contains("'assignees'   => array('ids', 'person', lang('Assigned to'), '__assignees'),", $source, 'a task is given to people');

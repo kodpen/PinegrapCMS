@@ -174,6 +174,18 @@ function duplicate_page($request) {
         output_error(lang('Access denied.'));
     }
 
+    // A draft is not copied out of the Drafts folder: the copy would be on the
+    // site past the draft's approval, experiment and bundle holds. A page
+    // copied into the Drafts folder is a new version or a variant here, whose
+    // caller writes its page_drafts row; the File Manager's paste refuses it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+
+    $target_folder_id = (int) ($request['folder']['id'] ?? $page_folder);
+
+    if (pg_explorer_copy_page_refusal($page_folder, $target_folder_id, pg_page_draft_folder_id(false)) === 'draft') {
+        return error_response(pg_explorer_page_refusal_message('draft', $page_name));
+    }
+
     // if the user does not have access to create this type of page, then set the page type to standard
     if (
         ($user['role'] == 3)

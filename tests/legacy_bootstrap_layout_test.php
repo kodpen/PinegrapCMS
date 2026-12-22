@@ -21,12 +21,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap.php');
 
 // The class names a stylesheet defines.
 function _test_lbs_layout_sheet_classes($file)
 {
-	preg_match_all('/\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)/', preg_replace('#/\*.*?\*/#s', '', (string)file_get_contents($file)), $m);
+	preg_match_all('/\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)/', preg_replace('#/\*.*?\*/#s', '', (string)pg_test_read_source($file)), $m);
 	return array_flip($m[1]);
 }
 
@@ -44,7 +45,7 @@ function _test_lbs_layout_files()
 	$root = dirname(PG_FUNCTIONS_DIR) . '/';
 	foreach (array(pg_test_starter_path('english_default', 'layouts'), pg_test_starter_path('turkish_default', 'layouts'), PG_FUNCTIONS_DIR . '/includes/templates') as $dir) {
 		foreach ((array)glob($dir . '/*.php') as $file) {
-			$files[substr($file, strlen($root))] = (string)file_get_contents($file);
+			$files[substr($file, strlen($root))] = (string)pg_test_read_source($file);
 		}
 	}
 	return $files;
@@ -508,16 +509,16 @@ function test_lbs_layout_site_scripts_and_sheets_name_no_converted_class()
 {
 	$sources = array();
 	foreach (array('frontend.src.js', 'add_to_cart.src.js', 'cross_sell.src.js', 'chat_site.src.js') as $file) {
-		$sources[$file] = '<script>' . file_get_contents(PG_FUNCTIONS_DIR . '/' . $file) . '</script>';
+		$sources[$file] = '<script>' . pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file) . '</script>';
 	}
 	// The page types' own files with their inline scripts, and each script
 	// file they name.
 	foreach ((array)glob(PG_FUNCTIONS_DIR . '/get_*.php') as $file) {
-		$code = (string)file_get_contents($file);
+		$code = (string)pg_test_read_source($file);
 		$sources[basename($file)] = $code;
 		preg_match_all('~assets/js/[a-z0-9_]+\.js~', $code, $m);
 		foreach (array_unique($m[0]) as $script) {
-			$sources[$script] = '<script>' . file_get_contents(PG_FUNCTIONS_DIR . '/' . $script) . '</script>';
+			$sources[$script] = '<script>' . pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $script) . '</script>';
 		}
 	}
 	$sources += _test_lbs_layout_files();
@@ -537,7 +538,7 @@ function test_lbs_layout_site_scripts_and_sheets_name_no_converted_class()
 	// A rule on a renamed class would stop matching.
 	$stay = array_merge(pg_lbs_theme_names(), pg_lbs_layout_ambiguous_names());
 	foreach (array('frontend.src.css', 'livesite.src.css', 'pinegrap.src.css', 'responsive.src.css') as $file) {
-		$r = pg_lbs_css(file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+		$r = pg_lbs_css(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 		pg_assert_same(array(), array_values(array_diff(array_keys($r['converted']), $stay)), $file . ' selects a converted class');
 		pg_assert_same(array(), $r['kept'], $file . ' selects a class the pass rewrites');
 	}
@@ -623,7 +624,7 @@ function test_lbs_layout_region_keeps_the_header_and_fails_open()
 
 function test_lbs_layout_get_page_content_runs_the_pass_once_on_the_page_type_s_markup()
 {
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$at = function ($needle) use ($src) {
 		pg_assert_same(1, substr_count($src, $needle), 'get_page_content.php holds once: ' . $needle);
 		return strpos($src, $needle);
@@ -659,13 +660,13 @@ function test_lbs_layout_get_page_content_runs_the_pass_once_on_the_page_type_s_
 
 function test_lbs_layout_code_tab_says_the_names_change_on_a_bootstrap_5_design()
 {
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
 	$text = "Pages of this design print the layout\\'s Bootstrap 3 class names as their Bootstrap 5.3.8 names; the file keeps them as written.";
 	pg_assert_true(strpos($src, "note: (K.design && K.design.framework === 'bootstrap5') ? _sdT('" . $text . "') : ''") !== false, 'the layout tab carries the line on a Bootstrap 5.3.8 design only');
 	pg_assert_true(strpos($src, "note.textContent = spec.note;") !== false, 'the line is written as text');
-	$min = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.min.js');
+	$min = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.min.js');
 	pg_assert_true(strpos($min, 'sd-code-note') !== false, 'the served bundle carries the line');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_true(strpos($css, '.sd-code-pane-noted > .cm-editor') !== false, 'the editor gives the line its room');
 }
 

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_rounder_panes_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // The declarations of the first block whose selector is exactly $selector.
@@ -54,7 +56,7 @@ function test_workspace_rounder_panes_file_row_phone_menu()
 
 function test_workspace_rounder_panes_corners_are_tokens()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('border-radius: var(--pg-radius-card);', workspace_rounder_panes_block($css, '.ws-pane-files.pg-round .ws-gallery-tile'), 'a picture tile has the card corner');
 	pg_assert_contains('border-radius: var(--pg-radius-card);', workspace_rounder_panes_block($css, '.ws-pane-files.pg-round .ws-file-group'), 'a group card has the card corner');
@@ -69,7 +71,7 @@ function test_workspace_rounder_panes_corners_are_tokens()
 
 function test_workspace_rounder_panes_today_buttons()
 {
-	$css = (string) pg_css_bundle_text('assets/css/ws_today.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/ws_today.min.css');
 
 	pg_assert_contains('border-radius: var(--pg-radius-round);', workspace_rounder_panes_block($css, '.ws-home.pg-round .pg-dash .pg-dash-btn'), 'a start button is a pill in Today');
 	pg_assert_contains('flex-direction: column;', workspace_rounder_panes_block($css, '.ws-home.pg-round .ws-today-start'), 'the buttons stand one under the other on a phone');

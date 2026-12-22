@@ -19,23 +19,24 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php';
 
 function mail_settings_save_module()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
 }
 
 // The category's save (Site Settings › E-mail sending).
 function mail_settings_save_screen()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
 }
 
 // The category's cards.
 function mail_settings_save_cards()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
 }
 
 // A button's branch of the save, from its post_value() check to the next

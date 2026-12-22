@@ -250,7 +250,7 @@ function test_image_editor_image_pick_says_refusal()
 	$js = PG_FUNCTIONS_DIR . '/assets/js/';
 	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
 		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function () { return {}; }, createElement: function () {'
-		. ' return { on: {}, attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function () {},'
+		. ' return { on: {}, attrs: {}, style: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function () {},'
 		. ' addEventListener: function (type, fn) { this.on[type] = fn; }, click: function () { this.files = global.picked; this.on.change(); } }; } };' . "\n"
 		. 'window.PgImageEditorModel = M;' . "\n";
 

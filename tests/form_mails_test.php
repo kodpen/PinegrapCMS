@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_form_mails_plan()
 {
 	$settings = array(
@@ -79,15 +81,15 @@ function test_form_mails_record_submitter_address()
 
 function test_form_mails_wiring()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
 	pg_assert_contains('pg_cf_form_mails_send((int) $_POST[\'page_id\'], (int) $form_id,', $form, 'the submit sends through the function');
 	pg_assert_true(strpos($form, "'format' => \$submitter_email_format") === false, 'no second copy of the mail block');
 
-	$payments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
+	$payments = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
 	pg_assert_contains("pg_announce('form.paid', pg_form_paid_event_payload(\$row));\n\n        pg_cf_form_mails_send_for_record(\$row);", $payments,
 		'the e-mails go once, when the record is marked paid');
 
-	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('pg_form_payment_mark_paid($order_id);', $ecommerce, 'an offline order recorded as paid marks its record');
 }
 
@@ -101,7 +103,7 @@ function test_form_mails_paid_record_confirm_group()
 	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '0', 'double_opt_in' => '1'), false), 'no group: no link');
 	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array(), false), 'before the column: no link');
 
-	$mails = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
+	$mails = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 	$link = strpos($mails, 'pg_cf_form_mails_confirm_link($form_id, $page_id, (int) ($record[\'contact_id\'] ?? 0));');
 	pg_assert_true(($link !== false) && ($link < strpos($mails, "'fee_owed'                      => false,")), 'the link is made before the held mail goes');
 }

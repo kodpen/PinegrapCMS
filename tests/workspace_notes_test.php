@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 // A short answer goes in whole; a long one is shortened to what the note has
@@ -44,7 +45,7 @@ function test_workspace_notes_answer_fits_under_the_note_without_cutting_it()
 // titled blocks like a save, and sets a request aside instead of cutting.
 function test_workspace_notes_delivery_keeps_a_version_and_never_cuts()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 	$start = strpos($source, 'function ws_note_claude_deliver(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

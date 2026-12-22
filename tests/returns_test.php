@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The seven statuses, in the order a return goes through them.
 function test_returns_statuses()
 {
@@ -414,7 +416,7 @@ function test_returns_panel_badge_class()
 	pg_assert_same('badge theme-secondary', pg_return_panel_badge_class(null));
 
 	foreach (array('view_returns.php', 'view_return.php') as $path) {
-		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+		$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 		pg_assert_contains('pg_return_panel_badge_class($status)', $source, $path);
 		pg_assert_true(strpos($source, 'pg_return_badge_class(') === false, $path . ': site badge in the panel');
 	}
@@ -534,7 +536,7 @@ function test_returns_classic_view_html()
 // the page's own path to come back to, and nothing without e-commerce.
 function test_returns_classic_block_source()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$start = strpos($source, "\nfunction pg_return_classic_block(");
 	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
 	pg_assert_true(($start !== false) && ($end !== false), 'the function is there');

@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
 
 function ws_file_groups_api_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function test_ws_file_group_files_lists_a_heads_group()
@@ -225,7 +226,7 @@ function test_ws_agent_files_refusal()
 // mark the read; the route's description names the code.
 function test_ws_agent_files_unread_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 	$answer = substr($source, strpos($source, 'function ws_api_agent_request_answer('));
 	$answer = substr($answer, 0, strpos($answer, "\nfunction ", 10));
 
@@ -242,7 +243,7 @@ function test_ws_agent_files_unread_wiring()
 	$fail = substr($fail, 0, strpos($fail, "\nfunction ", 10));
 	pg_assert_true(strpos($fail, 'files_unread') === false, 'fail is untouched');
 
-	$resources = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$resources = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 	foreach (array('ws_api_files_get', 'ws_api_files_content') as $route) {
 		$body = substr($resources, strpos($resources, 'function ' . $route . '('));

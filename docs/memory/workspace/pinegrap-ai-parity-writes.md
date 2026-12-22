@@ -11,6 +11,7 @@ description: The parity register's writes lists (PP5c): each write route of file
 - Files have their tools (PP5e, `workspace-file-ai-writes.md`): a file posted, made or replaced in a channel (`propose_change:channel_file`), a message's file edited, replaced or copied (`propose_change:message_file`).
 - Still owed: a task note changed or deleted, a task restored, copied, a checklist item made a task, its repeat, hand-over, time and timer, a board's columns, task fields and imports (still written PP5e in the register; PP5f takes them).
 - Notes and note groups have their kinds (PP5g, `assistant-note-writes.md`). So have plan items, the asker's status and quiet hours (`assistant-plan-writes.md`); personal plans and the meeting link are named left out (`workflow/decisions-made-product-276.md`).
+- Campaigns and translations list theirs (PP4f, `pinegrap-ai-translation-writes.md`); Claude's translation queue (`translations.jobs.*`) sits in the agents family.
 - `workspace.commands.*` (an application's / commands, registered, answered and run by a chat client) sits in the agents family: plumbing, not given.
 
 ## What does a later step change?

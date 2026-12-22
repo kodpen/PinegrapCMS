@@ -628,10 +628,10 @@ function erp_account_form_contact_summary($contact)
     // The contact's own picture, at the size the rest of the panel uses for
     // a person. No picture, no box: an empty grey square beside every name
     // would be noise, and the name is doing the work anyway.
-    $photo = (trim((string) ($contact['image'] ?? '')) !== '')
+    $photo = ((string) ($contact['picture'] ?? '') !== '')
         ? '<img class="img-thumbnail lazy flex-shrink-0" style="width:56px;height:56px;object-fit:cover;" alt=""'
             . ' src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif"'
-            . ' data-src="' . PATH . h((string) $contact['image']) . '" />'
+            . ' data-src="' . h((string) $contact['picture']) . '" />'
         : '';
 
     return '

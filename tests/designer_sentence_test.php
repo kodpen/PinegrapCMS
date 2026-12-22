@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
 
@@ -110,7 +111,7 @@ function test_designer_sentence_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$fn = '';
 	foreach (array('_sdIsSentence', '_sdSentenceLayout') as $name) {
 		$from = strpos($js, "\n    function " . $name . '(');

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one top-level function, up to the next one.
 function booking_slots_test_body($source, $name)
 {
@@ -61,7 +63,7 @@ function booking_slots_test_service($length, $before = 0, $after = 0)
 
 function test_booking_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$entry = booking_slots_test_body($source, 'upgrade_to_2026_11_0');
 	$step = booking_slots_test_body($source, 'upgrade_2026_11_0_bookings');
 
@@ -80,7 +82,7 @@ function test_booking_step()
 	pg_assert_contains('install_note(', $step);
 	pg_assert_false(strpos($step, 'db(') !== false, 'no raw statement');
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	foreach (array('booking_services', 'booking_staff', 'bookings') as $table) {
 		pg_assert_contains("\t\t'" . $table . "',\n", $install, 'in get_tables(): ' . $table);
@@ -280,7 +282,7 @@ function test_booking_insert_answer_duplicate()
 	pg_assert_same('taken', pg_booking_insert_answer(false, 1062), 'duplicate key');
 	pg_assert_same('error', pg_booking_insert_answer(false, 1146));
 
-	$hold = booking_slots_test_body((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php'), 'pg_booking_insert');
+	$hold = booking_slots_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php'), 'pg_booking_insert');
 	pg_assert_contains('INSERT INTO bookings', $hold);
 	pg_assert_contains('start_at, end_at, slot_at,', $hold, 'a live row carries its slot');
 	pg_assert_false(stripos($hold, 'ON DUPLICATE KEY') !== false, 'a duplicate is never written over');
@@ -367,15 +369,15 @@ function test_booking_overlaps_non_booking_busy_keeps_the_new_buffers()
 // service's buffers.
 function test_booking_paths_read_the_booked_buffers()
 {
-	$bookings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+	$bookings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
 	pg_assert_contains('pg_booking_rows_near(', booking_slots_test_body($bookings, 'pg_booking_insert'));
 	pg_assert_contains('booking_services.buffer_after', booking_slots_test_body($bookings, 'pg_booking_rows_near'));
 	pg_assert_contains('GREATEST(', booking_slots_test_body($bookings, 'pg_booking_rows_near'), 'the window widens by the larger buffer');
 
-	$manage = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php');
+	$manage = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php');
 	pg_assert_contains('pg_booking_rows_near(', booking_slots_test_body($manage, 'pg_booking_manage_move'));
 
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
 	pg_assert_contains('booking_services.buffer_after', booking_slots_test_body($widget, 'pg_booking_busy_between'));
 
 }

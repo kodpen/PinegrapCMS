@@ -334,7 +334,7 @@
 - marketplace-order-line-cancel.md: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warnings, where shown [decision: here]
 - marketplace-order-money.md: Amounts of an imported marketplace order: per-unit price/tax/discount, the line's discount_total, mp_order_totals(), n11 line discounts that do not divide by the quantity.
 - marketplace-order-older-delivery.md: mp_import_order() skips a package copy whose placed_at is before the map row's remote_timestamp, so a retried webhook delivery never turns a package back (#14011)
-- marketplace-order-status-sync.md: Marketplace package status rules: first sight, fill-only dates, tracking once, cancel without refund or customer e-mail, stock restore, cancellations first, auto-accept only Created.
+- marketplace-order-status-sync.md: Marketplace package status rules: first sight, fill-only dates, tracking once, cancel without refund or customer e-mail, stock restore, cancellations first, auto-accept only Created. [decision: decisions-made-product-281.md]
 - marketplace-outbound-layer.md: Design rules of the outbound marketplace layer (includes/api/outbound/connectors/): connector contract, three tables, queue, lease and rotation job.
 - marketplace-price.md: Price and VAT rate sent to Trendyol and n11 - the checkout's tax-inclusive price (mp_product_price()), the rate inside it (vat_rate), the mapping screen's price column.
 - marketplace-pricing-hunt.md: Bug hunt of the marketplace price rules (2026-12-17): ,90/,99 lost on save, subcategory precedence, unpriced products, zero with an ending, removed accounts; what read clean, what is left

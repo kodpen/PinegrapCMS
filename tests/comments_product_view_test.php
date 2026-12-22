@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comments_product_view_test_source($file, $function)
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	if ($function === '') {
 		return $module;
 	}
@@ -107,13 +109,13 @@ function test_comments_product_view_rating_markup()
 
 	$build = comments_product_view_test_source('includes/fn/widgets_catalog.php', '_pg_build_product_jsonld');
 	pg_assert_contains('if ($rating_shown && (($aggregate_rating = pg_review_product_aggregate_jsonld(', $build, 'the builder asks');
-	pg_assert_contains('pg_comment_product_view_rating_shown($page_id,', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the page passes the answer');
+	pg_assert_contains('pg_comment_product_view_rating_shown($page_id,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the page passes the answer');
 }
 
 // The canvas reads a designed product page as catalog detail, as the server.
 function test_comments_product_view_canvas()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("if (_sdCommentsProductViewPage(p)) type = 'catalog detail';", $js, 'the thread');
 	pg_assert_contains("return _swTabHasWidget(p, ['catalog_item_view']) && !_swTabHasWidget(p, ['form_item_view']);", $js, 'the same rule');
 }

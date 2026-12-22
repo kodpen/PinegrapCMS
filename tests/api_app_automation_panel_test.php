@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -209,10 +211,10 @@ function test_api_webhook_create_bounds_are_the_routes()
 function test_api_webhook_create_one_check_for_both_callers()
 {
 	$route = (new ReflectionFunction('api_webhooks_create'));
-	$lines = file($route->getFileName());
+	$lines = pg_test_read_source_lines($route->getFileName());
 	$route_source = implode('', array_slice($lines, $route->getStartLine() - 1, $route->getEndLine() - $route->getStartLine() + 1));
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 
 	foreach (array('route' => $route_source, 'panel' => $panel) as $name => $source) {
 		pg_assert_contains('api_webhook_create_check(', $source, $name . ' checks through the one function');
@@ -261,7 +263,7 @@ function test_api_webhook_test_refusal()
 // hides the form, its button and the sample box.
 function test_api_app_locked_row_shows_no_form_and_no_sample()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 
 	$lock = strpos($panel, "if (\$app_id > 0 && \$action !== 'create') {");
 	pg_assert_true($lock !== false, 'the lock check is there');
@@ -282,9 +284,9 @@ function test_api_app_locked_row_shows_no_form_and_no_sample()
 // No text of the screen names an automation platform before its app is out.
 function test_api_app_automation_texts_name_no_platform()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_new_view.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_new_view.php');
 
 	foreach (array('Zapier', 'n8n', 'Pabbly', 'Make.com') as $name) {
 		pg_assert_false(stripos($panel, $name) !== false, $name . ' is not named');
@@ -314,7 +316,7 @@ function test_api_app_event_area_labels_every_catalogue_row()
 
 	pg_assert_same(array(), $bare, 'catalogue events without a label');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 	pg_assert_contains("'module' => api_app_event_area(\$event_name,", $panel, 'the catalogue rows take the label');
 	pg_assert_contains('(e.module ? "<span class=\\\'pg-pill pg-tone-gray\\\'>"', $panel, 'the row draws it');
 }
@@ -323,7 +325,7 @@ function test_api_app_event_area_labels_every_catalogue_row()
 // and says the subscription is not created yet.
 function test_api_app_save_keeps_a_filled_subscription_form()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 
 	pg_assert_contains('function hookFormHolds()', $panel);
 	pg_assert_contains('document.getElementById("d_hook_url").value.trim() !== "" || hookChosen.length > 0', $panel, 'an address or a chosen event holds it');
@@ -336,16 +338,16 @@ function test_api_app_save_keeps_a_filled_subscription_form()
 	pg_assert_contains('if (!saving || !hookFormHolds()) { return; }', $handler);
 	pg_assert_contains('e.preventDefault();', $handler, 'nothing is posted');
 	pg_assert_contains('d_hook_unsaved', $handler, 'the line is shown');
-	pg_assert_contains("lang('The subscription is not created yet: create it or close the form.')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php'));
+	pg_assert_contains("lang('The subscription is not created yet: create it or close the form.')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php'));
 }
 
 // The parts this screen added are drawn with the design language's buttons
 // and fields, not Bootstrap's old button classes.
 function test_api_app_automation_parts_use_the_look()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 
-	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
 	$start = strpos($view, '<div class="tab-pane fade" id="d_hooks"');
 	$pane = substr($view, $start, strpos($view, "\n}\n", $start) - $start);
 	$sample = substr($panel, strpos($panel, 'box.className = "api-hook-sample";'), 2600);

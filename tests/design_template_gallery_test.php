@@ -280,3 +280,22 @@ function test_gallery_turkish_words()
 		if (preg_match('/\bgallery\b/i', $key)) pg_assert_true(mb_stripos($tr, 'galeri', 0, 'UTF-8') !== false, "'$key' says galeri");
 	}
 }
+
+// The Turkish of the words other templates share: a viewing's group is not
+// a celebration, the member's page has one name everywhere, a heading reads
+// in the plural and an artist works in an "atölye".
+function test_gallery_turkish_words_of_viewings_and_artists()
+{
+	$map = pg_test_language_map('tr');
+	$wrong = array('Parti', 'Gezmelerim', 'Stüdyoda');
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/*.php') as $file) {
+		preg_match_all("/\\blang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $key) {
+			$key = stripslashes($key);
+			pg_assert_false(in_array($map[$key] ?? '', $wrong, true), basename($file) . ": '$key' reads '" . ($map[$key] ?? '') . "'");
+			pg_assert_false((bool)preg_match('/\bGezme\b/u', $map[$key] ?? ''), basename($file) . ": '$key' reads '" . ($map[$key] ?? '') . "'");
+		}
+	}
+	$home = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/pages_public.php');
+	pg_assert_true(strpos($home, "lang('The artists we represent')") !== false, 'the home heading is the plural one');
+}

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 function _test_designer_home_row($id, $home)
@@ -95,7 +96,7 @@ function test_designer_home_template_card_theme_follows_the_choice()
 	pg_assert_same(array('look' => '', 'palette' => ''), pg_designer_template_card_theme($own, '', ''), 'plain Bootstrap');
 	// A template that names no look opens in the default look; no palette named stays plain.
 	pg_assert_same(array('look' => pg_design_default_look(), 'palette' => ''), pg_designer_template_card_theme(array('look' => null, 'palette' => null), '@template', '@template'), 'nothing named');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($source, "' data-look=\"' . h((\$s['look'] !== null) ? (string)\$s['look'] : \$look0)") !== false, 'the card tells the script the default look when the template names none');
 }
 
@@ -284,7 +285,7 @@ function test_designer_start_framework_cards()
 function test_designer_start_template_cards_have_no_button()
 {
 	// The gallery reads the site's looks from the database: its source is read.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	$gallery = substr($source, (int) strpos($source, 'function pg_designer_template_gallery('));
 	$gallery = substr($gallery, 0, (int) strpos($gallery, "\nfunction ", 10));
 	pg_assert_false(strpos($gallery, 'sd-tpl-use') !== false, 'no "Use This Template" on a card');
@@ -423,7 +424,7 @@ function test_designer_listed_style_sql_leaves_out_binned_tree_pages()
 // The source of one function of a file under pinegrap/, up to the next one.
 function _test_designer_home_function_body($file, $fn)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	$body = substr($source, (int) strpos($source, 'function ' . $fn . '('));
 	return substr($body, 0, (int) strpos($body, "\nfunction ", 10));
 }
@@ -495,7 +496,7 @@ function test_designer_home_card_marks_a_classic_style()
 	pg_assert_contains(' data-classic="1"', pg_designer_home_design_card($row, $pages, array('folders' => 0)), 'a tile');
 	pg_assert_contains(' data-classic="1"', pg_designer_home_design_card($row, $pages, array('featured' => true, 'folders' => 0)), 'the large card');
 
-	$list = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$list = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('style.style_layout', $list, 'the list reads the layout');
 }
 

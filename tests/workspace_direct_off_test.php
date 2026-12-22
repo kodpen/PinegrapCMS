@@ -144,7 +144,7 @@ function test_workspace_direct_off_row_list_and_card()
 
 	pg_assert_contains('var talksOnly = !!state.data.talks;', $side);
 	pg_assert_contains("fragment.appendChild(talkCard(state.data.card));", $side);
-	pg_assert_contains("action: 'tour_seen', key: card.key", $side);
+	pg_assert_contains("request('tour_seen', { key: card.key })", $side);
 	pg_assert_contains("if (!talksOnly) {\n            scroll.appendChild(channelsBox);", $side, 'no channels');
 	pg_assert_contains("workspaceUrl('new=direct')", $side);
 

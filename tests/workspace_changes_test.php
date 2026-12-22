@@ -231,12 +231,12 @@ function test_workspace_changes_decision_names_a_contact_without_its_values()
 	}
 }
 
-// Only a contact leaves its values out; every other kind keeps its value
+// A contact and a current account leave their values out; the rest keep their value
 // lines, and a quote turned into an invoice still tags the draft.
 function test_workspace_changes_decision_keeps_the_lines_of_other_kinds()
 {
 	foreach (array_keys(pg_test_ws_change_types()) as $kind) {
-		pg_assert_same($kind === 'contact', ws_change_decision_private($kind), $kind);
+		pg_assert_same(in_array($kind, array('contact', 'erp_account'), true), ws_change_decision_private($kind), $kind);
 	}
 
 	$decision = ws_change_decision_text(pg_test_ws_change_types(), 'erp_quote', 'invoice', array(), array(), array(), 7, array('ok' => true, 'invoice_id' => 9));

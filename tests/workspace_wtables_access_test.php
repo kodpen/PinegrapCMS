@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 
 // What is known about a person and a table: a team member, a table of
@@ -80,7 +81,7 @@ function test_workspace_wtables_access_may()
 // shares not read for a table whose owner is gone.
 function test_workspace_wtables_access_reader()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 
 	preg_match('/^function ws_wtable_access\(\$viewer, \$table, \$shares = null\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	$body = isset($match[1]) ? $match[1] : '';

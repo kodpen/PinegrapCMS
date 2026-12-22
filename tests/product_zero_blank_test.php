@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PATH')) {
 	define('PATH', '/');
 }
@@ -75,7 +77,7 @@ function test_product_zero_blank_adds_no_missing_column()
 // The loader runs the mapping, so every edited product gets it.
 function test_product_zero_blank_runs_in_the_loader()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 	if (!preg_match('/function pg_pb_load_product\(.*?\n}\n/s', $source, $match)) {
 		pg_assert_true(false, 'pg_pb_load_product() not found');
@@ -88,7 +90,7 @@ function test_product_zero_blank_runs_in_the_loader()
 // The Mailchimp boxes print a stored 0 (all orders, no limit) as blank.
 function test_product_zero_blank_mailchimp_boxes_print_zero_blank()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
 
 	foreach (array('mailchimp_sync_days' => 'days', 'mailchimp_sync_limit' => 'limit') as $id => $key) {
 		pg_assert_true(preg_match('/<input\b[^>]*\bid="' . $id . '"[^>]*>/', $source, $match) === 1, $id . ' box');

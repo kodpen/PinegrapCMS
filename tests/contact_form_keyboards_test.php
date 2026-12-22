@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 function test_contact_form_keyboards_attributes()
@@ -47,7 +48,7 @@ function test_contact_form_keyboards_plain_field()
 
 function test_contact_form_keyboards_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 	foreach (array('business_phone', 'business_fax', 'home_phone', 'home_fax', 'mobile_phone') as $name) {
 		pg_assert_true((bool) preg_match("/pg_contact_form_text_field\\(\\\$values, '" . $name . "', [^\\n]*, 'tel'(, '[^']*')?\\)/", $source), $name . ' tel');
@@ -59,7 +60,7 @@ function test_contact_form_keyboards_calls()
 function test_contact_form_keyboards_email_boxes()
 {
 	foreach (array('add_contact.php', 'edit_contact.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true((bool) preg_match('/name="email_address"[^>]*inputmode="email"/', $source), $file . ' email');
 	}

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _seo_record_breadcrumb_page($id, $name, $title, $extra = array())
 {
 	return $extra + array(
@@ -63,13 +65,13 @@ function test_seo_record_breadcrumb_order()
 // part of the post's address.
 function test_seo_record_breadcrumb_page_content()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains('$pg_list_page = pg_record_list_page($page_id);', $source);
 	pg_assert_contains("if (\$pg_list_page && !\$pg_list_page['home']) {", $source);
 	pg_assert_false(strpos($source, '$pg_list_page_name = mb_substr(PRETTY_URL_PATH') !== false);
 
-	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$seo = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 	$start = strpos($seo, 'function pg_record_list_page(');
 	$body = substr($seo, $start, strpos($seo, "\n}\n", $start) - $start);
 	pg_assert_contains("(form_item_view_page_id = ?) AND (collection = 'a')", $body);

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function store_credit_test_card($id, $balance, $expires_at)
 {
 	return array('id' => $id, 'code' => 'C' . $id, 'balance' => $balance, 'expires_at' => $expires_at);
@@ -117,7 +119,7 @@ function test_store_credit_kinds_match_the_column()
 {
 	pg_assert_same(array('gift', 'points', 'refund', 'manual', 'referral'), array_keys(pg_credit_kinds()), 'the ENUM values in order');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($source, "ENUM('gift','points','refund','manual','referral') NOT NULL DEFAULT 'gift'") !== false, 'the step adds the same kinds');
 }
@@ -135,7 +137,7 @@ function test_store_credit_open_sql_reads_only_open_cards()
 
 function test_store_credit_upgrade_step_is_called_and_idempotent()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($source, "\tupgrade_2026_11_0_store_credit();") !== false, 'the open version calls the step');
 
@@ -164,7 +166,7 @@ function test_store_credit_card_usable_only_by_its_customer()
 function test_store_credit_typed_code_paths_check_the_owner()
 {
 	foreach (array('express_order.php', 'order_preview.php', 'submit_order.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, 'pg_credit_owner_select_sql()') !== false, $file . ' reads the owner');
 		pg_assert_true(strpos($source, "pg_credit_card_usable_by(\$gift_card['user_id'], pg_credit_checkout_user())") !== false, $file . ' refuses another customer\'s credit');

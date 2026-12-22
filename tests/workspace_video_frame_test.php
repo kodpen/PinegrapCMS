@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
 
@@ -59,11 +60,11 @@ function test_workspace_video_frame_length_from_kept_facts()
 
 function test_workspace_video_frame_payload_and_gate()
 {
-	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$messages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	pg_assert_contains("'frame'    => (\$kind === 'video') ? ws_file_frame_url(PATH . encode_url_path(\$stored), ws_file_frames_read()) : '',", $messages, 'a video\'s payload names its frame');
 	pg_assert_contains("ws_file_video_length(\$stored, (int) \$row['file_id'])", $messages, 'and its kept length');
 
-	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 	pg_assert_contains("if (!\$image_original_asked && (\$erp_document === false) && (\$file['attachment'] != 1)\n    && in_array(\$extension, array('mp4', 'm4v', 'webm'), true)) {", $get_file, 'a Workspace video is no longer left out of frames');
 	pg_assert_contains("if (\$workspace_file && (\$video_frame_request !== null)) {\n        \$video_frame_request = array('width' => 320);", $get_file, 'its frame only at the tiles\' width');
 
@@ -76,7 +77,7 @@ function test_workspace_video_frame_payload_and_gate()
 // false when node is missing, null when a function is not found.
 function workspace_video_frame_test_run($values)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function videoClock\(ms\) \{.*?^    \}$/ms', $js, $clock)
 		|| !preg_match('/^    function videoLengthSpoken\(ms\) \{.*?^    \}$/ms', $js, $spoken)) {
@@ -134,7 +135,7 @@ function test_workspace_video_frame_clock_and_spoken_length()
 
 function test_workspace_video_frame_drawn_in_three_places()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("if ((kind === 'video') && file.frame) {", $js, 'the message card draws the frame');
 	pg_assert_contains("if ((file.kind === 'video') && file.frame) {", $js, 'a group\'s tile too');

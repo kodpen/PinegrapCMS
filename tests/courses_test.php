@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _courses_test_lessons()
 {
 	return array(
@@ -180,8 +182,8 @@ function test_courses_grant_folder_sql_matches_the_chain()
 	pg_assert_same("(products.private_folder IN ('3'))", pg_course_grant_folder_sql(array('3 OR 1', 0)), 'ids are integers');
 
 	// The gate, the course blocks and the learners list read the same chain.
-	$fn = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/courses.php');
-	$admin = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/courses_admin.php');
+	$fn = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/courses.php');
+	$admin = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/courses_admin.php');
 	pg_assert_contains('pg_course_grant_folder_sql(pg_course_folder_ids($folder_id))', $fn, 'pg_course_member_orders() walks the parents');
 	pg_assert_contains('pg_course_grant_folder_sql(pg_course_folder_ids($folder_id))', $admin, 'the learners list walks the parents');
 	pg_assert_false(strpos($fn . $admin, "products.private_folder = '") !== false, 'no reader matches the course folder alone');
@@ -226,7 +228,7 @@ function test_courses_rows_are_written_once()
 	pg_assert_same(3, count(array_unique($kinds)), 'three kinds');
 	pg_assert_same(0, pg_course_kind('nothing'), 'an unknown kind');
 
-	$schema = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/migrations/2026.11.0.php');
+	$schema = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/migrations/2026.11.0.php');
 	pg_assert_contains('PRIMARY KEY (user_id, course_id, kind, lesson_id)', $schema, 'the key the write meets');
 	pg_assert_contains('UNIQUE KEY idx_page (page_id)', $schema, 'a page is a lesson of one course only');
 	pg_assert_contains('quiz_pass_score', $schema, 'the needed score is named apart from forms.quiz_score');
@@ -419,7 +421,7 @@ function test_courses_progress_goes_with_a_deleted_account()
 {
 	pg_assert_true(function_exists('pg_course_forget_user'), 'the progress has a forget step');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 	$forget = strpos($source, 'pg_course_forget_user(');
 	$delete = strpos($source, 'DELETE FROM user WHERE');
 
@@ -453,8 +455,8 @@ function test_courses_lesson_outside_folder_does_not_count()
 function test_courses_student_side_reads_counted_lessons()
 {
 	$files = array(
-		'course_action.php'            => file_get_contents(PG_FUNCTIONS_DIR . '/course_action.php'),
-		'includes/fn/course_blocks.php' => file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php'),
+		'course_action.php'            => pg_test_read_source(PG_FUNCTIONS_DIR . '/course_action.php'),
+		'includes/fn/course_blocks.php' => pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php'),
 	);
 
 	foreach ($files as $name => $source) {
@@ -462,7 +464,7 @@ function test_courses_student_side_reads_counted_lessons()
 		pg_assert_true(strpos($source, 'pg_course_member_lessons(') !== false, $name . ' reads pg_course_member_lessons()');
 	}
 
-	$courses = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
+	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
 	foreach (array('pg_course_mark_done', 'pg_course_gate') as $fn) {
 		$at = strpos($courses, 'function ' . $fn . '(');
 		$body = substr($courses, $at, strpos($courses, "\n}\n", $at) - $at);

@@ -697,7 +697,7 @@ function pg_product_insights_margin($product_id, $window)
         $profits = (array) db_items("SELECT erp_order_profit.order_id, erp_order_profit.order_date, erp_order_profit.channel,
                 erp_order_profit.state, erp_order_profit.revenue, erp_order_profit.cost_product,
                 erp_order_profit.cost_payment, erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping,
-                erp_order_profit.cost_other, erp_order_profit.net
+                erp_order_profit.cost_other, erp_order_profit.net" . pg_order_card_rate_select_sql('profit_order') . "
             FROM erp_order_profit " . erp_order_profit_counted_join() . "
             WHERE erp_order_profit.order_id IN (" . $in . ")");
 
@@ -717,18 +717,19 @@ function pg_product_insights_margin($product_id, $window)
             $items[(int) $item['order_id']][] = $item;
         }
 
+        $orders = array_column($profits, null, 'order_id');
         $item_costs = array();
 
         foreach ((array) db_items("SELECT order_id, source_ref, amount FROM erp_order_costs
             WHERE order_id IN (" . $in . ") AND kind = 'product' AND source_ref LIKE 'item:%'") as $cost) {
-            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = (int) $cost['amount'];
+            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = pg_order_base_amount((int) $cost['amount'], $orders[(int) $cost['order_id']] ?? array());
         }
 
         foreach ($profits as $profit) {
             $order_id = (int) $profit['order_id'];
             $lines = erp_profitability_lines((int) $profit['order_date'], $items[$order_id] ?? array());
 
-            foreach (erp_profitability_split($profit, $lines, $item_costs[$order_id] ?? array()) as $row) {
+            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines, $item_costs[$order_id] ?? array()) as $row) {
                 if ((int) $row['product_id'] === (int) $product_id) {
                     $rows[] = $row;
                 }

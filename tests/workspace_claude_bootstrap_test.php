@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -161,7 +163,7 @@ function test_workspace_claude_instructions_state()
 // it writes; the instructions route hands the version out.
 function test_workspace_claude_claim_checks_instructions()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
 	$start = strpos($source, 'function ws_api_claude_claim(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as M and answers its JSON; null without Node.
 function image_editor_import_node($script)
 {
@@ -157,7 +159,7 @@ function test_image_editor_import_files()
 // own in the flow, and a long row wraps instead of running past the edge.
 function test_image_editor_import_menu_in_head_menu()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
 	$rule = function ($selector) use ($css) {
 		return preg_match('/^' . preg_quote($selector, '/') . ' \{\n(.*?)^\}/ms', $css, $m) ? $m[1] : '';
 	};

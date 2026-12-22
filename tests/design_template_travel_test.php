@@ -389,3 +389,12 @@ function test_travel_turkish_words()
 		if (preg_match('/\bdeposits?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'kapora', 0, 'UTF-8') !== false, "'$key' says kapora");
 	}
 }
+
+// Every travel style of the footer and the tour filter leads to a tour.
+function test_travel_every_style_has_a_tour()
+{
+	$d = _test_tv_load();
+	$used = array();
+	foreach ($d['tours'] as $t) $used[$t['style']] = true;
+	pg_assert_same(array(), array_diff(array_keys($d['styles']), array_keys($used)), 'no style without a tour');
+}

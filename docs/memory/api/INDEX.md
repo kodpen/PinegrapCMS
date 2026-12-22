@@ -46,6 +46,7 @@
 - api-calendars-hunt.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
 - api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered
 - api-campaign-profiles.md: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
+- api-cart-quotes-key-codes-hunt.md: Bug hunt of the external API's cart quotes and key codes (2026-12-22, #17705): a date in milliseconds, a price on a quote's line; what read clean, what was left
 - api-catalogue-writes.md: External API writes to products, groups, pages and key codes: the screen's create function, list fields that replace, barcode, SEO rescoring, Recycle Bin deletes, key code vs offer code
 - api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open [decision: decisions-made-product-92.md]
 - api-channel-notes-hunt.md: The bug hunt of the site API's channel-note endpoints (api_channel_notes.php): what was fixed, what read clean, what was left [decision: here]
@@ -71,7 +72,7 @@
 - api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/cancel moves with dry_run (PR #4399), and the subscription.* webhooks announced from pg_subscription_mail_send()
 - api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
 - api-database-unavailable.md: External API and MCP 503 database_unavailable (a lost database connection, with Retry-After) versus 503 service_unavailable (a feature waiting for its database update)
-- api-datetime-end-bound.md: External API datetime parameters: only the documented forms are read (no relative words or rolled-over days); a bare day as an end bound (to, *_to) counts to 23:59:59 site time (PR #4091)
+- api-datetime-end-bound.md: External API datetime parameters: which forms are read (no relative words, no timestamp in milliseconds); a bare day as an end bound (to, *_to) counts to 23:59:59 site time (PR #4091)
 - api-deleted-records.md: GET /changes/deleted (M8c): deleted record ids from the audit trail's delete lines, the covered types and why the others are not, the since rule (410 since_too_old), who is answered for which type
 - api-delivery-tower.md: GET /reports/delivery (the carrier scorecard, DeliveryReport) and GET /shipments/problems (ShipmentProblem list), orders:read, MCP tools (DT5, #10969)
 - api-design-ads.md: Ads and ad regions over the external API (/design/ads, /design/ad-regions): the write path the four screens share, the routes, refusals, the region that keeps its ads
@@ -90,6 +91,7 @@
 - api-dry-run.md: Making an external API write rehearsable (X-Dry-Run or ?dry_run=true): the route flag, where api_dry_run_stop() goes, batch endpoints, the *_check() split, side effects a rehearsal skips
 - api-endpoint-rules.md: Writing an external API endpoint: one route row, one presenter, list paging and batch reads, body checks, nullable fields, error codes, formats, partial updates, mirroring panel changes [decision: decisions-made-schema-9.md]
 - api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools [decision: here]
+- api-experiments-feedback-review-hunt.md: Bug hunt of the Site API's experiments, feedback and content review resources (2026-12-22): six faults fixed, what read clean, what was left
 - api-experiments.md: The experiments API resource (PX7, #6295; dry_run #8099): list, get with figures and the z-test, start/pause/end via the sheet move (dry_run), experiments:read/write for roles 0-1, two events
 - api-fault-envelope.md: An uncaught Throwable or a fatal error inside integration.php or mcp.php answers 500 server_error as JSON with request_id and X-Request-Id, never PHP's message; the error log line carries the same id
 - api-fediverse.md: GET /fediverse/followers and /fediverse/deliveries (fediverse:read): shapes, paging, the state filter, who may hold the scope; the personal data export and erasure of a Fediverse account
@@ -163,6 +165,7 @@
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
 - api-refusals-report.md: Refused calls report: the Refused calls card of Application Access and GET /reports/api-refusals, read from api_request_log by route, error code and application with each code's guide section
 - api-response-json-encoding.md: API and MCP answers as JSON (pg_json_encode_answer()): broken UTF-8 bytes, keys too, become U+FFFD on every PHP version; INF or NAN becomes a 500 or -32603, never an empty body
+- api-returns-carrier-refusals.md: POST /returns/{id}: a carrier sent by its name is kept as the site's key and finds its return code; a driver refund above the payment money names the most the service can give back
 - api-returns.md: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, refund) through the return screen's write functions, the action check, codes, events [decision: decisions-made-schema-9.md]
 - api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created [decision: here]
 - api-sale-credit-hunt.md: Bug hunt of POST /orders (counter sale) and the customer store credit routes: a completion refusal named an order_items row id as the product, an order number not taken answered 422; what read clean
@@ -172,6 +175,7 @@
 - api-settings-hunt.md: Second bug hunt of Application Access (api_settings.php), 2026-12-18: subscriptions of an expired or switched-off application, Send again and samples for them, what read clean
 - api-settings-no-endpoint.md: Why settings, firewall, sessions, backups and updates have no external API endpoint (#5238), and the two doors that stay open
 - api-single-value-fields.md: The external API refuses a JSON list or object in a field that takes one value (422), before any cast.
+- api-site-log-visitors-queue-hunt.md: Bug hunt of the Site API's visitor reports, GET /site-log and the walk-in queue routes (2026-12-22): what was fixed, what read clean, who is null in a site log entry
 - api-sms-campaigns.md: GET /campaigns/sms (campaigns:read) as My SMS Campaigns lists them, the user-role rule, the queue figures read in one batch, and the campaign.sent event for e-mail and SMS campaigns
 - api-store-arrival-dates.md: /store/arrival-dates over the external API: shape, partial update, shipping cut-offs sent or kept, the plain-text description, refusals
 - api-store-country-state-writes.md: Country and state writes (store:write): the write path shared with the four screens (includes/fn/store_regions.php), the screens' checks, partial updates, code_taken, what a delete takes
@@ -184,6 +188,7 @@
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL
 - api-user-role-rows.md: Which rows an external API owner with the user role (3) reaches: contact groups, customers, campaigns, calendars, forms and submissions, 404 outside, the tests that guard it
 - api-users-read.md: External API GET /users and /users/{id} (users:read, roles 0-1): the users screen row rule, the User object, columns never read, two-step state
+- api-users-write-checks.md: POST /users/{id}: a stored value the request does not change refuses nothing (username, email, start page); a Workspace right needs manage_workspace
 - api-users-write.md: External API POST /users, POST /users/{id}, DELETE and POST /users/{id}/delete (users:write, administrator owners only): the bounds in the handler, the fields, what is never written, events
 - api-visitor-reports.md: The visitor report routes under visitors:read (traffic, top-content, visitors, search, pages, ai-visibility, vitals, page-clicks): what each reads, the window, linked false
 - api-volunteers.md: GET /volunteer/programmes, GET /volunteer/shifts and GET /volunteer/hours (VS8, customers:read, MCP tools): fields, filters, coordinator rule for the user role, what is never given
@@ -279,6 +284,7 @@
 - mcp-dry-run-argument.md: MCP tool calls read the dry_run argument by the X-Dry-Run rule (1/true/yes/on, any case); a value that is neither is refused with 400 invalid_dry_run before anything runs
 - mcp-form-guidance.md: What MCP tells a model before it writes a form record: form tool guidance, the pinegrap://forms/{id}/fields resource, the blog_post prompt's road in order, the guide's forms road
 - mcp-form-posting-trial.md: The live trial of a form written from Claude Desktop over MCP on dev.pinegrap.com (blog post with cover, pictures, table, categories; date corrected; a reply sent): the list to run, not yet run
+- mcp-prompts-hunt.md: Bug hunt of the MCP server's resources and prompts (#17711, 2026-12-22): six faults in what the prompts and descriptions tell the model, what read clean, what was left
 - mcp-resources-prompts.md: MCP resources (pinegrap://workspace/my-day, channels/{id}/context and /customer, refs/{type}/{id}, forms/{id}/fields) read by their GET routes; prompts; who sees them, errors, caching
 - mcp-server-tools-hunt.md: Bug hunt of the MCP server's tools (includes/mcp/tools.php, 2026-12-15): tools_write's dry_run, destructiveHint on *_create ids; what read clean
 - mcp-skills-hunt.md: Bug hunt of the skills served over MCP and the connector tools (2026-12-11): what was fixed, what read clean, what was left (issue #14996)

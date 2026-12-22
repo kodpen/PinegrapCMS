@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_polling_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function panel_polling_test_function($source, $name)
@@ -79,7 +81,7 @@ function test_account_menu_my_account_link_is_lazy()
 
 function test_settings_modal_bar_loops_only_when_busy()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($css, 'animation: pg-sm-slide 1.1s ease-in-out infinite paused;') !== false, 'paused by default');
 	pg_assert_true(strpos($css, '.pg-sm.is-busy .pg-sm-progress::after { animation-play-state: running; }') !== false, 'running while busy');

@@ -618,6 +618,10 @@ if (($erp_document === false) && ($workspace_file === false) && ($chat_attachmen
 // answer's and a volunteer document's file were let through above.
 $access_control_type = ($erp_document || $workspace_file || $product_form_upload || $volunteer_document) ? 'public' : get_access_control_type($file['folder_id']);
 
+// Whether the private folder check let the file through because the visitor
+// sent it with their own record.
+$own_record_file = false;
+
 // if the access control type is not public, then do access control checks
 if (
     ($access_control_type !== 'public')
@@ -634,6 +638,16 @@ if (
             // if the user is logged in, then check if the user has access to this private file
             if (USER_LOGGED_IN == TRUE) {
                 $access_check = check_private_access($file['folder_id']);
+
+                // The user who sent the file with a record of theirs opens
+                // it where a page shows them that record.
+                if (($access_check['expired'] == true) || ($access_check['access'] == false)) {
+                    $own_record_file = get_file_own_record($file['id']);
+
+                    if ($own_record_file) {
+                        break;
+                    }
+                }
 
                 // If the user's private access to this folder has expired, then log activity and output error.
                 if ($access_check['expired'] == true) {
@@ -729,8 +743,9 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
         initialize_user();
     }
 
-    // If the visitor has edit access to the attachment's folder, then grant access.
-    if (check_edit_access($file['folder_id']) == true) {
+    // If the visitor has edit access to the attachment's folder, or the folder
+    // check above found that they sent it, then grant access.
+    if ($own_record_file || (check_edit_access($file['folder_id']) == true)) {
         $attachment_access = true;
 
     // Otherwise we need to check if visitor has access to
@@ -1135,6 +1150,11 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                 }
             }
         }
+    }
+
+    // A page may show the record to its sender alone.
+    if (($attachment_access == false) && (USER_LOGGED_IN == true) && get_file_own_record($file['id'])) {
+        $attachment_access = true;
     }
 
     // If the visitor does not have access to the attachment, then deal with that.
@@ -2087,6 +2107,20 @@ function initialize_user()
         define('USER_LOGGED_IN', FALSE);
         define('USER_ID', '');
     }
+}
+
+// Whether the signed-in visitor sent this file with a record of theirs that a
+// page shows them (pg_record_file_own_access()). Asked only where the file
+// would otherwise be refused, so the rule is loaded only there.
+function get_file_own_record($file_id)
+{
+    if (!defined('PG_GET_FILE')) {
+        define('PG_GET_FILE', true);
+    }
+
+    require_once(dirname(__FILE__) . '/includes/record_files.php');
+
+    return pg_record_file_own_access($file_id, (int) USER_ID);
 }
 
 /**

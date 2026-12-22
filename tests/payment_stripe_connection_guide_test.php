@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 
@@ -110,7 +111,7 @@ function test_payment_stripe_connection_guide_webhook_link_carries_the_events()
 // is listed, nothing else is, and an event outside it is acknowledged unused.
 function test_payment_stripe_connection_guide_events_match_notify()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 	$start = strpos($source, 'function pg_payment_stripe_notify_with(');
 	pg_assert_true($start !== false);
 	$end = strpos($source, "\nfunction ", $start + 10);

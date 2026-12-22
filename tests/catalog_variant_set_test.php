@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The rich text is stored with {path} for the site's path; without a request
 // the path is the root, as elsewhere in the tests.
 if (!defined('PATH')) {
@@ -29,7 +31,7 @@ if (!defined('PATH')) {
 
 function catalog_variant_set_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // The body of one function in a source file, up to the next top-level

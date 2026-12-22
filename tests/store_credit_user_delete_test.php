@@ -15,10 +15,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function store_credit_user_delete_test_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -28,7 +30,7 @@ function test_store_credit_user_delete_voids_before_the_account_goes()
 	pg_assert_true(function_exists('pg_credit_forget_user'), 'the account\'s credit has a forget step');
 
 	// user_write.php is not loaded by the runner: read the function from the file.
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 	$start = strpos($file, 'function pg_user_delete(');
 	pg_assert_true($start !== false, 'pg_user_delete() is found');
 	$source = substr($file, (int) $start);

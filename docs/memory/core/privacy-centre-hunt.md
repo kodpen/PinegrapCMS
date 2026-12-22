@@ -22,4 +22,4 @@ module: privacy_requests
 - "{var:1} requests end within 7 days" counts overdue requests too and says "1 requests" for one: wording only.
 - The add drawer's server errors (a future day) come back with the drawer closed and the fields empty; the browser's own `max` and `required` stop both first.
 
-Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/privacy-centre-screen.md, docs/memory/core/privacy-request-answer.md, docs/memory/core/privacy-retention-rules.md
+Related: docs/memory/core/privacy-engine-hunt.md, docs/memory/workflow/bug-hunt.md, docs/memory/core/privacy-centre-screen.md, docs/memory/core/privacy-request-answer.md, docs/memory/core/privacy-retention-rules.md

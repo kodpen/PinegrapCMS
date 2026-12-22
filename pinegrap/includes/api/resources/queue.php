@@ -387,7 +387,7 @@ function api_queue_tickets_create($params) {
 
 	if ($read['error'] !== '') {
 
-		api_fail_validation($read['error']);
+		api_fail_validation($read['error'], api_queue_join_field($params, $read['values'], array_column($place['services'], 'key')));
 
 	}
 
@@ -438,6 +438,55 @@ function api_queue_tickets_create($params) {
 		'link'   => pg_waiting_ticket_link(pg_waiting_page_url(), $taken['id'], $taken['token']),
 		'ahead'  => $ahead,
 	), 201);
+
+}
+
+// Which field pg_waiting_join_input() refused, in the order it reads them:
+// the service, a phone that gave no number, else the e-mail. Pure.
+function api_queue_join_field($params, $values, $service_keys) {
+
+	if (!in_array((string)$values['service'], array_map('strval', (array)$service_keys), true)) {
+
+		return 'service';
+
+	}
+
+	if ((trim((string)($params['phone'] ?? '')) !== '') && ((string)$values['phone'] === '')) {
+
+		return 'phone';
+
+	}
+
+	return 'email';
+
+}
+
+// Why Call next called nobody although the desk was free and somebody waited
+// a moment before: the desk read again after the call. $row is its state and
+// user_id now (null when it is gone), $desk the desk as first read, $busy
+// whether a number is at it, $waiting whether anyone waits for its services.
+// Pure but for lang().
+function api_queue_call_refusal($row, $desk, $busy, $waiting) {
+
+	if (!is_array($row) || ((string)$row['state'] !== 'open') || ((int)$row['user_id'] !== (int)$desk['user_id'])) {
+
+		return array('desk_not_open', lang('The desk is not open. Open it on the desk screen first.'));
+
+	}
+
+	if ($busy) {
+
+		return array('desk_busy', lang('Someone is still at the desk. Finish them first.'));
+
+	}
+
+	if (!$waiting) {
+
+		return array('nobody_waiting', lang('Nobody is waiting for this desk\'s services.'));
+
+	}
+
+	return array('desk_busy', lang('Another call at this desk is still being carried out. Try again in a moment.'));
 
 }
 
@@ -494,7 +543,14 @@ function api_queue_desks_call($params) {
 
 	if (!$ticket) {
 
-		api_fail(409, 'nobody_waiting', lang('Nobody is waiting for this desk\'s services.'));
+		$refusal = api_queue_call_refusal(
+			api_row("SELECT state, user_id FROM waiting_desks WHERE id = '" . $desk['id'] . "' LIMIT 1"),
+			$desk,
+			(bool)pg_waiting_desk_current($desk['id']),
+			(bool)pg_waiting_desk_waiting($place, $desk['services'])
+		);
+
+		api_fail(409, $refusal[0], $refusal[1]);
 
 	}
 

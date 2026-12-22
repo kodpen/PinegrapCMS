@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Rows as pg_sw_widget_pages() hands them: title order, so the drafts of the
 // two unpublished designs (folder 305, private) come before the café pages.
 function _system_page_pick_rows()
@@ -70,14 +72,14 @@ function test_error_page_pick_takes_a_public_page_of_the_published_design()
 // which reads the folder of every candidate.
 function test_system_page_pickers_check_access()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	$start = strpos($src, 'function pg_sw_page_type_widget_url(');
 	pg_assert_true($start !== false, 'pg_sw_page_type_widget_url');
 	$body = substr($src, (int) $start, (int) strpos($src, "\nfunction ", (int) $start + 10) - (int) $start);
 	pg_assert_contains('pg_sw_first_viewable_page(', $body, 'account links use the picker');
 	pg_assert_false(strpos($body, '$pages[0]') !== false, 'account links take no first page themselves');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_error.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_error.php');
 	$start = strpos($src, 'function pg_sw_error_page_id(');
 	$body = substr($src, (int) $start, (int) strpos($src, "\nfunction ", (int) $start + 10) - (int) $start);
 	pg_assert_contains('pg_sw_error_page_pick(', $body, 'the error page uses the picker');

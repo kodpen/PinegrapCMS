@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script under Node with the file as F and a predictor as P; returns
 // what it prints as JSON, null without Node.
 function style_fields_test_run($script)
@@ -156,7 +158,7 @@ function test_style_fields_suggest_and_apply()
 // The reason text beside a field suggestion.
 function test_style_fields_hint()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _sdFieldHint(');
 	pg_assert_true($from !== false, '_sdFieldHint is in the designer');
 

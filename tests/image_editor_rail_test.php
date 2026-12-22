@@ -127,3 +127,15 @@ function test_image_editor_rail_open_and_keys()
 	pg_assert_true($r['adjust'] !== '', 'Adjust keeps a letter in the group');
 	pg_assert_same('crop', $r['keyCrop'], 'the letter still picks the mode');
 }
+
+// The tools scroll under the Layers button, so pressed it needs the rail's
+// opaque surface under its tint, which the dark theme draws see-through.
+function test_image_editor_rail_pressed_layers_is_opaque()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$pressed = strpos($css, '.pgie-rail .pgie-layersbtn.on {');
+
+	pg_assert_true($pressed !== false, 'the pressed Layers button has its own ground');
+	pg_assert_true($pressed > strpos($css, '.pgie .pgie-tool.on {'), 'it stands after the tools\' pressed ground, which weighs the same');
+	pg_assert_contains('var(--pgie-pw)), var(--pgie-surface);', substr($css, $pressed, 200), 'the tint lies over the surface');
+}

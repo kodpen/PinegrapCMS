@@ -488,7 +488,7 @@ $places = array(
 $figures = array(
     array('value' => '45 km', 'label' => lang('Of marked slopes')),
     array('value' => '11', 'label' => lang('Lifts from the village to the summit')),
-    array('value' => '1,150 m', 'label' => lang('Of vertical drop')),
+    array('value' => lang('1,150 m'), 'label' => lang('Of vertical drop')),
     array('value' => '80', 'label' => lang('Instructors in the ski school')),
 );
 

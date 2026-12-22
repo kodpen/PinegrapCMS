@@ -4427,7 +4427,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 }
 
                 if ($subject === '') {
-                    $subject = ((string) ($page['page_title'] ?? '') !== '') ? (string) $page['page_title'] : (string) $page['page_name'];
+                    $subject = ((string) ($page['page_title'] ?? '') !== '') ? (string) $page['page_title'] : pg_row_own_name((string) $page['page_name'], (int) $page['page_id']);
                 }
             }
 

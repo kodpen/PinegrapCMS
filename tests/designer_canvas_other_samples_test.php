@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs the part of the editor from _SD_REGION_SAMPLES to _sdLoopPosition()
 // with $script after it; null when Node is not there.
 function _canvas_other_samples_run($script)
@@ -25,7 +27,7 @@ function _canvas_other_samples_run($script)
 	$code = 1;
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return null;
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$a = strpos($js, "\n    var _SD_REGION_SAMPLES = {");
 	pg_assert_true($a !== false, '_SD_REGION_SAMPLES is found');
 	$b = strpos($js, "\n    function _sdLoopPosition(", $a);

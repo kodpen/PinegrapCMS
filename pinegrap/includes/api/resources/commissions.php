@@ -33,15 +33,19 @@ function api_commission_statuses() {
 
 }
 
+// The affiliate is the contact the commissions screen's own join finds: the
+// oldest one whose code the column calls equal, whatever the spelling.
 function api_commission_select() {
 
 	return "SELECT commissions.*, orders.order_number,
 			recurring_commission_profiles.period,
 			recurring_commission_profiles.product_name,
 			recurring_commission_profiles.product_short_description,
+			contacts.id AS affiliate_contact_id, contacts.affiliate_name,
 			created_user.user_username AS created_username,
 			last_modified_user.user_username AS last_modified_username
 		FROM commissions
+		" . pg_commission_affiliate_join('commissions.affiliate_code') . "
 		LEFT JOIN orders ON orders.id = commissions.order_id
 		LEFT JOIN recurring_commission_profiles ON recurring_commission_profiles.id = commissions.recurring_commission_profile_id
 		LEFT JOIN user AS created_user ON created_user.user_id = commissions.created_user_id
@@ -63,63 +67,11 @@ function api_commissions_catch_up() {
 
 }
 
-// The affiliate behind each code, for many codes in one query. The code is
-// looked up the way the commissions screen joins it; should two contacts carry
-// the same code, the older one is the affiliate.
-function api_commission_affiliates($codes) {
+function api_commission_present($row) {
 
-	$keys = array();
+	$affiliate_id = (int)$row['affiliate_contact_id'];
 
-	foreach ($codes as $code) {
-
-		$code = (string)$code;
-
-		if ($code !== '') {
-
-			$keys[api_commission_code_key($code)] = "'" . escape($code) . "'";
-
-		}
-
-	}
-
-	$affiliates = array();
-
-	if (empty($keys)) {
-
-		return $affiliates;
-
-	}
-
-	foreach (api_rows("SELECT id, affiliate_code, affiliate_name FROM contacts
-		WHERE affiliate_code IN (" . implode(',', $keys) . ")
-		ORDER BY id ASC") as $row) {
-
-		$key = api_commission_code_key($row['affiliate_code']);
-
-		if (!isset($affiliates[$key])) {
-
-			$affiliates[$key] = $row;
-
-		}
-
-	}
-
-	return $affiliates;
-
-}
-
-// The column compares without regard to case, so the lookup does too.
-function api_commission_code_key($code) {
-
-	return function_exists('mb_strtolower') ? mb_strtolower((string)$code, 'UTF-8') : strtolower((string)$code);
-
-}
-
-function api_commission_present($row, $affiliates = array()) {
-
-	$key = api_commission_code_key($row['affiliate_code']);
-
-	$affiliate = isset($affiliates[$key]) ? $affiliates[$key] : null;
+	$affiliate_name = (string)$row['affiliate_name'];
 
 	$profile_id = (int)$row['recurring_commission_profile_id'];
 
@@ -142,9 +94,9 @@ function api_commission_present($row, $affiliates = array()) {
 		// affiliate, or referral: a customer's reward for a friend's order,
 		// given as store credit and set by the order, never by hand.
 		'kind'                 => pg_referral_commission_kind($row['affiliate_code']),
-		'affiliate_name'       => (($affiliate !== null) && ((string)$affiliate['affiliate_name'] !== '')) ? (string)$affiliate['affiliate_name'] : null,
+		'affiliate_name'       => ($affiliate_name !== '') ? $affiliate_name : null,
 		// The affiliate's contact, for GET /customers/{id}.
-		'affiliate_contact_id' => ($affiliate !== null) ? (int)$affiliate['id'] : null,
+		'affiliate_contact_id' => ($affiliate_id > 0) ? $affiliate_id : null,
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
 		'order_number'         => ($order_number !== '') ? $order_number : null,
 		// Written from a recurring commission profile, once a period, rather
@@ -281,21 +233,11 @@ function api_commissions_list($params) {
 
 	}
 
-	$codes = array();
-
-	foreach ($rows as $row) {
-
-		$codes[] = (string)$row['affiliate_code'];
-
-	}
-
-	$affiliates = api_commission_affiliates($codes);
-
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_commission_present($row, $affiliates);
+		$out[] = api_commission_present($row);
 
 	}
 
@@ -315,7 +257,7 @@ function api_commissions_get($params) {
 
 	}
 
-	api_ok(api_commission_present($row, api_commission_affiliates(array($row['affiliate_code']))));
+	api_ok(api_commission_present($row));
 
 }
 
@@ -392,20 +334,23 @@ function api_commissions_update($params) {
 function api_commission_recurring_profile_select() {
 
 	return "SELECT recurring_commission_profiles.*, orders.order_number,
+			" . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions')) . " AS store_run,
+			contacts.id AS affiliate_contact_id, contacts.affiliate_name,
 			created_user.user_username AS created_username,
 			last_modified_user.user_username AS last_modified_username
 		FROM recurring_commission_profiles
+		" . pg_commission_affiliate_join('recurring_commission_profiles.affiliate_code') . "
 		LEFT JOIN orders ON orders.id = recurring_commission_profiles.order_id
 		LEFT JOIN user AS created_user ON created_user.user_id = recurring_commission_profiles.created_user_id
 		LEFT JOIN user AS last_modified_user ON last_modified_user.user_id = recurring_commission_profiles.last_modified_user_id";
 
 }
 
-function api_commission_recurring_profile_present($row, $affiliates = array()) {
+function api_commission_recurring_profile_present($row) {
 
-	$key = api_commission_code_key($row['affiliate_code']);
+	$affiliate_id = (int)$row['affiliate_contact_id'];
 
-	$affiliate = isset($affiliates[$key]) ? $affiliates[$key] : null;
+	$affiliate_name = (string)$row['affiliate_name'];
 
 	$limit = (int)$row['number_of_commissions'];
 
@@ -418,8 +363,8 @@ function api_commission_recurring_profile_present($row, $affiliates = array()) {
 	return array(
 		'id'                   => (int)$row['id'],
 		'affiliate_code'       => (string)$row['affiliate_code'],
-		'affiliate_name'       => (($affiliate !== null) && ((string)$affiliate['affiliate_name'] !== '')) ? (string)$affiliate['affiliate_name'] : null,
-		'affiliate_contact_id' => ($affiliate !== null) ? (int)$affiliate['id'] : null,
+		'affiliate_name'       => ($affiliate_name !== '') ? $affiliate_name : null,
+		'affiliate_contact_id' => ($affiliate_id > 0) ? $affiliate_id : null,
 		'enabled'              => ((int)$row['enabled'] === 1),
 		'amount'               => api_money($row['amount']),
 		'start_date'           => (string)$row['start_date'],
@@ -428,6 +373,9 @@ function api_commission_recurring_profile_present($row, $affiliates = array()) {
 		// How many commissions the profile writes in all; null is without
 		// limit (0 on the screen, shown as Unlimited).
 		'commission_limit'     => ($limit > 0) ? $limit : null,
+		// One commission per paid renewal of a store-run subscription, not by
+		// the calendar; commission_limit is not read then.
+		'follows_renewals'     => !empty($row['store_run']),
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
 		'order_number'         => ($order_number !== '') ? $order_number : null,
 		'order_item_id'        => ((int)$row['order_item_id'] > 0) ? (int)$row['order_item_id'] : null,
@@ -457,6 +405,7 @@ function api_commission_recurring_profile_schema() {
 		'start_date'           => 'string',
 		'period'               => 'string',
 		'commission_limit'     => 'integer?',
+		'follows_renewals'     => 'boolean',
 		'order_id'             => 'integer?',
 		'order_number'         => 'string?',
 		'order_item_id'        => 'integer?',
@@ -540,21 +489,11 @@ function api_commission_recurring_profiles_list($params) {
 
 	}
 
-	$codes = array();
-
-	foreach ($rows as $row) {
-
-		$codes[] = (string)$row['affiliate_code'];
-
-	}
-
-	$affiliates = api_commission_affiliates($codes);
-
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_commission_recurring_profile_present($row, $affiliates);
+		$out[] = api_commission_recurring_profile_present($row);
 
 	}
 
@@ -572,7 +511,7 @@ function api_commission_recurring_profiles_get($params) {
 
 	}
 
-	api_ok(api_commission_recurring_profile_present($row, api_commission_affiliates(array($row['affiliate_code']))));
+	api_ok(api_commission_recurring_profile_present($row));
 
 }
 
@@ -588,7 +527,9 @@ function api_affiliate_columns() {
 
 }
 
-function api_affiliate_present($row) {
+// $default_rate is the program's default commission rate: what an order earns
+// while the contact has no rate of its own (pg_order_affiliate_rate_of()).
+function api_affiliate_present($row, $default_rate = 0) {
 
 	$name = (string)$row['affiliate_name'];
 
@@ -602,8 +543,8 @@ function api_affiliate_present($row) {
 		// Made at the approval when the affiliate chose none.
 		'affiliate_code'  => ($code !== '') ? $code : null,
 		'approved'        => ((int)$row['affiliate_approved'] === 1),
-		// Per cent, two decimals, as the contact screen shows it.
-		'commission_rate' => round((float)$row['affiliate_commission_rate'], 2)
+		// Per cent, two decimals: the rate the affiliate's orders earn.
+		'commission_rate' => round((float)(((float)$row['affiliate_commission_rate'] == 0) ? $default_rate : $row['affiliate_commission_rate']), 2)
 	);
 
 }
@@ -668,6 +609,6 @@ function api_affiliates_approve($params) {
 
 	log_activity(lang(array('string' => 'Affiliate ({var:1}) was approved through the API by the application {var:2} (key {var:3}).', 'vars' => array($done['affiliate_code'], $app['name'], $app['api_key']))), $app['owner']['username']);
 
-	api_ok(api_affiliate_present(api_row("SELECT " . api_affiliate_columns() . " FROM contacts WHERE contacts.id = '" . $id . "' LIMIT 1")));
+	api_ok(api_affiliate_present(api_row("SELECT " . api_affiliate_columns() . " FROM contacts WHERE contacts.id = '" . $id . "' LIMIT 1"), defined('AFFILIATE_DEFAULT_COMMISSION_RATE') ? AFFILIATE_DEFAULT_COMMISSION_RATE : 0));
 
 }

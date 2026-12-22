@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Runs $code after the screen's bulkRename functions with a stubbed drawer:
@@ -36,7 +37,7 @@ function explorer_bulk_rename_node($code)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($source, "\n    function bulkRenameSplit(");
 	$end = strpos($source, "\n    function bulkRenameRefresh(");
 	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the plan functions are found');
@@ -220,7 +221,7 @@ function test_bulk_rename_names_the_refused_rows()
 		pg_assert_same('a.jpg: That name is already in use. b.jpg: That name is already in use. c.jpg: That name is already in use. +2', $res[2]);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains('errors.push({ name: row.item.name, message: response.message || L.request_failed });', $source);
 	pg_assert_contains('errors.push({ name: row.item.name, message: L.request_failed });', $source);
 	pg_assert_contains('bulkRenameRefusals(errors)', $source);

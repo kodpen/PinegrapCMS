@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_get_page_grid_button_set_without_edit_access()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
 	$branch = strpos($source, 'if (($edit_access == true) && $pg_is_visual_page)');
 	$used = strpos($source, "' . \$output_grid_button . '");
 	pg_assert_true(($branch !== false) && ($used !== false), 'the edit button branch and the toolbar markup are found');

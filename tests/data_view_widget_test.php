@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_data_view_widget_viewer()
 {
 	$visit = array('preview' => false, 'signed_in' => true, 'id' => 7, 'role' => 3);
@@ -75,9 +77,9 @@ function test_data_view_widget_renders_starter_layout()
 function test_data_view_widget_registered()
 {
 	pg_assert_true(isset(pg_sw_type_labels()['data_view']), 'panel label');
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains('_render_system_widget_data_view(', $designer, 'dispatched by _expand_system_widgets()');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("{ type: 'data_view'", $js, 'in SW_TYPES');
 	pg_assert_contains("case 'data_view': {", $js, 'has a starter tree');
 	pg_assert_contains("newType === 'data_view'", $js, 'has its defaults');
@@ -129,29 +131,29 @@ function test_data_view_widget_lists_the_tables_the_person_reads()
 	pg_assert_same(array(4, 5, 6), array_keys(pg_data_view_widget_readable($rows)), 'every table the person reads, in order; none they do not');
 	pg_assert_same(array(), pg_data_view_widget_readable(null), 'nothing');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
 	pg_assert_contains('pg_data_view_widget_read_tables($user)), 0, 200)', $src, 'the panel lists by the rule the canvas draws by');
 	pg_assert_contains("'designing' => isset(\$read[\$table_id])", $src, 'the canvas draws only a table the person reads');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("if (\$pv_canvas) pg_data_view_widget_designer(\$user);", $panel, 'the canvas sets the person designing');
 	pg_assert_contains("if (\$pv_canvas) pg_data_view_widget_designer(false);", $panel, 'and clears it');
 	pg_assert_same(null, pg_data_view_widget_designer(), 'no one is designing outside that request');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains("if (\$type === 'data_view' && pg_data_view_widget_offers_visitor(\$cfg)) {", $designer, 'the Preview\'s setups offer "Visitor" for a Data view of members or named people');
 	pg_assert_false(pg_data_view_widget_offers_visitor(array('table' => 0)), 'not without a table');
 }
 
 function test_data_view_widget_canvas_asks_again()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('canvas: true,', $js, 'the canvas asks as the person designing');
 	pg_assert_contains("window.addEventListener('focus', function () {\n        if (Object.keys(_sdDataViewCache).length || Object.keys(_sdDataViewRowCache).length) _sdDataViewStale();", $js, 'asked again when the window gets the focus back, the designed rows too');
 	pg_assert_contains("if (st.tables) _sdDataViewStale();", $js, 'and with the panel\'s table list');
 	pg_assert_contains('!!s.visitor ||', $js, 'a Data view\'s visitor offer loads the bar');
 
-	$bar = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_previewas.js');
+	$bar = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_previewas.js');
 	pg_assert_contains('visitor: S.audience || dataVisitor()', $bar, '"Visitor" for a Data view of members or named people');
 	pg_assert_true(strpos($bar, "_sdT('Case')") === false, 'the bar\'s case menu has a text of its own');
 	pg_assert_same('Durum', pg_lang_map('tr')['Situation'] ?? null, 'whose Turkish is Durum');
@@ -170,7 +172,7 @@ function test_data_view_widget_json_only()
 	));
 	pg_assert_same('', _render_system_widget_data_view(json_encode($tree), 41, array('regionType' => 'data_view', 'show' => 'json')), 'nothing for a visitor when nothing is read');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
 	pg_assert_contains("'json'      => (int) \$widget_id,", $src, 'the widget alone hands its id to pg_data_view_html()');
 	pg_assert_contains("'canvas'    => \$designer !== null,", $src, 'only the canvas (designer set), never the Preview, marks the Only JSON line');
 }

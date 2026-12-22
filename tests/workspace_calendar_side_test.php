@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_workspace_calendar_side_cards()
 {
-	$people = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$people = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('~function ws_minutes_label\(\$minutes\)\s*\{.*?str_replace\(\' \', "\\\\xC2\\\\xA0".*?\n\}~s', $people), 'ws_minutes_label() keeps number and unit together');
 	pg_assert_contains("text.appendChild(el('small', 'ws-extreme-count', t('task_count', item[0].total)));", $js, 'the count sits under the name');

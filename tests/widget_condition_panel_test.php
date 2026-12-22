@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _widget_cond_panel_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The text of a `var NAME = [ ... ];` block of style_designer.js.
@@ -170,7 +172,7 @@ function test_widget_condition_operand_is_a_translatable_field()
 // its compared text, then drops the condition from the props it draws.
 function test_widget_condition_render_translates_before_it_reads()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$from = strpos($src, "pg_sw_cond_present(isset(\$node['props'])");
 	pg_assert_true($from !== false, 'the condition block is found');
 	if ($from === false) return;

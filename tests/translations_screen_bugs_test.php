@@ -15,10 +15,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of function $name in $file, up to the next top-level function.
 function translations_bugs_test_body($file, $name)
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' exists in ' . $file);
 	$end = strpos($source, "\nfunction ", $start + 1);
@@ -94,7 +96,7 @@ function test_translations_target_rows()
 
 function test_translations_rows_name_their_source()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/translations.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/translations.php');
 
 	pg_assert_true(strpos($source, 'id="pg_tr_source_\' . $row_id . \'"') !== false, 'the source text has an id');
 	pg_assert_same(2, substr_count($source, 'aria-describedby="pg_tr_source_\' . $row_id . \''), 'box and Save point at it');
@@ -107,9 +109,9 @@ function test_translations_rows_name_their_source()
 function test_translations_row_refusal_keys_and_details()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$js = file_get_contents($root . 'assets/js/translations.js');
-	$screen = file_get_contents($root . 'translations.php');
-	$action = file_get_contents($root . 'translations_action.php');
+	$js = pg_test_read_source($root . 'assets/js/translations.js');
+	$screen = pg_test_read_source($root . 'translations.php');
+	$action = pg_test_read_source($root . 'translations_action.php');
 
 	pg_assert_contains("refuse(row, error.message)", $js, 'a refused save is shown under its box');
 	pg_assert_contains("box.setAttribute('aria-invalid', 'true')", $js, 'the box takes the rose ring');
@@ -130,9 +132,9 @@ function test_translations_row_refusal_keys_and_details()
 function test_translations_selection_bar()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$js = file_get_contents($root . 'assets/js/translations.js');
-	$screen = file_get_contents($root . 'translations.php');
-	$action = file_get_contents($root . 'translations_action.php');
+	$js = pg_test_read_source($root . 'assets/js/translations.js');
+	$screen = pg_test_read_source($root . 'translations.php');
+	$action = pg_test_read_source($root . 'translations_action.php');
 
 	pg_assert_contains('<input class="check pg-tr-pick" type="checkbox" value="\' . $row_id . \'"', $screen, 'every row has a tick');
 	pg_assert_false(strpos($screen, 'pg-tr-pick-spacer') !== false, 'a reviewed row is not left without one');

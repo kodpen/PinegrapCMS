@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
 function pg_test_sf_quick_hunt_function($file, $name)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$body = substr($source, (int) strpos($source, 'function ' . $name . '('));
 
 	return substr($body, 0, (int) strpos($body, "\n}\n"));

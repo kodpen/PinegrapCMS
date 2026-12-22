@@ -74,3 +74,18 @@ function test_content_image_tag_size_unknown()
 
 	pg_assert_same($content, $out, 'unchanged');
 }
+
+// A region saved from the page may hold the version the output adds to an
+// address (?v=, pg_version_assets()): the picture is found all the same.
+function test_content_image_tag_with_a_version_in_its_address()
+{
+	$content = '<img src="{path}my%20old.png?v=1766390400" alt="x" width="1" height="1"><img src="/old.png?v=1766390400#a" width="1"><img src="{path}other.png?v=my old.png" width="5">';
+
+	pg_assert_same(
+		'<img src="{path}new.png" alt="new.png" width="320" height="240"><img src="/old.png?v=1766390400#a" width="1"><img src="{path}other.png?v=my old.png" width="5">',
+		pg_update_image_in_content($content, 'my old.png', 'new.png', 'pg_test_image_tag_size'),
+		'an encoded name with a version'
+	);
+	pg_assert_contains('<img src="{path}new.png" width="320">', pg_update_image_in_content($content, 'old.png', 'new.png', 'pg_test_image_tag_size'), 'a version and a fragment');
+	pg_assert_same('<img src="{path}b.png" width="320">', pg_update_image_in_content('<img src="{path}a.png?back=/x/y.png" width="1">', 'a.png', 'b.png', 'pg_test_image_tag_size'), 'a slash in the query');
+}

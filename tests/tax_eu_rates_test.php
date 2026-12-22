@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Each member state's standard rate on 2026-11-27, as the Commission's TEDB
 // answered for that day.
 function tax_eu_rates_test_current()
@@ -183,9 +185,9 @@ function test_tax_eu_rates_switch_on()
 function test_tax_eu_rates_one_place()
 {
 	$root = dirname(__DIR__) . '/pinegrap';
-	$ecommerce = (string) file_get_contents($root . '/includes/fn/ecommerce.php');
-	$sale = (string) file_get_contents($root . '/includes/local_sale.php');
-	$order = (string) file_get_contents($root . '/includes/fn/local_order.php');
+	$ecommerce = (string) pg_test_read_source($root . '/includes/fn/ecommerce.php');
+	$sale = (string) pg_test_read_source($root . '/includes/local_sale.php');
+	$order = (string) pg_test_read_source($root . '/includes/fn/local_order.php');
 
 	$start = strpos($ecommerce, 'function update_order_item_taxes(');
 	pg_assert_true($start !== false, 'update_order_item_taxes() is there');
@@ -212,8 +214,8 @@ function test_tax_eu_rates_one_place()
 function test_tax_eu_rates_settings_switch()
 {
 	$root = dirname(__DIR__) . '/pinegrap';
-	$card = (string) file_get_contents($root . '/includes/settings/commerce.php');
-	$save = (string) file_get_contents($root . '/includes/settings/commerce.save.php');
+	$card = (string) pg_test_read_source($root . '/includes/settings/commerce.php');
+	$save = (string) pg_test_read_source($root . '/includes/settings/commerce.save.php');
 	$script = pg_commerce_settings_reveal_script();
 
 	$tax = strpos($card, "pg_commerce_settings_switch('ecommerce_tax', ");

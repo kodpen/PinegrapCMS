@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The person and day column minimums (rem) of the board's column template.
 function workspace_board_grid_minimums()
 {
-	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 	if (!preg_match("/grid\.style\.gridTemplateColumns = '([^']*)' \+ data\.days\.length \+ '([^']*)'/", $js, $match)) {
 		return null;
 	}
@@ -39,7 +41,7 @@ function test_workspace_board_min_width_matches_the_grid_minimum()
 	$minimums = workspace_board_grid_minimums();
 	pg_assert_true($minimums !== null, 'board column template found in workspace.js');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true(preg_match('/\n\.ws-board \{[^}]*min-width:\s*([0-9.]+)rem;/', $css, $match) === 1, '.ws-board min-width found');
 
 	pg_assert_same($minimums[0] + 7 * $minimums[1], (float) $match[1], '.ws-board min-width is the person minimum plus seven day minimums');

@@ -6,6 +6,7 @@ description: Where the guided tour draws its ring (kept 4px inside the screen), 
 ## Where is the ring drawn?
 - `ringBox()` in `assets/js/pg_tour.js`: the target's rectangle plus the step's padding, then kept `RING` (4px) inside the screen on every side; the ring and its halo are box-shadows outside the cut-out.
 - Before, only left and top were clamped to 0 and the width kept: the bar across the top and the menu down the left had their ring outside the screen on two or three sides (390 px and 1440 px alike), and a clamped box was shifted right by its padding.
+- A centred step parks the cut-out at -20px, -20px with no size: its shadow still dims the screen, and at 0, 0 a bit of the ring showed in the corner.
 
 ## Where does the bubble sit on a phone?
 - Under 576px it is a sheet at the foot of the screen (`pg_tour.css`). When the cut-out's middle is in the lower half (`sheetOnTop()`), `paint()` adds `.pg-tour-sheet-top` and the sheet sits 10px from the top for that step; a centred step removes it.

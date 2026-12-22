@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
 
 // The body of a top-level function of includes/erp/profit.php, or ''.
 function erp_profit_hunt_test_function_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\s*\([^\n]*\)\s*\{(.*?)\n\}/s', $source, $match)) {
 		return '';

@@ -18,14 +18,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_chrome_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function designer_chrome_tokens()
 {
-	preg_match_all('/^\s*--sd-([a-z-]+):\s*(#[0-9a-f]{6});/m', pg_css_bundle_text('assets/css/style_designer.min.css'), $m, PREG_SET_ORDER);
+	preg_match_all('/^\s*--sd-([a-z-]+):\s*(#[0-9a-f]{6});/m', pg_test_css_bundle_text('assets/css/style_designer.min.css'), $m, PREG_SET_ORDER);
 	$tokens = array();
 
 	foreach ($m as $match) {
@@ -75,7 +77,7 @@ function designer_chrome_ratio($a, $b)
 
 function test_designer_chrome_contrast()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$t = designer_chrome_tokens();
 
 	pg_assert_true(isset($t['panel-bg'], $t['panel-border'], $t['accent'], $t['text'], $t['text-muted']), 'the editor tokens are found');
@@ -121,7 +123,7 @@ function test_designer_chrome_markup_without_fades()
 // placeholder reach 4.5:1 on their grounds.
 function test_designer_chrome_left_panel_small_texts()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$js = designer_chrome_source('assets/js/style_designer.src.js');
 	$t = designer_chrome_tokens();
 	$panel = designer_chrome_rgb($t['panel-bg']);
@@ -155,7 +157,7 @@ function test_designer_chrome_left_panel_small_texts()
 // Every --sd-* token, colours and rgba() layers alike, by name.
 function designer_chrome_all_tokens()
 {
-	preg_match('/:root\s*\{([^}]*)\}/', pg_css_bundle_text('assets/css/style_designer.min.css'), $root);
+	preg_match('/:root\s*\{([^}]*)\}/', pg_test_css_bundle_text('assets/css/style_designer.min.css'), $root);
 	preg_match_all('/--sd-([a-z0-9-]+):\s*([^;]+);/', isset($root[1]) ? $root[1] : '', $m, PREG_SET_ORDER);
 	$tokens = array();
 
@@ -244,7 +246,7 @@ function test_designer_chrome_measures()
 // written in the panel's ground, as white on the accent reads under 3:1.
 function test_designer_chrome_open_tab_badge()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$t = designer_chrome_tokens();
 	$rule = '.sd-otab.active .sd-otab-count { background: var(--sd-accent); color: var(--sd-panel-bg); }';
 
@@ -257,7 +259,7 @@ function test_designer_chrome_open_tab_badge()
 // canvas bar take every colour from a token: no hex, rgb() or named colour.
 function test_designer_chrome_areas_read_tokens_only()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$css = preg_replace_callback('#/\*.*?\*/#s', function ($m) {
 		return preg_replace('/[^\n]/', ' ', $m[0]);
 	}, $css);

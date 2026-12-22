@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as M and answers its JSON; null without Node.
 function image_editor_send_node($script)
 {
@@ -140,8 +142,8 @@ function test_image_editor_send_channels()
 // the File Manager hands them only with the Workspace on.
 function test_image_editor_send_callers()
 {
-	$ws = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$fm = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$ws = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$fm = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_true(strpos($ws, 'send: self.canvasSend(channel)') !== false, 'New canvas in a channel hands its channels');
 	pg_assert_true(strpos($ws, "api('ws_library_channels'") !== false, 'the channels the person may write in');
@@ -216,7 +218,7 @@ function test_image_editor_send_files_rights()
 	pg_assert_same(403, $status, 'the folder list refused without edit rights');
 	pg_assert_same('error', $payload['status'] ?? '', 'an error answer');
 
-	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
 
 	pg_assert_true(strpos($editor, "files: !!config().filesEdit && !!config().api,") !== false, 'the menu follows the config\'s right');
 }
@@ -255,13 +257,13 @@ function test_image_editor_send_folder_choices()
 // bin for a picture and for a video, folder 0 refused.
 function test_image_editor_send_files_saves_check_the_folder()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 	$canvas = substr($php, (int) strpos($php, 'function pg_image_editor_save_canvas('), 1500);
 
 	pg_assert_true(strpos($canvas, 'if ($folder <= 0)') !== false, 'a picture: folder 0 refused');
 	pg_assert_true(strpos($canvas, "if (!check_edit_access(\$folder) || pg_folder_binned(\$folder)) {\n            return pg_image_editor_refusal(lang('Access denied'), 403);") !== false, 'a picture: edit access and the bin, 403');
 
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
 
 	pg_assert_true(strpos($render, 'folder_id: this.filesFolder ? this.filesFolder.id :') !== false, 'a video goes to the folder chosen');
 }
@@ -275,7 +277,7 @@ function test_image_editor_send_wrappers_keep_the_target()
 			continue;
 		}
 
-		$js = (string) file_get_contents($file);
+		$js = (string) pg_test_read_source($file);
 
 		if (preg_match_all('/var (\\w+) = Editor\\.prototype\\.send;/', $js, $m)) {
 			foreach ($m[1] as $name) {
@@ -302,7 +304,7 @@ function test_image_editor_send_photo_refusal()
 	pg_assert_same('', ws_canvas_photo_refusal(array($big), '', 2 * 1048576), 'no photo named: nothing refused');
 	pg_assert_true(ws_canvas_photo_refusal(array($other), 'p1', 2 * 1048576) !== '', 'a photo named but not carried is refused');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
 	$channel = substr($endpoint, (int) strpos($endpoint, "if (isset(\$_GET['channel']))"));
 
 	pg_assert_true(strpos($channel, 'ws_canvas_photo_refusal(') !== false && (strpos($channel, 'ws_canvas_photo_refusal(') < strpos($channel, 'ws_message_send_file_bytes(')), 'checked before the post');
@@ -312,8 +314,8 @@ function test_image_editor_send_photo_refusal()
 // elsewhere points none of its layers at the files written there.
 function test_image_editor_send_photo_copy_leaves_the_open_file()
 {
-	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
 
 	pg_assert_true(strpos($artboard, 'doc = M.pictureLayer(before, pic.url,') !== false, 'the copy is made from a clone, as Convert to a layer makes it');
 	pg_assert_true(strpos($core, "self.send('url', { url: self.opts.send.url(channel.id), name: channel.name, doc: copy.doc, photo: copy.photo });") !== false, 'the copy and its photo layer go to the channel');
@@ -341,7 +343,7 @@ function test_image_editor_send_photo_copy_leaves_the_open_file()
 // keep their name; nothing changes from 576 px up.
 function test_image_editor_send_narrow_top_bar()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
 	$at = strpos($css, '@media (max-width: 575.98px) {' . "\n" . '  .pgie-top .pgie-importbtn,');
 
 	pg_assert_true($at !== false, 'the rule under 576 px');
@@ -359,7 +361,7 @@ function test_image_editor_send_narrow_top_bar()
 	pg_assert_false(strpos($block, 'animbtn') !== false, 'no Save animation button to fold');
 
 	foreach (array('artboard' => array('import', 'languages'), 'present' => array('presentTitle')) as $file => $keys) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_' . $file . '.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_' . $file . '.js');
 
 		foreach ($keys as $key) {
 			pg_assert_true(strpos($js, "title: t('" . $key . "'), 'aria-label': t('" . $key . "')") !== false, $key . ' keeps its name');
@@ -371,9 +373,9 @@ function test_image_editor_send_narrow_top_bar()
 // ones kept as its title and aria-label; from 576 px up nothing changes.
 function test_image_editor_send_short_main_label()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
-	$ws = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$ws = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($css, ".pgie-savebtn .pgie-saveshort {\n  display: none;\n}") !== false, 'short words hidden by default');
 

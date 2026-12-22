@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 
@@ -124,7 +125,7 @@ function test_design_template_theme_suggestions_table_diff_catches_a_broken_copy
 
 function test_design_template_theme_suggestions_templates_equal_the_table()
 {
-	$md    = @file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/docs/memory/designer/design-template-theme-suggestions.md');
+	$md    = @pg_test_read_source(dirname(PG_FUNCTIONS_DIR) . '/docs/memory/designer/design-template-theme-suggestions.md');
 	$lines = _tts_table_lines($md);
 	pg_assert_true(count($lines) >= 55, 'the table is read');
 	$seen = array();

@@ -805,6 +805,18 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 
 		}
 
+		// The rights behind manage_workspace are stored as 0 without it
+		// (pg_user_permission_ws_sql()), so one given alone is refused.
+		foreach ($params['permissions'] as $key => $value) {
+
+			if (($value === true) && (strpos((string)$key, 'manage_workspace_') === 0) && empty($fields['manage_workspace'])) {
+
+				return array('error' => lang(array('string' => 'The right {var:1} needs manage_workspace.', 'vars' => (string)$key)), 'field' => 'permissions');
+
+			}
+
+		}
+
 	}
 
 	return array('fields' => $fields);
@@ -916,12 +928,56 @@ function api_user_start_page_to_check($fields, $params) {
 
 }
 
-// The checks every write makes on the fields it will save: a username, a
-// valid e-mail address, both free (409 username_taken, email_taken), and a
-// sent start page that is a page.
-function api_user_fields_check_or_fail($fields, $id, $params) {
+// Which of username and email a write must check: both for a new account
+// ($row null), on an update only the ones that differ from the stored row. A
+// stored blank, invalid or shared address is no reason to refuse an update
+// that does not touch it, such as one that switches the account off. Pure.
+function api_user_names_to_check($fields, $row) {
 
-	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id);
+	if ($row === null) {
+
+		return array('username', 'email');
+
+	}
+
+	$check = array();
+
+	foreach (array('username' => 'user_username', 'email' => 'user_email') as $name => $column) {
+
+		if ((string)($fields[$name] ?? '') !== (string)$row[$column]) {
+
+			$check[] = $name;
+
+		}
+
+	}
+
+	return $check;
+
+}
+
+// Why a page is no start page, or '': missing, or binned when it sits in the
+// Recycle Bin, where it is not served. $row is its page row (page_folder),
+// $bin_ids what pg_recycle_bin_folder_ids() lists. Pure.
+function api_user_start_page_problem($row, $bin_ids) {
+
+	if ($row === null) {
+
+		return 'missing';
+
+	}
+
+	return in_array((int)$row['page_folder'], array_map('intval', $bin_ids), true) ? 'binned' : '';
+
+}
+
+// The checks every write makes on the fields it will save: a username, a
+// valid e-mail address, both free (409 username_taken, email_taken), each
+// when the write changes it, and a sent start page the site serves. $row is
+// the stored account, null for a new one.
+function api_user_fields_check_or_fail($fields, $id, $params, $row = null) {
+
+	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id, api_user_names_to_check($fields, $row));
 
 	if (($problem === 'username_taken') || ($problem === 'email_taken')) {
 
@@ -937,9 +993,15 @@ function api_user_fields_check_or_fail($fields, $id, $params) {
 
 	$page = api_user_start_page_to_check($fields, $params);
 
-	if (($page > 0) && (api_row("SELECT page_id FROM page WHERE page_id = '" . $page . "' LIMIT 1") === null)) {
+	if ($page > 0) {
 
-		api_fail_validation(lang('The start page does not exist.'), 'start_page_id');
+		$problem = api_user_start_page_problem(api_row("SELECT page_id, page_folder FROM page WHERE page_id = '" . $page . "' LIMIT 1"), pg_recycle_bin_folder_ids());
+
+		if ($problem !== '') {
+
+			api_fail_validation(($problem === 'binned') ? lang('The page is in the Recycle Bin.') : lang('The start page does not exist.'), 'start_page_id');
+
+		}
 
 	}
 
@@ -1082,7 +1144,7 @@ function api_users_update($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, $id, $params);
+	api_user_fields_check_or_fail($fields, $id, $params, $row);
 
 	// The "Account enabled" switch of the edit screen, with its own guard
 	// (pg_user_form_may_disable()).

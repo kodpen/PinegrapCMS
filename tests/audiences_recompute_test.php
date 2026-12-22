@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_audiences_diff_on_fixed_sets()
 {
 	pg_assert_same(
@@ -95,7 +97,7 @@ function test_audiences_job_without_the_upgrade()
 	pg_assert_same(array('groups' => 0, 'added' => 0, 'removed' => 0), pg_audience_job_run(), 'nothing before the upgrade');
 	pg_assert_same(null, pg_audience_recompute(1, 5));
 
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_contains('$audiences = pg_audience_job_run();', $job, 'the general job runs it');
 
 	$actions = pg_panel_actions_audience_row();
@@ -105,7 +107,7 @@ function test_audiences_job_without_the_upgrade()
 
 function pg_panel_actions_audience_row()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 	if (preg_match("/'audience_refresh' => array\\('file' => 'audiences\\.php', 'handler' => '([a-z_]+)', 'exempt' => false, 'any_role' => true, 'token' => (true|false), 'write' => (true|false)\\)/", $source, $m) !== 1) {
 		return array('handler' => '', 'token' => false, 'write' => false);
@@ -129,7 +131,7 @@ function test_audiences_recompute_lock_name_is_per_database_and_group()
 
 function test_audiences_recompute_holds_the_group_lock_while_it_reads_and_writes()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/audiences.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/audiences.php');
 	$start = strpos($source, 'function pg_audience_recompute(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	$lock = strpos($body, 'GET_LOCK(');
@@ -163,9 +165,9 @@ function test_audiences_refresh_answer_waits_when_nothing_ran()
 	);
 	pg_assert_false(pg_audience_refresh_answer(array('done' => true, 'added' => 1, 'removed' => 0, 'cursor' => 0), 5)['wait'], 'a finished pass');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/audiences.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/audiences.php');
 	pg_assert_true(strpos($panel, 'return pg_audience_refresh_answer($run, $count);') !== false, 'the panel answers through it');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js');
 	pg_assert_true(strpos($script, 'setTimeout(step, answer.wait ? 1000 : 0)') !== false, 'the screen waits before it asks again');
 }

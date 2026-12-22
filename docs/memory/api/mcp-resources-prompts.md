@@ -23,7 +23,7 @@ description: MCP resources (pinegrap://workspace/my-day, channels/{id}/context a
 
 ## Which prompts are there?
 - `includes/mcp/prompts.php`: `channel_summary` (channel_id required), `weekly_report` (channel_id optional), `blog_post` (`mcp-form-guidance.md`), `canvas_chart`, `design_change` (`agent-guide-designer.md`), offered while their `needs` are readable.
-- channel_summary runs the context route: on a 2xx that is JSON the context follows as a second message, an embedded resource; otherwise text only. `embed.fixed`: set variables. weekly_report names my-day and, with channel_id and the context readable, the channel; it embeds nothing.
+- channel_summary runs the context route: on a 2xx that is JSON the context follows as a second message, an embedded resource; otherwise text only. `embed.fixed`: set variables. weekly_report names my-day, `workspace_tasks_list` for what was done, the channel; embeds nothing (`mcp-prompts-hunt.md`).
 - English texts naming each resource and its tool, ending with `pg_ai_prompt_rules('assistant')`. Unknown prompt or argument, a missing one, an id that is not a positive whole number: -32602.
 
 ## Where is it tested?

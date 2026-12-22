@@ -12,11 +12,11 @@ module: image_editor
 - `renderFrame()` paints a photo only from `animBase`: without it the picture came out white. `assistPictureBase()` fetches it with `fetchBase()`, cached by the file, the version drawn on (`versionBase`), the document minus its layers and the masks, and lends it to `animBase` while drawing (skipped while the export dialog, which owns it, is open). Given back only while still the one lent and no export dialog is open.
 - Size: `M.assistPictureSize(M.saveBox(view))`, the long side at most 1024 px (`ASSIST_PICTURE_EDGE`), never drawn larger; `scale` = canvas units per picture pixel, `x`, `y` the box's top left.
 - Bytes: at most 400 KB (`ASSIST_PICTURE_BYTES`); `M.assistPictureFit()` tries quality 0.85, 0.75, 0.65, 0.5, 0.35; none fits, or no JPEG (a tainted canvas throws), means no picture.
-- The talk asks for the line's fields synchronously (`opts.extra`) while `renderFrame()` is a promise, so the picture is drawn ahead: 300 ms after each `renderView()` and when the tab is drawn without one, only while the Assistant tab shows. `assistExtra()` adds the last one as `outline.picture`, unless it shows another scene (`assistPicScene`).
+- The talk asks for the line's fields synchronously (`opts.extra`) while `renderFrame()` is a promise, so the picture is drawn ahead: 300 ms after each `renderView()` and when the tab is drawn without one, only while the Assistant tab shows. `assistExtra()` adds the last one, unless of another scene (`assistPicScene`).
 - A `renderView()` behind the Layers tab drops the picture and stops a drawing (`assistPictureSoon()`); showing the tab draws a new one.
 
 ## How does the server take it?
-- It rides inside the `canvas` JSON, so `assistant_talk_send` / `_attach` need no change. `ws_talk_canvas_check()` takes `picture` out first: the outline's own 96 KB limit is counted without it.
+- It rides inside the `canvas` JSON, so `assistant_talk_send` / `_attach` need no change. `ws_talk_canvas_check()` takes `picture` out first: the outline's own limit (`WS_TALK_CANVAS_BYTES`) is counted without it.
 - `ws_talk_canvas_picture_check()`: a `data:image/jpeg;base64,` URL, strict base64, starts `FF D8 FF`, `getimagesizefromstring()` says JPEG, long side at most 1024, at most 400 KB, a numeric scale over 0 and up to 1000. A picture that fails is dropped and the line still goes.
 - `ws_talk_canvas_state()` strips it: never in `ai_state`, never in the database, never in Files.
 - `ws_talk_canvas_keep()` writes `data/assistant_talk/canvas-<message id>.jpg` (`ws_talk_canvas_picture_path()`) and notes `w, h, scale, x, y` in the work file's `canvas_asked.picture`. Pictures older than two days are deleted on the next write (`WS_TALK_CANVAS_PICTURE_KEEP`).

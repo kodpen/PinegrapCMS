@@ -288,9 +288,11 @@ function ws_wtable_grid_row_cells($columns, $shapes, $row, $people, $can_write)
  * @param array  $columns  column id => column
  * @param array  $types    ws_ref_types() of the reader
  * @param array  $team     ws_team_members(): id, name, title
+ * @param string $back     the page's query (ws_wtable_grid_back_qs()), sent
+ *                         with a cell so its answer totals the same rows
  * @return array
  */
-function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types = array(), $team = array())
+function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types = array(), $team = array(), $back = '')
 {
     $out = array();
     $person = false;
@@ -332,6 +334,7 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types 
         'url'     => (string) $url,
         'table'   => (int) $table_id,
         'token'   => (string) $token,
+        'back'    => (string) $back,
         'columns' => $out,
         'people'  => $people,
         'texts'   => array(
@@ -612,6 +615,129 @@ function ws_wtable_grid_totals_foot($column_ids, $texts, $names, $tail = 0)
     }
 
     return ($lines !== '') ? '<tfoot class="ws-wt-totals">' . $lines . '</tfoot>' : '';
+}
+
+/**
+ * The totals lines of rows (ws_wtable_grid_totals_foot()): the sum, the
+ * average, the smallest and the largest of each number, money and formula
+ * column. The page and the answer of a cell saved in the grid both draw
+ * them here. Pure but for lang() and the site's separators.
+ *
+ * @param array   $columns   column id => column
+ * @param array[] $rows      as read
+ * @param bool    $can_write the grid has a writer's two columns more
+ * @return string HTML, '' without a row or a column that is totalled
+ */
+function ws_wtable_grid_totals_html($columns, $rows, $can_write)
+{
+    if (empty($rows)) {
+        return '';
+    }
+
+    $names = array('sum' => lang('Sum'), 'avg' => lang('Average'), 'min' => lang('Smallest'), 'max' => lang('Largest'));
+    $texts = array();
+
+    foreach (ws_wtable_rows_totals($columns, $rows) as $column_id => $totals) {
+        foreach ($names as $key => $label) {
+            $texts[(string) $column_id][$key] = ws_wtable_query_total_text($columns[$column_id], $totals[$key]);
+        }
+    }
+
+    return ws_wtable_grid_totals_foot(array_keys($columns), $texts, $names, $can_write ? 2 : 0);
+}
+
+/**
+ * The ids of the rows the grid shows, as a cell's save names them
+ * ("11,12"): whole numbers above 0, each once, a page of rows at most. Pure.
+ *
+ * @param mixed $raw
+ * @return int[]
+ */
+function ws_wtable_grid_shown_ids($raw)
+{
+    $ids = array();
+
+    foreach (is_string($raw) ? explode(',', $raw, 101) : array() as $id) {
+        if (ctype_digit($id) && ((int) $id > 0)) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return array_slice(array_values($ids), 0, 100);
+}
+
+/**
+ * The rows "All rows" and "All matching rows" total once a cell is saved:
+ * those the filter keeps, and those the grid still shows, as a row the save
+ * took out of the filter stays on the screen until the page is loaded
+ * again. Pure.
+ *
+ * @param array      $columns column id => column
+ * @param array[]    $rows    every row of the table, as read
+ * @param array|null $query   ws_wtable_query(), null for none
+ * @param int[]      $shown   ws_wtable_grid_shown_ids()
+ * @return array[]
+ */
+function ws_wtable_grid_total_rows($columns, $rows, $query, $shown)
+{
+    if (!$query || empty($query['where'])) {
+        return $rows;
+    }
+
+    $kept = array_flip($shown) + array_flip(array_column(ws_wtable_rows_where($columns, $rows, $query['where'], $query['join']), 'id'));
+
+    return array_values(array_filter($rows, function ($row) use ($kept) {
+        return isset($kept[(int) $row['id']]);
+    }));
+}
+
+/**
+ * The filter of the page a cell was saved on, null for none and for one
+ * that does not fit the table, which filters nothing on the page either.
+ * Pure but for lang().
+ *
+ * @param array  $columns     column id => column
+ * @param array  $get         the page's query as parameters
+ * @param array  $people      user id => brief (name)
+ * @param string $date_format DATE_FORMAT
+ * @return array|null ws_wtable_query()
+ */
+function ws_wtable_grid_back_query($columns, $get, $people, $date_format)
+{
+    $query = ws_wtable_query_from_screen($columns, ws_wtable_query_from_get($get), $people, $date_format);
+
+    return (!empty($query['where']) && (ws_wtable_query_refusal($columns, $query) === '')) ? $query : null;
+}
+
+/**
+ * The totals lines after a cell is saved in the grid, over the rows the
+ * page totals: the rows it shows, read by their ids, or with "All rows"
+ * every row its filter keeps, read as the page's load reads them.
+ *
+ * @param int    $table_id
+ * @param array  $columns column id => column
+ * @param int[]  $shown   ws_wtable_grid_shown_ids()
+ * @param string $back_qs the page's query (ws_wtable_grid_back_qs())
+ * @return string HTML
+ */
+function ws_wtable_grid_saved_totals($table_id, $columns, $shown, $back_qs)
+{
+    $get = array();
+    parse_str(ltrim($back_qs, '&'), $get);
+
+    if (($get['totals'] ?? '') !== 'all') {
+        return ws_wtable_grid_totals_html($columns, ws_wtable_rows_by_id($table_id, $columns, $shown), true);
+    }
+
+    $names = array();
+
+    foreach (isset($get['q']) ? ws_team_members() : array() as $person) {
+        $names[(int) $person['id']] = array('name' => (string) $person['name']);
+    }
+
+    $query = ws_wtable_grid_back_query($columns, $get, $names, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '');
+
+    return ws_wtable_grid_totals_html($columns, ws_wtable_grid_total_rows($columns, ws_wtable_rows($table_id, $columns), $query, $shown), true);
 }
 
 /**

@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function settings_field_names_source($path)
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 	pg_assert_true(is_string($source) && $source !== '', $path . ' readable');
 	return (string) $source;
 }

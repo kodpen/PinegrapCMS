@@ -34,7 +34,7 @@ function workspace_erp_quote_change_test_limit()
 // The source of one function of includes/workspace/changes.php.
 function workspace_erp_quote_change_test_source($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . ' is in changes.php');
@@ -202,7 +202,7 @@ function test_workspace_erp_quote_kind_in_the_catalogue()
 // The kinds a scheduled action leaves alone, read from scheduled.php.
 function workspace_erp_quote_change_test_skipped()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 
 	pg_assert_true((bool) preg_match('/function ws_scheduled_change_skipped\(\)\s*\{\s*return array\(([^)]*)\);/', $source, $match), 'ws_scheduled_change_skipped() is one list');
 
@@ -263,7 +263,7 @@ function test_workspace_erp_quote_invoice_refusal_follows_the_state()
 // decision tags the new invoice draft.
 function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
 	$start = strpos($source, 'function erp_quote_to_invoice(');
 	$to_invoice = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -289,9 +289,9 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 // Claude's guide and Pinegrap AI's propose_change tool.
 function test_workspace_erp_quote_invoice_is_offered_to_every_proposer()
 {
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
-	$claude = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
+	$claude = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains('invoice (erp_quote only', $api, 'the API\'s changes parameter');
 	pg_assert_contains('erp_quote (create, invoice)', $claude, 'Claude\'s guide');

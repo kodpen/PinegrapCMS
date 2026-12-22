@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function legal_documents_language_test_function_text($path, $name)
 {
 	$source = (string) file_get_contents($path);
@@ -40,7 +42,7 @@ function test_legal_documents_language_kept_at_the_redirect()
 	$json = json_decode(pg_order_legal_acceptance_json(array('preinfo'), '10.0.0.1', 'UA', 1760900000), true);
 	pg_assert_same('', $json['pg_lang'], 'the site\'s own language: empty');
 
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	pg_assert_contains("time(),\n                            pg_tr_active() ? pg_tr_language() : '',", $submit, 'the redirect writes the language the checkout was served in');
 }
 

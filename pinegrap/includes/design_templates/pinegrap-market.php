@@ -202,7 +202,7 @@ $market_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marketplace'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     'framework'   => 'bootstrap5',
     'order'       => 77,
     'icon'        => 'bi-shop',

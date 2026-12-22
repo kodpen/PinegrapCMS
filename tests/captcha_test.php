@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // Every provider names what the widget, the check and the policy need, over
@@ -135,7 +136,7 @@ function test_captcha_widget_speaks_the_page_language()
 		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js" async defer></script>',
 		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'x"y'), 'no language code, no hl');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 	pg_assert_contains("pg_captcha_widget_language(lang(array('info' => '')))", $source, 'the widget is drawn in the page\'s language');
 }
 
@@ -217,7 +218,7 @@ function test_captcha_test_keys_are_no_check()
 	pg_assert_same('none', $decision['apps']['hcaptcha']['action'], 'stored test keys are not switched on');
 	pg_assert_true(isset($decision['marks']['captcha_provider']), 'the choice is refused');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 	pg_assert_contains('!pg_captcha_test_keys($provider, $site_key, $secret)', $source, 'forms never use test keys');
 }
 
@@ -390,7 +391,7 @@ function test_captcha_settings_decide_fields_not_drawn()
 // The card's provider fields are a line per provider leading to its page.
 function test_captcha_settings_fields_lead_to_connections()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 	pg_assert_contains("pg_connections_lead_url(\$key, 'security', 'pgset-captcha')", $source, 'each provider leads to its page');
 	pg_assert_false(strpos($source, '<input type="password" name="') !== false, 'the card draws no secret field');
 }
@@ -502,7 +503,7 @@ function test_captcha_in_use_follows_the_switch()
 	pg_assert_false(pg_captcha_in_use('hcaptcha', true, 'turnstile'), 'another provider is chosen');
 	pg_assert_false(pg_captcha_in_use('', true, ''), 'the built-in question is no provider');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_contains("pg_captcha_in_use(\$id, defined('CAPTCHA') && CAPTCHA, pg_captcha_provider())", $screen, 'the page asks with the switch');
 }
 
@@ -511,7 +512,7 @@ function test_captcha_in_use_follows_the_switch()
 // gone).
 function test_captcha_connections_page_names_the_card()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php');
 	$start = strpos($screen, 'function connections_captcha_page(');
 	pg_assert_true($start !== false, 'the page is there');
 	$page = substr($screen, $start, strpos($screen, "\n}\n", $start) - $start);
@@ -519,7 +520,7 @@ function test_captcha_connections_page_names_the_card()
 	pg_assert_false(strpos($page, 'Spam Protection') !== false, 'no card of that name');
 	pg_assert_contains('Accounts and sign-in › Forms and spam', $page, 'the help names the card');
 	pg_assert_contains("h(lang('Forms and spam'))", $page, 'and so does the row to it');
-	pg_assert_contains("'pgset-captcha'    => lang('Forms and spam'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php'), 'the card\'s name in the settings');
+	pg_assert_contains("'pgset-captcha'    => lang('Forms and spam'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php'), 'the card\'s name in the settings');
 }
 
 // The activity log line for keys a provider refused sends the operator to
@@ -527,7 +528,7 @@ function test_captcha_connections_page_names_the_card()
 // settings hold no key fields.
 function test_captcha_log_line_leads_to_the_keys()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 	$start = strpos($source, 'function pg_captcha_log_failure(');
 	pg_assert_true($start !== false, 'the log function is there');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);

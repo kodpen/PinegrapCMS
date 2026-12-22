@@ -209,6 +209,13 @@ function pg_explorer_handle_paste($type, $request, $user)
                     break;
                 }
 
+                $refusal = pg_explorer_copy_page_refusal($page['folder'], $target_id, pg_page_draft_folder_id(false));
+
+                if ($refusal !== '') {
+                    $errors[] = pg_explorer_page_refusal_message($refusal, $page['name']);
+                    break;
+                }
+
                 // duplicate_page() carries the full copy: settings,
                 // regions and layout file.
                 require_once(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');

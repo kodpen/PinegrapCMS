@@ -15,9 +15,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function list_page_state_script()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 }
 
 function test_command_palette_load_more_keeps_focus()

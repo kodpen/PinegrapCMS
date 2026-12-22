@@ -1176,72 +1176,39 @@ function translate_api_glossary_save($params)
         }
     }
 
-    $term = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $params['term'])), 0, 255);
-    $translation = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($params['translation'] ?? ''))), 0, 255);
-    $keep = !empty($params['keep']);
-    $note = mb_substr(trim((string) ($params['note'] ?? '')), 0, 255);
-    $case_sensitive = !empty($params['case_sensitive']) ? 1 : 0;
+    // The rules of the glossary form (includes/translate/glossary.php).
+    $checked = pg_tr_glossary_row($params);
+    $row = $checked['row'];
 
-    if ($term === '') {
-        api_fail_validation(lang('Please enter the term.'), 'term');
+    if ($checked['error'] !== '') {
+        api_fail_validation($checked['error'], $checked['field']);
     }
 
-    if (!$keep && ($translation === '')) {
-        api_fail_validation(lang('Enter the translation to use, or mark the term as one to keep as written.'), 'translation');
-    }
-
-    // The rules of the glossary form: a kept term has no translation and may
-    // hold for every language; a translated term is for one language.
-    $for_all = $keep && !empty($params['all_languages']);
-    $language = '';
-
-    if (!$for_all) {
-        $row = translate_api_language_or_422($params['language'] ?? '');
-        $language = (string) $row['code'];
-    }
-
-    if ($keep) {
-        $translation = '';
+    if (!$row['keep'] || empty($params['all_languages'])) {
+        $row['language'] = (string) translate_api_language_or_422($row['language'])['code'];
     }
 
     // Without an id, the same wording in the same language is the same term.
     // Compared byte for byte: a case-sensitive "Apple" is not "apple".
     if (!is_array($existing)) {
-        $existing = db_item("SELECT * FROM translation_glossary WHERE language = '" . e($language) . "' AND BINARY term = '" . e($term) . "' ORDER BY id LIMIT 1");
+        $existing = db_item("SELECT * FROM translation_glossary WHERE language = '" . e($row['language']) . "' AND BINARY term = '" . e($row['term']) . "' ORDER BY id LIMIT 1");
     }
 
-    // One row per term and language, as on the Glossary tab: another row
-    // with the term in another capitalisation, or the same term for every
-    // language beside one for this language, would send the engines two
-    // instructions for it (pg_tr_glossary_duplicate()).
-    $scope_where = $for_all ? '' : " WHERE language IN ('', '" . e($language) . "')";
-    $same = pg_tr_glossary_duplicate(db_items("SELECT id, term, case_sensitive FROM translation_glossary$scope_where"), is_array($existing) ? (int) $existing['id'] : 0, $term, (bool) $case_sensitive);
+    $same = pg_tr_glossary_repeat($row, is_array($existing) ? (int) $existing['id'] : 0);
 
     if ($same !== null) {
         api_fail(409, 'duplicate_term', lang(array('string' => 'The term "{var:1}" is already in the glossary. Edit that term instead.', 'vars' => array($same['term']))) . ' (id ' . (int) $same['id'] . ')');
     }
 
-    $values = "language = '" . e($language) . "', term = '" . e($term) . "', translation = '" . e($translation) . "',
-        keep = '" . ($keep ? 1 : 0) . "', case_sensitive = '$case_sensitive', note = '" . e($note) . "'";
-
     api_dry_run_stop(is_array($existing) ? 'updated' : 'created', 'translation_glossary_term', array(
         'id'       => is_array($existing) ? (int) $existing['id'] : null,
-        'language' => $language,
-        'term'     => $term,
-        'keep'     => $keep,
+        'language' => $row['language'],
+        'term'     => $row['term'],
+        'keep'     => (bool) $row['keep'],
     ));
 
-    if (is_array($existing)) {
-        $id = (int) $existing['id'];
-        db("UPDATE translation_glossary SET $values WHERE id = '$id'");
-    } else {
-        db("INSERT INTO translation_glossary SET $values");
-        $id = (int) mysqli_insert_id(db::$con);
-    }
-
-    $app = api_current_app();
-
-    log_activity(lang(array('string' => 'the glossary term "{var:1}" was saved ({var:2})', 'vars' => array($term, $for_all ? lang('all languages') : $language))), (string) ($app['name'] ?? 'API'));
+    $id = pg_tr_glossary_save($row, is_array($existing) ? (int) $existing['id'] : 0);
+    log_activity(pg_tr_glossary_log_text($row), (string) (api_current_app()['name'] ?? 'API'));
 
     $saved = db_item("SELECT * FROM translation_glossary WHERE id = '$id' LIMIT 1");
 
@@ -1265,11 +1232,8 @@ function translate_api_glossary_delete($params)
 
     api_dry_run_stop('deleted', 'translation_glossary_term', array('id' => $id, 'term' => (string) $row['term']));
 
-    db("DELETE FROM translation_glossary WHERE id = '$id'");
-
-    $app = api_current_app();
-
-    log_activity(lang(array('string' => 'the glossary term "{var:1}" was removed', 'vars' => array($row['term']))), (string) ($app['name'] ?? 'API'));
+    pg_tr_glossary_delete($id);
+    log_activity(pg_tr_glossary_log_text($row, true), (string) (api_current_app()['name'] ?? 'API'));
 
     api_ok(array('id' => $id, 'deleted' => true));
 }
@@ -1277,40 +1241,6 @@ function translate_api_glossary_delete($params)
 /* ---------------------------------------------------------------------------
    Updates
    --------------------------------------------------------------------------- */
-
-/**
- * Why an update cannot be started over the API with a language's engine, or
- * null when it can. "By hand" and the CSV import send nothing; a browser
- * engine translates only while the Translations screen is open. Pure.
- *
- * @param string     $engine site_languages.engine
- * @param array|null $spec   pg_tr_engine($engine)
- * @return array|null array(code, message)
- */
-function translate_api_update_refusal($engine, $spec)
-{
-    if (!is_array($spec)) {
-        return array('engine_not_ready', lang('The engine is not known.'));
-    }
-
-    $kind = (string) ($spec['kind'] ?? '');
-
-    if ($kind === 'panel') {
-        return array('translated_by_hand', lang('This language is translated by hand: no engine takes its texts. Write them with POST /translations.'));
-    }
-
-    if ($kind === 'browser') {
-        return array('engine_in_browser', lang('This language\'s engine runs in the browser and translates only while the Translations screen is open.'));
-    }
-
-    if (empty($spec['ready'])) {
-        $reason = trim((string) ($spec['reason'] ?? ''));
-
-        return array('engine_not_ready', ($reason !== '') ? $reason : lang('The engine is not ready.'));
-    }
-
-    return null;
-}
 
 function translate_api_update_present($job)
 {
@@ -1458,15 +1388,13 @@ function translate_api_updates_start($params)
     $language = (string) $row['code'];
     $scope = translate_api_scope_of($params);
     $engine = (string) $row['engine'];
-    $refusal = translate_api_update_refusal($engine, pg_tr_engine($engine));
+    $refusal = pg_tr_update_refusal($engine, pg_tr_engine($engine));
 
     if ($refusal !== null) {
         api_fail(409, $refusal[0], $refusal[1]);
     }
 
-    $open = (int) db_value("SELECT id FROM translation_jobs
-        WHERE language = '" . e($language) . "' AND scope = '" . e($scope) . "' AND status IN ('queued', 'sent', 'running')
-        ORDER BY id DESC LIMIT 1");
+    $open = pg_tr_update_open($language, $scope);
 
     if ($open > 0) {
         api_fail(409, 'update_running', lang(array('string' => 'An update of this scope is still open ({var:1}). Follow it with GET /translations/updates/{var:1}.', 'vars' => array($open))));

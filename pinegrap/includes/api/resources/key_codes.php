@@ -330,7 +330,9 @@ function api_key_code_offer_or_fail($offer_code) {
 
 }
 
-// A day the code stops working after, or '0000-00-00' for never.
+// A day the code stops working after, or '0000-00-00' for never; null for a
+// day past the last one a date column holds, which would be kept as another
+// day or as never. A timestamp in milliseconds is such a day. Pure.
 function api_key_code_expiry_in($params) {
 
 	if (!isset($params['expires_on']) || ($params['expires_on'] === '')) {
@@ -339,7 +341,26 @@ function api_key_code_expiry_in($params) {
 
 	}
 
-	return date('Y-m-d', (int)$params['expires_on']);
+	$day = date('Y-m-d', (int)$params['expires_on']);
+
+	return (strlen($day) === 10) ? $day : null;
+
+}
+
+function api_key_code_expiry_or_fail($params) {
+
+	$day = api_key_code_expiry_in($params);
+
+	if ($day === null) {
+
+		api_fail_validation(lang(array(
+			'string' => '{var:1} must be a date, in ISO-8601 or YYYY-MM-DD form.',
+			'vars'   => 'expires_on'
+		)), 'expires_on');
+
+	}
+
+	return $day;
 
 }
 
@@ -374,7 +395,7 @@ function api_key_codes_create($params) {
 
 	$report = (isset($params['report']) && $params['report'] === 'offer_code') ? 'offer_code' : 'key_code';
 
-	$expires = api_key_code_expiry_in($params);
+	$expires = api_key_code_expiry_or_fail($params);
 
 	$notes = isset($params['notes']) ? (string)$params['notes'] : '';
 
@@ -502,7 +523,7 @@ function api_key_codes_update($params) {
 
 	if (array_key_exists('expires_on', $params)) {
 
-		$set['expiration_date'] = api_key_code_expiry_in($params);
+		$set['expiration_date'] = api_key_code_expiry_or_fail($params);
 
 	}
 

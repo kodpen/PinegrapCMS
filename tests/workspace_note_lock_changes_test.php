@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -44,7 +46,7 @@ function workspace_note_lock_changes_functions()
 	$functions = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
-		$parts = preg_split('/^function &?([a-z0-9_]+)\(/m', (string) file_get_contents($file), -1, PREG_SPLIT_DELIM_CAPTURE);
+		$parts = preg_split('/^function &?([a-z0-9_]+)\(/m', (string) pg_test_read_source($file), -1, PREG_SPLIT_DELIM_CAPTURE);
 
 		for ($index = 1; $index + 1 < count($parts); $index += 2) {
 			// Up to the function's closing brace, so the comment above the

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
@@ -219,10 +220,10 @@ function test_workspace_canvas_keys_rows_and_tool_text()
 	pg_assert_true(strpos($routes['workspace.messages.canvas.edit']['details'], 'key_move') !== false, 'the edit route names them');
 	pg_assert_true(strpos($routes['workspace.messages.canvas.get']['details'], 'groups') !== false, 'the read says what it gives');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 	pg_assert_true((strpos($source, 'key_move (t, new_t)') !== false) && (strpos($source, 'motion (duration') !== false), 'the assistants\' tools name them');
 
-	$api = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+	$api = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 	pg_assert_true(preg_match('/function ws_api_canvas_motion\(.*?\n}\n/s', $api, $match) === 1, 'the handler is found');
 	pg_assert_true(strpos($match[0], 'api_fail_validation(') < strpos($match[0], 'ws_api_canvas_edit($params)'), 'other operations refused before the edit\'s path');
 }
@@ -551,7 +552,7 @@ function test_workspace_canvas_keys_huge_geometry_is_refused()
 	pg_assert_same('#fff', ws_canvas_edit_doc_object(array('artboard' => array('background' => '#fff')))->artboard->background, 'one that can is an object');
 
 	foreach (array('includes/workspace/api_canvas.php', 'includes/workspace/canvas_ai.php') as $path) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 		pg_assert_true(strpos($source, 'json_decode(json_encode($edited') === false, $path . ' decodes the edit through ws_canvas_edit_doc_object()');
 	}
 }

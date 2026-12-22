@@ -12,7 +12,7 @@ description: A Workspace e-mail conversation is not given by hand to a disabled 
 - `ws_rights()` reads only the role and `excluded`, so a disabled account still counted as a member and `ws_mail_can_answer()` let it through. The conversation went to a person who could not sign in, and nobody answered the customer. Found by the "I am away" hunt (#16775), which closed the same gap for stand-ins with `ws_is_team_member()`.
 
 ## What do the holder selects offer?
-- The mail pane (`mail_pane.php`): its `members` go through `ws_mail_holder_choices()` with `ws_disabled_ids()` (people.php, one query; none before `user_disabled_at`).
+- The mail pane (`mail_pane.php`): its `members` go through `ws_mail_holder_choices()` with `ws_disabled_ids()` (people.php, one query; none before `user_disabled_at`) and `ws_team_ids()`: a member who left the team stayed in the channel and was offered, then refused (PR #17764). A refused change puts the select back.
 - A channel's card: `ws_channel_detail()` marks such members `disabled: true`; `holders()` in `workspace_mail.js` skips them. A disabled person who already holds one reads "Somebody else".
 
 ## And the incoming mail rule's "Give it to"?

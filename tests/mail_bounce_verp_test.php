@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 
 const MAIL_VERP_TEST_KEY = 'test-signing-key';
@@ -25,7 +26,7 @@ const MAIL_VERP_TEST_KEY = 'test-signing-key';
 // A fixture with {TOKEN} replaced by the token of this ref and address.
 function mail_verp_test_fixture($name, $ref, $address)
 {
-	$raw = (string) file_get_contents(dirname(__FILE__) . '/fixtures/mail_dsn/' . $name . '.eml');
+	$raw = (string) pg_test_read_source(dirname(__FILE__) . '/fixtures/mail_dsn/' . $name . '.eml');
 
 	return str_replace('{TOKEN}', pg_mail_bounce_token($ref, $address, MAIL_VERP_TEST_KEY), $raw);
 }
@@ -185,7 +186,7 @@ function test_mail_verp_unsigned_reports_do_not_match()
 	$forged = pg_mail_parse_dsn(mail_verp_test_fixture('gmail', 'q1b', 'someone.else@gmail.com'));
 	pg_assert_same(null, pg_mail_bounce_dsn_match($forged, MAIL_VERP_TEST_KEY));
 
-	$no_token = pg_mail_parse_dsn(str_replace('+{TOKEN}', '', (string) file_get_contents(dirname(__FILE__) . '/fixtures/mail_dsn/gmail.eml')));
+	$no_token = pg_mail_parse_dsn(str_replace('+{TOKEN}', '', (string) pg_test_read_source(dirname(__FILE__) . '/fixtures/mail_dsn/gmail.eml')));
 	pg_assert_same(array(), $no_token['tokens']);
 	pg_assert_same(null, pg_mail_bounce_dsn_match($no_token, MAIL_VERP_TEST_KEY));
 	pg_assert_same(null, pg_mail_bounce_dsn_match(null, MAIL_VERP_TEST_KEY));
@@ -235,20 +236,20 @@ function test_mail_verp_kind_words()
 // carry one; a box that reads bounces records and files the report.
 function test_mail_verp_wiring()
 {
-	$mail = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("if (!\$connection && !empty(\$properties['bounce_ref'])", $mail);
 
-	$queue = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
+	$queue = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
 	pg_assert_contains("\$properties['bounce_ref'] = pg_mail_bounce_ref('queue', \$id);", $queue);
 
 	$properties = pg_email_campaign_mail_properties(array('id' => 100, 'purpose' => 'commercial'), 'a@example.com', 'A', 'S', 'B');
 	pg_assert_same('c2s', $properties['bounce_ref']);
 	pg_assert_false(isset(pg_email_campaign_mail_properties(array('purpose' => 'commercial'), 'a@example.com', 'A', 'S', 'B')['bounce_ref']));
 
-	$fetch = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
+	$fetch = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
 	pg_assert_true(strpos($fetch, 'ws_mail_fetch_records_bounce($box, $raw)') < strpos($fetch, '$ingested = ws_mail_ingest($raw, $box);'), 'recorded before the channel');
 
-	$settings = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+	$settings = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 	pg_assert_contains("'reads_bounces' => !empty(\$input['reads_bounces']) ? 1 : 0", $settings);
 	pg_assert_contains("'connection_id', 'reads_bounces', 'signature') as \$key", $settings);
 }

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_file_name_suffix_short_names()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/files.php');
@@ -55,7 +57,7 @@ function test_file_name_suffix_extension_without_room_cuts_the_whole_name()
 // rename leaving the old file alone and the new one taking a name of its own.
 function test_import_design_backup_renames_the_disk_file_first()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_design.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_design.php');
 	$rename = strpos($source, "if (!@rename(FILE_DIRECTORY_PATH . '/' . \$name, FILE_DIRECTORY_PATH . '/' . \$backup_name)) {\n                        \$old_file = false;");
 	$update = strpos($source, "SET \n                            name = '\" . e(\$backup_name) . \"',");
 

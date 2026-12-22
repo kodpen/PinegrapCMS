@@ -43,9 +43,9 @@
 - coordinator-todo-list.md: Coordinator's to-do list (2026-10-27): one item per worker PR in the list shown in its own window, added when the draft is on GitHub, struck through once the PR is merged
 - coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27) [decision: here]
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
-- coordinator-workers.md: How many workers a coordinator keeps: 12 working (since 2026-12-21; 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
+- coordinator-workers.md: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
 - coordinator.md: Coordinator session: one per account, keeps its worker sessions on free plan steps, looks at them every 30 minutes, writes no code, merges nothing; questions go to the architect [decision: decisions-made-workspace-14.md]
-- coordinators-running.md: Who gives out work: every running coordinator keeps 12 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
+- coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: System Info behind a switch, public test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets on screen, TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
 - decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
@@ -277,7 +277,10 @@
 - decisions-made-product-276.md: Decisions made, product part 276 (2026-12-21): Pinegrap AI reads a person's own plans only with that person's own permission and only in their own talk with the assistant
 - decisions-made-product-277.md: Decisions made, product part 277 (2026-12-22): French and Spanish are the next panel languages after German
 - decisions-made-product-278.md: Decisions made, product part 278 (2026-12-22): an order follows its ERP invoice back to awaiting payment when the receipt that paid it is cancelled; Payment Received can be taken back by hand
+- decisions-made-product-279.md: Decisions made, product part 279 (2026-12-22): the panel's Ctrl+K box on the Workspace's search window; a flow copies a form's answers into a Data table and the copy follows the submission's end
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
+- decisions-made-product-280.md: Decisions made, product part 280 (2026-12-22): what an ERP clerk without the contacts right sees of a contact: the linked one in full, the linking search and an unlinked one by name and company only
+- decisions-made-product-281.md: Decisions made, product part 281 (2026-12-22, architect): contact import and consent, membership days on a cancel, a flow's e-mail to a marketplace buyer, the live theme's file, a member's own upload
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
@@ -558,6 +561,7 @@
 - held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in the functions the architect named for it (includes/fn/content_proposals.php, #10188) [decision: here]
 - held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender()) [decision: here]
 - held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077) [decision: here]
+- held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22 [decision: here]
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
 - human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel [decision: here]
 - human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording [decision: here]
@@ -603,7 +607,7 @@
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - problem-report-reader-rule.md: Who reads a problem report, what a session does with a report's fault or a handed-over batch (bug issue or plan steps), never naming a site, Hostname or installation id
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
-- queue-limit.md: The queue limit: no new task while more than 40 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
+- queue-limit.md: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08) [decision: here]
@@ -630,6 +634,7 @@
 - test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so [decision: here]
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
+- unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out
 - unit-test-file-of-a-test.md: tools/test.php runs a test under the file that declares it, so a test file another one requires (at its top or inside a test) still runs; before #16948 its tests were skipped in the full run
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php: set by whichever test file loads first, kept by static caches; a test green in the full run, red with a filter (#16864)

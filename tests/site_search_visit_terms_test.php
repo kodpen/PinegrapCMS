@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_search_visit_terms_append_joins_with_a_bar()
 {
 	pg_assert_same('kahve', pg_search_visit_terms_append('', 'kahve'));
@@ -52,7 +54,7 @@ function test_search_visit_terms_append_keeps_the_separator_apart()
 
 function test_search_visit_term_written_by_both_search_screens()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($widgets, "\nfunction _render_system_widget_search_results(");
 	$end = strpos($widgets, "\nfunction ", $start + 10);
 	$body = (string) substr($widgets, $start, $end - $start);
@@ -60,7 +62,7 @@ function test_search_visit_term_written_by_both_search_screens()
 	pg_assert_contains('pg_search_record_visit_term($query)', $body, 'the search widget writes the term to the visit');
 	pg_assert_contains('$current_page === 1', $body, 'only on the first results page');
 
-	$legacy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	$legacy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
 	pg_assert_contains('pg_search_record_visit_term($query)', $legacy, 'the legacy Search Results page uses the same write');
 	pg_assert_false(strpos($legacy, 'UPDATE visitors') !== false, 'no second copy of the write');
 }

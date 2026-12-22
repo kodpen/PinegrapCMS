@@ -1185,6 +1185,36 @@ function erp_waybill_ship_to_default($data)
 }
 
 /**
+ * The country a note's address names, in the language of the labels beside
+ * it; '' for the store's own country, which is left out.
+ *
+ * @param string $country_code
+ * @return string Plain text
+ */
+function erp_waybill_country_label($country_code)
+{
+    $country = erp_account_country($country_code);
+
+    return (($country === '') || ($country === erp_default_country_code())) ? '' : pg_geo_country_label_site($country);
+}
+
+/**
+ * The place line of a note's address: erp_address_locality() followed by
+ * erp_waybill_country_label().
+ *
+ * @param array  $parts  postcode, district, city, state
+ * @param string $country_code
+ * @return string Plain text
+ */
+function erp_waybill_place_line($parts, $country_code)
+{
+    return implode(', ', array_filter(array(
+        erp_address_locality($parts, $country_code, false),
+        erp_waybill_country_label($country_code),
+    ), 'strlen'));
+}
+
+/**
  * Fill an empty recipient from the account. Pure.
  *
  * The account's street, district, city and state are taken only when none of
@@ -1444,7 +1474,7 @@ function erp_waybill_document_data($waybill_id)
         'country' => is_array($account_row) ? (string) $account_row['country_code'] : '',
         'postcode' => is_array($account_row) ? (string) $account_row['postcode'] : '',
     );
-    $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['locality'] = erp_waybill_place_line($account, $account['country']);
 
     $order_number = '';
     if ((int) $waybill['order_id'] > 0) {
@@ -1483,7 +1513,7 @@ function erp_waybill_document_data($waybill_id)
         'state' => (string) ($waybill['ship_to_state'] ?? ''),
         'country' => (string) $waybill['ship_to_country'],
     );
-    $ship_to['locality'] = erp_address_locality($ship_to, $ship_to['country']);
+    $ship_to['locality'] = erp_waybill_place_line($ship_to, $ship_to['country']);
 
     $lines = array();
 

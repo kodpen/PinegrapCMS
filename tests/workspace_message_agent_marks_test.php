@@ -20,11 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs messageAgentMarks() over the cases, each array(message, channel);
 // false when node is missing, null when the function is not found.
 function ws_message_agent_marks_test_run($cases)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function messageAgentMarks\(message, channel\) \{.*?^    \}$/ms', $source, $match)) {
 		return null;

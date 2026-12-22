@@ -31,6 +31,7 @@
     --pg-secondary-hover: #0c637a;
     --pg-secondary-hover-rgb: 11, 93, 115;
     --pg-secondary-active: #0b5d73;
+    --pg-secondary-on-subtle-rgb: 13, 104, 130;
     --pg-secondary-line: #0e7490;
     --pg-secondary-line-rgb: 14, 116, 144;
 }

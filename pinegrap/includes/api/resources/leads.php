@@ -143,14 +143,16 @@ function api_lead_journey_entry_present($row) {
 	}
 
 	return array(
-		'kind'     => $kind,
-		'id'       => (int)$row['id'],
-		'at'       => api_time((int)$row['at']),
-		'name'     => isset($row['name']) ? (string)$row['name'] : null,
-		'pages'    => $pages,
-		'minutes'  => ($kind === 'visit') ? (int)($row['minutes'] ?? 0) : null,
-		'amount'   => ($kind === 'order') ? (int)($row['amount'] ?? 0) : null,
-		'complete' => ($kind === 'course') ? !empty($row['complete']) : null
+		'kind'      => $kind,
+		'id'        => (int)$row['id'],
+		'at'        => api_time((int)$row['at']),
+		'name'      => isset($row['name']) ? (string)$row['name'] : null,
+		'pages'     => $pages,
+		'minutes'   => ($kind === 'visit') ? (int)($row['minutes'] ?? 0) : null,
+		'amount'    => ($kind === 'order') ? (int)($row['amount'] ?? 0) : null,
+		// id is the lesson's, 0 on a completed course.
+		'course_id' => ($kind === 'course') ? (int)($row['course_id'] ?? 0) : null,
+		'complete'  => ($kind === 'course') ? !empty($row['complete']) : null
 	);
 
 }
@@ -159,14 +161,15 @@ function api_lead_journey_entry_present($row) {
 function api_lead_journey_entry_schema() {
 
 	return array(
-		'kind'     => 'string',
-		'id'       => 'integer',
-		'at'       => 'datetime?',
-		'name'     => 'string?',
-		'pages'    => array(array('page' => 'string', 'seconds' => 'integer', 'item_type' => 'string?', 'item_id' => 'integer?')),
-		'minutes'  => 'integer?',
-		'amount'   => 'integer?',
-		'complete' => 'boolean?'
+		'kind'      => 'string',
+		'id'        => 'integer',
+		'at'        => 'datetime?',
+		'name'      => 'string?',
+		'pages'     => array(array('page' => 'string', 'seconds' => 'integer', 'item_type' => 'string?', 'item_id' => 'integer?')),
+		'minutes'   => 'integer?',
+		'amount'    => 'integer?',
+		'course_id' => 'integer?',
+		'complete'  => 'boolean?'
 	);
 
 }
@@ -457,6 +460,9 @@ function api_lead_source_present($by, $group, $revenue_shown) {
 
 	return array(
 		'key'       => (string)$group['key'],
+		// The touch's visit was trimmed by the keep period: a group of its own
+		// whose key is '' as well as that of the visits without the value.
+		'gone'      => !empty($group['gone']),
 		'label'     => pg_lead_sources_label($by, (string)$group['key'], !empty($group['gone'])),
 		'leads'     => (int)$group['leads'],
 		'converted' => (int)$group['converted'],
@@ -472,6 +478,7 @@ function api_lead_source_schema() {
 
 	return array(
 		'key'       => 'string',
+		'gone'      => 'boolean',
 		'label'     => 'string',
 		'leads'     => 'integer',
 		'converted' => 'integer',

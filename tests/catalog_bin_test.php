@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Whitespace folded to single spaces, so a statement can be compared without
 // caring how it is wrapped in the source.
 function catalog_bin_test_flat($sql)
@@ -31,7 +33,7 @@ function catalog_bin_test_flat($sql)
 
 function catalog_bin_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // The body of one function in a source file, up to the next top-level
@@ -207,7 +209,7 @@ function test_catalog_bin_product_rows_are_deleted_in_one_place_only()
 			continue;
 		}
 
-		$source = (string) file_get_contents($file->getPathname());
+		$source = (string) pg_test_read_source($file->getPathname());
 
 		if (preg_match('/DELETE\s+FROM\s+`?products`?\s+WHERE/i', $source)
 			|| preg_match('/DELETE\s+FROM\s+`?products`?\s*"/i', $source)) {
@@ -243,7 +245,7 @@ function test_catalog_bin_product_pickers_leave_the_bin_out()
 	// and offers only the rest.
 	pg_assert_contains("'recycled' =>", catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_products'), 'offers: flagged');
 
-	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
 
 	pg_assert_contains('if (p.recycled && (selectedId != p.id)) { return; }', $editor, 'offers: not offered unless chosen');
 }

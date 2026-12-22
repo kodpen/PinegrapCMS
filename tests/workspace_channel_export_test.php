@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
@@ -196,7 +197,7 @@ function test_workspace_channel_export_markdown_writes_a_task_message()
 	pg_assert_contains("> **Ayşe Yılmaz** · 12.11.2026 01:46\n> Task: T-45\n", $out, 'in a discussion, a hidden task by its number');
 	pg_assert_contains("**Ali Veli** · 01:47\nFrom the call\n\nTask: T-46 · Send the quote · In progress · Due: 13.11.2026\n", $out, 'a text and its task');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
 	pg_assert_contains('$messages = ws_channel_export_tasks($viewer, $messages);', $source, 'the export reads the tasks');
 	pg_assert_contains("if (!ws_can_see_task(\$viewer, \$task, \$on)) {\n            \$lines[\$task_id] = array('number' => ws_task_number(\$task_id), 'hidden' => true);", $source, 'a hidden task keeps its number only');
 	pg_assert_contains("\$html .= '<div class=\"body ws-body\">' . (string) \$message['task_html'] . '</div>';", $source, 'the print page draws the card');

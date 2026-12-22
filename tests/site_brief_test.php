@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
@@ -125,7 +126,7 @@ function test_site_brief_check_twin()
 	foreach ($cases as $name => $case) {
 		$inputs[$name] = $case[0];
 	}
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
 	$script = "var window = {};\n" . $js . "\nvar d = window.sdStartParts.describe;\n"
 		. 'var inputs = ' . json_encode($inputs) . ";\n"
 		. 'var limits = ' . json_encode(pg_site_brief_limits()) . ";\n"
@@ -205,13 +206,13 @@ function test_site_brief_page_names_read_as_pages()
 {
 	$tr = array();
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
-		$shard = json_decode((string) file_get_contents($file), true);
+		$shard = json_decode((string) pg_test_read_source($file), true);
 		if (is_array($shard)) {
 			$tr += $shard;
 		}
 	}
 	$keys = array();
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 	preg_match('/function pg_site_brief_page_names\(\).*?\n}/s', $file, $body);
 	preg_match_all("/'([a-z]+)'\s*=>\s*lang\('([^']+)'\)/", $body[0], $m, PREG_SET_ORDER);
 	foreach ($m as $row) {
@@ -237,7 +238,7 @@ function test_site_brief_line_only_while_shown()
 	if ($code !== 0) {
 		return;
 	}
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
 	$script = "var window = {};\n"
 		. "function El(tag) { this.tag = tag; this.kids = []; this.hidden = false; this.className = ''; this.attrs = {}; this.text = ''; }\n"
 		. "Object.defineProperty(El.prototype, 'textContent', { get: function () { return this.kids.length ? this.kids.map(function (k) { return k.textContent; }).join('') : this.text; }, set: function (v) { this.kids = []; this.text = String(v); } });\n"

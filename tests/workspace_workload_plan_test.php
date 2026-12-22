@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_workload_plan_test_cell($overrides = array())
@@ -155,7 +156,7 @@ function test_workspace_workload_a_task_out_of_reach_is_not_named()
 
 function test_workspace_workload_board_and_clashes_name_only_what_the_reader_sees()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
 
 	foreach (array('ws_board', 'ws_conflicts') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');

@@ -212,7 +212,7 @@ $veterinary_css = implode("\n", array(
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the vets and the contact page are, the shop the plans, the
     // pet care products and their reviews are sold in, and the map on the

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/auto_dialogs.php');
 
 // One method of the software object, `name: function(…) {…}` in the source
@@ -77,7 +78,7 @@ function auto_dialog_script_test_run($script, $methods, $code)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $script);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $script);
 	$page = <<<'JS'
 var timers = [];
 function setTimeout(callback) { timers.push(callback); }
@@ -215,7 +216,7 @@ function test_the_rows_printed_into_the_inline_script_hold_no_markup()
 	pg_assert_same($rows, json_decode($json, true), 'the script still reads the same rows');
 	pg_assert_same('[{"id":1,"url":"\\/çiçek"}]', pg_auto_dialogs_script_json(array(array('id' => 1, 'url' => '/çiçek'))), 'letters stay as they are');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_same(2, substr_count($page, "auto_dialogs: ' . pg_auto_dialogs_script_json("), 'the page and the preview print the rows through it');
 	pg_assert_same(0, substr_count($page, "auto_dialogs: ' . encode_json("), 'never through encode_json()');
 }

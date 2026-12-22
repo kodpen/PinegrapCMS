@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -32,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
 function settings_assistants_fold_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 function test_settings_assistants_fold_claude_line()

@@ -634,6 +634,10 @@ function erp_alert_profit_loss_state_text($day, $keys)
  * period stays remembered: it has not turned profitable. Lines without a
  * product are left out.
  *
+ * At most ERP_ALERT_PROFIT_LOSS_KEEP are remembered, those at a loss now
+ * before those with no sales, and one that is not remembered is not
+ * announced: it would be announced again every day.
+ *
  * @param array    $groups    erp_profitability_group() rows: product_id, channel, net
  * @param string[] $notified  The keys remembered so far
  * @return array ['announce' => groups, the biggest loss first, 'notified' => sorted keys]
@@ -641,6 +645,7 @@ function erp_alert_profit_loss_state_text($day, $keys)
 function erp_alert_profit_loss_plan($groups, $notified)
 {
     $keep = array_fill_keys((array) $notified, true);
+    $losing = array();
     $announce = array();
 
     foreach ((array) $groups as $group) {
@@ -652,11 +657,19 @@ function erp_alert_profit_loss_plan($groups, $notified)
 
         if ((int) $group['net'] >= 0) {
             unset($keep[$key]);
-        } elseif (!isset($keep[$key])) {
-            $keep[$key] = true;
-            $announce[] = $group;
+        } else {
+            if (!isset($keep[$key])) {
+                $announce[$key] = $group;
+            }
+
+            unset($keep[$key]);
+            $losing[$key] = true;
         }
     }
+
+    ksort($losing, SORT_STRING);
+    $keep = array_slice($losing + $keep, 0, ERP_ALERT_PROFIT_LOSS_KEEP, true);
+    $announce = array_values(array_intersect_key($announce, $keep));
 
     usort($announce, function ($a, $b) {
         if ((int) $a['net'] !== (int) $b['net']) {

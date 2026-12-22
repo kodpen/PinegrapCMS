@@ -625,7 +625,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     }
     return $el('header', 'bg-body border-bottom', lang('Site Header'), array(
         $el('nav', 'navbar navbar-expand-xl py-3', lang('Navbar'), array(
-            $el('div', 'container', lang('Navbar Container'), array(
+            $el('div', 'container flex-xl-wrap', lang('Navbar Container'), array(
                 $el('a', 'navbar-brand d-flex align-items-center gap-2', lang('Brand'), array(
                     $icon('bi-flower1', 'fs-4 text-primary'),
                     $span('{{site_name}}', 'pfl-brand fs-4 text-truncate', lang('Name')),
@@ -641,9 +641,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav flex-wrap justify-content-xl-end ms-xl-auto me-xl-3 column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pfl-nav ms-xl-auto me-xl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-flower2'),
                             $span(lang('Order Flowers'), '', lang('Link Text')),
                         ), array('href' => '{{page:order_request}}')),
@@ -755,7 +755,7 @@ $delivery_band = function () use ($el, $heading, $para, $link, $container, $row,
             $row(array(
                 $col(array(
                     $heading('h2', lang('Flowers for today?'), 'pfl-display h2 mb-2'),
-                    $para($cutoff_text() . ' ' . lang('We write your message on the card and deliver across the city.'), 'mb-0'),
+                    $para($cutoff_text() . '. ' . lang('We write your message on the card and deliver across the city.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(

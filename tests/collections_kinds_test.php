@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _collections_kinds_control($tag, $attrs, $cf = null)
 {
 	$list = array();
@@ -86,7 +88,7 @@ function test_collections_controls_carry_kind_and_reference()
 // The editor offers the kinds the server keeps, for the same field types.
 function test_collections_kinds_editor_twin()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(preg_match('/var _CF_KINDS = (\{.*?\});/s', $js, $m) === 1, 'the designer has _CF_KINDS');
 
 	$json = preg_replace(array('/(\w+):/', "/'/"), array('"$1":', '"'), $m[1]);
@@ -95,13 +97,13 @@ function test_collections_kinds_editor_twin()
 
 function _collections_kinds_migration_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	return preg_match('/function upgrade_2026_11_0_collections\(\) \{(.*?)\n\}\n/s', $source, $m) ? $m[1] : '';
 }
 
 function test_collections_kinds_migration_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_collections();            // 11.0.43\n"), 'called once from upgrade_to_2026_11_0()');
 	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
 	preg_match_all('#// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $labels);

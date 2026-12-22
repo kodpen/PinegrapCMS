@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
 
@@ -60,7 +61,7 @@ function test_dashboard_v2_engagement_last_visits_latest_first_and_capped()
 // The source of one function in the card file, up to the next one.
 function dashboard_v2_engagement_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/engagement.php');
 	$start = strpos($source, "\nfunction " . $name . '(');
 	pg_assert_true($start !== false, 'found: ' . $name);
 	$end = strpos($source, "\nfunction ", (int) $start + 10);
@@ -89,7 +90,7 @@ function test_dashboard_v2_engagement_empty_only_without_last_visits()
 	pg_assert_contains("'nobody'     => (\$active === 0) ? lang('Nobody is on the site right now.') : '',", $card, 'the line stays as the heading');
 	pg_assert_contains("'last'       => \$last,", $card, 'the rows go to the renderer');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_visitors.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_visitors.js');
 	pg_assert_contains('if (data.nobody) {', $js, 'the renderer draws the heading');
 	pg_assert_contains('el("h3", "pg-dash-rows-title", data.last_title)', $js, 'the list is titled');
 	pg_assert_contains('row.ago', $js, 'how long ago');

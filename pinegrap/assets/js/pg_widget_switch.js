@@ -13,7 +13,15 @@
  *   the same id.
  * - placement(): the shared_ref that shows a component on the page: one on
  *   the page's own tree first, else the first one inside a component placed
- *   on the page (a widget in the header).
+ *   on the page (a widget in the header). With a path, the placement that
+ *   path names comes before both.
+ * - nearest(): of elements drawn from one node, one per copy of its widget,
+ *   the one in the copy meant.
+ *
+ * A path says which copy: the placements around an element, the outermost
+ * first, each { id, sid }. Copies of a widget draw one layout, so only the
+ * placements around them tell their elements apart.
+ *
  * - keep(): the memory of a part: { sid, page, part, place, tab, top }, ids
  *   and not objects, as an Undo step puts new objects in their place.
  * - holds(): whether that memory still counts: the widget's placement is the
@@ -66,16 +74,19 @@
     }
 
     // Trees of components only other pages show are not walked. Null when
-    // the page does not show `sid`.
-    function placement(page, sid, shared) {
-        var direct = null, nested = null, seen = {};
+    // the page does not show `sid`. `path` (or null): the copy meant.
+    function placement(page, sid, shared, path) {
+        var direct = null, nested = null, meant = null, seen = {};
+        var at = -1;
+        (path || []).forEach(function (p, i) { if (p.sid === sid) at = i; });
         (function walk(n, inShared) {
-            if (!n || direct) return;
+            if (!n || meant || (direct && at < 0)) return;
             if (n.type === 'shared_ref') {
                 var s = sidOf(n);
                 if (s === sid) {
-                    if (!inShared) direct = n;
-                    else if (!nested) nested = n;
+                    if (at >= 0 && n._id === path[at].id && inShared === (at > 0)) { meant = n; return; }
+                    if (inShared) nested = nested || n;
+                    else direct = direct || n;
                     return;
                 }
                 var c = (shared || {})[s];
@@ -87,7 +98,20 @@
             }
             kids(n).forEach(function (k) { walk(k, inShared); });
         })(page, false);
-        return direct || nested;
+        return meant || direct || nested;
+    }
+
+    // The index of the path that shares the most placements with `path`,
+    // from the outermost on; the first one on a tie and without a path, -1
+    // when there is none.
+    function nearest(paths, path) {
+        var best = -1, most = -1;
+        (paths || []).forEach(function (p, i) {
+            var k = 0;
+            while (path && k < p.length && k < path.length && p[k].id === path[k].id && p[k].sid === path[k].sid) k++;
+            if (k > most) { most = k; best = i; }
+        });
+        return best;
     }
 
     // `at`: { tab, top }, where the part's panel was left; a part whose
@@ -112,6 +136,7 @@
     window.PGWidgetSwitch = {
         widgetOf: widgetOf,
         placement: placement,
+        nearest: nearest,
         keep: keep,
         holds: holds,
         section: section

@@ -36,7 +36,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // one through ws_action_channel() or asks one of the channel gates.
 function workspace_assistant_talk_test_channel_cases()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$source = substr($source, (int) strpos($source, 'function ws_handle_action('));
 
 	preg_match_all("/^\s*case '(ws_[a-z0-9_]+)':/m", $source, $cases, PREG_OFFSET_CAPTURE);
@@ -191,9 +191,9 @@ function test_workspace_assistant_talk_refusal_by_class()
 function test_workspace_assistant_talk_a_second_person_on_every_road()
 {
 	pg_assert_contains('(ws_channel_is_assistant_talk($channel) && !ws_talk_api_reach())', pg_test_function_source('ws_api_channel_or_404'), 'the API and MCP: no channel to an application');
-	pg_assert_contains('ws_channel_is_assistant_talk($channel) && (($kind !== \'message\') || $ack)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php'), 'the API posts lines only');
+	pg_assert_contains('ws_channel_is_assistant_talk($channel) && (($kind !== \'message\') || $ack)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php'), 'the API posts lines only');
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_api_scheduled_message_channel_hidden'), 'no scheduled message over the API');
-	pg_assert_contains('ws_channel_is_assistant_talk($channel) ||', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_channel_export.php'), 'the channel export');
+	pg_assert_contains('ws_channel_is_assistant_talk($channel) ||', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_channel_export.php'), 'the channel export');
 	pg_assert_contains('!ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_home_talk'), 'Today');
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_agent_reach_rows'), 'no agent wakes or is briefed');
 	pg_assert_contains('!ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_runs_ai_channel_reached'), 'Pinegrap AI\'s waiting list');
@@ -234,7 +234,7 @@ function test_workspace_assistant_talk_files_open_to_its_person_only()
 
 function test_workspace_assistant_talk_the_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$step = strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_assistant_talk()'), "\n}\n", true);
 
 	pg_assert_contains('upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323', $source, 'called, with its label');
@@ -247,5 +247,5 @@ function test_workspace_assistant_talk_the_schema_step()
 	pg_assert_contains("install_create_table('ws_assistant_memory_choices'", $step);
 	pg_assert_contains('PRIMARY KEY (channel_id, user_id, assistant)', $step);
 	pg_assert_true(strpos($step, 'db("ALTER') === false, 'the idempotent helpers only');
-	pg_assert_contains("'ws_assistant_memory_choices',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables() lists the new table');
+	pg_assert_contains("'ws_assistant_memory_choices',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables() lists the new table');
 }

@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template and the tree helpers of the
 // collections test.
 require_once __DIR__ . '/design_template_sportsclub_test.php';
@@ -206,7 +208,7 @@ function test_sportsclub_events_links_ids_and_words()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'sp-') === 0, "id $id is the template's");
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-sportsclub/events.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-sportsclub/events.php');
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', preg_replace('/@copyright[^\n]*/', '', $src)), 'no year');
 	$map = pg_test_language_map('tr');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);

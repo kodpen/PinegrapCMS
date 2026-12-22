@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 
 function test_theme_file_folder_refusal()
@@ -36,7 +37,7 @@ function test_theme_file_folder_refusal()
 
 function test_theme_file_validate_reads_the_folder()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 
 	pg_assert_contains('pg_theme_file_folder_refusal(', $source, 'the save checks the folder');
 	pg_assert_contains("lang('The folder you selected no longer exists. Please select another folder.')", $source, 'a deleted folder is named');
@@ -45,7 +46,7 @@ function test_theme_file_validate_reads_the_folder()
 
 function test_theme_file_save_puts_the_file_back_on_a_failed_update()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 	$update = strpos($source, "UPDATE files \n        SET \n            name = ?");
 	$back = strpos($source, "@rename(FILE_DIRECTORY_PATH . '/' . \$name, FILE_DIRECTORY_PATH . '/' . \$original_name)");
 
@@ -55,7 +56,7 @@ function test_theme_file_save_puts_the_file_back_on_a_failed_update()
 
 function test_theme_file_save_brings_a_stored_theme_home()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 
 	pg_assert_contains('pg_file_storage_bring_home(array($audit_id))', $source, 'a theme an earlier fetch left in the object store comes back to the disk');
 }
@@ -76,14 +77,14 @@ function test_theme_file_folder_options_keep_a_binned_folder()
 
 function test_edit_theme_offers_the_binned_folder()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
 
 	pg_assert_contains('pg_theme_file_folder_options(select_folder($file_folder)', $source, 'Edit Theme keeps the folder the theme is in');
 }
 
 function test_theme_file_save_reads_missing_after_bringing_home()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 	$home = strpos($source, 'pg_file_storage_bring_home(array($audit_id))');
 	$again = strpos($source, "\$theme_file_missing = !is_file(FILE_DIRECTORY_PATH . '/' . \$name);");
 

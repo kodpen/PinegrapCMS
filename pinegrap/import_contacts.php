@@ -30,6 +30,7 @@ $user = validate_user();
 validate_contacts_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 
 if (!$_POST) {
     // get all contact groups
@@ -95,7 +96,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            <form name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
+            <form id="import_contacts_form" name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -154,15 +155,9 @@ if (!$_POST) {
                             </div>
                         </div>
                     </div>
-                    <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
-                        <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
-                            <div class="container">
-                                <div class="btn-group flex-wrap justify-content-center">
-                                    <button type="submit" name="submit_import" value="Import" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">file_upload</span><span class="pg-btn-label">' . lang('Import Contacts') . '</span></button>
-                                </div>
-                            </div>
-                        </nav>
-                    </div>
+                    ' . pg_save_bar('
+                                    <button type="submit" name="submit_import" value="Import" class="btn my-1 btn-solid theme-success"><i class="bi bi-upload me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Import Contacts')) . '</span></button>', array('after' => '
+                                <p class="small fg-secondary mt-2 mb-0" id="import_contacts_status" role="status" aria-live="polite"></p>')) . '
                 </div>
             </form>
             <script>
@@ -189,6 +184,31 @@ if (!$_POST) {
                         ticks[i].addEventListener("change", count);
                     }
                     count();
+                })();
+                (function () {
+                    // The form is sent once: the first submit goes, any later
+                    // one is cancelled until the page leaves. A file of
+                    // thousands of rows runs longer than the window guard\'s
+                    // 3 seconds with nothing sent to the browser; a second
+                    // press would import every contact again. The button is
+                    // never disabled, so its value travels.
+                    var import_contacts_sent = false;
+                    var form = document.getElementById("import_contacts_form");
+                    var status = document.getElementById("import_contacts_status");
+                    window.addEventListener("submit", function (event) {
+                        if (event.target !== form) { return; }
+                        if (import_contacts_sent) { event.preventDefault(); return; }
+                        if (event.defaultPrevented) { return; }
+                        import_contacts_sent = true;
+                        form.setAttribute("aria-busy", "true");
+                        if (status) { status.textContent = "' . escape_javascript(lang('Importing…')) . '"; }
+                    });
+                    window.addEventListener("pageshow", function (event) {
+                        if (!event.persisted) { return; }
+                        import_contacts_sent = false;
+                        form.removeAttribute("aria-busy");
+                        if (status) { status.textContent = ""; }
+                    });
                 })();
             </script>
         </div>
@@ -223,8 +243,9 @@ if (!$_POST) {
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';').
     $separator = pg_csv_read_separator($handle);
+    $csv_escape = pg_contact_import_csv_escape($_FILES['file']['tmp_name']);
     // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+    $columns = fgetcsv($handle, 100000, $separator, '"', $csv_escape);
 
     // if file is empty
     if (!$columns) {
@@ -274,9 +295,8 @@ if (!$_POST) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
-            $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
+            $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
 
-            // One contact per affiliate code, as the contact form keeps it.
             if ($read['problem'] !== '') {
                 $problems[] = array($line, $read['problem']);
             }
@@ -329,6 +349,10 @@ if (!$_POST) {
     }
 
     $imported_contacts = 0;
+    $rows_with_values = 0;
+
+    // Contacts the file makes opted in whose address opted out earlier.
+    $kept_opted_out = 0;
 
     // Contacts created and not yet in the audit trail: written in batches, so
     // a large file neither reads every new row at once nor one at a time.
@@ -337,10 +361,10 @@ if (!$_POST) {
     // The group rows written, announced once a group after the file.
     $joins = array();
 
-    $next_line = 2;
+    $next_line = 1 + pg_csv_row_lines($columns);
 
     // loops through all rows of data in CSV file
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = fgetcsv($handle, 100000, $separator, '"', $csv_escape)) {
         // The file line the row starts on.
         $line = $next_line;
         $next_line += pg_csv_row_lines($row);
@@ -362,19 +386,35 @@ if (!$_POST) {
 
         // If this line has at least one value, then continue to process it.
         if ($line_has_value == true) {
+            $rows_with_values++;
             $contact_id = 0;
-            
+
+            // The address as it is stored, for the insert and for every
+            // comparison below.
+            $refused_address = '';
+
+            if (isset($email_address_key)) {
+                $refused_address = trim((string) ($row[$email_address_key] ?? ''));
+                $email_address = pg_contact_import_email($row[$email_address_key] ?? '', $column_lengths['email_address'] ?? 0);
+                $row[$email_address_key] = $email_address['value'];
+
+            }
+
+            // A total line or a note beside the table is not a contact, nor
+            // is a row whose only value was an address that was refused.
+            if (pg_contact_import_row_empty($row, $column_names)) {
+                $problems[] = array($line, ($refused_address !== '')
+                    ? lang(array('string' => 'The e-mail address "{var:1}" cannot be used and the row names nobody else, so it was not imported.', 'vars' => array($refused_address)))
+                    : lang('The row has nothing that names a contact, so it was not imported.'));
+                continue;
+            }
+
+            if (isset($email_address_key) && ($email_address['problem'] !== '')) {
+                $problems[] = array($line, $email_address['problem']);
+            }
+
             switch ($_POST['import_mode']) {
                 case 'import_all_contacts':
-                    // if e-mail address data was supplied in CSV file and e-mail address is invalid, clear e-mail address value
-                    if ((isset($email_address_key) == true) && (validate_email_address(trim($row[$email_address_key] ?? '')) == false)) {
-                        if (trim($row[$email_address_key] ?? '') != '') {
-                            $problems[] = array($line, lang(array('string' => 'The e-mail address "{var:1}" is not valid, so the contact was imported without it.', 'vars' => array(trim($row[$email_address_key])))));
-                        }
-
-                        $row[$email_address_key] = '';
-                    }
-                    
                     $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
                     
                     // insert row of data into database
@@ -384,15 +424,16 @@ if (!$_POST) {
                     $contact_id = mysqli_insert_id(db::$con);
                     
                     // if e-mail address exists
-                    if (isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
+                    if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
                         $query = "SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = ?) AND (id != ?)";
-                        $result = db_q($query, array((string) trim($row[$email_address_key]), (string) $contact_id)) or output_error('Query failed.');
+                        $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
-                            $query = "UPDATE contacts SET opt_in = 0 WHERE id = ?";
+                            $query = "UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)";
                             $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
+                            $kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));
                         }
                     }
 
@@ -408,27 +449,18 @@ if (!$_POST) {
                     
                     // if e-mail address data was supplied in CSV file
                     if (isset($email_address_key)) {
-                        // if e-mail address is not valid, set e-mail address to empty
-                        if (validate_email_address(trim($row[$email_address_key] ?? '')) == false) {
-                            if (trim($row[$email_address_key] ?? '') != '') {
-                                $problems[] = array($line, lang(array('string' => 'The e-mail address "{var:1}" is not valid, so the contact was imported without it.', 'vars' => array(trim($row[$email_address_key])))));
-                            }
-
-                            $row[$email_address_key] = '';
-                        }
-
                         // if e-mail address is not empty
-                        if (trim($row[$email_address_key]) != '') {
+                        if ($row[$email_address_key] != '') {
                             // query database to determine if e-mail address is already in use
                             $query = "SELECT id FROM contacts WHERE email_address = ?";
-                            $result = db_q($query, array((string) trim($row[$email_address_key]))) or output_error('Query failed.');
+                            $result = db_q($query, array((string) $row[$email_address_key])) or output_error('Query failed.');
                             
                             // if a contact was not found
                             if (mysqli_num_rows($result) == 0) {
                                 $unique = true;
                             } else {
                                 $unique = false;
-                                $problems[] = array($line, lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists, so the row was not imported.', 'vars' => array(trim($row[$email_address_key])))));
+                                $problems[] = array($line, lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists, so the row was not imported.', 'vars' => array($row[$email_address_key]))));
                             }
                             
                         // else e-mail address is empty
@@ -473,13 +505,13 @@ if (!$_POST) {
                 $joins = pg_contact_import_joins_add($joins, $contact_id, $contact_groups);
 
                 // A list the address left stays left for the new contact.
-                if ($contact_groups && isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
+                if ($contact_groups && isset($email_address_key) && ($row[$email_address_key] != '')) {
                     $left_group_ids = array_column((array) db_items(
                         "SELECT DISTINCT opt_in.contact_group_id
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e(trim($row[$email_address_key])) . "')
+                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -496,6 +528,10 @@ if (!$_POST) {
         }
     }
     fclose($handle);
+
+    if ($rows_with_values === 0) {
+        output_error(h(lang('The file has no rows under its headings, so nothing was imported.')) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
 
@@ -516,9 +552,14 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    // The first rows changed or skipped, each with its line and reason.
+    if ($kept_opted_out > 0) {
+        $liveform_view_contacts->add_warning(h(lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept_opted_out, 0))))));
+    }
+
+    // The first rows changed or skipped, each with its line and reason. A
+    // long address breaks, so it does not push a phone's screen sideways.
     if ($problems) {
-        $liveform_view_contacts->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($problems))));
+        $liveform_view_contacts->add_warning('<span class="text-break">' . implode('<br>', array_map('h', pg_csv_problem_list($problems))) . '</span>');
     }
     
     // If there is a send to value then send user back to that screen
@@ -536,8 +577,8 @@ function convert_column_name($column_name)
     // lowercase, with the Turkish I letters as one (İl, IL and ıl are "il"),
     // so a heading typed in Turkish is matched as written below
     $column_name = pg_list_search_fold(trim((string) $column_name));
-    // remove spaces from column name
-    $column_name = str_replace(' ', '', $column_name);
+    // remove spaces and line breaks (Alt+Enter in a spreadsheet) from column name
+    $column_name = preg_replace('/\s+/', '', $column_name);
     // remove underscores from column name
     $column_name = str_replace('_', '', $column_name);
     // remove dashes from column name

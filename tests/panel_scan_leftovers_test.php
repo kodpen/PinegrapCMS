@@ -20,13 +20,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Every posted field the screen reads is in its pg_request_single_values()
 // call, and the call comes before the first of those reads. The token is
 // checked with is_string() by validate_token_field() and the screen itself.
 function test_panel_scan_leftovers_posted_fields_are_single_values()
 {
 	foreach (array('workspace_template', 'add_order') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		$call = strpos($source, 'pg_request_single_values(array(');
 		pg_assert_true($call !== false, $screen . ': no pg_request_single_values() call');
@@ -60,7 +62,7 @@ function test_panel_scan_leftovers_posted_fields_are_single_values()
 // erp_account_quick_create() reads are covered by the counter's call too.
 function test_panel_scan_leftovers_counter_quick_account_fields()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_order.php');
 	$call = strpos($source, 'pg_request_single_values(array(');
 	$list = substr($source, $call, strpos($source, '));', $call) - $call);
 
@@ -72,7 +74,7 @@ function test_panel_scan_leftovers_counter_quick_account_fields()
 // The packing slip's optional lines start empty before any branch fills them.
 function test_panel_scan_leftovers_packing_slip_defaults()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
 
 	foreach (array('$output_organization_address_2', '$output_organization_country', '$output_ship_to_salutation', '$output_ship_to_company', '$output_ship_to_address_2', '$output_ship_to_phone_number') as $variable) {
 		$default = strpos($source, $variable . " = '';");
@@ -86,7 +88,7 @@ function test_panel_scan_leftovers_packing_slip_defaults()
 // reading a column of the missing row.
 function test_panel_scan_leftovers_catalog_address_name_of_missing_item()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	$start = strpos($source, 'function get_catalog_item_address_name_from_id(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

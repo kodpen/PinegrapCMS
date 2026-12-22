@@ -1374,7 +1374,8 @@
 
     // Keeps a change of status or holder; the E-mails screen says it was
     // kept and asks its list again, a channel's card is only drawn again.
-    function changeState(message, view, h, data, control) {
+    // A refused change puts the select back on what is kept (was).
+    function changeState(message, view, h, data, control, was) {
         data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
         control.disabled = true;
 
@@ -1386,6 +1387,11 @@
             view.sync();
         }).catch(function (error) {
             control.disabled = false;
+
+            if (was !== undefined) {
+                control.value = was;
+            }
+
             h.fail(error);
         });
     }
@@ -1466,8 +1472,8 @@
         var t = h.t;
         var tight = roomy ? ['d-inline-block', 'w-auto', 'ms-2'] : ['d-inline-block', 'w-auto', 'ms-2', 'py-0'];
         var current = message.mail_state;
-        var change = function (data, control) {
-            changeState(message, view, h, data, control);
+        var change = function (data, control, was) {
+            changeState(message, view, h, data, control, was);
         };
 
         var status = h.select(['open', 'waiting', 'closed'].map(function (key) {
@@ -1477,15 +1483,16 @@
         status.classList.add.apply(status.classList, tight);
         status.setAttribute('aria-label', t('mail_status'));
         status.addEventListener('change', function () {
-            change({ status: status.value }, status);
+            change({ status: status.value }, status, current.status);
         });
 
         var hold = h.select(holders(current, view, t), current.assignee ? String(current.assignee) : '');
+        var held = hold.value;
 
         hold.classList.add.apply(hold.classList, tight);
         hold.setAttribute('aria-label', t('mail_holder'));
         hold.addEventListener('change', function () {
-            change({ assign: hold.value === '' ? 'none' : hold.value }, hold);
+            change({ assign: hold.value === '' ? 'none' : hold.value }, hold, held);
         });
 
         row.appendChild(status);
@@ -1501,7 +1508,7 @@
             priority.classList.add.apply(priority.classList, tight);
             priority.setAttribute('aria-label', t('mail_priority'));
             priority.addEventListener('change', function () {
-                change({ priority: priority.value }, priority);
+                change({ priority: priority.value }, priority, String(current.priority));
             });
             row.appendChild(priority);
         }
@@ -1614,13 +1621,19 @@
             Array.prototype.forEach.call(document.querySelectorAll(selector), callback);
         }
 
-        // The number on an E-mails tile, where a page still draws one; the
-        // Communication row of the menu counts again on the next page.
+        // The unread number of the main menu, as the server draws it
+        // (pg_menu_count_badge()): on Communication's row, on the pinned
+        // Incoming e-mail row and on Communication's Incoming e-mail entry.
         function badge(count) {
-            each('[data-ws-nav="mail"]', function (tile) {
-                var node = tile.querySelector('.ws-count');
+            each('#menu_item_9, #menu_item_27, #menu_panel_9 .pg-menu-panel-body > a[href$="messages_mail.php"]', function (row) {
+                var node = row.querySelector('.pg-menu-badge');
+                var entry = !row.id;
 
-                if (!count) {
+                if (entry) {
+                    row.classList.toggle('pg-menu-has-badge', count > 0);
+                }
+
+                if (!(count > 0)) {
                     if (node) {
                         node.parentNode.removeChild(node);
                     }
@@ -1629,11 +1642,14 @@
                 }
 
                 if (!node) {
-                    node = h.el('span', 'ws-count');
-                    tile.appendChild(node);
+                    var text = row.querySelector('.list-group-text');
+
+                    node = h.el('span', 'pg-menu-badge badge rounded-pill theme-danger');
+                    row.insertBefore(node, (!entry && text) ? text.nextSibling : null);
                 }
 
                 node.textContent = (count > 99) ? '99+' : String(count);
+                node.title = w('menu_unread').replace('{1}', String(count));
             });
         }
 
@@ -2000,6 +2016,23 @@
             h.showOffcanvas(node);
         }
 
+        // Reply by WhatsApp or by SMS, with the same words as the card once
+        // the time to answer in has passed: WhatsApp then takes a template,
+        // an SMS none.
+        function phoneAnswer(place, before, data, message, view) {
+            var open = data.phone_window > 0;
+
+            if (data.phone === 'whatsapp') {
+                place.insertBefore(whatsappButton(message, view, h), before);
+            } else if (data.phone === 'sms' && open) {
+                place.insertBefore(smsButton(message, view, h), before);
+            }
+
+            if (!open && data.phone !== 'none') {
+                place.parentNode.insertBefore(h.el('div', 'small fg-secondary mt-1', h.t(data.phone === 'sms' ? 'sms_reply_closed' : 'wa_reply_closed')), place);
+            }
+        }
+
         // The answer and the status controls, for whoever may write in the
         // conversation's channel; a change draws the pane again.
         function tools(data) {
@@ -2017,7 +2050,11 @@
                 return;
             }
 
-            var message = { mail_reply: data.reply, sender: { title: data.to }, mail_state: data.state };
+            // A WhatsApp or SMS conversation is answered the way it came.
+            var message = { sender: { title: data.to }, mail_state: data.state };
+
+            message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;
+
             var view = {
                 channel: { id: data.channel_id, members: data.members || [] },
                 // The answer changes its row too (Sends later, the
@@ -2031,16 +2068,19 @@
                     refresh();
                 }
             };
-            var answer = replyButton(h, 'pg-button pg-button-quiet pg-button-sm', data.reply_off, function () {
-                replyForm(message, view, h);
-            });
             var after = place.firstChild;
 
-            place.insertBefore(answer, after);
+            if (data.phone) {
+                phoneAnswer(place, after, data, message, view);
+            } else {
+                place.insertBefore(replyButton(h, 'pg-button pg-button-quiet pg-button-sm', data.reply_off, function () {
+                    replyForm(message, view, h);
+                }), after);
+            }
 
             // Reply to all, when the last mail named anybody besides the
             // customer and the mailbox, and the box can send.
-            if (data.others && !data.reply_off) {
+            if (data.others && !data.reply_off && !data.phone) {
                 var everyone = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('mail_reply_all'), 'bi-reply-all');
 
                 everyone.addEventListener('click', function () {
@@ -2176,8 +2216,16 @@
             });
         }
 
+        // Load more is asked once: a key held on the link comes again before
+        // the answer. The list may be drawn anew meanwhile (a status changed
+        // in the pane, Check e-mail): the answer is then no longer the page
+        // after it and is left out.
         function more(link) {
             var data = {};
+
+            if (link.getAttribute('aria-disabled') === 'true') {
+                return;
+            }
 
             new URLSearchParams(link.search).forEach(function (value, key) {
                 data[key] = value;
@@ -2189,9 +2237,18 @@
             h.api('ws_mail_rows', data).then(function (result) {
                 var holder = link.parentNode;
 
+                if (!root.contains(link)) {
+                    return;
+                }
+
                 root.querySelector('[data-ws-mail-rows]').insertAdjacentHTML('beforeend', result.html);
                 holder.insertAdjacentHTML('afterend', result.more || '');
                 holder.parentNode.removeChild(holder);
+
+                // The open conversation's row may be among them.
+                if (current > 0) {
+                    mark(root.querySelector('[data-ws-mail-row="' + current + '"]'));
+                }
             }).catch(function (error) {
                 link.classList.remove('disabled');
                 link.removeAttribute('aria-disabled');

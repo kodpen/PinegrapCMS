@@ -477,7 +477,7 @@ $output_signature_icon = '';
 
 if ($signature !== null) {
     $record_intact = erp_signature_verify($signature) && erp_signature_image_matches($signature);
-    $document_matches = erp_signature_document_matches($signature, erp_signature_document_hash_quote($quote));
+    $document_matches = erp_signature_document_matches($signature, $quote);
     $check = function ($ok, $good, $bad) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };

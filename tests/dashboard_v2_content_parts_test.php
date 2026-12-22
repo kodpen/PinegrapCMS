@@ -147,3 +147,15 @@ function test_dashboard_v2_content_parts_read_only_when_on()
 	pg_assert_contains('pg_dashboard_files_needs_optimizing($user, $fm_optimize_limit)', $widget, 'widget 18 reads the shared list');
 	pg_assert_contains('pg_dashboard_files_can_optimize($fm_item, $fm_optimizer_available)', $widget);
 }
+
+// A folder keeps folder_archived = '0' when it goes to the Recycle Bin, so
+// the archived test alone still listed its files on the File management card
+// and offered Optimize and Resize on them.
+function test_dashboard_files_leave_out_the_recycle_bin()
+{
+	$source = pg_test_function_source('pg_dashboard_files_where');
+
+	$bin = strpos($source, "pg_designer_not_binned_sql('files.folder')");
+	pg_assert_true($bin !== false, 'the bin and the folders inside it are left out');
+	pg_assert_true($bin < strpos($source, 'if ($user[\'role\'] == 3)'), 'for every role');
+}

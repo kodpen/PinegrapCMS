@@ -14,7 +14,8 @@
 // the scope of the contacts the Results screen is opened with. A staff
 // member's figures are given to the manager role and up, as on the screen;
 // for the user role a contact outside its contact groups answers contact_id
-// null and staff_user_id is never given.
+// null, and staff_user_id and owner_user_id are never given: the owner of a
+// low booking or queue answer is the staff member who served.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -185,15 +186,9 @@ function api_feedback_responses($params) {
 
 	list($sql, $values) = api_feedback_responses_query($filters);
 
-	$rows = array();
-
-	$result = db_q($sql, $values);
-
-	while ($result && ($row = mysqli_fetch_assoc($result))) {
-
-		$rows[] = $row;
-
-	}
+	// api_rows() answers 500 when the read fails; an empty list would tell a
+	// client that it has every answer.
+	$rows = api_rows((string)pg_db_bind($sql, $values, 'escape'));
 
 	$next = null;
 
@@ -219,7 +214,8 @@ function api_feedback_responses($params) {
 
 // One sent survey of GET /feedback/responses. Pure: $row is a row of
 // api_feedback_responses_query(); $manager false (the user role) leaves out
-// the staff member and a contact outside the caller's groups (contact_ok).
+// the staff member, the follow-up's owner and a contact outside the caller's
+// groups (contact_ok).
 function api_feedback_response_present($row, $manager) {
 
 	$answered = ((int)$row['answered_at'] > 0);
@@ -273,7 +269,7 @@ function api_feedback_response_present($row, $manager) {
 		'comment'       => ($comment !== '') ? $comment : null,
 		'answers'       => $answers,
 		'stopped'       => ((int)$row['stopped'] === 1),
-		'owner_user_id' => $id($row['owner_user_id']),
+		'owner_user_id' => $manager ? $id($row['owner_user_id']) : null,
 		'task_id'       => $id($row['task_id']),
 		'escalated_at'  => api_time($row['escalated_at']),
 		'outcome'       => isset($outcomes[(int)$row['outcome']]) ? $outcomes[(int)$row['outcome']] : null
@@ -304,7 +300,7 @@ function api_feedback_response_schema() {
 		'score'         => 'integer?',
 		'band'          => 'string?',
 		'comment'       => 'string?',
-		'answers'       => 'object?',
+		'answers'       => 'array?',
 		'stopped'       => 'boolean',
 		'owner_user_id' => 'integer?',
 		'task_id'       => 'integer?',
@@ -383,6 +379,12 @@ function api_feedback_summary($params) {
 		}
 
 		$report = pg_feedback_report_read($scope, $touchpoint, $group, $months);
+
+		if (!$report['read']) {
+
+			api_fail(500, 'server_error', lang('A system error occurred.'));
+
+		}
 
 		$fold = pg_feedback_report_fold($scope['kind'], $report['cells']);
 
@@ -490,6 +492,22 @@ function api_feedback_summary_present(array $report) {
 		) + $figures;
 
 	}
+
+	// The screen's order (messages_survey_results.php): the database gives the
+	// groups in any order.
+	$by_month = ($report['group'] === 'month');
+
+	usort($rows, function ($a, $b) use ($by_month) {
+
+		if ($by_month) {
+
+			return strcmp($a['key'], $b['key']);
+
+		}
+
+		return ($b['answered'] - $a['answered']) ?: strcmp($a['name'], $b['name']);
+
+	});
 
 	$words = array();
 

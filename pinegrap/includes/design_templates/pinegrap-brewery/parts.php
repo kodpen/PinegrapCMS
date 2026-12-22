@@ -755,7 +755,7 @@ $beer_card = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link
 $event_row = function ($sample_key = 'quiz') use ($el, $span, $link, $icon, $bind, $events, $event_kinds, $event_on, $attr) {
     $e = $events[$sample_key];
     return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom', lang('Event Row'), array(
-        $el('div', 'pbw-date flex-shrink-0 fw-bold text-primary', lang('Event Date'), array(), array_merge(
+        $el('div', 'pbw-date pbw-date-col flex-shrink-0 fw-bold text-primary', lang('Event Date'), array(), array_merge(
             array('text' => $event_on($e['weekday'], $e['weeks'])), $bind('event_date'))),
         $el('div', 'flex-grow-1', lang('Event Details'), array(
             $span($event_kinds[$e['kind']]['title'], 'pbw-eyebrow small text-uppercase fw-semibold text-primary', lang('Event Kind'), $bind('kind')),

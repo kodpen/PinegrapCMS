@@ -247,6 +247,25 @@ function test_homeservices_assembly_google_reviews()
 	}
 }
 
+// The Google reviews widget prints nothing until Google Reviews is set up, so
+// no section holds it alone: on such a site the page would show an empty band.
+function test_homeservices_assembly_google_reviews_leave_no_empty_band()
+{
+	$tpl = _test_hs_asm_tpl();
+	$placed = 0;
+	foreach ($tpl['pages'] as $p) {
+		$nodes = array();
+		_test_hs_asm_tpl_nodes($p['tree'], $nodes);
+		foreach ($nodes as $n) {
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') !== 'section') continue;
+			if (strpos(json_encode($n), '"templateWidget":"google_reviews"') === false) continue;
+			$placed++;
+			pg_assert_true(_test_hs_asm_words($n) !== '', $p['key'] . ': the section with the Google reviews has words of its own');
+		}
+	}
+	pg_assert_same(2, $placed, 'the home and the reviews page place the Google reviews');
+}
+
 // Every node of a tree whose class list holds the class.
 function _test_hs_asm_with_class($tree, $class)
 {

@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of pg_login_captcha_screen(), up to the next function.
 function login_captcha_screen_test_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($source, 'function pg_login_captcha_screen(');
 
 	if ($start === false) {

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
 
@@ -99,7 +100,7 @@ function test_workspace_command_create_row_rights()
 	pg_assert_same(array('wtable_row'), ws_command_create_types_for(array('id' => 3), $rights(array('wtable_row'))), 'a table to write: rows only');
 	pg_assert_same(array('product', 'product_group', 'contact'), ws_command_create_types_for(array('id' => 2), $rights(array('product', 'product_group', 'contact'))), 'the other rights open no row');
 
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$may = workspace_command_create_row_test_body($commands, 'ws_command_create_may');
 	pg_assert_contains("if (\$type === 'wtable_row') {\n        return ws_command_row_tables(\$viewer) !== array();", $may, 'a row: a table the person may write');
 	pg_assert_contains("\$may = 'ws_command_create_may'", workspace_command_create_row_test_body($commands, 'ws_command_create_types_for'), 'the kinds ask it');
@@ -119,7 +120,7 @@ function test_workspace_command_create_row_rights()
 // Create writes through the table's own create, read as its screen reads.
 function test_workspace_command_create_row_nothing_before_create()
 {
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$row = workspace_command_create_row_test_body($commands, 'ws_command_row');
 	$confirm = strpos($row, "if (!empty(\$options['confirm'])) {");
 
@@ -133,11 +134,11 @@ function test_workspace_command_create_row_nothing_before_create()
 	pg_assert_contains('if (!ws_wtable_type_stores($column[\'type\'])) {', $columns, 'a worked-out column is not asked');
 	pg_assert_contains('ws_wtable_link_choices($viewer, $column)', $columns, 'a row link offers the rows the person reads');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("'table_id'  => (int) (\$request['table_id'] ?? 0),", $actions, 'the card\'s table reaches the command');
 	pg_assert_contains("'cells'     => (array) (\$request['cells'] ?? array()),", $actions, 'and its fields');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$draw = workspace_command_create_row_test_js($js, 'drawRowCreate');
 	pg_assert_contains("if (preview.kind === 'wtable_row') {\n                self.drawRowCreate(command);", workspace_command_create_row_test_js($js, 'drawCreatePreview'), 'a row draws its own card');
 	pg_assert_contains('create.disabled = !tableId;', $draw, 'no Create before a table');
@@ -169,7 +170,7 @@ function test_workspace_command_create_row_strip_and_refusal()
 
 	// "/oluştur satır" typed, the table not yet: the strip already shows
 	// the row's own line, never the product's arguments.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$argument = workspace_command_create_row_test_js($js, 'commandArgument');
 	pg_assert_contains("var typing = (!variant && !done.length && word) ? (entry.variants || []).filter(function (item) {\n                return item.words.indexOf(foldText(word)) !== -1;", $argument, 'the kind word being typed picks its line');
 	pg_assert_contains("state.shown = { typed: typed + ' ' + word, args: typing.args, example: typing.example };", $argument, 'shown with its arguments and example');
@@ -198,7 +199,7 @@ function test_workspace_command_create_row_strip_and_refusal()
 	pg_assert_contains("} else if (column.type === 'text') {", $draw, 'a text column has a case of its own');
 	pg_assert_contains("input = el('textarea', 'pg-input ws-row-text');", $draw, 'a text column draws a text box');
 	pg_assert_contains("var card = el('div', 'ws-preview ws-row-card');", $draw, 'the card carries its placing class');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$rule = substr($css, (int) strpos($css, '.ws-row-card textarea.pg-input.ws-row-text {'), 400);
 	pg_assert_contains('max-height: calc(8lh + 20px);', $rule, 'up to eight lines');
 	pg_assert_contains('padding-block: calc((36px - 1lh - 2px) / 2);', $rule, 'one field high at rest');
@@ -207,7 +208,7 @@ function test_workspace_command_create_row_strip_and_refusal()
 	pg_assert_contains("lookButton('pg-button pg-button-quiet pg-button-sm', t('qc_all_fields')", workspace_command_create_row_test_js($js, 'drawCreatePreview'), '"All fields" quiet');
 	pg_assert_contains("var input = el('input', 'pg-checkbox');", $js, 'the ticks are .pg-checkbox');
 	pg_assert_contains("var caption = el('label', 'pg-field-label', label);", $js, 'the labels are .pg-field-label');
-	pg_assert_contains("'<span class=\"input-group-text\">' . h((string) \$options['currency']) . '</span></div>'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php'), 'the screen\'s currency suffix');
+	pg_assert_contains("'<span class=\"input-group-text\">' . h((string) \$options['currency']) . '</span></div>'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php'), 'the screen\'s currency suffix');
 
 	$text = ws_command_row_refusal(array('error' => 'cells_invalid', 'errors' => array(4 => 'not_number')), array(4 => array('name' => 'Amount')));
 	pg_assert_true(strpos($text, 'Amount: ') === 0, 'a refused cell names its column');

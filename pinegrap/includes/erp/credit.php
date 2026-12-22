@@ -258,22 +258,31 @@ function erp_credit_limit_text_valid($text)
 }
 
 /**
- * The accounts over their limit, most over first.
+ * The SQL of erp_credit_over_summary(): the accounts the Accounts list shows
+ * under "Over their credit limit", counted and added up. Pure.
  *
- * @param int $limit
- * @return array
+ * @return string
  */
-function erp_credit_over_accounts($limit = 100)
+function erp_credit_over_summary_sql()
 {
-    if (!erp_credit_ready()) {
-        return array();
-    }
-
-    return (array) db_items("SELECT id, title, balance, credit_limit, (balance - credit_limit) AS over_by
+    return "SELECT COUNT(*) AS count, COALESCE(SUM(balance - credit_limit), 0) AS total
         FROM erp_accounts
-        WHERE credit_limit > 0 AND balance > credit_limit AND status = 'active'
-        ORDER BY (balance - credit_limit) DESC
-        LIMIT " . max(1, (int) $limit));
+        WHERE credit_limit > 0 AND balance > credit_limit AND status = 'active'";
+}
+
+/**
+ * How many accounts are over their limit, and by how much in all.
+ *
+ * @return array ['count' => int, 'total' => int (kurus, base currency)]
+ */
+function erp_credit_over_summary()
+{
+    $row = erp_credit_ready() ? db_item(erp_credit_over_summary_sql()) : null;
+
+    return array(
+        'count' => is_array($row) ? (int) $row['count'] : 0,
+        'total' => is_array($row) ? (int) $row['total'] : 0,
+    );
 }
 
 /**

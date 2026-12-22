@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_gift_card_use_lock_names_one_per_card_and_credit_owner()
 {
 	$cards = array(
@@ -58,7 +60,7 @@ function test_gift_card_use_lock_names_repeat_once()
 // left after the first one.
 function test_gift_card_use_lock_taken_before_balances_are_read()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$lock = strpos($source, 'pg_order_gift_card_use_lock(');
 	$read = strpos($source, "FROM gift_cards\n                        WHERE id = '\" . \$applied_gift_card['gift_card_id']");
 

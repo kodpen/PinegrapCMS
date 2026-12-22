@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_link_keys_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/render.php');
@@ -92,7 +93,7 @@ function test_workspace_editor_autoformat_mark_twin()
 // The wiring: when it runs, what it leaves alone, one undo, the switch.
 function test_workspace_editor_autoformat_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
 
 	pg_assert_contains('!self.history.quiet && self.autoformat(event)', $source, 'the input listener asks the autoformat');
 
@@ -123,7 +124,7 @@ function test_workspace_editor_autoformat_wiring()
 	$typed = workspace_editor_lists_test_function('typeMarked');
 	pg_assert_contains("text.replace(/^ | $/g, '\\u00a0')", $typed, 'a space typed out of a mark is kept');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('keys_autoformat', 'keys_autoformat_help') as $key) {
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');

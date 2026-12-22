@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_account_form_keyboards_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
 }
 
 function test_erp_account_form_keyboards_email()

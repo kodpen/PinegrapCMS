@@ -6,7 +6,8 @@
  * the remember-me cookie signed the person in again and renewed the token)
  * gets the session's current token and is sent once more; a refused session
  * is handed to the caller, which keeps the typed text. The rule runs in Node
- * (assets/js/workspace_token_retry.js); the server side is pinned in source.
+ * (assets/js/pg_token_retry.js); the server side is pinned in source. The
+ * panel's own requests: tests/panel_token_retry_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -39,7 +40,7 @@ function workspace_token_retry_node($script)
 		return null;
 	}
 
-	file_put_contents($file, 'var R = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_token_retry.js') . ');' . "\n"
+	file_put_contents($file, 'var R = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_token_retry.js') . ');' . "\n"
 		// A fake server: the session token, a log of the tokens each request
 		// carried, and whether the sign-in still stands.
 		. 'function refusal(code) { var e = new Error(code); e.code = code; return e; }' . "\n"
@@ -146,7 +147,8 @@ function test_workspace_token_retry_server_side()
 	pg_assert_contains("defined('API_AUTHENTICATED')", $handler, 'a password caller holds no page token');
 
 	$js = workspace_token_retry_source('assets/js/workspace.js');
-	pg_assert_contains("apiOnce('session_token')", $js, 'api() renews through session_token');
-	pg_assert_contains('retry.send(', $js, 'api() sends again once');
+	pg_assert_contains('panelToken.send(', $js, 'api() sends again once, through the page\'s one renewal');
+	pg_assert_contains('window.pgPanelToken.hold(', $js, 'a renewal by any request of the page reaches the Workspace\'s token');
+	pg_assert_false(strpos($js, "'session_token'") !== false, 'no renewal of its own beside the page\'s');
 	pg_assert_contains("t('send_signed_out')", $js, 'an ended sign-in keeps the text and says so');
 }

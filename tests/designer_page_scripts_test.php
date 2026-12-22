@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The address the tests pass, so no software directory constant is needed.
 function _test_page_scripts_src()
 {
@@ -30,7 +32,7 @@ function _test_page_scripts_src()
 // The source of the visual editor.
 function _test_page_scripts_designer_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of one function of the editor's source, from its declaration to
@@ -126,12 +128,12 @@ function test_page_scripts_preview_table_mirrors_the_server()
 	$rows = _test_page_scripts_js_rows();
 	pg_assert_true(count($rows) >= 2, '_SD_PAGE_SCRIPTS rows are read');
 
-	$server = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_fx.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/listen.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_push_block.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+	$server = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_fx.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/listen.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_push_block.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
 	foreach ($rows as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' exists');
 		pg_assert_true(strpos($server, "'/" . $file) !== false || strpos($server, "'" . $file . "'") !== false, $file . ' is added by the server');

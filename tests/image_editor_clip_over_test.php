@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as M and answers its JSON; null without Node.
 function image_editor_clip_over_node($script)
 {
@@ -127,12 +129,12 @@ function test_image_editor_clip_over_effects_tab()
 	pg_assert_same(lang('Corners'), $strings['clipCorners'], 'corners');
 	pg_assert_same(lang('Border'), $strings['clipBorder'], 'border');
 
-	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/b.json'), true);
+	$tr = json_decode((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local/tr/b.json'), true);
 	pg_assert_same('Bulanıklık', isset($tr['Blurriness']) ? $tr['Blurriness'] : null, 'Bulanıklık');
-	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/n.json'), true);
+	$tr = json_decode((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local/tr/n.json'), true);
 	pg_assert_same('Yok', isset($tr['No transition']) ? $tr['No transition'] : null, 'Yok');
 
-	$clip = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_clip.js');
+	$clip = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_clip.js');
 	$fx = substr($clip, strpos($clip, 'Editor.prototype.clipFxPanel'), 4000);
 
 	pg_assert_true(strpos($fx, 'M.CLIP_TRANSITIONS.forEach') !== false && strpos($fx, 'M.SCENE_TRANSITIONS') === false, 'the tiles in the clip panel\'s order');
@@ -147,7 +149,7 @@ function test_image_editor_clip_over_effects_tab()
 // takes the own end off; the kept document brings the new fields back.
 function test_image_editor_clip_over_wired()
 {
-	$clip = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_clip.js');
+	$clip = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_clip.js');
 	$node = substr($clip, strpos($clip, 'function clipNode('), 1500);
 	$paint = substr($clip, strpos($clip, 'function clipPaint('), 2200);
 	$stage = substr($clip, strpos($clip, 'function clipFrameStage('), 800);
@@ -156,10 +158,10 @@ function test_image_editor_clip_over_wired()
 	pg_assert_true(strpos($stage, 'M.clipFrame(l)') !== false && strpos($paint, 'M.clipFrame(l)') !== false, 'stage and save from the same numbers');
 	pg_assert_true(strpos($paint, 'roundPath(g, -w / 2, -h / 2, w, h, f.radius)') !== false && strpos($paint, 'g.stroke()') !== false, 'a save cuts the corners and draws the border');
 
-	$tracks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_tracks.js');
+	$tracks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_tracks.js');
 	pg_assert_true(strpos($tracks, 'M.layerUntil(l, end)') !== false, 'the tracks\' line stops at the layer\'s end');
 
-	$motion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
+	$motion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
 	pg_assert_true(strpos($motion, "if ((phase === 'out') && (field === 'delay')) {\n                    patch.at = 0;") !== false, 'the exit\'s delay counts from the end again');
 
 	$doc = json_decode('{"v":1,"source":null,"geometry":{},"artboard":{"width":1920,"height":1080,"background":"#000"},"layers":['

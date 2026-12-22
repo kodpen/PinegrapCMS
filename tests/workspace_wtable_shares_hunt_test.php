@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
 
@@ -33,7 +34,7 @@ function test_workspace_wtable_shares_hunt_tells()
 
 function test_workspace_wtable_shares_hunt_tell_wired()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
 
 	preg_match('/^function ws_wtable_share_set\(\$viewer, \$table, \$data\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	pg_assert_contains("if (ws_wtable_share_tells(\$created, \$type, \$target_id, (int) \$viewer['id']))", isset($match[1]) ? $match[1] : '', 'the write asks the rule');

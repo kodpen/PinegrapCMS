@@ -30,9 +30,9 @@ module: output, messages_area
 - `view_orders.php`: about 740 files, 248 of the Workspace, about 190 ms and 21 MB, before; about 490 files, 2 of the Workspace (`access.php`, `frame.php`), about 55 ms and 4 MB, after; Workspace on or off, with or without a mailbox.
 - Of the menu's addresses, 4 still load the module with the Workspace off and 19 with it on, each for its own screen (the dashboard's Workspace cards, Incoming e-mail, the Workspace's screens).
 
-## What is still open?
+## What is open?
 - `functions.php` loads every module on every request: 407 files, about 295 ms with no opcode cache, 40 to 55 ms warm. Loading by feature would be a plan of its own (`core/functions-php-split-rules.md`).
 - Forms, ERP, booking services and the Workspace count on every page (Orders and Products keep theirs a minute): a count that lags is a change a person sees, so not done.
 - Whether PHP runs an opcode cache is not shown on System Status: the owner's to ask for.
 
-Related: docs/memory/workspace/frame-file.md, docs/memory/ui/main-menu-counts.md, docs/memory/workflow/panel-smoke-check.md
+Related: docs/memory/workspace/frame-file.md, docs/memory/ui/main-menu-counts.md, docs/memory/ui/panel-stale-token-callers.md

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 
 // An editor's change: page 7, editor 5, waiting.
@@ -139,8 +140,8 @@ function test_content_proposals_steps_seen()
 // actions, open to the content levels.
 function test_content_proposals_studio_wiring()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("array('content_change_state', 'content_change_withdraw', 'content_change_seen')", $panel);
 	pg_assert_true(strpos($panel, 'pg_content_proposals_studio($sub, $request, $user)') < strpos($panel, 'if (!pg_designer_is_full($user)) {'), 'before the designers-only gate');
@@ -153,7 +154,7 @@ function test_content_proposals_studio_wiring()
 // reader's language; Withdraw asks first.
 function test_content_proposals_studio_mark_names()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	foreach (array("_sdT('Applied')", "_sdT('Dismissed')", "_sdT('Cannot be applied')", "_sdT('1 waiting change')", "_sdT('{var:1} waiting changes', n)") as $name) {
 		pg_assert_contains($name, $js);
@@ -172,7 +173,7 @@ function test_content_proposals_studio_mark_names()
 // their page's.
 function test_content_proposals_studio_strip_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$body = function ($name) use ($js) {
 		$a = strpos($js, '    function ' . $name . '(');
 		pg_assert_true($a !== false, $name . ' is in style_designer.src.js');
@@ -208,7 +209,7 @@ function _content_proposals_editor_node($code)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$a = strpos($js, '    // ── The marks, pure ──');
 	$b = ($a !== false) ? strpos($js, '    // ── end of the pure marks ──', $a) : false;
 	pg_assert_true($b !== false, 'the pure marks are in style_designer.src.js');

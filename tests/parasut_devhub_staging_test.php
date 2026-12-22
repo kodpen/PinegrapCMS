@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of a source file, read from the source.
 function parasut_staging_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -110,7 +112,7 @@ function test_parasut_staging_provider_reads_the_environment()
 	pg_assert_same('https://id.parasut.com/realms/parasut/protocol/openid-connect/token', $provider['token_url']);
 	pg_assert_same(array('https://id.parasut.com/realms/parasut'), $provider['issuers']);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/connect/providers/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/connect/providers/parasut.php');
 	pg_assert_contains('parasut_sign_in(', $source);
 	pg_assert_contains('parasut_environment()', $source);
 }
@@ -147,7 +149,7 @@ function test_parasut_staging_select_states()
 	pg_assert_true($select !== false, 'drawn in the application boxes');
 	pg_assert_true($select > strpos($form, '$redirect_html'), 'after the redirect address');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_contains('parasut_environment_save(', $screen, 'saved with Save');
 }
 

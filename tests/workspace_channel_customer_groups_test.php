@@ -20,11 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function with its comment lines left out.
 function workspace_channel_customer_groups_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*(//|\*|/\*\*).*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
@@ -32,7 +34,7 @@ function workspace_channel_customer_groups_test_source($function)
 // One case of the panel's action switch, up to the next case.
 function workspace_channel_customer_groups_test_action($action)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($source, "case '" . $action . "':");
 
 	if ($start === false) {
@@ -95,5 +97,5 @@ function test_ws_channel_customer_groups_wired_to_panel()
 		pg_assert_true(strpos(workspace_channel_customer_groups_test_action($action), "'contact_groups' => true") !== false, $action . ' sends the flag');
 	}
 
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php'), "'contact_groups'") === false, 'the lead step is left as it is');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php'), "'contact_groups'") === false, 'the lead step is left as it is');
 }

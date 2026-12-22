@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Function definitions only: nothing in these files runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
@@ -171,7 +173,7 @@ function test_share_link_note_name_and_markdown()
 
 function test_share_link_note_page_reads_tags_as_plain_names()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
 
 	foreach (array('function ws_share_link_note_page(', 'function ws_share_link_note_plain_tags(') as $name) {
 		$start = strpos($source, $name);
@@ -181,7 +183,7 @@ function test_share_link_note_page_reads_tags_as_plain_names()
 		pg_assert_true(strpos($body, 'ws_refs_resolve(') === false, $name . ' resolves no tag for a reader');
 	}
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_share.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_share.php');
 
 	pg_assert_contains("\$_GET['raw']", $page, 'raw=1 gives the Markdown');
 	pg_assert_contains('ws_share_link_note_page(', $page);
@@ -263,8 +265,8 @@ function test_share_link_file_shows_a_picture_and_downloads_what_a_browser_could
 
 function test_share_link_address_page_keeps_its_headers_404_and_limit()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_share.php');
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_share.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 
 	pg_assert_true(strpos(substr($waf, $start, strpos($waf, "\n}\n", $start) - $start), "'workspace_share.php'") !== false, 'counted on the sensitive allowance');
@@ -280,7 +282,7 @@ function test_share_link_address_page_keeps_its_headers_404_and_limit()
 
 function test_share_link_answer_counts_an_unknown_token_against_the_address()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
 	$start = strpos($source, 'function ws_share_link_answer(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -342,8 +344,8 @@ function test_share_link_row_lists_who_the_end_and_the_opens_without_the_address
 
 function test_channel_share_links_are_in_the_channel_detail_and_the_head()
 {
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("\$brief['share_links'] = function_exists('ws_channel_share_links')", $channels);
 	pg_assert_contains("var sharing = self.sharingButton(channel);", $js, 'the head draws the share mark');
@@ -480,9 +482,9 @@ function test_share_link_list_page_names_who_ticked_only_with_show_people()
 // The switch reaches the dialog, the action, the make and the API.
 function test_share_link_list_show_people_reaches_the_dialog_and_the_routes()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links_text.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/share_links_text.php');
 	$strings = ws_share_link_js_strings();
 
 	pg_assert_contains("formParts.switchRow(t('cb_share_people'), false)", $js, 'the switch, off');
@@ -516,9 +518,9 @@ function test_share_link_list_markdown_reads_tags_of_its_title_as_plain_names()
 
 function test_share_link_text_shares_reach_the_screen_and_the_address()
 {
-	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$address = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_share.php');
+	$messages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$address = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_share.php');
 
 	pg_assert_contains("'text_shares' => function_exists('ws_share_links_text_map')", $messages);
 	pg_assert_contains("'text_shares' => (\$deleted || \$agent || (\$tag_card !== '')) ? array()", $messages, 'none where the text drawn is another');
@@ -542,7 +544,7 @@ function test_share_link_revoke_line_only_for_an_open_link()
 		pg_assert_same('', ws_share_link_revoke_line($state, '@coordinator', '', $until), 'a link ' . $state . ' writes no line');
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
 	$start = strpos($source, 'function ws_share_link_revoke(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

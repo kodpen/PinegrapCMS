@@ -89,6 +89,28 @@ function workspace_mail_list_test_row($changes = array())
 		'mails' => 3, 'snippet' => 'Where is <it>?', 'unread' => true, 'unsent' => ''), $changes);
 }
 
+// First answer overdue is asked per box and priority in the query itself: read
+// among the newest candidates only, a late conversation behind them was missed.
+function test_workspace_mail_list_overdue_sql()
+{
+	$now = 1000000;
+	$boxes = array(
+		1 => array('hours' => 10, 'priority_hours' => array(1 => 0, 3 => 0, 4 => 2)),
+		2 => array('hours' => 0, 'priority_hours' => array(1 => 0, 3 => 0, 4 => 0)),
+		3 => array('hours' => 5, 'priority_hours' => array()),
+	);
+
+	pg_assert_same("(first_in_at > 0 AND ((box_id = '1' AND ((priority = '4' AND first_in_at < '992800') OR (priority NOT IN (4) AND first_in_at < '964000')))"
+		. " OR (box_id = '3' AND ((first_in_at < '982000')))))", ws_mail_list_overdue_sql($boxes, $now), 'each box by its target, a priority by its own');
+	pg_assert_same("(first_in_at > 0 AND ((box_id = '1' AND ((first_in_at < '964000'))) OR (box_id = '3' AND ((first_in_at < '982000')))))",
+		ws_mail_list_overdue_sql($boxes, $now, false), 'without the priority column');
+	pg_assert_same('(1 = 0)', ws_mail_list_overdue_sql(array(2 => $boxes[2]), $now), 'no target: nothing is late');
+	pg_assert_same('(1 = 0)', ws_mail_list_overdue_sql(array(), $now), 'no box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php');
+	pg_assert_contains("\$where .= ' AND ' . ws_mail_list_overdue_sql(\$boxes, \$now", $source, 'the list asks it');
+}
+
 function test_workspace_mail_list_page_url()
 {
 	pg_assert_same('messages_mail.php?conversation=4', ws_mail_list_page_url(workspace_mail_list_test_filters(array('view' => 'incoming', 'status' => 'open')), 4), 'a row of the first page');
@@ -420,4 +442,95 @@ function test_workspace_mail_list_reads_no_row_alone()
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/messages_mail.php');
 	pg_assert_true(strpos($screen, 'ws_mail_list_hold_channels($viewer);') < strpos($screen, 'ws_mail_list_visible($viewer)'), 'the screen reads its channels before the first question about one');
 	pg_assert_contains("if (!in_array(\$filters['view'], array('blocked', 'drafts'), true)) {\n    \$list = ws_mail_list(", $screen, 'no conversations are read for the views that draw none');
+}
+
+// Removing a mailbox leaves its conversations where they are: the tab stays
+// while one of them can be read, else a room's mail would open nowhere.
+function test_workspace_mail_list_visible_without_a_box()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	$body = substr($source, strpos($source, 'function ws_mail_list_visible('), strpos($source, 'function ws_mail_list_where(') - strpos($source, 'function ws_mail_list_visible('));
+	$boxes = strpos($body, 'FROM ws_mail_boxes');
+	$kept = strpos($body, 'SELECT DISTINCT channel_id FROM ws_mail_conversations');
+
+	pg_assert_true(($boxes !== false) && ($kept !== false) && ($boxes < $kept), 'the boxes first, then the channels that hold conversations');
+	pg_assert_contains('!isset($asked[(int) $channel_id])', $body, 'a channel a box named is not asked again');
+}
+
+// A WhatsApp or SMS conversation in the pane: headed by its customer, as its
+// row is, and answered the way it came, never by e-mail.
+function test_workspace_mail_pane_phone_conversation()
+{
+	$pane = array(
+		'conversation' => array('id' => 4, 'channel_id' => 3, 'message_id' => 90, 'subject' => '', 'customer_name' => 'Ayşe', 'customer_email' => '', 'customer_phone' => '905551112233'),
+		'channel' => array('id' => 3, 'name' => 'support'), 'box_name' => 'WhatsApp', 'can_post' => true, 'items' => array(), 'last_id' => 0,
+	);
+
+	pg_assert_contains('tabindex="-1">Ayşe</h2>', ws_mail_pane_html($pane, '/pg/'), 'the customer in the subject\'s place');
+	$pane['conversation']['customer_name'] = '';
+	pg_assert_contains('tabindex="-1">+905551112233</h2>', ws_mail_pane_html($pane, '/pg/'), 'or their number');
+	$pane['conversation'] = array_merge($pane['conversation'], array('customer_email' => 'a@example.com', 'customer_phone' => ''));
+	pg_assert_contains('tabindex="-1">' . h(lang('(no subject)')) . '</h2>', ws_mail_pane_html($pane, '/pg/'), 'an e-mail without one says so');
+
+	$now = 1000000;
+	$conversation = array('last_in_at' => $now - 3600);
+	pg_assert_same(array('phone' => '', 'window' => 0), ws_mail_pane_phone_reply(array('transport' => 'imap'), $conversation, $now), 'e-mail');
+	pg_assert_same(array('phone' => '', 'window' => 0), ws_mail_pane_phone_reply(null, $conversation, $now), 'a removed box');
+	pg_assert_same(array('phone' => 'whatsapp', 'window' => 23 * 3600), ws_mail_pane_phone_reply(array('transport' => 'whatsapp'), $conversation, $now), 'the 24 hours');
+	pg_assert_same(array('phone' => 'whatsapp', 'window' => 0), ws_mail_pane_phone_reply(array('transport' => 'whatsapp'), array('last_in_at' => $now - 90000), $now), 'passed: a template');
+	pg_assert_same('none', ws_mail_pane_phone_reply(array('transport' => 'sms'), $conversation, $now)['phone'], 'no SMS provider here');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	pg_assert_contains("message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;", $script, 'the pane answers by its transport');
+	pg_assert_contains('phoneAnswer(place, after, data, message, view);', $script);
+}
+
+// Reading a mail or Mark all as read changes the number on the main menu at
+// once, drawn as the server draws it, not on the next page.
+function test_workspace_mail_menu_count_follows()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$badge = substr($script, strpos($script, 'function badge(count)'), 1400);
+
+	pg_assert_contains("each('#menu_item_9, #menu_item_27, #menu_panel_9 .pg-menu-panel-body > a[href$=\"messages_mail.php\"]'", $badge, 'the row, the pinned row and the entry the count is about');
+	pg_assert_contains("'pg-menu-badge badge rounded-pill theme-danger'", $badge, 'the pill of the menu');
+	pg_assert_contains('class="pg-menu-badge badge rounded-pill theme-danger"', pg_menu_count_badge(3), 'as the server draws it');
+	pg_assert_contains("(count > 99) ? '99+'", $badge);
+	pg_assert_true(isset(ws_mail_screen_js_strings()['menu_unread']), 'its title');
+	pg_assert_false(strpos($script, '[data-ws-nav="mail"]') !== false, 'no tile that no page draws');
+}
+
+// Load more asked twice, or answered after the list was drawn anew, never
+// writes the same page twice nor a page the list has not reached.
+function test_workspace_mail_list_load_more_once()
+{
+	$script = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'));
+	$more = substr($script, strpos($script, 'function more(link)'), strpos($script, 'function refresh()') - strpos($script, 'function more(link)'));
+	$asked = strpos($more, "link.getAttribute('aria-disabled') === 'true'");
+	$gone = strpos($more, 'if (!root.contains(link))');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($more, "h.api('ws_mail_rows'")), 'a second press waits for the first');
+	pg_assert_true(($gone !== false) && ($gone < strpos($more, 'insertAdjacentHTML')), 'an answer for a list drawn anew is dropped');
+	pg_assert_contains("mark(root.querySelector('[data-ws-mail-row=\"' + current + '\"]'));", $more, 'the open conversation is marked in a later page too');
+}
+
+// A row's words are the mail its time is of, and the pane reads in the order
+// the mails were written, a Sent folder's older answer in its place.
+function test_workspace_mail_list_newest_mail()
+{
+	pg_assert_same(5, ws_mail_list_newest_id(array('last_in_at' => 200, 'last_out_at' => 100), 7, 5), 'an older answer read later, or an automatic answer');
+	pg_assert_same(7, ws_mail_list_newest_id(array('last_in_at' => 200, 'last_out_at' => 300), 7, 5), 'an answer after it');
+	pg_assert_same(7, ws_mail_list_newest_id(array('last_in_at' => 0, 'last_out_at' => 300), 7, 0), 'a mail written from here');
+
+	$row = function ($id, $direction, $sent_at, $state = '') {
+		return array('id' => $id, 'direction' => $direction, 'sent_at' => $sent_at, 'send_state' => $state);
+	};
+	$ids = function ($items) {
+		return array_column(ws_mail_pane_order($items), 'id');
+	};
+
+	pg_assert_same(array(1, 4, 2, 3), $ids(array($row(1, 'in', 100), $row(2, 'in', 300), $row(3, 'in', 400), $row(4, 'out', 200, 'external'))), 'before the mails written after it');
+	pg_assert_same(array(1, 2, 3), $ids(array($row(1, 'in', 100), $row(2, 'out', 900), $row(3, 'out', 200, 'external'))), 'never past an answer of the panel');
+	pg_assert_same(array(1, 2), $ids(array($row(1, 'in', 900), $row(2, 'out', 200, 'sent'))), 'a customer\'s wrong clock moves nothing else');
+	pg_assert_same(array(1, 2), $ids(array($row(1, 'in', 900), $row(2, 'out', 0, 'external'))), 'no Date: as it came');
 }

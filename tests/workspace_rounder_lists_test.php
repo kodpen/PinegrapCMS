@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The text of one function of a script, up to the next function at the
 // same indent.
 function workspace_rounder_lists_body($file, $head, $indent = '    ')
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/' . $file);
 	$start = strpos($source, $indent . $head);
 
 	pg_assert_true($start !== false, $head . ' found');
@@ -96,7 +98,7 @@ function test_workspace_rounder_lists_timeline_bar()
 // corners only from the look's tokens.
 function test_workspace_rounder_lists_styles()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains(".pg-round .ws-mt-add-field {\n  border-radius: var(--pg-radius-round);", $css);
 	pg_assert_contains(".ws-bar-tasks > .ws-bar-views,\n  .ws-bar-tasks > .ws-bar-filter {\n    display: none;", $css);

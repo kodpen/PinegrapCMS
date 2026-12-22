@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The forgot password form's send_to (the widget's redirect page, or the
 // ?send_to= of the page that linked to it) reaches the set password page,
 // which reads it from its own address. The home page is the default and
@@ -33,7 +35,7 @@ function test_password_reset_link_carries_send_to()
 	pg_assert_same($base . '?k=abc123', pg_password_reset_link($base, 'abc123', '//evil.example/'), 'a protocol-relative target is dropped');
 	pg_assert_same($base . '?k=abc123', pg_password_reset_link($base, 'abc123', array('/x')), 'an array counts as none');
 
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/forgot_password.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
 	pg_assert_contains("\$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . \$set_password_url, \$token['token'], \$send_to);", $code, 'forgot_password.php builds its link with send_to');
 }
 
@@ -42,7 +44,7 @@ function test_password_reset_link_carries_send_to()
 // too, and the post whose write changed no row answers as an invalid token.
 function test_set_password_spends_the_token_once()
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/set_password.php');
 
 	pg_assert_contains("WHERE user_id = '\" . e(\$user['id']) . \"' AND token = '\" . e(\$token_hash) . \"'\");", $code, 'the write names the token it spends');
 
@@ -70,13 +72,13 @@ function test_refused_password_posts_print_no_password_back()
 	pg_assert_same('jane@example.com', (string) $form->get_field_value('email_address'), 'other fields stay');
 	$form->remove();
 
-	$set = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+	$set = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/set_password.php');
 	$at = strpos($set, 'if ($form->check_form_errors()) {');
 	$clear = strpos($set, "pg_password_fields_clear(\$form, array('new_password'));", (int) $at);
 	$back = strpos($set, 'go(($pg_return_to !== \'\')', (int) $at);
 	pg_assert_true($at !== false && $clear !== false && $back !== false && $clear < $back, 'set password empties the password before going back');
 
-	$change = (string) file_get_contents(PG_FUNCTIONS_DIR . '/change_password.php');
+	$change = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/change_password.php');
 	$clear = "pg_password_fields_clear(\$liveform, array('current_password', 'new_password', 'new_password_verify'));\n";
 	pg_assert_same(substr_count($change, 'go($pg_error_url);'), substr_count($change, $clear . '    go($pg_error_url);') + substr_count($change, $clear . '        go($pg_error_url);'), 'every way back empties the three fields first');
 	pg_assert_same(2, substr_count($change, 'go($pg_error_url);'), 'the throttle refusal and the field errors');
@@ -88,7 +90,7 @@ function test_refused_password_posts_print_no_password_back()
 // was then refused.
 function test_set_password_widget_refuses_a_disabled_account_link()
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	$at = strpos($code, 'function _render_system_widget_set_password(');
 	$end = strpos($code, "\n}\n", (int) $at);
 	$body = substr($code, (int) $at, (int) $end - (int) $at);

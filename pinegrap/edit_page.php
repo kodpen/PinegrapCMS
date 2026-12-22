@@ -1256,7 +1256,7 @@ if (!$_POST) {
 
         // if there are submitted forms for this page, do not delete page and notify user
         if (mysqli_num_rows($result) > 0) {
-            $liveform->mark_error('', lang('This page could not be deleted because there are submitted forms for this page. All submitted forms for this page must be deleted before this page is allowed to be deleted. You may disable the custom form on this page by unchecking the Enable Form check box below. You may archive this page by moving it to a private folder.'));
+            $liveform->mark_error('', pg_page_form_submissions_text(pg_folder_holds_binned_row($current_page_folder, pg_recycle_bin_folder_id())));
             
             // forward user to edit page screen
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));

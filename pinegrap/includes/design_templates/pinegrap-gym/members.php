@@ -105,10 +105,12 @@ $gift_cards = array(
 );
 $catalog = array(
     'folder'  => 'pinegrap_gym_catalog',
-    // The Details tab of every product's page.
+    // The Details tab of every product's page: one text for the plans, the
+    // renewed plan and the gift cards, so each line says which it is about.
     'details' => array(
-        lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
-        lang('A month of training: buy the plan again before it ends to keep training without a gap.'),
+        lang('A plan starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
+        lang('A plan runs for a month: buy it again before it ends to keep training without a gap. Unlimited, Renewed Monthly carries on by itself until you cancel it.'),
+        lang('A gift card starts no membership: whoever gets it enters its code at the checkout, for any plan.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(

@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function inline_text_runs_sem($tag, $text = '', $children = array(), $extra = array())
 {
 	$props = array_merge(array('tag' => $tag, 'cssClass' => ''), $extra);
@@ -120,7 +122,7 @@ function inline_text_runs_js($trees)
 	@exec('node --version 2>&1', $out, $status);
 	if ($status !== 0) return null;
 
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
 	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdOwnTextFirst') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');

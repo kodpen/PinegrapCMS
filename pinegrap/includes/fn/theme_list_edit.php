@@ -207,6 +207,14 @@ function pg_theme_list_cells(array $theme, array $quick_edit)
             return $more;
         }
 
+        // A theme in the Recycle Bin, or in a folder there, is not activated.
+        $switch = array('activated_desktop' => 'activated_desktop_theme', 'activated_mobile' => 'activated_mobile_theme');
+
+        if (isset($switch[$field])
+            && pg_theme_file_bin_activations(array($switch[$field] => 1), $theme, (int) ($theme['folder'] ?? 0), pg_recycle_bin_folder_ids())) {
+            return $more;
+        }
+
         return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_theme_quick_value($field, $theme));
     };
 

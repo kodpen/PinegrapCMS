@@ -127,6 +127,9 @@ $charity_css = implode("\n", array(
     '.pch-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.01em}',
     // Every amount and figure: figures of one width, so they line up.
     '.pch-figure{font-variant-numeric:tabular-nums}',
+    // The gift amounts stay two to a row: the gift card is narrow at every
+    // width, and four in a row push the words out of their buttons.
+    '.pch-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}',
     // A campaign's progress: a rounded bar in the palette's colour on a
     // quiet track, the same in every browser.
     '.pch-progress{appearance:none;-webkit-appearance:none;display:block;height:.6rem;border:0;border-radius:var(--bs-border-radius-pill);background-color:var(--bs-secondary-bg);color:var(--bs-primary);overflow:hidden}',
@@ -165,7 +168,7 @@ $charity_css = implode("\n", array(
 
 return array(
     'name'        => lang('Charity'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     'framework'   => 'bootstrap5',
     'order'       => 81,
     'icon'        => 'bi-heart',

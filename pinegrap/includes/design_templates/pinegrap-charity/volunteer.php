@@ -45,7 +45,7 @@ $volunteer_times = array(
     array(lang('Weekends'), lang('Weekends')),
     array(lang('A few weeks a year'), lang('A few weeks a year')),
 );
-$volunteer_statuses = array(lang('Received'), lang('We called you'), lang('Training'), lang('Active'), lang('Closed'));
+$volunteer_statuses = array(lang('We received it'), lang('We called you'), lang('Training'), lang('Active'), lang('Closed'));
 // The days of the week, the answers of the offer's free-days boxes: a
 // volunteer programme's Set-up can name this field as its free days, and
 // the day names are read in the site's language.
@@ -371,7 +371,7 @@ $volunteer_widgets = array(
                             $request_detail(lang('Cause'), '', lang('Cause'), $request_bound($volunteer_causes[0], 'cause')),
                             $request_detail(lang('Time I can give'), '', lang('Time'), $request_bound($volunteer_times[0][1], 'availability')),
                             $request_detail(lang('City'), '', lang('City'), $request_bound(lang('Istanbul'), 'city')),
-                            $request_detail(lang('Volunteer'), '', lang('Volunteer'), $request_person(), true),
+                            $request_detail(lang('Volunteer\'s name'), '', lang('Volunteer\'s name'), $request_person(), true),
                             $request_detail(lang('CV or certificate'), 'text-break', lang('Documents'), $request_file_link('cv', 'cv.pdf'), true),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),

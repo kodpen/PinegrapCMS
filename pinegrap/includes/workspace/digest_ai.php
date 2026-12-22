@@ -218,6 +218,39 @@ function ws_digest_ai_text($text)
 }
 
 /**
+ * Runs the queueing of a digest one request at a time: two screens opened
+ * at the hour would both find none asked for, and the channel would get the
+ * day's digest twice. A screen that finds the lock taken leaves it to the
+ * other. GET_LOCK names belong to the whole database server, so the
+ * database is part of the name.
+ *
+ * @param callable      $queue   looks again whether one is due, and queues it
+ * @param callable|null $lock    takes the lock (tests)
+ * @param callable|null $release gives it back (tests)
+ * @return bool what $queue answers, false when the lock is taken
+ */
+function ws_digest_queue_once($queue, $lock = null, $release = null)
+{
+    $name = "CONCAT('pg_ws_digest_', MD5(DATABASE()))";
+    $lock = $lock ?: function () use ($name) {
+        return (int) db_value("SELECT GET_LOCK(" . $name . ", 0)") === 1;
+    };
+    $release = $release ?: function () use ($name) {
+        db_value("SELECT RELEASE_LOCK(" . $name . ")");
+    };
+
+    if (!$lock()) {
+        return false;
+    }
+
+    try {
+        return (bool) $queue();
+    } finally {
+        $release();
+    }
+}
+
+/**
  * Queues today's digest when it is due: one request in the digest's
  * channel, asked in the name of the administrator who switched it on,
  * answered by the next run like any other, so the hold and the licence's
@@ -232,24 +265,48 @@ function ws_digest_ai_queue($now)
         return false;
     }
 
-    $digest = ws_digest_config();
-
     // Checked before anything else is asked: off, or written by Claude, on
     // every screen that opens.
-    if (!ws_digest_ai_due($digest, 23, false) || !ws_ai_ready()) {
+    if (!ws_digest_ai_due(ws_digest_config(), 23, false) || !ws_ai_ready() || !ws_digest_ai_wanted(ws_digest_config(), $now)) {
         return false;
     }
 
+    return ws_digest_queue_once(function () use ($now) {
+        return ws_digest_ai_queue_write($now);
+    });
+}
+
+/**
+ * Is a digest still to be asked for today: its hour come, none asked for,
+ * and the day not marked quiet?
+ *
+ * @param array $digest ws_digest_config()
+ * @param int   $now
+ * @return bool
+ */
+function ws_digest_ai_wanted($digest, $now)
+{
     $midnight = strtotime(date('Y-m-d', (int) $now));
     $asked = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
         WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_ai_agent_where('ai')) > 0;
 
-    if (!ws_digest_ai_due($digest, (int) date('G', (int) $now), $asked)) {
-        return false;
-    }
-
     // A quiet day: the sheet was gathered and had nothing.
-    if (ws_digest_sheet_quiet($digest, $now)) {
+    return ws_digest_ai_due($digest, (int) date('G', (int) $now), $asked) && !ws_digest_sheet_quiet($digest, $now);
+}
+
+/**
+ * Gathers the sheet and queues the request, under the lock of
+ * ws_digest_queue_once(): asked again first, as another screen may have
+ * done it since.
+ *
+ * @param int $now
+ * @return bool a request was queued
+ */
+function ws_digest_ai_queue_write($now)
+{
+    $digest = ws_digest_config(true);
+
+    if (!ws_digest_ai_wanted($digest, $now)) {
         return false;
     }
 

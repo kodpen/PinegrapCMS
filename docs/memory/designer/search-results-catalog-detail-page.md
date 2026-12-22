@@ -5,7 +5,9 @@ module: widgets
 ---
 
 ## Which page does a product result open?
-`_pg_sw_search_collect()` (`includes/fn/widgets.php`) takes the widget's `catalog_detail_page_id`, else `pg_sw_auto_catalog_detail_page()`: the first page carrying a `catalog_item_view` widget (`pg_sw_widget_pages()`, title order), else the first `page_type = 'catalog detail'` page, that the visitor can open. The link is `/<detail page>/<item address>?previous_url_id=…`; `full_url` drops the query. `pg_sw_catalog_detail_page_name()` (lists, cart, checkout, feeds, sitemap) uses the same picker.
+`_pg_sw_search_collect()` (`includes/fn/widgets.php`) takes the widget's `catalog_detail_page_id`, else `pg_sw_auto_catalog_detail_page()`: the first page carrying a `catalog_item_view` widget (`pg_sw_widget_pages()`, title order), else the first `page_type = 'catalog detail'` page outside the Recycle Bin, that the visitor can open.
+
+The link is `/<detail page>/<item address>?previous_url_id=…`; `full_url` drops the query. `pg_sw_catalog_detail_page_name()` (lists, cart, checkout, feeds, sitemap) uses the same picker.
 
 ## Which automatic page counts as one the visitor can open?
 - With a visitor: `check_view_access($folder, true)` on the page's folder, so a guest or registration folder counts (the visitor can get in), a private folder only for its members and for Manager and above.

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_lists_test.php');
 
 // Runs slashInserts() under Node on each [before, blocked] and answers what
@@ -180,7 +181,7 @@ function test_workspace_editor_slash_wiring()
 	pg_assert_contains('applyMark(', $pick, 'the highlight through applyMark()');
 	pg_assert_true(strpos($pick, 'execCommand') === false, 'no execCommand');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains('slashInserts: options.slashInserts', $screen, 'richField hands the option on');
 	pg_assert_true(substr_count($screen, 'slashInserts:') === 2, 'the note box alone asks for it');
 }

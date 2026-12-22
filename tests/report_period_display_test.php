@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function report_period_display_test_source($screen)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 }
 
 // The period keys '1', '7' and '30' are integer keys in PHP, and the period

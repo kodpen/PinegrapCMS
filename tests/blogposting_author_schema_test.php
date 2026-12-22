@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function blogposting_author_schema_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 }
 
 // The body of the step function, from its signature to the closing brace at
@@ -62,7 +64,7 @@ function test_blogposting_author_schema_step_adds_the_column_through_the_helper(
 // there: every key of the posted properties becomes a column of the save.
 function test_blogposting_author_schema_settings_wait_for_the_column()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 
 	pg_assert_same(2, substr_count($source, 'if (pg_blogposting_author_setting_ready()) {'), 'the rows and the posted value each wait for the column');
 	pg_assert_contains("\$properties['schema_author'] = pg_blogposting_author_setting_value(", $source, 'the posted choice is stored as one word');

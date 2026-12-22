@@ -53,7 +53,7 @@ function pg_panel_shared_component($request, $action)
     $sub = isset($request['sub_action']) ? $request['sub_action'] : '';
     $_sc_read_only = array('list', 'usage_all', 'prefetch', 'get',
                            'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
-                           'list_calendars', 'list_calendar_event_pages');
+                           'list_calendars', 'list_calendar_event_pages', 'list_regions');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -539,6 +539,14 @@ function pg_panel_shared_component($request, $action)
                 return $sc_iv_form_id <= 0 || (int)(isset($cfg['custom_form_page_id']) ? $cfg['custom_form_page_id'] : 0) === $sc_iv_form_id;
             }) as $sc_iv_p) $sc_iv_merged[(int)$sc_iv_p['page_id']] = $sc_iv_p;
             respond(array('status' => 'success', 'pages' => array_values($sc_iv_merged)));
+            break;
+
+        // ── LIST REGIONS ────────────────────────────────────────────────
+        // The names the editor was opened with (ad regions, menus and the
+        // other regions, designer_screen.php), as they are now. Read as
+        // objects, so an empty map stays a map.
+        case 'list_regions':
+            respond(array('status' => 'success', 'regions' => json_decode(get_style_designer_regions_as_json())));
             break;
 
         // ── LIST CALENDARS ──────────────────────────────────────────────

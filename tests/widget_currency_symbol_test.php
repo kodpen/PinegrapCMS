@@ -49,7 +49,7 @@ function test_widget_currency_symbol_catalog_tokens()
 
 	// The price before an offer and the amount saved are written in the
 	// widgets' own maps: the product card, the group card and the detail.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	$code = implode('', array_map('pg_test_source_text', pg_test_source_tokens($source)));
 	preg_match_all("/'__(?:original_price|discount_amount)_formatted'\s*=>\s*([^\n]*)/", $code, $matches);
 	$written = array_values(array_filter($matches[1], function ($value) { return trim($value) !== "'',"; }));

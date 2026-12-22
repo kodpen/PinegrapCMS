@@ -15,12 +15,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
 function seo_record_test_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -86,7 +87,7 @@ function test_seo_record_delete_is_called_where_a_record_goes()
 // The installer and the restore know the table.
 function test_seo_record_is_a_software_table()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("\t\t'seo_record',\n", $source, 'listed in get_tables()');
 }

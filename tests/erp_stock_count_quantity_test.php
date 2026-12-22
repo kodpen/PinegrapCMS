@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
@@ -63,7 +65,7 @@ function test_erp_stock_count_value_refusal()
 // up only to the limit, and one read above it names the limit.
 function test_erp_stock_count_save_checks_before_writing()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
 	$start = strpos($source, 'function erp_stock_count_save(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 
@@ -82,7 +84,7 @@ function test_erp_stock_count_save_checks_before_writing()
 // before anything is counted.
 function test_erp_stock_count_screen_checks_the_scan_quantity()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_count.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_stock_count.php');
 
 	pg_assert_contains("\$quantity = erp_stock_count_scan_quantity((string) (\$_POST['quantity'] ?? ''));", $page, 'read by the helper');
 	pg_assert_contains("\$liveform->mark_error('code', h(lang('A count is a whole number of pieces.')));", $page, 'refused on the code field');
@@ -93,7 +95,7 @@ function test_erp_stock_count_screen_checks_the_scan_quantity()
 // still returns nothing.
 function test_erp_return_screen_reads_quantities_with_the_erp_reader()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_return.php');
 
 	pg_assert_contains("(strpos(\$raw, '-') !== false)) ? 0 : erp_quantity_in(\$raw);", $page, 'erp_quantity_in, minus skipped');
 	pg_assert_false(strpos($page, "str_replace(',', '.'") !== false, 'no comma-to-point replace');

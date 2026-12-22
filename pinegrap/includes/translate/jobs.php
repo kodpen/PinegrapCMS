@@ -635,6 +635,55 @@ function pg_tr_jobs_run_due($budget = 40)
 }
 
 /**
+ * Why an update cannot be started away from the Translations screen
+ * (the Site API, a change in the Workspace) with a language's engine, or
+ * null when it can. "By hand" and the CSV import send nothing; a browser
+ * engine translates only while the Translations screen is open. Pure.
+ *
+ * @param string     $engine site_languages.engine
+ * @param array|null $spec   pg_tr_engine($engine)
+ * @return array|null array(code, message)
+ */
+function pg_tr_update_refusal($engine, $spec)
+{
+    if (!is_array($spec)) {
+        return array('engine_not_ready', lang('The engine is not known.'));
+    }
+
+    $kind = (string) ($spec['kind'] ?? '');
+
+    if ($kind === 'panel') {
+        return array('translated_by_hand', lang('This language is translated by hand: no engine takes its texts. Write them with POST /translations.'));
+    }
+
+    if ($kind === 'browser') {
+        return array('engine_in_browser', lang('This language\'s engine runs in the browser and translates only while the Translations screen is open.'));
+    }
+
+    if (empty($spec['ready'])) {
+        $reason = trim((string) ($spec['reason'] ?? ''));
+
+        return array('engine_not_ready', ($reason !== '') ? $reason : lang('The engine is not ready.'));
+    }
+
+    return null;
+}
+
+/**
+ * The update of a scope still open for a language, 0 for none.
+ *
+ * @param string $language
+ * @param string $scope
+ * @return int
+ */
+function pg_tr_update_open($language, $scope)
+{
+    return (int) db_value("SELECT id FROM translation_jobs
+        WHERE language = '" . e($language) . "' AND scope = '" . e($scope) . "' AND status IN ('queued', 'sent', 'running')
+        ORDER BY id DESC LIMIT 1");
+}
+
+/**
  * "Update translations": extract the scope, open a job for what is pending,
  * and hand it on: a server engine's job is worked by the screen's run calls
  * (and the scheduled job), a browser engine's job is handed to the panel,

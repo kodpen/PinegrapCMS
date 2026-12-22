@@ -1257,6 +1257,24 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    if (!ws_claude_summary_wanted($now)) {
+        return false;
+    }
+
+    return ws_digest_queue_once(function () use ($now) {
+        return ws_claude_summary_queue_write($now);
+    });
+}
+
+/**
+ * Is a summary still to be asked for today: its hour come, none waiting or
+ * answered, tries left, and the day not marked quiet?
+ *
+ * @param int $now
+ * @return bool
+ */
+function ws_claude_summary_wanted($now)
+{
     $summary = ws_claude_summary_config(true);
 
     if (($summary['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($summary['channel_id'] <= 0)) {
@@ -1280,6 +1298,24 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    return true;
+}
+
+/**
+ * Gathers the sheet and queues the request, under the lock of
+ * ws_digest_queue_once(): asked again first, as another screen may have
+ * done it since.
+ *
+ * @param int $now
+ * @return bool a request was queued
+ */
+function ws_claude_summary_queue_write($now)
+{
+    if (!ws_claude_summary_wanted($now)) {
+        return false;
+    }
+
+    $summary = ws_claude_summary_config();
     $channel = ws_channel($summary['channel_id']);
     $app = ws_claude_app();
 
@@ -2199,12 +2235,25 @@ Work through the queue:
           free_shipping, extra_shipping_cost (minor units), weight, length, width,
           height (numbers), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
-          custom_field_1 to custom_field_4, notes. The
-          shop shows short_description as the product's name when it is set; asked
+          custom_field_1 to custom_field_4, notes, images (the whole list of
+          file names, the main picture first), and on a product already made
+          options (the whole list of {attribute_id, option_id}, one per
+          attribute), compare_at_price (minor units, the "was" price; 0 takes it
+          off), market_prices (an object of market id => minor units, only the
+          markets to change; null takes one off) and address (the last part of
+          its page's address, which no other product or product group has).
+          name is the Product ID / SKU, the shop's own short code, which no two
+          products share; short_description is the Product Name, which customers
+          see: a name, never a sentence (that goes into full_description). Asked
           to rename a product, change name and short_description both where both
-          hold the old name. A new product also takes quantity and group_ids (a
-          list), needs name (the product code; no two products share one) and is
-          not on sale unless enabled is true. A deleted one goes to the Recycle Bin.
+          hold the old name. images are files already on the site, a picture
+          drawn in the person's talk by the name it was given, or a canvas once
+          it is saved into Files; nothing is fetched from another site. Asked
+          for products with no picture named, offer the choice in your answer
+          (no pictures, or files already on the site) and add none on your own.
+          A new product also takes quantity and group_ids (a list), needs name
+          and is not on sale unless enabled is true. A deleted one goes to the
+          Recycle Bin.
         stock (update): quantity (the new count)
         order (update, ship): status (incomplete|complete|exported|cancelled), notes,
           cancellation_reason (with cancelled only), po_number, custom_field_1,

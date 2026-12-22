@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_link_keys_test.php');
 
 // Enter in the one-line box sends (not with Shift, not on a touch screen);
@@ -80,12 +81,12 @@ function test_workspace_composer_expand_wiring()
 	$sheet = workspace_editor_lists_test_function('openKeys');
 	pg_assert_contains("editor.expanded ? 'ctrl'", $sheet, 'the sheet lists the expanded box\'s keys');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('tool_expand', 'tool_expand_hint') as $key) {
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');
 	}
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-composer-tools.is-expanded .ws-composer-format', $css, 'the expanded row shows every tool');
 }

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A summed price or a tracking flag written to a bundle stood until a
 // component's next change, and a tracking flag switched off let the bundle
 // sell without limit; the other price and stock writers refuse both.
@@ -43,7 +45,7 @@ function test_workspace_change_refuses_a_bundle_price_and_tracking()
 // components, so a change written there alone was undone by the next refresh.
 function test_workspace_change_writes_a_bundle_backorder_choice()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$start = strpos($source, 'function ws_change_write_product(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

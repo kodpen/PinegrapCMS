@@ -47,7 +47,7 @@ function workspace_flows_parity_file($relative)
 	static $files = array();
 
 	if (!isset($files[$relative])) {
-		$files[$relative] = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+		$files[$relative] = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	}
 
 	return $files[$relative];
@@ -2860,7 +2860,7 @@ function test_workspace_flows_parity_whole_action_uses()
 // cards offers no New anywhere.
 function test_workspace_flows_parity_scheduled_section_new_is_a_flow()
 {
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$start = strpos($flow, 'function showNone(');
 
 	pg_assert_true($start !== false, 'showNone() in workspace_flow.js');
@@ -2875,7 +2875,7 @@ function test_workspace_flows_parity_scheduled_section_new_is_a_flow()
 	pg_assert_true(strpos($body, 'drawFlows();') !== false, 'the flow list, with its scheduled groups');
 	pg_assert_true(strpos($flow, 'K.scheduledList(cards);') !== false, 'the not converted group: the list without its New');
 
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($channels, 'function scheduledList(body) {');
 
 	pg_assert_true($start !== false);

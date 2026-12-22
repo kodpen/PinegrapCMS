@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function upload_design_files_hunt_source()
 {
-	return file_get_contents(PG_FUNCTIONS_DIR . '/add_design_file.php');
+	return pg_test_read_source(PG_FUNCTIONS_DIR . '/add_design_file.php');
 }
 
 // The suffix get_unique_name() gives a taken file name, as a pure step.

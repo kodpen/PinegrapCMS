@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_phone_touch_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The rules of every block of the sheet opened by $media, joined.
@@ -165,7 +167,7 @@ function test_workspace_phone_touch_fields_outrank_the_small_field()
 // class; the emoji search keeps the class the touch rule names.
 function test_workspace_phone_dialog_fields_take_the_touch_class()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true((bool) preg_match("/var title = el\('input', 'pg-input ws-tip-touch'\);\s*\n\s*title\.maxLength = 80;/", $js), 'the discussion Title is 16px on touch');
 	pg_assert_same(2, preg_match_all("/pgDateField\(el\('input', 'pg-input pg-input-sm ws-tip-touch'\), 'time'\)/", $js), 'both quiet hours times are 16px on touch');

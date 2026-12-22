@@ -63,12 +63,12 @@ function test_image_editor_sticker_set()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('burst', 'pill', 'tag', 'stamp', 'bubble', 'check', 'star', 'heart'), $r['kinds'], 'the sticker set');
-	pg_assert_same(array('%20', 'stickerNew', 'stickerSale', 'stickerSold', 'stickerHello', '', '', ''), $r['labels'], 'the labels');
+	pg_assert_same(array('stickerPercent', 'stickerNew', 'stickerSale', 'stickerSold', 'stickerHello', '', '', ''), $r['labels'], 'the labels');
 	pg_assert_true($r['sized'] === true, 'every sticker has a size and two colours');
 
 	$strings = pg_image_editor_strings_sticker();
 
-	foreach (array('stickerNew', 'stickerSale', 'stickerSold', 'stickerHello') as $key) {
+	foreach (array('stickerPercent', 'stickerNew', 'stickerSale', 'stickerSold', 'stickerHello') as $key) {
 		pg_assert_true(isset($strings[$key]), 'label ' . $key . ' is in the sticker part');
 	}
 }

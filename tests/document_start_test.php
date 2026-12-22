@@ -452,3 +452,17 @@ function test_document_start_page_quote_without_a_name()
 		pg_assert_same(array(0, 1, 1), $result, 'no name, no line');
 	}
 }
+
+// A sample link of a starter is a link element with its words in its own
+// `text` (services-icon-cards' "Learn more"): it goes too, while the
+// contact section's own links stay.
+function test_document_start_page_sample_link_elements()
+{
+	$result = document_start_test_node('function linked(type) { var root = make(type); (function go(x) { if (x.type === "row") x.children[0].children.push(n("semantic", {tag: "a", href: "#", text: "Learn more", cssClass: "stretched-link"})); else x.children.forEach(go); })(root); return root; }'
+		. 'function links(r) { var all = []; (function go(x) { if (x.props && (x.props.tag === "a" || x.props.contentType === "link")) all.push(x.props.text); (x.children || []).forEach(go); })({children: P.build([r], {make: linked, node: n, src: function () { return ""; }})}); return all; }'
+		. 'out = [links({id: "a", kind: "cards", heading: "Rooms", items: [{title: "Single", text: "One bed."}, {title: "Double", text: "Two beds."}]}), links({id: "b", kind: "contact", heading: "", items: [{type: "email", value: "hi@lake.com"}]})];');
+
+	if ($result !== null) {
+		pg_assert_same(array(array(), array('hi@lake.com')), $result, 'no sample link on a card');
+	}
+}

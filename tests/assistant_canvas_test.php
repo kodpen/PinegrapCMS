@@ -1191,6 +1191,13 @@ function test_assistant_canvas_locked_and_hidden()
 	pg_assert_true($check(array(array('op' => 'box', 'layer' => 'l2', 'x' => 5)))['ok'], 'a hidden layer may be changed');
 	pg_assert_contains('[hidden]', ws_talk_canvas_ops_text());
 
+	// A name two layers share is refused before its lock is asked, and in
+	// an earlier call it unlocks neither.
+	$twins = $asked;
+	$twins['layers']['l2'] = 'Title 1';
+	pg_assert_contains('more than one layer is named', $check(array($unlock), array(), $twins)['error']);
+	pg_assert_contains('is locked', $check(array($move), array($unlock), $twins)['error']);
+
 	// An outline or a work file from before the fields is taken as it was.
 	pg_assert_true($check(array($move), array(), assistant_canvas_test_asked('canvas'))['ok']);
 	$old = $asked;

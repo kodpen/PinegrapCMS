@@ -313,10 +313,10 @@ $useful_numbers = array(
 
 // The city in four figures (the home and the city page).
 $figures = array(
-    array('value' => '186,000', 'label' => lang('Residents')),
+    array('value' => lang('186,000'), 'label' => lang('Residents')),
     array('value' => '8', 'label' => lang('Neighbourhoods')),
     array('value' => '140', 'label' => lang('Parks and playgrounds')),
-    array('value' => '94%', 'label' => lang('Requests answered within a week')),
+    array('value' => lang('94%'), 'label' => lang('Requests answered within a week')),
 );
 
 // The sample notices: the records the Notices form starts with. The dates

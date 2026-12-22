@@ -18,16 +18,18 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function explorer_details_rows_screen()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 }
 
 // The payloads carry the exact time, the editor's name and the attachment
 // flag; the list queries select the flag.
 function test_explorer_payload_fields()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	pg_assert_same(3, substr_count($source, "'modified_exact' => pg_explorer_exact_time("), 'pages, files and folders');
 	pg_assert_same(3, substr_count($source, "'editor' => pg_explorer_editor_name("), 'pages, files and folders');
@@ -38,7 +40,7 @@ function test_explorer_payload_fields()
 	pg_assert_same('', pg_explorer_exact_time(0));
 	pg_assert_same('', pg_explorer_editor_name(''));
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
 	pg_assert_same(2, substr_count($list, 'files.attachment,'), 'the Files view and the folder listing select the flag');
 }
 

@@ -158,7 +158,7 @@ $library = array(
     'address' => lang('Library Square 1, Town Centre'),
     'phone'   => '+90 555 000 00 00',
     'email'   => 'ask@example.com',
-    'hours'   => lang('Central Library: Monday to Saturday, 9:00 to 20:00; Sunday, 12:00 to 17:00'),
+    'hours'   => lang('Central Library: Monday to Friday, 9:00 to 20:00; Saturday, 9:00 to 18:00; Sunday, 12:00 to 17:00'),
     'licence' => lang('A public library run by the town council, free to join for everyone who lives, works or studies here'),
 );
 
@@ -419,8 +419,8 @@ $staff = array(
 // The library in four figures (the home and the about page).
 $figures = array(
     array('value' => '3', 'label' => lang('Libraries in town')),
-    array('value' => '180,000', 'label' => lang('Books, films and magazines')),
-    array('value' => '24,000', 'label' => lang('Members with a library card')),
+    array('value' => lang('180,000'), 'label' => lang('Books, films and magazines')),
+    array('value' => lang('24,000'), 'label' => lang('Members with a library card')),
     array('value' => '600', 'label' => lang('Events and clubs a year')),
 );
 
@@ -857,7 +857,7 @@ $room_card = function ($key) use ($el, $heading, $para, $span, $link, $image, $c
 };
 
 // The availability of a title as a badge, bound to its Availability field.
-$availability_badge = function ($text, $class = 'badge bg-body text-body-emphasis border') use ($span, $bind) {
+$availability_badge = function ($text, $class = 'badge bg-body text-body-emphasis border text-wrap text-start') use ($span, $bind) {
     return $span($text, $class, lang('Availability'), $bind('availability'));
 };
 

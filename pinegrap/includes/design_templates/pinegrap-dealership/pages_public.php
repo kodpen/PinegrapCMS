@@ -283,7 +283,7 @@ $finance_step = function ($n, $icon_name, $title, $text) use ($el, $heading, $pa
 $finance_figures = function () use ($el, $heading) {
     $figures = array();
     foreach (array(
-        array(lang('An answer within'), '2', lang('working days')),
+        array(lang('An answer within'), '1', lang('working day')),
         array(lang('Terms of'), '24–60', lang('months')),
         array(lang('Deposit from'), '0', '%'),
     ) as $f) {
@@ -332,7 +332,7 @@ $public_pages[] = array(
             $container(array(
                 $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
                     $para(lang('How to apply'), 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2'),
-                    $heading('h2', lang('An answer within two working days'), 'pg-dl-type display-6 mb-0'),
+                    $heading('h2', lang('An answer within a working day'), 'pg-dl-type display-6 mb-0'),
                 )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                 $fx($row(array(
                     $finance_step(1, 'bi-send', lang('Send the request'), lang('Choose the car and the plan, and tell us the deposit, term and income band. No ID or bank number online.')),

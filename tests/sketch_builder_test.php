@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with the reader (R) and the builder (B) loaded, and a
 // starter maker `make` that answers small block trees, each with a heading
 // and, for the counted blocks, a row of three columns. `made` lists the
@@ -39,8 +41,8 @@ function sketch_builder_test_node($code)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_reader.js') . "\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_builder.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_reader.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_builder.js') . "\n"
 		. <<<'JS'
 var R = window.PGSketchReader, B = window.PGSketchBuilder, out = null, made = [], starters = {};
 function n(type, props, kids) { return {_id: 'st', type: type, props: props || {}, children: kids || []}; }
@@ -486,7 +488,7 @@ JS
 // item or a COMPONENTS entry.
 function test_sketch_builder_starters_are_palette_components()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$at = strpos($src, 'function _sdSketchBuildHost()');
 	pg_assert_true($at !== false, '_sdSketchBuildHost() is found');
 	$host = substr($src, (int) $at, 6000);
@@ -520,7 +522,7 @@ JS
 	$families = '';
 	foreach ((array) glob(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_*.js') as $file) {
 		if (substr($file, -7) !== '.min.js') {
-			$families .= (string) file_get_contents($file);
+			$families .= (string) pg_test_read_source($file);
 		}
 	}
 	$components = (string) substr($src, (int) strpos($src, 'var COMPONENTS = {'), 20000);

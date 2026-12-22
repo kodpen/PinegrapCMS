@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php';
 
 function test_mail_settings_ready_smtp_server()
@@ -29,7 +30,7 @@ function test_mail_settings_ready_smtp_server()
 
 function test_mail_settings_ready_reads_the_smtp_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
 	$from = strpos($source, 'function pg_mail_settings_ready(');
 	$body = substr($source, $from, strpos($source, "\nfunction ", $from + 1) - $from);
 

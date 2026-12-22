@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 
 function offer_editor_validation_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
 }
 
 function test_offer_percent_takes_whole_numbers_only()
@@ -77,7 +78,7 @@ function test_offer_tiers_refuse_an_amount_over_the_bound()
 
 function test_offer_validate_checks_upper_bounds()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 	pg_assert_same(2147483647, PG_OFFER_MAX_NUMBER);
 	pg_assert_contains("\$errors[\$key . '.amount'] = _pg_offer_amount_max_error();", $src, 'subtotal');
 	pg_assert_contains("\$errors[\$key . '.total_limit'] = _pg_offer_number_max_error();", $src, 'total usage limit');
@@ -119,14 +120,14 @@ function test_offer_editor_checks_whole_percent_duplicates_and_bounds()
 
 function test_offer_upsell_distances_are_bounded()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 	pg_assert_contains("\$errors['offer.upsell.trigger_subtotal'] = _pg_offer_amount_max_error();", $src, 'up-sell subtotal');
 	pg_assert_contains("\$errors['offer.upsell.trigger_quantity'] = _pg_offer_number_max_error();", $src, 'up-sell quantity');
 	$js = offer_editor_validation_js();
 	pg_assert_contains("if (upsellSubtotalError()) { n++; }", $js, 'the client blocks the save as well');
 	pg_assert_contains("if (upsellQuantityError()) { n++; }", $js);
 	pg_assert_contains("serverErrors['offer.upsell.trigger_subtotal']", $js, 'a server message is shown under the box');
-	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	$tpl = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
 	pg_assert_contains('id="pg-if-upsell-subtotal-error"', $tpl);
 	pg_assert_contains('id="pg-if-upsell-quantity-error"', $tpl);
 }
@@ -143,9 +144,9 @@ function test_offer_editor_names_the_empty_code_under_its_field()
 {
 	$js = offer_editor_validation_js();
 	// The server's own words, handed over by edit_offer.php: no new text.
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_offer.php');
 	pg_assert_contains("'enterCode'              => lang('Please enter an offer code.'),", $page, 'the label is the server\'s message');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 	pg_assert_contains("\$errors['offer.code'] = lang('Please enter an offer code.');", $src, 'the same words _pg_offer_validate() refuses with');
 
 	// By state: a server message first, else the empty code's line, else nothing.
@@ -155,7 +156,7 @@ function test_offer_editor_names_the_empty_code_under_its_field()
 	pg_assert_same(false, strpos($js, "var ce = $('#pg-if-code-error')"), 'the server message goes through the same line');
 	pg_assert_contains("if (!S.offer.code.trim()) { n++; }", $js, 'the button\'s count is unchanged');
 
-	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	$tpl = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
 	pg_assert_contains('id="pg-if-code" maxlength="50" data-on="code" aria-describedby="pg-if-code-error"', $tpl, 'the field names its line');
 	pg_assert_contains('<div class="pg-field-help pg-field-error d-none" id="pg-if-code-error"></div>', $tpl, 'the look\'s field-error place');
 }
@@ -182,19 +183,19 @@ function test_offer_editor_template_over_another_keeps_the_offer_fields()
 	// The choice stays reachable on an offer not saved yet, never on a saved one.
 	pg_assert_contains("show($('#pg-if-quick'), isNew && (quickOpen || !folded));", $js);
 	pg_assert_contains("show($('#pg-if-quick-again'), isNew && !quickOpen && folded);", $js);
-	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	$tpl = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
 	pg_assert_contains('data-on="quick-again"', $tpl, 'the quiet row');
 	pg_assert_contains("lang('Start from another template')", $tpl);
 }
 
 function test_offer_editor_new_key_codes_have_a_copy_button()
 {
-	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	$tpl = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
 	pg_assert_contains("pg_copy_button('', lang('Copy the codes'), 'pg-if-keycodes-list', true)", $tpl, 'the look\'s Copy button beside the box');
 	$html = pg_copy_button('', 'Copy the codes', 'pg-if-keycodes-list', true);
 	pg_assert_contains('data-pg-copy="" data-pg-copy-source="pg-if-keycodes-list" data-pg-copy-field', $html, 'it copies the box\'s lines at the press');
 	pg_assert_same('', pg_copy_button('', 'Copy'), 'nothing to copy and no field: no button');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains("var text = (field && button.hasAttribute('data-pg-copy-field')) ? field.value : (button.getAttribute('data-pg-copy') || '');", $js);
 	pg_assert_contains("if (source && /^(INPUT|TEXTAREA)$/.test(source.tagName)) {\n            source.focus();\n            source.select();", $js, 'a refusal selects the box');
 }

@@ -11,7 +11,7 @@ module: image_editor
 - The drawing gave `animBase` back after `renderFrame()` even when the export dialog had opened meanwhile and set its own: it is given back only while it is still the one lent and no dialog is open.
 
 ## What read clean?
-- `ws_talk_canvas_picture_check()`: prefix, strict base64, JPEG magic and `getimagesizefromstring()`, 1024 px, 400 KB, the scale's type and range; the room the picture adds to the 96 KB.
+- `ws_talk_canvas_picture_check()`: prefix, strict base64, JPEG magic and `getimagesizefromstring()`, 1024 px, 400 KB, the scale's type and range; the room the picture adds to the outline's own limit.
 - The file's path (message id only, `data/` denied to the web), the two-day clean-up, the sender and read checks of `ws_talk_canvas_picture_file()`, Claude's route and Pinegrap AI's first turn agreeing on when a picture is told.
 - `M.assistPictureSize()` / `assistPictureFit()` and the same limits on both sides.
 

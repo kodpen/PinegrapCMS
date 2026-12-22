@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Each answered category comes back with its flag; unanswered ones are absent.
 function test_consent_parse_reads_answers()
 {
@@ -89,7 +91,7 @@ function test_consent_script_reads_the_category_like_the_notice()
 {
 	pg_assert_same(array('analytics' => array(), 'marketing' => array('Pixel')), pg_consent_page_services('<script type="text/plain" data-pg-consent="Marketing" data-pg-consent-name="Pixel"></script>'), 'listed');
 
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
 
 	pg_assert_contains("(node.getAttribute('data-pg-consent') || '').toLowerCase()", $script, 'started');
 }
@@ -186,7 +188,7 @@ function test_consent_page_services_reads_unquoted_attributes()
 // until a visitor happened to see it.
 function test_consent_ui_keys_match_the_notice()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $source, $matches);
 
@@ -214,10 +216,10 @@ function test_consent_catalogue_lists_the_view_mode_and_language_cookies()
 	pg_assert_true(in_array('software[view_page_mode]', $names, true), 'the view mode of a signed-in user');
 
 	foreach (array('get_page.php', 'update_view_page_mode.php') as $file) {
-		pg_assert_contains("setcookie('software[view_page_mode]'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' still writes it');
+		pg_assert_contains("setcookie('software[view_page_mode]'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' still writes it');
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	$from = strpos($source, 'function pg_consent_catalogue(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 
@@ -237,7 +239,7 @@ function test_consent_catalogue_lists_the_page_cache_marker()
 
 	pg_assert_false(in_array(PG_PAGE_CACHE_MARKER, $names, true), 'not while the cache is off');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	$from = strpos($source, 'function pg_consent_catalogue(');
 	$section = substr($source, $from, strpos($source, "
 }
@@ -245,7 +247,7 @@ function test_consent_catalogue_lists_the_page_cache_marker()
 
 	pg_assert_contains('(pg_page_cache_ttl() > 0)', $section, 'only while the cache is on');
 	pg_assert_contains("array(PG_PAGE_CACHE_MARKER, true, lang('", $section, 'as a necessary cookie');
-	pg_assert_contains("setcookie(PG_PAGE_CACHE_MARKER", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php'), 'page_cache.php still writes it');
+	pg_assert_contains("setcookie(PG_PAGE_CACHE_MARKER", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php'), 'page_cache.php still writes it');
 }
 
 // On a page in a language with no language file only the cookie window is
@@ -381,7 +383,7 @@ function test_consent_mode_script_queues_the_default()
 // The script's update uses the same state names as the default.
 function test_consent_mode_states_match_the_script()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
 
 	foreach (array_keys(pg_consent_mode_states(array())) as $state) {
 		pg_assert_contains($state . ':', $script, $state);
@@ -529,7 +531,7 @@ function test_consent_notice_names_the_answer_endpoint()
 	pg_assert_contains(' data-log="', pg_consent_markup(consent_test_page_with_categories()), 'attribute');
 	pg_assert_false(strpos(pg_consent_markup('<html><head></head><body></body></html>'), 'data-log=') !== false, 'nothing to ask');
 
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
 	$decide = substr($script, strpos($script, 'function decide('), 600);
 
 	pg_assert_contains('report(', $decide, 'decide reports');
@@ -540,7 +542,7 @@ function test_consent_notice_names_the_answer_endpoint()
 // user from initialize_user(), not from the session's user name.
 function test_consent_answer_endpoint_throttles_before_writing()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/consent_answer.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/consent_answer.php');
 	$throttle = strpos($source, 'pg_consent_answer_throttled()');
 
 	pg_assert_true($throttle !== false, 'throttled');
@@ -565,11 +567,11 @@ function test_consent_ga_tag_id_takes_only_google_tag_ids()
 
 function test_consent_ga_tag_and_analytics_link_are_printed_escaped()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains('$google_analytics_tag_id = strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID));', $page);
 	pg_assert_false(strpos($page, "' . GOOGLE_ANALYTICS_WEB_PROPERTY_ID . '") !== false, 'the stored ID is never printed raw');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php');
 	$write = strpos($save, 'db("UPDATE config');
 	$at = strpos($save, "mark_error('tracking_code_duration'");
 	pg_assert_true(($at !== false) && ($at < $write), 'tracking_code_duration refused before the write');
@@ -580,7 +582,7 @@ function test_consent_ga_tag_and_analytics_link_are_printed_escaped()
 	$taken = pg_ga_tag_input(array('google_analytics_web_property_id' => 'G-1"><script>', 'stats_url' => 'javascript:alert(1)'));
 	pg_assert_same(array('google_analytics_web_property_id', 'stats_url'), array_keys($taken['errors']), 'both refused');
 
-	$menu = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$menu = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains('h(STATS_URL)', $menu);
 }
 
@@ -600,7 +602,7 @@ function test_consent_lists_and_revokes_the_pop_up_cookies()
 	pg_assert_true(in_array('pg_popup', $revoke['marketing'], true), 'the one cookie goes with marketing');
 	pg_assert_true(in_array('software[auto_dialog_*', $revoke['marketing'], true), 'the per-row cookies go with it, by prefix');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	$from = strpos($source, 'function pg_consent_catalogue(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 
@@ -664,7 +666,7 @@ function test_consent_default_lands_only_with_a_head_before_the_body_end()
 
 function test_consent_page_output_unholds_the_tag_only_through_the_switch()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$from = strpos($source, '$google_analytics_tag_id = strtoupper(pg_ga_tag_id(');
 	$section = substr($source, $from, strpos($source, '// if the mode is edit', $from) - $from);
 
@@ -685,7 +687,7 @@ function test_consent_notice_row_says_what_reaches_google_while_the_switch_is_on
 	pg_assert_contains(lang('If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.'), $on, 'switch on: the visitor is told');
 	pg_assert_true(in_array('If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.', pg_consent_ui_keys(), true), 'a key of the Cookie window group');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	pg_assert_contains("array('_ga, _ga_*', true, pg_consent_ga_purpose(pg_ga_cookieless_active()))", $source, 'the catalogue row follows the switch');
 }
 
@@ -698,7 +700,7 @@ function test_consent_ga_row_only_for_a_tag_the_page_prints()
 	pg_assert_false(pg_ga_tag_prints(false, 'G-ABC123'), 'Google Analytics off');
 
 	// The notice lists _ga only where get_page_content.php prints the tag.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	pg_assert_contains("if (pg_ga_tag_prints(defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS, defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') ? GOOGLE_ANALYTICS_WEB_PROPERTY_ID : '')) {", $source, 'the catalogue asks the same test as the page');
 }
 
@@ -708,7 +710,7 @@ function test_consent_ga_row_only_for_a_tag_the_page_prints()
 // kept before it for browsers without dvh.
 function test_consent_card_height_follows_the_visible_viewport()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
 
 	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px\);/', $css), 'each max-height of the card has its dvh twin');
 }
@@ -718,7 +720,7 @@ function test_consent_card_height_follows_the_visible_viewport()
 // the title against the close button.
 function test_consent_notice_follows_the_page_direction()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
 
 	pg_assert_same(0, preg_match('/text-align:\s*left|margin:\s*0 -6px 0 0/', $css), 'no physical left alignment or right pull');
 	pg_assert_true(strpos($css, 'text-align: start;') !== false, 'text starts at the page direction');

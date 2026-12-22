@@ -512,10 +512,10 @@ $event_widgets = array(
             'title_field'     => 'event',
             'status'          => $entry_statuses[0],
             'details'         => array_merge(
-                $mn_detail(lang('Boat name'), 'pg-hide-if-empty', lang('Boat name'), $mn_bound(lang('Sea Swallow'), 'boat_name')),
-                $mn_detail(lang('Type of boat'), 'pg-hide-if-empty', lang('Type of boat'), $mn_bound($vessel_choices[0], 'vessel')),
-                $mn_detail(lang('Length overall'), 'pg-hide-if-empty', lang('Length overall'), $mn_bound(lang('12 metres'), 'boat_length')),
-                $mn_detail(lang('Sail number or class'), 'pg-hide-if-empty', lang('Sail number or class'), $mn_bound('TUR 1234', 'sail_number')),
+                $mn_detail(lang('Boat name'), '', lang('Boat name'), $mn_bound(lang('Sea Swallow'), 'boat_name')),
+                $mn_detail(lang('Type of boat'), '', lang('Type of boat'), $mn_bound($vessel_choices[0], 'vessel')),
+                $mn_detail(lang('Length overall'), '', lang('Length overall'), $mn_bound(lang('12 metres'), 'boat_length')),
+                $mn_detail(lang('Sail number or class'), '', lang('Sail number or class'), $mn_bound('TUR 1234', 'sail_number')),
                 $mn_detail(lang('Crew'), '', lang('Crew'), $mn_bound('4', 'crew')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))

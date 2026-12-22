@@ -163,7 +163,7 @@ $public_pages[] = array(
         // collection, with the mediums they work in.
         $el('section', 'py-5', lang('Artists'), array(
             $container(array(
-                $section_header(lang('The artists'), lang('Artists we represent'), lang('All artists'), '{{page:artists}}'),
+                $section_header(lang('The artists'), lang('The artists we represent'), lang('All artists'), '{{page:artists}}'),
                 $widget('home_artists'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Mediums'), $medium_links),
             )),

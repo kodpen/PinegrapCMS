@@ -889,8 +889,8 @@ function erp_api_dashboard_present($data)
         ),
         'low_stock_count' => (int) $data['low_stock'],
         'over_credit_limit' => array(
-            'count' => count($data['over_limit']),
-            'total' => api_money(array_sum(array_map('intval', array_column($data['over_limit'], 'over_by')))),
+            'count' => (int) $data['over_limit']['count'],
+            'total' => api_money($data['over_limit']['total']),
         ),
         'quotes' => array(
             'open' => (int) $data['quotes_open'],
@@ -973,7 +973,7 @@ function erp_api_dashboard_for($owner, $params)
         'month' => erp_profit_report(date('Y-m-01'), date('Y-m-t'), array('orders' => !empty($params['orders']))),
         'unpaid' => function_exists('erp_expense_unpaid_summary') ? erp_expense_unpaid_summary() : array('count' => 0, 'total' => 0, 'overdue' => 0),
         'low_stock' => function_exists('erp_stock_low_count') ? erp_stock_low_count() : 0,
-        'over_limit' => function_exists('erp_credit_over_accounts') ? erp_credit_over_accounts(100) : array(),
+        'over_limit' => function_exists('erp_credit_over_summary') ? erp_credit_over_summary() : array('count' => 0, 'total' => 0),
         'quotes_open' => (function_exists('erp_quotes_ready') && erp_quotes_ready()) ? erp_quote_open_count() : 0,
         'quotes_expiring' => (function_exists('erp_quotes_ready') && erp_quotes_ready()) ? erp_quote_expiring_count(7) : 0,
         'orders_waiting' => (function_exists('erp_purchase_orders_ready') && erp_purchase_orders_ready()) ? erp_purchase_order_waiting_count() : 0,

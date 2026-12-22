@@ -24,6 +24,6 @@ module: place_tiles
 - Firewall settings, under Policy: while Maps is on and the site's own policy would refuse the tile host (`img-src`, else `default-src`), a warning gives `img-src https://<host>` to copy (`pg_place_tiles_firewall_note()`), like the CAPTCHA's line. Keep `Referrer-Policy` off `no-referrer` on a map page: OpenStreetMap's tiles ask for a Referer (`platform/place-provider-terms.md`).
 
 ## Which Leaflet?
-- 1.9.4 (BSD-2-Clause), `assets/lib/leaflet/`: `leaflet.js`, `leaflet.css`, `LICENSE` and the five pictures of `dist/images`, byte for byte from the npm package, no local change. `pg_map.js` adds its two tags once, only when the map may load. An update copies the same files and changes the hashes in `tests/leaflet_library_test.php`.
+- 1.9.4 (BSD-2-Clause), `assets/lib/leaflet/`: `leaflet.js`, `leaflet.css`, `LICENSE` and the five pictures of `dist/images`, byte for byte from the npm package, no local change. `pg_map.js` adds its two tags once, only when the map may load ([[designer-blocks-map-loading]]). An update copies the same files and changes the hashes in `tests/leaflet_library_test.php`.
 
 Tests: `tests/place_tiles_test.php` (Node: nothing mounted before marketing is allowed), `tests/leaflet_library_test.php`.

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
 require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
@@ -75,7 +76,7 @@ function test_catalog_group_subtree()
 function test_catalog_detail_context_reads_every_catalog_page()
 {
 	$function = new ReflectionFunction('pg_seo_render_context');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	pg_assert_contains('pg_seo_catalog_group_subtree(', $source);

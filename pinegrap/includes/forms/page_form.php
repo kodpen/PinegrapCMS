@@ -4619,6 +4619,22 @@ function pg_page_form_binned_name_text()
 }
 
 /**
+ * Why a page with submitted forms is not deleted. One sent to the Recycle Bin
+ * takes no other folder, so it is not told to move to a private one.
+ *
+ * @param bool $binned pg_folder_holds_binned_row() of the page's folder
+ * @return string
+ */
+function pg_page_form_submissions_text($binned)
+{
+    if ($binned) {
+        return lang('This page could not be deleted because there are submitted forms for this page. All submitted forms for this page must be deleted before this page is allowed to be deleted. Until then it stays in the Recycle Bin, where visitors cannot open it.');
+    }
+
+    return lang('This page could not be deleted because there are submitted forms for this page. All submitted forms for this page must be deleted before this page is allowed to be deleted. You may disable the custom form on this page by unchecking the Enable Form check box below. You may archive this page by moving it to a private folder.');
+}
+
+/**
  * The folder error of a page save, as array('folder' => message), or an
  * empty array.
  *

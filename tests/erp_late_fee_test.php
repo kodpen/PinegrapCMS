@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 
@@ -148,7 +149,7 @@ function test_erp_late_fee_exact_on_every_php_version()
 	}
 
 	$function = new ReflectionFunction('erp_late_fee_for_invoice');
-	$lines = array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1);
+	$lines = array_slice(pg_test_read_source_lines($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1);
 	pg_assert_true(strpos(implode('', $lines), 'erp_multiply_units(') !== false, 'the fee goes through erp_multiply_units()');
 }
 
@@ -270,9 +271,9 @@ function test_erp_late_fee_found_draft_says_it_was_not_written()
 	pg_assert_same(array('success' => true, 'invoice_id' => 42, 'error' => '', 'created' => false), $found['result'], 'the waiting draft');
 	pg_assert_same(array('lock', 'look', 'unlock'), $found['ran'], 'looked for under the lock, nothing else read');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
 	pg_assert_contains("if (empty(\$made['created'])) {\n        erp_api_invoice_answer((int) \$made['invoice_id'], 200);", $api, 'the API answers a found draft with 200');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_late_fee_invoice.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_late_fee_invoice.php');
 	pg_assert_contains("if (!empty(\$result['created'])) {\n    log_activity(", $panel, 'the panel logs only a written draft');
 }

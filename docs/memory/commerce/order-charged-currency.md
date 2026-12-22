@@ -14,7 +14,7 @@ module: order_currency
 - `pg_order_base_sql('orders.total')` (alias as 2nd argument): the expression as it is for `''` or the base code, `ROUND(expr * charged_rate)` for another, 0 when the rate is 0. Wrap the whole per-order expression: `SUM(pg_order_base_sql('orders.total - orders.tax'))`.
 - Without the columns (files before the upgrade, the DB-less tests) it returns the expression unchanged.
 - One amount in PHP: `pg_order_base_amount($minor, $order)`, the same rule with `round()`.
-- Converted so far: dashboard Shop card and widget 3, the sales map, the ERP profit report (uninvoiced orders and their lines), the audience rule "order total", Edit Product's Performance card revenue. Line sums of the profit report may differ by a cent from the header: each is rounded alone.
+- Converted so far: dashboard Shop card and widget 3, the sales map, the ERP profit report (uninvoiced orders and their lines), the audience rule "order total", Edit Product's Performance card revenue, the order profit (`erp/erp-order-profit-rates-revenue.md`). Line sums of the profit report may differ by a cent from the header: each is rounded alone.
 
 ## Why does an order with no known rate count 0?
 - Its figure is in another unit; adding it as base was the bug the census found (a 100 USD marketplace order counted as 100 of the base). Edit Product's Performance card reads revenue the same way (`pg_product_insights_revenue_sql()`).

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script after pg_user_styles.js (U = window.PgUserStyles) and returns
 // what it prints as JSON; null without Node, ['error' => …] when it fails.
 function designer_user_styles_node($script)
@@ -194,14 +196,14 @@ function test_designer_user_styles_parse_tolerates_broken_text()
 // before the write), and no card edit rewrites the whole text from the list.
 function test_designer_user_styles_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, 'function _stylesCreateRule()');
 	$create = ($from !== false) ? substr($js, $from, strpos($js, "\n    }\n", $from) - $from) : '';
 
 	pg_assert_true(strpos($create, '_writeUserStylesText(PgUserStyles.appendRule(') !== false, 'Create writes through _writeUserStylesText()');
 	pg_assert_false(strpos($js, '_serializeUserStyles') !== false, 'no whole-text serialiser left');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	$helpers = strpos($screen, 'assets/js/pg_user_styles.js');
 	$designer = strpos($screen, "pg_js_bundle_tags('assets/js/style_designer.min.js'");
 

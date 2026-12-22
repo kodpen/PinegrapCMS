@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
 
 function picture_file_actions_handler_body()
@@ -123,12 +124,12 @@ function test_picture_file_rotate_refuses_and_turns()
 // Scale down goes to the shop's product ceiling, not the File Manager's.
 function test_picture_file_scale_uses_the_product_ceiling()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
 
 	pg_assert_contains("pg_image_settings()['product_max_dimension']", $source);
 	pg_assert_contains("optimize_image((int) \$row['id'], 'resize', array('max_dimension' => \$ceiling, 'resize_trigger' => \$ceiling))", $source);
 
-	$optimize = (string) file_get_contents(PG_FUNCTIONS_DIR . '/optimize_image.php');
+	$optimize = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/optimize_image.php');
 
 	pg_assert_contains("function optimize_image(\$file_id, \$mode = 'optimize', \$limits = array())", $optimize);
 	pg_assert_contains("isset(\$limits['max_dimension'])", $optimize, 'a caller\'s ceiling replaces the setting');
@@ -144,7 +145,7 @@ function test_picture_file_scale_only_above_the_ceiling()
 	pg_assert_same(false, pg_picture_file_scale_needed(array('image_width' => '1200', 'image_height' => '1600'), 2400), 'below it, sides as strings');
 	pg_assert_same(true, pg_picture_file_scale_needed(array('image_width' => 0, 'image_height' => 0), 2400), 'a size not measured: the engine decides');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
 
 	pg_assert_contains('pg_picture_file_scale_needed($row, $ceiling)', $source, 'the run asks before optimize_image()');
 }

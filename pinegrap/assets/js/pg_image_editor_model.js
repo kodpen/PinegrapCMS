@@ -60,6 +60,21 @@
         return Math.max(a, Math.min(b, v));
     }
 
+    // The letters of a width and a height field, from the two translated
+    // words: their first letters (W and H), or as many as tell them apart
+    // (An and Al of the Spanish Ancho and Altura).
+    function sizeLetters(width, height) {
+        var a = Array.from(String(width || '')), b = Array.from(String(height || '')), n = 1;
+
+        while ((n < Math.max(a.length, b.length)) && (a.slice(0, n).join('').toLocaleUpperCase() === b.slice(0, n).join('').toLocaleUpperCase())) {
+            n++;
+        }
+
+        return [a, b].map(function (word) {
+            return word.slice(0, 1).join('').toLocaleUpperCase() + word.slice(1, n).join('');
+        });
+    }
+
     // ---- picture geometry ----
 
     // The quarter turn (0, 90, 180 or 270 degrees clockwise) and the flips of
@@ -2714,11 +2729,11 @@
         }
 
         // The built-in stickers, in the panel's order: label is the string
-        // key of a translated label, a fixed text, or '' for none; fill and
+        // key of a translated label, or '' for none; fill and
         // ink are the sticker's and its label's colours; w and h its size in
         // hundredths of the picture's shorter side.
         var STICKERS = [
-            { kind: 'burst', label: '%20', fill: '#e53935', ink: '#ffffff', w: 16, h: 16 },
+            { kind: 'burst', label: 'stickerPercent', fill: '#e53935', ink: '#ffffff', w: 16, h: 16 },
             { kind: 'pill', label: 'stickerNew', fill: '#1e88e5', ink: '#ffffff', w: 18, h: 7 },
             { kind: 'tag', label: 'stickerSale', fill: '#fb8c00', ink: '#1a1c1e', w: 22, h: 7.5 },
             { kind: 'stamp', label: 'stickerSold', fill: '#c62828', ink: '#c62828', w: 24, h: 8.5 },
@@ -20488,7 +20503,7 @@
     var STYLE = { STYLE_SHARED: STYLE_SHARED, styleFamily: styleFamily, styleOf: styleOf, styleOnto: styleOnto, styleHex: styleHex };
 
     var api = {
-        mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
+        mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp, sizeLetters: sizeLetters,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
         PROFILES: PROFILES, TOOLS: TOOLS, resolveTools: resolveTools, pictureTool: pictureTool,
         RAIL_GROUPS: RAIL_GROUPS, railGroup: railGroup, railItems: railItems, railItemOf: railItemOf, railOpen: railOpen,

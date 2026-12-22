@@ -739,6 +739,9 @@
                 var items = Array.prototype.slice.call(el.querySelectorAll('[role="menuitemradio"]'));
                 var i = items.indexOf(document.activeElement);
                 if (e.key === 'Escape') {
+                    // The window is a native dialog: the key's own action
+                    // would close it, whether the event bubbles or not.
+                    e.preventDefault();
                     e.stopPropagation();
                     closeMenu();
                     opener.focus();

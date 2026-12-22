@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of a file under pinegrap/, '' when it is not there.
 function workspace_channel_notes_js_test_source($name = 'assets/js/workspace_channel_notes.js')
 {
@@ -189,7 +191,7 @@ function test_workspace_channel_notes_js_card_look()
 {
 	$card = workspace_channel_notes_js_test_function('cardNode');
 	$fold = workspace_channel_notes_js_test_function('fold');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("kit.el('div', 'pg-card ws-cn-card')", $card, 'the card is look A\'s plain card');
 	pg_assert_true(strpos($card, "'ws-nb-msg-card'") === false && strpos($card, 'ws-nb-msg-card-kind') === false, 'no coloured edge, narrow width or "Note" label of the old card');
@@ -277,7 +279,7 @@ function test_workspace_channel_notes_js_hooks()
 	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
 	$output = pg_js_bundles()['assets/js/workspace.min.js'];
 	$notes = workspace_channel_notes_js_test_source('includes/workspace/notes.php');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('window.PGWsChannelNotes = {', $script, 'the script lends card() and write()');
 	pg_assert_true(in_array('assets/js/workspace_channel_notes.js', $output, true), 'the script is in the workspace bundle (pg_js_bundles())');
@@ -411,7 +413,7 @@ console.log(JSON.stringify({ touch: titleTouchClass(true), mouse: titleTouchClas
 	pg_assert_same('ws-tip-touch', $result['touch'], 'on a touch screen the Title field is 16px');
 	pg_assert_same('', $result['mouse'], 'under a mouse it keeps its size');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_true(preg_match('/@media \(pointer: coarse\) \{[^}]*\.pg-input\.ws-tip-touch[^{]*\{\s*font-size: var\(--pg-text-field-touch\);/s', $css) === 1, 'the touch class is 16px on a touch screen');
 }

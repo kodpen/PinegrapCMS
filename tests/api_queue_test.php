@@ -128,6 +128,34 @@ function test_api_queue_event_payload()
 	pg_assert_same(0, $waiting['desk_id']);
 }
 
+// Call next that called nobody: the desk as it stands now says why. Another
+// call may have taken the desk between the first look and the call, and that
+// is not "nobody waiting".
+function test_api_queue_call_refusal()
+{
+	$desk = array('id' => 3, 'user_id' => 4);
+	$open = array('state' => 'open', 'user_id' => '4');
+
+	pg_assert_same('desk_busy', api_queue_call_refusal($open, $desk, true, true)[0], 'a second click: someone was just called here');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(array('state' => 'closed', 'user_id' => '0'), $desk, false, true)[0], 'closed meanwhile');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(array('state' => 'paused', 'user_id' => '4'), $desk, false, true)[0], 'paused meanwhile');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(null, $desk, false, true)[0], 'removed meanwhile');
+	pg_assert_same('nobody_waiting', api_queue_call_refusal($open, $desk, false, false)[0], 'the last one was called elsewhere');
+	pg_assert_same('desk_busy', api_queue_call_refusal($open, $desk, false, true)[0], 'people wait: another call holds the desk');
+}
+
+// A refused field is named, so a kiosk's form can mark it.
+function test_api_queue_join_field()
+{
+	$keys = array('s1', 's2');
+
+	pg_assert_same('service', api_queue_join_field(array(), array('service' => '', 'phone' => ''), $keys));
+	pg_assert_same('service', api_queue_join_field(array('service' => 's9', 'phone' => 'x'), array('service' => 's9', 'phone' => ''), $keys), 'the service is read first');
+	pg_assert_same('phone', api_queue_join_field(array('phone' => 'abc'), array('service' => 's1', 'phone' => ''), $keys));
+	pg_assert_same('email', api_queue_join_field(array('phone' => '', 'email' => 'x'), array('service' => 's1', 'phone' => ''), $keys));
+	pg_assert_same('email', api_queue_join_field(array('phone' => '05321112233', 'email' => 'x'), array('service' => 's1', 'phone' => '+905321112233'), $keys));
+}
+
 function test_api_queue_routes()
 {
 	$routes = array();

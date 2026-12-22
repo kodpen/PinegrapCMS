@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
@@ -44,7 +45,7 @@ function test_ws_talk_screen_hunt_brackets_in_line()
 // tag; a list screen's tag with such a record reads no filters.
 function test_ws_talk_screen_hunt_record_out_of_reach()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
 
 	pg_assert_contains("if (\$label !== '') {\n            \$facts['kind'] = \$kind;", $source);
 	pg_assert_contains("(\$source !== '') && (\$place['kind'] === '')", $source);

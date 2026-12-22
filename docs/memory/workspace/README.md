@@ -32,8 +32,8 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 - `agent-canvas-*`: 25 files; start at `agent-canvas-overview.md`.
 - `assistant-reach-*`: 6 files.
-- `assistant-screen-*`: 8 files.
-- `assistant-talk-*`: 24 files; start at `assistant-talk-overview.md`.
+- `assistant-screen-*`: 9 files.
+- `assistant-talk-*`: 26 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
 - `channel-memory-*`: 7 files; start at `channel-memory.md`.
@@ -44,15 +44,15 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `mail-api-*`: 7 files; start at `mail-api.md`.
 - `mail-phone-*`: 9 files.
 - `person-status-*`: 6 files; start at `person-status.md`.
-- `pinegrap-ai-*`: 9 files.
+- `pinegrap-ai-*`: 11 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 7 files; start at `share-links.md`.
-- `workflow-tables-*`: 48 files; start at `workflow-tables.md`.
+- `workflow-tables-*`: 49 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 26 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 7 files.
 - `workspace-board-*`: 20 files; start at `workspace-board-overview.md`.
 - `workspace-calendar-*`: 9 files.
-- `workspace-channel-*`: 45 files; start at `workspace-channel-overview.md`.
+- `workspace-channel-*`: 46 files; start at `workspace-channel-overview.md`.
 - `workspace-claude-*`: 6 files.
 - `workspace-command-*`: 17 files; start at `workspace-command-overview.md`.
 - `workspace-composer-*`: 6 files.
@@ -69,6 +69,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
 - `workspace-task-*`: 33 files; start at `workspace-task-overview.md`.
+- `workspace-text-*`: 6 files.
 - `workspace-voice-*`: 20 files; start at `workspace-voice-overview.md`.
 
 ## Files

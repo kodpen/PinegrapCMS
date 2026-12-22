@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs a script under Node after the bundle (window.PgCM) and the facade's
 // functions between `$from` and `$to` (both markers in the facade, `$to`
 // left out). Prints the script's JSON; null when there is no Node,
@@ -34,7 +36,7 @@ function code_editor_hunt_node($from, $to, $script)
 		return null;
 	}
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$a = strpos($facade, $from);
 	$b = ($a !== false) ? strpos($facade, $to, $a) : false;
 
@@ -211,14 +213,14 @@ console.log(JSON.stringify(["xml", "SVG", "html", "htmlmixed", "php", ""].map(fu
 	}
 
 	pg_assert_same(array(array('xml', 'html'), array('xml', 'html'), array('html', 'html'), array('html', 'html'), array('html', 'html'), array('html', 'html')), $result, 'the language and the one its completions come from');
-	pg_assert_contains("'additional_sitemap_content', 'code_type' => 'xml')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php'), 'the sitemap field is XML');
+	pg_assert_contains("'additional_sitemap_content', 'code_type' => 'xml')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.php'), 'the sitemap field is XML');
 }
 
 // The File Manager's file window opens .xml and .svg as XML and .html as
 // HTML; a file with no grammar of its own is text, which is not checked.
 function test_code_editor_file_window_opens_xml_as_xml()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	$from = strpos($source, 'function pg_explorer_editor_language(');
 	$to = ($from !== false) ? strpos($source, "\n}\n", $from) : false;
 
@@ -340,7 +342,7 @@ function test_code_editor_lint_leaves_the_starter_layouts_unmarked()
 
 	foreach ((array) glob(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/*.php') as $file) {
 		$names[] = basename($file);
-		$docs[] = array('html', (string) file_get_contents($file));
+		$docs[] = array('html', (string) pg_test_read_source($file));
 	}
 
 	pg_assert_true(count($docs) > 50, 'the layouts are found');
@@ -392,6 +394,6 @@ function test_code_editor_lint_takes_cdata_in_xml()
 // The Create File screen opens .xml and .svg as XML too, checked.
 function test_code_editor_create_file_opens_xml_as_xml()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/create_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/create_file.php');
 	pg_assert_true(preg_match('/case "xml":\s*case "svg": language = "xml"; lint = true; break;/', $source) === 1, 'the XML types');
 }

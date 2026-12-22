@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of a file under pinegrap/, or ''.
 function workspace_calls_hunt_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -51,7 +52,7 @@ function test_workspace_calls_hunt_a_party_taken_out_of_the_channel_loses_its_pl
 	pg_assert_contains('ws_call_party_out_if_barred(', workspace_calls_hunt_test_function('includes/workspace/calls.php', 'ws_call_live_part'), 'the one-second read takes the place out, so the person no longer hears new offers');
 	pg_assert_contains('ws_call_party_out_if_barred(', workspace_calls_hunt_test_function('includes/workspace/calls.php', 'ws_call_signal_send'), 'and the person sends no more connection messages');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$route = substr($actions, (int) strpos($actions, "case 'ws_call_leave':"), 1600);
 
 	pg_assert_contains('ws_call_leave(ws_call_party_person($viewer, null)', $route, 'a person who no longer reads a private channel leaves its call at once, not 90 seconds later');

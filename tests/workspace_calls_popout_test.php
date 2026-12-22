@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Runs the script after workspace_calls.js under node and returns what it
@@ -39,7 +40,7 @@ function workspace_calls_popout_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -75,19 +76,19 @@ JS
 
 function test_workspace_calls_popout_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, 'documentPictureInPicture.requestWindow(') !== false, 'the pop-out is a Document Picture-in-Picture window');
 	pg_assert_true(strpos($js, "'pagehide'") !== false && strpos($js, 'popBack(') !== false, 'closing the small window returns the call to the page');
 	pg_assert_true(strpos($js, "t('call_pop_out')") !== false, 'the head button is labelled Pop out');
 	pg_assert_true(strpos($js, 'mine.pip.close()') !== false, 'hanging up closes the small window');
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	pg_assert_true(strpos($php, "'call_pop_out'") !== false, 'the label is sent to the browser translated');
 
 	foreach (array('assets/css/backend.min.css', 'assets/css/workspace_guest.css') as $sheet) {
-		$css = isset(pg_css_bundles()[$sheet]) ? pg_css_bundle_text($sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
+		$css = isset(pg_css_bundles()[$sheet]) ? pg_test_css_bundle_text($sheet) : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call.is-popped') !== false, $sheet . ' fills the small window with the call');
 		pg_assert_true(strpos($css, '.ws-call.is-popped .ws-call-not-popped') !== false, $sheet . ' hides what the small window leaves out');

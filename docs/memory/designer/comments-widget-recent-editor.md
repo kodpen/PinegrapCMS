@@ -24,7 +24,7 @@ description: The recent comments list in the editor: the kind twin, palette, Cha
 
 ## What does the canvas draw?
 - States (`_sdCommentsCanvasStates(cfg)`): comments, no comments, signed out (mine only), staff; no e-mail state (a list draws nothing in an e-mail). `_sdCommentsRecentFacts()` -> `_sdCommentsRecentFlags()`, line for line `pg_comments_recent_flags()` (Node).
-- Samples `_sdCommentsRecentSamples()` in the list's scope: a record's and a page's comment; pending: both awaiting approval ("Not Published" for staff); mine: plus one of the member's own waiting (the author's status, staff too); published: none waiting.
+- Samples `_sdCommentsRecentSamples()` in the list's scope: a record's and a page's comment; pending: both awaiting approval ("Not Published" for staff); mine: plus one of the member's own waiting (the author's status, staff too); published: none waiting. With "Number of comments" 3, two samples at most follow the card.
 
 ## How was it checked?
 - `tests/comments_widget_designer_test.php`, `designer_widget_fork_test`, `comments_recent_test` (twins, starter, tab round trip), `node --check`. No browser run of the panel.

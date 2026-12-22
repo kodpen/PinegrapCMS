@@ -204,7 +204,7 @@ $standard_pages[] = array(
                             $para(lang('Messages about a work you asked about or a private viewing are written under the request itself.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary'),
-                                $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('My Private Viewings'), '{{page:my_viewings}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),

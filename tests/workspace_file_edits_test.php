@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // A heading list reads the blocks of code as the conversation draws them.
@@ -95,7 +96,7 @@ function test_workspace_file_edits_stale()
 // the replace moves the message only off the file it was read with.
 function test_workspace_file_edits_save_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($actions, "case 'ws_file_text_save':");
 	$save = substr($actions, (int) $start, 3200);
 
@@ -104,10 +105,10 @@ function test_workspace_file_edits_save_wiring()
 	pg_assert_true(strpos($save, "ws_file_text_encode(\$text, ws_file_text_source_encoding((int) \$message['file_id']))") !== false, 'the text save keeps the encoding it was read in');
 	pg_assert_same(2, substr_count($save, 'base64_encode($bytes)'), 'both the replace and the copy write those bytes');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_true(strpos($js, "api('ws_file_text_save', { message_id: message.id, file_id: data.file_id,") !== false, 'the window sends it');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
 	$start = strpos($source, 'function ws_message_file_replace(');
 	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
 

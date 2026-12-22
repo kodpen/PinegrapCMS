@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -112,7 +114,7 @@ function test_workspace_agent_door_guide_text_figures()
 	pg_assert_contains((string) WS_AGENT_DOOR_RECEIVER_SKEW, $text, 'the timestamp window');
 	pg_assert_same(10, WS_AGENT_KNOCK_TIMEOUT, 'the knock waits ten seconds');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
 	pg_assert_contains("'timeout'         => WS_AGENT_KNOCK_TIMEOUT", $source, 'the knock uses the same figure');
 }
 
@@ -205,7 +207,7 @@ function test_workspace_agent_door_guide_route()
 	pg_assert_same('WorkspaceAgentDoor', $routes[0]['returns'], 'the schema');
 	pg_assert_true(in_array('workspace.agent_door.get', array_column(ws_api_routes(), 'id'), true), 'merged into the routes');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
 	$start = strpos($source, 'function ws_api_agent_door(');
 	pg_assert_contains('$agent = ws_api_agent_caller();', substr($source, $start, 200), 'any key but the agent\'s own is refused');
 }
@@ -222,7 +224,7 @@ function test_workspace_agent_door_guide_wait_sentence()
 // The form's Push choice no longer says a knock never wakes an open session.
 function test_workspace_agent_door_guide_push_choice_line()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 	$start = strpos($source, '$doors = function');
 	$doors = substr($source, $start, strpos($source, '$out = \'\';', $start) - $start);
 
@@ -255,6 +257,6 @@ function test_workspace_agent_door_guide_box()
 	pg_assert_same('', ws_agent_door_box(array('kind' => 'model') + $agent), 'a model agent gets no box');
 	pg_assert_same('', ws_agent_door_box(array('kind' => 'claude') + $agent), 'Claude gets no box');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 	pg_assert_contains('ws_agent_start_box($agent)' . "\n" . '        . ws_agent_door_box($agent)', $source, 'drawn under the start text');
 }

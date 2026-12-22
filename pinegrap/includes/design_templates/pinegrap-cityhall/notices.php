@@ -466,10 +466,11 @@ $notice_widgets['notice_detail'] = array(
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $notice_details_text($notice_sample_key)), $bind('details'))),
                         )),
                         $el('div', 'pg-hide-if-empty mb-4', lang('Document'), array(
-                            $el('span', 'pg-field-value', lang('Value'), array(
-                                $link(lang('Download the document'), '#', 'btn btn-outline-primary px-4', array(),
-                                    array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'document'))),
-                            )),
+                            // The hidden value is the file itself: a link would
+                            // count as content on a notice without a document.
+                            $span('document.pdf', 'pg-field-value d-none', lang('Value'), $bind('document')),
+                            $link(lang('Download the document'), '#', 'btn btn-outline-primary px-4', array(),
+                                array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'document'))),
                         )),
                     ), '', '8'),
                     $col(array(

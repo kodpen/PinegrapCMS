@@ -18,15 +18,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_density_test_js()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 }
 
 // The rule bodies of backend.src.css whose selector names .ws-compact.
 function workspace_density_test_compact_rules()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
 
 	preg_match_all('/([^{}]*\.ws-compact[^{}]*)\{([^{}]*)\}/', $css, $matches, PREG_SET_ORDER);

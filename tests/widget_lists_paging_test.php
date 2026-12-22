@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _wlp_numbers($rows)
 {
 	return array_map(function ($row) {
@@ -113,21 +115,21 @@ function test_widget_lists_paging_drawn_in_the_surround()
 // when the design holds a page list.
 function test_widget_lists_paging_renderer_wiring()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($widgets, 'function _render_system_widget_form_list(');
 	$body = substr($widgets, (int) $start, (int) strpos($widgets, "\nfunction ", (int) $start + 10) - (int) $start);
-	pg_assert_contains("if (pg_sw_list_wanted('paging')) {
+	pg_assert_contains(pg_test_lf("if (pg_sw_list_wanted('paging')) {
         pg_sw_list_publish('paging', pg_sw_list_paging_rows(\$page_param, \$current_page, \$total_pages));
         \$pagination_html = '';
     } else {
         \$pagination_html = pg_sw_pagination_html(\$page_param, \$current_page, \$total_pages);
-    }", $body);
+    }"), $body);
 }
 
 // The editor offers the list in the form list, anywhere in the widget.
 function test_widget_lists_paging_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("extra: { listSource: 'paging.pages' }", $js);
 	pg_assert_contains("'paging.pages': {", $js);
 	pg_assert_contains("kinds: ['form_list_view', 'catalog_listing', 'search_results', 'comments'],", $js);
@@ -140,7 +142,7 @@ function test_widget_lists_paging_editor()
 // takes its records' width, not a full line (_sdFxLoopArea()).
 function test_widget_lists_paging_canvas_line()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("var shared = row && cs.flexWrap === 'nowrap' && _sdFxLoopHasSiblings(lw, p);", $js);
 	pg_assert_contains("'flex': shared ? '0 1 auto' : (row ? '0 0 100%' : '0 0 auto'), 'min-width': '0px'", $js);
 	pg_assert_contains("if (shared) want.width = 'auto';", $js);
@@ -203,24 +205,24 @@ function test_widget_lists_paging_in_the_catalog_surround()
 // their own pagination out only when the design holds a page list.
 function test_widget_lists_paging_catalog_and_search_wiring()
 {
-	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$catalog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	$start = strpos($catalog, 'function _render_system_widget_catalog_listing(');
 	$body = substr($catalog, (int) $start, (int) strpos($catalog, "\nfunction ", (int) $start + 10) - (int) $start);
-	pg_assert_contains("\$pagination_html = '';
+	pg_assert_contains(pg_test_lf("\$pagination_html = '';
     if (pg_sw_list_wanted('paging')) {
         pg_sw_list_publish('paging', pg_sw_list_paging_rows(\$page_param, \$current_page, \$total_pages));
-    } elseif (\$total_pages > 1) {", $body);
+    } elseif (\$total_pages > 1) {"), $body);
 
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($widgets, 'function _render_system_widget_search_results(');
 	$body = substr($widgets, (int) $start, (int) strpos($widgets, "\nfunction ", (int) $start + 10) - (int) $start);
 	pg_assert_contains("'pagination' => (\$total_pages > 1) ? '<!--pg-sr-pagination-->' : '',", $body);
-	pg_assert_contains("if (pg_sw_list_wanted('paging')) {
+	pg_assert_contains(pg_test_lf("if (pg_sw_list_wanted('paging')) {
         pg_sw_list_publish('paging', pg_sw_list_paging_rows(\$page_param, \$current_page, \$total_pages));
         \$pagination_html = '';
     } else {
         \$pagination_html = pg_sw_pagination_html(\$page_param, \$current_page, \$total_pages);
-    }", $body);
+    }"), $body);
 	// The list registers itself while the tree is drawn: the question is
 	// asked after the render, and the placeholder filled in both halves.
 	pg_assert_true(strpos($body, "_render_tree_node(\$split['static_tree'], 0, 0)") < strpos($body, "pg_sw_list_wanted('paging')"), 'asked after the render');

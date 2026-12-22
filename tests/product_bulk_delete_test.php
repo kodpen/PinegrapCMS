@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // No component refused: no message.
 function test_bundle_bulk_delete_refusal_none()
 {
@@ -42,7 +44,7 @@ function test_bundle_bulk_delete_refusal_counts()
 // marks the error after the loop.
 function test_edit_products_delete_counts_components()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 
 	pg_assert_true(strpos($src, 'pg_bundle_is_component($product_id)') !== false, 'component checked');
 	pg_assert_true(strpos($src, 'pg_bundle_bulk_delete_refusal($number_of_components)') !== false, 'refusal told');
@@ -52,9 +54,9 @@ function test_edit_products_delete_counts_components()
 // save and the list's quick edit do.
 function test_bulk_enable_marks_seo_stale()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 	pg_assert_true(preg_match('/\$sql_enabled = "enabled = [^\n]*seo_analysis_current = \'0\',/', $src) === 1, 'Modify Selected');
 
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 	pg_assert_true(strpos($src, '$sql_parts[] = "seo_analysis_current = \'0\'";') !== false, 'Catalog Manager');
 }

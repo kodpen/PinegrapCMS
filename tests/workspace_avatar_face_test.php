@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Each place in a workspace script where a face made by avatar() has its
 // className written over: "file: variable". Pure.
 function workspace_avatar_face_test_overwrites($file, $source)
@@ -54,7 +56,7 @@ function test_workspace_avatar_faces_keep_the_avatar_class()
 			continue;
 		}
 
-		$found = array_merge($found, workspace_avatar_face_test_overwrites(basename($path), (string) file_get_contents($path)));
+		$found = array_merge($found, workspace_avatar_face_test_overwrites(basename($path), (string) pg_test_read_source($path)));
 	}
 
 	pg_assert_same(array(), $found, 'no avatar() face loses .avatar to a className write');
@@ -62,7 +64,7 @@ function test_workspace_avatar_faces_keep_the_avatar_class()
 
 function test_workspace_checkin_face_sized_by_the_avatar_variable()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/\.ws-checkin-face \{[^}]*--bs-avatar-size:/', $css), 'the check-in answer face is sized through --bs-avatar-size');
 }

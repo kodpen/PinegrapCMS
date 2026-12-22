@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -32,7 +34,7 @@ require_once(__DIR__ . '/helpers/language_map.php');
 // The source of one function of agents_settings.php, up to the next one.
 function workspace_agent_door_double_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 	$from = strpos($source, 'function ' . $name . '(');
 	$to = ($from === false) ? false : strpos($source, "\nfunction ", $from + 10);
 

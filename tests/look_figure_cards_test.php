@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_figure_cards_test_source($path)
 {
 	$file = dirname(__DIR__) . '/pinegrap/' . $path;
 
-	return is_file($file) ? (string) file_get_contents($file) : '';
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
 }
 
 /**
@@ -40,7 +42,7 @@ function look_figure_cards_test_rule($css, $selector)
 
 function look_figure_cards_test_block()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: figure cards.');
 
 	if ($start === false) {
@@ -56,7 +58,7 @@ function look_figure_cards_test_block()
 // declarations, the value's size as the token that holds the report's 26 px.
 function test_figure_classes_draw_the_report_figure()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$block = look_figure_cards_test_block();
 
 	pg_assert_true($block !== '', 'the block is found');

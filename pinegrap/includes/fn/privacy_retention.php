@@ -373,7 +373,7 @@ function pg_privacy_rules_interval_limits()
  */
 function pg_privacy_rules_never_entries()
 {
-    return array('erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'order_documents');
+    return array('erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_document_mails', 'order_documents');
 }
 
 /**
@@ -1283,9 +1283,12 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * A queue number taken, a visit tied to the contact and a journey row
  * (newsletter, campaign click, download) write neither the contact nor an
  * order, so without them the passive contacts rule took a person who came
- * yesterday. Pure.
+ * yesterday. Neither do a booking and the appointment itself, a chat on
+ * the site, a WhatsApp message or a mail received and a survey answered.
+ * Pure.
  *
- * @param array $scope  order_ids, form_ids, contact_ids, emails, phones
+ * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
+ *                      phones, feedback_hashes
  * @return array  list of array(table, column, where)
  */
 function pg_privacy_rule_activity_checks(array $scope)
@@ -1293,6 +1296,11 @@ function pg_privacy_rule_activity_checks(array $scope)
     $list = function ($key) use ($scope) {
         return isset($scope[$key]) ? (array) $scope[$key] : array();
     };
+
+    $bookings = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('user_id', $list('user_ids')),
+        _pg_privacy_export_in('email', $list('emails')),
+    ));
 
     return array(
         array('orders', 'order_date', _pg_privacy_export_in('id', $list('order_ids'))),
@@ -1304,12 +1312,32 @@ function pg_privacy_rule_activity_checks(array $scope)
         ))),
         array('lead_visits', 'started_at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
         array('contact_journey', 'at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
+        array('bookings', 'created_at', $bookings),
+        array('bookings', 'start_at', $bookings),
+        array('chat_conversations', 'last_message_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('party_email', $list('emails')),
+            _pg_privacy_export_in('initiator_user_id', $list('user_ids')),
+        ))),
+        array('whatsapp_inbox', 'received_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('from_number', $list('phones')),
+            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+        ))),
+        array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('customer_email', $list('emails')),
+            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            _pg_privacy_export_in('user_id', $list('user_ids')),
+        ))),
+        array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            _pg_privacy_export_in('person_hash', $list('feedback_hashes')),
+        ))),
     );
 }
 
 /**
  * Whether a person did anything since the cutoff: an order, a form
  * submission, a queue number, a visit or journey row tied to their contact,
+ * a booking, a message or a survey answer (pg_privacy_rule_activity_checks()),
  * a sign-in, a change to their contact, a consent answer; or holds a
  * volunteer profile they have not left, or left since.
  *
@@ -1471,13 +1499,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             $input = array('user_id' => (int) $row['user_id']);
         }
 
-        $files = db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND (form_id = '" . $id . "')");
+        $revision_form_ids = pg_privacy_erase_revision_form_ids(array($id), array());
+        $files = pg_privacy_erase_form_file_ids(_pg_privacy_export_in('form_id', array($id)), $revision_form_ids);
 
         if (pg_schema_has('form_signatures', 'file_id')) {
             $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND (form_id = '" . $id . "')"));
         }
 
-        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => pg_privacy_erase_revision_form_ids(array($id), array()));
+        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids);
     } else {
         $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();

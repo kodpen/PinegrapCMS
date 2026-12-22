@@ -144,3 +144,16 @@ function test_charity_donate_links_classes_and_words()
 		}
 	}
 }
+
+// Shared keys whose Turkish says another thing: For reads Bağlı alan,
+// Account name reads Cari adı, Received reads Alınan, and Volunteer is the
+// call "Gönüllü Ol", not a person's label.
+function test_charity_no_word_of_another_thing()
+{
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-charity/*.php') as $file) {
+		$src = file_get_contents($file);
+		foreach (array("lang('For')", "lang('Account name')", "lang('Received')", "request_detail(lang('Volunteer')") as $k) {
+			pg_assert_false(strpos($src, $k) !== false, basename($file) . " has no $k");
+		}
+	}
+}

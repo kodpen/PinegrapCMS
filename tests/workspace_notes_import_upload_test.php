@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 
 // The part of a source file from $start up to $end (or the end of the file).
@@ -38,7 +39,7 @@ function pg_test_notes_upload_between($source, $start, $end)
 // openImport() in workspace.js.
 function pg_test_notes_upload_screen()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	return pg_test_notes_upload_between($script, 'function openImport()', 'function attach(files)');
 }
@@ -47,7 +48,7 @@ function pg_test_notes_upload_screen()
 // source: lang('…') and ws_js_template('…', n) alike.
 function pg_test_notes_upload_texts($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$body = pg_test_notes_upload_between($source, 'function ' . $function . '()', "\n}\n");
 	$texts = array();
 
@@ -126,14 +127,14 @@ function test_workspace_notes_import_upload_extensions_are_one_list()
 {
 	pg_assert_same(array('md', 'markdown', 'txt', 'zip', 'enex', 'html', 'htm'), ws_note_import_extensions());
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 	$stage = pg_test_notes_upload_between($source, 'function ws_note_import_stage(', "\n}\n");
 
 	pg_assert_true($stage !== '', 'ws_note_import_stage() is found');
 	pg_assert_true(strpos($stage, 'ws_note_import_extensions()') !== false, 'the stage reads the list');
 	pg_assert_false(strpos($stage, "'markdown', 'txt'") !== false, 'and keeps no copy of it');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($screen, "'types' => ws_note_import_extensions()") !== false, 'the screen config carries it');
 }
@@ -143,7 +144,7 @@ function test_workspace_notes_import_upload_extensions_are_one_list()
 // Log.
 function test_workspace_notes_import_upload_stage_logs_server_faults_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 	$stage = pg_test_notes_upload_between($source, 'function ws_note_import_stage(', "\n}\n");
 
 	pg_assert_true($stage !== '', 'ws_note_import_stage() is found');
@@ -162,7 +163,7 @@ function test_workspace_notes_import_upload_stage_logs_server_faults_only()
 // hold every other request of the person for as long as staging runs.
 function test_workspace_notes_import_upload_session_let_go_before_staging()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_import.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_notes_import.php');
 	$upload = pg_test_notes_upload_between($source, "if (\$step === 'upload') {", "\n}\n");
 
 	$kept = strpos($upload, "\$_SESSION['software']['ws_notes_import'] = \$upload_token;");
@@ -181,7 +182,7 @@ function test_workspace_notes_import_upload_session_let_go_before_staging()
 
 	pg_assert_true(($calls > 0) && ($calls === $guarded), 'never called unguarded');
 
-	$library = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
+	$library = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 
 	pg_assert_true(strpos($library, 'function ws_note_import_stage($viewer, $files, $token = \'\')') !== false, 'the stage takes the token');
 }
@@ -308,7 +309,7 @@ function test_workspace_notes_import_upload_moving_bar_shows_stripes()
 {
 	pg_assert_true(strpos(pg_test_notes_upload_screen(), "'progress-bar progress-bar-striped progress-bar-animated'") !== false, 'the moving bar is striped and animated');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array('.ws-progress .progress-bar {', '.ws-progress.ws-progress-full .progress-bar {') as $selector) {
 		$rule = pg_test_notes_upload_between($css, "\n" . $selector, '}');

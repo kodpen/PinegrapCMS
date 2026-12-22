@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function featured_new_items_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/edit_featured_and_new_items.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/edit_featured_and_new_items.php');
 }
 
 function test_featured_new_items_table_is_not_a_datatable()
@@ -209,7 +211,7 @@ function test_featured_new_items_posted_fields_unchanged()
 	pg_assert_contains('<input type="search" form="pg_fn_filter" name="query" id="pg_fn_search"', $source, 'the search box belongs to the search form, not the save');
 	pg_assert_contains('<form id="pg_fn_filter" action="edit_featured_and_new_items.php" method="get"', $source);
 
-	$script = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/featured_new_items.js');
+	$script = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/featured_new_items.js');
 	foreach (array('.remove(', 'removeChild', '.disabled', 'innerHTML', 'setAttribute(\'name\'', 'removeAttribute(\'name\'') as $never) {
 		pg_assert_false(strpos($script, $never) !== false, 'the script never takes a box out of the post: ' . $never);
 	}

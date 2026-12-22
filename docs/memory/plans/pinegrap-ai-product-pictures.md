@@ -9,7 +9,7 @@ priority: 6
 - Read against the code by the architect:
   - A product change already takes `images`, on a create too (`workspace/workspace-product-reach-change.md`), and Pinegrap AI can keep a canvas drawing as a file; but its guide (`ws_ai_changes_guide()`, `includes/workspace/ai.php`) has no line on these kinds, so it did not offer them and said it could not.
   - It wrote the product's name into Product ID / SKU (`products.name`) and a sentence into Product Name (`short_description`, the name customers see; `commerce/product-name-label.md`): the card listed "Silk Scarf Ivory", the made records read "Ivory silk scarf with a hand-rolled edge".
-  - A bulk card of new products carries no pictures, and one card cannot give many products their pictures.
+  - One card cannot give many products their pictures.
   - No screen says a product goes on sale without a picture.
 
 ## What does every step keep?
@@ -20,10 +20,10 @@ priority: 6
 ## Which steps are there?
 - AP1 (S) The guide and the field names. `ws_ai_changes_guide()` describes the product kinds it lacks (pictures, options, compare-at price, prices by market, catalog name), says that a drawing kept from the Artifact Canvas is a file a product can take, and names the two name fields as the panel does. The product kind's field descriptions and the bulk card's sample say "Product Name" and "Product ID / SKU". A test pins the lines.
   - Its PR also proposes, in its body and for the owner to place, one line for Pinegrap AI's general instruction (his text, changed by him alone): never say that something cannot be done before reading the tools offered.
-- AP2 (M) after AP1: a bulk row of new products carries `images`, written once each product is made, with the single create's checks; the card's sample says how many pictures a row brings.
-- AP3 (M) after AP2: a placeholder. A row may ask for one; the server draws a plain tile with the product's name (`includes/fn/image_draw.php`) and keeps it in one folder, "Product placeholders", made on first use. A picture in that folder is a placeholder everywhere it is read; no mark is stored.
+- AP2 is not a step: a bulk row of new products already carries `images` (found while AP1 was written); what was left of it is in AP3.
+- AP3 (M) after AP1: the bulk card's sample says how many pictures a row brings; and a placeholder. A row may ask for one; the server draws a plain tile with the product's name (`includes/fn/image_draw.php`) and keeps it in one folder, "Product placeholders", made on first use. A picture in that folder is a placeholder everywhere it is read; no mark is stored.
 - AP4 (S) after AP3: a product put on sale with no picture, or with only a placeholder, gets a warning line, never a refusal: on Edit Product, in the Workspace's quick create and on the change card that puts it on sale. The products list gets a filter for it.
-- AP5 (M) after AP2: one card gives many products their pictures: rows of a product and its file names, one approval. A read tool pairs the image files of a folder with products by SKU at the start of the file name; Pinegrap AI proposes the pairs it found and names the files it could not place.
+- AP5 (M) after AP1: one card gives many products their pictures: rows of a product and its file names, one approval. A read tool pairs the image files of a folder with products by SKU at the start of the file name; Pinegrap AI proposes the pairs it found and names the files it could not place.
 
 ## Close-out
 - Each step writes its file in `workspace/` and corrects `workspace-product-reach-change.md` and `workspace-bulk-create.md`. By the architect after AP5: this file is deleted.

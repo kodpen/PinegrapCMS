@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function whatsapp_forms_test_fields()
 {
 	return array(
@@ -120,15 +122,15 @@ function test_whatsapp_forms_components()
 
 function test_whatsapp_forms_wiring()
 {
-	pg_assert_contains('includes/fn/whatsapp_forms.php', file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'));
+	pg_assert_contains('includes/fn/whatsapp_forms.php', pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'));
 
-	$mails = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
+	$mails = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 	pg_assert_contains("if (empty(\$mail['fee_owed'])) {\n        pg_whatsapp_form_message(\$page_id, \$form_id);", $mails, 'held while a fee is owed');
 
-	$page_form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$page_form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains('pg_whatsapp_form_section_html($page_id)', $page_form);
 	pg_assert_contains('pg_whatsapp_form_save($page_id, $_POST, USER_ID);', $page_form);
 
-	pg_assert_contains('pg_whatsapp_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'));
-	pg_assert_contains('pg_whatsapp_form_errors($page_type, $page_id, $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php'));
+	pg_assert_contains('pg_whatsapp_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'));
+	pg_assert_contains('pg_whatsapp_form_errors($page_type, $page_id, $_POST)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php'));
 }

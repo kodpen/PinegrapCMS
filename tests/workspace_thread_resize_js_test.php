@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_agent_card_js_test.php');
 
 // From the panel's limits to the window's resize listener: the resizer, its
@@ -203,7 +204,7 @@ console.log(JSON.stringify({ keptWhileDragging: keptWhileDragging, afterHover: a
 // resizer's. Marked rows out of sight are not laid out, but on paper.
 function test_workspace_thread_resize_css()
 {
-	$css = preg_replace('#/\*.*?\*/#s', '', (string) pg_css_bundle_text('assets/css/backend.min.css'));
+	$css = preg_replace('#/\*.*?\*/#s', '', (string) pg_test_css_bundle_text('assets/css/backend.min.css'));
 	$compact = preg_replace('/\s+/', '', $css);
 
 	pg_assert_true(strpos($compact, "@property--ws-thread-w{syntax:'*';inherits:false;}") !== false, '--ws-thread-w is not inherited');

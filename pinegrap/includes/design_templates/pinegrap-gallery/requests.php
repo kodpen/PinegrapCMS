@@ -270,7 +270,7 @@ $request_pages[] = array(
     'title'            => lang('Private Viewings Online'),
     'meta_description' => lang('Book a private viewing at the gallery online: pick a free time, and it is yours as soon as you confirm.'),
     'tree'             => $page(array(
-        $page_header(lang('Private Viewings Online'), lang('Pick the kind of viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $page_header(lang('Private Viewings Online'), lang('Pick the kind of private viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -423,8 +423,8 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $request
 $viewing_row = function ($staff = false) use ($el, $span, $icon, $bind, $request_row, $viewing_when, $sample_exhibition, $sample_party, $viewing_statuses) {
     return $request_row($staff, $sample_exhibition, 'exhibition', lang('Exhibition'), $viewing_statuses[0], array(
         $el('span', 'd-inline-flex align-items-center gap-1', lang('When'), array_merge(array($icon('bi-calendar-event')), $viewing_when())),
-        $el('span', 'd-inline-flex align-items-center gap-1', lang('Party'), array(
-            $icon('bi-people'), $span($sample_party, '', lang('Party'), $bind('party')),
+        $el('span', 'd-inline-flex align-items-center gap-1', lang('Number of people'), array(
+            $icon('bi-people'), $span($sample_party, '', lang('Number of people'), $bind('party')),
         )),
     ));
 };
@@ -455,7 +455,7 @@ $mail_viewing = function () use ($mail_box, $mail_line, $span, $bind, $viewing_w
     return $mail_box(array(
         $mail_line(lang('Exhibition'), array($span($sample_exhibition, '', lang('Exhibition'), $bind('exhibition')))),
         $mail_line(lang('When'), $viewing_when()),
-        $mail_line(lang('Party'), array($span($sample_party, '', lang('Party'), $bind('party')))),
+        $mail_line(lang('Number of people'), array($span($sample_party, '', lang('Number of people'), $bind('party')))),
         $mail_line(lang('Notes'), array($span($sample_note, '', lang('Notes'), $bind('notes')))),
     ), lang('Private Viewing'));
 };
@@ -729,7 +729,7 @@ $request_widgets = array(
             $field('gl-vw-exhibition', lang('Exhibition'), $select('gl-vw-exhibition', 'exhibition', lang('Choose an exhibition'), $exhibition_choices, true, '', array('url_param' => 'exhibition'))),
             $row(array(
                 $col(array($field('gl-vw-date', lang('Preferred day'), $input('gl-vw-date', 'date', 'viewing_date', 'off', true, $not_before_today))), '6'),
-                $col(array($field('gl-vw-party', lang('Party'), $select('gl-vw-party', 'party', '', $party_choices, true, $party_choices[0]))), '6'),
+                $col(array($field('gl-vw-party', lang('Number of people'), $select('gl-vw-party', 'party', '', $party_choices, true, $party_choices[0]))), '6'),
             ), '3'),
             $radios('gl-vw-time', 'time_of_day', lang('Time of day'), $time_radios, $time_choices[1]),
             $field('gl-vw-notes', lang('Notes'), $textarea('gl-vw-notes', 'notes', 3, false), 'mb-3',
@@ -753,7 +753,7 @@ $request_widgets = array(
             lang('Thank you, your request has reached the gallery. We confirm the time here and by e-mail.'),
             array_merge(
                 $detail(lang('When'), '', lang('When'), $viewing_when(), true),
-                $detail(lang('Party'), '', lang('Party'), $bound($sample_party, 'party')),
+                $detail(lang('Number of people'), '', lang('Number of people'), $bound($sample_party, 'party')),
                 $detail(lang('Name'), '', lang('Name'), $sender_name(), true),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),

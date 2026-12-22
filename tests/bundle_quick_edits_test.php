@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Only a bundle priced as the sum of its products takes no price of its own.
 function test_bundle_price_is_summed()
 {
@@ -33,7 +35,7 @@ function test_bundle_price_is_summed()
 // a sum bundle's price, reading the bundle columns only when they exist.
 function test_catalog_quick_edit_refuses_bundle_writes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
 
 	pg_assert_contains("(pg_bundles_ready() ? ', bundle, bundle_pricing' : '')", $source, 'bundle columns read when ready');
 	pg_assert_contains("if (pg_bundle_price_is_summed(\$quick_row)) {\n            respond(array('status' => 'error', 'message' => lang('A bundle priced as the sum of its products takes no price of its own.')));", $source, 'sum bundle price refused');
@@ -47,7 +49,7 @@ function test_catalog_quick_edit_refuses_bundle_writes()
 // A short description that really changed marks the SEO score stale.
 function test_catalog_quick_edit_description_marks_seo_stale()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
 
 	pg_assert_contains("if ((\$quick_field === 'short_description') && \$quick_changed) {\n        \$quick_sql .= \", seo_analysis_current = '0'\";", $source, 'stale mark');
 	pg_assert_true(strpos($source, "\$quick_sql .= \", seo_analysis_current = '0'\";") < strpos($source, 'UPDATE products'), 'set before the write');
@@ -56,7 +58,7 @@ function test_catalog_quick_edit_description_marks_seo_stale()
 // The Products list refuses a sum bundle's price with code 'bundle'.
 function test_products_list_quick_price_refuses_sum_bundle()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 	pg_assert_contains("(pg_bundles_ready() ? ', bundle, bundle_pricing' : '')", $source, 'bundle columns read when ready');
 	pg_assert_contains("if (pg_bundle_price_is_summed(\$current)) {\n                return array('ok' => false, 'code' => 'bundle', 'message' => lang('A bundle priced as the sum of its products takes no price of its own.'));", $source, 'sum bundle price refused');

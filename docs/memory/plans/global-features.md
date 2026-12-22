@@ -21,7 +21,7 @@ priority: 5
   - QuickBooks and Xero sync: done, `api/accounting-sync-rules.md`.
   - Global sales channels (Amazon, eBay, Etsy, TikTok Shop): done, `commerce/marketplace-global-channels.md`.
 - A census is memory only; after it the architect writes the build's steps and asks the owner what is his.
-- All nine are done. Left of this file: the further panel languages. French and Spanish have their plans (`plans/panel-language-french.md`, `-spanish.md`, owner 2026-12-22); Arabic with the right-to-left panel is not named yet.
+- All nine are done. Left of this file: the further panel languages. French and Spanish are added by plans of their own (owner 2026-12-22), deleted as they close; Arabic with the right-to-left panel is not named yet.
 
 ## What does every plan of the list keep?
 - Running sites keep working: a feature is off until its owner turns it on, and a shop that sells in one country and one currency sees nothing new at checkout.

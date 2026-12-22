@@ -156,8 +156,9 @@
         });
 
         var custom = tick(t('resizeCustom'), s.custom.on, function (on) { s.custom.on = on; });
-        var side = function (key, label) {
-            var f = X.numField({ value: s.custom[key], label: label, letter: String(label || '').charAt(0).toLocaleUpperCase(), unit: 'px', min: 16, max: 8000, step: 1,
+        var letters = M.sizeLetters(t('width'), t('height'));
+        var side = function (key, letter, label) {
+            var f = X.numField({ value: s.custom[key], label: label, letter: letter, unit: 'px', min: 16, max: 8000, step: 1,
                 change: function (v) {
                     s.custom[key] = String(v);
 
@@ -179,7 +180,7 @@
         };
 
         list.appendChild(custom.row);
-        list.appendChild(el('div', { class: 'pgie-size pgie-resize-custom' }, [side('w', t('width')), el('span', { text: '\u00d7', 'aria-hidden': 'true' }), side('h', t('height'))]));
+        list.appendChild(el('div', { class: 'pgie-size pgie-resize-custom' }, [side('w', letters[0], t('width')), el('span', { text: '\u00d7', 'aria-hidden': 'true' }), side('h', letters[1], t('height'))]));
         go.addEventListener('click', function () { self.resizeMake(); });
 
         box.appendChild(list);

@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_lists_test.php');
 
 // A parsed node as the plain tree the Node script turns back into nodes.
@@ -432,7 +433,7 @@ function test_workspace_editor_paste_wiring()
 	pg_assert_true(strpos($source, "surface.addEventListener('paste', function (event) {\n            paste(surface, event, singleLine);") !== false, 'surfaces paste through paste()');
 	pg_assert_true(strpos(workspace_editor_lists_test_method('setMarkup'), 'markupNodes(blocks, labels, this.options.removeLabel)') !== false, 'a stored text and a paste are read alike');
 
-	$workspace = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($workspace, 'pasteFiles: options.pasteFiles') !== false, 'richField() passes pasteFiles on');
 	pg_assert_true(strpos($workspace, 'pasteFiles: function (files) { attach(files); }') !== false, 'a note attaches a pasted picture');

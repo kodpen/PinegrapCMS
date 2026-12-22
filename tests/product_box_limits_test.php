@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function product_box_limits_test_read($path)
 {
-	return (string) file_get_contents(__DIR__ . '/../pinegrap/' . $path);
+	return (string) pg_test_read_source(__DIR__ . '/../pinegrap/' . $path);
 }
 
 /**

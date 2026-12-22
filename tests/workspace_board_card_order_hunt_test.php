@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -30,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 // The text of a function in a file of the module.
 function board_card_order_php($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -104,7 +106,7 @@ function test_workspace_board_card_order_hidden_cards_are_not_numbered()
 // The text of a function of the board's script, up to the next one.
 function board_card_order_js($name)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	$start = strpos($js, '    function ' . $name . '(');
 
 	if ($start === false) {

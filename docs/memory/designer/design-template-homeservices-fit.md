@@ -1,6 +1,6 @@
 ---
 name: design-template-homeservices-fit
-description: Home Services 2.0.0 browser fixes: the header opens out at 1200 px, the price tables' scroll boxes are positioned, dark tertiary bands mix their text colour lighter; why and the numbers
+description: Home Services browser fixes: the header opens out at 1200 px, price tables' scroll boxes, the text colour of dark tertiary bands, the Google reviews' place on Customer Reviews
 ---
 
 ## Why does the header open out at 1200 px?
@@ -16,6 +16,10 @@ description: Home Services 2.0.0 browser fixes: the header opens out at 1200 px,
 - Small text there failed: the account bar's emergency number and the login region's sign-up button, the page headers' Home link (`link-secondary`, 4.3:1), the eyebrows of the grey sections.
 - The template's User Styles mix the colour 10% darker (light) or 15% lighter (dark) on the band, like the other ferry to photo templates: [[design-template-page-fit]]. The first fix, `--bs-primary-text-emphasis`, gave 3.85:1 with Midnight and was replaced.
 - Measured by setting `data-bs-theme` on the page with transitions off: a hidden browser pane does not run transitions, so a colour read right after the switch is still the old one.
+
+## Where do the Google reviews stand on Customer Reviews?
+- In the Testimonials section, under the site's own reviews (2.2.1). They had a section of their own, and the widget prints nothing until Google Reviews is set up, so a new site showed an empty band there (PR #17768).
+- Test: `test_homeservices_assembly_google_reviews_leave_no_empty_band`.
 
 ## How is it tested?
 - `test_homeservices_assembly_header_tables_and_dark_bands` (`tests/design_template_homeservices_assembly_test.php`).

@@ -20,12 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
 require_once(dirname(__DIR__) . '/tools/look_rules.php');
 
 function test_look_examples_classes_are_rules_and_drawn()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$sections = pg_look_examples('light');
 
 	pg_assert_true(count($sections) >= 7, 'type, buttons, choice, tiles, fields, cards, rows');
@@ -137,7 +138,7 @@ function test_look_examples_starting_point_sheet()
 	pg_assert_contains('id="dark_look_start_signin"', $html, 'the pane\'s theme keeps the ids apart');
 	pg_assert_contains('name="dark_look_start"', $html, 'and the radio group');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('Look A: starting-point cards.', $css, 'the recipe in its own block');
 	pg_assert_same(3, substr_count($html, 'class="drawer-header p-5 pb-1 d-block"'), 'the head\'s padding as #api_new measures: 16 16 4 16');
 	pg_assert_same(3, substr_count($html, 'class="drawer-body p-5"'), 'the body\'s 16 px');
@@ -182,7 +183,7 @@ function test_look_examples_numbered_steps_drawer()
 	pg_assert_same(0, substr_count($html, 'pg-button-fill'), 'no filled button: the window\'s Save is the one');
 	pg_assert_contains('class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Set up on claude.ai')), $html, 'one quiet button opens it');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-stepper-cards > .stepper-item > * { grid-column: 2; }', $css, 'a step with several children keeps them in the content column');
 	pg_assert_true((bool) preg_match('/class="drawer-header border-bottom[^"]*\bp-5"/', $html), 'the standing frame has the real drawer\'s 16 px');
 	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-violet', $html, 'Claude\'s tile in the head, as the real drawer');
@@ -192,8 +193,8 @@ function test_look_examples_numbered_steps_drawer()
 function test_look_examples_phone_pane()
 {
 	$pane = pg_look_examples_phone_pane();
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/design_examples.php');
 
 	preg_match_all('/<h3 class="pg-title-status" id="pg_look_phone_([^"]+)"/', $pane, $drawn);
 	pg_assert_same(array('drawer', 'round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
@@ -218,7 +219,7 @@ function test_look_examples_mail_patterns_in_order()
 
 	pg_assert_same($mail, array_slice($ids, -9), 'the e-mail drawing\'s seven parts, the confirm History takes back, then the switch rows, close the Patterns group');
 	pg_assert_same(array('pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), array_keys(array_filter(array_column(pg_look_examples_patterns('light'), 'phone', 'id'))), 'the phone pane takes the settings pane, the form drawer, the choice cards and the step line');
-	pg_assert_contains('Look A: tabs with a state, value rows, choice cards, step line, provider', (string) pg_css_bundle_text('assets/css/backend.min.css'), 'the recipes in their own block');
+	pg_assert_contains('Look A: tabs with a state, value rows, choice cards, step line, provider', (string) pg_test_css_bundle_text('assets/css/backend.min.css'), 'the recipes in their own block');
 }
 
 function test_look_examples_tabs_with_a_state()
@@ -232,7 +233,7 @@ function test_look_examples_tabs_with_a_state()
 	pg_assert_contains('pg-tone-amber" title="' . h(lang('Sign-in needed')) . '"', $html, 'waiting on the person amber');
 	pg_assert_contains('pg-tone-gray" title="' . h(lang('No box')) . '"', $html, 'nothing set up gray');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true(preg_match('/\.pg-seg-tall \.pg-seg-item \{\s*height: 34px;/', $css) === 1, '34 px items');
 }
 
@@ -261,7 +262,7 @@ function test_look_examples_choice_cards()
 	pg_assert_same(0, substr_count($html, 'pg-button-fill'), 'no filled button in the pattern');
 	pg_assert_contains('name="dark_look_way"', $html, 'the pane keeps the radio groups apart');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true(preg_match('/@media \(min-width: 576px\) \{\s*\.pg-start\.pg-start-choice \{\s*grid-template-columns: 1fr 1fr;/', $css) === 1, 'two a row, one under 576 px');
 	pg_assert_contains('box-shadow: inset 0 0 0 2px var(--pg-accent), 0 0 0 4px', $css, 'the chosen card\'s ring');
 }
@@ -276,7 +277,7 @@ function test_look_examples_step_line()
 	pg_assert_same(3, substr_count($html, 'stepper-item is-done'), 'step 2 has one finished step, step 3 two');
 	pg_assert_true(preg_match('/<li[^>]*>\s*\d/', $html) === 0, 'the number is never written in the markup');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('content: "\F26E";', $css, 'a finished step shows the check');
 	pg_assert_contains('.pg-steps .stepper-item:not([aria-current="step"]) > .pg-steps-name {', $css, 'on a phone the other steps keep their numbers');
 }
@@ -291,7 +292,7 @@ function test_look_examples_provider_sign_in()
 	pg_assert_same(0, substr_count($html, 'pg-button'), 'neither takes a look A button class');
 	pg_assert_same(0, substr_count($html, 'pg-tone-'), 'nor a tone');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("height: 40px;\n  border: 1px solid #747775;\n  border-radius: 4px;\n  color: #1f1f1f;", $css, 'Google\'s light button');
 	pg_assert_contains("height: 41px;\n  border: 1px solid #8c8c8c;\n  border-radius: 0;\n  color: #5e5e5e;", $css, 'Microsoft\'s light button');
 }
@@ -345,14 +346,14 @@ function test_look_examples_switch_rows()
 	pg_assert_same(0, substr_count($html, 'pg-button-fill'), 'no filled button: the window\'s Save is the one');
 	pg_assert_contains('class="pg-group-label-count"', $html, 'the count beside the group label');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-set-switch-row:has(> .pg-switch:not(:checked)) .pg-icon-tile', $css, 'a switch turned off greys the tile at once');
 }
 
 function test_look_examples_screen_gate_and_link()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
-	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/design_examples.php');
+	$registry = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 
 	pg_assert_contains("validate_area_access(\$user, 'designer');", $screen, 'Designer and above');
 	pg_assert_contains("pg_look_examples_pane('light')", $screen, 'the light pane');
@@ -462,7 +463,7 @@ function test_look_examples_assist_record()
 	pg_assert_same(0, substr_count($html, ' id="'), 'no ids, so both panes draw it');
 
 	// The same parts as the canvas draws, in the same order.
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
 		pg_assert_contains($class, $script, $class);
@@ -471,8 +472,8 @@ function test_look_examples_assist_record()
 
 function test_look_examples_rounder_parts()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$section = pg_look_examples_round_section('light');
 
 	pg_assert_same('round', $section['id'], 'the rounder parts are a part of the screen');
@@ -538,7 +539,7 @@ function test_look_examples_draw_the_looks_without_a_side_bar()
 	pg_assert_contains('role="img" aria-label="' . h(lang('Urgent')) . '" title="' . h(lang('Urgent')) . '"', $sections['state']['html'], 'a dot is named and titled by its word');
 
 	// The looks themselves draw no bar on a left edge.
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
 	$from = strpos($css, 'Look A: without a side bar.');
 	pg_assert_true($from !== false, 'the look block is in backend.src.css');
 	$from = strrpos(substr($css, 0, $from), '/* ====');
@@ -584,7 +585,7 @@ function test_look_examples_assistant_talk()
 	pg_assert_same(1, count(array_filter(array_column($running['work'], 'wait'))), 'a piece waiting for a tab');
 	pg_assert_contains('124 / 300', implode(' ', array_column($running['work'], 'text')), 'how far it got');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/design_examples.php');
 	pg_assert_contains('pg_look_examples_talk_data()', $screen, 'the samples printed once');
 	pg_assert_contains("pg_js_bundle_tags_once('assets/js/pg_assistant.min.js')", $screen, 'the talk\'s own script');
 	pg_assert_contains('send: sample', $screen, 'every request answered by the sample');
@@ -595,7 +596,7 @@ function test_look_examples_assistant_talk()
 // gives one; api.php's by default.
 function test_look_examples_assistant_talk_sender()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	$from = strpos($js, '    function mount(holder, data, opts) {');
 	$to = strpos($js, "\n    window.pgAssistantTalk = ");
 	$mount = substr($js, $from, $to - $from);

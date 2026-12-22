@@ -132,3 +132,23 @@ function test_design_template_member_gift_magazine_ad_zone_and_letters()
 	pg_assert_same(array('{{tab:blog_post}}'), $letters['recent_page_ids'], 'the letters under the stories');
 	pg_assert_same((int) $letters['recent_limit'], pg_comments_recent_options($letters)['limit'], 'the widget takes the limit it is given');
 }
+
+// A person's photo in the staff directory keeps a small circle of equal
+// sides: without a size it is drawn as large as the uploaded file.
+function test_design_template_member_gift_staff_photos_have_a_size()
+{
+	foreach (array('pinegrap-gym', 'pinegrap-magazine', 'pinegrap-charity', 'pinegrap-travel') as $id) {
+		$photos = 0;
+		$tpl = _tpl_threads_tpl($id);
+		foreach (_tpl_threads_nodes($tpl['widgets']['staff_directory']['tree']) as $n) {
+			if (_tpl_threads_binding($n, 'src') !== 'photo') continue;
+			$photos++;
+			$class = isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '';
+			if (strpos($class, 'pg-circle-') !== false) continue;
+			$width = isset($n['props']['width']) ? (int) $n['props']['width'] : 0;
+			$height = isset($n['props']['height']) ? (int) $n['props']['height'] : 0;
+			pg_assert_true($width > 0 && $width <= 160 && $width === $height, "$id: the photo has a small size of equal sides");
+		}
+		pg_assert_same(1, $photos, "$id: the directory card shows the photo");
+	}
+}

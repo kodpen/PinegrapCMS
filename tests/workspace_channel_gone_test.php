@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of a file under pinegrap/.
 function workspace_channel_gone_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . '() is in ' . $file);
@@ -101,10 +102,10 @@ function test_workspace_channel_gone_writes_lines_and_tells_the_new_owner()
 	pg_assert_contains("ws_notify(\$next, 'owner'", $tell);
 	pg_assert_true(strpos($tell, '$next === (int) $actor_id') < strpos($tell, 'ws_notify('), 'never the actor');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');
 
 	pg_assert_same(1, substr_count($source, 'ws_notify('), 'the owner notification is the only one');
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php'));
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php'));
 }
 
 // Deleting an account takes it out of its channels while its name can still
@@ -133,7 +134,7 @@ function test_workspace_channel_gone_doors()
 	pg_assert_contains('ws_user_in_team_now(', $people);
 
 	foreach (array('edit_user.php', 'delete_users.php', 'includes/api/resources/users.php') as $file) {
-		pg_assert_true((bool) preg_match('/pg_user_delete\(\$[a-z_]+, \(int\) \$[a-z]+\[\'id\'\]\)/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file . ' names who deletes');
+		pg_assert_true((bool) preg_match('/pg_user_delete\(\$[a-z_]+, \(int\) \$[a-z]+\[\'id\'\]\)/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file)), $file . ' names who deletes');
 	}
 }
 
@@ -141,7 +142,7 @@ function test_workspace_channel_gone_doors()
 // may run twice.
 function test_workspace_channel_gone_upgrade_step()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true((bool) preg_match('/\tupgrade_2026_11_0_ws_channel_owner_gone\(\); +\/\/ 11\.0\.\d+/', $file), 'called from upgrade_to_2026_11_0() with its label');
 

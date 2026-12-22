@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
 
 // The country codes the baseline's countries rows carry.
 function install_region_test_baseline_countries()
 {
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$sql = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	preg_match_all("/^\\('\\d+','[^']*','([A-Z]{2})',/m", $sql, $matches);
 
 	return $matches[1];
@@ -189,7 +190,7 @@ function test_install_region_links_follow_their_zone()
 // The columns the baseline's shipping_methods table has.
 function install_region_test_shipping_method_columns()
 {
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$sql = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	preg_match('/^CREATE TABLE `shipping_methods` \\((.*?)\n\\)/ms', $sql, $table);
 	preg_match_all('/^  `([a-z0-9_]+)`/m', $table[1], $columns);
 

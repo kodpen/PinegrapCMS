@@ -312,6 +312,9 @@ $membership_widgets = array(
                 $detail(lang('Date of Birth'), '', lang('Date of Birth'), $bound($sample_birth, 'birth_date')),
                 $detail(lang('Address'), '', lang('Address'), $bound($sample_address, 'address')),
                 $detail(lang('Proof of Address'), 'text-break', lang('Proof of Address'), array(
+                    // A link counts as content even without an address, so the
+                    // file itself is the value the row is judged by.
+                    $span('proof-of-address.pdf', 'pg-field-value d-none', lang('Value'), $bind('proof_of_address')),
                     $link('proof-of-address.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'proof_of_address', 'text' => 'proof_of_address'))),
                 ), true),

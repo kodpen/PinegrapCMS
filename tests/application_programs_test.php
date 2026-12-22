@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_application_programs_period_state_follows_status_and_dates()
 {
 	$program = array('status' => 1, 'opens_at' => 1000, 'closes_at' => 2000);
@@ -227,7 +229,7 @@ function test_application_programs_reasons_are_told_in_plain_words()
 // and a Save from it wiped the rounds, rules and texts.
 function test_application_stale_open_or_close_never_reaches_the_setup_save()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 	$save = strpos($source, '$ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program[\'rounds\']);');
 
 	foreach (array('submit_open', 'submit_close') as $button) {

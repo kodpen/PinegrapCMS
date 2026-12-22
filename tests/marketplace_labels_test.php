@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -126,7 +128,7 @@ function test_marketplace_labels_row_is_a_shipment_label_row()
 	pg_assert_false(pg_label_can('trendyol', 'cancel'));
 
 	// So the order screen draws Print Label and no Cancel Label for it.
-	$order_screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$order_screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains("((\$shipment_label_cancelled || !pg_label_can(\$shipment_label['driver'], 'cancel')) ? '' : '<button type=\"submit\" form=\"shipment-label-form\" name=\"label_request\" value=\"cancel-'", $order_screen);
 }
 
@@ -178,7 +180,7 @@ function test_marketplace_labels_carrier_through_the_connector()
 // and the line under each package.
 function test_marketplace_labels_screen_asks_and_prints()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	pg_assert_contains("require_once(dirname(__FILE__) . '/includes/api/outbound/labels.php');", $source);
 	pg_assert_contains("if (\$action === 'common_label' && \$account) {", $source);
@@ -210,7 +212,7 @@ function test_marketplace_labels_result_and_reprint_scope()
 // meet the marketplace's label, pinned in their sources.
 function test_marketplace_labels_order_screen_bulk_and_reprint()
 {
-	$labels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$labels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 
 	$bulk = substr($labels, (int) strpos($labels, 'function pg_shipment_label_bulk_create('), 2500);
 	$routed = strpos($bulk, 'mp_label_create_for_ship_to((int) $ship_to_id, 1, $user_id, false)');
@@ -225,18 +227,18 @@ function test_marketplace_labels_order_screen_bulk_and_reprint()
 	pg_assert_contains('pg_shipment_label_create_refusal($ready, $order, $active, $driver, $return, $marketplace_name, $carried_name)', $check);
 	pg_assert_contains('$carried_name = ($marketplace && !empty($marketplace[\'carried\'])) ? $marketplace[\'name\'] : \'\';', $check, 'carried by the marketplace');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipment_label.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipment_label.php');
 	pg_assert_contains("'/^(create|return|cancel|marketplace)-([1-9][0-9]*)\$/'", $endpoint);
 	pg_assert_contains("mp_label_create_for_ship_to((int) \$match[2], mp_label_boxes(\$boxes), USER_ID)", $endpoint);
 	pg_assert_contains("\$_POST['label_boxes_' . \$match[2]]", $endpoint);
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('$shipment_label_marketplace = pg_shipment_label_marketplace($ship_to_id);', $screen);
 	pg_assert_contains('name="label_request" value="marketplace-\' . $ship_to_id . \'"', $screen);
 	pg_assert_contains('<input type="number" form="shipment-label-form" id="label_boxes_\' . $ship_to_id . \'" name="label_boxes_\' . $ship_to_id . \'"', $screen);
 	pg_assert_contains("(\$shipment_label_by_marketplace\n", $screen, 'the marketplace\'s button in place of Create Label');
 	pg_assert_contains('h(pg_shipment_label_driver_name($shipment_label[\'driver\']))', $screen);
 
-	$own = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/labels.php');
+	$own = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/labels.php');
 	pg_assert_contains('$tries = ($requested[\'ok\'] && $wait) ? 3 : 1;', $own);
 }

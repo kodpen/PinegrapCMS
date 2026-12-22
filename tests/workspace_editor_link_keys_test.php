@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_lists_test.php');
 
 // Runs the expression given (over cases) after the named functions of the editor under
@@ -162,7 +163,7 @@ function test_workspace_editor_link_keys_wiring()
 	pg_assert_contains("'Escape'", $sheet, 'Escape closes it');
 	pg_assert_contains('surface.focus()', $sheet, 'the focus goes back to the surface');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('link_text', 'keys_title', 'keys_close', 'keys_undo', 'keys_redo', 'keys_send', 'keys_newline') as $key) {
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');

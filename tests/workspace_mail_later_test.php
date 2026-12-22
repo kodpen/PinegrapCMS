@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_mail_later_parse_reads_the_writers_zone()
@@ -54,7 +55,7 @@ function test_workspace_mail_later_parse_refuses()
 
 function workspace_mail_later_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function test_workspace_mail_later_step_is_called_once_under_a_label_of_its_own()

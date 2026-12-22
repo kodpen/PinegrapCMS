@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one action of shipworks.php, from its case to the next one.
 function shipworks_order_feed_test_action($action)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipworks.php');
 	$start = strpos($src, "case '" . $action . "':");
 
 	pg_assert_true($start !== false, 'the ' . $action . ' action is there');
@@ -74,7 +76,7 @@ function test_shipworks_order_feed_mark_is_audited()
 // prints a value with broken UTF-8 as nothing at all.
 function test_shipworks_order_feed_values_are_xml_text()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipworks.php');
 
 	pg_assert_same(0, preg_match('/\bh\(/', $src), 'no value is printed with h()');
 	pg_assert_true(substr_count($src, 'pg_product_feed_xml_text(') >= 30, 'the values go through the XML text writer');

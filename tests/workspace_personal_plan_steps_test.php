@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_personal_plan_steps_clean_keeps_the_order_and_drops_empty_rows()
@@ -110,7 +111,7 @@ function test_workspace_personal_plan_step_save_writes_the_mark_the_drawer_shows
 // again), so the save reads the live tasks alone, as the drawer does.
 function test_workspace_personal_plan_step_save_counts_a_binned_task_as_deleted()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
 	$save = substr($module, (int) strpos($module, 'function ws_personal_plan_steps_save('));
 	$save = substr($save, 0, (int) strpos($save, "\n}\n"));
 
@@ -126,7 +127,7 @@ function test_workspace_personal_plan_step_save_keeps_what_another_tab_added()
 	pg_assert_same(array('removed' => array(), 'others' => array(1, 2)), ws_personal_plan_steps_left_out(array(1, 2), array(0), array()), 'a drawer that read none removes none');
 	pg_assert_same(array('removed' => array(2, 9), 'others' => array()), ws_personal_plan_steps_left_out(array(1, 2, 9), array(1), null), 'nothing said: the list is all there is');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("isset(\$request['known']) ? (array) \$request['known'] : null", $actions, 'the ids read reach the save');
 }
 
@@ -134,7 +135,7 @@ function test_workspace_personal_plan_step_save_keeps_what_another_tab_added()
 // the owner changes them.
 function test_workspace_personal_plan_steps_are_read_through_the_gate()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
 
 	foreach (array('ws_personal_plan_roadmap', 'ws_personal_plan_steps_save', 'ws_personal_plan_step_task') as $function) {
 		$start = strpos($module, 'function ' . $function . '(');
@@ -153,8 +154,8 @@ function test_workspace_personal_plan_steps_are_read_through_the_gate()
 // own row, and the step's date box says what it is.
 function test_workspace_personal_plan_drawer_fits_a_phone()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_roadmap.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_roadmap.js');
 
 	pg_assert_same(1, preg_match('/\.pg-field-native\.pg-field-native \{[^}]*width: 1px;/', $css), 'the hidden field beats .pg-input');
 	pg_assert_true(strpos($css, '.pg-field-native.pg-field-native {') < strpos($css, "\n.pg-input {"), 'checked against the .pg-input rule it must beat');
@@ -162,5 +163,5 @@ function test_workspace_personal_plan_drawer_fits_a_phone()
 	pg_assert_same(1, preg_match('/\.ws-roadmap-tools \{[^}]*grid-row: 1;/', $css), 'the step tools stay on its first row');
 	pg_assert_same(1, preg_match('/\.ws-plan-who \.pg-seg-item \{[^}]*white-space: normal;/', $css), 'Who can see breaks a long label');
 	pg_assert_contains("day.placeholder = s('step_day');", $js, 'the step date box says what it is');
-	pg_assert_contains("'step_day'         => lang('Day of the step')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php'));
+	pg_assert_contains("'step_day'         => lang('Day of the step')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php'));
 }

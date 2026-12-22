@@ -4752,16 +4752,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if (!pg_comment_form_signed_in(isset($_SESSION['sessionusername']), $user) && (($system_region_properties['comments_require_login_to_comment'] == 1) || ($review_refusal === 'sign_in'))) {
                         $link_url = '';
                         
-                        // find if there is a registration entrance page
-                        $query = "SELECT page_id FROM page WHERE page_type = 'registration entrance'";
-                        $result = mysqli_query(db::$con, $query) or output_error('Query failed');
+                        // find if there is a registration entrance page outside the Recycle Bin
+                        $entrance_row = pg_page_type_live_row('registration entrance');
                         
                         // if there is a registration entrance page
-                        if (mysqli_num_rows($result) > 0) {
-                            $row = mysqli_fetch_assoc($result);
-                            
+                        if ($entrance_row !== null) {
                             // set the link url
-                            $link_url = OUTPUT_PATH . h(get_page_name($row['page_id'])) . '?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
+                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
                             
                         // else there is not a registration entrance page, so use the
                         // designed sign-in page when the site has one, else the default screen

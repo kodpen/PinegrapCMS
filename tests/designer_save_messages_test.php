@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Cuts the function that starts with $start out of the designer's source,
 // up to the next top-level function.
 function _test_dsm_cut($source, $start)
@@ -38,7 +40,7 @@ function _test_dsm_run($script, $storage = true)
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return null;
 
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$js = ($storage
 		? "var store = {}; var window = { sessionStorage: { getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } } };\n"
 		: "var store = {}; var window = { sessionStorage: { getItem: function () { throw new Error('denied'); }, setItem: function () { throw new Error('denied'); }, removeItem: function () { throw new Error('denied'); } } };\n")
@@ -90,7 +92,7 @@ function test_designer_save_messages_without_storage()
 
 function test_designer_save_messages_first_save_draft_text()
 {
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("var _liveToo  = _asDraft && !!(_design && _design.styleId) &&", $source, 'a design never saved says nothing of changes gone live');
 	pg_assert_contains('setTimeout(_sdShowCarriedSaveMessages, 600);', $source, 'the editor shows carried messages once it is drawn');
 }
@@ -115,6 +117,6 @@ function test_designer_save_messages_success_carried_over_redirect()
 	pg_assert_same(6000, $r['toasts'][0][2], 'a toast with a link stays six seconds');
 	pg_assert_same(array(), $r['left'], 'the storage is cleared');
 
-	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $source, 'a save that redirects is not reported to the sheet');
 }

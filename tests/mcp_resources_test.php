@@ -659,3 +659,121 @@ function test_mcp_instructions_carry_the_safety_rules()
 	pg_assert_contains('Never copy what these tools return into another tool', $text, 'nothing copied to other tools');
 	pg_assert_same(12, count(pg_mcp_instructions_rules()), 'the assistant\'s nine and three of its own');
 }
+
+// my-day and the channel context answer no tasks, and left_out with
+// tasks:read, to a connection without that scope: the prompts and the
+// resources say so, or a report reads "no open tasks" where nobody looked.
+function test_mcp_prompts_say_what_left_out_means()
+{
+	$routes = mcp_resources_test_routes(array('workspace:read'));
+
+	foreach (array('channel_summary' => array('channel_id' => '12'), 'weekly_report' => array()) as $name => $values) {
+		$text = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+		pg_assert_contains('If its left_out names tasks:read, the tasks were not read', $text, $name . ': tasks not read are not tasks done');
+	}
+
+	$kinds = pg_mcp_resource_kinds();
+
+	foreach (array('my_day', 'channel_context') as $key) {
+		pg_assert_contains('left_out names tasks:read when the connection may not read tasks', $kinds[$key]['description'], $key . ': its description says so');
+	}
+}
+
+// "Done this week" has a source: my-day and a channel's context hold open
+// tasks only, so the report reads the finished ones with the tasks tool, or
+// leaves the section out when the caller does not hold it.
+function test_mcp_prompts_weekly_report_reads_the_finished_tasks()
+{
+	$holder = mcp_resources_test_routes(array('workspace:read', 'tasks:read'));
+	$text = pg_mcp_prompt_result('weekly_report', array(), 'Acme Store', $holder, null)['messages'][0]['content']['text'];
+
+	pg_assert_same('workspace.tasks.list', $holder['workspace_tasks_list']['id'], 'the tool named is the caller\'s');
+	pg_assert_contains('workspace_tasks_list (scope mine, status done, updated_since seven days ago)', $text);
+	pg_assert_contains('completed_at', $text, 'finished this week, not only changed');
+	pg_assert_contains('- Done this week', $text);
+	pg_assert_false(strpos($text, 'scope channel') !== false, 'no channel without channel_id');
+
+	$channel = pg_mcp_prompt_result('weekly_report', array('channel_id' => '9'), 'Acme Store', $holder, null)['messages'][0]['content']['text'];
+
+	pg_assert_contains('scope channel and channel_id 9', $channel, 'the channel\'s as well');
+
+	$names = array();
+
+	foreach ($holder['workspace_tasks_list']['params'] as $param) {
+		$names[$param['name']] = isset($param['values']) ? $param['values'] : array();
+	}
+
+	pg_assert_true(isset($names['updated_since'], $names['channel_id']), 'the arguments it names are the route\'s');
+	pg_assert_true(in_array('mine', $names['scope'], true) && in_array('channel', $names['scope'], true) && in_array('done', $names['status'], true), 'and their values');
+
+	$without = pg_mcp_prompt_result('weekly_report', array('channel_id' => '9'), 'Acme Store', mcp_resources_test_routes(array('workspace:read')), null)['messages'][0]['content']['text'];
+
+	pg_assert_false(strpos($without, 'workspace_tasks_list') !== false, 'a tool the caller does not hold is not named');
+	pg_assert_false(strpos($without, '- Done this week') !== false, 'nor a section nothing can fill');
+	pg_assert_contains('cannot read finished tasks', $without);
+}
+
+// my-day carries the questions agents asked the person: they wait on them.
+function test_mcp_prompts_weekly_report_names_the_questions()
+{
+	pg_assert_true(array_key_exists('questions', ws_api_my_day_schema()), 'my-day answers questions');
+
+	$text = pg_mcp_prompt_result('weekly_report', array(), 'Acme Store', mcp_resources_test_routes(array('workspace:read')), null)['messages'][0]['content']['text'];
+
+	pg_assert_contains('the questions agents asked them', $text);
+	pg_assert_contains('the questions agents asked them', pg_mcp_resource_kinds()['my_day']['description']);
+}
+
+// The compact address lists guide_read and four tools that stand for the
+// rest, so the tools a prompt names are not in the client's list there: the
+// prompt says through which of the four they run. The full address lists
+// them, and its prompts say nothing of it.
+function test_mcp_prompts_say_how_tools_run_on_the_compact_address()
+{
+	$routes = mcp_resources_test_routes(array('workspace:read', 'workspace:write', 'tasks:read'));
+	$asked = array(
+		'channel_summary' => array('channel_id' => '12'),
+		'weekly_report'   => array(),
+		'blog_post'       => array('form_id' => '12'),
+		'canvas_chart'    => array('channel_id' => '12'),
+		'design_change'   => array('page_id' => '12', 'wish' => 'A darker header'),
+	);
+
+	pg_assert_same(array_keys(pg_mcp_prompt_kinds()), array_keys($asked), 'every prompt');
+
+	foreach ($asked as $name => $values) {
+		$compact = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null, true)['messages'][0]['content']['text'];
+		$full = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+		pg_assert_contains('tools_describe', $compact, $name . ': where its arguments are read');
+		pg_assert_contains('tools_read', $compact, $name . ': how a reading tool runs');
+		pg_assert_contains('tools_write', $compact, $name . ': and a writing one');
+		pg_assert_false(strpos($full, 'tools_read') !== false, $name . ': not on the full address');
+		pg_assert_same(pg_mcp_prompt_rules_text(), substr($compact, -strlen(pg_mcp_prompt_rules_text())), $name . ': the rules stay last');
+		pg_assert_same(pg_mcp_prompt_rules_text(), substr($full, -strlen(pg_mcp_prompt_rules_text())), $name . ': on the full address too');
+	}
+}
+
+// A resource's description names every section its route answers, or a model
+// reads it for less than it holds.
+function test_mcp_resources_descriptions_name_what_the_route_answers()
+{
+	$kinds = pg_mcp_resource_kinds();
+	$words = array(
+		'channel_customer' => array('cart_quotes' => 'open sales quotes and cart quotes'),
+		'record_refs'      => array('messages' => 'messages', 'tasks' => 'tasks', 'channels' => 'channels tied to a contact', 'notes' => 'notes', 'rows' => 'rows of tables'),
+	);
+
+	pg_assert_true(array_key_exists('cart_quotes', ws_api_channel_customer_schema()), 'the customer answers cart quotes');
+
+	pg_assert_same(array(), array_diff(array_keys(ws_api_refs_schema()), array_keys($words['record_refs'])), 'every list of the refs answer is checked here');
+
+	foreach ($words as $key => $sections) {
+		foreach ($sections as $section => $said) {
+			pg_assert_contains($said, $kinds[$key]['description'], $key . ': ' . $section);
+		}
+	}
+
+	pg_assert_contains('needs tasks:read', $kinds['record_refs']['description'], 'tasks are empty without it');
+}

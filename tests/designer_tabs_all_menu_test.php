@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_tabs_all_menu_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // One function of style_designer.js, from its declaration to its closing
@@ -49,7 +51,7 @@ function test_designer_tabs_pages_window_rows_open_the_page_menu()
 // window's own outside click and the page menu's outside test never meet.
 function test_designer_tabs_page_menu_stacks_above_the_list()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true((bool) preg_match('/\.sd-tab-popmenu \{[^}]*z-index: 1060;/', $css), 'page menu above --bs-z-menu (1000)');
 }

@@ -10,6 +10,11 @@
  * probes, so a test reads it from the literal, with every kind and field
  * the code knows, whatever a given site runs.
  *
+ * A test that searches or cuts a source with a pattern holding "\n" reads it
+ * with pg_test_read_source(): on a checkout with CRLF line endings
+ * (core.autocrlf on Windows) file_get_contents() gives a text such a pattern
+ * is never found in.
+ *
  * Not a test file (tools/test.php runs tests/*_test.php only): a test
  * requires it with require_once(__DIR__ . '/helpers/source_reader.php').
  *
@@ -40,6 +45,59 @@ class PgTestSourceExpression
 }
 
 /**
+ * A text file of the repository with LF line endings, whatever the checkout
+ * wrote. Text only: a picture or an archive is read with file_get_contents().
+ *
+ * @param string $path
+ * @return string|false false when the file cannot be read, as
+ *                      file_get_contents() answers
+ */
+function pg_test_read_source($path)
+{
+	$source = file_get_contents($path);
+
+	return ($source === false) ? false : pg_test_lf($source);
+}
+
+/**
+ * A text with LF line endings: a needle written over several lines in a
+ * test, or what the product draws from a literal over several lines, both of
+ * which have the line endings of their own file.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_test_lf($text)
+{
+	return str_replace("\r\n", "\n", $text);
+}
+
+/**
+ * The lines of a text file of the repository, each with its LF, as file()
+ * gives them on a checkout with LF line endings.
+ *
+ * @param string $path
+ * @return array
+ */
+function pg_test_read_source_lines($path)
+{
+	return preg_split('/(?<=\n)/', (string) pg_test_read_source($path), -1, PREG_SPLIT_NO_EMPTY);
+}
+
+/**
+ * The text of a stylesheet bundle built from its sources,
+ * pg_css_bundle_text(), with LF line endings: it joins the files as the
+ * checkout wrote them.
+ *
+ * @param string $bundle a key of pg_css_bundles()
+ * @return string
+ */
+function pg_test_css_bundle_text($bundle)
+{
+	return pg_test_lf(pg_css_bundle_text($bundle));
+}
+
+/**
  * The source of a loaded function, from its "function" line to its closing
  * brace (the doc comment above it left out).
  *
@@ -49,7 +107,7 @@ class PgTestSourceExpression
 function pg_test_function_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 }

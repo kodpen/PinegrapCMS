@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The text of a function, from its declaration to the next one.
 function _form_list_result_count_function_body($source, $declaration)
 {
@@ -33,13 +35,13 @@ function _form_list_result_count_function_body($source, $declaration)
 
 function _form_list_result_count_render()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	return _form_list_result_count_function_body($widgets, 'function _render_system_widget_form_list(');
 }
 
 function _form_list_result_count_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // $before is found in $body, and so is $after, later.
@@ -99,7 +101,7 @@ function test_form_list_result_count_tokens_and_flags()
 // static values.
 function test_search_results_count_grouped()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$body = _form_list_result_count_function_body($widgets, 'function _render_system_widget_search_results(');
 
 	_form_list_result_count_order($body, '$static_values = pg_sw_escape_token_values(array(', "'__result_count'    => pg_format_number(\$total, 0),", 'the grouped number is escaped with the static values');

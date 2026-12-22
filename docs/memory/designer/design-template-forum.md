@@ -4,8 +4,8 @@ description: Community Forum & Docs template (pinegrap-forum): what it ships, it
 ---
 
 ## What does it ship?
-- 58 pages: home, forum, board, topic, tag, member, unanswered, docs, docs_section, doc, blog, blog_post ([[design-template-forum-blog]]), search, guidelines, FAQ, about, contact, legal, error, sign-in; members' new_topic, doc_new, report, my_topics, my_docs, doc_submission, account, inbox; moderators' pages; 11 e-mails.
-- Version 1.4.1 ([[design-template-forum-theme]]; 1.4.0: [[design-template-forum-motion]]; 1.2.x: no blog). `minimal` + `aurora`, `_pg_design_thumb_forum()`. Look: [[design-template-forum-layout]]; staff: [[design-template-forum-moderation]]. Tests: `tests/design_template_forum_test.php`.
+- 60 pages: home, forum, board, topic, tag, member, unanswered, docs, docs_section, doc, blog, blog_post ([[design-template-forum-blog]]), search, guidelines, FAQ, about, contact, newsletter ([[design-template-forum-newsletter]]), legal, error, sign-in; members' new_topic, doc_new, report, my_topics, my_docs, doc_submission, account, inbox; moderators' pages; 12 e-mails.
+- Version 1.5.0 (1.4.1: [[design-template-forum-theme]]; 1.4.0: [[design-template-forum-motion]]). `minimal` + `aurora`, `_pg_design_thumb_forum()`. Look: [[design-template-forum-layout]]; staff: [[design-template-forum-moderation]]. Tests: `tests/design_template_forum_test.php`.
 
 ## What do the forms hold?
 - Forum Topics (`new_topic`): board (category role), kind (Question or Discussion), title, body (rich), tags, attachment (`public` folder), guidelines box. Office: status Open/Solved/Closed/Hidden, pinned, announcement (No/Yes), staff_note.
@@ -32,4 +32,4 @@ description: Community Forum & Docs template (pinegrap-forum): what it ships, it
 ## Which Turkish words does it keep apart?
 - A report is a `şikâyet`; `bildirim` is a notification, `geri bildirim` feedback.
 - No `haber`; a view is `görüntülenen`, not `açılan` (started); activity is `hareket`; a guide is `Rehber` (#3640); the team list is no bare `rehber`. `test_forum_turkish` checks these.
-- Sign page slugs (#3640, read at install only): `parolami-unuttum`, `parola-belirle`, `parola-degistir`; installed sites keep theirs ([[page-rename-redirect]]).
+- Sign page slugs (#3640, read at install only): `parolami-unuttum`, `parola-belirle`, `parola-degistir`; installed sites keep theirs.

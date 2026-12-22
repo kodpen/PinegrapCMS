@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function bs6_overlays_test_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/' . $path);
 }
 
 // The body of the first rule whose selector list is exactly $selector.
@@ -33,7 +35,7 @@ function bs6_overlays_test_rule($css, $selector)
 
 function test_bs6_ws_ctx_menu_is_opaque()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('opacity: 1;', bs6_overlays_test_rule($css, '.ws-ctx.contextmenu.popover'), 'the menu overrides .popover opacity 0');
 }
@@ -50,7 +52,7 @@ function test_bs6_ws_ctx_menu_on_overlay_host()
 
 function test_bs6_sibling_toggle_rules()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$tool = bs6_overlays_test_source('tools/bs6_switch.php');
 	$checked = bs6_overlays_test_rule($css, 'input.btn-check:checked + .btn');
 
@@ -79,7 +81,7 @@ function test_bs6_mcp_badges_have_a_fill()
 
 function test_bs6_dialog_fullscreen_has_no_corners()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('border-radius: 0;', bs6_overlays_test_rule($css, '.dialog.dialog-fullscreen,' . "\n" . '.dialog-fullscreen :is(.dialog-header, .dialog-footer)'));
 

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
 
 function test_page_type_offer_properties_with_commerce_right()
@@ -41,7 +42,7 @@ function test_page_type_offer_properties_without_commerce_right_keeps_stored()
 
 function test_page_type_save_writes_offer_only_through_the_rights_helper()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
 	$start = strpos($source, 'function pg_page_type_properties_for_save(');
 	pg_assert_true($start !== false);
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once __DIR__ . '/designer_blocks_test.php';
 
 // Every part is a bundle of pg_js_bundles() named style_designer_<part>.min.js
@@ -58,7 +59,7 @@ function test_designer_part_urls_list_the_parts_asked_for()
 // loads it as a part, from the parts whose condition holds.
 function test_designer_parts_handed_by_the_screen()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_false(strpos($screen, 'src="assets/js/designer_ai.js') !== false, 'no <script> tag for designer_ai.js');
 	pg_assert_contains("'parts'         => (object) pg_designer_part_urls(pg_designer_parts_for(array(", $screen, 'sdDesign.parts is filled from the conditions');
 	pg_assert_false(strpos($screen, 'pg_designer_part_urls(array_merge(') !== false, 'no part listed by hand on the screen');
@@ -94,7 +95,7 @@ function test_designer_parts_files_describe_every_part()
 
 	foreach ($files as $path) {
 		$name = basename($path, '.php');
-		$php = (string) file_get_contents($path);
+		$php = (string) pg_test_read_source($path);
 		pg_assert_true((bool) preg_match('/^[a-z0-9]+$/', $name), $name . ' is a part name');
 		pg_assert_contains('Pinegrap - Enterprise Website Platform', $php, $name . ' has the header block');
 		pg_assert_contains("if (!defined('PG_FUNCTIONS_DIR')) {", $php, $name . ' has the gate');
@@ -364,7 +365,7 @@ function test_designer_parts_cut_from_the_core_use_only_the_kit()
 			}
 
 			$cut++;
-			$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $source);
+			$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $source);
 			pg_assert_true(strpos($js, "StyleDesigner.definePart('" . $name . "', function (K) {") !== false, $source . ' registers part ' . $name);
 			preg_match_all('/\bK\.([A-Za-z_$][A-Za-z0-9_$]*)/', $js, $used);
 
@@ -441,7 +442,7 @@ function test_designer_import_part_runs_on_the_kit()
 		. ' _pgTreeOf: function (p) { return p.tree; }, _refreshSharedPalette: function () {}, _sdSmartActiveHost: function () { return false; }, _sdUsesBootstrap: function () { return true; } };'
 		. 'Object.defineProperties(K, { pages: { get: function () { return state.pages; }, set: function (v) { state.pages = v; } }, activeKey: { get: function () { return state.active; } },'
 		. ' newTabSeq: { get: function () { return state.seq; }, set: function (v) { state.seq = v; } }, sharedCache: { get: function () { return {}; } }, design: { get: function () { return null; } } });'
-		. "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_import.js') . "\n"
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_import.js') . "\n"
 		. 'var api = factory(K);'
 		. 'api.apply({ pages: [{ page_name: "About", tree: { children: [] } }] }, "Site");'
 		. 'console.log(JSON.stringify([typeof api.open, state.pages.map(function (p) { return p.key; }), inserted, state.seq, switched === null ? null : switched.indexOf("new") === 0, toasts]));'
@@ -483,7 +484,7 @@ function test_designer_code_view_runtime_is_a_part()
 		pg_assert_true(strpos($core, "_sdPartCall('code', '" . $entry . "'") !== false, 'the core runs the part for ' . $entry);
 	}
 
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
 	pg_assert_true(strpos($part, 'function _sdCodeDocument(') !== false, 'the part holds the document');
 	pg_assert_same('always', pg_designer_part_files()['code']['when'], 'the screen hands the code part over');
 }
@@ -503,7 +504,7 @@ function test_designer_code_part_hands_back_its_entry_points()
 	$keys = array_keys(designer_parts_kit_keys());
 	$js = 'var factory = null; var StyleDesigner = { definePart: function (n, f) { if (n === "code") factory = f; } };'
 		. 'var K = {}; ' . json_encode($keys) . '.forEach(function (k) { K[k] = function () {}; });'
-		. "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js') . "\n"
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js') . "\n"
 		. 'var api = factory(K); console.log(JSON.stringify(Object.keys(api).filter(function (k) { return typeof api[k] === "function"; }).sort()));';
 	$file = tempnam(sys_get_temp_dir(), 'sdcode') . '.js';
 	file_put_contents($file, $js);
@@ -522,7 +523,7 @@ function test_designer_code_part_hands_back_its_entry_points()
 function test_designer_code_view_typed_changes_are_in_the_part()
 {
 	$core = _test_blocks_js();
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.js');
 	$moved = array('_sdCodeApply', '_sdCodeOnChange', '_sdCodeReconcileChildren', '_sdCodeSetAttr', '_sdCodeTextFromTyped',
 		'_sdCodeApplyBoundValue', '_sdCodeLockOf', '_sdCodeOpenTag', '_sdCodeTextKind', '_sdCodeLockTitle', '_sdCodeOnLockHit');
 
@@ -553,7 +554,7 @@ function test_designer_theme_panel_is_a_part()
 	pg_assert_same('assets/js/style_designer_theme.min.js', $parts['theme'] ?? '', 'the theme panel is a part');
 	pg_assert_same(array('assets/js/style_designer_theme.js'), pg_js_bundles()['assets/js/style_designer_theme.min.js'] ?? array(), 'built from its file');
 	$core = _test_blocks_js();
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	$moved = array('_themeCascadeRulesFor', '_writeCascadeBlock', '_writeThemeVar', '_findThemeVarMeta', '_renderThemeHead', '_sdSaveAsTheme', '_sdThemeDecorationLabels');
 
 	foreach ($moved as $name) {
@@ -599,7 +600,7 @@ function test_designer_theme_part_draws_and_writes_through_the_host()
 		. ' themeCss: function () { return ""; }, blockFor: function (m, n) { return m === "dark" ? "dark" : "shared"; },'
 		. ' setDecl: function (c, kind, n, v) { return c + kind + ":" + n + "=" + v + ";"; }, upgrade: function (c) { return c; },'
 		. ' modeDecls: function () { return {}; }, hasDarkDefault: function () { return false; } };'
-		. "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js') . "\n"
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js') . "\n"
 		. 'var api = factory(K); api.render(host);'
 		. 'console.log(JSON.stringify([Object.keys(api).sort(), vars.innerHTML.indexOf("data-var=\"--bs-primary\"") !== -1, head.innerHTML.indexOf("No theme") !== -1]));'
 		. 'api.write(host, "light", "--bs-primary", "#ff0000");'
@@ -624,7 +625,7 @@ function test_designer_fonts_browser_is_a_part()
 	pg_assert_same('assets/js/style_designer_fonts.min.js', $parts['fonts'] ?? '', 'the fonts browser is a part');
 	pg_assert_same(array('assets/js/style_designer_fonts.js'), pg_js_bundles()['assets/js/style_designer_fonts.min.js'] ?? array(), 'built from its file');
 	$core = _test_blocks_js();
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_fonts.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_fonts.js');
 
 	foreach (array('renderGfBrowser', 'openGfPicker', 'closeGfModal') as $name) {
 		pg_assert_false(strpos($core, 'function ' . $name . '(') !== false, $name . ' left the core');
@@ -664,7 +665,7 @@ function designer_fonts_part_js()
 		. 'K._sdT = function (s) { return s; }; K.esc = function (s) { return String(s); };'
 		. 'var added = [{ family: "Lato", weights: [400], enabled: true }]; var writes = 0;'
 		. 'var host = { added: function () { return added; }, set: function (l) { added = l; writes++; }, catalogue: function () { return ["Inter", "Lato", "Roboto"]; } };'
-		. "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_fonts.js') . "\n";
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_fonts.js') . "\n";
 }
 
 // The fonts part under Node, handed a kit with every key the core's has and
@@ -863,7 +864,7 @@ function test_designer_interactions_are_a_part()
 	pg_assert_same('assets/js/style_designer_interactions.min.js', $parts['interactions'] ?? '', 'the interactions are a part');
 	pg_assert_same(array('assets/js/style_designer_interactions.js'), pg_js_bundles()['assets/js/style_designer_interactions.min.js'] ?? array(), 'built from its file');
 	$core = _test_blocks_js();
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js');
 
 	foreach (array('_sdFxSet', '_sdFxReplay', '_sdFxRows') as $name) {
 		pg_assert_false(strpos($core, 'function ' . $name . '(') !== false, $name . ' left the core');
@@ -911,7 +912,7 @@ function test_designer_interactions_part_fills_and_writes()
 		. 'var effect = field("effect"); var play = { listeners: {}, addEventListener: function (t, f) { this.listeners[t] = f; } };'
 		. 'var body = { innerHTML: "", querySelector: function (s) { return s === "[data-fx-play]" ? play : null; }, querySelectorAll: function (s) { return s === "[data-fx]" ? [effect] : []; } };'
 		. 'var n = { type: "semantic", props: {} };'
-		. "\n" . (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js') . "\n"
+		. "\n" . (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_interactions.js') . "\n"
 		. 'var api = factory(K); api.fill(body, n);'
 		. 'console.log(JSON.stringify([Object.keys(api).sort(), (body.innerHTML.match(/<row /g) || []).length, typeof effect.listeners.change]));'
 		. 'effect.value = "fade"; effect.listeners.change();'
@@ -943,7 +944,7 @@ function test_designer_part_urls_put_a_stylesheet_first()
 		pg_assert_same($css, array_slice($urls, 0, count($css)), $name . ': the stylesheet first');
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, 'function _sdPartScript(url)');
 	$body = substr($js, $from, 700);
 	pg_assert_contains("document.createElement(css ? 'link' : 'script')", $body, 'a .css address is a <link>');

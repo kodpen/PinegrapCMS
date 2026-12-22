@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 /**
@@ -101,14 +102,14 @@ function test_submitted_form_check_field_keeps_an_earlier_error()
 function test_submitted_form_screens_use_shared_fields()
 {
 	foreach (array('add_submitted_form.php', 'edit_submitted_form.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		// The add screen checks and writes through the create path it shares
 		// with the external API (includes/fn/submitted_form_writes.php).
 		if ($file === 'add_submitted_form.php') {
 			pg_assert_contains('pg_submitted_form_create_check(', $source, $file . ' checks through the shared create path');
 			pg_assert_contains('pg_submitted_form_create(', $source, $file . ' writes through the shared create path');
-			$source .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+			$source .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 		}
 
 		pg_assert_contains('includes/forms/submitted_form_form.php', $source, $file . ' loads the shared fields');
@@ -125,17 +126,17 @@ function test_submitted_form_screens_use_shared_fields()
 // edit screen's markup, its replace and its delete path.
 function test_submitted_form_file_field_without_a_row()
 {
-	$shared = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	$shared = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_contains("if ((\$attachment['state'] == 'ok') || (\$attachment['state'] == 'binned'))", $shared);
 	pg_assert_contains('pg_submitted_form_attachment_state($file, ', $shared);
 	pg_assert_false(strpos($shared, "if (\$file['name'] != '')") !== false);
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_same(2, substr_count($edit, 'pg_submitted_form_remove_upload($id, $field[\'id\'])'), 'replace and delete');
 	pg_assert_false(strpos($edit, "if (\$file['id'] != '')") !== false);
 
 	// The removal both share reads a record without a row for the field.
-	$writes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	$writes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 	pg_assert_contains("AND (file_id > 0)\");\n\n    \$owned = (\$form_id > 0) ? pg_record_files_owned(", $writes, 'no row, no file');
 }
 
@@ -168,7 +169,7 @@ function test_submitted_form_marks_files_to_choose_again()
 function test_submitted_form_screens_mark_chosen_files()
 {
 	foreach (array('add_submitted_form.php', 'edit_submitted_form.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains('pg_submitted_form_mark_chosen_files(', $source, $screen . ' marks the files to choose again before sending the form back');
 	}
 }
@@ -188,12 +189,12 @@ function test_submitted_form_start_value_takes_the_folder_name()
 
 function test_submitted_form_new_form_reads_the_folder_name()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 	pg_assert_contains('use_folder_name_for_default_value', $source, 'the fields query reads the folder name switch');
 	pg_assert_same(6, substr_count($source, '$start_value'), 'text box, text area, pick list, radio and check box start from the start value, set once per field');
 
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
 	pg_assert_contains('pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, \'\', $folder_id)', $add, 'the create screen passes the custom form page\'s folder');
 }
 
@@ -209,7 +210,7 @@ function test_submitted_form_email_box_attributes()
 
 function test_add_submitted_form_reads_the_pressed_button()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_submitted_form.php');
 	pg_assert_true(strpos($source, "field_in_session('complete_button')") === false, 'the complete button is not read from the session');
 	pg_assert_true(strpos($source, "field_in_session('save_for_later_button')") === false, 'the save for later button is not read from the session');
 	pg_assert_true(strpos($source, "isset(\$_POST['complete_button'])") !== false, 'the button of this request decides');
@@ -238,10 +239,10 @@ function test_submitted_form_layout()
 	pg_assert_contains('<dl>R</dl>', $card, 'the body is printed as given');
 
 	foreach (array('add_submitted_form.php', 'edit_submitted_form.php') as $screen) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains('pg_submitted_form_layout(', $source, $screen . ' uses the shared layout');
 	}
 
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains('form="pg_record_offline_payment"', $edit, 'the payment button in the status column posts its own form, not a nested one');
 }

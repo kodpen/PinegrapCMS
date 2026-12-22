@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
 /**
@@ -64,13 +65,13 @@ function test_menu_quiet_count_markup()
 // The Products row reads the count and its entry opens the filtered list.
 function test_product_out_of_stock_menu_is_wired()
 {
-	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains("\$menu_items[11]['live'] = pg_product_out_of_stock_menu_count();", $output, 'the Products row reads the count');
 	pg_assert_contains("'{var:1} product(s) out of stock'", $output, 'its hover sentence');
 	pg_assert_contains("\$menu_items[11]['live_tone'] = 'warning';", $output, 'the quiet tone');
 	pg_assert_contains("view_products.php?filter=out_of_stock_products", $output, 'the Out of stock entry');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-menu-live.pg-menu-live-warning::before', $css, 'the warning dot');
 }
 

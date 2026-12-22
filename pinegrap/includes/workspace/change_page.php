@@ -362,7 +362,7 @@ function ws_page_reach_show($type, $name, $value)
 
         $who = ws_page_reach_access_text(ws_page_reach_folder_access((int) $value)['type']);
 
-        return (string) $folder . (($who !== '') ? ' · ' . $who : '');
+        return pg_row_own_name((string) $folder, (int) $value) . (($who !== '') ? ' · ' . $who : '');
     }
 
     if (($name === 'style') || ($name === 'mobile_style')) {

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one top-level function, up to the next one.
 function n11_old_address_order_test_body($source, $name)
 {
@@ -107,7 +109,7 @@ function test_n11_old_address_order_district_only_when_empty()
 // orders, guards its UPDATE with the values it read and leaves one note.
 function test_n11_old_address_order_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$entry = n11_old_address_order_test_body($source, 'upgrade_to_2026_11_0');
 	$step = n11_old_address_order_test_body($source, 'upgrade_2026_11_0_n11_old_address_order');
 

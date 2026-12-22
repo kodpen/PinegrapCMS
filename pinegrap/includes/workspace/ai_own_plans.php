@@ -19,10 +19,11 @@
  * person opened to them is left out, as in the Site API. Nothing is
  * written.
  *
- * What was read stays in the talk: a request that read plans may not
- * propose something a channel's members get, and a channel request reading
- * the asker's talk ("Remember") gets no answer given after a plan was read
- * in it. Files only: no table or column.
+ * What was read stays in the talk: from the request that read a plan until
+ * New conversation, no request of the talk may propose something a channel's
+ * members get (each is told the answers before it), and a channel request
+ * reading the asker's talk ("Remember") gets no answer given after the line
+ * that had a plan read. Files only: no table or column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,6 +39,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // in a list (one plan read by its id gives the note whole).
 if (!defined('WS_AI_OWN_PLANS_MAX')) {
     define('WS_AI_OWN_PLANS_MAX', 60);
+}
+
+// The most characters the plans of one answer take, as they are sent: a
+// tool's answer is cut at 12,000 (ws_ai_tool_message()).
+if (!defined('WS_AI_OWN_PLANS_CHARS')) {
+    define('WS_AI_OWN_PLANS_CHARS', 11000);
 }
 
 if (!defined('WS_AI_OWN_PLANS_NOTE')) {
@@ -114,8 +121,9 @@ function ws_ai_own_plans_view($assistant)
 }
 
 /**
- * Marks the requests a line just made while the switch is on: the asker's
- * own queued requests of that line.
+ * Marks the requests a line just made: own_plans while the switch is on,
+ * and own_plans_read, switch or not, where a plan was read earlier in the
+ * talk's conversation, whose answers they are told.
  *
  * @param int $message_id
  * @param int $user_id
@@ -123,17 +131,47 @@ function ws_ai_own_plans_view($assistant)
  */
 function ws_ai_own_plans_keep($message_id, $user_id)
 {
-    if (!ws_ai_own_plans_on() || ((int) $message_id <= 0)) {
+    if ((int) $message_id <= 0) {
         return;
     }
 
-    foreach (db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'queued'") as $request) {
-        ws_talk_work_file_change((int) $request['id'], function ($file) {
-            $file['own_plans'] = 1;
+    $since = array();
 
-            return $file;
-        });
+    foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
+        $talk = (int) $request['channel_id'];
+
+        if (!isset($since[$talk])) {
+            $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
+        }
+
+        if ($since[$talk] > 0) {
+            ws_ai_own_plans_mark_read((int) $request['id']);
+        }
+
+        if (ws_ai_own_plans_on() && ((string) $request['status'] === 'queued')) {
+            ws_talk_work_file_change((int) $request['id'], function ($file) {
+                $file['own_plans'] = 1;
+
+                return $file;
+            });
+        }
     }
+}
+
+/**
+ * Marks a request as one that knows what a plan says: it read one, or is
+ * told the answers of one that did.
+ *
+ * @param int $request_id
+ * @return void
+ */
+function ws_ai_own_plans_mark_read($request_id)
+{
+    ws_talk_work_file_change((int) $request_id, function ($file) {
+        $file['own_plans_read'] = 1;
+
+        return $file;
+    });
 }
 
 /**
@@ -205,7 +243,7 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
         return array();
     }
 
-    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note. Only their own; one a colleague opened to them is not here. It reads: a plan is never added, changed or deleted with it.', array(
+    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note. A repeating plan is listed once: start and end are its first time, times the days it falls on (more_times: how many more there are; read fewer days for them). Only their own; one a colleague opened to them is not here. It reads: a plan is never added, changed or deleted with it.', array(
         'from' => array('type' => 'string', 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
         'to'   => array('type' => 'string', 'description' => 'The last day, YYYY-MM-DD; 30 days after from when left out; at most a year.'),
         'id'   => array('type' => 'integer', 'description' => 'One plan by its id, in place of the days.'),
@@ -255,9 +293,60 @@ function ws_ai_own_plans_line($plan, $times, $whole)
         $line['times'] = array_map(function ($time) {
             return trim($time['start'] . ' ' . $time['start_time']);
         }, array_slice((array) $times, 0, 31));
+
+        if (count((array) $times) > 31) {
+            $line['more_times'] = count((array) $times) - 31;
+        }
     }
 
     return $line;
+}
+
+/**
+ * The times of a repeating plan from today on, a year at most, for the one
+ * plan read by its id: its own start is the series' first day. Pure.
+ *
+ * @param array    $plan  a plan row the gate let through
+ * @param string[] $skips the days taken out of it
+ * @param int      $now
+ * @return array the days read ('' for a plan that does not repeat), the times
+ */
+function ws_ai_own_plans_coming($plan, $skips, $now)
+{
+    if (!ws_personal_plan_repeats($plan)) {
+        return array('', array());
+    }
+
+    $today = date('Y-m-d', (int) $now);
+    $to = strtotime($today . ' 00:00:00 +366 days');
+
+    return array($today . ' to ' . date('Y-m-d', $to - 1), ws_api_personal_plan_times($plan, strtotime($today . ' 00:00:00'), $to, $skips));
+}
+
+/**
+ * The first of these lines that one answer holds, at least one. Pure.
+ *
+ * @param array[] $lines ws_ai_own_plans_line()
+ * @return array[]
+ */
+function ws_ai_own_plans_fit($lines)
+{
+    $kept = array();
+    $size = 0;
+
+    foreach (array_slice((array) $lines, 0, WS_AI_OWN_PLANS_MAX) as $line) {
+        // The list is a text inside the answer's JSON: written twice.
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $size += mb_strlen((string) json_encode((string) json_encode($line, $flags), $flags));
+
+        if ($kept && ($size > WS_AI_OWN_PLANS_CHARS)) {
+            break;
+        }
+
+        $kept[] = $line;
+    }
+
+    return $kept;
 }
 
 /**
@@ -290,7 +379,13 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
             return array('error' => 'The person has no plan of their own with this id.');
         }
 
-        $lines[] = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), array(), true);
+        list($days, $times) = ws_ai_own_plans_coming($plan, ws_personal_plan_skips(array($id))[$id] ?? array(), time());
+
+        if ($days !== '') {
+            $told['days'] = $days;
+        }
+
+        $lines[] = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), $times, true);
     } else {
         $day = function ($value) {
             return is_string($value) ? trim($value) : null;
@@ -317,9 +412,11 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
 
         $told['days'] = date('Y-m-d', $span[0]) . ' to ' . date('Y-m-d', $span[1] - 1);
 
-        if (count($lines) > WS_AI_OWN_PLANS_MAX) {
-            $told['more'] = (count($lines) - WS_AI_OWN_PLANS_MAX) . ' more: read fewer days.';
-            $lines = array_slice($lines, 0, WS_AI_OWN_PLANS_MAX);
+        $kept = ws_ai_own_plans_fit($lines);
+
+        if (count($lines) > count($kept)) {
+            $told['more'] = (count($lines) - count($kept)) . ' more plans on these days are not here: read fewer days.';
+            $lines = $kept;
         }
     }
 
@@ -327,11 +424,13 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
         return array('days' => $told['days'], 'plans' => 'None on these days.');
     }
 
-    ws_talk_work_file_change((int) $row['id'], function ($file) {
-        $file['own_plans_read'] = 1;
+    // The lines waiting after this one are told its answer.
+    ws_ai_own_plans_mark_read((int) $row['id']);
 
-        return $file;
-    });
+    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $row['channel_id'] . "' AND requested_by = '" . $me . "' AND id > '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
+        ws_ai_own_plans_mark_read((int) $waiting);
+    }
+
     $told['plans'] = pg_ai_data_block('my_plans', (string) json_encode($lines, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
     return $told;
@@ -348,8 +447,9 @@ function ws_ai_own_plans_channel_kinds()
 }
 
 /**
- * Why a call may not be made by a request that has read plans: it would
- * carry words into a channel. '' when it may. Pure.
+ * Why a call may not be made by a request marked own_plans_read: it would
+ * carry words into a channel, or onto a task with no card to approve. ''
+ * when it may. Pure.
  *
  * @param array  $file the request's work file
  * @param string $name the tool
@@ -358,27 +458,44 @@ function ws_ai_own_plans_channel_kinds()
  */
 function ws_ai_own_plans_kept_in($file, $name, $args)
 {
+    if (!empty($file['own_plans_read']) && ($name === 'add_task_note')) {
+        return 'The person\'s own plans were read in this conversation, so a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.';
+    }
+
     if (empty($file['own_plans_read']) || !in_array($name, array('propose_change', 'propose_bulk_change'), true)
         || !in_array(strtolower(trim(is_scalar($args['type'] ?? null) ? (string) $args['type'] : '')), ws_ai_own_plans_channel_kinds(), true)) {
         return '';
     }
 
-    return 'This request has read the person\'s own plans, so it puts nothing into a channel. Give the answer here; the person can write in the channel themselves.';
+    return 'The person\'s own plans were read in this conversation, so nothing is put into a channel from it until they start a New conversation. Give the answer here; the person can write in the channel themselves.';
 }
 
 /**
- * The first answer of a talk's current conversation given after a plan was
- * read; 0 when none was.
+ * The line of a talk's current conversation whose request read a plan
+ * first, answered or not; 0 when none did.
  *
- * @param array $talk
+ * @param array $talk id
  * @return int message id
  */
 function ws_ai_own_plans_since($talk)
 {
-    foreach (db_items("SELECT id, reply_message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND reply_message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY reply_message_id") as $request) {
-        if (!empty(ws_talk_work_file((int) $request['id'])['own_plans_read'])) {
-            return (int) $request['reply_message_id'];
+    return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file');
+}
+
+/**
+ * The first of these requests, oldest first, that read a plan. Pure but for
+ * $file_of.
+ *
+ * @param array[]  $requests id, message_id
+ * @param callable $file_of  request id => its work file
+ * @return int its line's message id, 0 for none
+ */
+function ws_ai_own_plans_first($requests, $file_of)
+{
+    foreach ((array) $requests as $request) {
+        if (!empty($file_of((int) $request['id'])['own_plans_read'])) {
+            return (int) $request['message_id'];
         }
     }
 

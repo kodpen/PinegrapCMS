@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The sample of each field in $fields, as Node prints them; null without Node.
 function _canvas_form_samples(array $fields)
 {
@@ -25,7 +27,7 @@ function _canvas_form_samples(array $fields)
 	$code = 1;
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return null;
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$a = strpos($js, "\n    var _SD_FIELD_WORD_SAMPLES = [");
 	pg_assert_true($a !== false, '_SD_FIELD_WORD_SAMPLES is found');
 	$b = strpos($js, "\n    function _sdFormFieldSample(", $a);

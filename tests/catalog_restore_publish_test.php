@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 function catalog_restore_publish_test_body($relative, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -85,7 +86,7 @@ function test_catalog_enable_marks_seo_and_sends()
 // The Catalog Manager bulk enable queues the marketplace send.
 function test_catalog_bulk_enable_sends_to_marketplaces()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
 	pg_assert_true(strpos($source, "|| (\$bulk_enabled !== '')") !== false, 'enabled change queues a send');
 }

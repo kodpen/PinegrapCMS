@@ -26,6 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cashflow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation.php');
@@ -43,7 +44,7 @@ function test_erp_request_values_no_bare_string_cast()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/erp_*.php'), glob(PG_FUNCTIONS_DIR . '/get_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/add_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/edit_erp_*.php'));
 
 	foreach ($files as $file) {
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		if (preg_match('/\(string\)\s*\(\s*\$_(GET|REQUEST)\[/', $source)
 			|| preg_match('/isset\(\$_(GET|REQUEST)\[([^\]]+)\]\)\s*\?\s*\(string\)\s*\$_\1\[\2\]/', $source)) {
@@ -66,7 +67,7 @@ function test_erp_request_values_no_bare_int_cast_of_record_params()
 	foreach ($files as $file) {
 		// The checked read, is_scalar($_GET['x'] ?? null) ? (int) $_GET['x'],
 		// is taken out first; any cast left over is a bare one.
-		$source = preg_replace('/is_scalar\(\$_(GET|REQUEST)\[\'(\w+)\'\] \?\? null\)\)? \? \(int\) \$_\1\[\'\2\'\]/', '', file_get_contents($file));
+		$source = preg_replace('/is_scalar\(\$_(GET|REQUEST)\[\'(\w+)\'\] \?\? null\)\)? \? \(int\) \$_\1\[\'\2\'\]/', '', pg_test_read_source($file));
 
 		if (preg_match_all('/\((?:int|float)\)\s*\(?\s*\$_(GET|REQUEST)\[\'(\w+)\'\]/', $source, $matches)) {
 			foreach ($matches[2] as $name) {
@@ -87,7 +88,7 @@ function test_erp_request_values_no_bare_cast_of_list_entries()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/erp_*.php'), glob(PG_FUNCTIONS_DIR . '/get_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/add_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/edit_erp_*.php'));
 
 	foreach ($files as $file) {
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		preg_match_all('/(\$\w+) = \(isset\(\$_(GET|REQUEST)\[\'\w+\'\]\) && is_array\(\$_\2\[/', $source, $matches);
 
@@ -173,7 +174,7 @@ function test_erp_request_values_post_fields_dropped_before_first_read()
 
 	foreach ($files as $file) {
 		$screen = basename($file, '.php');
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		$liveform = (strpos($source, 'add_fields_to_session()') !== false);
 		preg_match_all("/\\\$_POST\\['(\\w+)'\\]/", $source, $posted, PREG_OFFSET_CAPTURE);
@@ -237,9 +238,9 @@ function test_erp_request_values_post_fields_dropped_before_first_read()
 
 	// The quick account dialog hands $_POST to erp_account_quick_create()
 	// whole; every field that reads is handed over first.
-	$quick = file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_quick.php');
+	$quick = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_quick.php');
 	$calls = erp_request_values_single_value_calls($quick);
-	preg_match_all("/\\\$data\\['(\\w+)'\\]/", file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/account_quick.php'), $data);
+	preg_match_all("/\\\$data\\['(\\w+)'\\]/", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/account_quick.php'), $data);
 	pg_assert_true(!empty($calls) && ($calls[0]['offset'] < strpos($quick, 'erp_account_quick_create($user, $_POST)')), 'quick account: call before the create');
 	pg_assert_same(array(), empty($calls) ? array('no call') : array_values(array_diff(array_unique($data[1]), $calls[0]['names'])), 'quick account fields not handed over');
 }
@@ -253,7 +254,7 @@ function test_erp_request_values_posted_row_lists_skip_arrays()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/erp_*.php'), glob(PG_FUNCTIONS_DIR . '/get_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/add_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/edit_erp_*.php'));
 
 	foreach ($files as $file) {
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		preg_match_all('/foreach \(\(array\) \(\$_POST\[[^\]]+\] \?\? array\(\)\) as (\$\w+)\)/', $source, $matches);
 
@@ -279,7 +280,7 @@ function test_erp_request_values_shared_form_lists_cover_the_forms()
 	);
 
 	foreach ($forms as $form => $list) {
-		preg_match_all("/get_field_value\\('(\\w+)'\\)/", file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $form . '.php'), $read);
+		preg_match_all("/get_field_value\\('(\\w+)'\\)/", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/' . $form . '.php'), $read);
 		pg_assert_same(array(), array_values(array_diff(array_unique($read[1]), $list[0], $list[1])), $form . ' fields missing from its list');
 	}
 }
@@ -354,7 +355,7 @@ function test_erp_request_values_posted_list_entries_checked()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/erp_*.php'), glob(PG_FUNCTIONS_DIR . '/get_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/add_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/edit_erp_*.php'));
 
 	foreach ($files as $file) {
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 		$entries = array();
 
 		// foreach ((array) ($_POST['x'] ?? array()) as $key => $entry)
@@ -388,7 +389,7 @@ function test_erp_request_values_posted_list_entries_checked()
 
 	// The counted figures go to the count's own save, which skips an entry
 	// that is not one figure rather than reading it as "Array".
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
 	$start = strpos($source, 'function erp_stock_count_changed_values(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 	pg_assert_true(strpos($body, 'if (!is_scalar($text))') !== false, 'stock count save checks each entry');
@@ -401,7 +402,7 @@ function test_erp_request_values_posted_list_entries_checked()
 // "Array" as the key; a select keeps to its options.
 function test_erp_request_values_edoc_settings_save()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.save.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/accounting.save.php');
 
 	pg_assert_same(0, preg_match('/\(string\)\s*post_value\(\'edoc_/', $source), 'e-document settings cast with (string)');
 	pg_assert_true(strpos($source, "is_string(post_value('edoc_provider'))") !== false, 'provider read as one string');

@@ -179,6 +179,7 @@
 - image-editor-save.md: The Artifact Canvas's save: image_editor_api.php open and save, the document check, the engine's edit option (turn, flip, straighten, crop, size, overlay, shape): replace, copy, new
 - image-files-left-alone.md: Images the engine refuses to process: animated (PR #1234), unreadable Exif orientation (PR #1242), ICC profile GD cannot carry (PR #1267, #1345); how each is told and handled
 - image-gd-palette-png.md: A palette PNG (PNG-8) through the GD image engine: a turn, flip, crop in the Artifact Canvas, the rotate button or Optimize writes it back as a palette PNG, pixel for pixel, if it fits 256 colours
+- image-optimize-hunt.md: Bug hunt of Optimize and Resize: ERP documents and binned files refused in optimize_image() itself, Resize leaves a small optimized picture alone; what read clean, what was left
 - image-optimize-messages.md: What Optimize and Resize say when they leave a picture alone, per reason (pg_optimize_failure_message()); a .jpg that is no picture is unreadable, not a download
 - image-panel-thumbnails.md: Panel lists draw pictures from their 320 px WebP derivative (pg_image_panel_thumb_url(), thumbUrl()): which lists and files, 320 kept out of page srcset, warm-up pass, jpeg:size
 - image-processing-engine.md: Single image engine pg_process_image_file(): optimize vs resize jobs and the nine invariants (size guard, atomic write, EXIF, CMYK, GIF, memory, pixels, GIF transparency).
@@ -432,6 +433,7 @@
 - place-provider-terms.md: Place map providers: why coordinates come only from Photon (Google, Mapbox terms), what OpenStreetMap tiles require, what was left out; read 2026-11-16
 - post-quantum-key-exchange-check.md: System Status tile "Post-Quantum Key Exchange": whether the site's own HTTPS takes the hybrid X25519MLKEM768 group, measured once a day beside the certificate
 - pptx-design-reader-hunt.md: Bug hunt of the design file reader pg_pptx_design_read() (a .pptx opened as canvas layers, the Slides tab): hidden shapes drawn, a file-wide element total, the layout cache's room; what read clean
+- pptx-picture-turn.md: A phone photo (a JPEG with an EXIF orientation) in a .pptx opened in the Artifact Canvas or previewed as slides loses its tag, not its pixels: the file's drawing turns it
 - pptx-slides-narrow-changed.md: The .pptx Slides tab in a narrow view, a file saved over while open (stamp, changed), pictures it cannot show told, and the wrap's speed on very long text (bug hunt 2026-12-04)
 - pptx-write-hunt.md: Bug hunt of the .pptx writer (Artifact Canvas presentation save, 2026-12-19): three values PowerPoint's schema refuses fixed, what read clean, what was left
 - problem-report-first-reading.md: The first problem reports read as a whole (beta sites, 2026-12-13 to 2026-12-20): how their signatures were sorted, what was not worked and why, where each fix is written, what a report still lacks

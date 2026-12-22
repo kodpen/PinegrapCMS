@@ -16,11 +16,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The condition of the welcome screen's role 3 refusal, the `if (` that
 // leads to 'access denied to welcome screen'.
 function welcome_role3_gate_condition()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/welcome.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/welcome.php');
 	$at = strpos($source, "'access denied to welcome screen'");
 	pg_assert_true($at !== false, 'welcome refusal found');
 	$before = substr($source, 0, (int) $at);
@@ -37,7 +39,7 @@ function test_welcome_gate_admits_queue_desk_staff()
 
 function test_welcome_gate_admits_booking_staff()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/welcome.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/welcome.php');
 	pg_assert_true(strpos(welcome_role3_gate_condition(), '!$welcome_booking_staff') !== false, 'booking staff pass');
 	pg_assert_true(strpos($source, "\$welcome_booking_staff = (pg_booking_agenda_user_scope(\$user) !== false);") !== false, 'booking staff read from the agenda scope');
 	pg_assert_true(strpos($source, "if ((\$user['role'] == 3) && pg_booking_ready()) {\n    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');") !== false, 'agenda module loaded only once its schema is there');

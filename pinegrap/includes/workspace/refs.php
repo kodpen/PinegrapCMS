@@ -1507,7 +1507,7 @@ function ws_refs_resolve($viewer, $tokens)
             }
 
             if ($open) {
-                $put('file', $row['id'], $row['name'], PATH . encode_url_path($row['name']), '', '', true, 'bi-file-earmark');
+                $put('file', $row['id'], pg_row_own_name($row['name'], $row['id']), PATH . encode_url_path($row['name']), '', '', true, 'bi-file-earmark');
             } else {
                 $put('file', $row['id'], lang('File'), '', '', '', false, 'bi-file-earmark');
             }
@@ -2010,6 +2010,35 @@ function ws_ref_search_number($query)
 }
 
 /**
+ * The words typed after # looked for in a record's columns: a name, a title
+ * or a company is matched as the Workspace's other searches match
+ * (ws_text_like_sql()), so "yildiz" and "YILDIZ" find "Yıldız"; a number, an
+ * SKU or an e-mail address holds no Turkish word and keeps the plain LIKE.
+ * Every pattern is '%…%', which reads the rows without an index either way.
+ * Pure when the charset is given.
+ *
+ * @param string      $query
+ * @param string[]    $text    SQL expressions of names, never input
+ * @param string[]    $exact   SQL expressions matched as typed, never input
+ * @param string|null $charset the connection charset; null reads it
+ * @return string parenthesised SQL condition
+ */
+function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null)
+{
+    $parts = array();
+
+    foreach ($text as $column) {
+        $parts[] = ws_text_like_sql($column, $query, $charset);
+    }
+
+    foreach ($exact as $column) {
+        $parts[] = $column . " LIKE '%" . e(escape_like((string) $query)) . "%'";
+    }
+
+    return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -2096,7 +2125,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'order':
             $where = ($number !== '')
                 ? "(order_number LIKE '" . e(escape_like($number)) . "%' OR id = '" . (int) $number . "')"
-                : "(billing_first_name LIKE '%" . $like . "%' OR billing_last_name LIKE '%" . $like . "%' OR billing_company LIKE '%" . $like . "%')";
+                : ws_ref_search_like_sql($query, array('billing_first_name', 'billing_last_name', 'billing_company'));
 
             $found = db_values("SELECT id FROM orders WHERE status <> 'incomplete' AND " . $where . " ORDER BY id DESC LIMIT " . $limit);
             break;
@@ -2104,7 +2133,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'product':
             // Not what is in the Recycle Bin, as for groups below.
             $found = db_values("SELECT id FROM products
-                WHERE (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%'" . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")" . pg_catalog_bin_live_sql('products') . "
+                WHERE (" . ws_ref_search_like_sql($query, array('short_description'), array('name')) . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")" . pg_catalog_bin_live_sql('products') . "
                 ORDER BY enabled DESC, short_description LIMIT " . $limit);
             break;
 
@@ -2115,15 +2144,13 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             $owner = ((int) $viewer['role'] >= 3) ? ' AND ' . pg_contact_owner_sql((int) $viewer['id'], 'contacts.id') : '';
 
             $found = db_values("SELECT id FROM contacts
-                WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
-                    OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
-                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%')" . $owner . "
+                WHERE " . ws_ref_search_like_sql($query, array('first_name', 'last_name', "CONCAT(first_name, ' ', last_name)", 'company'), array('email_address')) . $owner . "
                 ORDER BY id DESC LIMIT " . $limit);
             break;
 
         case 'invoice':
             $found = db_values("SELECT i.id FROM erp_invoices i LEFT JOIN erp_accounts a ON a.id = i.account_id
-                WHERE (i.full_number LIKE '%" . $like . "%' OR a.title LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('i.full_number')) . "
                 ORDER BY i.id DESC LIMIT " . $limit);
             break;
 
@@ -2133,35 +2160,35 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             // channels had folders); the Workspace folder's files belong to
             // the conversation or note they were posted in.
             $found = db_values("SELECT id FROM files
-                WHERE " . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder()) . " AND name LIKE '%" . $like . "%'
+                WHERE " . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder()) . " AND " . ws_ref_search_like_sql($query, array('name')) . "
                 ORDER BY timestamp DESC LIMIT " . ($limit * 3));
             break;
 
         case 'page':
-            $found = db_values("SELECT page_id FROM page WHERE page_name LIKE '%" . $like . "%' ORDER BY page_name LIMIT " . ($limit * 3));
+            $found = db_values("SELECT page_id FROM page WHERE " . ws_ref_search_like_sql($query, array('page_name')) . " ORDER BY page_name LIMIT " . ($limit * 3));
             break;
 
         case 'task':
             $where = ($number !== '')
                 ? "id = '" . (int) $number . "'"
-                : "title LIKE '%" . $like . "%'";
+                : ws_ref_search_like_sql($query, array('title'));
 
             $found = db_values("SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND " . $where . " ORDER BY (status IN ('done', 'cancelled')), id DESC LIMIT " . ($limit * 3));
             break;
 
         case 'channel':
-            $found = db_values("SELECT id FROM ws_channels WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct', 'assistant') AND name LIKE '%" . $like . "%' ORDER BY name LIMIT " . ($limit * 3));
+            $found = db_values("SELECT id FROM ws_channels WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct', 'assistant') AND " . ws_ref_search_like_sql($query, array('name')) . " ORDER BY name LIMIT " . ($limit * 3));
             break;
 
         case 'product_group':
             $found = db_values("SELECT id FROM product_groups
-                WHERE recycled = 0 AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%'" . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")
+                WHERE recycled = 0 AND (" . ws_ref_search_like_sql($query, array('name', 'short_description')) . (($number !== '') ? " OR id = '" . (int) $number . "'" : '') . ")
                 ORDER BY enabled DESC, name LIMIT " . $limit);
             break;
 
         case 'offer':
             $found = db_values("SELECT id FROM offers
-                WHERE (code LIKE '%" . $like . "%' OR description LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('code', 'description')) . "
                 ORDER BY (status = 'enabled') DESC, id DESC LIMIT " . $limit);
             break;
 
@@ -2173,9 +2200,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             } elseif ($query === '') {
                 $where = "1 = 1";
             } else {
-                $where = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'
-                    OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
-                    OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%')";
+                $where = ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'));
             }
 
             $found = pg_cart_quotes_ready()
@@ -2187,26 +2212,26 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'user_account':
             $found = db_values("SELECT user_id FROM user
-                WHERE (user_username LIKE '%" . $like . "%' OR user_email LIKE '%" . $like . "%'" . (($number !== '') ? " OR user_id = '" . (int) $number . "'" : '') . ")
+                WHERE (" . ws_ref_search_like_sql($query, array('user_username'), array('user_email')) . (($number !== '') ? " OR user_id = '" . (int) $number . "'" : '') . ")
                 ORDER BY user_username LIMIT " . $limit);
             break;
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (title LIKE '%" . $like . "%' OR tax_number LIKE '" . $like . "%' OR email LIKE '%" . $like . "%')
+                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%')
                 ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
             break;
 
         case 'waybill':
             $found = db_values("SELECT w.id FROM erp_waybills w LEFT JOIN erp_accounts a ON a.id = w.account_id
-                WHERE (w.full_number LIKE '%" . $like . "%' OR a.title LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('w.full_number')) . "
                 ORDER BY w.id DESC LIMIT " . $limit);
             break;
 
         case 'receipt':
             $where = ($number !== '')
                 ? "c.id = '" . (int) $number . "'"
-                : "(a.title LIKE '%" . $like . "%' OR c.description LIKE '%" . $like . "%')";
+                : ws_ref_search_like_sql($query, array('a.title', 'c.description'));
 
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
@@ -2215,14 +2240,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'edoc':
             $found = db_values("SELECT id FROM erp_edoc_inbox
-                WHERE (gib_number LIKE '%" . $like . "%' OR supplier_title LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('supplier_title'), array('gib_number')) . "
                 ORDER BY id DESC LIMIT " . $limit);
             break;
 
         case 'erp_quote':
             $found = ws_erp_quotes_readable()
                 ? db_values("SELECT q.id FROM erp_quotes q LEFT JOIN erp_accounts a ON a.id = q.account_id
-                    WHERE (q.full_number LIKE '%" . $like . "%' OR a.title LIKE '%" . $like . "%')
+                    WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('q.full_number')) . "
                     ORDER BY q.id DESC LIMIT " . $limit)
                 : array();
             break;
@@ -2231,13 +2256,13 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             // Newest first; what the reader may not open is dropped below,
             // so a few more are read than are shown.
             $found = db_values("SELECT f.id FROM forms f LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-                WHERE (f.reference_code LIKE '%" . $like . "%' OR c.form_name LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('c.form_name'), array('f.reference_code')) . "
                 ORDER BY f.id DESC LIMIT " . ($limit * 3));
             break;
 
         case 'calendar_event':
             $found = db_values("SELECT id FROM calendar_events
-                WHERE (name LIKE '%" . $like . "%' OR location LIKE '%" . $like . "%')
+                WHERE " . ws_ref_search_like_sql($query, array('name', 'location')) . "
                 ORDER BY start_time DESC LIMIT " . ($limit * 3));
             break;
 
@@ -2246,7 +2271,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             // reader may not open is dropped by ws_refs_resolve().
             if (function_exists('pg_booking_ready') && pg_booking_ready()) {
                 $found = db_values("SELECT b.id FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
-                    WHERE b.status <> 'held' AND (b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%' OR s.name LIKE '%" . $like . "%'"
+                    WHERE b.status <> 'held' AND (" . ws_ref_search_like_sql($query, array('b.name', 's.name'), array('b.email', 'b.phone'))
                     . (($number !== '') ? " OR b.id = '" . (int) $number . "'" : '') . ")
                     ORDER BY b.start_at DESC LIMIT " . ($limit * 3));
             }
@@ -2255,7 +2280,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'plan':
             $found = db_values("SELECT id FROM ws_events
-                WHERE title LIKE '%" . $like . "%'
+                WHERE " . ws_ref_search_like_sql($query, array('title')) . "
                 ORDER BY starts_at DESC LIMIT " . ($limit * 3));
             break;
     }

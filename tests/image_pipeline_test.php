@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A memory limit of -1 (php-cli without a php.ini, a batch screen that turns
 // it off) used to wave any picture through: a 20000 px square takes GD about
 // 4.8 GB to resize.
@@ -127,7 +129,7 @@ function test_image_engine_no_gain_reports_the_displayed_size()
 // would delete it.
 function test_image_engine_failed_write_leaves_no_temporary_file()
 {
-	$engine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
+	$engine = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
 
 	pg_assert_contains("if (@file_put_contents(\$temporary_path, \$data) === false) {\n        @unlink(\$temporary_path);", $engine, 'the partial file is removed');
 }

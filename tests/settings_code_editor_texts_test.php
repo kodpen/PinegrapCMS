@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function settings_code_editor_texts_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/' . $file);
 }
 
 // The source without its comments, which may name the functions they explain.

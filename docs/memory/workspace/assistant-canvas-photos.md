@@ -16,7 +16,7 @@ module: image_editor
 - Add: an add operation of type `photo` with `source` and `id` (x, y, w, h, name). The server reads it again with `ws_canvas_photo_find()` before the operation is kept; an unknown id, Unsplash without its key or a busy source refuses the whole call ("Operation n: … Nothing was changed.").
 
 ## How does the open canvas place it?
-- The open canvas (`change_canvas`, Claude's canvas-steps): the op becomes an image step with `natural`, `credit`, `alt`, `photo` {source, id} (`ws_canvas_ai_photo_step()`).
+- The open canvas (`change_canvas`, Claude's canvas-steps): the op becomes an image step with `natural`, `credit`, `alt`, `photo` {source, id} (`ws_canvas_ai_photo_step()`) and the looks it was given (`ws_talk_canvas_photo_step()`).
 - Unsplash keeps `src` (its `urls.regular`) and is counted as a download once. Openverse carries `photo.full`/`thumb`; the canvas reads its pixels as the Photos panel's pick does (a data: picture, kept as the site's file on Save) before the job runs.
 - `pg_image_editor_assistant.js` carries credit, alt and fileName onto the added layer; a photo it cannot load is a row "Not done: the photo could not be loaded."
 

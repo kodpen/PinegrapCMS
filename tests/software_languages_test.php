@@ -27,7 +27,7 @@ function test_software_languages_without_database()
 	pg_assert_same('de', pg_software_language_without_database('', 'de', 'tr-TR'), 'the config default before the browser');
 	pg_assert_same('tr', pg_software_language_without_database('undefined', 'xx', 'tr'), 'a constant with no wording is skipped');
 	pg_assert_same('en', pg_software_language_without_database('', '', ''), 'English when nothing names one');
-	pg_assert_same('en', pg_software_language_without_database('../tr', '', 'fr'), 'no path from a constant');
+	pg_assert_same('en', pg_software_language_without_database('../tr', '', 'it'), 'no path from a constant');
 }
 
 // A throwaway includes/local with the given language folders, each holding
@@ -61,12 +61,12 @@ function pg_test_software_languages_cleanup($dir)
 	rmdir($dir);
 }
 
-// The shipped install offers English, Turkish, German and Spanish, with their own names.
+// The shipped install offers English, Turkish, German, Spanish and French, with their own names.
 function test_software_languages_shipped()
 {
 	$languages = pg_software_languages();
 
-	pg_assert_same(array('en', 'tr', 'de', 'es'), array_keys($languages));
+	pg_assert_same(array('en', 'tr', 'de', 'es', 'fr'), array_keys($languages));
 	pg_assert_same('Türkçe', $languages['tr']['name']);
 	pg_assert_same('Deutsch', $languages['de']['name']);
 	pg_assert_same('ltr', $languages['de']['dir']);
@@ -74,6 +74,9 @@ function test_software_languages_shipped()
 	pg_assert_same('Español', $languages['es']['name']);
 	pg_assert_same('ltr', $languages['es']['dir']);
 	pg_assert_same(1, $languages['es']['first_day']);
+	pg_assert_same('Français', $languages['fr']['name']);
+	pg_assert_same('ltr', $languages['fr']['dir']);
+	pg_assert_same(1, $languages['fr']['first_day']);
 	pg_assert_same('ltr', $languages['tr']['dir']);
 	pg_assert_same(1, $languages['tr']['first_day']);
 	pg_assert_same(0, $languages['en']['first_day']);
@@ -87,10 +90,10 @@ function test_software_languages_cut_to_wording()
 	pg_assert_false(pg_software_language_offered('tr', $dir));
 	pg_test_software_languages_cleanup($dir);
 
-	$dir = pg_test_software_languages_local(array('tr' => 'a.json', 'fr' => 'a.json'));
+	$dir = pg_test_software_languages_local(array('tr' => 'a.json', 'it' => 'a.json'));
 	pg_assert_same(array('en', 'tr'), array_keys(pg_software_languages($dir)), 'a folder outside the shipped list is not offered');
 	pg_assert_true(pg_software_language_offered('tr', $dir));
-	pg_assert_false(pg_software_language_offered('fr', $dir));
+	pg_assert_false(pg_software_language_offered('it', $dir));
 	pg_test_software_languages_cleanup($dir);
 }
 
@@ -100,7 +103,8 @@ function test_software_languages_offered()
 	pg_assert_true(pg_software_language_offered('tr'));
 	pg_assert_true(pg_software_language_offered('de'));
 	pg_assert_true(pg_software_language_offered('es'));
-	pg_assert_false(pg_software_language_offered('fr'), 'storable, not offered');
+	pg_assert_true(pg_software_language_offered('fr'));
+	pg_assert_false(pg_software_language_offered('it'), 'storable, not offered');
 	pg_assert_false(pg_software_language_offered('TR'));
 	pg_assert_false(pg_software_language_offered(''));
 	pg_assert_false(pg_software_language_offered('undefined'));
@@ -112,10 +116,11 @@ function test_software_languages_from_header()
 {
 	pg_assert_same('tr', pg_software_language_from_header('tr-TR,tr;q=0.9,en;q=0.8'));
 	pg_assert_same('en', pg_software_language_from_header('en-US,en;q=0.9'));
-	pg_assert_same('tr', pg_software_language_from_header('fr-FR, tr;q=0.5'), 'the first offered tag');
+	pg_assert_same('tr', pg_software_language_from_header('it-IT, tr;q=0.5'), 'the first offered tag');
 	pg_assert_same('de', pg_software_language_from_header('de-DE,de;q=0.9,en;q=0.8'));
 	pg_assert_same('es', pg_software_language_from_header('es-MX,es;q=0.9,en;q=0.8'));
-	pg_assert_same('en', pg_software_language_from_header('fr-FR,it'), 'none offered: English');
+	pg_assert_same('fr', pg_software_language_from_header('fr-FR,fr;q=0.9,en;q=0.8'));
+	pg_assert_same('en', pg_software_language_from_header('it-IT,nl'), 'none offered: English');
 	pg_assert_same('en', pg_software_language_from_header(''));
 }
 
@@ -124,6 +129,7 @@ function test_software_languages_first_day()
 	pg_assert_same(1, pg_software_language_first_day('tr'));
 	pg_assert_same(1, pg_software_language_first_day('de'));
 	pg_assert_same(1, pg_software_language_first_day('es'));
+	pg_assert_same(1, pg_software_language_first_day('fr'));
 	pg_assert_same(0, pg_software_language_first_day('en'));
 	pg_assert_same(1, pg_software_language_first_day('xx'), 'a language outside the shipped list and the CLDR exceptions: Monday, the world\'s default');
 }
@@ -132,7 +138,7 @@ function test_software_languages_options_html()
 {
 	$html = pg_software_language_options_html('tr');
 
-	pg_assert_same('<option value="en" lang="en">English</option><option value="tr" selected lang="tr">Türkçe</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option>', $html);
+	pg_assert_same('<option value="en" lang="en">English</option><option value="tr" selected lang="tr">Türkçe</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option>', $html);
 }
 
 // Every offered code can be stored, and the migration step's ENUM is the

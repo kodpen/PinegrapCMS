@@ -401,3 +401,60 @@ function test_library_turkish_words()
 		if (preg_match('/\bReservations?\b/', $key)) pg_assert_true(mb_stripos($tr, 'ayırt', 0, 'UTF-8') !== false, "'$key' says ayırtma");
 	}
 }
+
+// The opening hours the footer and the contact page say in one line are
+// the Central Library's own hours, day group by day group.
+function test_library_hours_line_matches_the_branch()
+{
+	$d = _test_lb_load();
+	foreach ($d['branches']['central']['hours'] as $row) {
+		$days = explode(' ', $row['days']);
+		list($from, $to) = explode(' - ', $row['hours']);
+		pg_assert_contains(implode(' ', $days) . ', ' . $from . ' to ' . $to, $d['library']['hours'], "the hours line: {$row['days']}");
+	}
+}
+
+// Bootstrap keeps a badge on one line, so the availability of a title
+// ("Use in the library only") would leave a narrow card: it may wrap.
+function test_library_availability_badge_wraps_in_its_card()
+{
+	$d = _test_lb_load();
+	$badges = 0;
+	foreach ($d['item_cards'] as $card) {
+		$nodes = array();
+		_test_lb_nodes($card, $nodes);
+		foreach ($nodes as $n) {
+			if (($n['props']['_bindings']['text'] ?? '') !== 'availability') continue;
+			$badges++;
+			pg_assert_contains(' text-wrap ', ' ' . $n['props']['cssClass'] . ' ', 'the badge may wrap');
+		}
+	}
+	pg_assert_true($badges > 0, 'a card shows the availability');
+}
+
+// The Turkish texts name the branches by their Turkish names.
+function test_library_turkish_names_the_branches_in_turkish()
+{
+	$map = pg_test_language_map('tr');
+	$found = 0;
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-library/*.php') as $file) {
+		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $raw) {
+			$key = stripslashes($raw);
+			if (!preg_match('/Riverside|Hillside/', $key)) continue;
+			$found++;
+			pg_assert_false((bool)preg_match('/Riverside|Hillside/', $map[$key] ?? ''), "'$key' in Turkish");
+		}
+	}
+	pg_assert_true($found > 5, 'texts name the branches');
+}
+
+// A figure is a translated text: Turkish groups the thousands with a dot.
+function test_library_figures_are_written_the_language_s_way()
+{
+	$map = pg_test_language_map('tr');
+	foreach (_test_lb_load()['figures'] as $f) {
+		if (strpos($f['value'], ',') === false) continue;
+		pg_assert_same(str_replace(',', '.', $f['value']), $map[$f['value']] ?? '', $f['value'] . ' in Turkish');
+	}
+}

@@ -93,7 +93,7 @@ function test_workspace_cart_quote_tag_hidden_without_the_right()
 // to 200 quotes counts no conversations.
 function test_workspace_cart_quote_tag_opens_one_quote_with_its_workspace_button()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
 
 	pg_assert_contains("\$quote_id = is_scalar(\$_GET['id'] ?? null) ? max(0, (int) \$_GET['id']) : 0;", $screen, 'the screen reads ?id=');
 	pg_assert_contains('pg_cart_quote_panel_rows($contact_id, PG_CART_QUOTE_PANEL_LIMIT, $quote_id)', $screen, 'and lists that quote alone');

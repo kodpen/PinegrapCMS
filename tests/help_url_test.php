@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/get_help_url.php');
 
 // Screens that draw a header but need no topic of their own: script name
@@ -33,7 +34,7 @@ function help_url_test_screens()
 	$screens = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/*.php') as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		if (preg_match('/\b(pg_page_shell|output_header)\s*\(/', $source)) {
 			$screens[basename($file, '.php')] = $source;
@@ -149,7 +150,7 @@ function help_url_test_pages()
 function help_url_test_written_topics()
 {
 	$topics = array();
-	$table = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_help_url.php');
+	$table = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_help_url.php');
 
 	preg_match_all('/=>\s*\'([a-z0-9_-]+(?:#[a-z0-9_-]+)?)\',?\s*$/m', $table, $rows);
 	$topics['get_help_url.php'] = $rows[1];
@@ -157,7 +158,7 @@ function help_url_test_written_topics()
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*/*.php'));
 
 	foreach ($files as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 		$found = array();
 
 		if (preg_match('/\b(pg_page_shell|output_header)\s*\(/', $source)
@@ -250,7 +251,7 @@ function test_help_url_list_filters()
 // source, as pg_settings_categories() needs the database.
 function test_help_url_every_settings_category_has_a_row()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	$start = strpos($source, 'function pg_settings_categories()');
 	$end = strpos($source, "\n}\n", (int) $start);
 

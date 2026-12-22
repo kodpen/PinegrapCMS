@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
 require_once(__DIR__ . '/data_view_rows_test.php');
@@ -313,7 +314,7 @@ function test_data_view_chart_parts_editor_choices()
 	pg_assert_same(array('__data_heading', '__data_title', '__data_more_rows'), array_column($out['chart'][0]['tokens'], 0), 'the view\'s values');
 	pg_assert_same(1, count($out['chart']), 'no column of the table');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("if (dvShow === 'chart') return _sdDataViewChartTree(opts.dataView);", $js, 'a new chart starts as elements');
 	pg_assert_contains("if (dvShow === 'table') return _sdDataViewPlaceTree();", $js, 'a ready table keeps its one part');
 	pg_assert_contains("['has_data_series',", $js, 'the legend\'s condition is offered');

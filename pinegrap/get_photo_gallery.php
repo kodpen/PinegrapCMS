@@ -113,11 +113,13 @@ function get_photo_gallery($properties) {
                     )
                 ) {
                     // do different things depending on access control type
+                    // (a signed-out visitor goes to the site's designed sign-in page when it has
+                    // one, else to the classic screen: pg_sw_sign_in_url())
                     switch ($access_control_type) {
                         case 'private':
                             // if user is not logged in or has an invalid login, send user to login screen
                             if (pg_session_signed_in() == FALSE) {
-                                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/index.php?send_to=' . urlencode(get_request_uri()));
+                                header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/index.php?send_to=' . urlencode(get_request_uri())), 'login', pg_sw_page_is_visual($page_id), $page_id));
                                 exit();
                                 
                             // else user is logged in
@@ -146,7 +148,7 @@ function get_photo_gallery($properties) {
                         case 'registration':
                             // if user is not logged in or has an invalid login, then forward user to Registration Entrance page
                             if (pg_session_signed_in() == FALSE) {
-                                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+                                header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri())), 'registration entrance', pg_sw_page_is_visual($page_id), $page_id));
                                 exit();
                             }
                             break;
@@ -154,7 +156,7 @@ function get_photo_gallery($properties) {
                         case 'membership':
                             // if user is not logged in or has an invalid login, then forward user to Membership Entrance page
                             if (pg_session_signed_in() == FALSE) {
-                                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(get_request_uri()));
+                                header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(get_request_uri())), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
                                 exit();
                             }
                             
@@ -640,11 +642,13 @@ function get_photo_gallery($properties) {
                 )
             ) {
                 // do different things depending on access control type
+                // (a signed-out visitor goes to the site's designed sign-in page when it has
+                // one, else to the classic screen: pg_sw_sign_in_url())
                 switch ($access_control_type) {
                     case 'private':
                         // if user is not logged in or has an invalid login, send user to login screen
                         if (pg_session_signed_in() == FALSE) {
-                            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/index.php?send_to=' . urlencode(get_request_uri()));
+                            header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/index.php?send_to=' . urlencode(get_request_uri())), 'login', pg_sw_page_is_visual($page_id), $page_id));
                             exit();
                             
                         // else user is logged in
@@ -673,7 +677,7 @@ function get_photo_gallery($properties) {
                     case 'registration':
                         // if user is not logged in or has an invalid login, then forward user to Registration Entrance page
                         if (pg_session_signed_in() == FALSE) {
-                            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+                            header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri())), 'registration entrance', pg_sw_page_is_visual($page_id), $page_id));
                             exit();
                         }
                         break;
@@ -681,7 +685,7 @@ function get_photo_gallery($properties) {
                     case 'membership':
                         // if user is not logged in or has an invalid login, then forward user to Membership Entrance page
                         if (pg_session_signed_in() == FALSE) {
-                            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(get_request_uri()));
+                            header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(get_request_uri(), pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php?send_to=' . urlencode(get_request_uri())), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
                             exit();
                         }
                         

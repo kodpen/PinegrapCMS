@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_scheduled_fill_limits_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 }
 
 function test_workspace_scheduled_fill_limits_map()

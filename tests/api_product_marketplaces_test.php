@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -117,7 +119,7 @@ function test_api_product_marketplaces_manager_only()
 
 function test_api_product_marketplaces_reads_no_credentials()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 	$start = strpos($source, 'function api_products_marketplaces(');
 
 	pg_assert_true($start !== false, 'the handler exists');

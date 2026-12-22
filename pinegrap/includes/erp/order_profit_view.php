@@ -184,7 +184,8 @@ function erp_order_profit_filter_sql($choice)
 }
 
 /**
- * The profit rows of a list of orders, order id => row, read in chunks.
+ * The profit rows of a list of orders, order id => row, read in chunks, in
+ * the base currency.
  *
  * @param int[] $order_ids
  * @return array
@@ -195,11 +196,13 @@ function erp_order_profit_for_orders($order_ids)
     $profits = array();
 
     foreach (array_chunk($ids, 1000) as $chunk) {
-        foreach ((array) db_items("SELECT erp_order_profit.order_id, erp_order_profit.net, erp_order_profit.margin,
-                erp_order_profit.state
+        foreach ((array) db_items("SELECT erp_order_profit.order_id, erp_order_profit.revenue, erp_order_profit.cost_product,
+                erp_order_profit.cost_payment, erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping,
+                erp_order_profit.cost_other, erp_order_profit.net, erp_order_profit.margin,
+                erp_order_profit.state" . pg_order_card_rate_select_sql('profit_order') . "
             FROM erp_order_profit " . erp_order_profit_counted_join() . "
             WHERE erp_order_profit.order_id IN (" . implode(',', $chunk) . ")") as $row) {
-            $profits[(int) $row['order_id']] = $row;
+            $profits[(int) $row['order_id']] = erp_order_profit_in_base($row);
         }
     }
 
@@ -241,7 +244,7 @@ function erp_order_profit_list_cell($profit)
 
 /**
  * The order screen's Profit card: revenue, each cost with its source, net
- * profit, margin and state. Nothing for an order that is not a finished
+ * profit, margin and state, in the base currency. Nothing for an order that is not a finished
  * sale; a note for a finished one the pass has not reached yet.
  *
  * @param int    $order_id
@@ -258,9 +261,12 @@ function erp_order_profit_card($order_id, $status)
         return '';
     }
 
-    $profit = db_item("SELECT revenue, cost_product, cost_payment, cost_marketplace, cost_shipping, cost_other,
-            net, margin, state, stale, computed_at
-        FROM erp_order_profit WHERE order_id = '" . $order_id . "' LIMIT 1");
+    $profit = db_item("SELECT erp_order_profit.revenue, erp_order_profit.cost_product, erp_order_profit.cost_payment,
+            erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping, erp_order_profit.cost_other,
+            erp_order_profit.net, erp_order_profit.margin, erp_order_profit.state, erp_order_profit.stale,
+            erp_order_profit.computed_at" . pg_order_card_rate_select_sql('profit_order') . "
+        FROM erp_order_profit " . erp_order_profit_counted_join() . "
+        WHERE erp_order_profit.order_id = '" . $order_id . "' LIMIT 1");
 
     if (!is_array($profit)) {
         $body = '<p class="fg-secondary mb-0">' . lang('Not computed yet: the general job works out each finished order\'s profit within the hour.') . '</p>';
@@ -268,6 +274,7 @@ function erp_order_profit_card($order_id, $status)
         return erp_order_profit_card_frame($body, '');
     }
 
+    $profit = erp_order_profit_in_base($profit);
     $costs = (array) db_items("SELECT kind, source, amount FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
     $money = function ($kurus) {
         $kurus = (int) $kurus;

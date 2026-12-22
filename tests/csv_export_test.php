@@ -15,6 +15,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_csv_export_time_follows_the_site_clock()
 {
 	$timestamp = mktime(17, 5, 9, 3, 4, 2026);
@@ -47,7 +49,7 @@ function test_csv_export_screens_use_the_helpers()
 	$files = array('view_contacts.php', 'view_gift_cards.php', 'view_key_codes.php', 'view_submitted_forms.php', 'view_email_campaign_profiles.php', 'view_orders.php');
 
 	foreach ($files as $file) {
-		$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 
 		pg_assert_true(strpos($source, 'pg_csv_download_start(') !== false, $file . ' starts its download with pg_csv_download_start()');
 		pg_assert_true(stripos($source, 'Content-type: text/csv') === false, $file . ' sends no bare text/csv header');
@@ -57,11 +59,11 @@ function test_csv_export_screens_use_the_helpers()
 
 function test_csv_export_words_in_the_panel_language()
 {
-	$gift_cards = file_get_contents(dirname(__DIR__) . '/pinegrap/view_gift_cards.php');
+	$gift_cards = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_gift_cards.php');
 	pg_assert_true(strpos($gift_cards, "\$gift_card['from_name'] = 'Anonymous'") === false, 'gift card sender translated');
 	pg_assert_true(strpos($gift_cards, "\$delivery_date = 'Immediate'") === false, 'gift card delivery translated');
 
-	$forms = file_get_contents(dirname(__DIR__) . '/pinegrap/view_submitted_forms.php');
+	$forms = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_submitted_forms.php');
 	pg_assert_true(strpos($forms, "\$status = 'Complete'") === false, 'form status translated');
 	pg_assert_true(strpos($forms, "\$status = 'Incomplete'") === false, 'form status translated');
 	pg_assert_true(strpos($forms, '\'", "\' . $address_name') === false, 'no space before the address name cell');
@@ -69,7 +71,7 @@ function test_csv_export_words_in_the_panel_language()
 
 function test_csv_export_orders_zip_files_start_with_the_byte_order_mark()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
 
 	foreach (array('orders.csv', 'ship_tos.csv', 'order_items.csv', 'shipping_tracking_numbers.csv') as $file) {
 		pg_assert_true(preg_match('/add_file\\("\\\\xEF\\\\xBB\\\\xBF" \\. \\$\\w+, \'' . preg_quote($file, '/') . '\'\\)/', $source) === 1, $file . ' in the zip starts with the byte order mark');
@@ -91,7 +93,7 @@ function test_csv_export_products_csv_starts_with_the_byte_order_mark()
 
 function test_csv_export_erp_audit_trail_uses_the_store_separator()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/audit.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/audit.php');
 	$start = strpos($source, 'function erp_audit_csv(');
 	$body = substr($source, $start, strpos($source, 'fclose($out);', $start) - $start);
 
@@ -117,7 +119,7 @@ function test_csv_export_formula_guard_keeps_a_formula_as_text()
 // The body of function $name in $file, up to the next top-level function.
 function csv_export_test_function_body($file, $name)
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 	$end = strpos($source, "\nfunction ", $start + 1);
 
@@ -159,9 +161,9 @@ function test_csv_export_formula_unguard_undoes_the_guard()
 
 function test_csv_export_submitted_forms_import_unguards_its_cells()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
 
-	$module = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/submitted_form_import.php');
+	$module = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/submitted_form_import.php');
 
 	pg_assert_true(strpos($source, 'pg_submitted_form_import_values(') !== false, 'a non-file cell is read through pg_submitted_form_import_values()');
 	pg_assert_true(strpos($module, '$data = pg_csv_formula_unguard((string) $cell);') !== false, 'which takes the export guard off');
@@ -169,7 +171,7 @@ function test_csv_export_submitted_forms_import_unguards_its_cells()
 
 function test_csv_export_orders_guard_shopper_typed_text()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
 
 	// Billing, ship-to, card holder and visitor-set columns in both exports.
 	$cells = array(
@@ -203,7 +205,7 @@ function test_csv_export_orders_guard_shopper_typed_text()
 
 function test_csv_export_gift_cards_guard_shopper_typed_text()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_gift_cards.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_gift_cards.php');
 
 	// The sender name, recipient e-mail and message come from the shopper's
 	// recipient form; notes and user names are typed in the panel.
@@ -227,7 +229,7 @@ function test_csv_export_gift_cards_guard_shopper_typed_text()
 // fields went through escape_csv() after the shared loop had doubled them.
 function test_csv_export_orders_guard_every_text_cell()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
 
 	$cells = array(
 		"\$order['billing_salutation']" => 2, "\$order['billing_country']" => 2, "\$order['payment_method']" => 2,

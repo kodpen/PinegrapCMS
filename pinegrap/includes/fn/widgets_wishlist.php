@@ -399,7 +399,8 @@ function pg_wishlist_widget_page_url()
 /**
  * Where the empty list's shop link goes: the page the settings name, else
  * the first designed page carrying a catalog widget the visitor may open,
- * else the legacy catalog page. '' when the site has none: the link drops.
+ * else the legacy catalog page outside the Recycle Bin. '' when the site has
+ * none: the link drops.
  *
  * @param mixed $page_ref cfg shop_page_id
  * @return string
@@ -420,9 +421,9 @@ function pg_wishlist_widget_shop_url($page_ref)
         }
     }
 
-    $legacy = db_value("SELECT page_name FROM page WHERE page_type = 'catalog' ORDER BY page_id ASC LIMIT 1");
+    $legacy = pg_page_type_live_row('catalog', 'page_name');
 
-    return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy) : '';
+    return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy['page_name']) : '';
 }
 
 /**

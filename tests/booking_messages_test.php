@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 // Runs the step against an in-memory schema in a PHP process of its own (the
@@ -148,7 +149,7 @@ function test_booking_messages_step_run_twice_changes_nothing_the_second_time()
 	pg_assert_same(array(), $second, 'the second run writes nothing');
 	pg_assert_same(array(), $result['missing'], 'nothing written where the tables are missing');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_same(1, substr_count($migration, "\tupgrade_2026_11_0_booking_campaigns();"), 'called once');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_booking_campaigns\(\); +// 11\.0\.161\n~', $migration), 'under 11.0.161');
 }
@@ -312,7 +313,7 @@ function test_booking_messages_event_payload_and_catalogue()
 	pg_assert_same('Deniz Kaya', $payload['staff_name'], 'the staff member a booking mail names');
 	pg_assert_false(isset($payload['manage_url']), 'no manage link');
 
-	$webhooks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+	$webhooks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
 	foreach (array('created', 'confirmed', 'rescheduled', 'cancelled') as $event) {
 		pg_assert_contains("'booking." . $event . "'", $webhooks, 'booking.' . $event . ' can be subscribed to');
@@ -336,7 +337,7 @@ function test_booking_messages_each_reminder_has_its_own_sms_reference()
 
 	// The reminder pass hands the due reminder's hours to the send.
 	$reflection = new ReflectionFunction('pg_booking_reminders_run');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("pg_booking_message_send(\$row, 'reminder', \$due)", $source, 'the pass sends with the due hours');
 }
 
@@ -394,7 +395,7 @@ function test_booking_messages_profile_actions()
 		pg_assert_same('', $rows['subscription_fields']);
 	}
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 
 	foreach (pg_booking_mail_actions() as $action) {
 		pg_assert_contains("case '" . $action . "':", $mail, $action . ' named in the log');
@@ -423,7 +424,7 @@ function test_booking_messages_status_event()
 	pg_assert_same('', pg_booking_status_event('confirmed', 'confirmed'));
 	pg_assert_same('', pg_booking_status_event('held', 'confirmed'), 'pg_booking_confirm() announces a hold');
 
-	pg_assert_contains('pg_booking_agenda_move_announce($booking, $status, $booking_now);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the agenda calls it');
+	pg_assert_contains('pg_booking_agenda_move_announce($booking, $status, $booking_now);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the agenda calls it');
 }
 
 // The staff name of a booking's customer messages is the contact's name only:
@@ -436,6 +437,6 @@ function test_booking_messages_staff_public_name()
 	pg_assert_same('', pg_booking_staff_public_name('', ''));
 	pg_assert_same('', pg_booking_staff_public_name(null, null));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
 	pg_assert_same(false, strpos($source, 'user_username'), 'the message row reads no login name');
 }

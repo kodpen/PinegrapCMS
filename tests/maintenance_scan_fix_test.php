@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 
@@ -203,7 +204,7 @@ function test_maintenance_scan_fix_confirm_effects()
 	pg_assert_contains('data-pg-lines="' . PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES . '"', $html, 'the confirm names a few lines');
 	pg_assert_contains('data-pg-more="+', $html, 'and counts the rest');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$ask = substr($js, (int) strpos($js, 'function fixAsk()'), 4000);
 
 	pg_assert_contains('reds.slice(0, room)', $ask, 'only the first red lines are drawn');
@@ -226,10 +227,10 @@ function maintenance_scan_fix_test_line_of(array $lines, $id)
 
 function test_maintenance_scan_fix_action_gate()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 	pg_assert_contains("'maintenance_scan_fix' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_scan_fix'", $actions, 'registered');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/security.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/security.php');
 	pg_assert_contains("validate_token();\n\n    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');", $handler, 'token checked before anything runs');
 	pg_assert_contains("\$_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'", $handler, 'POST only');
 }
