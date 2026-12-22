@@ -163,7 +163,7 @@ foreach ($menu_items as $menu_item) {
     
     // if there is a link to page id, then get the page name and set it as the link to value
     if ($menu_item['link_page_id'] != 0) {
-        $link_to_value = get_page_name($menu_item['link_page_id']);
+        $link_to_value = pg_row_own_name((string) get_page_name($menu_item['link_page_id']), $menu_item['link_page_id']);
         
     // else if there is a link URL, then set that to the link to value
     } elseif ($menu_item['link_url'] != '') {

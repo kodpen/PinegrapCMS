@@ -688,7 +688,7 @@ function pg_user_list_row($row, $view, $providers)
         $cells['site_designer'] = pg_user_list_mark($role <= 1);
     } else {
         $cells['email'] = pg_list_cell(h($row['email']));
-        $cells['start_page'] = pg_list_cell(($row['user_home'] != 0) ? h($row['user_start_page']) : '');
+        $cells['start_page'] = pg_list_cell(($row['user_home'] != 0) ? h(pg_row_own_name((string) $row['user_start_page'], $row['user_home'])) : '');
     }
 
     // Hidden in the default view until the user shows it.
@@ -726,8 +726,10 @@ function pg_user_list_row($row, $view, $providers)
 
     switch ($filter) {
         case 'my_private_users':
-            $cells['private_folder'] = ($role < 3) ? $all : pg_user_list_names_cell(array_map('h', pg_user_list_names(
-                "SELECT folder.folder_name
+            $cells['private_folder'] = ($role < 3) ? $all : pg_user_list_names_cell(array_map(function ($folder) {
+                return h(pg_row_own_name($folder['folder_name'], $folder['folder_id']));
+            }, pg_user_list_read(
+                "SELECT folder.folder_id, folder.folder_name
                 FROM folder
                 LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
                 WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '1'))
@@ -740,7 +742,7 @@ function pg_user_list_row($row, $view, $providers)
             } else {
                 $names = array();
                 $folders = pg_user_list_read(
-                    "SELECT folder.folder_name, folder.folder_parent
+                    "SELECT folder.folder_id, folder.folder_name, folder.folder_parent
                     FROM folder
                     LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
                     WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '2'))
@@ -748,7 +750,7 @@ function pg_user_list_row($row, $view, $providers)
 
                 // The list stops at the top folder: below it, every folder is in.
                 foreach ($folders as $folder) {
-                    $names[] = h($folder['folder_name']);
+                    $names[] = h(pg_row_own_name($folder['folder_name'], $folder['folder_id']));
 
                     if ($folder['folder_parent'] == 0) {
                         break;

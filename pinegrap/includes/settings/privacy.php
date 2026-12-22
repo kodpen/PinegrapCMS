@@ -231,7 +231,7 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
         $options = '';
 
         foreach ($lead_pages as $lead_page) {
-            $options .= '<option value="' . (int) $lead_page['page_id'] . '"' . (in_array((int) $lead_page['page_id'], $chosen, true) ? ' selected="selected"' : '') . '>' . h($lead_page['page_name']) . '</option>';
+            $options .= '<option value="' . (int) $lead_page['page_id'] . '"' . (in_array((int) $lead_page['page_id'], $chosen, true) ? ' selected="selected"' : '') . '>' . h(pg_row_own_name($lead_page['page_name'], $lead_page['page_id'])) . '</option>';
         }
 
         return '<select multiple data-pg-combobox data-pg-default="" name="' . $name . '[]" id="' . $name . '" class="form-control" data-placeholder="' . h($label) . '">' . $options . '</select>';

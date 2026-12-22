@@ -59,6 +59,7 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_recycle_page_binned($page_id) { return $GLOBALS['page_exists'] && $GLOBALS['binned']; }
 function pg_page_tree_json($page_id) { return '{}'; }
 function pg_designer_load_pages($style_id) { return array(); }
+function pg_row_own_name($name, $id) { return (string) $name; }
 
 function pg_db_bind($sql, array $params, $escape)
 {

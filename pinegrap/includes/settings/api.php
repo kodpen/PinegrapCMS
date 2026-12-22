@@ -131,7 +131,7 @@ $integrations_parts['api-storage'] = array('html' => '
         </div>
     </div>') + pg_integrations_fold_storage(
     $api_settings_ready,
-    ((int) $api_upload_folder_id > 0) ? (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $api_upload_folder_id . "'") : '',
+    ((int) $api_upload_folder_id > 0) ? pg_row_own_name((string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $api_upload_folder_id . "'"), $api_upload_folder_id) : '',
     (int) $api_log_retention_days,
     pg_settings_folder_choice_ok((int) $api_upload_folder_id)
 );

@@ -1181,7 +1181,7 @@ function pg_signature_receipt_html($record)
     <p class="origin">' . h(lang(array(
         'string' => 'Produced by {var:1} on {var:2}',
         'vars' => array(HOSTNAME, date(get_date_format_code() . '/Y H:i', time())),
-    ))) . ' &middot; ' . h($page_name) . '</p>
+    ))) . ' &middot; ' . h(pg_row_own_name($page_name, $record['page_id'])) . '</p>
 
     ' . $warnings . '
 

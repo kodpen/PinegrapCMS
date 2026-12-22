@@ -263,7 +263,7 @@ function pg_course_folder_options()
 
     foreach ((array) db_items("SELECT folder_id, folder_name FROM folder ORDER BY folder_name ASC") as $row) {
         if (get_access_control_type($row['folder_id']) === 'private') {
-            $out[(int) $row['folder_id']] = (string) $row['folder_name'];
+            $out[(int) $row['folder_id']] = pg_row_own_name((string) $row['folder_name'], $row['folder_id']);
         }
     }
 
@@ -335,7 +335,7 @@ function pg_course_folder_pages(array $folder_ids, array $page_ids = array())
         $out[] = array(
             'page_id'   => (int) $row['page_id'],
             'folder_id' => (int) $row['folder_id'],
-            'name'      => ($title !== '') ? $title : (string) $row['page_name'],
+            'name'      => ($title !== '') ? $title : pg_row_own_name((string) $row['page_name'], $row['page_id']),
         );
     }
 
@@ -363,7 +363,7 @@ function pg_course_quiz_pages()
         ORDER BY page.page_name ASC");
 
     foreach ((array) $rows as $row) {
-        $out[(int) $row['page_id']] = (string) $row['page_name'];
+        $out[(int) $row['page_id']] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
     }
 
     return $out;
@@ -413,7 +413,7 @@ function pg_course_page_names(array $page_ids)
     $out = array();
 
     foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_id IN (" . implode(',', $page_ids) . ")") as $row) {
-        $out[(int) $row['page_id']] = (string) $row['page_name'];
+        $out[(int) $row['page_id']] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
     }
 
     return $out;

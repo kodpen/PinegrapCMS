@@ -228,6 +228,7 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
             array_map('strval', $ids));
 
         while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $row['page_name'] = pg_row_own_name($row['page_name'], $row['page_id']);
             $names[(int) $row['page_id']] = $row;
         }
     }
