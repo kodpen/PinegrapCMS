@@ -14,6 +14,7 @@ description: The workspace-task-* files as a whole: which file answers which que
 - Labels, team and channel, the tables, rights, API and `workspace.task.labels_changed`: `workspace-task-labels.md` (#13170).
 - Files from the task's file tags, "Use as cover", `ws_tasks.cover_file_id`: `workspace-task-files-cover.md` (#13171).
 - "Duplicate" in the task's menu, `ws_task_duplicate`: `workspace-task-duplicate.md` (#13174).
+- The parts of a task's row, built once for My Tasks, a channel's List and a Board card: `workspace-task-row-parts.md`.
 - My Tasks, planning board and Work Calendar filters: `workspace-task-filters.md`.
 - Timer guards, one running timer per person: `workspace-task-timer-guards.md` (#11413).
 - Reminders, overdue and meeting notices: `workspace-task-reminders.md`.

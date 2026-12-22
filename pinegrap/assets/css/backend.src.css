@@ -23745,13 +23745,17 @@ button.ws-mt-done:focus-visible,
 .ws-mt-due.is-late {
   color: var(--pg-tone-rose-text);
 }
-.ws-mt-files {
+/* A count of a task row or a Board card (its files, its notes): the icon
+   and the number; the place's own class sets the size and the colour. */
+.ws-mt-count {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ws-mt-files {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
-  white-space: nowrap;
 }
 .ws-mt-people.ws-avatars .avatar {
   --bs-avatar-size: 22px;
@@ -25921,6 +25925,24 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-task-grid > .ws-list-row.ws-row-done {
   opacity: .75;
+}
+/* A task's row (taskRows()) on a phone, card or line: the title takes the
+   first line, the progress, the counts, the people and Mark done stand under
+   it; on one line they left the title no room. */
+@media (max-width: 575.98px) {
+  .ws-list-row.ws-row-task {
+    flex-wrap: wrap;
+    gap: 6px .6rem;
+  }
+  .ws-list-row.ws-row-task > .ws-grow {
+    flex-basis: calc(100% - 2rem);
+  }
+  .ws-list-row.ws-row-task > .ws-grow + * {
+    margin-inline-start: 1.25rem;
+  }
+  .ws-list-row.ws-row-task > .pg-icon-button {
+    margin-inline-start: auto;
+  }
 }
 .ws-status-dot {
   width: .65rem;
