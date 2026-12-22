@@ -64,7 +64,8 @@ function pg_sa_district_node($id)
  * Gives the city and state labels of a member widget's address form the
  * country's words, İlçe and İl for Turkey (pg_address_labels_tree_stamp()),
  * found by the controls' names. Runs before the state control is split into
- * its text box and pick list (_pg_sa_state_controls()).
+ * its text box and pick list (_pg_sa_state_controls()). The form's boxes also
+ * get the length their columns hold (pg_address_lengths_tree_stamp()).
  *
  * @param array  $tree
  * @param string $prefix  the controls' name prefix ('billing_', 'business_' or '')
@@ -78,6 +79,7 @@ function pg_sa_address_labels(&$tree, $prefix, $country)
     };
     pg_address_labels_tree_stamp($tree, $named($prefix . 'city'), $named($prefix . 'state'), $prefix . 'country',
         (string)$country, pg_ship_to_district_tr_codes(), pg_address_label_words());
+    pg_address_lengths_tree_stamp($tree);
 }
 
 /**

@@ -332,3 +332,38 @@ function test_marketplace_orders_older_delivery_is_not_applied()
 	pg_assert_true(mp_order_delivery_is_older(array('placed_at' => '1790000000'), '1790000600'),
 		'database strings compare as numbers');
 }
+
+// ship_tos, orders and contacts hold an address line of 50 characters, and a
+// marketplace sends the whole street in its first line. What does not fit
+// goes on in the second one, cut between two words.
+function test_marketplace_orders_long_address_goes_on_in_the_second_line()
+{
+	$street = 'Atatürk Mahallesi Cumhuriyet Caddesi Gül Apartmanı No:123 Kat:4 Daire:17';
+	$lines = mp_order_address_lines($street, 'Caferağa');
+
+	pg_assert_same('Atatürk Mahallesi Cumhuriyet Caddesi Gül Apartmanı', $lines['address_1'], '50 characters, not bytes');
+	pg_assert_same('No:123 Kat:4 Daire:17, Caferağa', $lines['address_2']);
+	pg_assert_same(false, $lines['cut']);
+
+	$lines = mp_order_address_lines('Moda Cad. 12', 'Caferağa');
+	pg_assert_same(array('address_1' => 'Moda Cad. 12', 'address_2' => 'Caferağa', 'cut' => false), $lines, 'an address that fits is left as it was sent');
+
+	$lines = mp_order_address_lines(str_repeat('a', 60), '');
+	pg_assert_same(array('address_1' => str_repeat('a', 50), 'address_2' => str_repeat('a', 10), 'cut' => false), $lines, 'a line without a space is cut at the width');
+
+	$lines = mp_order_address_lines('Moda Cad. 12', str_repeat('b', 60));
+	pg_assert_same(true, $lines['cut'], 'a second line that does not fit is told');
+	pg_assert_same(str_repeat('b', 50), $lines['address_2']);
+
+	$lines = mp_order_address_lines(str_repeat('uzun sokak ', 12), '');
+	pg_assert_same(true, $lines['cut'], 'more than the two lines hold');
+	pg_assert_true((mb_strlen($lines['address_1']) <= 50) && (mb_strlen($lines['address_2']) <= 50));
+}
+
+function test_marketplace_orders_write_the_fitted_address()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+
+	pg_assert_same(0, preg_match_all('/mb_substr\([^;\n]*\[\'address_[12]\'\]/', $source), 'no address line is cut on its own');
+	pg_assert_true(strpos($source, "business_address_2 = '") !== false, 'the contact takes the second line too');
+}

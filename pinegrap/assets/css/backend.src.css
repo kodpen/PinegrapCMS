@@ -17609,6 +17609,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
 @supports (height: 100dvh) {
   .ws-head-menu { max-height: calc(100dvh - 9rem); }
 }
+/* The longest entry ("Play a sound when something comes for me") was wider
+   than a phone and the check marks stood past its edge: the menu keeps to
+   the screen's width and an entry goes on under itself. */
+@media (max-width: 575.98px) {
+  .ws-head-menu {
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+  }
+  .ws-head-menu .menu-item { white-space: normal; }
+}
 /* The share notice above the tabs: the sentence starts from no width, so it
    stays beside its icon instead of wrapping onto a row of its own (a phone
    showed the icon alone on the first line). */
@@ -31455,8 +31465,16 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: .35rem;
   font-size: .82rem;
 }
+/* A contact group's name wraps beside its switch. */
+[data-pg-contact-group] label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-channel {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: .15rem;
   font-weight: 600;
@@ -31499,11 +31517,19 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-tl-who {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: .35rem;
   color: var(--pg-fg-body);
 }
+/* A long name wraps beside its picture and stays on the card. */
+.ws-tl-who > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-who .avatar {
+  flex: none;
   --bs-avatar-size: 1.25rem;
 }
 .ws-tl-more {

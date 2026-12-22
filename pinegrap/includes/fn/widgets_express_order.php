@@ -1442,6 +1442,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
     if ($top) {
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
+        pg_address_lengths_tree_stamp($tree);
     }
 }
 
