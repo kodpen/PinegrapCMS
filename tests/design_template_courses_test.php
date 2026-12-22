@@ -675,3 +675,20 @@ function test_courses_preview_draws_one_buy_box()
 		pg_assert_same($drawn, count($tree['children']), "max_results $most: $drawn drawn");
 	}
 }
+
+// The shared "Ask" is a request and "Submitted" a column of dates in the
+// panel; a lesson's question button and an assignment's status have words
+// of their own meaning.
+function test_courses_question_button_and_status_words()
+{
+	$text = '';
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-courses{,/*}.php', GLOB_BRACE) as $file) {
+		$text .= file_get_contents($file);
+	}
+	foreach (array('Ask', 'Submitted') as $shared) {
+		pg_assert_true(strpos($text, "lang('" . $shared . "')") === false, "the school does not use the shared key: $shared");
+	}
+	$map = pg_test_language_map('tr');
+	pg_assert_same('Soruyu gönder', $map['Send question']);
+	pg_assert_same('Gönderildi', $map['Sent']);
+}
