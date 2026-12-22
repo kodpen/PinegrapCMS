@@ -8,7 +8,8 @@
  * the generator keeps text readable on both colours in light and dark mode,
  * and a colour too pale to be seen on a white page still gives its controls
  * an outline, a focus ring and a mark that can be seen there, and a colour
- * too dark to be seen on the dark surfaces draws its lines lifted there.
+ * too dark to be seen on the dark surfaces draws its lines lifted there, and
+ * the subtle background of a colour is lighter than the dark page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -223,6 +224,55 @@ function test_design_themes_catalog_dark_colour_draws_its_lines_lifted_on_dark_s
 	// A palette whose colours are seen everywhere writes no line at all.
 	$css = pg_design_palette_css('#d97706', '#a1a6b0');
 	pg_assert_false(strpos($css, '--pg-primary-line') !== false, 'amber is its own line in both modes');
+}
+
+// The subtle background of a colour (alerts, soft bands and badges, coloured
+// table rows) stands out of the dark page by being lighter than it, as it does
+// on a light page by being darker, and every text drawn on it reads there.
+function test_design_themes_catalog_subtle_background_is_lighter_than_the_dark_page()
+{
+	$body = array(33, 37, 41);
+	$text = array(222, 226, 230);
+	$dark = '[data-bs-theme=dark]';
+	$seen = 0;
+	foreach (pg_design_palettes() as $key => $p) {
+		$css = pg_design_palette_css($p['primary'], $p['secondary'], $p['name']);
+		foreach (array('primary', 'secondary') as $role) {
+			$seen++;
+			$name = $key . '/' . $role;
+			$bg   = design_themes_catalog_test_var($css, $dark, '--bs-' . $role . '-bg-subtle');
+			pg_assert_true(_pg_theme_luminance($bg) > _pg_theme_luminance($body), $name . ': the subtle background is lighter than the dark body');
+			// Two decimals: Coral, the closest, is 1.195:1.
+			pg_assert_true(round(_pg_theme_contrast($bg, $body), 2) >= 1.2, $name . ': and stands out of it by 1.2:1');
+			pg_assert_true(_pg_theme_contrast($text, $bg) >= 7, $name . ': body text reads at 7:1 on it');
+			$emphasis = design_themes_catalog_test_var($css, $dark, '--bs-' . $role . '-text-emphasis');
+			pg_assert_true(_pg_theme_contrast($emphasis, $bg) >= 4.5, $name . ': the emphasis text reads at 4.5:1 on it');
+			$fg = design_themes_catalog_test_var($css, $dark, '--pg-' . $role . '-fg');
+			pg_assert_true(_pg_theme_contrast($fg, $bg) >= 4.5, $name . ': the colour as text reads at 4.5:1 on it');
+			pg_assert_same(_pg_theme_rgb_list($fg), design_themes_catalog_test_raw($css, $dark, '--pg-' . $role . '-fg-rgb'), $name . ': and its RGB list is the same colour');
+			$border = design_themes_catalog_test_var($css, $dark, '--bs-' . $role . '-border-subtle');
+			pg_assert_true(_pg_theme_luminance($border) > _pg_theme_luminance($bg), $name . ': the subtle border is lighter than the background');
+			pg_assert_true(_pg_theme_contrast($border, $bg) >= 1.25, $name . ': and is seen on it');
+		}
+		pg_assert_same(design_themes_catalog_test_var($css, $dark, '--pg-primary-fg'), design_themes_catalog_test_var($css, $dark, '--bs-link-color'), $key . ': a link is the readable shade of the primary');
+	}
+	pg_assert_same(68, $seen, 'every colour of the built-in palettes is measured');
+}
+
+// The dark side never moves a colour of a light page: the light blocks of all
+// built-in palettes and of a few extreme pairs are held to the byte.
+function test_design_themes_catalog_light_blocks_do_not_change()
+{
+	$pairs = array(array('#000000', '#ffffff'), array('#ffff00', '#0000ff'), array('#777777', '#abc'));
+	foreach (pg_design_palettes() as $p) {
+		$pairs[] = array($p['primary'], $p['secondary'], isset($p['paper']) ? $p['paper'] : '', isset($p['accent']) ? $p['accent'] : '');
+	}
+	$light = '';
+	foreach ($pairs as $pair) {
+		$css = pg_design_palette_css($pair[0], $pair[1], '', isset($pair[2]) ? $pair[2] : '', isset($pair[3]) ? $pair[3] : '');
+		$light .= substr($css, 0, strpos($css, '[data-bs-theme=dark] {'));
+	}
+	pg_assert_same('82758872b193658916df30a2c3e22738', md5($light), 'the light blocks are the same, byte for byte');
 }
 
 function test_design_themes_catalog_focus_is_seen_on_white()
