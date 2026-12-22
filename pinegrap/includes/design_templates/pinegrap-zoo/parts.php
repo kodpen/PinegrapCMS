@@ -125,12 +125,13 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-zoo-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
-// A sample portrait: initials on the palette's colour. The initials follow
+// A sample portrait: initials on a neutral grey, so it stands
+// beside any palette. The initials follow
 // the name in the site's language.
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/ecfccb/365314?text=' . rawurlencode($initials !== '' ? $initials : 'Z');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'Z');
 };
 
 // ── The zoo: its hours, its habitats and its animals ────────────────────
@@ -159,19 +160,20 @@ $opening_hours = array(
 );
 
 // The habitats of the park. The animal list filters on them (?habitat=) in
-// their own words; 'pin' is the theme colour of their numbers on the map.
+// their own words; 'pin' is the colour of their numbers on the map, one
+// of the palette's own or a pzo-tone- mixed from them.
 $habitats = array(
-    'savanna'    => array('icon' => 'bi-sun', 'pin' => 'text-bg-warning', 'title' => lang('Savanna'),
+    'savanna'    => array('icon' => 'bi-sun', 'pin' => 'pzo-tone-sun', 'title' => lang('Savanna'),
         'summary' => lang('Giraffes, zebras and lions on the open grassland by the river.')),
-    'rainforest' => array('icon' => 'bi-tree', 'pin' => 'text-bg-success', 'title' => lang('Rainforest'),
+    'rainforest' => array('icon' => 'bi-tree', 'pin' => 'text-bg-primary', 'title' => lang('Rainforest'),
         'summary' => lang('A warm, green house of orangutans, tree frogs and free-flying birds.')),
-    'polar'      => array('icon' => 'bi-snow', 'pin' => 'text-bg-info', 'title' => lang('Polar Coast'),
+    'polar'      => array('icon' => 'bi-snow', 'pin' => 'pzo-tone-ice', 'title' => lang('Polar Coast'),
         'summary' => lang('Penguins, seals and puffins on a rocky shore with cold, clear pools.')),
-    'aquarium'   => array('icon' => 'bi-water', 'pin' => 'text-bg-primary', 'title' => lang('Aquarium'),
+    'aquarium'   => array('icon' => 'bi-water', 'pin' => 'pzo-tone-reef', 'title' => lang('Aquarium'),
         'summary' => lang('A coral reef, a shark tunnel and the jellyfish gallery under one roof.')),
-    'australia'  => array('icon' => 'bi-compass', 'pin' => 'text-bg-danger', 'title' => lang('Australia Walk'),
+    'australia'  => array('icon' => 'bi-compass', 'pin' => 'pzo-tone-bush', 'title' => lang('Australia Walk'),
         'summary' => lang('A walk-through bush where kangaroos and kookaburras share the path.')),
-    'farm'       => array('icon' => 'bi-house-heart', 'pin' => 'text-bg-secondary', 'title' => lang('Children\'s Farm'),
+    'farm'       => array('icon' => 'bi-house-heart', 'pin' => 'pzo-tone-farm', 'title' => lang('Children\'s Farm'),
         'summary' => lang('Goats, sheep and chickens to meet up close, with keepers to answer every question.')),
 );
 
@@ -509,7 +511,7 @@ $page = function ($main, $band = true) use ($root, $shared, $el) {
 // The top of the inner pages: where the page sits, its title and one
 // sentence on a soft green ground, and whatever the page adds under them.
 $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $para, $link, $container, $attr) {
-    return $el('header', 'pzo-hero py-4 py-lg-5 bg-success-subtle', lang('Page Header'), array(
+    return $el('header', 'pzo-hero py-4 py-lg-5 bg-primary-subtle', lang('Page Header'), array(
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
@@ -530,11 +532,11 @@ $section_header = function ($title, $lead = '', $more_text = '', $more_href = ''
     $text = array($heading('h2', $title, 'pzo-display h2 mb-1'));
     if ($lead !== '') $text[] = $para($lead, 'text-body-secondary mb-0');
     $children = array($el('div', 'd-flex gap-3', lang('Section Title'), array(
-        $icon('bi-leaf', 'pzo-mark fs-3 text-success'),
+        $icon('bi-leaf', 'pzo-mark fs-3 text-primary'),
         $el('div', '', lang('Text'), $text),
     )));
     if ($more_text !== '') {
-        $children[] = $el('a', 'btn btn-sm btn-outline-success rounded-pill d-inline-flex align-items-center gap-1 text-nowrap', lang('Link'), array(
+        $children[] = $el('a', 'btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 text-nowrap', lang('Link'), array(
             $span($more_text, '', lang('Link Text')),
             $icon('bi-arrow-right'),
         ), array('href' => $more_href));
@@ -551,7 +553,7 @@ $pin = function ($number, $habitat) use ($span, $habitats) {
 // An icon in a soft round tile, the way the visit kinds and the ways to
 // the zoo are marked.
 $icon_tile = function ($name, $class = '') use ($el, $icon) {
-    return $el('span', trim('d-inline-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success-emphasis p-3 lh-1 ' . $class), lang('Icon Box'), array(
+    return $el('span', trim('d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary-emphasis p-3 lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
     ));
 };
@@ -559,7 +561,7 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-success fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -573,7 +575,7 @@ $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $icon, 
     $last = count($items) - 1;
     foreach (array_values($items) as $n => $text) {
         $children[] = $el('li', 'd-flex gap-2 ' . ($n === $last ? 'mb-0' : 'mb-2'), lang('List Item'), array(
-            $icon('bi-check2', 'text-success'),
+            $icon('bi-check2', 'text-primary'),
             $span($text, '', lang('Text')),
         ));
     }

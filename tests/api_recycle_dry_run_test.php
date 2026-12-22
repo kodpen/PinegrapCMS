@@ -27,7 +27,7 @@ function api_recycle_test_body($file, $function)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // The only call that may create the bin sits below the stop, and it names

@@ -190,12 +190,12 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Box'), array(
                             $heading('h2', lang('Adopt an animal'), 'pzo-display h5 mb-2'),
                             $para(lang('Feed a giraffe, a penguin or an orangutan for a year and help its cousins in the wild.'), 'text-body-secondary mb-3'),
-                            $link(lang('Adoption Shop'), '{{page:adopt_shop}}', 'btn btn-success rounded-pill px-4'),
+                            $link(lang('Adoption Shop'), '{{page:adopt_shop}}', 'btn btn-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Box'), array(
                             $heading('h2', lang('Coming as a group?'), 'pzo-display h5 mb-2'),
                             $para(lang('Schools and groups of ten or more ask for a visit with a keeper and a group price.'), 'text-body-secondary mb-3'),
-                            $link(lang('Ask for a group visit'), '{{page:visit_request}}', 'btn btn-outline-success rounded-pill px-4'),
+                            $link(lang('Ask for a group visit'), '{{page:visit_request}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -234,12 +234,12 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body shadow-sm mb-4', lang('Box'), array(
                             $heading('h2', lang('What each level gives'), 'pzo-display h5 mb-2'),
                             $para(lang('From the certificate and the keepers\' news to a meeting with the animal and its keeper.'), 'text-body-secondary mb-3'),
-                            $link(lang('Compare the levels'), '{{page:adopt}}', 'btn btn-outline-success rounded-pill px-4'),
+                            $link(lang('Compare the levels'), '{{page:adopt}}', 'btn btn-outline-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Box'), array(
                             $heading('h2', lang('Come and see them'), 'pzo-display h5 mb-2'),
                             $para(lang('Buy your day tickets in the same order and visit your animal at its feeding time.'), 'text-body-secondary mb-3'),
-                            $link(lang('Buy Tickets'), '{{page:buy_tickets}}', 'btn btn-success rounded-pill px-4'),
+                            $link(lang('Buy Tickets'), '{{page:buy_tickets}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -279,7 +279,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Box'), array(
                             $heading('h2', lang('Rather adopt one animal?'), 'pzo-display h5 mb-2'),
                             $para(lang('An adoption feeds one animal for a year and brings you its news.'), 'text-body-secondary mb-3'),
-                            $link(lang('Adoption Shop'), '{{page:adopt_shop}}', 'btn btn-outline-success rounded-pill px-4'),
+                            $link(lang('Adoption Shop'), '{{page:adopt_shop}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -348,7 +348,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 // price and Add to cart under a dashed edge.
 $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
-        $el('article', 'card h-100 rounded-4 border-2 border-success-subtle', lang('Product Card'), array(
+        $el('article', 'card h-100 rounded-4 border-2 border-primary-subtle', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $el('h3', 'pzo-display h5 mb-1 position-static', lang('Product Name'), array(
@@ -359,9 +359,9 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                 // sample's words show only on the canvas.
                 $el('div', 'small text-body-secondary', lang('Description'), array(),
                     array('text' => $who, '_bindings' => array('text' => '__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-success-subtle', lang('Buy Line'), array(
-                    $span($price, 'pzo-price fw-bold fs-5 text-success-emphasis', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'success', 'position-relative z-2 rounded-pill text-nowrap',
+                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
+                    $span($price, 'pzo-price fw-bold fs-5 text-primary-emphasis', lang('Price'), $bind('__price_formatted')),
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),

@@ -35,7 +35,7 @@ function workspace_context_menu_function($source, $head)
 
 	$end = strpos($source, "\n    function ", $start + strlen($head));
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 // A message is an article named by its sender and time row, in one roving

@@ -1238,6 +1238,10 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
 .item-thumb.thumb-appear { animation: pgThumbAppear .24s ease-out; }
 @keyframes pgThumbShimmer { 0% { background-position: 180% 0; } 100% { background-position: -180% 0; } }
 @keyframes pgThumbAppear { from { opacity: .25; } to { opacity: 1; } }
+/* The light drawing (pg-light-draw on <html>, backend.src.css): a folder's
+   worth of moving gradients is drawn by the processor every frame, so the
+   placeholders stand still. */
+html.pg-light-draw .item-thumb.pg-lazy { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .item-thumb.pg-lazy { animation: none; }
   .item-thumb.thumb-appear { animation: none; }
@@ -1575,7 +1579,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #file_edit_editor_wrap .cm-editor { font-size: .85rem; }
 #file_edit_facts span + span::before { content: '·'; margin: 0 .45rem; opacity: .6; }
 
-#explorer_upload_overlay { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: color-mix(in srgb, var(--pg-primary) 10%, transparent); backdrop-filter: blur(2px); border: 2px dashed var(--pg-primary); border-radius: .8rem; pointer-events: none; }
+#explorer_upload_overlay { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: color-mix(in srgb, var(--pg-primary) 10%, var(--pg-wash-base, transparent)); backdrop-filter: blur(2px); border: 2px dashed var(--pg-primary); border-radius: .8rem; pointer-events: none; }
 
 /* Rubber-band selection. The band is a child of the scrolling content, so it
    lives in the same coordinate space as the items and scrolls with them

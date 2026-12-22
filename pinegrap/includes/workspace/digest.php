@@ -28,19 +28,34 @@ define('WS_DIGEST_DEFAULT_HOUR', 8);
 /**
  * The topics a digest may cover, in the order they are offered, each with
  * the Pinegrap AI tool it reads them with: a topic whose tool has not landed
- * is not offered.
+ * is not offered. The keys are stored and never renamed: "figures" reads
+ * "What changed" on the card.
  *
- * @return array key => array(label, tool)
+ * @return array key => array(label, tool, help: a line under the box, '' for none)
  */
 function ws_digest_topics()
 {
     return array(
-        'mail'      => array('label' => lang('E-mail'), 'tool' => 'list_mail'),
-        'orders'    => array('label' => lang('Orders'), 'tool' => 'read_record'),
-        'approvals' => array('label' => lang('Waiting for approval'), 'tool' => 'list_waiting'),
-        'flows'     => array('label' => lang('Flows that failed'), 'tool' => 'read_flow_runs'),
-        'figures'   => array('label' => lang('Figures'), 'tool' => 'read_report'),
+        'mail'      => array('label' => lang('E-mail'), 'tool' => 'list_mail', 'help' => ''),
+        'orders'    => array('label' => lang('Orders'), 'tool' => 'read_record', 'help' => ''),
+        'approvals' => array('label' => lang('Waiting for approval'), 'tool' => 'list_waiting', 'help' => ''),
+        'flows'     => array('label' => lang('Flows that failed'), 'tool' => 'read_flow_runs', 'help' => ''),
+        'tasks'     => array('label' => lang('Tasks and deadlines'), 'tool' => 'read_task', 'help' => ''),
+        'stock'     => array('label' => lang('Stock and campaigns'), 'tool' => 'read_record', 'help' => ''),
+        'figures'   => array('label' => lang('What changed'), 'tool' => 'read_report', 'help' => lang('Only what differs from a usual day.')),
     );
+}
+
+/**
+ * The topics a row stored before the key "known" knew: a topic added since
+ * is ticked on such a row, so a site that had the digest on gets it without
+ * a visit to the settings.
+ *
+ * @return string[]
+ */
+function ws_digest_topics_first()
+{
+    return array('mail', 'orders', 'approvals', 'flows', 'figures');
 }
 
 /**
@@ -69,7 +84,8 @@ function ws_digest_topics_offered($tool_names)
  *
  * @param mixed $value the decoded JSON row, or anything else for the defaults
  * @return array on, writer (claude|ai, '' while nobody chose one), hour
- *               (0-23), channel_id, topics, by (the administrator who
+ *               (0-23), channel_id, topics, known (the topics the row
+ *               was stored with, ticked or not: every one), by (the administrator who
  *               switched it on, 0 when not known), quiet (the last day
  *               whose sheet had nothing, Y-m-d, '' for none)
  */
@@ -81,7 +97,11 @@ function ws_digest_normalize($value)
     $topics = array_keys(ws_digest_topics());
 
     if (isset($value['topics']) && is_array($value['topics'])) {
-        $topics = array_values(array_intersect($topics, array_map('strval', $value['topics'])));
+        // A topic the row did not know when it was stored is ticked; one it
+        // knew is ticked only when stored so.
+        $known = (isset($value['known']) && is_array($value['known'])) ? array_map('strval', $value['known']) : ws_digest_topics_first();
+        $chosen = array_merge(array_map('strval', $value['topics']), array_diff($topics, $known));
+        $topics = array_values(array_intersect($topics, $chosen));
     }
 
     return array(
@@ -90,6 +110,7 @@ function ws_digest_normalize($value)
         'hour'       => $hour,
         'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
         'topics'     => $topics,
+        'known'      => array_keys(ws_digest_topics()),
         'by'         => max(0, (int) ($value['by'] ?? 0)),
         'quiet'      => (is_string($value['quiet'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value['quiet'])) ? $value['quiet'] : '',
     );
@@ -391,6 +412,8 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
             'hour'       => $hour_ok ? (int) $hour : $stored['hour'],
             'channel_id' => ((int) $input['channel_id'] > 0) ? (int) $input['channel_id'] : $stored['channel_id'],
             'topics'     => array_merge($topics, $kept),
+            // Every box was drawn or kept: one left unticked stays so.
+            'known'      => array_keys(ws_digest_topics()),
             'by'         => (int) ($stored['by'] ?? 0),
         )),
     );
@@ -631,8 +654,11 @@ function ws_digest_settings_card_html($v, $admin)
 
     foreach ((array) $v['offered'] as $key) {
         $topic = ws_digest_topics()[$key];
-        $topics .= '<span class="d-inline-flex align-items-center gap-2"><input type="checkbox" class="pg-checkbox" name="ws_digest_topic[]" value="' . h($key) . '" id="ws_digest_topic_' . h($key) . '"'
-            . (in_array($key, (array) $digest['topics'], true) ? ' checked' : '') . $disabled . '><label class="pg-text-2" for="ws_digest_topic_' . h($key) . '">' . h($topic['label']) . '</label></span>';
+        $help = (string) $topic['help'];
+        $topics .= '<span class="d-inline-flex align-items-start gap-2"><input type="checkbox" class="pg-checkbox" name="ws_digest_topic[]" value="' . h($key) . '" id="ws_digest_topic_' . h($key) . '"'
+            . (($help !== '') ? ' aria-describedby="ws_digest_topic_' . h($key) . '-help"' : '')
+            . (in_array($key, (array) $digest['topics'], true) ? ' checked' : '') . $disabled . '><span><label class="pg-text-2" for="ws_digest_topic_' . h($key) . '">' . h($topic['label']) . '</label>'
+            . (($help !== '') ? '<span class="pg-field-help d-block m-0" id="ws_digest_topic_' . h($key) . '-help">' . h($help) . '</span>' : '') . '</span></span>';
     }
 
     return '

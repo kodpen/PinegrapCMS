@@ -17,7 +17,7 @@ module: output
 - The acrylic look's frosted menus and popovers (`.advanced-visuals .menu.backdrop`, `.popover.backdrop`): `--bs-bg-opacity: 1 !important` (the user menu sets its own 0.86 from `#header`), their plain surface.
 - The System Status dial's blurred layers are not drawn: `.pg-health-layer-glow`, `-bloom` (SVG) and `.pg-health-flow-glow`, `-bloom` (canvases with an inline `filter: blur`) get `display: none !important`. The halo, the bar and the squares stay, as with Lights off.
 - `pg_dash.src.css`, last block: Glass cards and Glass face previews take `--pg-surface-1` at 90 % (light) and at 84 % under the `--pg-surface-hi` sheen (dark), up from 62 % and 4.5 %. Edge and shadow are untouched; other card styles never blurred and are not touched.
-- Endless animations stay: once the blur is gone the dial's twinkle costs little.
+- Endless animations stay but one (`panel-light-draw-census.md`).
 - Glass text read on the sandbox at 1440 px: muted text 4.72:1 light, 6.02:1 dark against the drawn card; body text 14.5:1 and 13.7:1.
 
 ## How do I see it?
@@ -26,6 +26,6 @@ module: output
 - `tests/panel_light_draw_test.php` runs the probe under Node against fake WebGL, storage and media answers, checks it sits before the first stylesheet and is ES5, and reads the rules.
 
 ## Why?
-- Owner (2026-12-21, `workflow/decisions-made-panel-26.md`): the panel stays fluent on a device without a graphics card. Measured: the Glass cards' `backdrop-filter` was the cost, three times over. Plan step FL2 of `plans/panel-fluent-drawing.md`; FL1 is `panel-covered-page-still.md`.
+- Owner (2026-12-21, `workflow/decisions-made-panel-26.md`): the panel stays fluent on a device without a graphics card. Measured: the Glass cards' `backdrop-filter` was the cost, three times over. A covered page: `panel-covered-page-still.md`.
 
-Related: docs/memory/ui/panel-frame-cost.md, docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/panel-drawer-backdrop.md
+Related: docs/memory/ui/panel-light-draw-census.md, docs/memory/ui/panel-frame-cost.md, docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/panel-drawer-backdrop.md

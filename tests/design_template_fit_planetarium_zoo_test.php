@@ -195,10 +195,10 @@ function test_design_template_fit_pz_dark_grey_sections()
 	pg_assert_contains('.bg-body-tertiary[data-bs-theme=dark] :is(.text-primary,.link-primary){color:var(--bs-primary-text-emphasis)!important}', $css, 'planetarium: the dark account bar');
 }
 
-// Two templates colour with Bootstrap's fixed red or green, which no palette
-// changes: the veterinary's emergency line, the zoo's links and outline
-// buttons (2.94:1 on the dark grey before). The veterinary's emergency band
-// wears the palette's soft tint since 1.2.0, so no red rule is left for it.
+// The veterinary's emergency line wears Bootstrap's fixed red, which no palette
+// changes (2.94:1 on the dark grey before). Its emergency band wears the
+// palette's soft tint since 1.2.0, and the zoo's green is the palette's
+// primary since 1.1.2, so neither needs a rule of its own.
 function test_design_template_fit_pz_fixed_colours()
 {
 	$css = _test_tpl_fitpz_css(_test_tpl_fitpz_template('pinegrap-veterinary'));
@@ -206,9 +206,7 @@ function test_design_template_fit_pz_fixed_colours()
 	pg_assert_contains('[data-bs-theme=dark] .bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}', $css, 'veterinary: emergency line, dark');
 	pg_assert_same(false, strpos($css, '.bg-danger-subtle'), 'veterinary: the emergency band follows the palette');
 	$css = _test_tpl_fitpz_css(_test_tpl_fitpz_template('pinegrap-zoo'));
-	pg_assert_contains('.bg-success-subtle .btn-outline-success{--bs-btn-color:color-mix(in srgb,var(--bs-success) 80%,black)}', $css, 'zoo: outline buttons on the soft green');
-	pg_assert_contains('[data-bs-theme=dark] :is(.text-success,.link-success){color:var(--bs-success-text-emphasis)!important}', $css, 'zoo: green text, dark');
-	pg_assert_contains('[data-bs-theme=dark] .btn-outline-success{--bs-btn-color:var(--bs-success-text-emphasis)}', $css, 'zoo: outline buttons, dark');
+	pg_assert_same(false, strpos($css, 'success'), 'zoo: its green is the palette\'s primary');
 }
 
 // On the primary's soft tint (the account card with its Log out button,

@@ -106,7 +106,7 @@ $support_band = function () use ($el, $heading, $para, $link, $container, $row, 
                     $para(lang('Listener supported'), 'ppd-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                     $heading('h2', lang('Keep the podcasts independent'), 'ppd-display display-6 mb-3'),
                     $para(lang('Supporters pay for most of what we make. In return they hear bonus episodes, ask the guests their own questions and come to the live recordings.'), 'text-body-secondary mb-4'),
-                    $link(lang('Become a Supporter'), '{{page:support}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('Become a Supporter'), '{{page:support}}', 'btn btn-primary px-4'),
                 ), '', '6'),
                 $col(array(
                     $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Card'), array($check_list($perks))),
@@ -298,8 +298,8 @@ $host_profiles = function () use ($el, $heading, $para, $link, $image, $span, $c
                         $para($h['role'], 'text-primary-emphasis fw-semibold small mb-2'),
                         $para($h['bio'], 'small text-body-secondary mb-3'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Tags'), array(
-                            $span($category, 'badge rounded-pill bg-body-tertiary text-body border', lang('Category')),
-                            $span($p['schedule'], 'badge rounded-pill bg-body-tertiary text-body border text-wrap text-start', lang('Schedule')),
+                            $span($category, 'badge bg-body-tertiary text-body border', lang('Category')),
+                            $span($p['schedule'], 'badge bg-body-tertiary text-body border text-wrap text-start', lang('Schedule')),
                         )),
                         $link(lang('Hear the Podcast'), '{{page:podcasts}}?' . $query(array('category' => $category)), 'btn btn-primary btn-sm'),
                     )),
@@ -355,7 +355,7 @@ $public_pages[] = array(
         )),
 
         $ask_band(lang('Reach our listeners'), lang('Sponsor an episode or a whole season of a podcast that fits your brand.'), array(
-            $link(lang('Sponsorship'), '{{page:sponsor}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+            $link(lang('Sponsorship'), '{{page:sponsor}}', 'btn btn-primary px-4 text-nowrap'),
         )),
     )),
 );
@@ -381,7 +381,7 @@ $public_pages[] = array(
                 lang('Supporters pay for most of the work. Sponsors pay for the rest, and only sponsors that fit a podcast are read on it, always marked as a sponsor.'),
             ),
             $photo('about-edit', 1200, 900), lang('A producer editing a recording on two screens'), true,
-            array($link(lang('Support Us'), '{{page:support}}', 'btn btn-primary rounded-pill px-4')),
+            array($link(lang('Support Us'), '{{page:support}}', 'btn btn-primary px-4')),
             lang('independent, editorial, advertising, funding, sponsors')),
         $el('section', 'py-5 bg-body-tertiary', lang('Hosts'), array(
             $container(array(
@@ -390,7 +390,7 @@ $public_pages[] = array(
             )),
         ), $searchable('pd-about-hosts', lang('hosts, presenters, team'))),
         $ask_band(lang('Questions for the studio?'), lang('Write to us about the podcasts, the press or working together.'), array(
-            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
         )),
     )),
 );
@@ -409,7 +409,7 @@ $public_pages[] = array(
         $story_band('pd-be-a-guest', lang('Guests on the podcasts'), lang('Have a story worth telling?'),
             array(lang('Our hosts look for guests with something to say: a craft, a business, a night that changed things. Tell us about yourself or someone you know.')),
             $photo('hosts-guest', 1200, 900), lang('A guest laughing in front of a microphone'), true,
-            array($link(lang('Be a Guest'), '{{page:guest_pitch}}', 'btn btn-primary rounded-pill px-4')),
+            array($link(lang('Be a Guest'), '{{page:guest_pitch}}', 'btn btn-primary px-4')),
             lang('guest, interview, pitch, appear on the podcast'), 'py-5 bg-body-tertiary'),
     )),
 );
@@ -439,10 +439,10 @@ $public_pages[] = array(
                     $col(array(
                         $heading('h2', lang('Here on the site'), 'ppd-display h3 mb-3'),
                         $para(lang('Every episode has its own page with the player, the notes, the chapters and the guests. Nothing to install.'), 'text-body-secondary mb-3'),
-                        $link(lang('Latest Episodes'), '{{page:episodes}}', 'btn btn-primary rounded-pill px-4 mb-4'),
+                        $link(lang('Latest Episodes'), '{{page:episodes}}', 'btn btn-primary px-4 mb-4'),
                         $heading('h2', lang('By e-mail'), 'ppd-display h3 mb-3'),
                         $para(lang('Get each new episode in your inbox with its notes, once a week at most.'), 'text-body-secondary mb-3'),
-                        $link(lang('Newsletter'), '{{page:newsletter}}', 'btn border rounded-pill px-4 link-body-emphasis'),
+                        $link(lang('Newsletter'), '{{page:newsletter}}', 'btn border px-4 link-body-emphasis'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'), 150),
             )),

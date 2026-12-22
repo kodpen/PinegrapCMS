@@ -184,7 +184,7 @@ function test_panel_light_draw_in_head_before_stylesheets()
 	$start = strpos($source, 'function output_control_panel_header_includes(');
 	pg_assert_true($start !== false, 'the panel head exists');
 	$end = strpos($source, "\nfunction ", $start + 10);
-	$head = substr($source, $start, ($end === false) ? null : $end - $start);
+	$head = substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 	$probe = strpos($head, 'pg_light_draw_script()');
 	$sheet = strpos($head, 'rel="stylesheet"');
 	pg_assert_true($probe !== false && $sheet !== false && $probe < $sheet, 'the probe runs before the first stylesheet');

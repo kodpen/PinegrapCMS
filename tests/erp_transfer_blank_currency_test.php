@@ -36,7 +36,7 @@ function test_erp_post_transfer_checks_a_blank_till()
 	pg_assert_true($start !== false, 'erp_post_transfer() is found');
 
 	$end = strpos($source, "\nfunction ", $start + 1);
-	$body = substr($source, $start, ($end === false) ? null : ($end - $start));
+	$body = substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 
 	pg_assert_true(strpos($body, 'erp_transfer_till_currency(') !== false, 'both tills are read through erp_transfer_till_currency()');
 	pg_assert_true(strpos($body, "(\$from_currency !== '') && (\$to_currency !== '')") === false, 'a blank till no longer skips the check');

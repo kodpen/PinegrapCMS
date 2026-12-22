@@ -16,16 +16,18 @@ description: What a panel screen costs to draw without graphics acceleration: th
 ## What follows?
 - `backdrop-filter` over a large area is the one effect a software-drawn browser cannot afford; an endless animation under or over it makes it a cost of every frame.
 - The backdrop of a drawer and the Settings window (`panel-drawer-backdrop.md`) was not the cause of that lag: the page behind was.
-- Until the plan lands a person helps themselves with Lights off on the dashboard or another card style, or by switching the browser's graphics acceleration on.
-- Owner's rule and the settlement: `workflow/decisions-made-panel-26.md`; steps: `plans/panel-fluent-drawing.md`.
+- Such a browser gets the light drawing by itself (`panel-light-draw.md`); a new blur or loop brings its twin (`panel-light-draw-census.md`). Owner's rule: `workflow/decisions-made-panel-26.md`.
 
 ## What did a covered page standing still give? (FL1, 2026-12-21)
 - Sandbox, Chromium `--disable-gpu`, 1440 x 900, Glass dark, the Settings window open on General: 16 blurred cards and 179 running animations behind it. Before: 26 to 30 frames a second untouched, 25 to 30 scrolling (median 33 to 50 ms). After: 60 untouched and scrolling (median 17 ms); 0 blurred, 0 running while it is open.
 - Same at 390 px and in light; Neon (no blur) stayed at 60. The dashboard itself, uncovered, stays at 26 to 37 in Glass: that is FL2's work. How it is built: `panel-covered-page-still.md`.
+
+## And the other heavy screens? (2026-12-22)
+- Sandbox, Chromium `--disable-gpu`, the class set by the probe, dark and light, 2560 x 1305: a Workspace channel with 150 messages, the Settings window's General form over the dashboard, the visual designer's new design. Each 60 frames a second untouched and scrolling (median and 95th per cent 17 ms). None is under 30.
 
 ## How to measure again?
 - In the page: collect `requestAnimationFrame` intervals for three seconds, untouched and while moving the scroll box 12 px a frame; give frames a second, the median and the 95th per cent. Count what is drawn: computed `backdrop-filter` and `filter` other than `none` on visible elements, `document.getAnimations()` in state `running`.
 - One effect at a time: a style element with `backdrop-filter: none !important`, `Animation.pause()`; restore after. A browser without acceleration: no `webgl` context, or one started with `--disable-gpu`.
 - With acceleration on, the same page is fluent and shows nothing: a screen check on a developer's machine does not see this fault.
 
-Related: docs/memory/ui/panel-light-draw.md, docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/dashboard-v2-status-card-look.md, docs/memory/ui/dashboard-first-paint-cost.md
+Related: docs/memory/ui/panel-light-draw-census.md, docs/memory/ui/panel-light-draw.md, docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/dashboard-v2-status-card-look.md, docs/memory/ui/dashboard-first-paint-cost.md

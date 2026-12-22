@@ -1478,6 +1478,33 @@ function ws_inbox_reach_regained($channel, $user_ids = null)
 }
 
 /**
+ * A task went to the bin or was brought back. Gone, its lines are marked
+ * read at once, the ones read long before as well, as ws_inbox_reach_lost()
+ * marks a lost channel's: the badges stop counting what no list shows and
+ * the changed lines of GET /workspace/inbox carry them as taken away. Back,
+ * the lines move to now, so they are carried again; they stay read.
+ *
+ * @param int  $task_id
+ * @param bool $binned true after a delete, false after a restore
+ */
+function ws_inbox_task_binned($task_id, $binned)
+{
+    $task_id = (int) $task_id;
+
+    if (($task_id <= 0) || !ws_ready()) {
+        return;
+    }
+
+    $unread = $binned ? (array) db_values("SELECT DISTINCT user_id FROM ws_inbox WHERE task_id = '" . $task_id . "' AND read_at = 0") : array();
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE task_id = '" . $task_id . "'" . ($binned ? '' : ' AND read_at > 0'));
+
+    foreach ($unread as $user_id) {
+        ws_bell_sync_read((int) $user_id);
+    }
+}
+
+/**
  * How long the inbox remembers a line it took away: an app that last asked
  * for changes longer ago than this reads the inbox again.
  */

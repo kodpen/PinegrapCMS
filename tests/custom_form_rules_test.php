@@ -175,7 +175,7 @@ function test_custom_form_rules_staff_paths_exempt()
 	$start = strpos($coll, 'function pg_coll_check_field(');
 	pg_assert_true($start !== false, 'pg_coll_check_field() exists');
 	$end = strpos($coll, "\nfunction ", $start + 10);
-	pg_assert_true(strpos(substr($coll, $start, $end === false ? null : $end - $start), 'rules') === false, 'pg_coll_check_field() applies no rule');
+	pg_assert_true(strpos(substr($coll, $start, $end === false ? strlen($coll) : $end - $start), 'rules') === false, 'pg_coll_check_field() applies no rule');
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/fn/api*.php') as $f) {
 		pg_assert_true(strpos((string)file_get_contents($f), 'pg_cf_check_rules') === false, basename($f));
 	}

@@ -80,9 +80,9 @@ $class_grid = function () use ($widget_root, $row, $loop, $class_card) {
 // class list with the filter set.
 $class_filter_bar = function () use ($el, $link, $span, $query, $level_titles) {
     $children = array($span(lang('Level'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:classes}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:classes}}', 'btn btn-sm btn-outline-secondary');
     foreach ($level_titles as $v) {
-        $children[] = $link($v, '{{page:classes}}?' . $query(array('level' => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:classes}}?' . $query(array('level' => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -119,7 +119,7 @@ $class_pages[] = array(
                             $step(2, lang('Come with an apron'), lang('Everything else is at the bench: flour, tools, recipes and coffee.')),
                             $step(3, lang('Take it all home'), lang('What you bake, the recipes and, after the sourdough class, a starter of your own.')),
                         )),
-                        $link(lang('See the dates in the workshop calendar'), '{{page:workshops}}', 'btn btn-outline-primary rounded-pill px-4'),
+                        $link(lang('See the dates in the workshop calendar'), '{{page:workshops}}', 'btn btn-outline-primary px-4'),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
@@ -173,8 +173,8 @@ $class_pages[] = array(
                                 $step(2, lang('Ask for your place'), lang('Name the date in your request; we confirm your place within a day.')),
                                 $step(3, lang('Follow it from your account'), lang('Your requests and our answers wait under My Class Places.')),
                             ), array('_fx' => $class_rise)),
-                            $link(lang('See the baking classes'), '{{page:classes}}', 'btn btn-primary rounded-pill w-100 mb-2'),
-                            $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-outline-primary rounded-pill w-100'),
+                            $link(lang('See the baking classes'), '{{page:classes}}', 'btn btn-primary w-100 mb-2'),
+                            $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-outline-primary w-100'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -201,8 +201,8 @@ $class_pages[] = array(
                         $para(lang('Ask for a place and name the date; we confirm it within a day.'), 'text-body-secondary mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-primary rounded-pill px-4'),
-                        $link(lang('Workshop Calendar'), '{{page:workshops}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                        $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-primary px-4'),
+                        $link(lang('Workshop Calendar'), '{{page:workshops}}', 'btn btn-outline-secondary px-4'),
                     )),
                 )),
             )),
@@ -386,7 +386,7 @@ $class_widgets['class_detail'] = array(
                 $icon('bi-search', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Baking class not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This baking class could not be found. It may have ended, or the page was renamed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the baking classes'), '{{page:classes}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the baking classes'), '{{page:classes}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Baking Class'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -400,7 +400,7 @@ $class_widgets['class_detail'] = array(
                     $col(array(
                         $optional_image('photo', 'name', 'rounded-4 object-fit-cover', 'ratio ratio-4x3 mb-4',
                             $photo('class-sourdough', 1200, 900), lang('Photo')),
-                        $span($levels[$class_sample['level']], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Level'), $bind('level')),
+                        $span($levels[$class_sample['level']], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Level'), $bind('level')),
                         $heading('h1', $class_sample['name'], 'pbk-display display-6 mb-3', $bind('name')),
                         $para($class_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
                         $el('div', 'pg-hide-if-empty mb-4', lang('What you bake and take home'), array(
@@ -419,10 +419,10 @@ $class_widgets['class_detail'] = array(
                                 )),
                                 // Opens the place request with this class
                                 // chosen (?class=).
-                                $link(lang('Ask for a place'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                $link(lang('Ask for a place'), '#', 'btn btn-primary w-100 mb-2', array(),
                                     $bk_page_link('class_booking', array('class' => 'name'))),
                                 // Opens the list on this class's level (?level=).
-                                $link(lang('More classes at this level'), '#', 'btn btn-outline-secondary rounded-pill w-100 mb-2', array(),
+                                $link(lang('More classes at this level'), '#', 'btn btn-outline-secondary w-100 mb-2', array(),
                                     $bk_page_link('classes', array('level' => 'level'))),
                                 $link(lang('See the workshop dates'), '{{page:workshops}}', 'btn btn-link w-100'),
                             )),

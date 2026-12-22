@@ -29,7 +29,7 @@ $bk_not_found = function ($icon_name, $title, $message, $back_text, $back_key) u
         $icon($icon_name, 'display-5 text-body-tertiary'),
         $heading('h2', $title, 'h3 fw-semibold mt-3'),
         $para($message, 'text-body-secondary mb-4', $bind('not_found')),
-        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
     ), $show_when('record_not_found'));
 };
 
@@ -112,9 +112,9 @@ $standard_pages[] = array(
                             $el('ul', 'list-unstyled small mb-0', lang('Opening Hours'), $hour_lines),
                             $heading('h3', lang('Order ahead'), 'h6 fw-bold mt-4 mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Wholesale'), '{{page:wholesale_enquiry}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Visit Us'), '{{page:visit}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Wholesale'), '{{page:wholesale_enquiry}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Visit Us'), '{{page:visit}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -123,7 +123,7 @@ $standard_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -228,14 +228,14 @@ $standard_pages[] = array(
                                 $span(lang('A question for us?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Custom cake orders, class place requests and wholesale enquiries are followed on their own pages, from your account.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Cake Orders'), '{{page:my_cake_orders}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('My Class Places'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('My Cake Orders'), '{{page:my_cake_orders}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('My Class Places'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -299,8 +299,8 @@ $standard_pages[] = array(
                             $heading('h2', lang('Still need help?'), 'pbk-display h4 mb-2'),
                             $para(lang('Planning a celebration? Send a custom cake order; for anything else, write to us from the contact page.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-sm btn-primary rounded-pill'),
-                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-sm btn-primary'),
+                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -658,7 +658,7 @@ $standard_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),

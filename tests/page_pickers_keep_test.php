@@ -29,7 +29,7 @@ function page_pickers_keep_test_function($relative, $name)
 	pg_assert_true($start !== false, $name . '() exists');
 	$end = strpos($source, "\nfunction ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_select_page_lets_the_selected_page_past_the_archived_rule()

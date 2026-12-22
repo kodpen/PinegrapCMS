@@ -56,7 +56,7 @@ function test_image_editor_file_gates_ask_workspace()
 	foreach (array('pg_image_editor_file', 'pg_image_editor_canvas_file', 'pg_image_editor_svg_file', 'pg_image_editor_animation_open', 'pg_image_editor_action_animation') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
 		$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 10);
-		$body = ($start === false) ? '' : substr($source, $start, ($end === false) ? null : $end - $start);
+		$body = ($start === false) ? '' : substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 
 		pg_assert_contains('pg_image_editor_workspace_closed(', $body, $name . '() asks whether a conversation\'s file is closed');
 	}
@@ -90,7 +90,7 @@ function test_image_editor_lists_leave_out_the_workspace()
 	foreach (array('pg_image_editor_action_sticker_files', 'pg_image_editor_action_sound_files', 'pg_image_editor_action_video_files') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
 		$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 10);
-		$body = ($start === false) ? '' : substr($source, $start, ($end === false) ? null : $end - $start);
+		$body = ($start === false) ? '' : substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 
 		pg_assert_contains('pg_image_editor_closed_folder_ids()', $body, $name . '() leaves the closed folders out');
 	}
