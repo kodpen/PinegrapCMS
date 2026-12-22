@@ -158,3 +158,13 @@ function test_visitors_sources_lists_show_affiliate_codes_only_with_the_program(
 	pg_assert_true(isset(pg_visitors_sources_lists(true)['affiliate_code']));
 	pg_assert_true(isset(pg_visitors_sources_lists(false)['referring_search_terms']));
 }
+
+function test_visitors_sources_share_column_is_not_the_share_button()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/sources.php');
+
+	// "Share" is the button's word: a language with another word for a
+	// proportion headed the column "Teilen", "Partager", "Paylaş".
+	pg_assert_true(strpos($source, "lang('Share')") === false, 'the column has a key of its own');
+	pg_assert_contains("lang('Share of visits')", $source);
+}
