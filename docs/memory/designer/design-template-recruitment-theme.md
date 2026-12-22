@@ -17,6 +17,9 @@ description: Recruitment Agency template 2.0.1: fonts and title weights only und
 ## What was opened?
 - Sandbox, every page but the e-mails drawn from the template file with the site's stylesheets and `data-pg-look` set, in clay-sky, royal, emerald x modern-soft, pill, paper and no look x light, dark at 1440 px (1st palette, light, at 390 px), scanned with `pg_contrast.js` for contrast and for sideways scroll: clean. Read by eye: every public page in two looks, home and inner pages at 390 px.
 
+## What did 2.0.2 correct (#17763)?
+- The cities page's address is translated (`lang('our-cities')`). Turkish: "A question for our team?", notice period Immediately and "Service needed" have keys of their own (the shared ones read as an estate agent's, "Şu an müsait" and "Servis"); the figure 2,400+ passes `lang()`. Test: `test_recruitment_turkish_words_of_the_agency`.
+
 ## Which tests cover it?
 - `tests/design_template_look_type_test.php` (weights, cards, titles, notes) and `tests/design_template_look_wins_test.php`.
 

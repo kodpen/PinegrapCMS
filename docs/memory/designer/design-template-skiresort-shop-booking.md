@@ -20,6 +20,9 @@ description: Ski Resort template 1.2.0 (TF12): private lessons booked online, gi
 - The parcel lookup link: nothing in this shop is shipped.
 - Sample calendar events: the resort's events are a collection with its own samples, no calendar page.
 
+## What did 1.2.1 correct (#17763)?
+- The base height "1,150 m" passes `lang()` ("1.150 m"): beside "1.450 m" a Turkish reader took it for a metre and fifteen. Boots of another size are "bedeni ücretsiz değiştirir". Test: `test_skiresort_turkish_figure_and_size`.
+
 ## Which tests cover it?
 - `tests/design_template_skiresort_shop_test.php`, `…_public_test.php`, `…_assembly_test.php` (map, private lessons), `tests/booking_templates_test.php`.
 
