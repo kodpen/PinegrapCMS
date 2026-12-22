@@ -351,6 +351,9 @@ if (!$_POST) {
     $imported_contacts = 0;
     $rows_with_values = 0;
 
+    // Contacts the file makes opted in whose address opted out earlier.
+    $kept_opted_out = 0;
+
     // Contacts created and not yet in the audit trail: written in batches, so
     // a large file neither reads every new row at once nor one at a time.
     $audit_created = array();
@@ -428,8 +431,9 @@ if (!$_POST) {
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
-                            $query = "UPDATE contacts SET opt_in = 0 WHERE id = ?";
+                            $query = "UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)";
                             $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
+                            $kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));
                         }
                     }
 
@@ -546,6 +550,10 @@ if (!$_POST) {
 
     if (pg_csv_headings_text($repeated_headings) !== '') {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
+    }
+
+    if ($kept_opted_out > 0) {
+        $liveform_view_contacts->add_warning(h(lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept_opted_out, 0))))));
     }
 
     // The first rows changed or skipped, each with its line and reason.

@@ -170,3 +170,13 @@ function test_import_contacts_refuses_a_file_without_rows()
 	pg_assert_true($refusal < strpos($source, "new liveform('view_contacts')"), 'before the result is written');
 	pg_assert_contains('$rows_with_values++;', $source, 'a row with a value counts, imported or not');
 }
+
+// "yes" in the file is stored as no when the address opted out earlier; the
+// result did not say so.
+function test_import_contacts_says_how_many_were_kept_opted_out()
+{
+	$source = import_contacts_hunt_source();
+	pg_assert_contains('UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)', $source, 'only a contact the file made opted in is changed');
+	pg_assert_contains('$kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));', $source, 'and counted');
+	pg_assert_contains("lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}'", $source, 'the result names the number');
+}
