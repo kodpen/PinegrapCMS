@@ -1443,6 +1443,27 @@ function pg_membership_warning_page_state($page_id, $exists, $binned)
 }
 
 /**
+ * The expiration dates no run of the membership job could warn of: those
+ * after the day it last finished and before today, as the job warns up to
+ * and on the last day. Pure but for the site's zone.
+ *
+ * @param int $last_run when the job last finished, 0 for never
+ * @param int $now
+ * @return array first and last date (Y-m-d); empty when none was missed
+ */
+function pg_membership_warning_missed_dates($last_run, $now)
+{
+    if ((int) $last_run <= 0) {
+        return array();
+    }
+
+    $first = date('Y-m-d', strtotime(date('Y-m-d', (int) $last_run) . ' +1 day'));
+    $last = date('Y-m-d', strtotime(date('Y-m-d', (int) $now) . ' -1 day'));
+
+    return (strcmp($first, $last) <= 0) ? array($first, $last) : array();
+}
+
+/**
  * The notice of the membership form after a sign-in that matched no account:
  * the identity is verified, the membership number is what is left.
  *

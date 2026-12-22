@@ -512,6 +512,23 @@ function pg_application_review_conflict(array $context, $reason)
 }
 
 /**
+ * The subject of a reminder, by the days really left: the three days'
+ * reminder goes out later than that when the job stood still. Pure.
+ *
+ * @param string $name      the programme's name
+ * @param int    $days_left pg_application_days_left()
+ * @return string
+ */
+function pg_application_reminder_subject($name, $days_left)
+{
+    if ((int) $days_left <= 1) {
+        return lang(array('string' => '{var:1}: the round ends within a day', 'vars' => array($name)));
+    }
+
+    return lang(array('string' => '{var:1}: the round ends in {var:2} days', 'vars' => array($name, (int) $days_left)));
+}
+
+/**
  * The general job's pass: three days and one day before a round's end, each
  * reviewer with open reviews in it gets one e-mail with how many are left
  * and their link: "My reviews" for a panel user, their own page for an
@@ -567,7 +584,7 @@ function pg_application_reminders_run($now = null)
                 continue;
             }
 
-            $subject = lang(array('string' => '{var:1}: the round ends in {var:2} days', 'vars' => array($program['name'], $stage)));
+            $subject = pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now));
             $body = lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text')))));
 
             email(array(

@@ -140,3 +140,26 @@ function test_membership_group_removal_leaves_rule_rows()
 	pg_assert_true(strpos(substr($source, $delete, 400), '$membership_not_rule') !== false, 'the delete leaves rule rows alone');
 	pg_assert_true(strpos($source, "\$membership_not_rule = pg_audience_ready() ? \" AND (contacts_contact_groups_xref.source <> 'rule')\" : '';") !== false, 'only once the upgrade added the source column');
 }
+
+// The dates whose warning no run could send: after the last finished run,
+// before today. A job that ran yesterday missed none.
+function test_membership_warning_missed_dates_of_a_gap()
+{
+	$now = mktime(3, 0, 0, 12, 10, 2026);
+
+	pg_assert_same(array(), pg_membership_warning_missed_dates(mktime(3, 0, 0, 12, 9, 2026), $now), 'ran yesterday');
+	pg_assert_same(array(), pg_membership_warning_missed_dates(mktime(1, 0, 0, 12, 10, 2026), $now), 'ran today');
+	pg_assert_same(array('2026-12-06', '2026-12-09'), pg_membership_warning_missed_dates(mktime(3, 0, 0, 12, 5, 2026), $now), 'stood still from the 5th');
+	pg_assert_same(array(), pg_membership_warning_missed_dates(0, $now), 'never finished: nothing to say');
+}
+
+// The members of those dates never warned are told in the Site Log.
+function test_membership_warning_missed_members_are_logged()
+{
+	$source = _membership_job_source();
+	$read = strpos($source, 'pg_membership_warning_missed_dates(');
+	$removed = strpos($source, 'DELETE FROM contacts_contact_groups_xref');
+
+	pg_assert_true(($read !== false) && ($read < $removed), 'read before the members leave the group');
+	pg_assert_true(strpos($source, 'ended while the membership job was not running') !== false, 'the Site Log says so');
+}

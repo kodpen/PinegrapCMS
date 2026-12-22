@@ -2841,6 +2841,7 @@
     "A printed topic or guide leaves out the menus, the replies, the feedback and the side column, so the text alone is printed.": "Bir konu ya da rehber yazdırıldığında menüler, yanıtlar, geri bildirimler ve yan sütun dışarıda bırakılır; yalnızca metin yazdırılır.",
     "A printer and a scanner on every floor, sent from your laptop with your member login.": "Her katta yazıcı ve tarayıcı; üye girişinizle dizüstü bilgisayarınızdan gönderilir.",
     "A privacy request ends within {var:1} days": "Bir kişisel veri başvurusunun süresi {var:1} gün içinde doluyor",
+    "A privacy request must be answered within a day.": "Bir kişisel veri başvurusu bir gün içinde yanıtlanmalı.",
     "A privacy request must be answered within {var:1} days.": "Bir kişisel veri başvurusu {var:1} gün içinde yanıtlanmalı.",
     "A private channel is moved by staff who are in it.": "Özel bir kanalı yalnız o kanalda olan yöneticiler taşıyabilir.",
     "A private client": "Özel bir müşteri",
