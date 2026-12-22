@@ -2547,10 +2547,13 @@ function waf_rules()
               're'  => '/<\s*(?:iframe|object|embed|applet|svg|math|isindex|marquee|frameset)\b|<(?:meta|base|link|form)\b(?:[^>]{0,200}?[\s\/][a-z:\-]+\s*=|[^>]{0,200}>\s*<[a-z!\/])/i'),
         // Scoped away from BODY: prose legitimately contains the word
         // "javascript:" (a product review, a support message about code),
-        // whereas a redirect parameter carrying it is always an attack.
+        // whereas a redirect parameter carrying it is always an attack. A
+        // space and nothing but words to the end of the value is a title
+        // someone searches for ("JavaScript: The Good Parts"): it calls and
+        // assigns nothing.
         array('id' => 'xss-jsuri',    'cat' => 'xss', 'score' => 10,
               'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER', 'USER_AGENT'),
-              're'  => '/(?:javascript|vbscript|livescript)\s*:/i'),
+              're'  => '/(?:javascript|vbscript|livescript)\s*:(?!(?:\s|\+|%20)+[a-z\x80-\xff][\w\x80-\xff\',.\-+% ]*(?:$|&[\w\[\]%.\-]+=|#))/i'),
         array('id' => 'xss-datauri',  'cat' => 'xss', 'score' => 10,
               'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER'),
               're'  => '/data\s*:\s*(?:text\/html|image\/svg\+xml)/i'),

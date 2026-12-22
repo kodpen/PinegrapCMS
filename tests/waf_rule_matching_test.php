@@ -216,3 +216,19 @@ function test_waf_rule_matching_address_suggestions_have_their_own_limit()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/address_suggest.php');
 	pg_assert_contains('pg_addr_throttled()', $source, 'the limit of its own');
 }
+
+// "JavaScript: The Good Parts" is a title; a javascript: address runs code.
+function test_waf_rule_matching_javascript_in_a_title()
+{
+	foreach (array('JavaScript: The Good Parts', 'Javascript: temel kavramlar') as $value) {
+		foreach (array(rawurlencode($value), urlencode($value), str_replace(' ', '%20', $value), str_replace(' ', '+', $value)) as $written) {
+			$result = waf_rule_matching_test_scan(array('get' => array('q' => $value), 'uri' => '/search?q=' . $written . '&page=2', 'referer' => 'https://example.com/search?q=' . $written));
+			pg_assert_same(0, $result['score'], waf_rule_matching_test_note($written, $result));
+		}
+	}
+
+	foreach (array('javascript:alert(1)', 'javascript: alert(1)', 'javascript: alert%281%29', 'javascript: alert`1`', 'javascript: a=1', 'javascript: alert&lpar;1&rpar;', 'javascript:void', "javascript: x\nalert(1)") as $value) {
+		$result = waf_rule_matching_test_scan(array('get' => array('next' => $value)));
+		pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note($value, $result));
+	}
+}
