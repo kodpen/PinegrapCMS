@@ -755,6 +755,11 @@ function test_page_cache_ws_change_dirties()
 		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
 		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group');
 
+	// The store's settings mark the pages old in their own writer
+	// (ws_ai_setting_pages_old()).
+	$clean = array_merge($clean, array('shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state',
+		'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency', 'exchange_rates'));
+
 	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
 	}

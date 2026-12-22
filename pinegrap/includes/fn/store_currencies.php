@@ -562,3 +562,26 @@ function pg_store_currency_rates_refresh($user_id)
         'updated' => $updated,
     );
 }
+
+/**
+ * The Update Exchange Rates run outside its own screen (the API, a change
+ * applied in the Workspace): the refresh, its one Site Log line and the
+ * scheduled job's mark, as the button's run leaves them.
+ *
+ * @param int    $user_id
+ * @param string $username whom the log line names
+ * @return array as pg_store_currency_rates_refresh() answers
+ */
+function pg_store_currency_rates_run($user_id, $username)
+{
+    $refresh = pg_store_currency_rates_refresh((int) $user_id);
+    $log_line = pg_exchange_rates_log_line($refresh['updated'], count($refresh['wanted']));
+
+    if ($log_line) {
+        log_activity(pg_log_lang($log_line), $username);
+    }
+
+    pg_cron_ran('update_exchange_rates');
+
+    return $refresh;
+}
