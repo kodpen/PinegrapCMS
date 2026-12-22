@@ -232,6 +232,7 @@
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
 - custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
+- custom-form-quiz.md: A custom form that is a quiz: which fields are scored, when an answer is right (Turkish letters, Other, a choice's text), when the score is written, what a draft shows
 - custom-form-ranking.md: The "Ranking" form field (kind ranking, board N4): one text area stored as the options in order, the place pick lists, the grip and buttons with script, the site check
 - custom-form-render.md: custom_form visitor-facing behaviour: hide-from-visitor (office_use_only) and pg_cf_apply_field_bindings render rules (name/id, select options, required, defaults).
 - custom-form-rich-text.md: Rich-text text areas on designed forms: three-state _cf.wysiwyg, one editor per live page, aria-required, filtered prefill, rich seeding, open items.
@@ -1483,6 +1484,7 @@
 - site-kit-run.md: How a "Describe it" run adds its plan's site kit (SC3a): designer/site_kit, the kit named by the plan, the draft tabs framed in the run's header and footer, the last line's count
 - site-kit.md: The site kit (pg_site_kit()): the pages every whole site needs, cut out of hello-pinegrap as one template-format builder; parts, trees, starters, links
 - site-photos-limits.md: How many free photos a "Describe it" run asks a band and a page, what a gallery of six and a fifth picture band get, and when the last line names a page that keeps sample pictures (#17735)
+- site-photos-search.md: How a free photo search on Openverse is shortened when its words find too few (a "Describe it" run's bands, the assistants' find_photos), the limit of searches, and Openverse's keyless daily limit
 - site-photos.md: Pictures, buttons and free photos of a "Describe it" run (SC6a, #17166): what a drawn box asks, the carousel intro, alternating tones, Openverse photos kept in the "Photos" folder
 - site-plan-capabilities.md: Capabilities of a "Describe it" plan (SC5): the list from the templates, how a brief asks for one, their kit parts, the "What your brief asks for" rows, what cannot be made
 - site-plan-kit.md: The site kit a "Describe it" plan adds by rule (SC2): its parts, the "Pages the site needs to work" rows, who may open each, addresses unique with the site

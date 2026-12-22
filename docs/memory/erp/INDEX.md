@@ -28,6 +28,7 @@
 - erp-api-reports-hunt.md: The bug hunt of the ERP reports through the API (2026-12-10): profit, cash flow, cash forecast, late fee and dashboard routes; what it fixed, read clean and left
 - erp-api-seam.md: ERP's only door into the external API, includes/erp/api.php: five hooks, load chain, name clashes, schema pairs, paging, scope groups, owner ceiling, error codes, drafts, wire rules.
 - erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008) [decision: decisions-made-product-179.md]
+- erp-audit-erased-person.md: What a personal data erasure changes in the ERP audit trail (erp_audit_log): the name goes, the row stays; which events carry a name, how log lines are found, what is left (#17734) [decision: decisions-made-product-284.md]
 - erp-audit-trail-hunt.md: Bug hunt of the ERP audit trail (erp_audit.php, includes/erp/audit.php), 2026-12-18: the followed record's id across a Record filter change, the phone layout, and what read clean
 - erp-audit-trail.md: ERP audit trail (erp_audit_log, 4.90): its two writers (events and ERP log lines), the calling-file rule, why it is never deleted, what a line carries, who may read it. [decision: decisions-made-product-284.md]
 - erp-auto-invoice-edocument.md: An automatic invoice and the e-document: nothing sent until a queue worker exists; internet-sale fields read by the drivers from erp_invoices; ubl.php only reads; POS sales carry none
