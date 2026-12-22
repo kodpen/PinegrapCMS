@@ -38,7 +38,7 @@ function test_workspace_mail_blocks_step_is_called_once_under_a_label_of_its_own
 
 	pg_assert_same(count($labels[1]), count(array_unique($labels[1])), 'every label of the call list is used once');
 	pg_assert_same(1, substr_count(workspace_mail_blocks_test_source('install/index.php'), "\t\t'ws_mail_blocks',\n"), 'the table is on get_tables() once');
-	pg_assert_true(strpos(substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_mail_blocks')), 'db(') === false, 'only the runner helpers');
+	pg_assert_true(strpos(strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_mail_blocks'), "\n}\n", true), 'db(') === false, 'only the runner helpers');
 }
 
 // Runs the step twice in a child process: the fake db layer answers the

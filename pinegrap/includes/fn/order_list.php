@@ -1097,6 +1097,23 @@ function pg_order_list_quick_value($value)
 }
 
 /**
+ * The condition that an order's payment has not arrived and the shop's work
+ * waits for it: orders.paid_at still 0, except on a cash-on-delivery order
+ * (pg_order_is_cod_sql()), which is paid at the door. The one rule behind
+ * the Operations Desk's To ship lane, the pick waves, Pack and the orders
+ * list's To ship; each adds which payment methods it asks about. With the
+ * cod_code event off it is paid_at alone. Pure.
+ *
+ * @param bool $cod_on           pg_cod_event_on()
+ * @param bool $on_account_known orders.erp_on_account exists
+ * @return string conditions joined by AND, to stand inside parentheses
+ */
+function pg_order_payment_waits_sql($cod_on, $on_account_known)
+{
+    return "(orders.paid_at = 0)" . ($cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '');
+}
+
+/**
  * The condition, over the current orders row, that a quick filter keeps:
  * the rule pg_order_awaiting_payment() and the shipping pill of
  * pg_order_view_states() apply to one order, written in SQL that MySQL and
@@ -1107,28 +1124,34 @@ function pg_order_list_quick_value($value)
  * reads them; a parcel without a number is not one, and a parcel status
  * that is not known reads as created.
  *
+ * An unpaid cash-on-delivery order is both awaiting payment, as its badge
+ * says, and to ship (pg_order_payment_waits_sql()).
+ *
  * @param string $quick        a code of pg_order_list_quick_filters()
  * @param string $today        Y-m-d
  * @param bool   $paid_known   orders.paid_at exists
  * @param bool   $status_ready shipping_tracking_numbers.status exists
  * @param bool|null $short_known orders.gift_card_short exists; null asks
  *                               the schema
+ * @param bool|null $cod_on    pg_cod_event_on(), read when null
+ * @param bool|null $on_account_known orders.erp_on_account exists; null asks
+ *                               the schema
  * @return string '' for All or an unknown code
  */
-function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null)
+function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null)
 {
     $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) ? (string) $today : date('Y-m-d');
     $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
 
     // Without paid_at nothing is known to be unpaid, as on View Order. A part
     // the gift cards left unpaid waits whatever the total.
-    $awaiting = $paid_known
-        ? "(((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0))"
-        : '(1 = 0)';
+    $awaiting_sql = function ($unpaid) use ($paid_known, $short_known) {
+        $awaiting = $paid_known
+            ? "(((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") AND " . $unpaid . " AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0))"
+            : '(1 = 0)';
 
-    if ($short_known) {
-        $awaiting = "(" . $awaiting . " OR " . pg_order_gift_card_short_waits_sql('orders') . ")";
-    }
+        return $short_known ? "(" . $awaiting . " OR " . pg_order_gift_card_short_waits_sql('orders') . ")" : $awaiting;
+    };
 
     // One address (a.ship_to_id) of the order, and its state.
     $has_address = "EXISTS (SELECT 1 FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0)";
@@ -1147,10 +1170,13 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
 
     switch ((string) $quick) {
         case 'awaiting_payment':
-            return $awaiting;
+            return $awaiting_sql(pg_order_payment_waits_sql(false, false));
 
         case 'to_ship':
-            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting . " AND " . $has_address
+            $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+            $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
+
+            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known)) . " AND " . $has_address
                 . " AND NOT EXISTS (SELECT 1 " . $address . " AND " . $shipped . "))";
 
         case 'shipped':

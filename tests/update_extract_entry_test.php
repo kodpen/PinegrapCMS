@@ -130,44 +130,49 @@ function test_extract_archive_refuses_directory_leaving_destination()
 	pg_test_extract_cleanup($base);
 }
 
-// A file the web server may delete but not write is removed only after every
-// entry has been checked: a later entry that cannot be replaced would
-// otherwise stop the run with that file already gone, on a site told that
-// nothing was changed.
-function test_extract_archive_deletes_nothing_before_every_entry_is_checked()
+// Nothing live is deleted on the way: a file the web server may replace but
+// not write is taken over instead, and only once every entry was checked.
+function test_extract_archive_deletes_no_live_file()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$start = strpos($source, 'function pg_extract_archive(');
 	$body = substr($source, $start, strpos($source, 'pg_extract_archive_place(', $start + 40) - $start);
 
-	pg_assert_false(strpos($body, 'unlink(') !== false, 'no delete in the checks');
-	pg_assert_true(strpos($body, 'pg_extract_archive_clear(') !== false);
+	pg_assert_false(strpos($body, 'unlink($target') !== false, 'no delete in the checks');
+	pg_assert_true(strpos($body, 'pg_extract_archive_take_over(') !== false);
 }
 
-// The files to remove go all or none: one that refuses puts the others back
-// with their contents.
-function test_extract_archive_clear_all_or_none()
+// A file of another system user in a folder the web server writes: it becomes
+// the web server's own copy with the same content and mode, and is never
+// missing. One that refuses is named; the others keep their contents.
+function test_extract_archive_take_over_keeps_every_file()
 {
-	if (!function_exists('pg_extract_archive_clear')) {
-		pg_assert_true(false, 'pg_extract_archive_clear() exists');
+	if (!function_exists('pg_extract_archive_take_over')) {
+		pg_assert_true(false, 'pg_extract_archive_take_over() exists');
 		return;
 	}
 
-	$base = sys_get_temp_dir() . '/pg_extract_clear_' . bin2hex(random_bytes(6));
+	$base = sys_get_temp_dir() . '/pg_extract_take_' . bin2hex(random_bytes(6));
 	mkdir($base . '/root/pinegrap', 0755, true);
 	file_put_contents($base . '/root/pinegrap/a.php', 'a');
 	file_put_contents($base . '/root/b.php', 'b');
+	chmod($base . '/root/pinegrap/a.php', 0640);
+	$inode = fileinode($base . '/root/pinegrap/a.php');
+	// Held open, so its inode number is not given to the copy.
+	$reader = fopen($base . '/root/pinegrap/a.php', 'rb');
 
-	pg_assert_same(array('missing.php'), pg_extract_archive_clear($base . '/root/', array('pinegrap/a.php', 'missing.php', 'b.php')));
-	pg_assert_same('a', @file_get_contents($base . '/root/pinegrap/a.php'), 'put back');
-	pg_assert_same('b', @file_get_contents($base . '/root/b.php'), 'untouched');
-	pg_assert_same(array('a.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))), 'nothing left aside');
+	pg_assert_same(array('missing.php'), pg_extract_archive_take_over($base . '/root/', array('pinegrap/a.php', 'missing.php', 'b.php')));
+	pg_assert_same('a', @file_get_contents($base . '/root/pinegrap/a.php'));
+	pg_assert_same('b', @file_get_contents($base . '/root/b.php'));
 
-	pg_assert_same(array(), pg_extract_archive_clear($base . '/root/', array('pinegrap/a.php', 'b.php')));
+	pg_assert_same(array(), pg_extract_archive_take_over($base . '/root/', array('pinegrap/a.php', 'b.php')));
 	clearstatcache();
-	pg_assert_false(file_exists($base . '/root/pinegrap/a.php'));
-	pg_assert_false(file_exists($base . '/root/b.php'));
-	pg_assert_same(array(), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))), 'no file left aside');
+	pg_assert_same('a', @file_get_contents($base . '/root/pinegrap/a.php'), 'still there');
+	pg_assert_same('b', @file_get_contents($base . '/root/b.php'), 'still there');
+	pg_assert_same(0640, fileperms($base . '/root/pinegrap/a.php') & 0777, 'its mode kept');
+	pg_assert_true(fileinode($base . '/root/pinegrap/a.php') !== $inode, 'a new file of this user');
+	fclose($reader);
+	pg_assert_same(array('a.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))), 'nothing left beside');
 
 	pg_test_extract_cleanup($base);
 }

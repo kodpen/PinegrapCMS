@@ -6,7 +6,7 @@ description: A receipt locks the invoice it closes; a panel transfer between for
 ## Can two receipts at once close the same invoice twice?
 - No. Inside its transaction `erp_post_receipt()` reads the named invoice again with `FOR UPDATE` before it works out the open amount. Before, two receipts at the same moment (two tabs, the invoice screen and a bank statement line, an API retry) both read the same open amount and each allocated all of it, so `paid_total` came out twice the total.
 - The second receipt now waits for the first commit; the invoice is then closed, so it is refused with "That invoice is already closed." and writes nothing.
-- Lock order: a payment locks its till first (`erp_till_outflow_refusal()`), then the invoice; `erp_settlement_allocate()` locks the ledger row, then the invoice. A new receipt's ledger row is fresh, so the two never wait on each other in a circle.
+- Lock order: the till, then the invoice, then the account (`erp-lock-order.md`).
 
 ## What rate does a panel transfer use between two foreign-currency tills?
 - `erp_transfer_rate_pick($known, $sent)` (pure): the day's recorded rate, the one sent (the API's `exchange_rate`) only when none is recorded, else 0.

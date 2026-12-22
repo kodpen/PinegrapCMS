@@ -143,7 +143,8 @@ function pg_dashboard_ops_shipping_scope()
  * delivery, so it waits to ship unpaid; with the event off every unpaid
  * Offline Payment order waits for its money. Without the paid_at column
  * (before 2026.4.4) nothing is known to be unpaid, so nothing is left out.
- * Pure.
+ * The pick waves, Pack and the orders list's To ship read the same wait
+ * (pg_order_payment_waits_sql()). Pure.
  *
  * @param bool $paid_known       orders.paid_at exists
  * @param bool $cod_on           pg_cod_event_on()
@@ -156,10 +157,8 @@ function pg_dashboard_ops_shipping_paid_sql($paid_known, $cod_on = false, $on_ac
         return '';
     }
 
-    $cod = $cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '';
-
     // The columns are NOT NULL, so the NOTs never meet a NULL.
-    return " AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0)" . $cod . ")";
+    return " AND NOT ((orders.payment_method = 'Offline Payment') AND " . pg_order_payment_waits_sql($cod_on, $on_account_known) . ")";
 }
 
 /**

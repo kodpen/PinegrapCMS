@@ -235,7 +235,7 @@ function test_workspace_assistant_talk_files_open_to_its_person_only()
 function test_workspace_assistant_talk_the_schema_step()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	$step = substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_assistant_talk()'));
+	$step = strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_assistant_talk()'), "\n}\n", true);
 
 	pg_assert_contains('upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323', $source, 'called, with its label');
 	pg_assert_contains("strpos((string) \$kind['Type'], \"'assistant'\") === false", $step, 'widened only when the value is missing');
