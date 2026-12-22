@@ -168,6 +168,24 @@ function test_office_csv_read_detects_and_rereads()
 	pg_assert_same(lang('The file could not be read.'), $missing['error'], 'says so');
 }
 
+// A program's "Unicode" export: UTF-16 with its mark, tabs between the cells.
+// Read as Windows-1254 it was one cell a line, a NUL after each letter.
+function test_office_csv_read_utf16()
+{
+	$text = "Ürün\tFiyat\r\nŞeker\t2,75\r\n";
+
+	foreach (array('UTF-16LE' => "\xFF\xFE", 'UTF-16BE' => "\xFE\xFF") as $charset => $mark) {
+		$path = office_csv_test_file($mark . mb_convert_encoding($text, $charset, 'UTF-8'));
+		$book = pg_office_read($path, 'rapor.csv');
+		$chosen = pg_office_read($path, 'rapor.csv', false, array('encoding' => 'windows-1254'));
+		@unlink($path);
+
+		pg_assert_same(array('delimiter' => 'tab', 'encoding' => 'utf-8'), $book['csv'], $charset);
+		pg_assert_same(array(array('Ürün', 'Fiyat'), array('Şeker', '2,75')), array_column($book['sheets'][0]['rows'], 'cells'), $charset);
+		pg_assert_same($book['sheets'], $chosen['sheets'], 'the mark says it, whatever is chosen');
+	}
+}
+
 function test_office_csv_read_stops_at_its_byte_limit()
 {
 	$cell = str_repeat('a', 3 * 1024 * 1024);
