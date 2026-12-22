@@ -182,9 +182,9 @@ $event_pages[] = array(
     'name'             => lang('events-calendar'),
     'folder'           => 'public',
     'title'            => lang('Events Calendar'),
-    'meta_description' => lang('Meetups, workshops and evenings by the month, with places to book and a ticket for each.'),
+    'meta_description' => lang('Meetups, workshops and evenings by the month, each with its date, time and place.'),
     'tree'             => $page(array(
-        $page_header(lang('Events Calendar'), lang('Meetups, workshops and evenings by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $page_header(lang('Events Calendar'), lang('Meetups, workshops and evenings by the month. Open an event for its details; where places are taken online, each comes as a ticket with its code.')),
         $el('section', 'py-5', lang('Events Calendar'), array(
             $container(array(
                 $widget('calendar'),
@@ -203,7 +203,7 @@ $event_pages[] = array(
     'name'             => lang('calendar-event'),
     'folder'           => 'public',
     'title'            => lang('Event Details'),
-    'meta_description' => lang('An event in the calendar: the date, the time, the place and the way to book a place.'),
+    'meta_description' => lang('An event in the calendar: the date, the time, the place and what to expect.'),
     'sitemap'          => false,
     'tree'             => $page(array(
         $el('section', 'py-5', lang('Event'), array(

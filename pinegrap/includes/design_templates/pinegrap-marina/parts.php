@@ -161,7 +161,7 @@ $kinds = array(
         'summary' => lang('Your own berth from spring to autumn, with the boat ready whenever you come down.'),
         'text'    => lang('A seasonal berth is yours for the whole summer: come and go as you like, and the berth waits for you. Many seasonal owners lift out with us for the winter, so the season ends with the boat already in the yard.'),
         'points'  => array(lang('The same berth all summer'), lang('Water and shore power on every berth'), lang('A parking permit for one car'), lang('A better rate for a winter lift-out'))),
-    'annual' => array('icon' => 'bi-anchor', 'title' => lang('Annual Berths'),
+    'annual' => array('icon' => 'bi-house-door', 'title' => lang('Annual Berths'),
         'size'    => lang('For boats up to 30 metres, all year round'),
         'summary' => lang('A home berth for the whole year, with a key to the pontoon gate and a locker ashore.'),
         'text'    => lang('An annual berth makes the marina your boat\'s home port. Berth holders have a key to their pontoon gate, a locker ashore, a car parking permit and a lower rate in the boatyard and at the fuel dock.'),
