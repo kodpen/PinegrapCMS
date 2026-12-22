@@ -118,11 +118,11 @@ function _test_sh_page_keys()
 		'home', 'programmes', 'day', 'approach', 'campus', 'staff_team', 'about', 'fees', 'faq',
 		'events', 'event', 'event_new', 'calendar', 'calendar_date',
 		'apply', 'application_view', 'my_applications', 'staff_applications', 'privacy', 'email_reply',
-		'visit', 'staff_visits', 'email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received',
+		'visit', 'book_online', 'staff_visits', 'email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'accessibility', 'error',
 		'learning', 'learning_choose', 'learning_aloud', 'learning_talk', 'my_learning',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
-		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
+		'my_account', 'staff', 'place_entry', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
 	);
 	foreach (array('nursery', 'kindergarten', 'primary', 'clubs', 'summer') as $key) $keys[] = 'programme_' . $key;

@@ -144,6 +144,29 @@ $school = array(
     'licence' => lang('A licensed private school, inspected by the education authority'),
 );
 
+// The places the contact page's map opens with, records of the staff's
+// "Add a Place" form: the school, and where a family with a car stops.
+$map_places = array(
+    array(
+        'name'         => lang('The school'),
+        'address'      => $school['address'],
+        'hours'        => $school['hours'],
+        'phone'        => $school['phone'],
+        'latitude'     => '41.0451',
+        'longitude'    => '29.0342',
+        'getting_here' => lang('Five minutes on foot from the Garden District bus stop. Ring at the green gate and the office lets you in.'),
+    ),
+    array(
+        'name'         => lang('Drop-off and Visitor Parking'),
+        'address'      => lang('Linden Street 20, Garden District'),
+        'hours'        => lang('Monday to Friday, 7:30 to 18:00'),
+        'phone'        => $school['phone'],
+        'latitude'     => '41.0460',
+        'longitude'    => '29.0357',
+        'getting_here' => lang('Stop here for up to twenty minutes and walk your child to the gate along the garden path.'),
+    ),
+);
+
 // The programmes. Each has its own page (programme_<key>); the application
 // opens with the programme chosen (?programme=) in the programme's own
 // words. The fee is never a figure: fees change every year, so the page
@@ -587,7 +610,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programme
                     ), array('href' => '{{page:home}}')),
                     $para($school['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($school['address'], '{{page:contact}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($school['address'], '{{page:contact}}#getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($school['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $school['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($school['email'], 'mailto:' . $school['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($school['hours'], '', lang('Text')), lang('Office Hours')),
@@ -611,6 +634,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programme
                     $list(array(
                         $link(lang('Apply Now'), '{{page:apply}}', $plain),
                         $link(lang('Book a School Visit'), '{{page:visit}}', $plain),
+                        $link(lang('Book a School Tour'), '{{page:book_online}}', $plain),
                         $link(lang('My Applications'), '{{page:my_applications}}', $plain),
                         $link(lang('Home Learning'), '{{page:my_learning}}', $plain),
                         $link(lang('Fees'), '{{page:fees}}', $plain),
@@ -1054,6 +1078,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_visits', lang('Visit Requests')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

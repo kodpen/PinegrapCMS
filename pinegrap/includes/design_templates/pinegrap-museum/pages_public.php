@@ -8,12 +8,12 @@
  * the same scope (its builders and the museum's data); returns
  * array('pages' => ..., 'widgets' => ...).
  *
- * Every figure comes from parts.php ($museum, $opening_hours, $admission,
- * $tiers, $departments, $facilities, $getting_there, $people, $figures,
- * $testimonials) and every price from its price tables through $money(),
- * so the visit and support pages show the figure the shop will charge.
- * No page here links a shop page: tickets and membership are sold on the
- * shop's own pages, and these pages stand on a site without the shop.
+ * Every figure comes from parts.php ($museum, $opening_hours,
+ * $departments, $facilities, $getting_there, $map_places, $people,
+ * $figures, $testimonials); the prices of the visit and support pages are
+ * the shop's own listings (shop.php), so they show what the shop charges.
+ * No page here links a shop page itself, so these pages stand on a site
+ * without the shop. The visit page's map draws the places the staff add.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -95,10 +95,6 @@ $figures_band = function () use ($el, $container, $figure_row) {
 // The cards and tiles of the shared data, in their order.
 $department_cols = array();
 foreach (array_keys($departments) as $key) $department_cols[] = $department_card($key);
-$admission_cols = array();
-foreach (array_keys($admission) as $key) $admission_cols[] = $admission_card($key);
-$tier_cols = array();
-foreach (array_keys($tiers) as $key) $tier_cols[] = $tier_card($key);
 $facility_tiles = array();
 foreach ($facilities as $f) $facility_tiles[] = $feature_tile($f['icon'], $f['title'], $f['text']);
 $way_tiles = array();
@@ -217,6 +213,55 @@ $public_pages[] = array(
 
 // ── Visit ───────────────────────────────────────────────────────────────
 
+// The map: the palette's "Map of places" block (Locations: Map of Places)
+// with its own structure, classes and data attributes. assets/js/pg_map.js
+// fills it on the site from the page's form list (museum_places): a card per
+// place with its address, hours, phone and directions, and a map once Site
+// Settings › Features › Maps is on; until then the still picture leaves and
+// the cards take the row. The sample card is the canvas's only; the page
+// drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $map_places) {
+    $first = $map_places[0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $first['name'], 'h6 mb-1'),
+        $para($first['address'], 'mb-1'),
+        $para($first['hours'], 'mb-1 text-body-secondary small'),
+        $link($first['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'mz-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'mz-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 $public_pages[] = array(
     'key'              => 'visit',
     'name'             => lang('visit'),
@@ -245,8 +290,8 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Admission'), array(
             $container(array(
                 $section_header(lang('Admission'), lang('Tickets and prices')),
-                $row($admission_cols, '4'),
-                $para($museum['free'] . '. ' . lang('Buy your ticket at the desk when you arrive, or book a timed entry to skip the queue on busy days.'), 'mt-4 mb-3'),
+                $widget('visit_tickets'),
+                $para($museum['free'] . '. ' . lang('Buy your ticket here or at the desk when you arrive, and book a timed entry to skip the queue on busy days.'), 'mt-4 mb-3'),
                 $link(lang('Book Timed Entry'), '{{page:book_online}}', 'btn btn-primary px-4'),
             )),
         ), $searchable('mz-admission', lang('tickets, price, cost, entry fee, free, discount, concession, family ticket'))),
@@ -254,9 +299,11 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Getting Here'), array(
             $container(array(
                 $section_header(lang('Getting here'), lang('How to reach us')),
-                $row($way_tiles, '4'),
+                $row($way_tiles, '4', '', 'mb-4'),
+                $map_block(),
+                $widget('museum_places'),
             )),
-        ), $searchable('mz-getting-here', lang('directions, transport, parking, metro, bus, bike'))),
+        ), $searchable('mz-getting-here', lang('directions, transport, parking, metro, bus, bike, map'))),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Facilities'), array(
             $container(array(
@@ -283,8 +330,8 @@ $public_pages[] = array(
             $container(array(
                 $section_header(lang('Membership'), lang('Become a member')),
                 $para(lang('A year of free entry to every exhibition, previews before anyone else and a little off in the shop and the café, while your fee helps the museum.'), 'lead text-body-secondary mb-4'),
-                $row($tier_cols, '4'),
-                $para(lang('Join at the desk on your next visit, or write to us and we will send you the form.'), 'mt-4 mb-0'),
+                $widget('support_memberships'),
+                $para(lang('Join here, or at the desk on your next visit.'), 'mt-4 mb-0'),
             )),
         ), $searchable('mz-membership', lang('member, membership, friends, patron, annual pass, free entry'))),
 
@@ -385,6 +432,40 @@ $public_pages[] = array(
 // exhibitions, its events (home_events) with the events, its news
 // (home_posts) and the Google reviews (google_reviews) with the standard
 // pages; this part places no widget of its own.
-$public_widgets = array();
+$public_widgets = array(
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads (places.php takes the page's first form list), public,
+    // every place on one page, in the order they were added.
+    'museum_places' => array(
+        'page'   => 'visit',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'submitted_form_id',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'card h-100', lang('Place Card'), array(
+                        $el('div', 'card-body d-flex align-items-start gap-3 p-4', lang('Card Body'), array(
+                            $icon('bi-signpost-split', 'fs-4 text-primary'),
+                            $el('div', 'min-w-0', lang('Details'), array(
+                                $heading('h3', $map_places[0]['name'], 'pmz-display h5 mb-1', $bind('name')),
+                                $el('p', 'pg-hide-if-empty text-body-secondary mb-0', lang('Getting Here'), array(
+                                    $span($map_places[0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                                )),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

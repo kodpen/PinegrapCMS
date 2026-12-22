@@ -206,14 +206,6 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// A ticket's "… per visit" and a tier's "… a year" words.
-$admission_price_text = function ($key) use ($admission_prices, $money) {
-    return sprintf(lang('%s per visit'), $money($admission_prices[$key]));
-};
-$tier_price_text = function ($key) use ($tier_prices, $money) {
-    return sprintf(lang('%s a year'), $money($tier_prices[$key]));
-};
-
 // The departments of the collection. The highlight list filters on them
 // (?department=) in their own words.
 $departments = array(
@@ -388,6 +380,29 @@ $facilities = array(
         'text' => lang('Baby changing, a buggy park and free trails for children at the desk.')),
     array('icon' => 'bi-wifi', 'title' => lang('Free Wi-Fi'),
         'text' => lang('Across the building, with the guide to the galleries on your phone.')),
+);
+
+// The places the visit page's map opens with, records of the staff's "Add a
+// Place" form: the museum, and the car park behind the square.
+$map_places = array(
+    array(
+        'name'         => lang('The museum'),
+        'address'      => $museum['address'],
+        'hours'        => $museum['hours'],
+        'phone'        => $museum['phone'],
+        'latitude'     => '41.0117',
+        'longitude'    => '28.9834',
+        'getting_here' => lang('Cross the square from the metro; the step-free entrance is to the left of the main stairs.'),
+    ),
+    array(
+        'name'         => lang('Museum Square Car Park'),
+        'address'      => lang('Mill Lane 4, Old Town'),
+        'hours'        => lang('Open day and night'),
+        'phone'        => $museum['phone'],
+        'latitude'     => '41.0126',
+        'longitude'    => '28.9851',
+        'getting_here' => lang('Leave by the lift on the square side: the museum is across the street, three minutes away.'),
+    ),
 );
 
 // How to get to the museum (the visit page).
@@ -699,7 +714,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $museum, $
                     ), array('href' => '{{page:home}}')),
                     $para($museum['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($museum['address'], '{{page:visit}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($museum['address'], '{{page:visit}}#mz-getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($museum['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $museum['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($museum['email'], 'mailto:' . $museum['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($museum['hours'], '', lang('Text')), lang('Opening Hours')),
@@ -952,34 +967,6 @@ $event_card = function ($sample_key = 'curator_talk') use ($el, $para, $span, $l
             )),
         )),
     ), '6', '4');
-};
-
-// An admission ticket (the visit page): who it is for, the price and what
-// it includes. It does not link the shop: the visit page stands without it.
-$admission_card = function ($key) use ($el, $heading, $para, $span, $col, $admission, $admission_price_text) {
-    $a = $admission[$key];
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm p-4', lang('Ticket Card'), array(
-            $heading('h3', $a['title'], 'pmz-display h5 mb-1'),
-            $para($a['who'], 'small text-body-secondary mb-3'),
-            $span($admission_price_text($key), 'pmz-price d-block h4 fw-bold text-primary mb-2', lang('Price')),
-            $para($a['includes'], 'small mb-0'),
-        )),
-    ), '6', '4');
-};
-
-// A membership tier (the support page): who it is for, the price a year
-// and what it gives.
-$tier_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list, $tiers, $tier_price_text) {
-    $t = $tiers[$key];
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm p-4', lang('Membership Card'), array(
-            $heading('h3', $t['title'], 'pmz-display h5 mb-1'),
-            $para($t['who'], 'small text-body-secondary mb-3'),
-            $span($tier_price_text($key), 'pmz-price d-block h4 fw-bold text-primary mb-3', lang('Price')),
-            $check_list($t['benefits'], 'list-unstyled small mb-0'),
-        )),
-    ), '6', '3');
 };
 
 // A learning session (the learning page): the ages, the title, the length
@@ -1306,6 +1293,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('object_new', lang('New Object')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
