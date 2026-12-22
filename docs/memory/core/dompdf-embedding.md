@@ -22,7 +22,9 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - So `erp_invoice_pdf()` strips HTML comments and puts `<meta charset="utf-8">` at the very start.
 
 ## What happens to an emoji in a PDF?
-- dompdf's writer draws no character above U+FFFF: one emoji came out as two empty boxes. `pg_pdf_drawable_text()` (`includes/fn/pdf_merge.php`) leaves it out before `loadHtml()`: every accounting PDF (`erp_invoice_pdf_prepare_html()`) and a talk's document (#17932). The personal data export does not yet (#17978).
+- dompdf's writer draws no character above U+FFFF: one emoji came out as two empty boxes. `pg_pdf_drawable_text()` (`includes/fn/pdf_merge.php`) leaves it out before `loadHtml()`. A new `new \Dompdf\Dompdf` passes its HTML through it too.
+- It is in every accounting PDF (`erp_invoice_pdf_prepare_html()`) and a talk's document (#17932), and in what `pg_privacy_export_pdf()` draws: the personal data export (#17978), the Privacy centre's PDF, the accessibility report, the note page of a label print.
+- A shipping label drawn as SVG goes in as base64, which the HTML pass cannot see: `pg_shipment_label_svg_pdf()` cleans the SVG itself.
 - A document kept at issue is not made again: it keeps its boxes.
 
 Related: docs/memory/core/file-header-and-embedded-libraries.md

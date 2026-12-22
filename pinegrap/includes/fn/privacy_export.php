@@ -736,7 +736,8 @@ function pg_privacy_export_summary_html(array $document)
 /**
  * The summary as PDF bytes, rendered as the ERP renders its documents:
  * remote fetching and embedded PHP off, rooted at the software directory,
- * font caches under data/cache (see erp_invoice_pdf()).
+ * font caches under data/cache (see erp_invoice_pdf()). An emoji is left out
+ * (pg_pdf_drawable_text()): the PDF would show empty boxes in its place.
  *
  * @param string       $html
  * @param string|array $paper a dompdf paper name, or array(0, 0, width, height) in points
@@ -777,7 +778,7 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
-    $dompdf->loadHtml((string) $html, 'UTF-8');
+    $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
     $dompdf->render();
 

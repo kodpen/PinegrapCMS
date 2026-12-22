@@ -27,4 +27,8 @@ description: Which api.php requests of the panel's scripts renew a stale form to
 - `check_unread_notifications`, `get_widget_data` and `backend_search` check no token.
 - The other `$.ajax` and `XMLHttpRequest` callers (dashboard cards, the designer, Software Repair) work again once any request above has renewed the token, as long as they read `software_token` when they send.
 - Screens with an endpoint of their own whose refusal has no `code: 'token'`: Artifact Canvas, order desk, pack, pick waves, marketplaces, passkeys, board and design imports, Data tables' grid.
-- Forms (`get_token_field()`) keep the token they were drawn with.
+
+## And a posted form (`get_token_field()`)?
+- It follows the renewal: `pg_form_keeper.js` puts every renewed token into each hidden `token` field of the page's forms, whichever request renewed it.
+- Save of a changed form asks `session_state.php` first and renews the token when the same person signed in again (`form-keeper.md`). The settings dialog does the same through `pgFormKeeper.maySend()`.
+- A form posted unchanged, or into another window (`target`), is not asked for: it goes with the token it holds, stale when nothing on the page has renewed it.
