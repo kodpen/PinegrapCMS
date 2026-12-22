@@ -199,14 +199,17 @@ function ws_ai_store_kinds()
                 'name'           => array('text', 100, lang('Name'), 'name'),
                 'label'          => array('text', 255, lang('Label'), 'label'),
                 // As the route takes options and remove_option_ids: only the
-                // options named change, the others stay.
-                'options'        => array('lines', array(100, 270), lang('Options added or renamed'), ''),
-                'remove_options' => array('lines', array(100, 270), lang('Options removed'), ''),
+                // options named change, the others stay. The record holds
+                // none to be changed (ws_ai_store_record_of()): a field with
+                // no column is a remark, and an update of remarks alone is
+                // refused as one that changes nothing.
+                'options'        => array('lines', array(100, 270), lang('Options added or renamed'), '__options_sent'),
+                'remove_options' => array('lines', array(100, 270), lang('Options removed'), '__options_removed'),
             ),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its id or label); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -517,6 +520,61 @@ function ws_ai_store_cart_quote_refusal($action, $record, $values, $now)
 }
 
 /**
+ * What a return's move is made with, as its screen and POST /returns/{id}
+ * make it: an approval without a carrier takes the one the screen suggests,
+ * and one that names a carrier takes that carrier's latest return code, or
+ * the customer's mail would name a carrier and no code to send with; an
+ * empty carrier on a parcel sent back keeps the approval's. Pure.
+ *
+ * @param string $to
+ * @param array  $values
+ * @param array  $suggested pg_return_suggested_approval()
+ * @param array  $codes     carrier => code (pg_return_approval_codes())
+ * @return array note, carrier, carrier_code, tracking_number: those the move takes
+ */
+function ws_ai_store_return_options($to, $values, $suggested, $codes)
+{
+    $options = array();
+
+    foreach (array('note', 'carrier', 'tracking_number') as $name) {
+        if (isset($values[$name])) {
+            $options[$name] = (string) $values[$name];
+        }
+    }
+
+    if (($to !== 'approved') && isset($options['carrier']) && (trim($options['carrier']) === '')) {
+        unset($options['carrier']);
+    }
+
+    if ($to === 'approved') {
+        if (isset($options['carrier'])) {
+            $options['carrier'] = pg_return_carrier($options['carrier']);
+            $options['carrier_code'] = (string) ($codes[$options['carrier']] ?? '');
+        } else {
+            $options['carrier'] = (string) ($suggested['carrier'] ?? '');
+            $options['carrier_code'] = (string) ($suggested['carrier_code'] ?? '');
+        }
+    }
+
+    return $options;
+}
+
+/**
+ * What the writer answers for a refund pg_return_refund() made, refused or
+ * left unclear. Pure.
+ *
+ * @param array $done pg_return_refund()'s answer
+ * @param int   $id
+ * @return array ok, error, id
+ */
+function ws_ai_store_refund_answer($done, $id)
+{
+    return empty($done['ok'])
+        ? array('ok' => false, 'error' => (string) ($done['error'] ?? ''), 'id' => (int) $id)
+        : array('ok' => true, 'error' => '', 'id' => (int) $id);
+}
+
+/**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
  * mail) or pg_return_refund() (the payment service or a recorded refund,
@@ -549,28 +607,16 @@ function ws_change_write_return($viewer, $action, $record, $values)
         $done = pg_return_refund($id, $options, (int) $viewer['id']);
 
         // An answer the payment service left unclear keeps the return
-        // refunded, as on its screen; staff check the service's own screen.
-        if (empty($done['ok']) && ((string) ($done['code'] ?? '') !== 'unclear')) {
-            return array('ok' => false, 'error' => (string) $done['error'], 'id' => $id);
-        }
-
-        return array('ok' => true, 'error' => '', 'id' => $id);
+        // refunded, but nobody knows whether the money went back: its words
+        // (look on the service's own screen, do not send it again) are shown
+        // as on the return's screen, never "applied".
+        return ws_ai_store_refund_answer($done, $id);
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
-
-    foreach (array('note', 'carrier', 'tracking_number') as $name) {
-        if (isset($values[$name])) {
-            $options[$name] = (string) $values[$name];
-        }
-    }
-
-    // An approval sent without a carrier takes the one its screen suggests.
-    if (($to === 'approved') && !isset($options['carrier'])) {
-        $suggested = pg_return_suggested_approval($record);
-        $options['carrier'] = (string) ($suggested['carrier'] ?? '');
-        $options['carrier_code'] = (string) ($suggested['carrier_code'] ?? '');
-    }
+    $options += ws_ai_store_return_options($to, $values,
+        ($to === 'approved') ? pg_return_suggested_approval($record) : array(),
+        ($to === 'approved') ? pg_return_approval_codes(pg_return_previous_approvals($id)) : array());
 
     $done = pg_return_staff_move($id, $to, $options, (int) $viewer['id']);
 
@@ -721,6 +767,194 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
    --------------------------------------------------------------------------- */
 
 /**
+ * A row of this file's kinds with what its fields read beside its columns:
+ * an attribute's two lists of option changes, empty until one is asked. Pure.
+ *
+ * @param string $type
+ * @param array  $row
+ * @return array
+ */
+function ws_ai_store_record_of($type, $row)
+{
+    return ($type === 'product_attribute') ? array_merge($row, array('__options_sent' => array(), '__options_removed' => array())) : $row;
+}
+
+/**
+ * A value of this file's kinds as a card and the decision show it, where the
+ * stored form does not read: no option changed as a dash, a refund that may
+ * be in another currency than the base. Null for the rest
+ * (ws_change_show()).
+ *
+ * @param string    $type
+ * @param string    $name
+ * @param mixed     $value
+ * @param bool|null $foreign null reads ws_ai_store_returns_foreign()
+ * @return string|null
+ */
+function ws_ai_store_show($type, $name, $value, $foreign = null)
+{
+    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
+        return '—';
+    }
+
+    // The value alone does not say whose order it is: bare, with the
+    // currency beside the return's name, where the currencies differ.
+    if (($type === 'return') && ($name === 'amount') && (($foreign === null) ? ws_ai_store_returns_foreign() : $foreign)) {
+        return pg_format_number(((int) $value) / 100, 2);
+    }
+
+    if (($type === 'cart_quote') && ($name === 'lines')) {
+        $lines = ws_ai_store_cart_quote_lines($value);
+
+        return ws_ai_store_cart_quote_text($lines, pg_cart_quote_products($lines));
+    }
+
+    return null;
+}
+
+/**
+ * A new cart quote's lines as its card shows them: each product by its name
+ * with its number and quantity, so the person sees what the link will sell.
+ * Pure but for lang().
+ *
+ * @param array $lines    list of product_id, quantity
+ * @param array $products id => products row (pg_cart_quote_products())
+ * @return string
+ */
+function ws_ai_store_cart_quote_text($lines, $products)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $id = (int) $line['product_id'];
+        $row = $products[$id] ?? null;
+        $name = '';
+
+        foreach (array('short_description', 'name') as $column) {
+            $name = ($name !== '') ? $name : trim(strip_tags((string) ($row[$column] ?? '')));
+        }
+
+        $out[] = (($name !== '') ? $name : lang('Deleted product')) . ' (#' . $id . ') × ' . (int) $line['quantity'];
+    }
+
+    return empty($out) ? lang('(empty)') : implode(', ', $out);
+}
+
+/**
+ * The kind a card is headed by for a change to a record of this file's
+ * kinds, so the card names the record too (ws_ai_store_record_label()): none
+ * of them has a tag, and "Tax rate 18 to 20" alone does not say of which
+ * zone. '' for a new record and for any other kind.
+ *
+ * @param string $type
+ * @param string $action
+ * @return string
+ */
+function ws_ai_store_card_type($type, $action)
+{
+    if (($action === 'create') || !isset(ws_ai_store_scopes()[(string) $type])) {
+        return '';
+    }
+
+    return (string) (ws_change_types()[$type]['label'] ?? '');
+}
+
+/**
+ * The name of a record of this file's kinds as a card gives it: its name, a
+ * return by its number and order, a gift card and a cart quote by their
+ * number (a gift card's code is money). '' for any other kind.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_ai_store_record_label($type, $id)
+{
+    if (!isset(ws_ai_store_scopes()[(string) $type]) || ((int) $id <= 0)) {
+        return '';
+    }
+
+    if ($type === 'return') {
+        $foreign = ws_ai_store_returns_foreign();
+
+        $row = db_item("SELECT orders.order_number, order_returns.order_id" . ($foreign ? ", orders.charged_currency" : "") . "
+            FROM order_returns LEFT JOIN orders ON orders.id = order_returns.order_id
+            WHERE order_returns.id = '" . (int) $id . "'");
+
+        return ws_ai_store_return_label((int) $id, (array) $row, $foreign, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    }
+
+    $kind = ws_change_types()[$type] ?? array();
+    $row = empty($kind['names']) ? array() : db_item("SELECT " . implode(', ', $kind['names']) . " FROM " . $kind['table'] . " WHERE id = '" . (int) $id . "'");
+
+    return ws_ai_store_name_of($kind, (int) $id, (array) $row);
+}
+
+/**
+ * A record by the first of its kind's name columns that is filled, as
+ * ws_change_record_name() names it, else by its number. Pure.
+ *
+ * @param array $kind one of ws_ai_store_kinds()
+ * @param int   $id
+ * @param array $row
+ * @return string
+ */
+function ws_ai_store_name_of($kind, $id, $row)
+{
+    foreach ((array) ($kind['names'] ?? array()) as $column) {
+        $name = trim(strip_tags((string) ($row[$column] ?? '')));
+
+        if ($name !== '') {
+            return mb_substr($name, 0, 120);
+        }
+    }
+
+    return '#' . (int) $id;
+}
+
+/**
+ * A return as its card names it. Where returns are of orders in several
+ * currencies, with its order's: the amounts on the card are bare then
+ * (ws_ai_store_show()). Pure but for lang().
+ *
+ * @param int    $id
+ * @param array  $row     order_number, order_id, charged_currency
+ * @param bool   $foreign ws_ai_store_returns_foreign()
+ * @param string $base    BASE_CURRENCY_CODE
+ * @return string
+ */
+function ws_ai_store_return_label($id, $row, $foreign, $base)
+{
+    $number = trim((string) ($row['order_number'] ?? ''));
+    $label = lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $id, ($number !== '') ? $number : (string) (int) ($row['order_id'] ?? 0))));
+    $currency = $foreign ? pg_order_amount_currency((array) $row, $base) : '';
+
+    return $label . (($currency !== '') ? ' · ' . $currency : '');
+}
+
+/**
+ * Whether a return is of an order charged in another currency than the
+ * base: such a refund goes back in the order's currency
+ * (pg_return_money_text()), so its amount never stands under the base
+ * currency's symbol. Read once a request.
+ *
+ * @return bool
+ */
+function ws_ai_store_returns_foreign()
+{
+    static $foreign = null;
+
+    if ($foreign === null) {
+        $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+        $foreign = pg_order_charged_ready() && ((int) db_value("SELECT COUNT(*) FROM order_returns
+            INNER JOIN orders ON orders.id = order_returns.order_id
+            WHERE orders.charged_currency <> '' AND orders.charged_currency <> '" . e($base) . "'") > 0);
+    }
+
+    return $foreign;
+}
+
+/**
  * An attribute's option lines as the route's options take them: "label" is
  * a new option, "id: label" renames one the attribute has (only where ids
  * are taken). Pure.
@@ -745,8 +979,11 @@ function ws_ai_store_attribute_options($lines, $with_ids)
 }
 
 /**
- * The ids of the options remove_options names, each by its id ("13",
- * "13: M") or its label. Pure.
+ * The ids of the options remove_options names, each by its label or as
+ * search_records gives it ("13: M"). A label is looked for first: a size 38
+ * is the option called 38, never the one whose id is 38. An id alone is
+ * refused, since the card would show a number for what goes, and so is an
+ * id whose option has another label by now. Pure.
  *
  * @param mixed $lines
  * @param array $current the attribute's options (id, label)
@@ -760,14 +997,28 @@ function ws_ai_store_attribute_removals($lines, $current)
         $line = trim((string) $line);
         $id = 0;
 
-        if (preg_match('/^#?(\d+)(?:\s*[:=].*)?$/u', $line, $match)) {
-            $id = (int) $match[1];
-        } else {
+        foreach ((array) $current as $option) {
+            if (pg_product_attribute_form_label_taken($line, array((string) $option['label']))) {
+                $id = (int) $option['id'];
+                break;
+            }
+        }
+
+        if (($id <= 0) && preg_match('/^#?(\d+)(?:\s*[:=]\s*(.*))?$/u', $line, $match)) {
             foreach ((array) $current as $option) {
-                if (pg_product_attribute_form_label_taken($line, array((string) $option['label']))) {
-                    $id = (int) $option['id'];
-                    break;
+                if ((int) $option['id'] !== (int) $match[1]) {
+                    continue;
                 }
+
+                if (!isset($match[2])) {
+                    return lang(array('string' => 'Name the option to remove with its label: {var:1}.', 'vars' => (int) $option['id'] . ': ' . (string) $option['label']));
+                }
+
+                if (pg_product_attribute_form_label_taken($match[2], array((string) $option['label']))) {
+                    $id = (int) $option['id'];
+                }
+
+                break;
             }
         }
 

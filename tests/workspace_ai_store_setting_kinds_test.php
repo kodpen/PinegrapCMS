@@ -329,3 +329,17 @@ function test_ws_ai_setting_show()
 	pg_assert_same(null, ws_ai_setting_show('tax_zone', 'rate', '20'), 'the rest as any value');
 	pg_assert_same(null, ws_ai_setting_show('product', 'state_id', 3), 'another kind is left alone');
 }
+
+// A card shows every zone the write takes: "#4" is written as 4 and was
+// drawn as nothing, and one deleted since stands by its number.
+function test_ws_ai_setting_show_names_every_id()
+{
+	$lines = array('3', '#4', '9');
+	$ids = ws_ai_setting_ids($lines);
+
+	pg_assert_same(ws_ai_setting_params(array('zone_ids' => $lines))['zone_ids'], $ids, 'the ids shown are the ids written');
+	pg_assert_same(array(7), ws_ai_setting_ids(7), 'a single id');
+	pg_assert_same('Aegean, Marmara, #9', ws_ai_setting_names($ids, array(array('id' => 4, 'name' => 'Aegean'), array('id' => 3, 'name' => 'Marmara'))));
+	pg_assert_same(lang('(empty)'), ws_ai_setting_names(array(), array()), 'none');
+	pg_assert_contains('ws_ai_setting_ids($value)', pg_test_function_source('ws_ai_setting_show'), 'the card reads them so');
+}

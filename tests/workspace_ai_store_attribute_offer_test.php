@@ -81,14 +81,27 @@ function test_ws_ai_store_attribute_option_lines()
 	pg_assert_same(array(array('label' => '12: Medium')), ws_ai_store_attribute_options(array('12: Medium'), false), 'a new attribute takes labels only');
 }
 
-// An option is removed by its id or its label, folded as the screen folds
-// it; one the attribute does not have is refused, not dropped.
+// An option is removed by its label, folded as the screen folds it, or by
+// its id with its label; one the attribute does not have is refused, not
+// dropped, and so is an id alone: the card would show a number.
 function test_ws_ai_store_attribute_removals()
 {
 	$current = workspace_ai_store_attribute_offer_test_current();
 
-	pg_assert_same(array(11, 12, 13), ws_ai_store_attribute_removals(array('11', '#12: M', 'KIRMIZI'), $current), 'by id, by id with its label, by label');
+	pg_assert_same(array(12, 13), ws_ai_store_attribute_removals(array('#12: M', 'KIRMIZI'), $current), 'by id with its label, by label');
+	pg_assert_same(lang(array('string' => 'Name the option to remove with its label: {var:1}.', 'vars' => '11: S')), ws_ai_store_attribute_removals(array('11'), $current), 'an id alone');
+	pg_assert_same(lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => '12: L')), ws_ai_store_attribute_removals(array('12: L'), $current), 'an option renamed since');
 	pg_assert_same(lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => 'XL')), ws_ai_store_attribute_removals(array('XL'), $current), 'an option it lacks');
+}
+
+// A label that is a number (a shoe size) is that option, whatever other
+// option has the number as its id.
+function test_ws_ai_store_attribute_removals_by_a_number_label()
+{
+	$sizes = array(array('id' => 38, 'label' => '40'), array('id' => 39, 'label' => '38'), array('id' => 40, 'label' => '39'));
+
+	pg_assert_same(array(39), ws_ai_store_attribute_removals(array('38'), $sizes), 'size 38, not the option with the id 38');
+	pg_assert_same(array(38), ws_ai_store_attribute_removals(array('38: 40'), $sizes), 'the option with the id 38');
 }
 
 // An update's plan, without a name to look up: options renamed, added and
@@ -110,6 +123,44 @@ function test_ws_ai_store_attribute_plan()
 	pg_assert_same(lang('Please add an option.'), ws_ai_store_attribute_plan('create', null, array('label' => 'Colour'), array())['error'], 'a new attribute needs an option');
 	pg_assert_contains('remove_options', ws_ai_store_attribute_plan('create', null, array('options' => array('Red'), 'remove_options' => array('1')), array())['error'], 'and removes none');
 	pg_assert_same(array(array('id' => 0, 'label' => 'Red')), ws_ai_store_attribute_plan('create', null, array('options' => array('Red')), array())['options']);
+}
+
+// The attribute's fields as ws_ai_store_kinds() gives them, read from its
+// source: the kind itself is offered only where the tables are.
+function workspace_ai_store_attribute_offer_test_fields()
+{
+	$fields = array();
+	$source = pg_test_function_source('ws_ai_store_kinds');
+	$source = substr($source, (int) strpos($source, "\$kinds['product_attribute']"));
+
+	preg_match_all("/'(name|label|options|remove_options)'\s*=> array\('(\w+)', (?:array\((\d+), (\d+)\)|(\d+)), lang\('([^']+)'\), '(\w*)'\)/", $source, $found, PREG_SET_ORDER);
+
+	foreach ($found as $field) {
+		$fields[$field[1]] = array($field[2], ($field[5] !== '') ? (int) $field[5] : array((int) $field[3], (int) $field[4]), $field[6], $field[7]);
+	}
+
+	return $fields;
+}
+
+// An update that names only options is a change: a field the record keeps no
+// column for is a remark to ws_changes_input(), which refuses an update of
+// remarks alone, so "add XL to Size" was never proposed.
+function test_ws_ai_store_attribute_options_alone_are_a_change()
+{
+	$fields = workspace_ai_store_attribute_offer_test_fields();
+	$record = ws_ai_setting_record_of('product_attribute', array('id' => 4, 'name' => 'size', 'label' => 'Size'));
+
+	pg_assert_same(array('name', 'label', 'options', 'remove_options'), array_keys($fields));
+
+	foreach (array('options' => 'XL', 'remove_options' => '12: M') as $name => $line) {
+		pg_assert_true($fields[$name][3] !== '', $name . ' is no remark');
+		$from = ws_change_current_value($fields[$name], $record);
+		pg_assert_same(array(), $from, $name . ': none changed yet, before and after the proposal');
+		pg_assert_true($from !== ws_change_value($fields[$name], array($line)), $name . ': a line is a change');
+		pg_assert_same($from, ws_change_value($fields[$name], array()), $name . ': no line is none');
+		pg_assert_same('—', ws_ai_setting_show('product_attribute', $name, $from), $name . ' reads as none');
+		pg_assert_same(null, ws_ai_setting_show('product_attribute', $name, array($line)), 'a line as it stands');
+	}
 }
 
 // Its name and label go back as they came and may go under a leave; its

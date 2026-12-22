@@ -240,3 +240,72 @@ function test_ws_ai_store_commission_and_cart_quote_wired()
 	pg_assert_contains('ws_ai_store_read(', pg_test_function_source('ws_record_site_read'), 'and reads one');
 	pg_assert_true(function_exists('ws_change_write_commission') && function_exists('ws_change_write_cart_quote'), 'each kind has its writer');
 }
+
+// A card for a change to a store record names the record: none of the kinds
+// has a tag, so "Tax rate 18 to 20" stood there without its zone and
+// "Status: Paid" without its commission.
+function test_ws_ai_store_card_names_the_record()
+{
+	pg_assert_same('', ws_ai_store_card_type('tax_zone', 'create'), 'a new record is named by its own fields');
+	pg_assert_same('', ws_ai_store_card_type('product', 'update'), 'another kind has its tag');
+	$kinds = ws_ai_setting_kinds();
+
+	pg_assert_same('Marmara', ws_ai_store_name_of($kinds['tax_zone'], 3, array('name' => 'Marmara')), 'a zone by its name');
+	pg_assert_same('Main St 1', ws_ai_store_name_of($kinds['verified_address'], 3, array('company' => '', 'address_1' => 'Main St 1')), 'the first name filled');
+	pg_assert_same('#9', ws_ai_store_name_of(array('names' => array()), 9, array('code' => 'ABCD-1234')), 'a gift card never by its code');
+	pg_assert_same('', ws_ai_store_record_label('product', 9), 'another kind not here');
+	pg_assert_contains('ws_ai_store_card_type(', pg_test_function_source('ws_assist_up_change_label'), 'the card asks the kind');
+	pg_assert_contains('ws_ai_store_record_label(', pg_test_function_source('ws_assist_up_record_label'), 'and the name');
+}
+
+// A refund goes back in the order's currency: a EUR order's 50.00 never
+// reads as 50 of the base currency. The card's title names the currency.
+function test_ws_ai_store_refund_is_shown_in_its_orders_currency()
+{
+	pg_assert_same(null, ws_ai_store_show('return', 'amount', 5000, false), 'one currency: money as everywhere');
+	pg_assert_same(pg_format_number(50, 2), ws_ai_store_show('return', 'amount', 5000, true), 'several: no symbol of the base');
+	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '1002'))) . ' · EUR',
+		ws_ai_store_return_label(5, array('order_number' => '1002', 'charged_currency' => 'EUR'), true, 'TRY'));
+	pg_assert_contains(' · TRY', ws_ai_store_return_label(5, array('order_number' => '1002', 'charged_currency' => ''), true, 'TRY'), 'the base named beside the others');
+	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '77'))), ws_ai_store_return_label(5, array('order_id' => 77), false, 'TRY'), 'one currency: not named');
+}
+
+// A return moved with what its screen moves it with: the return code of the
+// carrier named on an approval goes with it, and an empty carrier on a
+// parcel sent back does not clear the approval's.
+function test_ws_ai_store_return_options()
+{
+	$suggested = array('carrier' => 'ups', 'carrier_code' => 'UPS-1');
+	$codes = array('ups' => 'UPS-1', 'dhl' => 'DHL-7');
+
+	pg_assert_same(array('note' => 'Pack it well', 'carrier' => 'ups', 'carrier_code' => 'UPS-1'), ws_ai_store_return_options('approved', array('status' => 'approved', 'note' => 'Pack it well'), $suggested, $codes), 'no carrier: the screen\'s suggestion');
+	pg_assert_same(array('carrier' => 'dhl', 'carrier_code' => 'DHL-7'), ws_ai_store_return_options('approved', array('carrier' => 'dhl'), $suggested, $codes), 'a carrier named: its code');
+	pg_assert_same('', ws_ai_store_return_options('approved', array('carrier' => 'fedex'), $suggested, $codes)['carrier_code'], 'never another carrier\'s code');
+	pg_assert_same(array('tracking_number' => 'T1'), ws_ai_store_return_options('shipped', array('carrier' => '', 'tracking_number' => 'T1'), array(), array()), 'an empty carrier keeps the approval\'s');
+	pg_assert_same(array('carrier' => 'dhl'), ws_ai_store_return_options('shipped', array('carrier' => 'dhl'), array(), array()));
+	pg_assert_contains('ws_ai_store_return_options(', pg_test_function_source('ws_change_write_return'), 'the writer moves it with these');
+}
+
+// A refund the payment service gave no clear answer to is not "applied": the
+// person reads what the return's screen says, to look on the service's own
+// screen before anything else.
+function test_ws_ai_store_unclear_refund_is_told()
+{
+	$unclear = array('ok' => false, 'code' => 'unclear', 'unclear' => true, 'error' => 'No clear answer came from Stripe');
+
+	pg_assert_same(array('ok' => false, 'error' => 'No clear answer came from Stripe', 'id' => 5), ws_ai_store_refund_answer($unclear, 5));
+	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 5), ws_ai_store_refund_answer(array('ok' => true, 'error' => '', 'code' => ''), 5));
+	pg_assert_contains('return ws_ai_store_refund_answer($done, $id);', pg_test_function_source('ws_change_write_return'));
+	pg_assert_false(strpos(pg_test_function_source('ws_change_write_return'), "'unclear'") !== false, 'no exception made for it');
+}
+
+// A new cart quote's card names its products: "12 x 3" did not say what the
+// link sells.
+function test_ws_ai_store_cart_quote_names_its_products()
+{
+	$lines = ws_ai_store_cart_quote_lines(array('12 x 3', '14', '15:2'));
+	$products = array(12 => array('id' => 12, 'name' => 'TS-1', 'short_description' => 'Blue shirt'), 14 => array('id' => 14, 'name' => 'MUG', 'short_description' => ''));
+
+	pg_assert_same('Blue shirt (#12) × 3, MUG (#14) × 1, ' . lang('Deleted product') . ' (#15) × 2', ws_ai_store_cart_quote_text($lines, $products));
+	pg_assert_contains('ws_ai_store_cart_quote_text(', pg_test_function_source('ws_ai_store_show'), 'the card and the decision show it');
+}
