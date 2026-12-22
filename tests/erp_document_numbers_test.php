@@ -137,3 +137,34 @@ function test_erp_series_is_checked_before_the_accounting_settings_are_saved()
 	pg_assert_true($asked < strpos($save, '$liveform->check_form_errors()'), 'before the save stops on errors');
 	pg_assert_contains("mark_error('erp_default_series', h(\$erp_series_refusal))", $save, 'on the field');
 }
+
+// A caller may hold one transaction around several drafts or invoices. Inside
+// it the two functions only count their own begin and commit; the caller's
+// commit is the one the database sees.
+function test_erp_draft_and_manual_invoice_leave_an_open_transaction_open()
+{
+	$before = $GLOBALS['_erp_tx_depth'] ?? null;
+	$GLOBALS['_erp_tx_depth'] = 1;
+
+	pg_assert_true(erp_tx_begin(), 'an inner begin opens nothing');
+	pg_assert_same(2, erp_tx_depth(), 'it is counted');
+	pg_assert_true(erp_tx_commit(), 'an inner commit writes nothing');
+	pg_assert_same(1, erp_tx_depth(), 'the caller\'s transaction is still open');
+
+	if ($before === null) {
+		unset($GLOBALS['_erp_tx_depth']);
+	} else {
+		$GLOBALS['_erp_tx_depth'] = $before;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php'));
+
+	foreach (array('erp_invoice_draft_save', 'erp_invoice_issue', 'erp_invoice_create_manual') as $name) {
+		$from = (int) strpos($source, 'function ' . $name . '(');
+		$body = substr($source, $from, (int) strpos($source, "\n}\n", $from) - $from);
+
+		pg_assert_same(1, substr_count($body, 'erp_tx_begin()'), $name . ' begins once');
+		pg_assert_same(1, substr_count($body, 'erp_tx_commit()'), $name . ' commits once');
+		pg_assert_same(0, preg_match('/mysqli_(begin_transaction|commit|rollback|autocommit)|START TRANSACTION|\bCOMMIT\b|\bROLLBACK\b/', $body), $name . ' never goes round the counter');
+	}
+}
