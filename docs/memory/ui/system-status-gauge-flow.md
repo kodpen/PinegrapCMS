@@ -30,7 +30,7 @@ module: health_gauge
 
 ## What does it cost, and when does it stop?
 - One `requestAnimationFrame` loop a page, drawing about 30 frames a second, the three blurred canvases every other frame. Measured on the new dashboard (576×334 canvas): about 0.5 ms of script a frame, 15 ms a second; the fault of #3592 was 207 ms a second.
-- A dial off screen is not drawn (`IntersectionObserver`); with none in sight the loop ends.
+- A dial off screen is not drawn (`IntersectionObserver`); with none in sight, or under a window (`panel-covered-page-still.md`), the loop ends.
 - Reduced motion: one still frame, no loop; a theme switch draws it again.
 - A resize or a new pixel ratio rescales the canvases (`ResizeObserver`, window `resize`).
 
