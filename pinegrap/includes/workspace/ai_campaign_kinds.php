@@ -64,6 +64,8 @@ function ws_ai_campaign_kinds()
         'purpose'    => array('enum', array('commercial', 'transactional'), lang('Purpose'), 'purpose'),
     );
 
+    $new = ws_ai_cn_campaign_kind();
+
     $kinds = array(
         'campaign' => array(
             'label'      => lang('E-mail Campaign'),
@@ -71,12 +73,14 @@ function ws_ai_campaign_kinds()
             'tag'        => '',
             'scope'      => $scopes['campaign']['read'],
             'table'      => 'email_campaigns',
-            'actions'    => array('update', 'delete'),
+            'actions'    => array('create', 'update', 'delete'),
+            'required'   => array('subject'),
             'names'      => array('subject'),
             'fields'     => $fields,
+            'create'     => $new['create'],
             'tier3'      => array_keys($fields),
             'ask_always' => true,
-            'guide'      => 'status ready lets the e-mail job send it (a send), paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. A campaign is put together, recipients and all, on its own screen. delete removes it with its queued recipients',
+            'guide'      => 'status ready lets the e-mail job send it (a send), paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. delete removes it with its queued recipients. ' . $new['guide'],
         ),
         'contact_group' => array(
             'label'    => lang('Contact Group'),
@@ -367,6 +371,10 @@ function ws_ai_campaign_check($viewer, $type, $action, $record, $values)
         return lang('Access denied.');
     }
 
+    if (($type === 'campaign') && ($action === 'create')) {
+        return ws_ai_cn_campaign_read($viewer, $values)['error'];
+    }
+
     if ($type === 'campaign') {
         return ws_ai_campaign_refusal($action, (array) $record, $values);
     }
@@ -392,9 +400,10 @@ function ws_ai_campaign_check($viewer, $type, $action, $record, $values)
    --------------------------------------------------------------------------- */
 
 /**
- * A campaign held, released, cancelled or corrected, or deleted with its
- * queued recipients, as the campaign screens and /campaigns do it. A sent
- * campaign is never written: the UPDATE skips one that completed meanwhile.
+ * A campaign made (ws_ai_cn_campaign_write()), held, released, cancelled or
+ * corrected, or deleted with its queued recipients, as the campaign screens
+ * and /campaigns do it. A sent campaign is never written: the UPDATE skips
+ * one that completed meanwhile.
  *
  * @param array      $viewer
  * @param string     $action
@@ -404,6 +413,10 @@ function ws_ai_campaign_check($viewer, $type, $action, $record, $values)
  */
 function ws_change_write_campaign($viewer, $action, $record, $values)
 {
+    if ($action === 'create') {
+        return ws_ai_cn_campaign_write($viewer, $values);
+    }
+
     $id = is_array($record) ? (int) $record['id'] : 0;
     $refusal = ws_ai_campaign_check($viewer, 'campaign', $action, $record, $values);
 
@@ -635,3 +648,6 @@ function ws_ai_campaign_rows($viewer, $kind, $try, $id, $max)
 
     return $rows;
 }
+
+// A new campaign, made with its recipients.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_campaign_new.php');

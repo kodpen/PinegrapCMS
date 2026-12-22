@@ -32,6 +32,6 @@ description: PP4f writes: change kinds glossary_term, translation_update and gro
 - 20 characters: `ws_ai_changes.record_type` is VARCHAR(20) and cuts a longer one in silence; the card then never shows and cannot be applied. `group_members` was `contact_group_members` first. `test_ws_change_kinds_fit_their_column` holds it.
 
 ## What is left?
-- A new campaign (`campaigns.create`, PP4f in the register). No step names: a translation written or its state set, the pages read again alone, campaign profiles, a group's rules run now. The design routes: `designer/studio-assistant-design-routes.md`.
+- A new campaign has its tool: `pinegrap-ai-campaign-writes.md`. No step names: a translation written or its state set, the pages read again alone, campaign profiles, a group's rules run now. The design routes: `designer/studio-assistant-design-routes.md`.
 
 Related: pinegrap-ai-content-writes.md, pinegrap-ai-campaign-writes.md, workspace-change-moves.md, docs/memory/api/translations-api-updates.md, docs/memory/plans/pinegrap-ai-claude-parity.md

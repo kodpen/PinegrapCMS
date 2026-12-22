@@ -918,41 +918,6 @@ function api_campaigns_sms_list_for($owner, $params) {
 
 }
 
-// The contact group ids sent in one list, checked against the groups that
-// exist and that the owner may reach (validate_contact_group_access(), as on
-// the create screen). Returns the ids, or the first one refused as a string.
-function api_campaign_group_ids($ids, $owner) {
-
-	$ids = array_values(array_unique(array_map('intval', (array)$ids)));
-
-	if (empty($ids)) {
-
-		return array();
-
-	}
-
-	$known = array();
-
-	foreach (api_rows("SELECT id FROM contact_groups WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-
-		$known[(int)$row['id']] = true;
-
-	}
-
-	foreach ($ids as $id) {
-
-		if (!isset($known[$id]) || !validate_contact_group_access($owner, $id)) {
-
-			return (string)$id;
-
-		}
-
-	}
-
-	return $ids;
-
-}
-
 // A new manual campaign, made as the create screen makes one: the same
 // checks, the same recipients picked from the same groups and the same rows
 // (includes/fn/email_campaign_create.php). It is kept paused (a draft) until
@@ -965,93 +930,39 @@ function api_campaigns_create($params) {
 
 	$owner = $app['owner'];
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 
-	$values = array(
-		'subject'             => trim((string)$params['subject']),
-		'from_email_address'  => trim((string)$params['from_email']),
-		'reply_email_address' => isset($params['reply_to']) ? trim((string)$params['reply_to']) : ''
-	);
+	$checked = pg_email_campaign_text_check($owner, array(
+		'start_time' => api_campaign_start_time(isset($params['send_at']) ? $params['send_at'] : '')
+	) + $params);
 
-	$fields = array('subject' => 'subject', 'from_email_address' => 'from_email', 'reply_email_address' => 'reply_to');
+	if ($checked['error'] !== '') {
 
-	foreach (pg_email_campaign_field_errors($values) as $key => $message) {
-
-		api_fail_validation($message, $fields[$key]);
+		api_fail_validation($checked['error'], $checked['field']);
 
 	}
 
-	$included = api_campaign_group_ids(isset($params['contact_group_ids']) ? $params['contact_group_ids'] : array(), $owner);
-	$excluded = api_campaign_group_ids(isset($params['excluded_contact_group_ids']) ? $params['excluded_contact_group_ids'] : array(), $owner);
+	api_dry_run_stop('created', 'campaign', array('contact_group_ids' => $checked['included'], 'excluded_contact_group_ids' => $checked['excluded']));
 
-	foreach (array('contact_group_ids' => $included, 'excluded_contact_group_ids' => $excluded) as $field => $ids) {
+	$made = pg_email_campaign_text_create($owner, $checked);
 
-		if (!is_array($ids)) {
+	if ($made['failed']) {
 
-			api_fail_validation(lang(array('string' => 'There is no contact group {var:1} that you may use.', 'vars' => $ids)), $field);
-
-		}
+		api_fail(500, 'server_error', $made['error']);
 
 	}
 
-	$entered = isset($params['email_address']) ? trim((string)$params['email_address']) : '';
+	if ($made['error'] !== '') {
 
-	if (($entered !== '') && !validate_email_address($entered)) {
-
-		api_fail_validation(lang('That is not an e-mail address.'), 'email_address');
+		api_fail_validation($made['error'], 'contact_group_ids');
 
 	}
 
-	if (empty($included) && ($entered === '')) {
-
-		api_fail_validation(lang('Please select at least one recipient.'), 'contact_group_ids');
-
-	}
-
-	$groups = array();
-
-	foreach ($excluded as $id) { $groups[$id] = 'excluded'; }
-	foreach ($included as $id) { $groups[$id] = 'included'; }
-
-	api_dry_run_stop('created', 'campaign', array('contact_group_ids' => $included, 'excluded_contact_group_ids' => $excluded));
-
-	$picked = pg_email_campaign_pick_recipients($owner, (string)$params['purpose'], $groups, $entered);
-
-	if ($picked === false) {
-
-		api_fail(500, 'server_error', lang('The campaign could not be saved.'));
-
-	}
-
-	if (empty($picked['recipients'])) {
-
-		api_fail_validation(lang('The contact groups chosen hold no address this campaign may go to.'), 'contact_group_ids');
-
-	}
-
-	$id = pg_email_campaign_insert(array(
-		'from_name'           => isset($params['from_name']) ? (string)$params['from_name'] : '',
-		'from_email_address'  => $values['from_email_address'],
-		'reply_email_address' => $values['reply_email_address'],
-		'subject'             => $values['subject'],
-		'format'              => 'plain_text',
-		'body'                => (string)$params['body'],
-		'page_id'             => '',
-		'start_time'          => api_campaign_start_time(isset($params['send_at']) ? $params['send_at'] : ''),
-		'purpose'             => (string)$params['purpose'],
-		'status'              => 'paused'
-	), $picked, (int)$owner['id']);
-
-	if (!$id) {
-
-		api_fail(500, 'server_error', lang('The campaign could not be saved.'));
-
-	}
+	$id = $made['id'];
 
 	log_activity(lang(array(
 		'string' => 'Campaign (subject: {var:1}) was created through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array($values['subject'], $app['name'], $app['api_key'])
+		'vars'   => array($checked['values']['subject'], $app['name'], $app['api_key'])
 	)), $owner['username']);
 
 	api_campaign_answer($id, $app['owner'], 201);

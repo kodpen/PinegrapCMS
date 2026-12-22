@@ -254,12 +254,13 @@ function ws_assist_diff_spaces($ops)
  * @param string $name
  * @param array  $field ws_change_field()
  * @param mixed  $value
+ * @param int    $record_id the record changed (ws_change_show())
  * @return string
  */
-function ws_assist_diff_text($type, $name, $field, $value)
+function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
 {
     if (!in_array($field[0], array('text', 'long', 'email'), true) || is_array($value)) {
-        return ws_change_show($type, $name, $value, 60000);
+        return ws_change_show($type, $name, $value, 60000, $record_id);
     }
 
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
@@ -321,9 +322,12 @@ function ws_assist_diff_editable($field)
  * @param string     $action
  * @param array[]    $fields ws_ai_changes.fields (name, from, to)
  * @param array|null $record ws_change_record(), null when gone or new
+ * @param int        $record_id the record changed (ws_change_show())
+ * @param string[]   $shown  field => its new value as the card gives it to
+ *                           this reader (ws_change_reader_shown())
  * @return array[]
  */
-function ws_assist_diff_tabs($type, $action, $fields, $record)
+function ws_assist_diff_tabs($type, $action, $fields, $record, $record_id = 0, $shown = array())
 {
     $types = ws_change_types();
     $tabs = array();
@@ -367,8 +371,8 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
             $now = ws_change_current_value($field, $record);
         }
 
-        $from = in_array($action, array('update', 'delete'), true) ? ws_assist_diff_text($type, $name, $field, $now) : '';
-        $to = ($action === 'delete') ? '' : ws_assist_diff_text($type, $name, $field, $item['to'] ?? '');
+        $from = in_array($action, array('update', 'delete'), true) ? ws_assist_diff_text($type, $name, $field, $now, $record_id) : '';
+        $to = ($action === 'delete') ? '' : ws_assist_diff_text($type, $name, $field, $item['to'] ?? '', $record_id);
 
         // A checklist item by its words, which are not typed again here:
         // they tell which item the number meant (change_moves.php).
@@ -378,6 +382,8 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
             $from = '';
             $to = ws_change_item_show($type, $item, 60000);
         }
+
+        $to = (string) ($shown[$name] ?? $to);
 
         $diff = ws_assist_diff_words($from, $to);
 
@@ -713,7 +719,8 @@ function ws_assist_diff_data($viewer, $change_id)
         'url'       => $known ? (string) $ref['url'] : '',
         'icon'      => $known ? (string) $ref['icon'] : 'bi-journal-text',
         'place'     => ws_assist_diff_place($ids, (int) $change['id']),
-        'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record),
+        'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record,
+            (int) $change['record_id'], ws_change_reader_shown($type, (array) ($entry['fields'] ?? array()))),
         'hidden'    => $hidden,
         'reason'    => (string) ($entry['reason'] ?? ''),
         // "Note:" of a page's words, "Review date: <old> → <new>", a

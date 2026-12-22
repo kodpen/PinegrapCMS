@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Pinegrap AI proposes one only with the kind's read and write permission.
@@ -112,7 +113,7 @@ function test_ws_ai_campaign_limits_fit_their_columns()
 	pg_assert_same(100, $types['contact_group']['fields']['name'][1], 'contact_groups.name');
 	pg_assert_same(255, $types['contact_group']['fields']['description'][1], 'contact_groups.description');
 	pg_assert_same(100, $types['event_location']['fields']['name'][1], 'calendar_event_locations.name');
-	pg_assert_same(array('update', 'delete'), $types['campaign']['actions'], 'a campaign is made on its screen');
+	pg_assert_same(array('create', 'update', 'delete'), $types['campaign']['actions'], 'a campaign is made, changed and deleted');
 }
 
 // The catalogue, its rights, its writers and search_records reach them.
@@ -150,4 +151,81 @@ function test_ws_ai_campaign_group_description_keeps_its_lines()
 
 	pg_assert_same("Spring offers\nfor members", ws_change_value($field, "Spring offers\r\nfor members"), 'the line break kept');
 	pg_assert_same(255, $field[1], 'the column\'s width');
+}
+
+// Refused for a campaign not ready to be stored; the recipients are asked
+// by the same check on the route and the change.
+function test_ws_ai_campaign_create()
+{
+	$full = array('subject' => 'Hi', 'body' => 'Text', 'from_email' => 'news@example.com', 'purpose' => 'commercial', 'email_address' => 'me@example.com');
+	$user = array('id' => 1, 'role' => 0);
+
+	$checked = pg_email_campaign_text_check($user, $full);
+	pg_assert_same('', $checked['error'], 'complete');
+	pg_assert_same('paused', $checked['values']['status'], 'kept as a draft');
+	pg_assert_same('plain_text', $checked['values']['format']);
+
+	foreach (array('subject' => 'subject', 'body' => 'body', 'from_email' => 'from_email', 'purpose' => 'purpose', 'email_address' => 'contact_group_ids') as $left => $field) {
+		$input = $full;
+		unset($input[$left]);
+		pg_assert_same($field, pg_email_campaign_text_check($user, $input)['field'], 'without ' . $left);
+	}
+
+	pg_assert_same('email_address', pg_email_campaign_text_check($user, array('email_address' => 'nobody') + $full)['field']);
+
+	pg_assert_contains('create', ws_ai_campaign_kinds()['campaign']['actions']);
+	pg_assert_true(ws_ai_campaign_check($user, 'campaign', 'create', null, $full + array('status' => 'ready')) !== '', 'a new one is not sent by its making');
+	pg_assert_same('', ws_ai_campaign_check($user, 'campaign', 'create', null, $full));
+	pg_assert_same(array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'), ws_change_decision_left_out('campaign'), 'neither an address nor a group is told to the channel');
+	pg_assert_same(lang('Commercial'), ws_change_enum_label('campaign', 'commercial'), 'the purpose in the words of its screen');
+	pg_assert_contains('pg_email_campaign_text_create(', pg_test_function_source('ws_ai_cn_campaign_write'), 'made as POST /campaigns makes one');
+}
+
+// The recipients are counted as they would be picked, without the contact
+// that making the campaign adds for a new address.
+function test_ws_ai_campaign_recipients_are_counted()
+{
+	$user = array('id' => 1, 'role' => 0, 'contacts' => true);
+	$full = array('subject' => 'Hi', 'body' => 'Text', 'from_email' => 'news@example.com', 'purpose' => 'commercial', 'email_address' => 'me@example.com');
+
+	pg_assert_same(1, pg_email_campaign_recipient_count($user, pg_email_campaign_text_check($user, $full)));
+	pg_assert_same(null, pg_email_campaign_recipient_count($user, pg_email_campaign_text_check($user, array('subject' => '') + $full)), 'one refused is not counted');
+	pg_assert_same(array(3 => 'included', 4 => 'excluded'), pg_email_campaign_checked_groups(array('included' => array(3), 'excluded' => array(3, 4))), 'a group in both lists is included');
+
+	$row = ws_ai_cn_recipients_row($user, $full);
+	pg_assert_same(array('recipients', lang('Recipients'), '1'), array($row[0]['name'], $row[0]['label'], $row[0]['to']));
+	pg_assert_true(strpos(pg_test_function_source('pg_email_campaign_find_recipients'), 'INSERT') === false, 'counting writes nothing');
+	pg_assert_contains('pg_email_campaign_find_recipients(', pg_test_function_source('pg_email_campaign_pick_recipients'), 'the same addresses are written');
+	pg_assert_contains('pg_email_campaign_recipient_count(', pg_test_function_source('ws_ai_cn_campaign_read'), 'none at all is refused when proposed');
+	$waits = array('record_type' => 'campaign', 'action' => 'create', 'status' => 'pending');
+	pg_assert_same($row, ws_ai_cn_card_rows($user, $waits, $full), 'the card says it while it waits');
+	pg_assert_same(array(), ws_ai_cn_card_rows($user, array('status' => 'applied') + $waits, $full));
+	pg_assert_same(array(), ws_ai_cn_card_rows($user, array('action' => 'update') + $waits, $full));
+	pg_assert_contains('ws_ai_cn_card_rows(', pg_test_function_source('ws_changes_map'));
+}
+
+// A reader without the contacts right learns neither the groups' names,
+// their numbers nor how many addresses they hold, on the card, in the API's
+// answer and in the difference drawer.
+function test_ws_ai_campaign_groups_stay_with_their_readers()
+{
+	$reader = array('id' => 9, 'role' => 3, 'contacts' => false, 'emails' => true);
+	$hidden = ws_ai_cn_groups_hidden();
+	$fields = array('subject' => 'Hi', 'body' => 'Text', 'from_email' => 'news@example.com', 'purpose' => 'commercial', 'contact_group_ids' => array(12));
+
+	pg_assert_same($hidden, ws_ai_cn_groups_show($reader, array(12)));
+	pg_assert_same(array(), ws_ai_cn_recipients_row($reader, $fields), 'no count');
+	pg_assert_same(array(), ws_ai_cn_recipients_row($reader, array('contact_group_ids' => array(), 'excluded_contact_group_ids' => array(12)) + $fields), 'nor through a group left out');
+	pg_assert_same($hidden, ws_change_show('campaign', 'contact_group_ids', array(12)), 'nobody asked for: not named');
+	pg_assert_true(strpos($hidden, '12') === false);
+
+	pg_assert_true(ws_change_reader_field('campaign', 'excluded_contact_group_ids'));
+	pg_assert_false(ws_change_reader_field('campaign', 'subject'));
+	$shown = ws_change_reader_shown('campaign', array(array('name' => 'subject', 'to' => 'Hi'), array('name' => 'contact_group_ids', 'to' => $hidden), array('label' => 'Line 1', 'to' => 'x')));
+	pg_assert_same(array('contact_group_ids' => $hidden), $shown);
+
+	$tabs = ws_assist_diff_tabs('campaign', 'create', array(array('name' => 'contact_group_ids', 'from' => null, 'to' => array(12))), null, 0, array('contact_group_ids' => 'Members'));
+	pg_assert_same('Members', implode('', array_column($tabs[0]['diff']['to'], 'text')), 'the drawer as the card');
+	pg_assert_contains('ws_change_reader_field($type, $name)', pg_test_function_source('ws_api_change_fields_present'), 'the API as the card');
+	pg_assert_contains('ws_ai_cn_groups_show($viewer', pg_test_function_source('ws_changes_map'));
 }

@@ -4,9 +4,9 @@
  *
  * E-mail campaign create: picking the recipients from contact groups and
  * writing the campaign with its recipients and groups, one path that the
- * create screen (add_email_campaign.php) and the external API
- * (POST /campaigns) share, so a campaign made from either place reaches the
- * same people and leaves the same rows.
+ * create screen (add_email_campaign.php), the external API (POST /campaigns)
+ * and a change proposed in the Workspace share, so a campaign made from any
+ * of them reaches the same people and leaves the same rows.
  *
  * Nothing here checks who is asking beyond the contact groups: the screen
  * gates on validate_email_access(), the API on campaigns:write. A group the
@@ -29,9 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
  * The recipients of a new manual campaign: the addresses of the included
  * groups (opted-in contacts only for a commercial campaign), less every
  * address of the excluded groups, plus one entered address. Each address is
- * kept once, with the first contact found for it. For a user above the user
- * role an entered address that no contact or user has yet becomes a contact,
- * as on the create screen.
+ * kept once, with the first contact found for it. Nothing is written.
  *
  * @param array  $user
  * @param string $purpose  commercial or transactional
@@ -40,23 +38,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
  * @return array|false  recipients (addresses), contact_ids (address => id),
  *                      included and excluded (group ids); false when a query failed
  */
-function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
+function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
 {
     $recipients = array();
     $contact_ids = array();
     $included = array();
     $excluded = array();
 
-    $result = mysqli_query(db::$con, "SELECT id FROM contact_groups");
-
-    if ($result === false) {
-        return false;
-    }
-
     $contact_groups = array();
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        $contact_groups[] = $row['id'];
+    if (!empty($groups)) {
+        $result = mysqli_query(db::$con, "SELECT id FROM contact_groups");
+
+        if ($result === false) {
+            return false;
+        }
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $contact_groups[] = $row['id'];
+        }
     }
 
     foreach ($contact_groups as $contact_group_id) {
@@ -120,7 +120,33 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
 
     if ($entered !== '') {
         $recipients[] = mb_strtolower($entered);
+    }
 
+    return array(
+        'recipients'  => array_values(array_unique($recipients)),
+        'contact_ids' => $contact_ids,
+        'included'    => $included,
+        'excluded'    => $excluded,
+    );
+}
+
+/**
+ * The recipients of a campaign about to be written
+ * (pg_email_campaign_find_recipients()). For a user above the user role an
+ * entered address that no contact or user has yet becomes a contact, as on
+ * the create screen.
+ *
+ * @param array  $user
+ * @param string $purpose
+ * @param array  $groups
+ * @param string $entered
+ * @return array|false
+ */
+function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
+{
+    $picked = pg_email_campaign_find_recipients($user, $purpose, $groups, $entered);
+
+    if (($picked !== false) && ($entered !== '')) {
         // An address nobody has yet becomes a contact, for a user above the
         // user role.
         if ($user['role'] < 3) {
@@ -141,12 +167,7 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
         }
     }
 
-    return array(
-        'recipients'  => array_values(array_unique($recipients)),
-        'contact_ids' => $contact_ids,
-        'included'    => $included,
-        'excluded'    => $excluded,
-    );
+    return $picked;
 }
 
 /**
@@ -216,6 +237,153 @@ function pg_email_campaign_insert($values, $picked, $user_id)
     }
 
     return $email_campaign_id;
+}
+
+/**
+ * The contact groups named in one list, each there and within the person's
+ * reach (validate_contact_group_access(), as on the create screen).
+ *
+ * @param array $user id, role
+ * @param mixed $ids
+ * @return array ids (distinct), refused (the first one that may not be used, 0 for none)
+ */
+function pg_email_campaign_group_ids($user, $ids)
+{
+    $ids = array_values(array_unique(array_map('intval', (array) $ids)));
+    $known = empty($ids) ? array() : array_map('intval', (array) db_values("SELECT id FROM contact_groups WHERE id IN (" . implode(',', $ids) . ")"));
+
+    foreach ($ids as $id) {
+        if (!in_array($id, $known, true) || !validate_contact_group_access($user, $id)) {
+            return array('ids' => $ids, 'refused' => $id);
+        }
+    }
+
+    return array('ids' => $ids, 'refused' => 0);
+}
+
+/**
+ * Whether a plain-text campaign can be made of these values, for the Site
+ * API (POST /campaigns) and a change proposed in the Workspace, with the
+ * create screen's checks. It is kept paused, so making one never sends. An
+ * HTML campaign is a page rendered for the panel user who picks it. Nothing
+ * is written.
+ *
+ * @param array $user  id, role
+ * @param array $input subject, body, from_name, from_email, reply_to, purpose,
+ *                     contact_group_ids, excluded_contact_group_ids,
+ *                     email_address, start_time (the column value)
+ * @return array error ('' when it can), field, values
+ *               (pg_email_campaign_insert()), included, excluded, entered
+ */
+function pg_email_campaign_text_check($user, $input)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
+
+    $text = function ($name) use ($input) {
+        return (string) ($input[$name] ?? '');
+    };
+    $values = array(
+        'from_name'           => $text('from_name'),
+        'from_email_address'  => trim($text('from_email')),
+        'reply_email_address' => trim($text('reply_to')),
+        'subject'             => trim($text('subject')),
+        'format'              => 'plain_text',
+        'body'                => $text('body'),
+        'page_id'             => '',
+        'start_time'          => $text('start_time'),
+        'purpose'             => $text('purpose'),
+        'status'              => 'paused',
+    );
+    $entered = trim($text('email_address'));
+    $out = array('error' => '', 'field' => '', 'values' => $values, 'included' => array(), 'excluded' => array(), 'entered' => $entered);
+    $refuse = function ($error, $field) use ($out) {
+        return array('error' => $error, 'field' => $field) + $out;
+    };
+    $fields = array('subject' => 'subject', 'from_email_address' => 'from_email', 'reply_email_address' => 'reply_to');
+
+    foreach (pg_email_campaign_field_errors(array_intersect_key($values, $fields)) as $key => $message) {
+        return $refuse($message, $fields[$key]);
+    }
+
+    if (trim($values['body']) === '') {
+        return $refuse(lang('Type the e-mail body.'), 'body');
+    }
+
+    if (!in_array($values['purpose'], array('commercial', 'transactional'), true)) {
+        return $refuse(lang('Select a purpose.'), 'purpose');
+    }
+
+    foreach (array('included' => 'contact_group_ids', 'excluded' => 'excluded_contact_group_ids') as $key => $field) {
+        $groups = pg_email_campaign_group_ids($user, $input[$field] ?? array());
+
+        if ($groups['refused'] > 0) {
+            return $refuse(lang(array('string' => 'There is no contact group {var:1} that you may use.', 'vars' => (string) $groups['refused'])), $field);
+        }
+
+        $out[$key] = $groups['ids'];
+    }
+
+    if (($entered !== '') && !validate_email_address($entered)) {
+        return $refuse(lang('That is not an e-mail address.'), 'email_address');
+    }
+
+    if (empty($out['included']) && ($entered === '')) {
+        return $refuse(lang('Please select at least one recipient.'), 'contact_group_ids');
+    }
+
+    return $out;
+}
+
+/**
+ * The groups of a checked campaign as the recipients are picked by them: one
+ * named in both lists is included. Pure.
+ *
+ * @param array $checked pg_email_campaign_text_check()
+ * @return array contact group id => 'included' or 'excluded'
+ */
+function pg_email_campaign_checked_groups($checked)
+{
+    return array_fill_keys($checked['included'], 'included') + array_fill_keys($checked['excluded'], 'excluded');
+}
+
+/**
+ * How many addresses a checked campaign would take now. Nothing is written.
+ *
+ * @param array $user    id, role
+ * @param array $checked pg_email_campaign_text_check()
+ * @return int|null null when it was refused or the groups could not be read
+ */
+function pg_email_campaign_recipient_count($user, $checked)
+{
+    if ($checked['error'] !== '') {
+        return null;
+    }
+
+    $found = pg_email_campaign_find_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
+
+    return is_array($found) ? count($found['recipients']) : null;
+}
+
+/**
+ * Makes the campaign pg_email_campaign_text_check() found right: picks its
+ * recipients, then writes it paused.
+ *
+ * @param array $user    id, role
+ * @param array $checked
+ * @return array id (0 when it was not made), error, failed (a query failed,
+ *               rather than the groups holding no address)
+ */
+function pg_email_campaign_text_create($user, $checked)
+{
+    $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
+
+    if (is_array($picked) && empty($picked['recipients'])) {
+        return array('id' => 0, 'error' => lang('The contact groups chosen hold no address this campaign may go to.'), 'failed' => false);
+    }
+
+    $id = is_array($picked) ? pg_email_campaign_insert($checked['values'], $picked, (int) $user['id']) : 0;
+
+    return array('id' => $id, 'error' => ($id > 0) ? '' : lang('The campaign could not be saved.'), 'failed' => ($id <= 0));
 }
 
 /**

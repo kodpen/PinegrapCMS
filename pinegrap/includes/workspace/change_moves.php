@@ -180,9 +180,10 @@ function ws_change_item_moved($type, $item, $record)
  * @param string $type
  * @param array  $item  name, from, to
  * @param int    $limit characters of text shown
+ * @param int    $record_id the record changed (ws_change_show())
  * @return string
  */
-function ws_change_item_show($type, $item, $limit = 300)
+function ws_change_item_show($type, $item, $limit = 300, $record_id = 0)
 {
     $name = (string) ($item['name'] ?? '');
 
@@ -190,5 +191,5 @@ function ws_change_item_show($type, $item, $limit = 300)
         return ws_change_show($type, 'checklist_add', $item['from'], $limit);
     }
 
-    return ws_change_show($type, $name, $item['to'] ?? '', $limit);
+    return ws_change_show($type, $name, $item['to'] ?? '', $limit, $record_id);
 }

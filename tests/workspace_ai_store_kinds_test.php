@@ -258,16 +258,36 @@ function test_ws_ai_store_card_names_the_record()
 	pg_assert_contains('ws_ai_store_record_label(', pg_test_function_source('ws_assist_up_record_label'), 'and the name');
 }
 
-// A refund goes back in the order's currency: a EUR order's 50.00 never
-// reads as 50 of the base currency. The card's title names the currency.
+// A refund goes back in the order's currency: a EUR order's 50.00 reads as
+// 50 euros on the card, in the decision, in the API's answer and in the
+// difference drawer, never under the base currency's symbol.
 function test_ws_ai_store_refund_is_shown_in_its_orders_currency()
 {
-	pg_assert_same(null, ws_ai_store_show('return', 'amount', 5000, false), 'one currency: money as everywhere');
-	pg_assert_same(pg_format_number(50, 2), ws_ai_store_show('return', 'amount', 5000, true), 'several: no symbol of the base');
-	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '1002'))) . ' · EUR',
-		ws_ai_store_return_label(5, array('order_number' => '1002', 'charged_currency' => 'EUR'), true, 'TRY'));
-	pg_assert_contains(' · TRY', ws_ai_store_return_label(5, array('order_number' => '1002', 'charged_currency' => ''), true, 'TRY'), 'the base named beside the others');
-	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '77'))), ws_ai_store_return_label(5, array('order_id' => 77), false, 'TRY'), 'one currency: not named');
+	$euro = array('order_number' => '1002', 'charged_currency' => 'EUR');
+	$base = array('order_number' => '1003', 'charged_currency' => '');
+
+	pg_assert_same(ws_order_money_out($euro, 5000, array('EUR' => '€')), ws_ai_store_refund_text($euro, 5000, array('EUR' => '€')), 'the order\'s own currency');
+	pg_assert_contains('€', ws_ai_store_refund_text($euro, 5000, array('EUR' => '€')));
+	pg_assert_contains('EUR', ws_ai_store_refund_text($euro, 5000, array()), 'its code where the store lists no symbol');
+	pg_assert_same(ws_money_out(5000), ws_ai_store_refund_text($base, 5000), 'a base order as every amount');
+	pg_assert_same(pg_format_number(50, 2), ws_ai_store_refund_text(null, 5000), 'a return not known: no symbol at all');
+	pg_assert_same(pg_format_number(50, 2), ws_ai_store_show('return', 'amount', 5000), 'nor without its number');
+
+	pg_assert_same(lang('Recorded, made another way'), ws_change_enum_label('return', 'manual'), 'the method in the words of its screen');
+	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '1002'))), ws_ai_store_return_label(5, $euro));
+	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '77'))), ws_ai_store_return_label(5, array('order_id' => 77)), 'an order without a number by its id');
+}
+
+// Every place that prints a change's value tells ws_change_show() which
+// record it is of, or the refund loses its currency there.
+function test_ws_ai_store_refund_record_reaches_each_place()
+{
+	pg_assert_contains('ws_change_item_show($type, $item, 300, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'), 'the card');
+	pg_assert_contains('ws_change_item_show($type, $item, 120, $record_id)', pg_test_function_source('ws_change_decision_text'), 'the decision');
+	pg_assert_contains('ws_change_item_show($type, $item, 300, $record_id)', pg_test_function_source('ws_api_change_field_present'), 'the API\'s answer');
+	pg_assert_contains('(int) $row[\'record_id\'])', pg_test_function_source('ws_api_change_fields_present'));
+	pg_assert_contains('ws_change_show($type, $name, $value, 60000, $record_id)', pg_test_function_source('ws_assist_diff_text'), 'the drawer');
+	pg_assert_contains('ws_ai_setting_show($type, $name, $value, $record_id)', pg_test_function_source('ws_change_show'));
 }
 
 // A return moved with what its screen moves it with: the return code of the
