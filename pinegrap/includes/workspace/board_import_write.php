@@ -241,7 +241,7 @@ function ws_board_import_comment_text($comment, $when)
  */
 function ws_board_import_comment_when($time)
 {
-    return ((int) $time > 0) ? date('d.m.Y H:i', (int) $time) : '';
+    return ((int) $time > 0) ? pg_short_time_text((int) $time) : '';
 }
 
 /**

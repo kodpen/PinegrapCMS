@@ -1,0 +1,191 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The dates a person reads in the Workspace follow the site's date order and
+ * clock (pg_short_time_text()): approvals, share links, guests, mail,
+ * meetings, notes on a thread, the settings' status lines. A site with the
+ * day first and the 24-hour clock reads 24.12.2026 16:05, one with the month
+ * first and the 12-hour clock 12/24/2026 4:05 PM.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Draws the lines in a fresh PHP (DATE_FORMAT and TIME_FORMAT are constants a
+// test run cannot define twice); null when PHP cannot be started again.
+function workspace_dates_site_format_run($date_format, $time_format)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgwsfmt');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('SOFTWARE_LANGUAGE', 'en');
+date_default_timezone_set('Europe/Istanbul');
+require $pg_dir . '/functions.php';
+require $pg_dir . '/includes/workspace/bootstrap.php';
+require_once $pg_dir . '/includes/workspace/assistants_fold.php';
+
+$at = mktime(16, 5, 9, 12, 24, 2026);
+$link = array('id' => 5, 'message_id' => 7, 'kind' => 'file', 'expires_at' => $at, 'opens' => 0, 'show_people' => 0);
+$mail = array('from_name' => 'Can', 'from_email' => 'can@client.test', 'sent_at' => $at, 'created_at' => 0, 'subject' => 'Order',
+	'body_text' => 'Where is it?', 'to_list' => '', 'cc_list' => '');
+$context = array('title' => function () { return ''; }, 'place' => function () { return ''; }, 'assistant' => 'a', 'list' => false,
+	'memory' => array(), 'names' => array(), 'change' => function () { return array('type' => '', 'id' => 0); }, 'errors' => true);
+$windows = json_encode(array(array('name' => 'weekly', 'percent' => 10, 'resets_at' => $at)));
+$agent = array('id' => 1, 'handle' => 'a', 'name' => 'A', 'kind' => 'app', 'report_at' => $at, 'report_model' => 'm', 'report_usage' => $windows);
+$facts = array('enabled' => true, 'missing' => array(), 'last_run' => $at, 'pages_lacking' => false);
+
+echo json_encode(array(
+	'share_line'  => ws_share_link_line(true, '@a', 'plan.png', $at),
+	'share_mark'  => ws_share_link_item_mark($link, true)['until'],
+	'share_row'   => ws_share_link_row($link, 'plan.png', 'Ayşe', true)['line'],
+	'board_mark'  => ws_share_link_board_mark($link, true)['until'],
+	'board_page'  => ws_share_link_board_html('Site', 'sales', array(), $at),
+	'guest'       => ws_channel_info_guest(array('id' => 4, 'name' => 'Zeynep', 'access' => 'read', 'created_at' => $at, 'last_seen_at' => 0), array(), 'Erdal', false, $at + 5)['line'],
+	'seen'        => ws_seen_ago_words($at, $at + 5 * 86400),
+	'mail_fwd'    => ws_mail_forward_quote_mail($mail),
+	'talk_fwd'    => ws_mail_forward_quote_messages('x', array(array('name' => 'Ali', 'time' => $at, 'text' => 'hi', 'file_name' => ''))),
+	'mail_reply'  => ws_mail_reply_quote($mail),
+	'meeting'     => ws_meeting_note_body(array('id' => 3, 'all_day' => 0, 'starts_at' => $at, 'ends_at' => $at + 3600, 'scope' => 'company', 'meeting_url' => '')),
+	'meeting_day' => ws_meeting_note_body(array('id' => 3, 'all_day' => 1, 'starts_at' => $at, 'ends_at' => $at, 'scope' => 'company', 'meeting_url' => '')),
+	'thread'      => ws_thread_conclude_line(4, $at),
+	'holiday'     => ws_team_fold_holiday_when($at, $at + 86400, false),
+	'holiday_yearly' => ws_team_fold_holiday_when($at, $at, true),
+	'repeat'      => ws_recurrence_label(array('interval_count' => 1, 'anchor_date' => '2026-11-02', 'frequency' => 'daily', 'end_date' => '2026-12-24')),
+	'trello'      => ws_board_import_comment_when($at),
+	'send_hours'  => ws_flow_hours_moment($at),
+	'report'      => ws_agent_report_words($agent, $at + 60)['text'],
+	'window'      => ws_channel_activity_windows(array($agent))[0]['words'],
+	'claude_today' => ws_assistants_fold_claude($facts, $at + 60)['line'],
+	'claude_older' => ws_assistants_fold_claude($facts, $at + 5 * 86400)['line'],
+	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']),
+	'record_time' => ws_assist_record_rows(array(array('t' => $at, 'kind' => 'waiting', 'values' => array('pending' => 1))), array(), 0, $context, array())[0]['time'],
+	'model_due'   => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => 'x', 'due_date' => '2026-12-24', 'days' => 0)))[0],
+	'model_none'  => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => '', 'due_date' => '', 'days' => 2)))[0],
+));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. "define('DATE_FORMAT', " . var_export($date_format, true) . ");\n"
+		. "define('TIME_FORMAT', " . var_export($time_format, true) . ");\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($result)) ? $result : array('error' => implode("\n", $lines));
+}
+
+// The same lines on one site: $date_time, $date, $day, $time as it writes them.
+function workspace_dates_site_format_check($date_format, $time_format, $date_time, $date, $day, $time, $hour_later, $next_day, $clock)
+{
+	$result = workspace_dates_site_format_run($date_format, $time_format);
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), $result['error'] ?? '');
+
+	if (isset($result['error'])) {
+		return;
+	}
+
+	pg_assert_same('@a shared plan.png by link until ' . $date_time, $result['share_line']);
+	pg_assert_same($date_time, $result['share_mark']);
+	pg_assert_same('Ayşe · until ' . $date_time . ' · not opened yet', $result['share_row']);
+	pg_assert_same($date_time, $result['board_mark']);
+	pg_assert_contains('Ends on ' . $date . '<', $result['board_page']);
+	pg_assert_contains('Shared by Erdal on ' . $date, $result['guest']);
+	pg_assert_same($date_time, $result['seen'], 'an agent seen days ago');
+	pg_assert_contains('Date: ' . $date_time . "\n", $result['mail_fwd']);
+	pg_assert_contains('Ali · ' . $date_time . "\nhi", $result['talk_fwd']);
+	pg_assert_contains('On ' . $date_time . ', Can <can@client.test> wrote:', $result['mail_reply']);
+	pg_assert_contains('<#plan:3> · ' . $date . ' ' . $time . '–' . $hour_later . "\n", $result['meeting']);
+	pg_assert_contains('<#plan:3> · ' . $date . "\n", $result['meeting_day'], 'a whole day has no clock');
+	pg_assert_contains('It is kept until ' . $date . ',', $result['thread']);
+	pg_assert_same($date . '–' . $next_day, $result['holiday']);
+	pg_assert_same($day, $result['holiday_yearly'], 'kept every year: no year');
+	pg_assert_contains('until ' . $date, $result['repeat']);
+	pg_assert_same($date_time, $result['trello']);
+	pg_assert_same($date_time, $result['send_hours']);
+	pg_assert_contains('resets ' . $day . ' ' . $time, $result['report']);
+	pg_assert_contains('resets ' . $day . ' ' . $time, $result['window']);
+	pg_assert_contains('last run ' . $time, $result['claude_today']);
+	pg_assert_contains('last run ' . $date_time, $result['claude_older']);
+	pg_assert_contains('decide by ' . $day . ' ' . $time, $result['decide_by']);
+	pg_assert_same($clock, $result['record_time']);
+
+	// What a model reads does not change with the site's format.
+	pg_assert_same(array('id' => 1, 'title' => 't', 'due' => '24.12.2026', 'days' => 0), $result['model_due']);
+	pg_assert_same(array('id' => 1, 'title' => 't', 'due' => '', 'days' => 2), $result['model_none']);
+}
+
+function test_workspace_dates_site_format_month_first_twelve_hours()
+{
+	workspace_dates_site_format_check('month_day', 'twelve_hours', '12/24/2026 4:05 PM', '12/24/2026', '12/24', '4:05 PM', '5:05 PM', '12/25/2026', '4:05:09 PM');
+}
+
+function test_workspace_dates_site_format_day_first_twenty_four_hours()
+{
+	workspace_dates_site_format_check('day_month', 'twenty_four_hours', '24.12.2026 16:05', '24.12.2026', '24.12', '16:05', '17:05', '25.12.2026', '16:05:09');
+}
+
+// A fixed day.month pattern in the Workspace's code reads as a second format
+// on a month-first site: a new one uses pg_short_time_text(). The files that
+// still have some, with the most each may hold; a number only goes down.
+function test_workspace_dates_site_format_no_new_fixed_pattern()
+{
+	$known = array(
+		// Read by a program or a model, or a list of formats to choose from.
+		'briefing.php'        => 1, // the recap's prompt
+		'channel_export.php'  => 7, // the export file, also an API answer
+		'flow_values.php'     => 1, // the shapes a flow can write a date in
+		'notes.php'           => 1, // read back by api_threads.php
+		'runs_ai.php'         => 1, // told to a model
+		'status.php'          => 1, // told to a model
+		// Chosen beside the month-first pattern.
+		'steps.php'           => 1,
+		'wtable_screen.php'   => 1,
+		// Still to be moved.
+		'actions.php'         => 3,
+		'agents.php'          => 4,
+		'ai.php'              => 3,
+		'ai_design_kinds.php' => 2,
+		'channel_gone.php'    => 1,
+		'customer.php'        => 1,
+		'flows.php'           => 2,
+		'mail.php'            => 1,
+		'refs.php'            => 4,
+		'reminders.php'       => 3,
+		'scheduled.php'       => 12,
+	);
+	$files = glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php');
+	pg_assert_true(count($files) > 100, 'the files are found');
+
+	foreach ($files as $file) {
+		$name = basename($file);
+		$lines = preg_grep("/'d\\.m/", (array) file($file));
+		pg_assert_true(count($lines) <= ($known[$name] ?? 0), $name . ' prints a fixed d.m date; use pg_short_time_text(): ' . implode(' | ', array_map('trim', $lines)));
+	}
+}

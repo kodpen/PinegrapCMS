@@ -8947,8 +8947,13 @@
     // are said in; the browser's when none): the time today, "Yesterday"
     // and the time, the day and the time this year, the date before.
     // Recent draws it again each time: the label the search gave holds only
-    // on the day it was given. '' with no moment. Pure but for t().
+    // on the day it was given. The date order and the clock are those the
+    // page's date picker was given (get_date_picker_format()); the day first
+    // and 24 hours when it has none. '' with no moment. Pure but for t().
     function hashMessageWhen(timestamp, now, zone) {
+        var picker = ((typeof datetimepicker_options === 'object') && datetimepicker_options) || {};
+        var monthFirst = String(picker.dateFormat || '').charAt(0) === 'm';
+        var twelve = String(picker.timeFormat || '').charAt(0) === 'h';
         var seconds = parseInt(timestamp, 10) || 0;
         var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
         var format;
@@ -8961,6 +8966,16 @@
             out.dayKey = out.year + '-' + out.month + '-' + out.day;
 
             return out;
+        };
+        var clock = function (moment) {
+            var hour = parseInt(moment.hour, 10);
+
+            return twelve
+                ? ((hour % 12) || 12) + ':' + moment.minute + ((hour < 12) ? ' AM' : ' PM')
+                : moment.hour + ':' + moment.minute;
+        };
+        var day = function (moment) {
+            return monthFirst ? moment.month + '/' + moment.day : moment.day + '.' + moment.month;
         };
         var at;
         var today;
@@ -8980,18 +8995,18 @@
         today = parts(now);
 
         if (at.dayKey === today.dayKey) {
-            return at.hour + ':' + at.minute;
+            return clock(at);
         }
 
         if (at.dayKey === parts(new Date(now.getTime() - 86400000)).dayKey) {
-            return t('mr_yesterday') + ' ' + at.hour + ':' + at.minute;
+            return t('mr_yesterday') + ' ' + clock(at);
         }
 
         if (at.year === today.year) {
-            return at.day + '.' + at.month + ' ' + at.hour + ':' + at.minute;
+            return day(at) + ' ' + clock(at);
         }
 
-        return at.day + '.' + at.month + '.' + at.year;
+        return day(at) + (monthFirst ? '/' : '.') + at.year;
     }
 
     // "Go to the message" of a Message row: the open channel scrolls to it,

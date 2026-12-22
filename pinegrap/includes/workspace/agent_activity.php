@@ -1130,7 +1130,7 @@ function ws_agent_activity_block($viewer, $agent, $counts, $form)
     }
 
     if ((int) $agent['wake_next_at'] > 0) {
-        $facts[] = lang(array('string' => 'Next wake: {var:1}', 'vars' => date('d.m.Y H:i', (int) $agent['wake_next_at'])));
+        $facts[] = lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text((int) $agent['wake_next_at'])));
     }
 
     // A poll door is never knocked: its failures say nothing.
@@ -1167,7 +1167,7 @@ function ws_agent_activity_block($viewer, $agent, $counts, $form)
             <li class="d-flex flex-wrap align-items-center gap-2 py-1">
                 <i class="bi ' . h($state['icon']) . '" aria-hidden="true"></i>
                 <span class="ws-grow">' . h($state['label']) . '</span>
-                <span class="small fg-secondary">' . h(date('d.m.Y H:i', (int) $row['created_at'])) . (($asker !== '') ? ' · ' . h($asker) : '') . (($where !== '') ? ' · ' . $where : '') . '</span>
+                <span class="small fg-secondary">' . h(pg_short_time_text((int) $row['created_at'])) . (($asker !== '') ? ' · ' . h($asker) : '') . (($where !== '') ? ' · ' . $where : '') . '</span>
                 ' . (($buttons !== '') ? '<span class="d-inline-flex gap-1">' . $buttons . '</span>' : '') . '
             </li>';
     }
