@@ -55,6 +55,7 @@
     var nextBtn = null;
     var openedAt = 0;
     var opener  = null;     // element that had focus before the viewer opened
+    var loadSeq = 0;        // number of the last picture asked for; older loads are dropped
 
     // Per-image transform state (rebuilt on each navigation)
     var scale = 1;
@@ -180,6 +181,9 @@
 
         function updateClass() {
             stage.classList.toggle('pgl-grabbing', !!dragStart);
+            // The stylesheet drops the transform transition while this is set,
+            // so a zoomed picture follows the pointer instead of easing behind it.
+            stage.classList.toggle('pgl-dragging', !!dragStart);
             stage.classList.toggle('pgl-pinching', Object.keys(pointers).length >= 2);
             stage.classList.toggle('pgl-zoomed',   isZoomed());
         }
@@ -425,9 +429,13 @@
         // Stage rect for fit calculation
         var sRect = stage.getBoundingClientRect();
         stageRect = { w: sRect.width, h: sRect.height };
-        // Load via a fresh Image() so we know the natural size before display
+        // Load via a fresh Image() so we know the natural size before display.
+        // A quick Next press asks for another picture before this one has
+        // loaded; whichever finishes last must not replace the newer one.
+        var seq = ++loadSeq;
         var probe = new Image();
         probe.onload = function () {
+            if (seq !== loadSeq) return;
             stage.classList.remove('pgl-loading');
             imgNatural = { w: probe.naturalWidth || 1, h: probe.naturalHeight || 1 };
             // Fit calculation: contain image inside stage
@@ -450,6 +458,7 @@
             applyTransform();
         };
         probe.onerror = function () {
+            if (seq !== loadSeq) return;
             stage.classList.remove('pgl-loading');
             stage.classList.add('pgl-error');
         };
@@ -591,6 +600,9 @@
 
     function onKeydown(e) {
         if (e.defaultPrevented) return;
+        // Ctrl+F, Ctrl+plus/minus/0 and Alt+Left are the browser's find,
+        // page zoom and history back; only the bare keys (and Shift) are ours.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         switch (e.key) {
             case 'Escape':     e.preventDefault(); close(); break;
             case 'Tab':        trapTab(e); break;
@@ -630,9 +642,33 @@
         if (resizeRaf) return;
         resizeRaf = requestAnimationFrame(function () {
             resizeRaf = 0;
-            // Re-fit current image to new stage size
-            showImageAt(currentIndex);
+            refit();
         });
+    }
+
+    // The stage changed size (window, full screen, a turned phone): the shown
+    // picture is fitted again without loading it anew. A zoomed picture keeps
+    // its zoom and the point that was at the centre of the stage.
+    function refit() {
+        if (!stage) return;
+        var old = stageRect;
+        var sRect = stage.getBoundingClientRect();
+        stageRect = { w: sRect.width, h: sRect.height };
+        // A picture still loading is fitted by its onload with the new size.
+        if (stage.classList.contains('pgl-loading') || stage.classList.contains('pgl-error')) return;
+        var wasZoomed = isZoomed();
+        var cx = (old.w / 2 - tx) / scale;
+        var cy = (old.h / 2 - ty) / scale;
+        fitScale = Math.min(stageRect.w / imgNatural.w, stageRect.h / imgNatural.h, 1);
+        if (!wasZoomed) {
+            resetTransform(false);
+            return;
+        }
+        scale = clamp(scale, fitScale, MAX_ZOOM);
+        tx = stageRect.w / 2 - cx * scale;
+        ty = stageRect.h / 2 - cy * scale;
+        clampPan();
+        applyTransform();
     }
 
     /*

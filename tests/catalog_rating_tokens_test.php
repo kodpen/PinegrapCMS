@@ -31,7 +31,7 @@ function _catalog_rating_function_source($file, $name)
 
 	$end = strpos($source, "\n}", $start);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 // The SELECT statements of a piece of source that read the given column.

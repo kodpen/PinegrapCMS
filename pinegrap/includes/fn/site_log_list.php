@@ -7,10 +7,9 @@
  * action (list_table_rows, includes/panel/lists.php).
  *
  * The log keeps six months of events, so a busy site printed thousands of
- * rows on one screen. The database view is read one batch at a time. The
- * view that mixes in the error_log files (administrators, "Show Error Logs")
- * merges and sorts file entries in PHP, so it is printed whole and the
- * browser sorts, searches and filters it by type.
+ * rows on one screen. The list is read one batch at a time, also when it
+ * mixes in the error_log files (administrators, "Show Error Logs";
+ * includes/fn/site_log_merged.php).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -45,6 +44,21 @@ function pg_site_log_list_range($start, $stop)
 }
 
 /**
+ * The key of an entry each sort code orders by.
+ *
+ * @return array
+ */
+function pg_site_log_list_sort_keys()
+{
+    return array(
+        'time'        => 'log_timestamp',
+        'user'        => 'log_user',
+        'description' => 'log_description',
+        'ip_address'  => 'log_ip',
+    );
+}
+
+/**
  * The list's sort columns, the kept sort, the key each sorts by and the
  * ORDER BY. Rows that tie on every level keep the order they were logged
  * in, in the first level's direction.
@@ -68,12 +82,7 @@ function pg_site_log_list_sort()
 
     // Only codes pg_list_state() let through reach pg_list_order_by(), and it
     // writes nothing but these.
-    $sort_keys = array(
-        'time'        => 'log_timestamp',
-        'user'        => 'log_user',
-        'description' => 'log_description',
-        'ip_address'  => 'log_ip',
-    );
+    $sort_keys = pg_site_log_list_sort_keys();
     $tie_direction = ($sort_levels[0]['order'] === 'desc') ? 'desc' : 'asc';
 
     return array(
@@ -84,6 +93,17 @@ function pg_site_log_list_sort()
         'tie_direction' => $tie_direction,
         'order_by' => pg_list_order_by($sort_levels, $sort_keys) . ', log_id ' . $tie_direction,
     );
+}
+
+/**
+ * Whether a message is clipped to a few lines.
+ *
+ * @param string $text
+ * @return bool
+ */
+function pg_site_log_list_is_long($text)
+{
+    return (substr_count((string) $text, "\n") > 2) || (strlen((string) $text) > 300);
 }
 
 /**
@@ -102,7 +122,7 @@ function pg_site_log_list_description($text, $is_error, $key)
 
     // convert_text_to_html() already runs nl2br() internally, so it must not be wrapped again.
     $message_html = convert_text_to_html($text);
-    $is_long = ((substr_count($text, "\n") > 2) || (strlen($text) > 300));
+    $is_long = pg_site_log_list_is_long($text);
     $message_id = 'pg_log_msg_' . preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $key);
 
     $tools = '';
@@ -291,26 +311,16 @@ function pg_site_log_list_row($entry)
 }
 
 /**
- * The number of site log rows in a range.
- *
- * @param array $range pg_site_log_list_range()'s answer
- * @return int|false false when the query failed
- */
-function pg_site_log_list_count($range)
-{
-    $result = db_q('SELECT COUNT(*) FROM log WHERE (log_timestamp >= ?) AND (log_timestamp <= ?)', array((string) $range['start'], (string) $range['stop']));
-
-    return $result ? (int) mysqli_fetch_row($result)[0] : false;
-}
-
-/**
- * The database view as the list table driver reads it: the log rows of the
- * range the screen shows, searched by every word in the user, the
- * description or the IP address. The screen's gate is the source's: an
- * account above Manager gets null.
+ * The list as the list table driver reads it: the log rows of the range the
+ * screen shows, searched by every word in the user, the description or the
+ * IP address. The screen's gate is the source's: an account above Manager
+ * gets null. With error_logs the entries of the error_log files are in it;
+ * only an administrator is given them, whatever the parameters say.
  *
  * @param array $user   the signed-in user
- * @param array $params start_time, stop_time: the range in Unix seconds
+ * @param array $params start_time, stop_time: the range in Unix seconds;
+ *                      error_logs: '1' mixes in the error_log files; type:
+ *                      their type filter, site, error or warn
  * @return array|null pg_list_table_source(), or null when the user may not
  *                    open the list or the range is not whole numbers
  */
@@ -329,6 +339,18 @@ function pg_site_log_list_source($user, $params)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
+    $error_logs = (($params['error_logs'] ?? '') === '1') && ((int) $user['role'] < 1);
+    $page = null;
+
+    if ($error_logs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_merged.php');
+
+        $type = in_array($params['type'] ?? '', array('site', 'error', 'warn'), true) ? $params['type'] : '';
+        $page = function ($source, $terms, $cursor, $batch) use ($range, $type) {
+            return pg_site_log_merged_page($source, $terms, $cursor, $batch, $range, $type);
+        };
+    }
+
     return pg_list_table_source(array(
         'list' => 'view_log',
         'columns' => pg_site_log_list_columns(),
@@ -342,6 +364,7 @@ function pg_site_log_list_source($user, $params)
         'rows' => function ($records) {
             return array_map('pg_site_log_list_row', $records);
         },
-        'params_out' => array('start_time' => (string) $range['start'], 'stop_time' => (string) $range['stop']),
+        'params_out' => array('start_time' => (string) $range['start'], 'stop_time' => (string) $range['stop']) + ($error_logs ? array('error_logs' => '1') : array()),
+        'page' => $page,
     ));
 }

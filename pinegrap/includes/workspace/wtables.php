@@ -1251,10 +1251,12 @@ function ws_wtable_home_ready()
  * every table; the membership generation is part of the key, so a request
  * that changed who is in a channel reads the row again.
  *
- * @param int $channel_id
+ * @param int   $channel_id
+ * @param int[] $also       the other channels the caller is about to ask,
+ *                          read in the same query
  * @return array|null
  */
-function ws_wtable_home_channel($channel_id)
+function ws_wtable_home_channel($channel_id, $also = array())
 {
     static $seen = array();
 
@@ -1264,15 +1266,24 @@ function ws_wtable_home_channel($channel_id)
         return null;
     }
 
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . $channel_id;
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $wanted = array();
 
-    if (!array_key_exists($key, $seen)) {
-        $channel = ws_channel($channel_id);
-
-        $seen[$key] = (is_array($channel) && in_array((string) $channel['kind'], ws_wtable_home_kinds(), true)) ? $channel : null;
+    foreach (array_merge(array($channel_id), (array) $also) as $id) {
+        if (((int) $id > 0) && !array_key_exists($generation . (int) $id, $seen)) {
+            $wanted[(int) $id] = (int) $id;
+        }
     }
 
-    return $seen[$key];
+    $channels = ws_channels_by_ids($wanted);
+
+    foreach ($wanted as $id) {
+        $channel = $channels[$id] ?? null;
+
+        $seen[$generation . $id] = (is_array($channel) && in_array((string) $channel['kind'], ws_wtable_home_kinds(), true)) ? $channel : null;
+    }
+
+    return $seen[$generation . $channel_id];
 }
 
 /**
@@ -1298,12 +1309,13 @@ function ws_wtable_home($table)
  * the table gives them when that reaches further. The shares are read only
  * when they could add something: a share gives edit at most.
  *
- * @param array $viewer
- * @param array $table ws_wtables row
- * @param array $home  ws_wtable_home()
+ * @param array        $viewer
+ * @param array        $table  ws_wtables row
+ * @param array        $home   ws_wtable_home()
+ * @param array[]|null $shares the table's shares, read when not given
  * @return string owner | edit | view | ''
  */
-function ws_wtable_home_access($viewer, $table, $home)
+function ws_wtable_home_access($viewer, $table, $home, $shares = null)
 {
     $level = ws_wtable_home_access_level(array(
         'member' => !empty($viewer['member']),
@@ -1316,7 +1328,7 @@ function ws_wtable_home_access($viewer, $table, $home)
         return $level;
     }
 
-    $reach = ws_wtable_share_reach($viewer, (int) $table['id']);
+    $reach = ws_wtable_share_reach($viewer, (int) $table['id'], $shares);
     $shared = ws_wtable_share_gives('user', $reach['person']);
 
     if (($shared === '') && $reach['channel']) {
@@ -1379,35 +1391,40 @@ function ws_wtables_select_sql()
  * Is the owner of a table in the team still? Asked once a request per
  * owner: a list asks it for every table.
  *
- * @param int $user_id
+ * @param int   $user_id
+ * @param int[] $also    the other owners the caller is about to ask, read in
+ *                       the same query
  * @return bool
  */
-function ws_wtable_owner_present($user_id)
+function ws_wtable_owner_present($user_id, $also = array())
 {
     static $seen = array();
 
     $user_id = (int) $user_id;
 
-    if (!isset($seen[$user_id])) {
-        $seen[$user_id] = ($user_id > 0) && !empty(ws_rights_for_id($user_id)['member']);
-    }
+    $seen += ws_members_among(array_diff(array_map('intval', array_merge(array($user_id), (array) $also)), array_keys($seen)));
 
-    return $seen[$user_id];
+    return !empty($seen[$user_id]);
 }
 
 /**
  * What the shares of a table give the person: the level of the one made to
  * them, and whether it is shared in a channel they read.
  *
- * @param array $viewer
- * @param int   $table_id
+ * @param array        $viewer
+ * @param int          $table_id
+ * @param array[]|null $shares   target_type, target_id and level of the
+ *                               shares with the person and with channels,
+ *                               read when not given
  * @return array person (view | edit | ''), channel (bool)
  */
-function ws_wtable_share_reach($viewer, $table_id)
+function ws_wtable_share_reach($viewer, $table_id, $shares = null)
 {
     $reach = array('person' => '', 'channel' => false);
 
-    $shares = (array) db_items("SELECT target_type, target_id, level FROM ws_wtable_shares WHERE table_id = '" . (int) $table_id . "'");
+    if (!is_array($shares)) {
+        $shares = (array) db_items("SELECT target_type, target_id, level FROM ws_wtable_shares WHERE table_id = '" . (int) $table_id . "'");
+    }
 
     foreach ($shares as $share) {
         if (((string) $share['target_type'] === 'user') && ((int) $share['target_id'] === (int) $viewer['id'])) {
@@ -1434,11 +1451,12 @@ function ws_wtable_share_reach($viewer, $table_id)
  * instead (ws_wtable_home_access()): owner there means whoever may manage
  * the channel.
  *
- * @param array      $viewer
- * @param array|null $table
+ * @param array        $viewer
+ * @param array|null   $table
+ * @param array[]|null $shares the table's shares (ws_wtable_share_reach()), read when not given
  * @return string owner | edit | view | ''
  */
-function ws_wtable_access($viewer, $table)
+function ws_wtable_access($viewer, $table, $shares = null)
 {
     if (!is_array($table) || empty($viewer['member'])) {
         return '';
@@ -1447,13 +1465,13 @@ function ws_wtable_access($viewer, $table)
     $home = ws_wtable_home($table);
 
     if ($home !== null) {
-        return ws_wtable_home_access($viewer, $table, $home);
+        return ws_wtable_home_access($viewer, $table, $home, $shares);
     }
 
     $owner = ((int) $table['user_id'] === (int) $viewer['id']);
     $present = ws_wtable_owner_present((int) $table['user_id']);
 
-    $reach = (!$owner && $present) ? ws_wtable_share_reach($viewer, (int) $table['id']) : array('person' => '', 'channel' => false);
+    $reach = (!$owner && $present) ? ws_wtable_share_reach($viewer, (int) $table['id'], $shares) : array('person' => '', 'channel' => false);
 
     return ws_wtable_access_level(array(
         'member'  => true,
@@ -1505,6 +1523,32 @@ function ws_wtable_columns($table_id)
     }
 
     return $columns;
+}
+
+/**
+ * The columns of several tables, each as ws_wtable_columns() gives them, in
+ * one query. A table without columns gives none.
+ *
+ * @param int[] $table_ids
+ * @return array table id => array(column id => column)
+ */
+function ws_wtables_columns($table_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $table_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!ws_wtables_ready() || empty($ids)) {
+        return array();
+    }
+
+    $out = array_fill_keys($ids, array());
+
+    foreach ((array) db_items("SELECT * FROM ws_wtable_columns WHERE table_id IN (" . implode(',', $ids) . ") ORDER BY table_id, position, id") as $row) {
+        $out[(int) $row['table_id']][(string) $row['id']] = ws_wtable_column_from_row($row);
+    }
+
+    return $out;
 }
 
 /**

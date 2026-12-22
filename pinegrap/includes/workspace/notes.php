@@ -644,11 +644,13 @@ function ws_note_for($viewer, $note_id, $need = 'view')
 /**
  * What a note is called: its title, or its first line, or "Untitled note".
  *
- * @param array $viewer
- * @param array $row
+ * @param array      $viewer
+ * @param array      $row
+ * @param array|null $refs ws_refs_resolve() of the text's tags, null to
+ *                         resolve them here
  * @return string
  */
-function ws_note_title($viewer, $row)
+function ws_note_title($viewer, $row, $refs = null)
 {
     $title = trim((string) $row['title']);
 
@@ -665,7 +667,7 @@ function ws_note_title($viewer, $row)
         if (preg_match('/^\s*\|/', $line)) {
             $line = implode(' · ', array_filter(ws_table_cells($line), 'strlen'));
         } else {
-            $line = ws_plain_text($viewer, $line, null, true);
+            $line = ws_plain_text($viewer, $line, $refs, true);
         }
 
         $line = trim($line);
@@ -744,12 +746,17 @@ function ws_notes_present($viewer, $rows, $full = false)
     }
 
     $people = ws_people(array_unique($people_ids));
-    $channels = array();
+    $channels = ws_channels_readable($viewer, array_keys($channel_ids));
 
-    foreach (array_keys($channel_ids) as $channel_id) {
-        $channel = ws_channel($channel_id);
-        $channels[$channel_id] = ($channel && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+    // What the tags of every note's text read as to this reader, asked for
+    // the whole list at once.
+    $tokens = array();
+
+    foreach ($rows as $row) {
+        $tokens = array_merge($tokens, ws_tokens($row['body']));
     }
+
+    $refs = empty($tokens) ? array() : ws_refs_resolve($viewer, $tokens);
 
     // A source message that was deleted is not a place to go back to.
     $alive = array();
@@ -830,7 +837,7 @@ function ws_notes_present($viewer, $rows, $full = false)
             ((int) ($row['updated_by'] ?? 0) > 0) ? ($people[(int) $row['updated_by']] ?? null) : null,
             ($app_id > 0) ? ws_app_sender($app_id) : null
         );
-        $excerpt = ws_plain_text($viewer, $body, null, true);
+        $excerpt = ws_plain_text($viewer, $body, $refs, true);
 
         if (mb_strlen($excerpt) > 140) {
             $excerpt = rtrim(mb_substr($excerpt, 0, 139)) . '…';
@@ -839,7 +846,7 @@ function ws_notes_present($viewer, $rows, $full = false)
         $note = array(
             'id'         => $id,
             'title'      => (string) $row['title'],
-            'name'       => ws_note_title($viewer, $row),
+            'name'       => ws_note_title($viewer, $row, $refs),
             'excerpt'    => $excerpt,
             'access'     => $access,
             'pinned'     => $owner && !empty($row['pinned']),
@@ -1160,10 +1167,13 @@ function ws_notes_list($viewer, $search = '')
     }
 
     // The person's groups, and the group each note is kept in (group_id,
-    // group_sort; note_groups.php).
+    // group_sort; note_groups.php). Both lists are drawn together, so what
+    // they name is read once.
+    $notes = ws_note_places_add($viewer, ws_notes_present($viewer, array_merge($mine, $shared)));
+
     $out = array(
-        'mine'   => ws_note_places_add($viewer, ws_notes_present($viewer, $mine)),
-        'shared' => ws_note_places_add($viewer, ws_notes_present($viewer, $shared)),
+        'mine'   => array_slice($notes, 0, count($mine)),
+        'shared' => array_slice($notes, count($mine)),
         'groups' => ws_note_groups($viewer),
     );
 

@@ -367,6 +367,10 @@ function ws_wtable_shares_list($viewer, $table)
     }
 
     $people = empty($user_ids) ? array() : ws_people(array_unique($user_ids));
+    $channels = ws_channels_by_ids(array_column(array_filter($rows, function ($row) {
+        return (string) $row['target_type'] === 'channel';
+    }), 'target_id'));
+    ws_channels_can_read_ahead($viewer, $channels);
     $out = array();
 
     foreach ($rows as $row) {
@@ -377,7 +381,7 @@ function ws_wtable_shares_list($viewer, $table)
             $name = $person ? (string) $person['name'] : '';
             $gives = ws_is_team_member((int) $row['target_id']) ? ws_wtable_share_gives('user', (string) $row['level']) : '';
         } elseif ($type === 'channel') {
-            $channel = ws_channel((int) $row['target_id']);
+            $channel = $channels[(int) $row['target_id']] ?? null;
             $readable = ws_flow_share_channel_readable($viewer, $channel);
 
             if (!$readable && !$manage) {
@@ -682,11 +686,28 @@ function ws_wtables_reached($viewer, $scope = 'all')
         return ws_wtables_own($viewer);
     }
 
+    // The shares with the person and with channels, by table: all that
+    // decides what a table gives them (ws_wtable_share_reach()).
+    $shares = array();
+    $share_channels = array();
+
+    foreach ((array) db_items("SELECT table_id, target_type, target_id, level FROM ws_wtable_shares
+        WHERE (target_type = 'user' AND target_id = '" . (int) $viewer['id'] . "') OR target_type = 'channel'") as $share) {
+        $shares[(int) $share['table_id']][] = $share;
+
+        if ((string) $share['target_type'] === 'channel') {
+            $share_channels[] = (int) $share['target_id'];
+        }
+    }
+
+    // Those channels are asked one by one below: read together first.
+    ws_flow_channel_readable($viewer, $share_channels[0] ?? 0, $share_channels);
+
     // What the person reaches without a share, by table id: never listed
     // as shared with them.
     $direct = array();
 
-    foreach (array_merge(($scope === 'channels') ? array() : ws_wtables_own($viewer), ws_wtables_of_channels($viewer)) as $table) {
+    foreach (array_merge(($scope === 'channels') ? array() : ws_wtables_own($viewer), ws_wtables_of_channels($viewer, $shares)) as $table) {
         $direct[(int) $table['id']] = $table;
     }
 
@@ -695,11 +716,11 @@ function ws_wtables_reached($viewer, $scope = 'all')
     if ($scope !== 'channels') {
         $ids = array();
 
-        foreach ((array) db_items("SELECT table_id, target_type, target_id FROM ws_wtable_shares
-            WHERE (target_type = 'user' AND target_id = '" . (int) $viewer['id'] . "') OR target_type = 'channel'") as $share) {
-            if (!isset($direct[(int) $share['table_id']])
-                && (((string) $share['target_type'] === 'user') || ws_flow_channel_readable($viewer, (int) $share['target_id']))) {
-                $ids[(int) $share['table_id']] = true;
+        foreach ($shares as $table_id => $table_shares) {
+            $reach = isset($direct[$table_id]) ? null : ws_wtable_share_reach($viewer, $table_id, $table_shares);
+
+            if ($reach && (($reach['person'] !== '') || $reach['channel'])) {
+                $ids[$table_id] = true;
             }
         }
 
@@ -707,8 +728,15 @@ function ws_wtables_reached($viewer, $scope = 'all')
             $others = (array) db_items("SELECT " . ws_wtables_select_sql() . " FROM ws_wtables
                 WHERE id IN ('" . implode("','", array_keys($ids)) . "')" . ws_wtable_live_sql());
 
+            // Their channels and their owners' places in the team, each in
+            // one read.
+            $homes = array_map('intval', array_column($others, 'channel_id'));
+            $owners = array_map('intval', array_column($others, 'user_id'));
+            ws_wtable_home_channel(empty($homes) ? 0 : max($homes), $homes);
+            ws_wtable_owner_present($owners[0] ?? 0, $owners);
+
             foreach ($others as $table) {
-                $table['access'] = ws_wtable_access($viewer, $table);
+                $table['access'] = ws_wtable_access($viewer, $table, $shares[(int) $table['id']]);
 
                 if ($table['access'] !== '') {
                     $rows[] = $table;

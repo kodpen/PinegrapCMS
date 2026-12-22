@@ -2775,6 +2775,31 @@ function pg_file_versions_keep()
 }
 
 /**
+ * The base rows the saves among $rows are drawn on: while such a save is
+ * kept, its base stays, or it would reopen with its layers drawn in. Both
+ * the retention and Delete version ask here. Pure.
+ *
+ * @param array $rows version_no and base_no, as pg_file_versions_pruned()
+ *                    takes them
+ * @return int[] version numbers, each once
+ */
+function pg_file_versions_bases($rows)
+{
+    $bases = array();
+
+    foreach ($rows as $row) {
+        $base_no = isset($row['base_no']) ? (int) $row['base_no'] : 0;
+
+        // A base row names itself, which keeps nothing.
+        if (($base_no > 0) && ($base_no !== (int) $row['version_no'])) {
+            $bases[$base_no] = $base_no;
+        }
+    }
+
+    return array_values($bases);
+}
+
+/**
  * The version ids the retention removes: every row but version 1, the newest
  * pg_file_versions_keep() and the base rows those are drawn on (a save whose
  * base went would reopen with its layers drawn in). Pure.
@@ -2787,7 +2812,6 @@ function pg_file_versions_keep()
 function pg_file_versions_pruned($rows)
 {
     $saves = array();
-    $bases = array();
 
     foreach ($rows as $row) {
         if ((int) $row['version_no'] > 1) {
@@ -2797,10 +2821,7 @@ function pg_file_versions_pruned($rows)
 
     krsort($saves);
 
-    foreach (array_slice($saves, 0, pg_file_versions_keep(), true) as $row) {
-        $bases[] = isset($row['base_no']) ? (int) $row['base_no'] : 0;
-    }
-
+    $bases = pg_file_versions_bases(array_slice($saves, 0, pg_file_versions_keep(), true));
     $removed = array();
 
     foreach (array_slice($saves, pg_file_versions_keep(), null, true) as $no => $row) {
@@ -2902,6 +2923,37 @@ function pg_file_versions_rows($file_id)
     $rows = db_items("SELECT version_id, file_id, version_no, doc_hash, stored_name, format, width, height, size, redacted, user_id, source, created_at, (doc_json <> '') AS has_doc FROM file_versions WHERE file_id = '" . (int) $file_id . "' ORDER BY version_no");
 
     return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Rows of pg_file_versions_rows() with base_no, the version_no of the base
+ * row each is drawn on. The documents are read one at a time: each may be
+ * 1 MB.
+ *
+ * @return array rows
+ */
+function pg_file_versions_with_base_no($rows)
+{
+    foreach ($rows as $i => $row) {
+        $rows[$i]['base_no'] = empty($row['has_doc'])
+            ? (int) $row['version_no']
+            : pg_file_versions_base_no(array('version_no' => $row['version_no'], 'doc_json' => (string) db_value("SELECT doc_json FROM file_versions WHERE version_id = '" . (int) $row['version_id'] . "'")));
+    }
+
+    return $rows;
+}
+
+/**
+ * Whether a kept save is drawn on this version: a base row whose version_no
+ * is among pg_file_versions_bases(). Pure.
+ *
+ * @param array $row   version_no and has_doc
+ * @param int[] $bases
+ * @return bool
+ */
+function pg_file_versions_is_base($row, $bases)
+{
+    return empty($row['has_doc']) && in_array((int) $row['version_no'], $bases, true);
 }
 
 // One version of a file with its document, or null.
@@ -3045,13 +3097,7 @@ function pg_file_versions_prune($file_id)
         return;
     }
 
-    foreach ($rows as $i => $row) {
-        $rows[$i]['base_no'] = empty($row['has_doc'])
-            ? (int) $row['version_no']
-            : pg_file_versions_base_no(array('version_no' => $row['version_no'], 'doc_json' => (string) db_value("SELECT doc_json FROM file_versions WHERE version_id = '" . (int) $row['version_id'] . "'")));
-    }
-
-    $ids = pg_file_versions_pruned($rows);
+    $ids = pg_file_versions_pruned(pg_file_versions_with_base_no($rows));
 
     foreach ($rows as $row) {
         if (in_array((int) $row['version_id'], $ids, true)) {
@@ -3363,10 +3409,11 @@ function pg_image_editor_action_versions($request, $user)
     $rows = pg_file_versions_ready() ? pg_file_versions_rows($file['row']['id']) : array();
     $newest = $rows ? $rows[count($rows) - 1] : null;
     $current = $newest && pg_file_versions_matches_file($newest, $file['path']);
+    $bases = pg_file_versions_bases(pg_file_versions_with_base_no($rows));
 
     foreach (array_reverse($rows) as $row) {
         $entry = pg_file_versions_entry($row, $current && ($row === $newest), $user);
-        $entry['delete'] = $file['replace'] && ((int) $row['version_no'] > 1) && ($row !== $newest);
+        $entry['delete'] = $file['replace'] && ((int) $row['version_no'] > 1) && ($row !== $newest) && !pg_file_versions_is_base($row, $bases);
         $list[] = $entry;
     }
 
@@ -3478,7 +3525,8 @@ function pg_image_editor_action_restore($request, $user)
 
 /**
  * Action delete_version { file_id, version_id }: removes a version; never
- * version 1, the original, nor the newest one, which the file holds.
+ * version 1, the original, nor the newest one, which the file holds, nor a
+ * base row a kept save is drawn on.
  *
  * @return array array(payload, HTTP status)
  */
@@ -3500,6 +3548,12 @@ function pg_image_editor_action_delete_version($request, $user)
 
     if (!$row || ((int) $row['version_no'] === 1) || ((int) $row['version_id'] === (int) $newest['version_id'])) {
         return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    $row['has_doc'] = ((string) $row['doc_json'] !== '');
+
+    if (pg_file_versions_is_base($row, pg_file_versions_bases(pg_file_versions_with_base_no(pg_file_versions_rows($file_id))))) {
+        return pg_image_editor_refusal(lang('This version cannot be deleted while a later save is drawn on it: the texts and shapes of that save could no longer be changed.'));
     }
 
     pg_file_versions_delete_row($row);

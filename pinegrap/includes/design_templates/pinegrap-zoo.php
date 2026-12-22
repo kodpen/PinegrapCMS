@@ -144,7 +144,8 @@ foreach ($pages as $i => $p) {
 }
 
 // ── The template's own look ─────────────────────────────────────────────
-// Two fonts: a lively grotesque with wide, friendly shapes for the
+// Two fonts, worn under its own look and with no look; any other look gives
+// its own type: a lively grotesque with wide, friendly shapes for the
 // headings, the zoo's name and the prices, a rounded sans for the rest.
 $zoo_fonts = array(
     array('family' => 'Bricolage Grotesque', 'weights' => array('500', '600', '700', '800'), 'enabled' => true),
@@ -158,7 +159,7 @@ $zoo_fonts = array(
 // hold on the editor's canvas too. Colours are tokens only, so they follow
 // any palette in both themes.
 $zoo_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="organic"],[data-pg-look="organic"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Rubik",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.02em;--pg-heading-line-height:1.1}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -177,7 +178,7 @@ $zoo_css = implode("\n", array(
     // A page's first section: a soft wash of the primary colour from the
     // lower left corner, like light through leaves, where the browser
     // mixes colours.
-    '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pzo-hero{background-image:radial-gradient(ellipse 60% 90% at 0% 100%,color-mix(in srgb,var(--bs-primary) 14%,transparent) 0%,transparent 70%)}}',
+    '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pzo-hero{background-image:radial-gradient(ellipse 60% 90% at 0% 100%,color-mix(in srgb,var(--bs-primary) 26%,transparent) 0%,transparent 70%)}}',
     // A habitat zone's card rises a little under the pointer.
     '.pzo-zone{transition:transform .2s ease,box-shadow .2s ease}',
     '.pzo-zone:hover,.pzo-zone:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -212,24 +213,43 @@ $zoo_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
-    // The zoo's green is Bootstrap's fixed success colour, which no palette
-    // changes: 4.3:1 on the light grey and 3.49:1 on its soft tint, and in
-    // the dark theme 3.4:1 on the page and 2.94:1 on the grey. In light it is
-    // taken a fifth towards black on those two grounds where the browser
-    // mixes colours (its emphasis tint where it does not); in dark text,
-    // links and outline buttons take its emphasis tint everywhere.
-    '.bg-body-tertiary :is(.text-success,.link-success),.bg-success-subtle :is(.text-success,.link-success){color:var(--bs-success-text-emphasis)!important}',
-    '.bg-body-tertiary .btn-outline-success,.bg-success-subtle .btn-outline-success{--bs-btn-color:var(--bs-success-text-emphasis)}',
+    // Dark theme: a palette's soft tints are close to black and left the
+    // hero, the green bands and the pills as holes in the page. They are mixed
+    // from the colour and the page's own ground instead.
     '@supports (color:color-mix(in srgb,red 50%,blue)){'
-        . '.bg-body-tertiary :is(.text-success,.link-success),.bg-success-subtle :is(.text-success,.link-success){color:color-mix(in srgb,var(--bs-success) 80%,black)!important}'
-        . '.bg-body-tertiary .btn-outline-success,.bg-success-subtle .btn-outline-success{--bs-btn-color:color-mix(in srgb,var(--bs-success) 80%,black)}}',
-    '[data-bs-theme=dark] :is(.text-success,.link-success){color:var(--bs-success-text-emphasis)!important}',
-    '[data-bs-theme=dark] .btn-outline-success{--bs-btn-color:var(--bs-success-text-emphasis)}',
+        . '[data-bs-theme=dark] .bg-primary-subtle{background-color:color-mix(in srgb,var(--bs-primary) 32%,var(--bs-body-bg))!important}'
+        . '[data-bs-theme=dark] .bg-secondary-subtle{background-color:color-mix(in srgb,var(--bs-secondary) 40%,var(--bs-body-bg))!important}'
+        . '[data-bs-theme=dark] .bg-primary-subtle :is(.text-primary,.link-primary),[data-bs-theme=dark] .text-primary-emphasis{color:color-mix(in srgb,var(--bs-primary-text-emphasis) 60%,var(--bs-emphasis-color))!important}'
+        . '[data-bs-theme=dark] .bg-primary-subtle .btn-outline-primary{--bs-btn-color:color-mix(in srgb,var(--bs-primary-text-emphasis) 60%,var(--bs-emphasis-color));--bs-btn-border-color:var(--bs-primary-text-emphasis)}'
+        . '[data-bs-theme=dark] .bg-primary-subtle .link-secondary,[data-bs-theme=dark] .text-secondary-emphasis{color:color-mix(in srgb,var(--bs-secondary-text-emphasis) 50%,var(--bs-emphasis-color))!important}'
+        . '[data-bs-theme=dark] .alert-primary{--bs-alert-bg:color-mix(in srgb,var(--bs-primary) 32%,var(--bs-body-bg));--bs-alert-color:var(--bs-emphasis-color);--bs-alert-link-color:var(--bs-emphasis-color)}'
+        . '[data-bs-theme=dark] .alert-secondary{--bs-alert-bg:color-mix(in srgb,var(--bs-secondary) 40%,var(--bs-body-bg));--bs-alert-color:var(--bs-emphasis-color);--bs-alert-link-color:var(--bs-emphasis-color)}}',
+    // A habitat's tag on a photo or beside a title: the look's badge corner.
+    '.pzo-chip{border-radius:var(--pg-radius-badge,50rem)}',
+    // The habitat zones: one wears the palette's primary (text-bg-primary),
+    // the others its second colour, its accent and mixes of the two. Each is a
+    // ground with its own text colour, the same in both themes.
+    '.pzo-tone-sun{background-color:var(--pg-accent,#e9b44c);color:var(--pg-on-accent,#1c1d22)}',
+    '.pzo-tone-farm{background-color:var(--bs-secondary);color:var(--pg-on-secondary,white)}',
+    '.pzo-tone-ice,.pzo-tone-reef{background-color:var(--bs-primary-bg-subtle);color:var(--bs-primary-text-emphasis)}',
+    '.pzo-tone-bush{background-color:var(--bs-secondary-bg-subtle);color:var(--bs-secondary-text-emphasis)}',
+    '@supports (color:color-mix(in srgb,red 50%,blue)){'
+        . '.pzo-tone-ice{background-color:color-mix(in srgb,var(--bs-primary) 25%,white);color:color-mix(in srgb,var(--bs-primary) 30%,black)}'
+        . '.pzo-tone-reef{background-color:color-mix(in srgb,var(--bs-primary) 55%,white);color:color-mix(in srgb,var(--bs-primary) 15%,black)}'
+        . '.pzo-tone-bush{background-color:color-mix(in srgb,var(--bs-secondary) 45%,white);color:color-mix(in srgb,var(--bs-secondary) 15%,black)}}',
+    // The second colour can be as dark as the dark theme's cards: its band
+    // takes the lighter tint there and its pin keeps an edge.
+    '[data-bs-theme=dark] .pzo-zone>.pzo-tone-farm{background-color:var(--bs-secondary-text-emphasis)}',
+    '[data-bs-theme=dark] .pzo-tone-farm{box-shadow:inset 0 0 0 1px var(--bs-secondary-text-emphasis)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself, so the button keeps an edge mixed from its own
+    // text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(
     'name'        => lang('Zoo and Aquarium'),
-    'version'     => '1.1.1',
+    'version'     => '1.1.2',
     'framework'   => 'bootstrap5',
     'order'       => 143,
     'icon'        => 'bi-tree',

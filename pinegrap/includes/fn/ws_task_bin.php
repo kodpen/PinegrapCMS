@@ -6,8 +6,8 @@
  * its row with ws_tasks.deleted_at set; every reader of ws_tasks adds
  * ws_task_live_sql(), so the task leaves every list, count, search, board,
  * calendar, reminder, recurrence and flow until it is brought back. Its
- * running timers are stopped and kept, its reminder is disarmed and armed
- * again by a restore. After the Recycle Bin's days
+ * running timers are stopped and kept, no reminder goes for it while it is
+ * there. After the Recycle Bin's days
  * (config.recycle_retention_days, 30 unset) ws_task_bin_purge(), run by the
  * workspace's recurring job, deletes it for good with its rows; a task whose
  * time is on an invoice stays in the bin.
@@ -236,9 +236,47 @@ function ws_task_can_delete($viewer, $task)
 }
 
 /**
- * How many tasks "Deleted tasks" lists for the person (ws_task_bin_list()),
- * read as one grouped query: their own binned tasks, and every binned task
- * of a channel they manage.
+ * The condition that narrows a read of the bin to the tasks the person may
+ * bring back: their own, and every one of a channel they manage. In the read
+ * itself, so other people's binned tasks never fill its limit.
+ *
+ * @param array  $viewer
+ * @param string $alias the table's alias in the query, '' for none
+ * @return string SQL
+ */
+function ws_task_bin_mine_sql($viewer, $alias = '')
+{
+    $managed = array();
+
+    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_tasks WHERE deleted_at > 0 AND channel_id > 0") as $channel_id) {
+        if (ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => (int) $channel_id))) {
+            $managed[] = (int) $channel_id;
+        }
+    }
+
+    return ws_task_bin_mine_sql_for((int) $viewer['id'], $managed, $alias);
+}
+
+/**
+ * ws_task_bin_mine_sql() with the channels the person manages handed in. Pure.
+ *
+ * @param int    $user_id
+ * @param int[]  $managed
+ * @param string $alias
+ * @return string SQL
+ */
+function ws_task_bin_mine_sql_for($user_id, $managed, $alias = '')
+{
+    $prefix = ($alias !== '') ? $alias . '.' : '';
+    $managed = array_values(array_filter(array_map('intval', (array) $managed)));
+
+    return '(' . $prefix . "creator_id = '" . (int) $user_id . "'"
+        . (empty($managed) ? '' : ' OR ' . $prefix . 'channel_id IN (' . implode(',', $managed) . ')') . ')';
+}
+
+/**
+ * How many tasks "Deleted tasks" lists for the person (ws_task_bin_list()):
+ * their own binned tasks, and every binned task of a channel they manage.
  *
  * @param array $viewer
  * @return int
@@ -249,18 +287,8 @@ function ws_task_bin_count($viewer)
         return 0;
     }
 
-    $me = (int) $viewer['id'];
-    $count = 0;
-
-    foreach ((array) db_items("SELECT channel_id, SUM(creator_id = '" . $me . "') AS own, COUNT(*) AS n
-        FROM ws_tasks WHERE deleted_at > 0 GROUP BY channel_id") as $row) {
-        $channel_id = (int) $row['channel_id'];
-        $manages = ($channel_id > 0) && ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => $channel_id));
-        $count += $manages ? (int) $row['n'] : (int) $row['own'];
-    }
-
     // The view lists at most 200 tasks.
-    return min(200, $count);
+    return min(200, (int) db_value("SELECT COUNT(*) FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer)));
 }
 
 /**
@@ -283,7 +311,7 @@ function ws_task_bin_list($viewer, $channel_id = 0)
     $now = time();
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0" . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer) . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
         if (!ws_task_restore_check($viewer, $task)['ok']) {
             continue;
         }
@@ -363,9 +391,8 @@ function ws_task_delete_check($viewer, $task)
 }
 
 /**
- * Put a task in the bin. Its running timers stop and keep what they counted,
- * its reminder is disarmed; a line in its channel and on the Site Log says
- * who deleted it.
+ * Put a task in the bin. Its running timers stop and keep what they counted;
+ * a line in its channel and on the Site Log says who deleted it.
  *
  * @param array $viewer
  * @param array $task
@@ -394,11 +421,11 @@ function ws_task_delete($viewer, $task)
         return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
     }
 
-    // A reminder never comes for a binned task; a restore arms it again.
-    if (function_exists('ws_task_reminders_ready') && ws_task_reminders_ready()) {
-        db("UPDATE ws_tasks SET remind_at = 0, reminded_at = 0 WHERE id = '" . (int) $task['id'] . "'");
-    }
+    // The reminder's columns stay as they are: the reminder run reads no
+    // binned task, and a reminder that already went must not go again after a
+    // restore, which works its moment out again (ws_task_reminder_sync()).
 
+    ws_task_bin_settle($task, true);
     ws_task_bin_history($viewer, $task, 'deleted');
 
     // Announced to the webhook subscribers in the shape of the other task
@@ -437,7 +464,8 @@ function ws_task_restore_check($viewer, $task)
 }
 
 /**
- * Bring a binned task back as it was; its reminder is armed again.
+ * Bring a binned task back as it was; a reminder still to come goes at its
+ * moment, one that already went does not go again.
  *
  * @param array $viewer
  * @param array $task
@@ -461,6 +489,7 @@ function ws_task_restore($viewer, $task)
         ws_task_reminder_sync($task['id']);
     }
 
+    ws_task_bin_settle($task, false);
     ws_task_bin_history($viewer, $task, 'restored');
 
     if (function_exists('pg_announce') && function_exists('ws_task_event_payload')) {
@@ -468,6 +497,39 @@ function ws_task_restore($viewer, $task)
     }
 
     return $check;
+}
+
+/**
+ * What stands on other rows about a task that went to the bin or came back:
+ * its card is drawn again in the channels open on a screen, its parent's
+ * checklist is counted again, and its inbox lines leave the badges or are
+ * there again.
+ *
+ * @param array $task
+ * @param bool  $binned true after a delete, false after a restore
+ */
+function ws_task_bin_settle($task, $binned)
+{
+    $task_id = (int) $task['id'];
+
+    // The sync sends a touched message again (ws_message_touch()).
+    if (function_exists('ws_interact_ready') && ws_interact_ready()) {
+        db("UPDATE ws_messages SET touched_at = '" . time() . "'
+            WHERE channel_id = '" . (int) $task['channel_id'] . "' AND kind = 'task' AND task_id = '" . $task_id . "'");
+
+        // The card of a task made in a discussion or moved to another channel.
+        if ((int) ($task['source_message_id'] ?? 0) > 0) {
+            ws_message_touch((int) $task['source_message_id']);
+        }
+    }
+
+    if (((int) ($task['parent_task_id'] ?? 0) > 0) && function_exists('ws_task_progress_refresh')) {
+        ws_task_progress_refresh((int) $task['parent_task_id']);
+    }
+
+    if (function_exists('ws_inbox_task_binned')) {
+        ws_inbox_task_binned($task_id, $binned);
+    }
 }
 
 /**
@@ -539,6 +601,15 @@ function ws_task_delete_final($task_id)
     db("DELETE FROM ws_task_links WHERE task_id = '" . $task_id . "' OR blocked_by_task_id = '" . $task_id . "'");
     db("DELETE FROM ws_task_notes WHERE task_id = '" . $task_id . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'task' AND source_id = '" . $task_id . "'");
+
+    // Its sub-tasks stay tasks of their own, part of nothing.
+    if (function_exists('ws_subtasks_ready') && ws_subtasks_ready()) {
+        db("UPDATE ws_tasks SET parent_task_id = 0 WHERE parent_task_id = '" . $task_id . "'");
+    }
+
+    if (function_exists('ws_inbox_delete')) {
+        ws_inbox_delete("task_id = '" . $task_id . "'");
+    }
 
     if (pg_schema_has('ws_task_checks')) {
         db("DELETE FROM ws_task_checks WHERE task_id = '" . $task_id . "'");

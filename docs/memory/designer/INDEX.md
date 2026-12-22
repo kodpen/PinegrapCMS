@@ -165,7 +165,7 @@
 - comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true [decision: here]
 - comments-widget-own-edit.md: Comments widget, the writer's own Edit and Delete and the Edited mark (comment-thread-look CTL5): the own_edit switch, the actions, the flags, the form in place of the words, the script, the canvas
 - comments-widget-pages.md: Pages and permalinks of the comments widget: per_page units, ?comments_page and ?comment=, the pagination section and fallback, the URL builders, comment=<id> in the redirect, mails and panel
-- comments-widget-panel.md: The comments widget's panel: page comment settings shared with the fixed block, display options, inner-node shortcut, the 15 page settings (pg_comment_editor_keys), save, templates
+- comments-widget-panel.md: The comments widget's panel: page comment settings shared with the fixed block, display options, the way there from a part, the 15 page settings (pg_comment_editor_keys), save, templates
 - comments-widget-preview.md: The comments widget in the designer's Preview: the editor's unsaved comment settings, the page id and ?r= it draws with, an unsaved page, lists of recent comments, anonymous background renders
 - comments-widget-product-page.md: Product reviews on a designed product page (standard page with a catalog_item_view widget): thread, add_comment.php, links, e-mails, recent lists, canvas, templates, aggregateRating
 - comments-widget-recent-editor.md: The recent comments list in the editor: the kind twin, palette, Change type and copies, template starters, default layout, bind lists, fades, canvas states and samples
@@ -236,7 +236,7 @@
 - custom-form-rule-conditions.md: "Shown when" / "Required when" rule shape: up to three conditions, all or any, is / is not / filled / greater / less; the first shape kept; JS twin PgFormRules and its vectors file
 - custom-form-rules-hunt.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - custom-form-scale.md: The "Scale question" form field (kind scale, board N2): what it stores, its markup and panel rows, how it wraps on a phone, where "7 / 10" is shown, and why its labels differ from the drawing's words
-- custom-form-settings-shortcut.md: Designer custom_form: "Form settings" shortcut from any node inside the widget, new page form seeded with the site address, silent-form warning in the panel and after publish.
+- custom-form-settings-shortcut.md: Designer custom_form: how a node inside reaches the form settings (the widget switch, the toolbar button), a new form's notification address, the silent-form warning
 - custom-form-shared-name.md: A form widget in "new form" mode standing on several pages gives them one form name; strangers are numbered; nothing renamed by an update. [decision: decisions-made-product-160.md]
 - custom-form-shown-when.md: "Shown when" rule of a designed form field (rules.shown_when): hidden row and disabled controls in the browser, value dropped and checks skipped on the server, cascade, designer row. [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-steps.md: Steps of a designed form (FL2, FL3): the Step break (section form_step), pg_cf_apply_steps() fieldsets, Back/Next, progress, pg_cf_steps_script(), the sessionStorage draft and Start over
@@ -281,10 +281,12 @@
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
 - design-template-architecture-booking.md: Architecture & Interiors Studio 2.1.0 (TR21): a free first meeting booked at a free time on book_online beside the consultation request, features, sample first meetings and hours
 - design-template-architecture-pages.md: Architecture template 2.0.0: home, projects and the project page on the Architecture blocks: the builders, each page's composition, motion, what left, the test
+- design-template-architecture-theme.md: Architecture template 2.1.1: its first look is modern-sharp, which gives the square corners; Jost only there and with no look; no rounded-0; the brand on a phone; what keeps a fixed colour
 - design-template-architecture.md: Architecture & Interiors Studio template (pinegrap-architecture): projects by type and location, enquiries, consultations and careers followed from the account, no shop, pai- look, tests.
 - design-template-asset-free-names.md: A template install or the New design window gives an inline asset or managed JSON file with a taken name a free one (<base>-<n>); the designer save never renames (#14277, #16587)
 - design-template-bakery-home.md: Bakery template's home and celebration cakes on the Bakery blocks (1.1.0, #8715): sections, the oven data, motion, what the editor cannot do yet, tests
 - design-template-bakery-ratings-workshops.md: Bakery template 1.2.0 (TR22): reviews with stars under every product, the Workshop Calendar page (upcoming dates of the site's calendars) with a page per date, its links and motion, its features
+- design-template-bakery-theme.md: Bakery template 1.2.1: its fonts only under its own look (organic) and with no look, no pill buttons, badges or chips, neutral sample portraits; what keeps a fixed colour
 - design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
 - design-template-bikeshop-account.md: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and where the assembly takes it
 - design-template-bikeshop-shop.md: Bike Shop template's shop (#17102): one product per bike in every frame size, the card bound to the product's description, the home's shop sections as listings so a shop switched off draws none
@@ -437,9 +439,11 @@
 - design-template-market.md: Marketplace template (pinegrap-market): makers as a Sellers collection beside the store's catalog, one cart, maker applications and order help followed from the account, pmk- look, tests.
 - design-template-museum-pages.md: Museum template 2.0.0: home, exhibitions and collection on the Museum blocks: the builders, each page's composition, motion, what left, the test
 - design-template-museum-refresh.md: Museum 2.1.0 (TR36): museum calendar, dated admission tickets, membership tiers that renew membership, gift product and page, accessibility statement, volunteering form, rated exhibition reviews
+- design-template-museum-theme.md: Museum template 2.1.1: Fraunces only under its own look (editorial) and with no look, no pill buttons or badges, titles in the look's weight; what keeps a fixed colour
 - design-template-museum.md: Museum template (pinegrap-museum): exhibitions and highlights as collections, event place and school visit requests, tickets and membership in the shop, timed entry, pmz- look, tests.
 - design-template-music-pages.md: Music Artist template 2.0.0: home, discography and press kit on the Music blocks: the builders, each page's composition, motion, what left, the test
 - design-template-music-refresh.md: Music Artist template 2.1.0 (TR37): the Show Calendar and its event page whose places come as dated tickets, fans' star ratings on a release, the home page's Google reviews, its features
+- design-template-music-theme.md: Music Artist template 2.1.1: Bebas Neue only under its own look (bold) and with no look, no pill buttons or badges, titles in the look's weight; what keeps a fixed colour
 - design-template-music.md: Music Artist template (pinegrap-music): shows and releases as collections, press kit with a public press folder, booking enquiries, merch and gift cards in the shop, pmu- look, tests.
 - design-template-news-layout.md: News template page shapes: the lead grid, most read in the article view, newsletter field order, one tip call, band padding, p titles in the drawer, whole tips, byline links.
 - design-template-news-pages.md: News Portal 1.4.0: the front page on News: Trending Topics and Category Columns, motion on the public lists, what stays still, the theme check, the test
@@ -462,11 +466,13 @@
 - design-template-photo-theme.md: Photography Studio template 2.1.1: fonts and corners from the look, the dark filmstrip, the step marks, the settings rule, card edges, dark theme lines; what keeps a fixed colour; what was opened
 - design-template-photo.md: Photography Studio template (pinegrap-photo): galleries collection, shoot booking requests, private proofing folders and selections, deposits and vouchers, pph- look, tests.
 - design-template-planetarium-refresh.md: Planetarium template 1.1.0 (TR40): Sky Calendar and event page, ticket and year-long membership products, product reviews with stars, Google reviews on the home, features
+- design-template-planetarium-theme.md: Planetarium template 1.1.1: its fonts only under its own look (minimal) and with no look, no pill buttons or badges, the "seen with" badges on the palette; what keeps a fixed colour
 - design-template-planetarium.md: Planetarium template (pinegrap-planetarium): dome shows and telescope nights as dated collections, school visit requests, tickets and memberships, planetarium- blocks, ppm- look, tests.
 - design-template-playground-theme.md: Playground template 1.2.1: no pill buttons, the look gives their corner; what keeps its pill (stickers, badges, e-mail button)
 - design-template-playground.md: Playground 1.2.0: ink outlines that follow dark mode, the ribbon, polaroids and counters its pages place, its motion, what keeps a fixed colour, the tests
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast-subscription-ratings.md: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a subscription on the support page, My Subscriptions in My Account, the footer link, star ratings on episode comments, its features
+- design-template-podcast-theme.md: Podcast Network template 2.1.1: its fonts only under its own look (bold) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-podcast.md: Podcast Network template (pinegrap-podcast): podcasts and episodes as collections, bound player, sponsorship and pitch requests, supporters' membership folder, ppd- look, tests.
 - design-template-portfolio-pages.md: Portfolio template 1.0.5 (portfolio-2): home on the Studio Hero and a case study, the case study page and brief steps on the numbered list, counting figures, motion, theme check, test
 - design-template-portfolio-theme.md: Portfolio template 1.0.4 and 1.0.6 (fonts under its own look only, no pill buttons or badges, frameless work cards): what follows the palette and the look, fixed colours, what was opened
@@ -493,6 +499,7 @@
 - design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG [decision: here]
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
+- design-template-school-theme.md: Private School template 2.1.1: Nunito only under its own look (playful) and with no look, no pill buttons or chips, titles in the look's weight; what keeps a fixed colour
 - design-template-school.md: Private School template (pinegrap-school): programmes with a page each, events collection, admission applications and visit requests followed from the account, News, no shop, psh- look, tests.
 - design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees [decision: decisions-made-product-16.md]
 - design-template-shop-reference-track.md: Store 1.5.0, Boutique 1.5.0, Bookshop 1.6.0, Hello 2.8.0: own product cards print the reference price line, the footer links Track Your Shipment, the store sells gift cards
@@ -534,6 +541,7 @@
 - design-template-widget-map-test.md: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the starting list (73 entries, 21 templates), the three allowed schedule blocks [decision: here]
 - design-template-widget-map.md: Which system widget or block carries each design template feature (shop, tickets, courses, booking, calendar, forms, map, push): kind, page key, place, how it takes the look [decision: here]
 - design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
+- design-template-zoo-theme.md: Zoo template 1.1.2: its green is the palette's primary, zone tones from the palette, fonts only under its own look, no pill buttons or badges; dark bands, fixed colours, what was opened
 - design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
 - design-templates-catalog-and-look.md: A design template's own data and looks: catalog and contact groups made on opening, their placeholders, suggested look and palette, highlights, gallery drawing, dark sections, ratio classes.
 - design-templates-file-format.md: Writing a design template file (includes/design_templates/<id>.php): version, keys, placeholders, requires, starter widgets, shared parts, folders, and what opening a template writes before Publish.
@@ -627,6 +635,7 @@
 - designer-blocks-coworking.md: The coworking- block family (Coworking group): the workspace hero, what it reuses instead (spaces, plans, amenities, floors), its pg-cw-* rules, its test
 - designer-blocks-cta.md: General CTA blocks in a family file (cta- prefix, core Marketing group): the sticky bar; where it sticks, its rule, who uses it
 - designer-blocks-dealership.md: The Car Dealership block family (dealership- prefix, own palette group): showroom panel, stock finder, three ways in; general blocks placed instead; rules, test
+- designer-blocks-drawing-faults.md: Faults a ready block's own rule makes (oval picture, lost overlap, white filmstrip, lines gone in dark, pill corners, small picture on the canvas) and the rule text that avoids each
 - designer-blocks-drivingschool.md: The Driving School block family (drivingschool- prefix, its own palette group): the three blocks, the general blocks it reuses instead, its pg-drv-* rules, its test
 - designer-blocks-families.md: Every block family of the designer's Blocks palette by its palette group label (Zoo, Hotel, Art Gallery…) and memory file; general sections in core groups; core-file families
 - designer-blocks-ferry.md: The Ferry block family (ferry- prefix, its own palette group): departure board, route timetable, crossing strip, fares by vehicle; the general blocks a ferry site places instead; rules and test
@@ -1434,6 +1443,7 @@
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
 - site-plan-site-names.md: The plan of pages of "Describe it" never gives an address the site already uses: pg_site_plan_site_taken() and its -2, -3 endings (#17154)
+- site-run-capabilities.md: How a "Describe it" run makes the capabilities its plan names (SC5b): a forum, booking or jobs opened with the site kit, the plan page that shows the list, the shop's catalog, menu, last line
 - site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
 - site-run-from-assistant.md: The Assistant tab's "Build the site from a description" (SA11): the box's text as the brief, the question on a design with pages, new sketch frames only, the run's line in the tab
 - site-run-new-design-tab.md: A "Describe it" site in the New design window: the blank start tab gives way to the plan's pages, their order, and the design named after the brief (#17154)
@@ -1460,6 +1470,7 @@
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
+- studio-assistant-attachment-refused.md: What the Studio's Assistant tab says when an attached file or folder cannot be used any more: Send from the box, "Go on" / "Start again" of a stopped request, a file just chosen (#17401)
 - studio-assistant-attachments.md: The Assistant tab's "+" menu (SA4, #14966): Upload a file into the design's folder, Choose a file, Choose a folder (the picker's folder mode), chips, what a request keeps and tells of each
 - studio-assistant-browser-check.md: The browser check of an Assistant proposal (SA8): the runner in the Studio's hidden Preview frame, what it tries, what never leaves the page
 - studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
@@ -1577,6 +1588,7 @@
 - widget-search-like-pattern.md: How the form data list search and the simple site search of the system widgets build their LIKE pattern, and the backslash fault #5160 fixed
 - widget-starters-detail.md: W20b-2 whole-layout starters of the detail widgets (#3234): the starterKeep markers that put the Default tree's parts in place, what each kind keeps, one main loop
 - widget-starters.md: W20b layout starters (#3179): style-neutral layouts per widget kind shipped as files, the gallery's fourth source, how the editor builds one, the kinds, the binding test [decision: decisions-made-product-4.md]
+- widget-switch-in-options.md: The widget switch in the designer's Options panel: from a part inside a system widget to the widget's options and back, the remembered part, when it is forgotten [decision: decisions-made-product-269.md]
 - widgets-billing-information-hunt.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
 - widgets-placement-hunt.md: Bug hunt of a system widget's per-placement content (widgets_placement.php, 2026-12-08): what was read, the three faults fixed in pg_sw_placement_clean(), what was left and why
 - widgets-starters-hunt.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean

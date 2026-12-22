@@ -13,7 +13,7 @@ description: The palettes and looks each shipped design template suggests (TF5, 
 
 ## Which lists? (appstudio to law)
 - appstudio: royal, plum, lavender; glass, layered
-- architecture: ink-sand, warm-mono, graphite; minimal, paper
+- architecture: ink-sand, warm-mono, graphite; modern-sharp, paper
 - bakery: terracotta, rosewood, coral; organic, pill
 - bikeshop: terracotta, warm-mono, amber; technical, layered
 - bookshop: pine, ink-sand, forest; corporate, paper

@@ -5881,6 +5881,7 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
     $minutes = isset($known['time']) ? $known['time'] : ws_task_time_totals(array($task['id']));
     $waiting = isset($known['waiting']) ? $known['waiting'] : ws_task_delegation_waiting_map(array($id));
     $working = isset($known['working']) ? $known['working'] : ws_task_delegation_open_map(array($id));
+    $links = isset($known['links'][$id]) ? $known['links'][$id] : ws_task_links_map(array($id))[$id];
     $delegate = (string) ($task['delegate'] ?? '');
     $bin = ws_api_task_bin_moments($task, ((int) ($task['deleted_at'] ?? 0) > 0) ? ws_task_bin_days() : 30);
     $refs = array();
@@ -5935,8 +5936,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'cover'             => $cover,
         // The tasks it cannot start before, and the ones that wait for it
         // (task_links.php); the minutes spent on it (task_time.php).
-        'blocked_by'        => isset($known['links'][$id]) ? $known['links'][$id]['blocked_by'] : ws_task_link_ids($task['id']),
-        'blocks'            => isset($known['links'][$id]) ? $known['links'][$id]['blocks'] : ws_task_link_waiting_ids($task['id']),
+        'blocked_by'        => $links['blocked_by'],
+        'blocks'            => $links['blocks'],
         'time_minutes'      => (int) ($minutes[$id] ?? 0),
         // The assistant the task was handed to, the one on a run on it now,
         // and what they proposed that waits to be applied (delegation.php).

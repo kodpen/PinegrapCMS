@@ -330,7 +330,7 @@ $standard_pages[] = array(
                 ), lang('PDF, documents, photos, gaps, problems')),
                 $a11y_part('sh-a11y-formats', lang('Other Formats'), lang('Asking for another format'), array(
                     $para(lang('The school office sends any page, form or letter in large print, as plain text or read aloud, and helps you fill in an application by phone. Write to us from the contact page and we answer within five school days.'), 'mb-3'),
-                    $link(lang('Contact the school office'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('Contact the school office'), '{{page:contact}}', 'btn btn-primary px-4'),
                 ), lang('large print, easy read, audio, phone, help with a form')),
                 $a11y_part('sh-a11y-report', lang('Report a Barrier'), lang('Reporting a barrier'), array(
                     $para(lang('If something on this site stops you, tell us which page and what happened. We answer within five school days and tell you when it is fixed. If our answer does not satisfy you, you may contact the authority for accessibility in your country.'), 'mb-0'),

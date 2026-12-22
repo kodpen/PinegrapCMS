@@ -29,7 +29,7 @@ function erp_receipts_hunt_test_body($file, $function)
 
 	$end = strpos($source, "\nfunction ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // A till made before foreign currency keeps a blank code: it holds the

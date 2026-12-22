@@ -1,6 +1,6 @@
 ---
 name: site-log-paging
-description: The Site Log (view_log.php) on the list table driver: database view in batches, the error_log view printed whole with a type filter, who a row without a user is, the language log lines are written in
+description: The Site Log (view_log.php) on the list table driver, read in batches: what the search finds, who a row without a user is, the language log lines are written in
 module: site_log_list
 ---
 
@@ -9,12 +9,11 @@ module: site_log_list
 - Columns, rows, sort and description cell live in `includes/fn/site_log_list.php`; column keys are the `pg_list_state('view_log')` sort codes. The range is the source's `params_out` `start_time` / `stop_time`, whole numbers only (`pg_site_log_list_range()`).
 - The "N records" badge counts the range (the first batch's total).
 
-## What stays printed whole?
-- With "Show Error Logs" on (administrators), entries of the `error_log` files are merged with the database rows and sorted in PHP; the screen sets the source's `all` and prints every row through `pg_site_log_list_row()`, so the browser sorts (the time cell's `data-pg-sort-value` is the Unix time) and searches it.
-- The type buttons (All, Site Log, Error Log, Warning) are driver filters (`data-pg-list-filter="view_log"`, column `type`): the type cell carries `data-pg-filter` site/error/warn (`pg_site_log_list_type()`); before, `column(1).search()` matched hidden `pglog*` tokens.
+## How does the list with "Show Error Logs" on work?
+- Administrators only; in batches too since #17464: `ui/site-log-merged-batches.md` (order, type buttons, search, export, figures).
 
 ## What does the search box find?
-- Every word in the user, the description or the IP address; not the type badge, relative time or a row-without-user label.
+- The plain list: every word in the user, the description or the IP address; not the type badge, relative time or a row-without-user label. With "Show Error Logs" on: everything the row shows.
 
 ## Who is a row without a user?
 - `pg_log_actor()` (`includes/fn/forms.php`), shared with the dashboard's Activity card: no user (or literal `UNKNOWN`) and no address reads "Scheduled job", with an address "Unknown"; the literal `SYSTEM` of backups, alerts, recurring invoices and webhooks reads "System" (#5838). Other users, `[SYSTEM]` error_log entries included, show as stored (#3332).

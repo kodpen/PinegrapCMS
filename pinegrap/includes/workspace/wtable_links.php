@@ -178,12 +178,25 @@ function ws_wtable_link_cell_text($value, $people)
  */
 function ws_wtable_link_readable($viewer, $table_id)
 {
+    return ws_wtable_link_table_read($viewer, $table_id) !== null;
+}
+
+/**
+ * A linked table's row when the reader reads it, else null; read once a
+ * request for each.
+ *
+ * @param array $viewer
+ * @param int   $table_id
+ * @return array|null ws_wtables row
+ */
+function ws_wtable_link_table_read($viewer, $table_id)
+{
     static $seen = array();
     $key = (int) ($viewer['id'] ?? 0) . ':' . (int) $table_id;
 
     if (!array_key_exists($key, $seen)) {
         $table = ((int) $table_id > 0) ? ws_wtable((int) $table_id) : null;
-        $seen[$key] = is_array($table) && ws_wtable_may(ws_wtable_access($viewer, $table), 'read');
+        $seen[$key] = (is_array($table) && ws_wtable_may(ws_wtable_access($viewer, $table), 'read')) ? $table : null;
     }
 
     return $seen[$key];
@@ -220,6 +233,36 @@ function ws_wtable_link_rows($table_id, $ids = null)
 }
 
 /**
+ * Rows of one table by id for a screen that asks for the same ones more
+ * than once: with an array in $kept only the ones it does not hold yet are
+ * read, and are kept there (table id => row id => the row, null for one that
+ * is not there). Without one it is ws_wtable_link_rows(): a request that
+ * writes rows keeps none.
+ *
+ * @param int        $table_id
+ * @param int[]      $ids
+ * @param array|null $kept
+ * @return array[] id => id, number, position, cells
+ */
+function ws_wtable_link_rows_kept($table_id, $ids, &$kept)
+{
+    if (!is_array($kept)) {
+        return ws_wtable_link_rows($table_id, $ids);
+    }
+
+    $ids = array_map('intval', $ids);
+    $held = $kept[(int) $table_id] ?? array();
+    $missing = array_values(array_diff($ids, array_keys($held)));
+
+    if (!empty($missing)) {
+        $held += ws_wtable_link_rows($table_id, $missing) + array_fill_keys($missing, null);
+        $kept[(int) $table_id] = $held;
+    }
+
+    return array_filter(array_intersect_key($held, array_fill_keys($ids, true)));
+}
+
+/**
  * The texts the row links of rows show to a reader: row id => the linked
  * row's key or first text, or "a row of a table you do not read". A row
  * that is not there, or is in a deleted table, has no text.
@@ -227,9 +270,10 @@ function ws_wtable_link_rows($table_id, $ids = null)
  * @param array   $viewer
  * @param array   $columns column id => column
  * @param array[] $rows    each with cells
+ * @param array|null $kept the linked rows a screen keeps (ws_wtable_link_rows_kept())
  * @return array row id => text
  */
-function ws_wtable_link_texts($viewer, $columns, $rows)
+function ws_wtable_link_texts($viewer, $columns, $rows, &$kept = null)
 {
     $texts = array();
 
@@ -240,9 +284,9 @@ function ws_wtable_link_texts($viewer, $columns, $rows)
             continue;
         }
 
-        $linked_columns = ws_wtable_columns((int) $table_id);
+        $linked_columns = is_array($kept) ? ws_wtable_lookup_columns_of($table_id) : ws_wtable_columns((int) $table_id);
 
-        foreach (ws_wtable_link_rows((int) $table_id, array_keys($ids)) as $id => $row) {
+        foreach (ws_wtable_link_rows_kept((int) $table_id, array_keys($ids), $kept) as $id => $row) {
             $texts[(int) $id] = ws_wtable_link_label($linked_columns, $row);
         }
     }
@@ -271,9 +315,52 @@ function ws_wtable_link_choices($viewer, $column)
     $out = array();
 
     foreach (ws_wtable_link_rows($table_id) as $id => $row) {
-        $label = ws_wtable_link_label($columns, $row);
-        $number = '#' . ws_wtable_row_label($row);
-        $out[(int) $id] = ($label === $number) ? $label : $label . ' · ' . $number;
+        $out[(int) $id] = ws_wtable_link_choice_text($columns, $row);
+    }
+
+    return $out;
+}
+
+/**
+ * What a linked row is called where one is picked: its key or first text
+ * and #N. Pure but for lang().
+ *
+ * @param array $columns the linked table's, column id => column
+ * @param array $row     ws_wtable_link_rows()
+ * @return string
+ */
+function ws_wtable_link_choice_text($columns, $row)
+{
+    $label = ws_wtable_link_label($columns, $row);
+    $number = '#' . ws_wtable_row_label($row);
+
+    return ($label === $number) ? $label : $label . ' · ' . $number;
+}
+
+/**
+ * The one choice of ws_wtable_link_choices() a row link field stands on
+ * before the others are read: row id => its text, empty when the cell is
+ * empty or its row is gone; null when the reader does not read the linked
+ * table.
+ *
+ * @param array      $viewer
+ * @param array      $column
+ * @param mixed      $row_id
+ * @param array|null $kept   the linked rows a screen keeps (ws_wtable_link_rows_kept())
+ * @return array|null
+ */
+function ws_wtable_link_choice_now($viewer, $column, $row_id, &$kept = null)
+{
+    $table_id = ws_wtable_link_table($column);
+
+    if (!ws_wtable_link_readable($viewer, $table_id)) {
+        return null;
+    }
+
+    $out = array();
+
+    foreach (ws_wtable_is_whole($row_id) ? ws_wtable_link_rows_kept($table_id, array((int) $row_id), $kept) : array() as $id => $row) {
+        $out[(int) $id] = ws_wtable_link_choice_text(ws_wtable_lookup_columns_of($table_id), $row);
     }
 
     return $out;

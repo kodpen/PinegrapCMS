@@ -141,7 +141,7 @@ function test_zoo_data_hangs_together()
 	foreach ($d['conservation'] as $key => $c) pg_assert_same(strtoupper($key), $c['code'], "level $key: its international code");
 	foreach ($d['habitats'] as $key => $h) {
 		foreach (array('icon', 'title', 'summary') as $f) pg_assert_true(trim($h[$f]) !== '', "habitat $key: $f");
-		pg_assert_true((bool)preg_match('/^text-bg-(primary|secondary|success|info|warning|danger)$/', $h['pin']), "habitat $key: a theme colour for its pin");
+		pg_assert_true((bool)preg_match('/^(text-bg-primary|pzo-tone-(sun|ice|reef|bush|farm))$/', $h['pin']), "habitat $key: a palette colour for its pin");
 	}
 	$used = array('habitat' => array(), 'class' => array());
 	$numbers = array();
@@ -279,7 +279,7 @@ function test_zoo_page_shell_and_helpers()
 	_test_zoo_nodes($h['faq'], $nodes);
 	pg_assert_same('zoo-faq-1-item', $nodes[0]['props']['id'], 'a question is its own search section');
 	pg_assert_true(!empty($nodes[0]['props']['searchSection']), 'searchable');
-	pg_assert_same('pg-zoo-pin text-bg-warning', $h['pin']['props']['cssClass'], 'a pin takes the block family\'s rule and its zone\'s colour');
+	pg_assert_same('pg-zoo-pin pzo-tone-sun', $h['pin']['props']['cssClass'], 'a pin takes the block family\'s rule and its zone\'s colour');
 	pg_assert_same('3', $h['pin']['props']['text'], 'a pin says its number');
 	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 80), $h['rise']['props']['_fx'], 'an entrance through the interactions');
 	$fx = pg_fx_normalize($h['rise']['props']['_fx']);

@@ -27,7 +27,7 @@ module: list_table
 
 ## Which filter control does a list take?
 - A filter the server reads is `pg_filter_select()` in the toolbar (`page-button-bar.md`), with `keep` for the search: the default.
-- Filter buttons (`data-pg-list-filter`, `list-table-driver-sort.md`) only narrow rows already printed by a cell's `data-pg-filter`, without a reload: the Site Log types, the All Offers chips (several values, `list-table-own-code-screens.md`).
+- Filter buttons (`data-pg-list-filter`, `list-table-driver-sort.md`) only narrow rows already printed by a cell's `data-pg-filter`, without a reload: the All Offers chips (several values, `list-table-own-code-screens.md`). Site Log: `site-log-merged-batches.md`.
 
 ## Where is a new panel screen registered?
 - Help: a row in `get_help_url.php` (`panel-help-links.md`, `tests/help_url_test.php`).

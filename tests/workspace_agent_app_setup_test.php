@@ -25,7 +25,7 @@ function workspace_agent_app_setup_test_function($name)
 	$start = strpos($source, 'function ' . $name . '(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_workspace_agent_app_setup_rights()

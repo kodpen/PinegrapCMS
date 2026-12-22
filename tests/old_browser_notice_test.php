@@ -36,7 +36,7 @@ function old_browser_notice_test_function_body($source, $name)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_old_browser_notice_tests_the_three_features()

@@ -136,7 +136,7 @@ $bk_my_page = function ($key, $name, $title, $lead, $widget_key, $more_title, $m
                                     $span($more_title, '', lang('Text')),
                                 )),
                                 $para($more_text, 'small mb-3'),
-                                $link($more_link, '{{page:' . $more_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                                $link($more_link, '{{page:' . $more_key . '}}', 'btn btn-sm btn-primary px-3'),
                             )),
                         ), '', '4'),
                     ), '4', '', 'g-lg-5'),
@@ -214,7 +214,7 @@ $bk_record_row = function ($staff, $title_sample, $title_field, $title_name, $st
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $children),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -287,7 +287,7 @@ $bk_record_tree = function ($r) use ($widget_root, $container, $row, $col, $el, 
                         $icon($r['icon'], 'display-5 text-body-tertiary'),
                         $heading('h2', $r['missing_title'], 'h3 fw-semibold mt-3'),
                         $para($r['missing'], 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($r['back'], '{{page:' . $r['back_key'] . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($r['back'], '{{page:' . $r['back_key'] . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -302,7 +302,7 @@ $bk_record_tree = function ($r) use ($widget_root, $container, $row, $col, $el, 
                             )),
                             // The single-use set password link, for the person who sent the form
                             // while it is live; the sentence below covers a used or expired link.
-                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                 array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                             $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                         ), $show_when('has_new_account')),
@@ -320,7 +320,7 @@ $bk_record_tree = function ($r) use ($widget_root, $container, $row, $col, $el, 
                                         $para($r['eyebrow'], 'pbk-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $r['title'], 'pbk-display h3 mb-0', $bind($r['title_field'])),
                                     )),
-                                    $span($r['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($r['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $r['details']),
                             )),
@@ -646,7 +646,7 @@ $request_widgets = array(
             $agree('bky-co-consent', 'consent', lang('I agree that the bakery keeps these details, my allergies among them, to answer my order and bake the cake, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Cake Order'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Cake Order'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We answer with a design and a price within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -723,7 +723,7 @@ $request_widgets = array(
             $agree('bky-cb-consent', 'consent', lang('I agree that the bakery keeps these details to answer my request and keep my place, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Ask for a Place'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Ask for a Place'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We confirm your place within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),

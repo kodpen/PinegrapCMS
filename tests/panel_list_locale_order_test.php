@@ -61,10 +61,10 @@ function test_panel_list_product_screens_use_the_helper()
 // The merged Site Log compares text through the panel language's order.
 function test_panel_list_site_log_merge_uses_the_language_order()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_log_merged.php');
 
-	pg_assert_contains('$result = pg_geo_label_compare((string) $a_value, (string) $b_value);', $source);
-	pg_assert_true(strpos($source, 'strcasecmp((string) $a_value') === false, 'no strcasecmp left in the merge sort');
+	pg_assert_contains('pg_geo_label_compare($x, $y)', $source);
+	pg_assert_true(strpos($source, 'strcasecmp(') === false, 'no strcasecmp in the merge sort');
 }
 
 // The OneNote import lists notebooks and their sections in the language's order.

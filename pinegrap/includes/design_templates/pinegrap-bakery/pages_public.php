@@ -171,7 +171,7 @@ $home_hero = $el('section', 'pbk-hero py-5 overflow-hidden', lang('Bakery (Fresh
         $row(array(
             $col(array(
                 $fx($el('div', 'mb-5', lang('Hero Text'), array(
-                    $el('div', 'badge rounded-pill bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Ovens Lit'), array(
+                    $el('div', 'badge bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Ovens Lit'), array(
                         $icon('bi-fire'),
                         $span(lang('Ovens lit at'), '', lang('Text')),
                         $time($oven['lit'], '', lang('Lighting Time')),
@@ -179,8 +179,8 @@ $home_hero = $el('section', 'pbk-hero py-5 overflow-hidden', lang('Bakery (Fresh
                     $heading('h1', lang('Fresh from the oven, every morning'), 'pbk-display display-3 mb-3'),
                     $para($bakery['tagline'] . '.', 'lead text-body-secondary mb-4'),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('See the daily bake'), '{{page:bakes}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                        $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                        $link(lang('See the daily bake'), '{{page:bakes}}', 'btn btn-primary btn-lg px-4'),
+                        $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-outline-primary btn-lg px-4'),
                     )),
                 )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700)),
                 $el('div', '', lang('Oven Times'), array(
@@ -222,7 +222,7 @@ $counter_item = function ($b) use ($el, $heading, $para, $span, $diet_tags, $mon
         $para($b['summary'], 'small text-body-secondary mb-0 mt-1'),
     );
     $badges = array();
-    foreach ($b['tags'] as $t) $badges[] = $span($diet_tags[$t], 'badge rounded-pill bg-body text-body-emphasis border', lang('Badge'));
+    foreach ($b['tags'] as $t) $badges[] = $span($diet_tags[$t], 'badge bg-body text-body-emphasis border', lang('Badge'));
     if ($badges) $kids[] = $el('div', 'd-flex flex-wrap gap-1 mt-2', lang('Tags'), $badges);
     return $el('div', 'py-2', $b['name'], $kids);
 };
@@ -263,7 +263,7 @@ $home_counter = $el('section', 'py-5', lang('Menu (Tabs)'), array(
             array('_attrs' => array($attr('role', 'tablist')))), 80),
         $el('div', 'tab-content', lang('Menu Panes'), $counter_panes),
         $el('div', 'text-center mt-4', lang('Buttons'), array(
-            $link(lang('The whole daily bake'), '{{page:bakes}}', 'btn btn-outline-primary rounded-pill px-4'),
+            $link(lang('The whole daily bake'), '{{page:bakes}}', 'btn btn-outline-primary px-4'),
         )),
     )),
 ), $searchable('bky-home-bakes', lang('bread, sourdough, croissant, pastries, cakes, menu, prices')));
@@ -290,8 +290,8 @@ $home_order = $el('section', 'py-5 bg-body-tertiary overflow-hidden', lang('Orde
                 $para($pickup['bakes'], 'lead mb-2'),
                 $para($pickup['cakes'] . ' ' . $pickup['custom'], 'text-body-secondary mb-4'),
                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                    $link(lang('How Ordering Works'), '{{page:how_to_order}}', 'btn btn-primary rounded-pill px-4'),
-                    $link(lang('Visit the Bakery'), '{{page:visit}}', 'btn btn-outline-primary rounded-pill px-4'),
+                    $link(lang('How Ordering Works'), '{{page:how_to_order}}', 'btn btn-primary px-4'),
+                    $link(lang('Visit the Bakery'), '{{page:visit}}', 'btn btn-outline-primary px-4'),
                 )),
             ), '', '7'), array('effect' => 'slide-right', 'trigger' => 'view', 'duration' => 800)),
             $fx($col(array(
@@ -319,7 +319,7 @@ $home_trade = $el('section', 'py-5', lang('Wholesale'), array(
                 $heading('h2', lang('Bread for your café or restaurant'), 'pbk-display h4 mb-1'),
                 $para(lang('More than twenty cafés and restaurants serve our bread and pastries, delivered every morning before they open.'), 'text-body-secondary mb-0'),
             )),
-            $link(lang('Wholesale for businesses'), '{{page:wholesale}}', 'btn btn-outline-primary rounded-pill px-4 flex-shrink-0'),
+            $link(lang('Wholesale for businesses'), '{{page:wholesale}}', 'btn btn-outline-primary px-4 flex-shrink-0'),
         )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700)),
     )),
 ), $searchable('bky-home-wholesale', lang('trade, business, supply, cafés, restaurants')));
@@ -379,7 +379,7 @@ $public_pages[] = array(
 $bake_cols = array();
 foreach (array_keys($categories) as $key) $bake_cols[] = $col(array($bake_section($key)), '6', '', '', '12');
 $tag_items = array();
-foreach ($diet_tags as $t) $tag_items[] = $span($t, 'badge rounded-pill bg-body text-body-emphasis border', lang('Badge'));
+foreach ($diet_tags as $t) $tag_items[] = $span($t, 'badge bg-body text-body-emphasis border', lang('Badge'));
 
 $public_pages[] = array(
     'key'              => 'bakes',
@@ -389,7 +389,7 @@ $public_pages[] = array(
     'meta_description' => lang('Sourdough, rye and focaccia, croissants and buns, cakes by the slice and fruit tarts, baked every morning, with prices.'),
     'tree'             => $page(array(
         $page_header(lang('The Daily Bake'), lang('What comes out of the oven every morning. Come early for the buns, or order ahead and collect.'), array(
-            $link(lang('How Ordering Works'), '{{page:how_to_order}}', 'btn btn-primary rounded-pill px-4 mt-3'),
+            $link(lang('How Ordering Works'), '{{page:how_to_order}}', 'btn btn-primary px-4 mt-3'),
         )),
         $el('section', 'py-5', lang('Bakes'), array(
             $container(array(
@@ -448,7 +448,7 @@ foreach ($cake_sizes as $key => $s) {
 }
 $choice_col = function ($title, $items) use ($el, $heading, $span, $col) {
     $pills = array();
-    foreach ($items as $text) $pills[] = $el('li', 'rounded-pill border px-3 py-1', $text, array($span($text, '', lang('Text'))));
+    foreach ($items as $text) $pills[] = $el('li', 'rounded border px-3 py-1', $text, array($span($text, '', lang('Text'))));
     return $col(array(
         $heading('h3', $title, 'h5 fw-bold mb-3'),
         $el('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-0', lang('Choices'), $pills),
@@ -463,7 +463,7 @@ $public_pages[] = array(
     'meta_description' => lang('Birthday, wedding and celebration cakes made to order, in the size, sponge and filling you choose, with a design of your own.'),
     'tree'             => $page(array(
         $page_header(lang('Celebration Cakes'), lang('Every cake is baked for its day. Choose one of ours or tell us about the cake you have in mind.'), array(
-            $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary rounded-pill px-4 mt-3'),
+            $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary px-4 mt-3'),
         )),
         $el('section', 'py-5', lang('Our Cakes'), array(
             $container(array(
@@ -491,7 +491,7 @@ $public_pages[] = array(
                     $el('div', 'd-flex flex-column flex-md-row align-items-md-center gap-3 p-4 rounded-4 border', lang('Note'), array(
                         $icon_tile('bi-calendar-heart', 'align-self-start align-self-md-center flex-shrink-0'),
                         $para($pickup['custom'], 'flex-grow-1 mb-0'),
-                        $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary rounded-pill px-4 flex-shrink-0'),
+                        $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary px-4 flex-shrink-0'),
                     )),
                 )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800, 'delay' => 200)),
             )),
@@ -537,7 +537,7 @@ foreach ($order_ways as $w) $order_way_tiles[] = $feature_tile($w['icon'], $w['t
 // shop page, so the shared parts and the other pages stand without it.
 $shop_on = defined('ECOMMERCE') && ECOMMERCE;
 $order_more = $shop_on
-    ? array($link(lang('Order for pickup'), '{{page:shop}}', 'btn btn-primary rounded-pill px-4 mt-3'))
+    ? array($link(lang('Order for pickup'), '{{page:shop}}', 'btn btn-primary px-4 mt-3'))
     : array();
 
 $public_pages[] = array(
@@ -604,7 +604,7 @@ $public_pages[] = array(
     'meta_description' => lang('Bread, pastries and cakes for cafés, restaurants, hotels and offices, baked that morning and delivered before you open.'),
     'tree'             => $page(array(
         $page_header(lang('Wholesale'), lang('We bake for cafés, restaurants, hotels and offices across town, every morning and delivered before you open.'), array(
-            $link(lang('Send a wholesale enquiry'), '{{page:wholesale_enquiry}}', 'btn btn-primary rounded-pill px-4 mt-3'),
+            $link(lang('Send a wholesale enquiry'), '{{page:wholesale_enquiry}}', 'btn btn-primary px-4 mt-3'),
         )),
         $el('section', 'py-5', lang('Our Ranges'), array(
             $container(array(
@@ -617,7 +617,7 @@ $public_pages[] = array(
                 lang('Orders change by e-mail until 14:00 the day before; the van comes before eight every delivery day.'),
             ),
             $photo('wholesale', 1200, 900), lang('The delivery van at the back door, loaded with crates of bread'), false,
-            array($link(lang('Send a wholesale enquiry'), '{{page:wholesale_enquiry}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('Send a wholesale enquiry'), '{{page:wholesale_enquiry}}', 'btn btn-outline-primary px-4')),
             lang('delivery, minimum order, invoice, account, samples'), 'py-5 bg-body-tertiary'),
     )),
 );
@@ -658,7 +658,7 @@ $public_pages[] = array(
                         )),
                         $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                         $hours_list('list-unstyled mb-4'),
-                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($bakery['address']), 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($bakery['address']), 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                     ), '', '5'),
                     $col(array($framed($photo('visit', 1400, 1050), lang('The bakery\'s shop front with its striped awning on the market square'))), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -717,7 +717,7 @@ $public_pages[] = array(
                         $heading('h2', lang('A question about an order or a bake?'), 'pbk-display h4 mb-1'),
                         $para(lang('Write to us and a baker answers, usually the same day.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),

@@ -85,7 +85,7 @@ function test_comment_mails_carry_source()
 		$start = strpos($mail, 'function ' . $function . '(');
 		pg_assert_true($start !== false, $function . ' is found');
 		$next = strpos($mail, "\nfunction ", $start + 10);
-		$body = substr($mail, $start, ($next === false) ? null : $next - $start);
+		$body = substr($mail, $start, ($next === false) ? strlen($mail) : $next - $start);
 		pg_assert_contains("'source' => 'comment'", $body, $function . ' queues its e-mail as a comment\'s');
 	}
 }

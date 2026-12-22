@@ -36,6 +36,9 @@ if (!ws_mail_reads_ready()) {
     output_error(lang('The workspace is not installed yet: the database has to be updated first.'));
 }
 
+// The screen changes no channel, so each is read once for all that asks.
+ws_mail_list_hold_channels($viewer);
+
 if (!ws_mail_list_visible($viewer)) {
     log_activity(lang('access denied to the workspace'), $_SESSION['sessionusername'] ?? '');
     output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
@@ -53,7 +56,14 @@ if ($open > 0) {
     $pane = ws_mail_pane_page_html(ws_mail_pane_open($viewer, $open), $base, ws_mail_list_page_url($filters), ws_enabled());
 }
 
-$list = ws_mail_list($viewer, $filters, $now);
+// Blocked e-mail and Drafts draw their own lists, so the conversations are
+// not read for them.
+$list = array('rows' => array(), 'next' => '');
+
+if (!in_array($filters['view'], array('blocked', 'drafts'), true)) {
+    $list = ws_mail_list($viewer, $filters, $now);
+}
+
 $boxes = ws_mail_list_boxes($viewer);
 $transports = ws_mail_list_transports($viewer);
 

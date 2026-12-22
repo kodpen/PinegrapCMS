@@ -42,7 +42,7 @@ function bell_edoc_js_function($name)
 		return '';
 	}
 	$end = strpos($source, "\nfunction ", $start + 10);
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 function bell_edoc_card_handler()

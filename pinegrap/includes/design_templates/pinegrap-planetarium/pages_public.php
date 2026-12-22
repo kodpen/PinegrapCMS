@@ -34,7 +34,7 @@ $public_pages = array();
 // A pill that says its meaning with an icon and a word, never the colour
 // alone (the blocks' own pill).
 $sky_pill = function ($class, $icon_name, $text) use ($el, $icon, $span) {
-    return $el('span', 'badge rounded-pill text-wrap ' . $class, lang('Status Badge'), array(
+    return $el('span', 'badge text-wrap ' . $class, lang('Status Badge'), array(
         $icon($icon_name, 'me-1'),
         $span($text, '', lang('Text')),
     ));
@@ -51,8 +51,8 @@ $sky_time = function ($at, $class, $name) use ($el, $attr) {
 // What an object needs to be seen: the eye, binoculars or a telescope.
 $seen_with = function ($need) use ($sky_pill) {
     $look = array(
-        'eye'   => array('bg-success-subtle text-success-emphasis', 'bi-eye-fill', lang('Naked eye')),
-        'bino'  => array('bg-info-subtle text-info-emphasis', 'bi-binoculars-fill', lang('Binoculars')),
+        'eye'   => array('bg-secondary-subtle text-secondary-emphasis', 'bi-eye-fill', lang('Naked eye')),
+        'bino'  => array('bg-body-secondary text-body-emphasis', 'bi-binoculars-fill', lang('Binoculars')),
         'scope' => array('bg-primary-subtle text-primary-emphasis', 'bi-search', lang('Telescope')),
     );
     return $sky_pill($look[$need][0], $look[$need][1], $look[$need][2]);
@@ -165,12 +165,12 @@ $tonight_block = function ($id, $top, $class = 'py-5')
 $shows_block = function ($id) use ($el, $heading, $para, $link, $container, $widget, $searchable, $attr, $audience_titles, $query) {
     $days = array(
         $el('li', '', lang('Day Item'), array(
-            $link(lang('Today'), '{{page:shows}}', 'btn btn-sm rounded-pill btn-primary', array($attr('aria-current', 'date'))),
+            $link(lang('Today'), '{{page:shows}}', 'btn btn-sm btn-primary', array($attr('aria-current', 'date'))),
         )),
     );
     foreach ($audience_titles as $title) {
         $days[] = $el('li', '', lang('Day Item'), array(
-            $link($title, '{{page:shows}}?' . $query(array('audience' => $title)), 'btn btn-sm rounded-pill btn-outline-secondary'),
+            $link($title, '{{page:shows}}?' . $query(array('audience' => $title)), 'btn btn-sm btn-outline-secondary'),
         ));
     }
     return $el('section', 'py-5', lang('Dome Shows'), array(

@@ -10,7 +10,7 @@ module: site_capability
 - "A page where members post recipes, members only" is the forum, or `add_form` with access registration.
 
 ## How is it cut?
-- `pg_site_capability_template()`, pure, over the kit's own cut `pg_site_kit_cut()` (taken out of `pg_site_kit_template()`): one builder for both, and the one a run's capabilities (SC5b) are to use.
+- `pg_site_capability_template()`, pure, over the kit's own cut `pg_site_kit_cut()` (taken out of `pg_site_kit_template()`): one builder for both, and for a "Describe it" run's capabilities (`site-run-capabilities.md`).
 - A band the template's pages share, a widget not carried and a link to a page not made go, with whatever is left holding nothing or a heading alone; a link to the home page stays. A widget of no one page (a board's count) comes when a page places it; the newsletter band does not, its form page is not made.
 - A band spaced by the template's own class gets `pt-5` / `pb-5`: the template's User Styles do not come, the site's theme gives the look.
 - Of the template's catalog and contact groups only what the pages name comes. A page that sells (`tickets`) goes while the shop is off, and a capability never switches the shop on.

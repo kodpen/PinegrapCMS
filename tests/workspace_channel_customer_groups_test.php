@@ -41,7 +41,7 @@ function workspace_channel_customer_groups_test_action($action)
 
 	$end = strpos($source, "\n        case '", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function workspace_channel_customer_groups_test_input($type, $id)

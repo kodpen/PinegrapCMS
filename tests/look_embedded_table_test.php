@@ -25,7 +25,7 @@ function look_embedded_table_css_block()
 	pg_assert_true($start !== false, 'the block is in backend.src.css');
 	$end = strpos($css, '/* ====', $start + 10);
 
-	return substr($css, $start, ($end === false) ? null : $end - $start);
+	return substr($css, $start, ($end === false) ? strlen($css) : $end - $start);
 }
 
 function test_embedded_table_block_reads_the_list_tokens()

@@ -49,8 +49,8 @@ $release_pages[] = array(
         // The newest album in depth before the list (Music: Release Hero);
         // the list is under it.
         $release_hero('nightbus', 'mu-discography-album', 'h2', 'py-5', array(
-            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-primary rounded-pill px-4'),
-            $link(lang('Press Kit'), '{{page:press}}', 'btn btn-outline-secondary rounded-pill px-4'),
+            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-primary px-4'),
+            $link(lang('Press Kit'), '{{page:press}}', 'btn btn-outline-secondary px-4'),
         )),
         $el('section', 'py-5 border-top', lang('Discography'), array(
             $container(array(
@@ -242,14 +242,14 @@ $release_widgets['release_detail'] = array(
                             $photo('cover-' . $release_sample_key, 1200, 1200), $release_sample['title']),
                     ), '', '5'),
                     $col(array(
-                        $span($formats[$release_sample['format']]['title'], 'pmu-eyebrow badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Format'), $bind('format')),
+                        $span($formats[$release_sample['format']]['title'], 'pmu-eyebrow badge bg-primary-subtle text-primary-emphasis mb-2', lang('Format'), $bind('format')),
                         $heading('h1', $release_sample['title'], 'pmu-display display-5 mb-1', $bind('title')),
                         $para($release_sample['note'], 'fw-semibold mb-1', $bind('note')),
                         $para($length_text($release_sample_key), 'small text-body-secondary mb-3', $bind('length')),
                         $para($release_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $mu_record_link(lang('Listen now'), 'listen_url', 'btn btn-primary rounded-pill px-4'),
-                            $mu_record_link(lang('Watch the video'), 'video_url', 'btn btn-outline-primary rounded-pill px-4'),
+                            $mu_record_link(lang('Listen now'), 'listen_url', 'btn btn-primary px-4'),
+                            $mu_record_link(lang('Watch the video'), 'video_url', 'btn btn-outline-primary px-4'),
                         )),
                         $track_list($release_sample_key),
                         $mu_long_field(lang('Credits'), 'credits', $release_sample['credits']),
