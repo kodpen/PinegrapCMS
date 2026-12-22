@@ -935,3 +935,103 @@ function pg_page_revisions_sweep()
 
     return $out;
 }
+
+/**
+ * Saves a visual-designer page as it is stored but for what $changes names
+ * (tree_json, page_publish_at and the rest of pg_designer_save_page()'s
+ * keys), in $user's name. The one writer behind the Site API's restore and
+ * publish times and behind the cards an assistant proposes them with: the
+ * page's times are left out unless they are named, a page open in the
+ * editor waits, since that tab's next save would put its copy back, and the
+ * save's own refusals (a prototype's approval, an experiment) come back in
+ * its words.
+ *
+ * @param array $page    pg_design_ai_page()
+ * @param array $changes fields of the save
+ * @param array $user    id, role, username
+ * @param bool  $dry_run every check and no write
+ * @return array ok, code ('' | open | unread | refused), error, saved (the save's answer)
+ */
+function pg_page_rewrite($page, $changes, $user, $dry_run)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+
+    $fail = function ($code, $error) {
+        return array('ok' => false, 'code' => $code, 'error' => $error, 'saved' => null);
+    };
+
+    if (!pg_collab_may_edit_page('', $page['page_id'])) {
+        return $fail('open', lang('Somebody has this page open in the Page Design Studio. Try again when they are done, or make the change there.'));
+    }
+
+    $fields = pg_design_ai_page_fields($page);
+
+    if (!$fields) {
+        return $fail('unread', lang('The page could not be read.'));
+    }
+
+    // The editor's copy of a stored time is rounded to the minute: a time
+    // not named keeps the stored one to the second.
+    unset($fields['page_publish_at'], $fields['page_unpublish_at']);
+    $fields = array_merge($fields, $changes);
+
+    // The save writes its log lines in the name of the signed-in person.
+    $saved = pg_page_bundle_as_person($user, function () use ($page, $fields, $user, $dry_run) {
+        return pg_designer_save_page($page['style_id'], $fields, $user, $dry_run);
+    });
+
+    return empty($saved['ok'])
+        ? array('saved' => $saved) + $fail('refused', implode(' ', (array) $saved['errors']))
+        : array('ok' => true, 'code' => '', 'error' => '', 'saved' => $saved);
+}
+
+/**
+ * Puts a revision's layout back on its page: a new publish with the source
+ * restore, live at once unless the page is a draft. The page's settings,
+ * its draft state and its times stay. What the page shows until then is the
+ * newest revision once this returns, so History can put it back. A page that
+ * has this layout already is not written.
+ *
+ * @param array $page     pg_design_ai_page()
+ * @param array $revision pg_page_revision_get() of that page
+ * @param array $user     id, role, username
+ * @param bool  $dry_run  every check and no write
+ * @return array pg_page_rewrite()'s answer with changed
+ */
+function pg_page_revision_restore($page, $revision, $user, $dry_run)
+{
+    $changed = ((string) $page['tree_json'] !== (string) $revision['tree_json']);
+    $fields = array('tree_json' => (string) $revision['tree_json'], 'revision_source' => 'restore');
+    $done = pg_page_rewrite($page, $fields, $user, true);
+
+    if ($done['ok'] && $changed && !$dry_run) {
+        pg_page_revision_keep_stored($page['page_id']);
+        $done = pg_page_rewrite($page, $fields, $user, false);
+    }
+
+    return $done + array('changed' => $changed);
+}
+
+/**
+ * Records a page's stored layout when its newest revision holds another
+ * one: a designer's note is written on the page without a revision.
+ *
+ * @param int $page_id
+ */
+function pg_page_revision_keep_stored($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (!pg_page_revisions_ready()) {
+        return;
+    }
+
+    pg_page_revision_seed($page_id);
+    $row = db_item("SELECT page_style, page_tree_json, page_tree_code, page_user FROM page WHERE page_id = '$page_id' LIMIT 1");
+    $newest = (string) db_value("SELECT tree_hash FROM page_revisions WHERE page_id = '$page_id' ORDER BY revision_no DESC LIMIT 1");
+
+    if (is_array($row) && ((string) $row['page_tree_json'] !== '') && ($newest !== sha1((string) $row['page_tree_json']))) {
+        pg_page_revision_record($page_id, (int) $row['page_style'], (string) $row['page_tree_json'], (string) $row['page_tree_code'], (int) $row['page_user']);
+    }
+}

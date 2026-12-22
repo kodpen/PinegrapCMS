@@ -563,6 +563,32 @@ function api_design_save_as_owner($design_id, $fields, $owner) {
 
 }
 
+// What the save answered to a rehearsal of pg_page_rewrite(), or the right
+// refusal.
+function api_design_rewrite_or_fail($done, $field = null) {
+
+	if ($done['code'] === 'open') {
+
+		api_fail(409, 'page_open_in_editor', $done['error']);
+
+	}
+
+	if ($done['code'] === 'unread') {
+
+		api_fail_server($done['error']);
+
+	}
+
+	if (!$done['ok']) {
+
+		api_fail_validation($done['error'], $field);
+
+	}
+
+	return $done['saved'];
+
+}
+
 // The publish time and the time to come off the site as sent, read as unix
 // times: only the ones in the request, 0 for a clear (null or "").
 function api_design_times_in($params) {
@@ -1455,23 +1481,11 @@ function api_design_pages_update($params) {
 	$plan = api_design_times_plan_or_fail($times, $stored, api_design_page_is_draft($page['page_folder']),
 		((string)$stored['page_home'] === 'yes'), $page['page_name'], false);
 
-	api_design_page_free_or_fail($page);
-
-	$fields = pg_design_ai_page_fields($page);
-
-	if (!$fields) {
-
-		api_fail_server(lang('The page could not be read.'));
-
-	}
-
-	// A time not sent keeps the stored one to the second; the editor's copy
-	// of it is rounded to the minute.
-	unset($fields['page_publish_at'], $fields['page_unpublish_at']);
+	$changes = array();
 
 	foreach ($times as $field => $time) {
 
-		$fields['page_' . $field] = $time;
+		$changes['page_' . $field] = $time;
 
 	}
 
@@ -1479,13 +1493,7 @@ function api_design_pages_update($params) {
 
 	$user = api_design_user_of($owner);
 
-	$check = pg_designer_save_page($page['style_id'], $fields, $user, true);
-
-	if (!$check['ok']) {
-
-		api_fail_validation(implode(' ', $check['errors']));
-
-	}
+	$check = api_design_rewrite_or_fail(pg_page_rewrite($page, $changes, $user, true));
 
 	api_dry_run_stop('updated', 'design_page', array(
 		'id'           => (int)$page['page_id'],
@@ -1495,11 +1503,11 @@ function api_design_pages_update($params) {
 		'warnings'     => array_values($check['warnings'])
 	));
 
-	$saved = api_design_save_as_owner($page['style_id'], $fields, $owner);
+	$saved = pg_page_rewrite($page, $changes, $user, false);
 
 	if (!$saved['ok']) {
 
-		api_fail_server(implode(' ', $saved['errors']));
+		api_fail_server($saved['error']);
 
 	}
 
@@ -1664,36 +1672,17 @@ function api_design_revisions_restore($params) {
 
 	}
 
-	api_design_page_free_or_fail($page);
-
-	$fields = pg_design_ai_page_fields($page);
-
-	if (!$fields) {
-
-		api_fail_server(lang('The page could not be read.'));
-
-	}
-
-	unset($fields['page_publish_at'], $fields['page_unpublish_at']);
-
-	$fields['tree_json']       = (string)$revision['tree_json'];
-	$fields['revision_source'] = 'restore';
-
-	// The page already has this layout: nothing to put back, and nothing is
-	// written or recorded.
-	$changed = ((string)$page['tree_json'] !== (string)$revision['tree_json']);
-
 	$owner = $app['owner'];
 
 	$user = api_design_user_of($owner);
 
-	$check = pg_designer_save_page($page['style_id'], $fields, $user, true);
+	// The page already has this layout: nothing to put back, and nothing is
+	// written or recorded.
+	$plan = pg_page_revision_restore($page, $revision, $user, true);
 
-	if (!$check['ok']) {
+	$check = api_design_rewrite_or_fail($plan, 'no');
 
-		api_fail_validation(implode(' ', $check['errors']), 'no');
-
-	}
+	$changed = $plan['changed'];
 
 	api_dry_run_stop('restored', 'design_page', array(
 		'id'            => (int)$page['page_id'],
@@ -1709,13 +1698,15 @@ function api_design_revisions_restore($params) {
 
 	if ($changed) {
 
-		$saved = api_design_save_as_owner($page['style_id'], $fields, $owner);
+		$done = pg_page_revision_restore($page, $revision, $user, false);
 
-		if (!$saved['ok']) {
+		if (!$done['ok']) {
 
-			api_fail_server(implode(' ', $saved['errors']));
+			api_fail_server($done['error']);
 
 		}
+
+		$saved = $done['saved'];
 
 		$warnings = $saved['warnings'];
 
@@ -2203,14 +2194,20 @@ function api_design_prototype_comment_schema() {
 
 }
 
-// The checks both reads share: the owner, the design; then the rows of
-// $table for it, filtered and cursor paged by id, newest first ($ready false
+// The checks both reads share: $owner, the person they are read for, and the
+// design; then the rows of $table for it, filtered and cursor paged by id, newest first ($ready false
 // gives none).
-function api_design_prototype_review_rows($params, $table, $ready, $where = array()) {
+function api_design_prototype_review_rows($owner, $params, $table, $ready, $where = array()) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
 
 	api_design_prototype_links_ready();
 
-	api_design_designer_or_fail(lang('Only administrators and designers can share a prototype.'));
+	if (!pg_designer_is_full($owner)) {
+
+		api_fail(403, 'forbidden', lang('Only administrators and designers can share a prototype.'));
+
+	}
 
 	$design_id = (int)$params['id'];
 
@@ -2268,9 +2265,11 @@ function api_design_prototype_review_rows($params, $table, $ready, $where = arra
 
 }
 
-function api_design_prototype_verdicts_list($params) {
+// The answers on a design's prototype as $owner may read them, with the page
+// of the list: rows, limit, next.
+function api_design_prototype_verdicts_read($owner, $params) {
 
-	$read = api_design_prototype_review_rows($params, 'prototype_verdicts', pg_proto_approval_ready());
+	$read = api_design_prototype_review_rows($owner, $params, 'prototype_verdicts', pg_proto_approval_ready());
 
 	$page_ids = array();
 	$pairs = array();
@@ -2305,13 +2304,21 @@ function api_design_prototype_verdicts_list($params) {
 
 	}
 
-	api_ok_list($out, $read['limit'], $read['next']);
+	return array('rows' => $out) + $read;
+
+}
+
+function api_design_prototype_verdicts_list($params) {
+
+	$read = api_design_prototype_verdicts_read(api_current_app()['owner'], $params);
+
+	api_ok_list($read['rows'], $read['limit'], $read['next']);
 
 }
 
 function api_design_prototype_comments_list($params) {
 
-	$read = api_design_prototype_review_rows($params, 'prototype_comments', pg_proto_comments_ready(), empty($params['resolved']) ? array("resolved_at = 0") : array());
+	$read = api_design_prototype_review_rows(api_current_app()['owner'], $params, 'prototype_comments', pg_proto_comments_ready(), empty($params['resolved']) ? array("resolved_at = 0") : array());
 
 	$out = array();
 
