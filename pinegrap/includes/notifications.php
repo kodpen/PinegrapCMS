@@ -425,7 +425,7 @@ function pg_notification_visible($notification, $rights)
 	// An order that did not get its automatic invoice: for whoever may use
 	// the ERP and open the order screen, where it is issued.
 	if ($action == 'erp_auto_invoice') {
-		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp'] && !empty($rights['manage_ecommerce']));
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && pg_notification_auto_invoice_open_to($rights));
 	}
 
 	// A product sold at a loss: for whoever may use the ERP, as only they see
@@ -437,6 +437,14 @@ function pg_notification_visible($notification, $rights)
 	// Anything else - a message written by the software itself - is for
 	// everybody who can sign in.
 	return true;
+}
+
+// Who the notice of an order not invoiced is for: the accounting right to
+// issue the invoice and the commerce right View Order asks for, where the
+// notice leads. Pure.
+function pg_notification_auto_invoice_open_to($rights)
+{
+	return !empty($rights['manage_erp']) && !empty($rights['manage_ecommerce']);
 }
 
 // A customer's WhatsApp message: the manager role and up see every one; the

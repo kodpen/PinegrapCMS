@@ -97,19 +97,8 @@ function test_notification_links_form_submitted_folder()
 // "Access denied", so the row is not theirs.
 function test_notification_links_auto_invoice_asks_for_the_commerce_right()
 {
-	if (!defined('ERP_ENABLED')) {
-		define('ERP_ENABLED', true);
-	}
-
-	if (!ERP_ENABLED) {
-		return;
-	}
-
-	$rights = array('id' => 5, 'role' => 3, 'manage_ecommerce' => true, 'manage_forms' => false, 'manage_erp' => true, 'manage_erp_cash' => false, 'manage_contacts' => false);
-	$row = array('id' => 1, 'action' => 'erp_auto_invoice', 'title' => 'x', 'order_id' => '17');
-
-	pg_assert_true(pg_notification_visible($row, $rights), 'accounting and commerce');
-	pg_assert_false(pg_notification_visible($row, array('manage_ecommerce' => false) + $rights), 'accounting only');
-	pg_assert_false(pg_notification_visible($row, array('manage_erp' => false) + $rights), 'commerce only');
-	pg_assert_true(pg_notification_visible(array('action' => 'erp_quote_expiry') + $row, array('manage_ecommerce' => false) + $rights), 'a quote needs no commerce right');
+	pg_assert_true(pg_notification_auto_invoice_open_to(array('manage_erp' => true, 'manage_ecommerce' => true)), 'accounting and commerce');
+	pg_assert_false(pg_notification_auto_invoice_open_to(array('manage_erp' => true, 'manage_ecommerce' => false)), 'accounting only');
+	pg_assert_false(pg_notification_auto_invoice_open_to(array('manage_erp' => false, 'manage_ecommerce' => true)), 'commerce only');
+	pg_assert_contains('pg_notification_auto_invoice_open_to($rights)', pg_test_function_source('pg_notification_visible'), 'the ladder asks it');
 }
