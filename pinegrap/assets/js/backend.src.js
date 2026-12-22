@@ -1182,7 +1182,7 @@ $(document).ready(function () {
     function pgParasutOrderExport(form, $button) {
         // The hidden input named "action" shadows form.action.
         var url = form.getAttribute('action');
-        var $overlay = $('<div class="pg-parasut-export-wait" role="status" style="z-index: 999;background: color-mix(in srgb, var(--pg-bg-body) 70%, transparent);color: var(--pg-fg-body);position: fixed;inset: 0;display: flex;align-items: center;justify-content: center;gap: 1rem;backdrop-filter: blur(4px);font-size: 1.5rem;"></div>');
+        var $overlay = $('<div class="pg-parasut-export-wait" role="status" style="z-index: 999;background: color-mix(in srgb, var(--pg-bg-body) 70%, var(--pg-wash-base, transparent));color: var(--pg-fg-body);position: fixed;inset: 0;display: flex;align-items: center;justify-content: center;gap: 1rem;backdrop-filter: blur(4px);font-size: 1.5rem;"></div>');
         $overlay.append('<span class="spinner-border" aria-hidden="true"></span>', $('<span></span>').text($button.attr('data-wait-text') || lang('Please Wait')));
         $('body').prepend($overlay).css('overflow', 'hidden');
 
