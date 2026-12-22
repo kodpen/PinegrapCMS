@@ -4,8 +4,9 @@
  *
  * Tests for the focus of a visitor who uses the keyboard, in the site's
  * scripts: a comment control that goes with its press (frontend.src.js and
- * its hand-made twin). The code runs under Node with a small stand-in for
- * the page; skips when Node is not available.
+ * its hand-made twin) and the browser AI's summary button
+ * (assets/js/pg_ai_summary.js). The code runs under Node with a small
+ * stand-in for the page; skips when Node is not available.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -99,4 +100,51 @@ JS
 
 	pg_assert_same(3, substr_count($source, ' focus_comment('), 'frontend.src.js: the three controls hand the focus on');
 	pg_assert_same(3, substr_count($min, 'pgCF('), 'frontend.min.js: the three controls hand the focus on');
+}
+
+// The summary button stays able to hold the focus while the browser works,
+// and hands it to the summary when it goes; a download is told in steps.
+function test_visitor_focus_goes_from_the_summary_button_to_the_summary()
+{
+	$page = <<<'JS'
+var told = [], out = null;
+function el(tag) {
+    var a = {}, c = {}, text = '';
+    var e = { tagName: tag, nodeType: 1, a: a, c: c, hidden: false, kids: [], heard: {},
+        getAttribute: function (n) { return n in a ? a[n] : null; }, setAttribute: function (n, v) { a[n] = v; }, removeAttribute: function (n) { delete a[n]; }, hasAttribute: function (n) { return n in a; },
+        classList: { add: function (n) { c[n] = 1; }, remove: function (n) { delete c[n]; } },
+        appendChild: function (k) { e.kids.push(k); if (e === box) { told.push(k.textContent); } }, addEventListener: function (t, f) { e.heard[t] = f; },
+        matches: function () { return false; }, closest: function () { return article; }, querySelector: function () { return box; }, focus: function () { document.activeElement = e; } };
+    Object.defineProperty(e, 'textContent', { get: function () { return text; }, set: function (v) { text = v; e.kids = []; } });
+    return e;
+}
+var article = el('ARTICLE'), box = el('ASIDE'), button = el('BUTTON');
+article.firstChild = { nodeType: 3, nodeValue: 'A long post.', nextSibling: null };
+button.parentNode = article; button.disabled = false;
+function Element() {} Element.prototype.closest = function () {};
+var document = { readyState: 'complete', title: 'Post', activeElement: null, body: el('BODY'), documentElement: el('HTML'),
+    querySelectorAll: function () { return [button]; }, querySelector: function () { return null; }, createElement: function (t) { return el(t.toUpperCase()); }, createTextNode: function (t) { return { textContent: t }; }, getElementById: function () { return null; } };
+var window = { Promise: Promise, Summarizer: { availability: function () { return Promise.resolve('available'); }, create: function (o) {
+    o.monitor({ addEventListener: function (t, f) { for (var i = 0; i <= 100; i++) { f({ loaded: i / 100 }); } } });
+    during = [button.disabled, button.a['aria-disabled'], button.a['aria-busy']];
+    return Promise.resolve({ summarize: function () { return FAIL ? Promise.reject(new Error('no')) : Promise.resolve('* one\n* two'); } });
+} } };
+var during = null;
+JS;
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_summary.js');
+	$end = "\nsetTimeout(function () { button.focus(); button.heard.click({ preventDefault: function () {} }); setTimeout(function () {"
+		. " console.log(JSON.stringify([during, document.activeElement === box, box.a.tabindex || '', document.activeElement === button, button.a['aria-disabled'] || '', button.hidden, told.length])); }, 20); }, 20);";
+
+	$out = visitor_focus_script_test_run("var FAIL = false;\n" . $page . "\n" . $code . $end);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, 'true', 'true'), $out[0], 'while the browser works the button is marked, not disabled');
+	pg_assert_same(array(true, '-1'), array($out[1], $out[2]), 'the summary takes the focus');
+	pg_assert_true($out[6] <= 16, 'the download is told in steps of ten percent, not a hundred times: ' . $out[6]);
+
+	$out = visitor_focus_script_test_run("var FAIL = true;\n" . $page . "\n" . $code . $end);
+	pg_assert_same(array(true, '', false), array($out[3], $out[4], $out[5]), 'after a failure the button is ready again and holds the focus');
 }

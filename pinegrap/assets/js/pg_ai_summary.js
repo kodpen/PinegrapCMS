@@ -204,14 +204,22 @@
         var text = textOf(sourceOf(button));
         if (!text) return;
 
+        // Marked, not disabled: a browser takes the focus from a disabled
+        // button, and Tab starts again at the top of the page. The click
+        // handler leaves a busy button alone.
         button.setAttribute('aria-busy', 'true');
-        if ('disabled' in button) button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
+        button.classList.add('disabled');
         setStatus(box, label('The browser is summarizing the post...'));
 
+        // The box is read out at each change: a step of ten percent, not one.
+        var told = -1;
         var monitor = function (m) {
             m.addEventListener('downloadprogress', function (event) {
-                var share = Math.max(0, Math.min(1, Number(event.loaded) || 0));
-                setStatus(box, label('Downloading the AI model: {n}%').replace('{n}', String(Math.round(share * 100))));
+                var share = Math.floor(Math.max(0, Math.min(1, Number(event.loaded) || 0)) * 10) * 10;
+                if (share === told) return;
+                told = share;
+                setStatus(box, label('Downloading the AI model: {n}%').replace('{n}', String(share)));
             });
         };
         var summarizerOptions = options({ sharedContext: document.title, monitor: monitor });
@@ -250,12 +258,19 @@
             });
         }).then(function (list) {
             if (!list.length) throw new Error('empty');
+            var held = document.activeElement === button;
             render(box, list);
             conceal(button);
+            // The button goes; its focus goes to the summary.
+            if (held) {
+                if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+                box.focus();
+            }
         }, function () {
             setStatus(box, label('The summary could not be made in this browser.'));
             button.removeAttribute('aria-busy');
-            if ('disabled' in button) button.disabled = false;
+            button.removeAttribute('aria-disabled');
+            button.classList.remove('disabled');
         });
     }
 
