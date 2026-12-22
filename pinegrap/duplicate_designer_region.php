@@ -30,6 +30,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM cregion WHERE cregion_id 
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('region', $id);
+
 // A common region (a stale link, a type changed meanwhile, a hand-typed id)
 // is copied by its own screen, which keeps the type and copies the shared
 // component of a converted one; here it became a designer region copy of
@@ -75,5 +79,8 @@ $liveform = new liveform('edit_designer_region');
 
 $liveform->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('designer region') )) );
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $new_id);
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $new_id;
+pg_duplicate_remember('region', $id, $new_id, $copy_url, $liveform);
+
+header('Location: ' . URL_SCHEME . HOSTNAME . $copy_url);
 ?>
