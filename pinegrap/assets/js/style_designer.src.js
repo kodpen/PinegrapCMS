@@ -5452,7 +5452,7 @@ const StyleDesigner = (function () {
                 '<span class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></span>' +
                 esc(_sdT('Comments are off for this page: the widget draws nothing until they are on.')) +
             '</div>' +
-            '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-1" data-sd-cmt-on="1">' +
+            '<button type="button" class="pg-button pg-button-sm pg-button-quiet sd-ws-on" data-sd-cmt-on="1">' +
                 '<span class="bi bi-toggle-on me-1" aria-hidden="true"></span>' + esc(_sdT('Turn comments on')) +
             '</button>';
     }

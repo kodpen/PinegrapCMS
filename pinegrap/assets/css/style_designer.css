@@ -1702,8 +1702,10 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-ws .pg-seg-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sd-ws .pg-seg-item[data-sd-ws="widget"] { color: var(--sd-success); }
 /* A warning about the widget, on top of its part's panel. */
-.sd-ws-note { display: block; margin: 0 12px 6px; padding: 0; }
+.sd-prop-row.sd-ws-note { display: block; margin: 0 12px 8px; padding: 0; }
 .sd-ws-warn { margin-top: 3px; color: var(--sd-warning); font-size: 11.5px; line-height: 1.45; }
+.sd-ws-on, .sd-ws-on:hover { width: 100%; margin-top: 6px; color: var(--sd-text); background: var(--sd-raised-bg-2); box-shadow: inset 0 0 0 1px var(--sd-border-strong); }
+.sd-ws-on:hover { background: color-mix(in srgb, var(--sd-text) 6%, var(--sd-raised-bg-2)); }
 /* The head over the Options search: the identity row, then the tabs. */
 .sd-props-head { flex-shrink: 0; background: var(--sd-panel-bg); }
 .sd-props-head[hidden] { display: none; }
@@ -3058,6 +3060,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-ov-search-box input,
 .sd-props-search-wrap input {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     background: transparent;
