@@ -7242,3 +7242,57 @@ function pg_cf_article_suggest_script()
          . '});};'
          . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind);else bind();})();</script>';
 }
+
+// ── A form that is a quiz ───────────────────────────────────────────────
+//
+// custom_form_pages.quiz makes the fields with form_fields.quiz_question
+// questions; the share answered with their quiz_answer is forms.quiz_score.
+
+/**
+ * The score of a quiz form's answers, in percent: the questions answered
+ * right of those the visitor was asked, 100 with no question. Pure.
+ *
+ * @param array $fields form_fields rows (id, type, quiz_question, quiz_answer)
+ * @param array $values the answers by field id, a list for several choices
+ * @param array $hidden the fields the visitor was not shown, id => true
+ *                      (pg_cf_shown_when_hidden())
+ * @return int
+ */
+function pg_cf_quiz_score($fields, $values, $hidden = array())
+{
+    $questions = 0;
+    $right = 0;
+
+    foreach ((array) $fields as $field) {
+        if (((int) $field['quiz_question'] !== 1) || isset($hidden[$field['id']])) {
+            continue;
+        }
+
+        $questions++;
+
+        if (pg_cf_quiz_right($field, isset($values[$field['id']]) ? $values[$field['id']] : '')) {
+            $right++;
+        }
+    }
+
+    return ($questions > 0) ? (int) round($right / $questions * 100) : 100;
+}
+
+/**
+ * Whether a question's answer is its correct one; of several choices, one
+ * of them is enough. Pure.
+ *
+ * @param array $field a form_fields row
+ * @param mixed $given the answer, or a list of them
+ * @return bool
+ */
+function pg_cf_quiz_right($field, $given)
+{
+    foreach (is_array($given) ? $given : array($given) as $value) {
+        if (mb_strtolower((string) prepare_form_data_for_input($value, $field['type'])) == mb_strtolower((string) $field['quiz_answer'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
