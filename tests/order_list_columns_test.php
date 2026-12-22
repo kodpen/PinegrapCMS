@@ -63,7 +63,7 @@ function test_order_list_customer_html()
 {
 	pg_assert_same('', pg_order_list_customer_html(''), 'no customer, an empty cell');
 	pg_assert_same('<span class="pg-orders-clip" title="Ada &lt;Lovelace&gt;">Ada &lt;Lovelace&gt;</span>', pg_order_list_customer_html('Ada <Lovelace>'), 'escaped, cut with its title');
-	pg_assert_contains('pg_order_list_customer_html($output_customer)', file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php'), 'the list draws the Customer cell with it');
+	pg_assert_contains('pg_order_list_customer_html($output_customer)', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_page_list.php'), 'the list draws the Customer cell with it');
 }
 
 function test_order_list_addresses_feed_the_pill_function()
