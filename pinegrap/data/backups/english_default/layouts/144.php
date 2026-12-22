@@ -169,7 +169,7 @@
 
         <!-- instructions -->
         <div class="form-group">
-            <label for="field_246"><?=$field['246']['label']?></label>
+            <label for="field_246"><?=h($field['246']['label'])?></label>
             <textarea name="field_246" id="field_246" class="form-control" placeholder="If there are any special delivery instructions, please let us know."></textarea>
         </div>
 

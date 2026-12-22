@@ -27,7 +27,7 @@
     <div class="col-sm-4">
     <!-- first_name -->
     <div class="form-group">
-        <label for="169"><?=$field['169']['label']?></label>
+        <label for="169"><?=h($field['169']['label'])?></label>
         <input type="text" name="169" id="169" class="form-control">
     </div>
     </div>
@@ -35,7 +35,7 @@
     <div class="col-sm-4">
     <!-- last_name -->
     <div class="form-group">
-        <label for="170"><?=$field['170']['label']?></label>
+        <label for="170"><?=h($field['170']['label'])?></label>
         <input type="text" name="170" id="170" class="form-control">
     </div>
     </div>
@@ -43,7 +43,7 @@
     <div class="col-sm-4">
     <!-- e-mail -->
     <div class="form-group">
-        <label for="171"><?=$field['171']['label']?></label>
+        <label for="171"><?=h($field['171']['label'])?></label>
         <input type="email" name="171" id="171" class="form-control">
     </div>
     </div>
