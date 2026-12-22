@@ -205,6 +205,9 @@
             }
 
             function pick(id, name) {
+                // A search still out was asked for the kind before.
+                window.clearTimeout(timer);
+                asked++;
                 value.id = id;
                 chosenText.textContent = name;
                 chosen.hidden = !id;
@@ -234,6 +237,7 @@
                 found.textContent = "";
                 said.textContent = "";
                 if (query.length < 2) {
+                    asked++;
                     return;
                 }
                 timer = window.setTimeout(function () {
@@ -242,16 +246,14 @@
                     $.ajax({
                         contentType: "application/json",
                         url: "api.php",
-                        data: JSON.stringify({action: "backend_search", search: query, offset: 0}),
+                        data: JSON.stringify({action: "backend_search", search: query, offset: 0, types: [k]}),
                         type: "POST",
                         dataType: "json"
                     }).done(function (answer) {
                         if (mine !== asked) {
                             return;
                         }
-                        var results = ((answer && answer.results) || []).filter(function (result) {
-                            return result.type === k;
-                        });
+                        var results = (answer && answer.results) || [];
                         if (!results.length) {
                             said.textContent = L.nothing;
                             return;
@@ -1127,7 +1129,7 @@
                 $.ajax({
                     contentType: "application/json",
                     url: "api.php",
-                    data: JSON.stringify({action: "backend_search", search: query, offset: 0}),
+                    data: JSON.stringify({action: "backend_search", search: query, offset: 0, types: data.types || []}),
                     type: "POST",
                     dataType: "json"
                 }).done(function (answer) {

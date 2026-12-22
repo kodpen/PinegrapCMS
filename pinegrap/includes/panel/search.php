@@ -5,7 +5,8 @@
  * Panel actions - the panel's search box.
  *
  *   backend_search  pages, files, products, contacts and the rest the user
- *                   may see, plus the screen shortcuts that match the query
+ *                   may see, plus the screen shortcuts that match the query;
+ *                   `types` (optional): only records of these kinds
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -499,7 +500,7 @@ function pg_panel_backend_search($request, $action)
         }
     }
 
-    $page = pg_panel_search_page($results, $offset, 20);
+    $page = pg_panel_search_page(pg_panel_search_of_types($results, pg_panel_search_asked_types($request)), $offset, 20);
 
     echo encode_json(array('status' => 'success', 'results' => $page['results'], 'actions' => $actions, 'has_more' => $page['has_more']));
     exit();
@@ -582,6 +583,46 @@ if (!defined('PG_PANEL_SEARCH_PER_TYPE')) {
     define('PG_PANEL_SEARCH_PER_TYPE', 100);
 }
 
+// The kinds of record the search reads, in the order that breaks a tie.
+function pg_panel_search_types()
+{
+    return array(
+        'page', 'file', 'menu', 'calendar', 'email_campaign', 'form', 'user',
+        'product', 'product_group', 'offer', 'order', 'style', 'contact',
+        'common_region', 'design_region', 'login_region', 'short_link',
+        'booking'
+    );
+}
+
+// The kinds a request names in `types`, or null when it names none and every
+// kind is meant. A kind the search does not know is left out, so a list of
+// unknown kinds alone finds nothing.
+function pg_panel_search_asked_types($request)
+{
+    if (!isset($request['types'])) {
+        return null;
+    }
+
+    $asked = is_array($request['types']) ? $request['types'] : array();
+
+    return array_values(array_filter(pg_panel_search_types(), function ($type) use ($asked) {
+        return in_array($type, $asked, true);
+    }));
+}
+
+// The results of $types, all of them for null. It only takes away from what
+// the viewer's own rights let each query read.
+function pg_panel_search_of_types($results, $types)
+{
+    if ($types === null) {
+        return $results;
+    }
+
+    return array_values(array_filter($results, function ($result) use ($types) {
+        return in_array($result['type'], $types, true);
+    }));
+}
+
 // One page of the merged results, $limit long from $offset, and whether
 // more follow. Each result has one fixed place (pg_panel_search_compare()),
 // so pages asked for at two offsets never share a result and together are
@@ -595,17 +636,15 @@ function pg_panel_search_page($results, $offset, $limit)
     );
 }
 
-// Order of two results: score high to low, then the type's place in the
-// list below, then id low to high. usort() is not stable before PHP 8.0,
+// Order of two results: score high to low, then the type's place in
+// pg_panel_search_types(), then id low to high. usort() is not stable before PHP 8.0,
 // so equal scores need the full tie-break to keep their place between calls.
 function pg_panel_search_compare($a, $b)
 {
-    static $types = array(
-        'page', 'file', 'menu', 'calendar', 'email_campaign', 'form', 'user',
-        'product', 'product_group', 'offer', 'order', 'style', 'contact',
-        'common_region', 'design_region', 'login_region', 'short_link',
-        'booking'
-    );
+    static $types = null;
+    if ($types === null) {
+        $types = pg_panel_search_types();
+    }
     if ($a['score'] != $b['score']) {
         return $a['score'] < $b['score'] ? 1 : -1;
     }

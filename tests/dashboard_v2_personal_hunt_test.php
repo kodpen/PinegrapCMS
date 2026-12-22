@@ -93,7 +93,8 @@ var document = {
 var timers = {list: [], run: function () { var list = this.list; this.list = []; list.forEach(function (t) { if (!t.off) { t.run(); } }); }};
 var window = {
 	setTimeout: function (run) { var t = {run: run}; timers.list.push(t); return t; },
-	clearTimeout: function (t) { if (t) { t.off = true; } }
+	clearTimeout: function (t) { if (t) { t.off = true; } },
+	requestAnimationFrame: function () {}
 };
 var software_token = "t";
 var ajax = {sent: []};
@@ -200,6 +201,63 @@ function test_dashboard_v2_pins_one_pick_at_a_time()
 	}
 
 	pg_assert_same(2, $res, 'the search and one pin save');
+}
+
+// A new goal's form with "Only for" shown: Orders (one product group) picked,
+// Visits (one page) beside it.
+function dashboard_v2_personal_hunt_test_goal_form()
+{
+	return 'var goals = {goals: [], stored: [], most: 12, locked: false, metrics: {orders: "Orders", visits: "Visits"}, spans: {month: "Month"},'
+		. ' narrow: {orders: "product_group", visits: "page"}, labels: {add: "Add", only: "Only for", nothing: "Nothing", failed: "No", save: "Save", cancel: "Cancel", find: {}}};'
+		. ' var body = new Node("div"); D.renderers.goals(body, goals, {id: "goals"});'
+		. ' body.byClass("pg-dash-personal-add")[0].click();'
+		. ' var metric = body.all(function (n) { return n.tagName === "SELECT"; })[0]; metric.value = "orders"; metric.fire("change");'
+		. ' var input = body.byClass("pg-dash-goal-only")[0].all(function (n) { return n.tagName === "INPUT"; })[0];'
+		. ' var offered = function () { return body.byClass("pg-dash-pin-choice-text").map(function (n) { return n.textContent; }); };'
+		. ' input.value = "shoe"; input.fire("input"); timers.run();';
+}
+
+// The search answers the best twenty of every kind, so "Only for" and "+ Pin"
+// name the kinds they can take: other kinds that match better filled the
+// page, and the field said nothing was found.
+function test_dashboard_v2_searches_name_their_kinds()
+{
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_goal_form()
+		. ' ajax.answer(0, {results: [{type: "product_group", id: 4, name: "Winter"}]});'
+		. ' out = [ajax.sent[0].request.types, offered()];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('product_group'), array('Winter')), $res, 'Only for');
+
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_pins()
+		. ' body.byClass("pg-dash-personal-add")[0].click();'
+		. ' var input = body.all(function (n) { return n.tagName === "INPUT"; })[0];'
+		. ' input.value = "pag"; input.fire("input"); timers.run();'
+		. ' out = ajax.sent[0].request.types;');
+	pg_assert_same(array('page'), $res, '+ Pin');
+}
+
+// "Only for": a search still out when another metric is picked, or when the
+// query is cut below two letters, listed records of the kind asked before,
+// and picking one narrowed the goal to a record of the wrong kind.
+function test_dashboard_v2_goal_only_for_drops_a_late_answer()
+{
+	$late = ' ajax.answer(0, {results: [{type: "product_group", id: 4, name: "Winter"}]}); out = offered();';
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_goal_form()
+		. ' metric.value = "visits"; metric.fire("change");' . $late);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $res, 'another metric picked');
+
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_goal_form()
+		. ' input.value = "s"; input.fire("input");' . $late);
+	pg_assert_same(array(), $res, 'the query cut short');
 }
 
 // "+ Pin": the query cut below two letters while its search was out still
