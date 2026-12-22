@@ -540,15 +540,17 @@ function pg_user_form_contact_problem_message($problem, $username = '')
  * the sent option. Hidden, password, file, button and disabled inputs keep
  * what the screen drew (the token, the account id, a role the editor may not
  * change). Fields not in $values keep their markup, except checkboxes and
- * radios, which a form does not send when unchecked. Pure.
+ * radios, which a form does not send when unchecked. With $only, a field
+ * it does not name keeps its markup whatever was sent. Pure.
  *
  * @param string $html
  * @param array $values  name => value as the form sent them
+ * @param string[]|null $only  the names of the fields to refill, null for all
  * @return string
  */
-function pg_user_form_refill($html, $values)
+function pg_user_form_refill($html, $values, $only = null)
 {
-    $html = preg_replace_callback('/<input\s[^>]*>/is', function ($match) use ($values) {
+    $html = preg_replace_callback('/<input\s[^>]*>/is', function ($match) use ($values, $only) {
         $tag = $match[0];
 
         if (!preg_match('/\sname="([^"]*)"/i', $tag, $name_match)) {
@@ -559,7 +561,8 @@ function pg_user_form_refill($html, $values)
         $type = preg_match('/\stype="([^"]*)"/i', $tag, $type_match) ? strtolower($type_match[1]) : 'text';
 
         if (in_array($type, array('hidden', 'password', 'file', 'submit', 'button', 'image', 'reset'), true)
-            || preg_match('/\sdisabled(\s|=|\/?>)/i', $tag)) {
+            || preg_match('/\sdisabled(\s|=|\/?>)/i', $tag)
+            || (($only !== null) && !in_array($name, $only, true))) {
             return $tag;
         }
 
@@ -587,12 +590,18 @@ function pg_user_form_refill($html, $values)
         return preg_replace('/\s*(\/?>)$/', $value_html . ' $1', $tag);
     }, $html);
 
-    return preg_replace_callback('/(<select\s[^>]*>)(.*?)(<\/select>)/is', function ($match) use ($values) {
+    return preg_replace_callback('/(<select\s[^>]*>)(.*?)(<\/select>)/is', function ($match) use ($values, $only) {
         if (!preg_match('/\sname="([^"]*)"/i', $match[1], $name_match) || preg_match('/\sdisabled(\s|=|>)/i', $match[1])) {
             return $match[0];
         }
 
-        $sent = $values[html_entity_decode($name_match[1], ENT_QUOTES, 'UTF-8')] ?? null;
+        $name = html_entity_decode($name_match[1], ENT_QUOTES, 'UTF-8');
+
+        if (($only !== null) && !in_array($name, $only, true)) {
+            return $match[0];
+        }
+
+        $sent = $values[$name] ?? null;
 
         if (!is_scalar($sent)) {
             return $match[0];
@@ -817,6 +826,94 @@ function pg_user_form_module_columns($drawn)
     }
 
     return $columns;
+}
+
+/**
+ * What an account may do, as one digest: its role, whether it is disabled,
+ * its right columns, the folders it reaches with their end dates and the
+ * single items it was given. Edit User posts the digest it opened with
+ * (rights_was) and its save, which writes every right anew, compares it: a
+ * right taken away, a role lowered or an account disabled meanwhile was
+ * given back by a save that only corrected an e-mail address, and an access
+ * the person bought meanwhile was taken away. Pure.
+ *
+ * @param array $account  the user row
+ * @param array $folders  aclfolder rows (aclfolder_folder, aclfolder_rights, expiration_date)
+ * @param array $items    xref table => the item ids given
+ * @return string
+ */
+function pg_user_form_rights_digest($account, $folders, $items)
+{
+    $rights = array('disabled' => ((int) ($account['user_disabled_at'] ?? 0) > 0) ? '1' : '0');
+
+    foreach ((array) $account as $column => $value) {
+        if (preg_match('/^(user_role|use_assistants|manage_.+|user_(manage|set|view|publish)_.+|user_(create|delete)_pages)$/', (string) $column)) {
+            $rights[$column] = (string) $value;
+        }
+    }
+
+    // A folder without a right may have a row with 0 or none.
+    foreach ((array) $folders as $folder) {
+        if ((int) $folder['aclfolder_rights'] > 0) {
+            $rights['folder ' . (int) $folder['aclfolder_folder']] = (int) $folder['aclfolder_rights'] . ' ' . $folder['expiration_date'];
+        }
+    }
+
+    foreach ((array) $items as $table => $ids) {
+        $ids = array_unique(array_map('intval', (array) $ids));
+        sort($ids);
+        $rights[$table] = implode(',', $ids);
+    }
+
+    ksort($rights);
+
+    return sha1(serialize($rights));
+}
+
+/**
+ * pg_user_form_rights_digest() of a stored account.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_user_form_stored_rights_digest($user_id)
+{
+    $where = " WHERE user_id = '" . (int) $user_id . "'";
+
+    $tables = array(
+        'users_common_regions_xref' => 'common_region_id',
+        'users_menus_xref' => 'menu_id',
+        'users_contact_groups_xref' => 'contact_group_id',
+        'users_calendars_xref' => 'calendar_id',
+        'users_ad_regions_xref' => 'ad_region_id',
+    );
+
+    if (pg_schema_has('users_shared_components_xref')) {
+        $tables['users_shared_components_xref'] = 'shared_component_id';
+    }
+
+    $items = array();
+
+    foreach ($tables as $table => $column) {
+        $items[$table] = db_values("SELECT " . $column . " FROM " . $table . $where);
+    }
+
+    return pg_user_form_rights_digest(
+        db_item("SELECT * FROM user" . $where),
+        db_items("SELECT aclfolder_folder, aclfolder_rights, expiration_date FROM aclfolder WHERE aclfolder_user = '" . (int) $user_id . "'"),
+        $items);
+}
+
+/**
+ * The fields Edit User keeps as typed when its save is refused because the
+ * account's rights changed meanwhile: none that gives a right, so the rights
+ * drawn are the stored ones.
+ *
+ * @return string[]
+ */
+function pg_user_form_account_fields()
+{
+    return array('username', 'email', 'password_hint', 'reward_points', 'badge', 'badge_label');
 }
 
 /**

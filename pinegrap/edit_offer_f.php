@@ -1133,6 +1133,20 @@ function _pg_offer_action_users($action_id, $except_offer_id)
         WHERE (offer_action_id = '" . e($action_id) . "') AND (offer_id != '" . e($except_offer_id) . "')");
 }
 
+// Whether a save of the editor leaves the offer enabled: a switch nobody moved
+// on the screen (it equals enabled_was, the value it opened with) keeps the
+// stored state, so an offer somebody else switched off meanwhile is not given
+// to customers again by a save of its message. An editor without enabled_was,
+// and a new offer, write the switch. Pure.
+function _pg_offer_enabled_kept($enabled, $enabled_was, $stored_status)
+{
+    if (!is_scalar($enabled_was) || ((string) $stored_status === '') || (!empty($enabled) !== !empty($enabled_was))) {
+        return empty($enabled) ? 0 : 1;
+    }
+
+    return ($stored_status === 'enabled') ? 1 : 0;
+}
+
 // Writes the whole offer. Child rows go first, the offer row last, so a
 // request that dies half way leaves at most an unused rule or action row
 // (the cleanup action removes those) and never an offer pointing at a rule
@@ -2217,6 +2231,10 @@ function pg_offer_editor_handle($request)
                     'errors'  => $checked['errors'],
                     'message' => lang('Some entries cannot be saved; the reason is written under each one.')));
             }
+            $checked['clean']['offer']['enabled'] = _pg_offer_enabled_kept(
+                $checked['clean']['offer']['enabled'],
+                $request['offer']['enabled_was'] ?? null,
+                db_value("SELECT status FROM offers WHERE id = '" . (int) $checked['clean']['offer']['id'] . "'"));
             $was_new = (isset($checked['clean']['offer']['id']) && ((int) $checked['clean']['offer']['id'] > 0)) ? false : true;
             $offer_id = _pg_offer_save($checked['clean'], $user, null, null, $save_warnings);
             if ($offer_id <= 0) {

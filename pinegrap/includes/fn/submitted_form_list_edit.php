@@ -214,7 +214,14 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
         return $missing;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
     $revision_before = pg_record_revision_before($id);
+
+    // Completed by somebody else since $form was read: its e-mails are out.
+    if (!pg_submitted_form_take_complete($id)) {
+        return '';
+    }
 
     $updated = db_q(
         "UPDATE forms

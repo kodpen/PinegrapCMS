@@ -264,6 +264,10 @@ if (isset($_POST['pg_mfa_reset'])) {
 }
 
 if (!$_POST) {
+    // Read before the rights below are, so a change between the two is
+    // refused at the save rather than missed.
+    $rights_digest = pg_user_form_stored_rights_digest($id);
+
     $set_page_type_values = array();
     
     $query =
@@ -1264,6 +1268,7 @@ if (!$_POST) {
                     ' . $output_hidden_role . '
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     <input type="hidden" name="current_url" value="' . h(get_request_uri()) . '" />
+                    <input type="hidden" name="rights_was" value="' . $rights_digest . '" />
                     ' . pg_user_form_layout('
 
                             <div class="card mb-5">
@@ -1349,7 +1354,10 @@ if (!$_POST) {
     $sent_values = pg_user_form_sent_values('edit_user');
 
     if ($sent_values && ((string) ($sent_values['id'] ?? '') === (string) $_GET['id'])) {
-        $output_main = pg_user_form_refill($output_main, $sent_values);
+        // Refused because the rights changed meanwhile: they are drawn as
+        // stored, and only the account's own fields as typed.
+        $output_main = pg_user_form_refill($output_main, $sent_values,
+            empty($sent_values['rights_changed']) ? null : pg_user_form_account_fields());
     }
 
     print $output_page_shell . $output_main . output_footer();
@@ -1440,6 +1448,15 @@ if (!$_POST) {
         $_POST['username'] = trim($_POST['username'] ?? '');
         $_POST['email'] = trim($_POST['email'] ?? '');
 
+        // The save writes every right anew, so it is refused when they are no
+        // longer the ones the screen opened with. A form without the field
+        // (opened before it existed) saves as before.
+        $rights_was = $_POST['rights_was'] ?? null;
+
+        if (is_string($rights_was) && ($rights_was !== pg_user_form_stored_rights_digest($audit_user_id))) {
+            $liveform->mark_error('rights_changed', lang('The role or the rights of this user changed while the screen was open. Nothing was saved: check them and save again.'));
+        }
+
         // Points out of range and texts longer than their column, a blank
         // username, an invalid e-mail address, or one another account
         // already uses: the form opens again with the error and what was
@@ -1459,6 +1476,10 @@ if (!$_POST) {
 
         if ($liveform->check_form_errors()) {
             $liveform->add_fields_to_session();
+
+            if ($liveform->check_field_error('rights_changed')) {
+                $liveform->assign_field_value('rights_changed', '1');
+            }
 
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?' . http_build_query(array_filter(array(
                 'id' => (string) $audit_user_id,

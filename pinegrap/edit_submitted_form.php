@@ -804,10 +804,25 @@ if (!$_POST) {
 
         $site_rule_kinds = pg_coll_field_kinds((int) $page_id);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+        // The button that was pressed, and the status the save leaves.
+        $pressed_button = '';
+
+        foreach (array('save_for_later_button', 'incomplete_button', 'complete_button', 'save_button') as $status_button) {
+            if ($liveform->field_in_session($status_button)) {
+                $pressed_button = $status_button;
+                break;
+            }
+        }
+
+        $new_complete = pg_submitted_form_edit_status($pressed_button, $complete);
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
             // If field is required and the visitor clicked complete button
-            // (for incomplete form) or save button (for complete form)
+            // (for incomplete form) or save button (for complete form), or
+            // saved for later a form somebody completed meanwhile,
             // then determine if field appeared on form and should be required.
             if (
                 $field['required']
@@ -815,6 +830,7 @@ if (!$_POST) {
                 (
                     $liveform->field_in_session('complete_button')
                     or $liveform->field_in_session('save_button')
+                    or (($pressed_button === 'save_for_later_button') and $new_complete)
                 )
             ) {
                 // If field is a file upload type then determine if field should be required, in a certain way.
@@ -881,7 +897,7 @@ if (!$_POST) {
             || ($user['id'] == $form_editor_user_id)
         );
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
-            !($liveform->field_in_session('save_for_later_button') || $liveform->field_in_session('incomplete_button')),
+            ($new_complete == 1) || ($pressed_button === 'save_button'),
             $rows_office_access);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
@@ -909,18 +925,6 @@ if (!$_POST) {
         if ($liveform->check_form_errors() == false) {
 
 
-            // If an incomplete button was clicked, then mark form as incomplete.
-            if (
-                $liveform->field_in_session('save_for_later_button')
-                or $liveform->field_in_session('incomplete_button')
-            ) {
-                $new_complete = 0;
-
-            // Otherwise a complete button was clicked, so remember that.
-            } else {
-                $new_complete = 1;
-            }
-
             // The item as it was, for its revision (collection items only;
             // includes/fn/record_revisions.php).
             $revision_before = pg_record_revision_before($id);
@@ -937,6 +941,9 @@ if (!$_POST) {
             // leaves them as this save made them.
             $files_changed = array();
 
+            // Whether this save is the one that completes the record.
+            $completed_now = $new_complete && pg_submitted_form_take_complete($id);
+
             // update form
             $query = "UPDATE forms
                      SET
@@ -946,8 +953,6 @@ if (!$_POST) {
                         last_modified_timestamp = UNIX_TIMESTAMP()
                      WHERE id = '" . $id . "'";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
             // Loop through all fields in order to save data for each one.
             foreach ($fields as $field) {
@@ -1064,7 +1069,7 @@ if (!$_POST) {
             // sends (notification e-mails, auto e-mail campaigns, the entry
             // of the form's open application programme), as the list's
             // Status and the designer's Publish send it.
-            if (!$complete and $new_complete) {
+            if ($completed_now) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
                 pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
