@@ -166,7 +166,7 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
         ? '<a href="edit_system_style.php?id=' . (int) $row['page_style'] . '&amp;page=' . (int) $row['page_id'] . '">' . h($page_name) . '</a>'
         : h($page_gone ? lang('Deleted page') : $page_name);
 
-    $rows_html .= '<div class="pg-list-row is-read"><span class="pg-initials" aria-hidden="true">' . h(mb_strtoupper(mb_substr($editor, 0, 2))) . '</span><div class="pg-list-row-main">'
+    $rows_html .= '<div class="pg-list-row is-read"><span class="pg-initials" aria-hidden="true">' . h(pg_initials_upper(mb_substr($editor, 0, 2))) . '</span><div class="pg-list-row-main">'
         . '<div class="pg-list-row-title text-break">' . $page_link . ' <span class="pg-list-row-title-verb">' . h(lang(array('string' => 'by {var:1}', 'vars' => array($editor)))) . '</span></div>'
         . '<div class="d-flex flex-wrap align-items-center gap-2"><span class="pg-pill ' . $tone[0] . '">' . h($tone[1]) . '</span>'
         . '<span class="pg-text-meta">' . get_relative_time(array('timestamp' => (int) $row['created_at'])) . '</span>'

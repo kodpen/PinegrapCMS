@@ -8,7 +8,7 @@ module: geo
 - PHP: `pg_geo_label_compare($x, $y)`; a list of rows by one field: `pg_geo_sort_by_label($rows, $key)`, which keeps equal names in their order. Never `strcmp()`, `asort()` or `sort()` on a name: they compare bytes, and every letter outside ASCII is a byte above z.
 - Names that carry numbers ("Depo 2" before "Depo 10"): the third argument, `pg_geo_label_compare($x, $y, true)`.
 - JavaScript: `localeCompare(b, lang)` or `Intl.Collator(lang)` with `document.documentElement.lang`. Without a language the order is the browser's, not the panel's.
-- An empty or malformed tag (`tr_TR`) makes both throw a RangeError, and a script run in Node has no `document`: `pg_designer_activity.js` and `designer_canva.js` build their collator in a `try` and fall back to no language.
+- An empty or malformed tag (`tr_TR`) makes both throw a RangeError, and a script run in Node has no `document`: `pg_designer_activity.js` and `designer_canva.js` compare inside a `try` and fall back to no language.
 - First letters: `pg_initials_upper()` in PHP; `mb_strtoupper('i')` is I in every language.
 
 ## How are the values of a form list view's browse and dynamic fields ordered?
@@ -16,6 +16,6 @@ module: geo
 - The keys (the value in lower case) are kept. `array_multisort()` renumbered keys that are whole numbers, so a pick list with the options 1, 2, 3 did not follow its option order.
 
 ## What was looked at and left?
-- `()` suggestions: people of equal load stand in the pool's order; no name is compared there.
+- `ws_assignment_check()` suggestions: people of equal load stand in the pool's order; no name is compared there.
 
 Related: docs/memory/ui/explorer-locale-order.md, docs/memory/ui/list-label-sort.md
