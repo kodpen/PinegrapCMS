@@ -90,3 +90,11 @@ function test_import_record_redirect_skips_the_bin()
 	$body = page_type_live_links_test_body('includes/import/write_redirect.php', 'pg_import_redirect_destination');
 	pg_assert_same(1, preg_match("/FROM form_item_view_pages.*?collection = 'a'\"\s*\. pg_designer_not_binned_sql\('page\.page_folder'\)/s", $body), 'the bin is left out');
 }
+
+// The automatic product page: a Manager or above may view every folder, the
+// bin included, so the visitor's access alone does not leave its pages out.
+function test_auto_product_page_skips_the_bin()
+{
+	$body = page_type_live_links_test_body('includes/fn/widgets.php', 'pg_sw_auto_catalog_detail_page');
+	pg_assert_same(1, preg_match("/WHERE page_type = 'catalog detail'\" \. pg_designer_not_binned_sql\('page_folder'\)/", $body), 'the bin is left out');
+}

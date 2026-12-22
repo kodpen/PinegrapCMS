@@ -5786,7 +5786,8 @@ function pg_sw_home_style_id()
 // detail page, that the visitor can open. A page in a private folder (a
 // draft) sent every visitor who clicked a product to the sign-in page, so it
 // is skipped; a guest or registration folder counts, as the visitor can get
-// in. Without a visitor (a scheduled job writing a feed or an e-mail) the
+// in. A page in the Recycle Bin is left out for everyone: a Manager or above
+// may view its folder, but its address answers 410. Without a visitor (a scheduled job writing a feed or an e-mail) the
 // page must be open to anyone. array('page_id', 'page_name') or null; read
 // once per request.
 function pg_sw_auto_catalog_detail_page()
@@ -5800,7 +5801,7 @@ function pg_sw_auto_catalog_detail_page()
     };
     $page = pg_sw_first_viewable_page(pg_sw_widget_pages('catalog_item_view'), $can_view);
     if ($page === null) {
-        $legacy = db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_type = 'catalog detail' ORDER BY page_id ASC");
+        $legacy = db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_type = 'catalog detail'" . pg_designer_not_binned_sql('page_folder') . " ORDER BY page_id ASC");
         $page = pg_sw_first_viewable_page(is_array($legacy) ? array_values($legacy) : array(), $can_view);
     }
     $picked = ($page === null) ? null : array('page_id' => (int)$page['page_id'], 'page_name' => (string)$page['page_name']);
