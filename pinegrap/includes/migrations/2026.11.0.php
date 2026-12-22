@@ -329,6 +329,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_block_rule_fixes();       // 11.0.340
 	upgrade_2026_11_0_perf_stats_key();         // 11.0.341
 	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
+	upgrade_2026_11_0_block_rule_fixes_earlier(); // 11.0.343
 
 }
 
@@ -11719,5 +11720,17 @@ function upgrade_2026_11_0_screen_read_indexes() {
 	}
 
 	install_note(lang('The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.'));
+
+}
+
+// 11.0.343 - The list of 11.0.340 once more, for the sites that ran that step
+// before it held the rules corrected earlier: the Campsite marker, plot and
+// area, the Construction stages, the Clinic rota, the Film Studio player, the
+// Bakery cake and the App Studio switch. Data only, and a rule changed by hand
+// stays, as in 11.0.340; where that step has just run, nothing is left to do.
+function upgrade_2026_11_0_block_rule_fixes_earlier() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+	pg_designer_block_rule_fixes_run();
 
 }
