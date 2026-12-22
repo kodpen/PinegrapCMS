@@ -192,3 +192,22 @@ function test_disk_full_list_excel_is_not_sent_cut_off()
 
 	pg_assert_contains('if (!pg_list_excel_whole($state)) {', pg_test_function_source('pg_list_excel_finish'), 'asked before anything is sent');
 }
+
+// A CSV for the accounting program is whole or refused: its records are
+// marked as exported once it is written.
+function test_disk_full_erp_csv_is_whole_or_refused()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+
+	$folder = pg_test_full_disk_folder();
+	$code = 'define("PG_ERP_ENTRY", true); require PG_FUNCTIONS_DIR . "/includes/erp/export.php"; function erp_csv_delimiter() { return ";"; }'
+		. ' echo json_encode(erp_export_write_csv(array("a", "b"), array_fill(0, 2000, array("one", "two words")), $argv[1]));';
+	$path = $folder . '/export.csv';
+	$answer = pg_test_full_disk_run($code, array($path));
+
+	pg_assert_true(($answer === null) || ($answer === false), 'refused: ' . var_export($answer, true));
+
+	$answer = pg_test_full_disk_run($code, array($path), 1000);
+	pg_assert_true(($answer === null) || ($answer === true), 'one that fits: ' . var_export($answer, true));
+	pg_test_full_disk_clean($folder);
+}
