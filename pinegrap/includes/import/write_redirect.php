@@ -211,7 +211,8 @@ function pg_import_redirect_destination($kind, $id)
     }
 
     if ($kind === 'product') {
-        $page_id = (int) db_value("SELECT page_id FROM page WHERE page_type = 'catalog detail' ORDER BY page_id LIMIT 1");
+        $page = pg_page_type_live_row('catalog detail');
+        $page_id = $page ? (int) $page['page_id'] : 0;
 
         if ($page_id <= 0) {
             return lang('The site has no catalog detail page to show the product on.');

@@ -60,3 +60,25 @@ function test_wishlist_shop_link_skips_the_bin()
 	pg_assert_same('/designed', $run(array('page_name' => 'shop-two'), 'designed'), 'a designed page first');
 	pg_assert_same('', $run(null, ''), 'no catalog page outside the bin: the link drops');
 }
+
+// An imported product's redirect, as the function stands, over the live
+// product page.
+function test_import_product_redirect_skips_the_bin()
+{
+	$body = page_type_live_links_test_body('includes/import/write_redirect.php', 'pg_import_redirect_destination');
+	pg_assert_true($body !== '', 'the function is found');
+	pg_assert_false(strpos($body, 'FROM page WHERE page_type') !== false, 'no lookup by type alone');
+	pg_assert_true(strpos($body, 'pg_page_type_live_row(') !== false, 'the live lookup');
+	if (strpos($body, 'pg_page_type_live_row(') === false) {
+		return;
+	}
+
+	$destination = eval('return function ($kind, $id, $live) {' . str_replace('pg_page_type_live_row(', '$live(', $body) . '};');
+	$run = function ($live_page) use ($destination) {
+		return $destination('product', 5, function ($type) use ($live_page) {
+			return ($type === 'catalog detail') ? $live_page : null;
+		});
+	};
+	pg_assert_same(array('destination_type' => 'product', 'product_id' => 5, 'page_id' => 9), $run(array('page_id' => '9')), 'the live product page');
+	pg_assert_true(is_string($run(null)) && ($run(null) !== ''), 'none outside the bin: a reason, no redirect');
+}
