@@ -1,0 +1,98 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A form of a site page is sent once. On a slow line the page stays as it
+ * was after the button is pressed, so it is pressed again: the first post
+ * has already added the product or opened the account, and the second does
+ * it again or meets a token that no longer counts. While the answer of a
+ * post is awaited, the same button does nothing more, and a line at the
+ * foot of the window says that it is being sent. The line also comes by
+ * itself when the answer takes long.
+ *
+ * Only a plain post into this window is watched: a script that sends the
+ * form itself has stopped the event before it gets here. The button is
+ * never disabled, so its name and value go with the form.
+ *
+ * Printed by get_page_content.php; data-text is the line, translated.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+(function () {
+    'use strict';
+
+    // An answer that has not come by HOLD is not waited for any more: the
+    // visitor may have stopped the page, or the post was a download. A
+    // picked file goes up for minutes on a slow line.
+    var HOLD = 20000;
+    var HOLD_FILE = 180000;
+    var SLOW = 3000;
+    var script = document.currentScript;
+    var text = (script && script.getAttribute('data-text')) || '';
+    var sent = null;
+    var line = null;
+
+    function clear() {
+        if (sent) {
+            clearTimeout(sent.slow);
+            clearTimeout(sent.end);
+            sent = null;
+        }
+        if (line) {
+            line.textContent = '';
+            line.style.display = 'none';
+        }
+    }
+
+    function say() {
+        if (!text || !document.body) {
+            return;
+        }
+        if (!line) {
+            line = document.createElement('div');
+            line.setAttribute('role', 'status');
+            line.style.cssText = 'position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:2147483001;display:none;'
+                + 'box-sizing:border-box;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border:1px solid #6c757d;border-radius:.5rem;'
+                + 'background:#212529;color:#fff;font-size:1rem;line-height:1.4;text-align:center;pointer-events:none';
+            document.body.appendChild(line);
+        }
+        line.style.display = 'block';
+        line.textContent = text;
+    }
+
+    function opensHere(target) {
+        target = (target || '').toLowerCase();
+        return target === '' || target === '_self' || target === window.name.toLowerCase();
+    }
+
+    function carriesFile(form) {
+        return Array.prototype.some.call(form.querySelectorAll('input[type="file"]'), function (field) {
+            return field.value !== '';
+        });
+    }
+
+    window.addEventListener('submit', function (e) {
+        var form = e.target, button = e.submitter || null;
+
+        if (e.defaultPrevented || !form || form.nodeName !== 'FORM') {
+            return;
+        }
+        // A field named "method" or "target" hides the form's own property.
+        if (((button && button.getAttribute('formmethod')) || form.getAttribute('method') || '').toLowerCase() !== 'post'
+            || !opensHere((button && button.getAttribute('formtarget')) || form.getAttribute('target'))) {
+            return;
+        }
+        if (sent && sent.form === form && sent.button === button) {
+            e.preventDefault();
+            say();
+            return;
+        }
+        clear();
+        sent = { form: form, button: button, slow: setTimeout(say, SLOW), end: setTimeout(clear, carriesFile(form) ? HOLD_FILE : HOLD) };
+    });
+
+    // Back from the next page: everything can be sent again.
+    window.addEventListener('pageshow', clear);
+})();

@@ -8,11 +8,11 @@ Read in the code, nothing opened on a sandbox. The links: `person-records-merge-
 
 ## Where is a contact shown?
 - Edit Contact (`edit_contact.php`), from Contacts. Right: `pg_can_open_contact()` (`includes/fn/auth.php`): staff (roles 0 to 2), role 3 with the contacts right and the contact in one of their groups.
-- Of the others: toolbar "Ledger account" with the balance and who owes whom, or "Open an Account" (not for a read-only accountant); card "Connected Account of this Contact": the username, or "Create a user for this contact" for staff. No guest.
+- Of the others: card "Connected records" (`ui/connected-records-card.md`): the username, or "Create a user for this contact" for staff; "Ledger account" with the balance and who owes whom, or "Open an Account" (not for a read-only accountant). No guest.
 
 ## Where is a user shown?
 - Edit User (`edit_user.php`), from Users. Right: `pg_can_open_user()`: an administrator any, designer and manager only a lower role, role 3 none.
-- Of the others: card "Contact" (`pg-contact-card`: photo, name, the contact's e-mail, member ID, "Open contact"), "Ledger account" with the balance or "Open an Account", "Create Contact" when there is none. No guest.
+- Of the others: the same card (`pg-contact-card`: photo, name, the contact's e-mail, member ID, "Open contact"), "Ledger account" with the balance or "Open an Account", "Create Contact" when there is none. No guest.
 
 ## Where is an ERP account shown?
 - Edit Account (`edit_erp_account.php`), Accounts (`erp_accounts.php`, Contact column a mark) and the drawer (`erp_drawer_account()`, `includes/erp/drawer.php`: balance, type, tax, e-mail, phone, address, contact, movements, invoices). Right: `validate_erp_access()`.

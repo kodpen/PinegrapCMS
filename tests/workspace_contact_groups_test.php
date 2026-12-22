@@ -46,21 +46,6 @@ function workspace_contact_groups_test_source($function)
 	return preg_replace('~^\s*(//|\*|/\*\*).*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
 
-// One case of the ws_ref_search() switch, up to its break.
-function workspace_contact_groups_test_search_case($type)
-{
-	$source = workspace_contact_groups_test_source('ws_ref_search');
-	$start = strpos($source, "case '" . $type . "':");
-
-	if ($start === false) {
-		return '';
-	}
-
-	$end = strpos($source, 'break;', $start);
-
-	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
-}
-
 // Staff open every contact, the user role without the contacts right none;
 // neither asks the database. Ids are cleaned once: numbers, no zero, no
 // repeat, in the order given.
@@ -111,18 +96,16 @@ function test_ws_refs_resolve_contact_follows_the_groups()
 	$branch = substr($source, $start, 1400);
 
 	pg_assert_contains('ws_viewer_contacts_open(', $branch, 'the contact branch asks which contacts the reader may open');
-	pg_assert_true(strpos($branch, 'ws_viewer_contacts_open(') < strpos($branch, "edit_contact.php"), 'before it names one');
+	pg_assert_true(strpos($branch, 'ws_viewer_contacts_open(') < strpos($branch, "ws_record_address('contact'"), 'before it names one');
 }
 
 // The record search finds, for the user role, only contacts in the person's
 // groups, so a picker or a search never lists a name the reader may not open.
 function test_ws_ref_search_contact_follows_the_groups()
 {
-	$case = workspace_contact_groups_test_search_case('contact');
-
-	pg_assert_true($case !== '', 'ws_ref_search() has a contact case');
-	pg_assert_contains('pg_contact_owner_sql(', $case, 'the search asks the groups for the user role');
-	pg_assert_contains("\$viewer['role']", $case, 'and only for the user role');
+	pg_assert_contains('ws_record_search_scope($type, $viewer)', workspace_contact_groups_test_source('ws_ref_search'), 'the search keeps to the reader\'s own records');
+	pg_assert_same(' AND ' . pg_contact_owner_sql(7, 'contacts.id'), ws_record_search_scope('contact', array('id' => 7, 'role' => 3)), 'the groups for the user role');
+	pg_assert_same('', ws_record_search_scope('contact', array('id' => 7, 'role' => 2)), 'and only for the user role');
 }
 
 // The customer summary keeps using the same rule, through the one function.

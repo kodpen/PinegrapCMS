@@ -30,6 +30,14 @@ function add_to_cart($request) {
         return error_response(lang('E-commerce is not enabled on this site.'));
     }
 
+    // A browser that keeps no cookies gets a new session with every request:
+    // each press would write an order nobody can reach and report success.
+    // The script says so (it tried to write one), because a page from the
+    // page cache sets no cookie and its first press may come without one.
+    if ((($request['cookies'] ?? null) === false) && pg_request_sent_no_cookies($_COOKIE)) {
+        return array('code' => 'cookies') + error_response(pg_session_refusal_message($_COOKIE));
+    }
+
     // The quantity is optional: the storefront button sends none, which means one.
     // When it is present it has to be a whole number of at least one, otherwise
     // add_order_item() would store the cast value (0 for "-5" or "abc") as a cart line.

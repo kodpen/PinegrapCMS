@@ -39,7 +39,9 @@
  * A due date moved later goes overdue again later and is told again; the
  * tasks that were already overdue when the notice arrived are not told. The
  * same moment starts the scheduled actions that wait for a task to go
- * overdue (ws_event(), watch.php), whether or not anybody is on the task.
+ * overdue (ws_event(), watch.php), whether or not anybody is on the task. After
+ * days without a run the people hear only of the last two days, the events go
+ * out for all of them (ws_task_overdue_stretch()).
  *
  * A meeting on the plan with a video call link (2026.4.10, 10.86) tells its
  * people WS_MEETING_REMIND_MINUTES before it starts, with the same runs: a
@@ -83,10 +85,18 @@ define('WS_TASK_OVERDUE_MARK', 'workspace_overdue_notices');
 define('WS_TASK_OVERDUE_EVERY', 300);
 
 /**
- * How far back a late run still tells, in seconds: a site whose job stopped
- * for a week does not wake everybody about a week of old news.
+ * How far back a late run still tells people, in seconds: a site whose job
+ * stopped for a week does not wake everybody about a week of old news.
  */
 define('WS_TASK_OVERDUE_LOOKBACK', 172800);
+
+/**
+ * How far back a late run still starts the flows and board rules that wait
+ * for a task to go overdue, in seconds: they do the work somebody set up,
+ * so a week without the job loses none of it, while a site switched off for
+ * months does not start them for every old task at once.
+ */
+define('WS_TASK_OVERDUE_EVENT_LOOKBACK', 2592000);
 
 /** How many tasks with a date in its stretch one run reads at most. */
 define('WS_TASK_OVERDUE_BATCH', 2000);
@@ -906,6 +916,23 @@ function ws_task_overdue_due()
 }
 
 /**
+ * From when a run acts on the tasks that went overdue: for its events
+ * (flows, board rules, scheduled actions) and for its notices to people,
+ * each from the last run on, but no further back than its own limit. Pure.
+ *
+ * @param int $mark how far the last run went
+ * @param int $now
+ * @return array events, notices (unix times, not included)
+ */
+function ws_task_overdue_stretch($mark, $now)
+{
+    return array(
+        'events'  => max((int) $mark, (int) $now - WS_TASK_OVERDUE_EVENT_LOOKBACK),
+        'notices' => max((int) $mark, (int) $now - WS_TASK_OVERDUE_LOOKBACK),
+    );
+}
+
+/**
  * Tells the people on each open task that went overdue since the last run.
  *
  * The run claims its stretch of time by moving the mark from where it found
@@ -943,7 +970,8 @@ function ws_task_overdue_run($limit = WS_TASK_OVERDUE_BATCH)
         return 0;
     }
 
-    $from = max($mark, $now - WS_TASK_OVERDUE_LOOKBACK);
+    $stretch = ws_task_overdue_stretch($mark, $now);
+    $from = $stretch['events'];
 
     // A task without a time goes overdue the morning after its date, so the
     // dates one day before the stretch can hold one too.
@@ -971,6 +999,10 @@ function ws_task_overdue_run($limit = WS_TASK_OVERDUE_BATCH)
                 'channel_id' => (int) $task['channel_id'],
                 'due_date'   => (string) $task['due_date'],
             ));
+        }
+
+        if ($at <= $stretch['notices']) {
+            continue;
         }
 
         $people = ws_task_notice_user_ids($task);

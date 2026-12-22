@@ -480,7 +480,8 @@ function pg_order_auto_register($email_address, $contact_id)
  * visitor away, the lines, the receipt and auto-registration switch of the
  * checkout page the order names (none: a plain-text receipt, no account),
  * the account with the billing e-mail linked, or one opened, when that
- * switch is on (nobody is signed in), the legal documents with the
+ * switch is on or a line grants private access to a folder (nobody is signed
+ * in), the legal documents with the
  * acceptance the visitor gave; then pg_order_complete() and the ERP invoice of a paid order.
  *
  * The caller has checked that the message's payment is the order's own, for
@@ -570,7 +571,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         return pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
     });
 
-    // The checkout page's auto-registration switch holds whichever request
+    // The checkout page's auto-registration switch, or a line that grants
+    // private access to a folder, holds whichever request
     // completes the order: a guest's order goes to the account with the
     // billing e-mail when its address is proven, or to one opened for it
     // when no account has the address. Nobody is signed in; the
@@ -578,7 +580,9 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     $user_id = (int) $order['user_id'];
     $registration = pg_order_auto_register_none();
 
-    if (($user_id <= 0) && $settings['auto_registration']) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    if (($user_id <= 0) && pg_order_access_opens_account($settings['auto_registration'], $lines)) {
         $registration = pg_order_auto_register($order['billing_email_address'], (int) $order['contact_id']);
 
         if ($registration['user_id'] > 0) {
@@ -1593,6 +1597,58 @@ function pg_order_receipt_email_labels_removed($html)
 }
 
 /**
+ * Whether the page an e-mail is drawn from still has its row. A deleted page
+ * draws an empty body, so its e-mail would go out blank; the activity log
+ * then names the e-mail that needs another page. A page in the Recycle Bin
+ * keeps its content and is drawn.
+ *
+ * @param mixed  $page_id
+ * @param string $email   what the e-mail is, as the log names it
+ * @return bool
+ */
+function pg_order_mail_page_exists($page_id, $email)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $page_id . "'") > 0)) {
+        return true;
+    }
+
+    log_activity(pg_log_lang(array('string' => 'The page of an e-mail ({var:1}) has been deleted, so the e-mail could not be drawn from it. Choose another page.', 'vars' => array($email))), 'UNKNOWN');
+
+    return false;
+}
+
+/**
+ * An order line whose gift card e-mail can be sent: one drawn from a page
+ * that was deleted becomes plain text, or the recipient would get a blank
+ * e-mail and never the card's code. The product's own plain text is taken
+ * when it carries the code. Pure.
+ *
+ * @param array $line        gift_card_email_format, _body, _page_id
+ * @param bool  $page_exists pg_order_mail_page_exists()
+ * @return array the line
+ */
+function pg_order_gift_card_email_line(array $line, $page_exists)
+{
+    if (($line['gift_card_email_format'] == 'plain_text') || $page_exists) {
+        return $line;
+    }
+
+    $line['gift_card_email_format'] = 'plain_text';
+
+    if (strpos((string) ($line['gift_card_email_body'] ?? ''), '^^code^^') === false) {
+        $line['gift_card_email_body'] = lang('Gift Card') . "\n\n"
+            . lang('Your code') . ": ^^code^^\n"
+            . lang('Amount') . ": ^^amount^^\n"
+            . '[[' . lang('From') . ": ^^from_name^^]]\n\n"
+            . '[[^^message^^]]';
+    }
+
+    return $line;
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -1624,6 +1680,11 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     $header = (string) ($receipt['header'] ?? '');
     $footer = (string) ($receipt['footer'] ?? '');
     $subject = (string) ($receipt['subject'] ?? '');
+
+    // A receipt whose page was deleted goes out as the plain-text receipt.
+    if (($format != 'plain_text') && !pg_order_mail_page_exists($receipt['page_id'] ?? 0, $subject . $order_number)) {
+        $format = 'plain_text';
+    }
 
     // The plain-text receipt's header and footer read in the order's
     // language, like the subject and the HTML receipt.
@@ -2915,6 +2976,10 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
         return;
     }
 
+    if ($line['gift_card_email_format'] != 'plain_text') {
+        $line = pg_order_gift_card_email_line($line, pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
+    }
+
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
 
     // The card's worth in the base currency, which its balance is kept in.
@@ -4110,6 +4175,11 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     }
 
     $page_id = (int) $line['email_page'];
+
+    if (!pg_order_mail_page_exists($page_id, lang('E-mail Additional Page to Customer'))) {
+        return;
+    }
+
     $form_page_id = $line['submit_form_custom_form_page_id'];
     $first_product_form = isset($product_forms[1]) ? $product_forms[1] : null;
 
@@ -4545,6 +4615,7 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
         (ECOMMERCE_REWARD_PROGRAM_EMAIL == true)
         && (ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID != 0)
         && (trim((string) $billing_email_address) !== '')
+        && pg_order_mail_page_exists(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT)
     ) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 

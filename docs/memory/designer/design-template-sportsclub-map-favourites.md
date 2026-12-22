@@ -13,7 +13,7 @@ module: designer
 - `features`: forms, commerce, calendars, tickets, maps, site_push.
 
 ## What does the footer link with the shop on?
-- Club Kit, Favourites and Track Your Shipment (`track_shipment.php`), in The Club column, only while `ECOMMERCE` is on. Before 2.2.0 nothing on the site led to the kit shop; Season Tickets and Membership are linked from it.
+- Club Kit, Favourites and Track Your Shipment (`track_shipment.php`), in The Club column, only with the shop ([[design-template-shop-answer]]). Before 2.2.0 nothing on the site led to the kit shop; Season Tickets and Membership are linked from it.
 
 ## What was tried?
 - Sandbox, Turkish: a guest's heart on a shirt and the shirt on Favourites; the map after consent with two markers; the Notify Me block's blocked state (a headless browser refuses the permission); the pages at 1440 and 390 px, light and dark, three palettes in both looks.

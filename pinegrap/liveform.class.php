@@ -66,6 +66,14 @@ class liveform {
         $this->index = $index;
     }
 
+    // A select's option label, group label or value as HTML text. Callers pass
+    // some already escaped (&nbsp; indents, h() names) and some as stored, so
+    // an entity that is there is kept and everything else is escaped.
+    private function option_text($text)
+    {
+        return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
+    }
+
     function output_field($attributes) {
 
 
@@ -482,7 +490,9 @@ class liveform {
                     || ((is_array($this->get_field_value($field)) == true) && (in_array($value, $this->get_field_value($field)) == true))
                     ) {
                         $checked = ' checked="checked"';
-                } elseif ($this->field_in_session($field) == true) {
+                } elseif (($this->field_in_session($field) == true) || $this->was_posted()) {
+                    // An unticked box sends nothing: once the form was posted,
+                    // a box missing from it was unticked, not left at its default.
                     $checked = '';
                 } elseif ($checked == 'checked') {
                     $checked = ' checked="checked"';
@@ -553,7 +563,7 @@ class liveform {
                     foreach ($options as $option_name => $option_value) {
                         // if the option is a starting optgroup, then prepare starting optgroup
                         if ($option_value == '<optgroup>') {
-                            $output .= '<optgroup label="' . $option_name . '">';
+                            $output .= '<optgroup label="' . $this->option_text($option_name) . '">';
                         
                         // else if option is an ending optgroup, then prepare ending optgroup
                         } elseif ($option_value == '</optgroup>') {
@@ -593,8 +603,8 @@ class liveform {
                             }
                         
                             // The value is escaped here, as every field type's value is; the
-                            // label is printed as it is, so callers escape a stored name.
-                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $option_name . '</option>';
+                            // label may come raw or escaped (option_text()).
+                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $this->option_text($option_name) . '</option>';
                         }
                     }
                 }
@@ -783,6 +793,13 @@ class liveform {
         }
     }
 
+    // Whether this form's fields were taken from a posted form
+    // (add_fields_to_session()) and have not been removed since.
+    private function was_posted()
+    {
+        return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
+    }
+
     function add_fields_to_session($properties = array()) {
 
         if (isset($properties['trim'])) {
@@ -807,11 +824,11 @@ class liveform {
         foreach ($_REQUEST as $field => $value) {
             // These keys name this form's own message buckets, not form fields:
             // 'notices' and 'warnings' hold the lists add_notice()/add_warning()
-            // fill (through defuse_message()), '__prefill' is a flag and
+            // fill (through defuse_message()), '__prefill' and '__posted' are flags and
             // '_form_error_N' holds a form-level error. A posted field by one of
             // these names would land in a message list unfiltered, so it is not
             // taken as a field value.
-            if (($field === 'notices') || ($field === 'warnings') || ($field === '__prefill')
+            if (($field === 'notices') || ($field === 'warnings') || ($field === '__prefill') || ($field === '__posted')
                 || (is_string($field) && (strpos($field, '_form_error_') === 0))
             ) {
                 continue;
@@ -862,6 +879,10 @@ class liveform {
 
         // Remember that the form should not be prefilled because it has now been submitted
         $_SESSION['software']['liveforms'][$this->form][$this->index]['__prefill'] = false;
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            $_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] = true;
+        }
     }
 
     function assign_field_value($field, $value)
@@ -1810,7 +1831,7 @@ class liveform {
                 foreach ($options as $option_name => $option_value) {
                     // if the option is a starting optgroup, then prepare starting optgroup
                     if ($option_value == '<optgroup>') {
-                        $options_html .= '<optgroup label="' . $option_name . '">';
+                        $options_html .= '<optgroup label="' . $this->option_text($option_name) . '">';
                         
                     // else if option is an ending optgroup, then prepare ending optgroup
                     } elseif ($option_value == '</optgroup>') {
@@ -1818,9 +1839,9 @@ class liveform {
                         
                     // else option is a standard option, so prepare standard option
                     } else {
-                        // A value is printed as given, unless the option asks
-                        // to be escaped ('escape' => true): its raw value is then
-                        // compared with the stored value and escaped once here.
+                        // A value may come raw or escaped (option_text()). An
+                        // option that asks for it ('escape' => true) has a raw
+                        // value: every character of it is then escaped.
                         $escape_value = false;
 
                         // If option value is an array, then attributes were passed in an array, so deal with them.
@@ -1858,7 +1879,7 @@ class liveform {
                             $selected = '';
                         }
                         
-                        $options_html .= '<option value="' . ($escape_value ? h((string) $option_value) : $option_value) . '"' . $selected . '>' . $option_name . '</option>';
+                        $options_html .= '<option value="' . ($escape_value ? h((string) $option_value) : $this->option_text($option_value)) . '"' . $selected . '>' . $this->option_text($option_name) . '</option>';
                     }
                 }
             }

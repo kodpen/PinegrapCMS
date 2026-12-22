@@ -93,7 +93,7 @@ $event_pages[] = array(
                 $el('nav', 'mb-4', lang('Event Kinds'), array($zev_kind_pills()), array('_attrs' => array($attr('aria-label', lang('Event kind'))))),
                 $widget('events_list'),
                 $el('p', 'mt-4 mb-0', lang('Text'), array(
-                    $link(lang('Keeper experiences and tours to book in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                    $link(lang('Keeper experiences and tours in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         ), $searchable('zoo-event-list', lang('night tour, family day, talk, workshop, what is on, calendar'))),
@@ -108,9 +108,9 @@ $event_pages[] = array(
     'name'             => lang('zoo-calendar'),
     'folder'           => 'public',
     'title'            => lang('Zoo Calendar'),
-    'meta_description' => lang('Keeper experiences, behind-the-scenes tours and workshops at the zoo by the month, with places to book.'),
+    'meta_description' => lang('Keeper experiences, behind-the-scenes tours and workshops at the zoo by the month.'),
     'tree'             => $page(array(
-        $page_header(lang('Zoo Calendar'), lang('Keeper experiences, behind-the-scenes tours and workshops by the month. Open one to book a place; each place comes as a ticket with its code.')),
+        $page_header(lang('Zoo Calendar'), lang('Keeper experiences, behind-the-scenes tours and workshops by the month. Open an event for its details; where places are taken online, each comes as a ticket with its code.')),
         $el('section', 'py-5', lang('Zoo Calendar'), array(
             $container(array(
                 $widget('calendar'),
@@ -128,7 +128,7 @@ $event_pages[] = array(
     'name'             => lang('calendar-event'),
     'folder'           => 'public',
     'title'            => lang('Event Details'),
-    'meta_description' => lang('An event at the zoo: the date, the time, the place and the way to book a place.'),
+    'meta_description' => lang('An event at the zoo: the date, the time, the place and what to expect.'),
     'sitemap'          => false,
     'tree'             => $page(array(
         $el('section', 'py-5', lang('Event'), array(

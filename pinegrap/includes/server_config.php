@@ -1012,7 +1012,7 @@ function pg_server_config_repair($fix_path = true)
         // and reporting success would claim a protection that is not applied
         // until somebody pastes it in.
         $sample = pg_server_config_default('nginx');
-        if (@file_put_contents($target['file'], $sample) === false) {
+        if (!pg_file_write_in_place($target['file'], $sample)) {
             $out['message'] = lang('The file could not be written. Check the permissions of the web root.');
             return $out;
         }
@@ -1041,7 +1041,7 @@ function pg_server_config_repair($fix_path = true)
 
     // ── Nothing there: write the default whole ──────────────────────────
     if (!$exists) {
-        if (@file_put_contents($target['file'], pg_server_config_default($scan['server'])) === false) {
+        if (!pg_file_write_in_place($target['file'], pg_server_config_default($scan['server']))) {
             $out['message'] = lang('The file could not be written. Check the permissions of the web root.');
             return $out;
         }
@@ -1131,7 +1131,7 @@ function pg_server_config_repair($fix_path = true)
 
     $out['backup'] = pg_server_config_backup($target['file'], $original);
 
-    if (@file_put_contents($target['file'], $contents) === false) {
+    if (!pg_file_write_in_place($target['file'], $contents)) {
         $out['message'] = lang('The file could not be written. Check the permissions of the web root.');
         return $out;
     }
@@ -1182,7 +1182,7 @@ function pg_server_config_backup($file, $contents)
 
     $backup = $folder . '/' . $name . '.' . date('Ymd-His') . '.bak';
 
-    if (@file_put_contents($backup, $contents) === false) {
+    if (!pg_file_write_in_place($backup, $contents)) {
         return '';
     }
 

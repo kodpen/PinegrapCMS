@@ -301,9 +301,9 @@ $night_pages[] = array(
     'name'             => lang('sky-calendar'),
     'folder'           => 'public',
     'title'            => lang('Sky Calendar'),
-    'meta_description' => lang('Talks, star parties, eclipse and meteor shower watches at the planetarium by the month, with places to book.'),
+    'meta_description' => lang('Talks, star parties, eclipse and meteor shower watches at the planetarium by the month.'),
     'tree'             => $page(array(
-        $page_header(lang('Sky Calendar'), lang('Talks, star parties, eclipse and meteor shower watches by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $page_header(lang('Sky Calendar'), lang('Talks, star parties, eclipse and meteor shower watches by the month. Open an event for its details; where places are taken online, each comes as a ticket with its code.')),
         $fade_in($el('section', 'py-5', lang('Sky Calendar'), array(
             $container(array(
                 $widget('calendar'),
@@ -322,7 +322,7 @@ $night_pages[] = array(
     'name'             => lang('calendar-event'),
     'folder'           => 'public',
     'title'            => lang('Event Details'),
-    'meta_description' => lang('An event at the planetarium: the date, the time, the place and the way to book.'),
+    'meta_description' => lang('An event at the planetarium: the date, the time, the place and what to expect.'),
     'sitemap'          => false,
     'tree'             => $page(array(
         $fade_in($el('section', 'py-5', lang('Event'), array(

@@ -890,8 +890,9 @@ function ws_customer_summary($viewer, $channel, $identity = null)
  * The summary's sections laid out from the rows their readers handed over,
  * for the rights given: a section without its right is not laid out whatever
  * rows came, nor one with nothing to show. Amounts stay integer minor units
- * and are written out beside them by $money: orders and balances in the
- * site's own currency (''), sales quotes in their own.
+ * and are written out beside them by $money: balances in the site's own
+ * currency (''), orders in the one they were charged in, sales quotes in
+ * their own.
  *
  * @param array    $rights ws_customer_summary_rights()
  * @param array    $data   orders and sales_quotes (count, rows), erp_accounts
@@ -928,7 +929,7 @@ function ws_customer_summary_build($rights, $data, $money, $limit = WS_CUSTOMER_
                 'status'       => $status,
                 'status_label' => $statuses[$status] ?? $status,
                 'total'        => $total,
-                'total_text'   => (string) call_user_func($money, $total, ''),
+                'total_text'   => (string) call_user_func($money, $total, (string) ($row['charged_currency'] ?? '')),
                 'placed_at'    => (int) ($row['order_date'] ?? 0),
             );
         }
@@ -1395,8 +1396,8 @@ function ws_customer_minor($value)
  * An amount in minor units written out for the summary, as plain text the
  * caller escapes. The site's own currency is written as the order screens
  * write a total (prepare_amount(): no conversion to the visitor's currency);
- * any other currency - a sales quote's - as the quote screens write it
- * (erp_money_out_currency()).
+ * any other currency - a sales quote's, a market's order - with its own
+ * symbol (erp_money_out_currency(), pg_order_money()).
  *
  * @param mixed  $minor
  * @param string $currency ISO code; '' for the site's own currency
@@ -1408,8 +1409,11 @@ function ws_customer_money_text($minor, $currency = '')
     $currency = strtoupper(trim((string) $currency));
     $base = defined('BASE_CURRENCY_CODE') ? strtoupper(trim((string) BASE_CURRENCY_CODE)) : '';
 
-    if (($currency !== '') && ($currency !== $base) && function_exists('erp_money_out_currency')) {
-        return erp_money_out_currency($minor, $currency);
+    if (($currency !== '') && ($currency !== $base)) {
+        // The ERP's helpers are loaded only while the module is on.
+        return function_exists('erp_money_out_currency')
+            ? erp_money_out_currency($minor, $currency)
+            : pg_order_money(array('charged_currency' => $currency), $minor);
     }
 
     // The base symbol is kept as an HTML entity (&#8378;); the text travels
@@ -1481,7 +1485,8 @@ function ws_customer_order_where($identity, $with_accounts, $with_type)
  *
  * @param array $identity ws_customer_identity()
  * @param int   $limit
- * @return array count, rows (id, order_number, status, total, order_date)
+ * @return array count, rows (id, order_number, status, total, order_date, and
+ *               charged_currency where the column is there)
  */
 function ws_customer_order_rows($identity, $limit)
 {
@@ -1506,7 +1511,7 @@ function ws_customer_order_rows($identity, $limit)
 
     return array(
         'count' => $count,
-        'rows'  => (array) db_items("SELECT id, order_number, status, total, order_date FROM orders
+        'rows'  => (array) db_items("SELECT id, order_number, status, total, order_date" . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders
             WHERE " . $where . "
             ORDER BY order_date DESC, id DESC
             LIMIT " . max(1, (int) $limit)),

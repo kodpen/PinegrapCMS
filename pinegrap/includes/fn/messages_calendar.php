@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_grid.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
 // functions.php does not load it; without it no SMS campaign is drawn.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
@@ -71,31 +72,19 @@ function pg_messages_calendar_filters($get, $today)
 }
 
 /**
- * The days a view draws (pg_list_period_whole_weeks()): the week of the date,
- * or the whole weeks that hold the date's month. Each day says whether it is
- * in the month asked (a week's days always are) and whether it is a weekend.
+ * The days a view draws (pg_calendar_grid_days()): the week of the date, or
+ * the whole weeks that hold the date's month.
  *
- * @param string $view week or month
- * @param string $date Y-m-d
+ * @param string $view  week or month
+ * @param string $date  Y-m-d
+ * @param string $today Y-m-d
  * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6;
  *                     the panel language's when null
- * @return array[] date, day (number), in_range, weekend
+ * @return array[] date, day (number), in_range, today, weekend
  */
-function pg_messages_calendar_days($view, $date, $first_day = null)
+function pg_messages_calendar_days($view, $date, $today, $first_day = null)
 {
-    $month = substr($date, 0, 7);
-    $days = array();
-
-    foreach (pg_list_period_whole_weeks(($view === 'month') ? $month : $date, $first_day) as $day) {
-        $days[] = array(
-            'date'     => $day,
-            'day'      => (int) substr($day, 8),
-            'in_range' => ($view !== 'month') || (substr($day, 0, 7) === $month),
-            'weekend'  => ((int) date('N', strtotime($day . ' 12:00:00')) >= 6),
-        );
-    }
-
-    return $days;
+    return pg_calendar_grid_days(($view === 'month') ? substr($date, 0, 7) : $date, $today, $first_day);
 }
 
 /**
@@ -250,73 +239,60 @@ function pg_messages_calendar_chip_html($entry, $time)
 }
 
 /**
- * The calendar grid: the weekday heads and a cell a day. A week lists each
- * day's sends under their hour; a month lists the first few with their
- * clock and "N more", which opens that day's week. A day's number opens its
- * week too.
+ * The calendar's grid (pg_calendar_grid_html()). A week lists each day's
+ * sends under their hour; a month lists the first few with their clock and
+ * "N more", which opens that day's week. A day's number opens its week too.
  *
- * @param string  $view     week or month
- * @param array[] $days     pg_messages_calendar_days()
- * @param array   $buckets  pg_messages_calendar_bucket()
- * @param string  $today    Y-m-d
- * @param array   $weekdays 1..7 => short name
- * @param string  $self     the screen's address with the view kept, without date
+ * @param string  $view    week or month
+ * @param array[] $days    pg_messages_calendar_days()
+ * @param array   $buckets pg_messages_calendar_bucket()
+ * @param string  $self    the screen's address with the view kept, without date
  * @return string
  */
-function pg_messages_calendar_grid_html($view, $days, $buckets, $today, $weekdays, $self)
+function pg_messages_calendar_grid_html($view, $days, $buckets, $self)
 {
-    $head = '';
-
-    foreach (array_slice($days, 0, 7) as $day) {
-        $head .= '<div' . ($day['weekend'] ? ' class="ws-cal-weekend"' : '') . '>' . h($weekdays[(int) date('N', strtotime($day['date'] . ' 12:00:00'))]) . '</div>';
-    }
-
-    $cells = '';
-    $week_url = function ($date) use ($self) {
-        return $self . ((strpos($self, '?') === false) ? '?' : '&') . 'date=' . $date;
+    $week_url = function ($day) use ($self) {
+        return str_replace('cal=month', 'cal=week', $self . ((strpos($self, '?') === false) ? '?' : '&') . 'date=' . $day['date']);
     };
 
-    foreach ($days as $day) {
-        $hours = $buckets[$day['date']] ?? array();
-        $label = ($weekdays[(int) date('N', (int) strtotime($day['date'] . ' 12:00:00'))] ?? '') . ' ' . prepare_form_data_for_output($day['date'], 'date');
-        $body = '';
+    $by_hour = function ($day, $hours) {
+        $html = '';
 
-        if ($view === 'week') {
-            foreach ($hours as $hour => $entries) {
-                $chips = '';
+        foreach ($hours as $hour => $entries) {
+            $chips = '';
 
-                foreach ($entries as $entry) {
-                    $chips .= pg_messages_calendar_chip_html($entry, true);
-                }
-
-                $body .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h($hour . ':00') . '</div>' . $chips . '</div>';
-            }
-        } else {
-            $all = $hours ? array_merge(...array_values($hours)) : array();
-
-            foreach (array_slice($all, 0, PG_MESSAGES_CALENDAR_MONTH_SHOWN) as $entry) {
-                $body .= pg_messages_calendar_chip_html($entry, true);
+            foreach ($entries as $entry) {
+                $chips .= pg_messages_calendar_chip_html($entry, true);
             }
 
-            if (count($all) > PG_MESSAGES_CALENDAR_MONTH_SHOWN) {
-                $more = count($all) - PG_MESSAGES_CALENDAR_MONTH_SHOWN;
-                $body .= '<a class="ws-cal-more" href="' . h(str_replace('cal=month', 'cal=week', $week_url($day['date']))) . '">'
-                    . h(lang(array('string' => '{var:1} more', 'vars' => array(pg_format_number($more, 0))))) . '</a>';
-            }
+            $html .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h($hour . ':00') . '</div>' . $chips . '</div>';
         }
 
-        $classes = 'ws-cal-day pg-sendcal-day' . ($day['in_range'] ? '' : ' ws-cal-out') . (($day['date'] === $today) ? ' ws-cal-today' : '')
-            . ($day['weekend'] ? ' ws-cal-weekend' : '') . (($hours || ($day['date'] === $today)) ? '' : ' is-empty');
+        return $html;
+    };
 
-        $cells .= '<div class="' . $classes . '" role="listitem" aria-label="' . h($label) . '">'
-            . '<div class="ws-cal-day-top"><a class="ws-cal-num" href="' . h(str_replace('cal=month', 'cal=week', $week_url($day['date']))) . '" title="' . h($label) . '">' . (int) $day['day'] . '</a>'
-            . '<span class="pg-sendcal-day-name pg-text-meta">' . h($label) . '</span></div>'
-            . $body . '</div>';
-    }
+    $first_few = function ($day, $hours) use ($week_url) {
+        return pg_calendar_grid_chips_html($hours ? array_merge(...array_values($hours)) : array(), PG_MESSAGES_CALENDAR_MONTH_SHOWN, function ($entry, $extra) {
+            return $extra ? '' : pg_messages_calendar_chip_html($entry, true);
+        }, function ($rest) use ($day, $week_url) {
+            return '<a class="ws-cal-more" href="' . h($week_url($day)) . '">'
+                . h(lang(array('string' => '{var:1} more', 'vars' => array(pg_format_number($rest, 0))))) . '</a>';
+        });
+    };
 
-    return '<div id="ws-sendcal" class="ws-cal pg-sendcal pg-sendcal-' . h($view) . '">'
-        . '<div class="ws-cal-head" aria-hidden="true">' . $head . '</div>'
-        . '<div class="ws-cal-grid" role="list">' . $cells . '</div></div>';
+    return pg_calendar_grid_html($days, $buckets, array(
+        'id'        => 'ws-sendcal',
+        'class'     => 'pg-sendcal pg-sendcal-' . $view,
+        'day'       => 'pg-sendcal-day',
+        'name'      => 'pg-sendcal-day-name',
+        'date_text' => function ($date) {
+            return prepare_form_data_for_output($date, 'date');
+        },
+        'number'    => function ($day, $label) use ($week_url) {
+            return '<a class="ws-cal-num" href="' . h($week_url($day)) . '" title="' . h($label) . '">' . (int) $day['day'] . '</a>';
+        },
+        'body'      => ($view === 'week') ? $by_hour : $first_few,
+    ));
 }
 
 /**
@@ -570,16 +546,6 @@ function pg_messages_calendar_entries($user, $from, $to)
 }
 
 /**
- * The weekdays' short names by their number, 1 Monday to 7 Sunday.
- *
- * @return array 1..7 => name
- */
-function pg_messages_calendar_weekdays()
-{
-    return array(1 => lang('Mon'), 2 => lang('Tue'), 3 => lang('Wed'), 4 => lang('Thu'), 5 => lang('Fri'), 6 => lang('Sat'), 7 => lang('Sun'));
-}
-
-/**
  * A month's heading: its name and the year ("November 2026").
  *
  * @param string $date Y-m-d, any day of the month
@@ -618,7 +584,7 @@ function pg_messages_calendar_body($user, $get, $now)
 {
     $today = date('Y-m-d', $now);
     $filters = pg_messages_calendar_filters($get, $today);
-    $days = pg_messages_calendar_days($filters['view'], $filters['date']);
+    $days = pg_messages_calendar_days($filters['view'], $filters['date'], $today);
     list($from, $to) = pg_messages_calendar_bounds($days);
     $entries = pg_messages_calendar_entries($user, max($from, $now - 3600), $to);
     $buckets = pg_messages_calendar_bucket($entries, $days);
@@ -659,6 +625,6 @@ function pg_messages_calendar_body($user, $get, $now)
 
     return pg_screen_toolbar(array('grow' => $tools), array('class' => 'pg-messages-toolbar'))
         . $notes
-        . pg_messages_calendar_grid_html($filters['view'], $days, $buckets, $today, pg_messages_calendar_weekdays(), $self)
+        . pg_messages_calendar_grid_html($filters['view'], $days, $buckets, $self)
         . pg_messages_calendar_legend_html();
 }

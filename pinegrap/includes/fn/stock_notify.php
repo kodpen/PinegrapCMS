@@ -1854,7 +1854,7 @@ function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $e
 
 /**
  * The waiting line for an event's date as a page draws it: '' unless the
- * waiting list is on and the date is full.
+ * shop and the waiting list are on and the date is full.
  *
  * @param array  $event      get_calendar_event()'s row
  * @param int    $recurrence the occurrence shown
@@ -1864,7 +1864,7 @@ function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $e
  */
 function pg_stock_notify_event_line(array $event, $recurrence, $page_id, $send_to)
 {
-    if ((pg_stock_notify_event_state($event, time()) !== 'full') || !pg_stock_notify_event_on()) {
+    if (pg_shop_off() || (pg_stock_notify_event_state($event, time()) !== 'full') || !pg_stock_notify_event_on()) {
         return '';
     }
 

@@ -1,0 +1,183 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A site moved to a new address: the addresses the site itself wrote into
+ * stored e-mail campaigns, and what the screen says still holds the old one
+ * (includes/fn/site_address_move.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+}
+
+function site_address_move_text($text, $old = 'test.example.com', $new = 'https://www.shop.test', $old_path = '/', $new_path = '/')
+{
+	if (!function_exists('pg_address_move_text')) {
+		return 'no pg_address_move_text()';
+	}
+
+	return pg_address_move_text($text, $old, $old_path, $new, $new_path);
+}
+
+function test_site_address_move_rewrites_stored_campaign()
+{
+	pg_assert_same(
+		'<base href="https://www.shop.test/" /><a href="https://www.shop.test/pinegrap/email_preferences.php?id=<email_address_id></email_address_id>">x</a>',
+		site_address_move_text('<base href="http://test.example.com/" /><a href="http://test.example.com/pinegrap/email_preferences.php?id=<email_address_id></email_address_id>">x</a>'),
+		'the base and the preferences link follow the site'
+	);
+	pg_assert_same('https://www.shop.test/a HTTPS', site_address_move_text('HTTPS://Test.Example.com/a HTTPS'), 'any case, either scheme');
+	pg_assert_same('Visit https://www.shop.test.', site_address_move_text('Visit http://test.example.com.'), 'a plain text campaign: an address before a full stop');
+	pg_assert_same('<img src="//www.shop.test/a.png">', site_address_move_text('<img src="//test.example.com/a.png">'), 'an address without a scheme keeps none');
+	pg_assert_same(
+		'https://share.test/?u=https%3A%2F%2Fwww.shop.test%2Fnews',
+		site_address_move_text('https://share.test/?u=http%3A%2F%2Ftest.example.com%2Fnews'),
+		'the address inside a share link'
+	);
+}
+
+function test_site_address_move_leaves_other_addresses()
+{
+	foreach (array(
+		'http://test.example.com.tr/a',
+		'http://test.example.com:8080/a',
+		'http://my.test.example.com/a',
+		'http://test.example.community/a',
+		'info@test.example.com',
+		'https://share.test/?u=http%3A%2F%2Ftest.example.com.tr%2Fa',
+		'https://share.test/?u=http%3A%2F%2Ftest.example.com%3A8080%2Fa',
+	) as $other) {
+		pg_assert_same($other, site_address_move_text($other), $other . ' is not the old address');
+	}
+
+	pg_assert_same('http://test.example.com/a', site_address_move_text('http://test.example.com/a', ''), 'no old address known');
+	pg_assert_same('https://www.shop.test/a', site_address_move_text('http://test.example.com:8000/a', 'test.example.com:8000'), 'a port is part of the address');
+}
+
+function test_site_address_move_follows_the_folder()
+{
+	pg_assert_same(
+		'<a href="https://www.shop.test/pinegrap/view_email_campaign.php">x</a> https://www.shop.test/ https://www.shop.test/devices',
+		site_address_move_text('<a href="http://test.example.com/dev/pinegrap/view_email_campaign.php">x</a> http://test.example.com/dev/ http://test.example.com/devices', 'test.example.com', 'https://www.shop.test', '/dev/', '/'),
+		'a site restored out of a folder'
+	);
+	pg_assert_same('https://www.shop.test/new/a', site_address_move_text('http://test.example.com/a', 'test.example.com', 'https://www.shop.test', '/', '/new/'), 'into a folder');
+}
+
+function test_site_address_move_when_moved()
+{
+	if (!function_exists('pg_address_move_moved')) {
+		pg_assert_true(false, 'pg_address_move_moved() is there');
+		return;
+	}
+
+	pg_assert_true(pg_address_move_moved('test.example.com', 'www.shop.test'), 'another host');
+	pg_assert_false(pg_address_move_moved('Www.Shop.test', 'www.shop.test'), 'the same host in another case');
+	pg_assert_false(pg_address_move_moved('', 'www.shop.test'), 'a new site had none');
+	pg_assert_false(pg_address_move_moved('test.example.com', ''), 'a cleared Hostname moves nothing');
+	pg_assert_true(pg_address_move_moved('shop.test', 'shop.test', '/dev/', '/'), 'the same host, another folder');
+	pg_assert_false(pg_address_move_moved('shop.test', 'shop.test', '', '/'), 'no folder stored is the root');
+}
+
+function test_site_address_move_is_called()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_true(strpos($save, 'pg_address_move_campaigns(') > strpos($save, 'hostname = \'" . escape($hostname)'), 'Site Settings > General moves the campaigns once the Hostname is stored');
+
+	$read = strpos($install, 'SELECT hostname, path FROM config');
+	$write = strpos($install, 'UPDATE config SET url_scheme = ?, hostname = ?, path = ?');
+	pg_assert_true(($read !== false) && ($read < $write), 'a restore reads the backup\'s address before it is replaced');
+	pg_assert_true(strpos($install, 'pg_address_move_campaigns(') > $write, 'and moves the campaigns after');
+}
+
+function site_address_move_left($changes = array())
+{
+	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'search_console' => false), $changes);
+}
+
+function test_site_address_move_says_what_is_left()
+{
+	if (!function_exists('pg_address_move_lines')) {
+		pg_assert_true(false, 'pg_address_move_lines() is there');
+		return;
+	}
+
+	pg_assert_same(array(), pg_address_move_lines('test.example.com', site_address_move_left()), 'nothing left, nothing said');
+
+	$lines = pg_address_move_lines('test.example.com', site_address_move_left(array('replace' => array('Page Regions' => 3, 'Ads' => 1), 'open' => array('Menu Items' => 2))));
+	pg_assert_same(2, count($lines), 'one line for each way to change it');
+	pg_assert_true(strpos($lines[0], 'test.example.com') !== false, 'the old address is named');
+	pg_assert_true(strpos($lines[0], 'Page Regions (3), Ads (1)') !== false, 'with the places and their counts');
+	pg_assert_true(strpos($lines[1], 'Menu Items (2)') !== false, 'a menu is opened by hand');
+
+	foreach (array('passkeys', 'push', 'followers', 'services') as $kind) {
+		pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array($kind => 4)))), $kind . ' has a line');
+	}
+
+	pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array('search_console' => true)))), 'Search Console has a line');
+}
+
+function test_site_address_move_search_console_property()
+{
+	if (!function_exists('pg_address_move_property_covers')) {
+		pg_assert_true(false, 'pg_address_move_property_covers() is there');
+		return;
+	}
+
+	pg_assert_true(pg_address_move_property_covers('', 'www.shop.test'), 'no property linked');
+	pg_assert_true(pg_address_move_property_covers('sc-domain:shop.test', 'www.shop.test'), 'a name under the domain');
+	pg_assert_true(pg_address_move_property_covers('sc-domain:shop.test', 'shop.test:8080'), 'the domain itself');
+	pg_assert_false(pg_address_move_property_covers('sc-domain:shop.test', 'myshop.test'), 'another domain with the same end');
+	pg_assert_false(pg_address_move_property_covers('http://test.example.com/', 'www.shop.test'), 'the old address');
+	pg_assert_true(pg_address_move_property_covers('https://www.shop.test/', 'www.shop.test'), 'the new address');
+}
+
+function test_site_address_move_finds_the_old_host()
+{
+	if (!function_exists('pg_address_move_where')) {
+		pg_assert_true(false, 'pg_address_move_where() is there');
+		return;
+	}
+
+	list($where, $values) = pg_address_move_where(array('a', 'b'), 'Test.example.com:8000');
+	pg_assert_same(4, count($values), 'two values a column');
+	pg_assert_same(4, substr_count($where, '?'), 'as many placeholders');
+
+	$pattern = '~' . $values[1] . '~';
+	foreach (array('http://test.example.com:8000/a', 'http:\\/\\/test.example.com:8000\\/a"', '//test.example.com:8000', 'http://test.example.com:8000.') as $found) {
+		pg_assert_same(1, preg_match($pattern, $found), $found . ' is found');
+	}
+	foreach (array('http://test.example.com/a', 'http://test.example.com:80001/', 'x@test.example.com:8000') as $other) {
+		pg_assert_same(0, preg_match($pattern, $other), $other . ' is not');
+	}
+}
+
+function test_site_address_move_is_said()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_true(strpos($save, 'pg_address_move_lines(') !== false, 'Site Settings > General says what is left');
+	pg_assert_true(strpos($install, 'pg_address_move_lines(') !== false, 'and so does the end of a restore');
+}
+
+function test_settings_window_prints_each_message_on_its_own_line()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_true(strpos($js, "return (list && list.length) ? list.join('\\n') : '';") !== false, 'the messages stay apart');
+	pg_assert_true(strpos($js, "String(text).split('\\n').forEach(function (line, index) {") !== false, 'and each gets a line');
+	pg_assert_same(0, substr_count($js, "response.errors.join(' '), true, words("), 'errors too');
+}

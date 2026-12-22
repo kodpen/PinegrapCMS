@@ -157,3 +157,23 @@ function test_campaign_profiles_import_skips_blank_lines_before_headings()
 	pg_assert_true(strpos($source, '$next_line = $header_line + 1;') !== false, 'rows numbered from the heading line');
 	pg_assert_true(pg_csv_row_blank(array(null)), 'a blank line reads as blank');
 }
+
+// An exported file imported again stamped every profile and counted it as
+// updated; a row that changes nothing is counted apart and not written.
+function test_campaign_profiles_import_tells_an_unchanged_row()
+{
+	$stored = array('id' => '4', 'name' => 'Hoş geldin', 'enabled' => '1', 'body' => "Bir\r\nİki", 'schedule_time' => '17:05:00', 'schedule_length' => '2');
+
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('name' => 'Hoş geldin', 'enabled' => '1', 'body' => "Bir\nİki", 'schedule_time' => '17:05', 'schedule_length' => '2'), $stored), 'the exported row as it was');
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('schedule_time' => ''), array('schedule_time' => '00:00:00')), 'no time is midnight in the column');
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('schedule_length' => ''), array('schedule_length' => '0')), 'an empty number is 0');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('name' => 'hoş geldin'), $stored), 'a changed letter case');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('schedule_length' => '3'), $stored), 'a changed number');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('subject' => ''), $stored), 'a column the stored row was read without');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	$asked = strpos($source, 'pg_email_campaign_profile_import_unchanged($write, $existing_profile)');
+	$update = strpos($source, 'UPDATE email_campaign_profiles');
+	pg_assert_true(($asked !== false) && ($update !== false) && ($asked < $update), 'the import asks before it writes');
+	pg_assert_contains('action_item_id, subject, format, body, page_id,', $source, 'the stored body is read to compare');
+}

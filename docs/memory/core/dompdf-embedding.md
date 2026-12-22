@@ -21,4 +21,8 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - dompdf re-parses HTML with libxml and reads any text before the charset meta as Latin-1.
 - So `erp_invoice_pdf()` strips HTML comments and puts `<meta charset="utf-8">` at the very start.
 
+## What happens to an emoji in a PDF?
+- dompdf's writer draws no character above U+FFFF: one emoji came out as two empty boxes. `pg_pdf_drawable_text()` (`includes/fn/pdf_merge.php`) leaves it out before `loadHtml()`: every accounting PDF (`erp_invoice_pdf_prepare_html()`) and a talk's document (#17932). The personal data export does not yet (#17978).
+- A document kept at issue is not made again: it keeps its boxes.
+
 Related: docs/memory/core/file-header-and-embedded-libraries.md

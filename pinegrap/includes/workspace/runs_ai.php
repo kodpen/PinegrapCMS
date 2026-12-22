@@ -504,7 +504,7 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
             'asker'   => (string) $approval['asker'],
             'channel' => (string) $channel['name'] . ' <#channel:' . (int) $channel['id'] . '>',
             'message' => '<#message:' . (int) $approval['message_id'] . '>',
-            'closes'  => (string) $approval['closes'],
+            'closes'  => ((int) $approval['closes_at'] > 0) ? date('d.m.Y H:i', (int) $approval['closes_at']) : '',
         );
 
         if (count($approvals) >= $limit) {

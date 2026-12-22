@@ -39,9 +39,8 @@ module: panel_screens
 
 ## What is the same and built twice?
 - The window, delay, dropping of late answers, empty and failed states, row (picture, title, detail): `backend.src.js`, `pg_search_window.js`.
-- The queries of the ten shared kinds: `search.php`, `ws_ref_search()`.
 - The I/ı fold: `pg_list_search_fold()` and `ws_fold()`.
-- A record's address: `TYPE_META` in the browser, `ws_refs_resolve()` on the server.
+- No longer: the ten shared kinds' columns, addresses and scope (`workspace/workspace-record-kind-search.md`).
 
 ## What differs for a reason?
 - The Workspace takes Ctrl+K on its screens: it searches channels and records (comment in `screen.php`). No decision for two boxes was found.
@@ -50,8 +49,7 @@ module: panel_screens
 - Enter is stopped in the panel because it reloaded the screen (`command-palette-chips.md`); why it opens nothing was not found.
 
 ## What differs with no reason found?
-- All of the table; the fields searched (a user's number, a product group's description only in the Workspace).
-- A manager finds an administrator's account in the Workspace (a row with no link), not in the panel.
+- All of the table.
 - Faults opened: #17645 (full name, fixed), #17646 (I/ı in records), #17647 ("Only for").
 
 Related: docs/memory/ui/search-boxes-merge-proposal.md, docs/memory/ui/command-palette.md, docs/memory/workspace/workspace-search-hunt.md

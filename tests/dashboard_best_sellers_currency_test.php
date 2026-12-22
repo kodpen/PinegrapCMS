@@ -45,5 +45,22 @@ function test_dashboard_best_sellers_reads_the_order_alias()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_3.php');
 
-	pg_assert_contains("pg_order_base_sql('(oi.price * oi.quantity)', 'o')", $src);
+	pg_assert_contains("pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $" . "since, 'oi', 'o'), 'o')", $src);
+}
+
+// A recurring line that starts after the order's day took no money with the
+// order: the best sellers, the product's Performance card and a goal on one
+// product group add nothing for it, as the order's own total does.
+function test_dashboard_best_sellers_line_not_charged()
+{
+	$sql = pg_order_line_charged_sql('oi.price', time() - 86400, 'oi', 'o', false);
+
+	pg_assert_contains("CASE WHEN oi.recurring_payment_period <> '' AND oi.recurring_start_date > ", $sql);
+	pg_assert_contains('o.order_date', $sql, 'the order\'s own day');
+	pg_assert_contains(' THEN 0 ELSE oi.price END', $sql);
+	pg_assert_same("(CASE WHEN oi.recurring_payment_period <> '' THEN 0 ELSE oi.price END)", pg_order_line_charged_sql('oi.price', 0, 'oi', 'o', true), 'ClearCommerce bills every recurring line itself');
+
+	foreach (array('includes/dashboard/widgets/widget_3.php', 'includes/fn/product_insights.php', 'includes/dashboard/v2/cards/goals.php') as $file) {
+		pg_assert_contains('pg_order_line_charged_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
 }

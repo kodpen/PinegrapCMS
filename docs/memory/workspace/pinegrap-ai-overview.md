@@ -16,6 +16,7 @@ description: Start file of Pinegrap AI's writes: what a change kind is, the rule
 ## Which file holds which kinds?
 - Store: `pinegrap-ai-store-writes.md` (return, gift card), `pinegrap-ai-store-writes-more.md` (commission, cart quote).
 - Content: `pinegrap-ai-content-writes.md` (menu item, short link, folder), `pinegrap-ai-agenda-writes.md` (comment, form, calendar, booking), `pinegrap-ai-campaign-writes.md` (campaign, contact group, event location), `pinegrap-ai-translation-writes.md` (glossary term, translation update, a group's members).
+- Design: `pinegrap-ai-design-writes.md` (an earlier version of a page, a release bundle, a page's times: a person presses every time; ads, auto dialogs, regions).
 - Workspace: `pinegrap-ai-workspace-writes.md` (tasks, notes), `pinegrap-ai-workspace-writes-more.md` (table row, flow, plan item, memory entry, e-mail answer).
 - The register of what Claude reaches and Pinegrap AI has: `pinegrap-ai-parity-register.md`, its write routes `pinegrap-ai-parity-writes.md`.
 

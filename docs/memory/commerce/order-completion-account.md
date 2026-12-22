@@ -13,13 +13,13 @@ module: order_completion
 - Owner (2026-12-14, `workflow/decisions-made-product-232.md`): only one whose address is proven, `user.user_email_verified_at` above 0 (`core/account-email-proven.md`). Accounts counted at the upgrade hold 1, so their orders keep joining and appear in the account's order history.
 - Value 0 (`unproven`): the order stays a guest order. No user id is set on it, no account is opened, changed or signed in, the receipt names no account, and the checkout or the payment message completes it as usual.
 - Without the column (upgrade not run): `$verified_at` is null and every account with the address takes the order, as before.
-- Guest orders are not moved to the account when its address is proven later; that is not decided (`workflow/decisions-made-schema-68.md`).
-- Tests: `tests/order_completion_account_test.php`.
+- A guest order is not moved to the account when its address is proven later, nor is anything it sold given then (closed; staff give it by hand).
 - Session-free: no sign-in, no device cookie, no `$_SESSION` (`tests/order_completion_account_test.php`).
 
 ## Who calls it?
-- `submit_order()` when the page's switch is on and the visitor is a guest or a staff member ordering for the customer. Around it the checkout keeps the session's part: for a new account it keeps the account (with `ghost`) in `$_SESSION['software']['auto_registration']` for the receipt page and, when not ghosting, signs the visitor in (`pg_session_sign_in()`) and binds the device cookie.
-- `pg_order_complete_from_payment()` when the order is a guest's and the recorded page's switch is on (#2984): links the existing account or opens one; nobody is signed in. Before #3035 it only linked an existing account.
+- Both callers ask `pg_order_access_opens_account($switch, $lines)`: the page's switch is on, or a line grants private access to a folder (`order-access-account.md`).
+- `submit_order()` when that holds and the visitor is a guest or a staff member ordering for the customer. Around it the checkout keeps the session's part: for a new account it keeps the account (with `ghost`) in `$_SESSION['software']['auto_registration']` for the receipt page and, when not ghosting, signs the visitor in (`pg_session_sign_in()`) and binds the device cookie.
+- `pg_order_complete_from_payment()` when that holds for the recorded page and the order is a guest's (#2984): links the existing account or opens one; nobody is signed in. Before #3035 it only linked an existing account.
 - Both pass the result as `$context['new_account']` (the account array, `array()` for none) and `$context['auto_registration']` (the type) to `pg_order_complete()`.
 
 ## How does the receipt get the link?
@@ -29,4 +29,4 @@ module: order_completion
 ## What is not covered?
 - A visitor's checkout and the payment message completing the same order at the same moment can both run auto-registration before the lock; the second finds the account by e-mail unless both insert at once. Not run against a database here.
 
-Related: commerce/order-completion-from-payment.md, commerce/order-completion-before-lock.md, workflow/decisions-made-product-2.md
+Related: commerce/order-access-account.md, commerce/order-completion-from-payment.md, commerce/order-completion-before-lock.md, workflow/decisions-made-product-2.md

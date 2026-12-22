@@ -65,7 +65,7 @@ function test_erp_document_fields_sit_on_the_grid()
 		array($waybill, 'col-12 md:col-3 my-3">' . "\n" . '                    <label for="ship_to_country"'),
 		array($form, 'col-12 md:col-3 my-3">' . "\n" . '                    <label for="exchange_rate"'),
 		array($form, 'col-12 md:col-4 my-3">' . "\n" . '                    <label for="supplier_invoice_no"'),
-		array($waybill, 'col-12 md:col-6 my-3">' . "\n" . '                    <label for="account_id"'),
+		array($waybill, 'col-12 md:col-6 my-3">' . "\n" . '                    <label for="account_id_search"'),
 		array($waybill, 'col-12 md:col-3 my-3">' . "\n" . '                    <label for="ship_time"'),
 		array($waybill, 'col-12 my-3">' . "\n" . '                    <label for="carrier_title"'),
 		array($waybill, 'col-12 pg-field-span-4 my-3">' . "\n" . '                    <label for="driver_tckn"'),

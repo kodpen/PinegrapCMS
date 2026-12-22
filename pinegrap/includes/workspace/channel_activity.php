@@ -235,7 +235,7 @@ function ws_channel_activity_windows($agents, $now = 0)
 
             if (!isset($out[$key])) {
                 $out[$key] = $window + array(
-                    'words'  => lang(array('string' => '{var:1} {var:2}%, resets {var:3}', 'vars' => array($labels[$window['name']] ?? $window['name'], $window['percent'], date('d.m H:i', $window['resets_at'])))),
+                    'words'  => lang(array('string' => '{var:1} {var:2}%, resets {var:3}', 'vars' => array($labels[$window['name']] ?? $window['name'], $window['percent'], pg_short_time_text($window['resets_at'], 'day_and_time')))),
                     'agents' => array(),
                 );
             }

@@ -19,6 +19,7 @@ description: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an a
 ## When does the e-mail go in its place?
 - With `fallback` on: no number, or the message could not be queued (WhatsApp off, template not approved, consent refused, queue refusal). Check lets such a box through so the e-mail can go.
 - To the record's person's address (`ws_flow_mail_person()`), or the typed `fallback_to`. For a marketing template the record's person needs e-mail marketing consent (`ws_flow_mail_marketing_refusal()`) and the mail carries the unsubscribe link.
+- Never for an order a marketplace sold: the box ends with the reason (`ws_step_whatsapp_nothing_goes()`), in Try too.
 - A delivery WhatsApp reports failed later (WA4's webhook) sends no e-mail: the box has ended.
 
 ## Where is it offered?

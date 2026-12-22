@@ -657,7 +657,7 @@ function ws_dashboard_signals($viewer)
             'kind'      => (string) $event['kind'],
             'title'     => (string) $event['title'],
             'starts_at' => (int) $event['starts_at'],
-            'time'      => $all_day ? null : date('H:i', (int) $event['starts_at']),
+            'time'      => $all_day ? null : pg_short_time_text((int) $event['starts_at'], 'time'),
             'all_day'   => $all_day,
         );
 

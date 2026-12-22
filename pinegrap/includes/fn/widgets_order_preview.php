@@ -1031,7 +1031,9 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     // scripts ($d['system']) come only with an order to place.
     if ($op_flags['has_items']) {
         $script = function_exists('pg_cf_validation_script') ? pg_cf_validation_script() : '';
-        $rendered = '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
+        // Before the form: a visitor who buys access to a private folder is
+        // told that an account will be opened.
+        $rendered = (string)$d['access_account_line'] . '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
             . '" method="post" novalidate class="needs-validation pg-cf-form pg-order-preview-form">'
             . $rendered . (string)$d['system'] . $script . '</form>';
         // Values, options and required marks the classic computation set on

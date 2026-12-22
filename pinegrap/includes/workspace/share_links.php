@@ -328,7 +328,7 @@ function ws_share_link_line($made, $who, $name, $until_at)
 
     if ($made) {
         return lang(array('string' => '{var:1} shared {var:2} by link until {var:3}',
-            'vars' => array((string) $who, $name, date('d.m.Y H:i', (int) $until_at))));
+            'vars' => array((string) $who, $name, pg_short_time_text((int) $until_at))));
     }
 
     return lang(array('string' => '{var:1} stopped sharing {var:2}', 'vars' => array((string) $who, $name)));
@@ -347,7 +347,7 @@ function ws_share_link_item_mark($link, $can_revoke)
     return array(
         'id'         => (int) $link['id'],
         'until_at'   => (int) $link['expires_at'],
-        'until'      => date('d.m.Y H:i', (int) $link['expires_at']),
+        'until'      => pg_short_time_text((int) $link['expires_at']),
         'can_revoke' => (bool) $can_revoke,
     );
 }
@@ -395,7 +395,7 @@ function ws_share_link_opened_words($opens)
  */
 function ws_share_link_row($link, $name, $who, $can_revoke)
 {
-    $until = date('d.m.Y H:i', (int) $link['expires_at']);
+    $until = pg_short_time_text((int) $link['expires_at']);
 
     return array(
         'id'         => (int) $link['id'],
@@ -851,7 +851,7 @@ function ws_share_link_make_check($viewer, $message, $kind, $item_id, $days, $ma
     $open = ws_share_link_open_for_item((string) $kind, (int) $item_id, $now, (int) $message['id']);
 
     if ($open) {
-        return $fail(lang(array('string' => 'This item is already shared by link until {var:1}.', 'vars' => date('d.m.Y H:i', (int) $open['expires_at']))), 'item_id');
+        return $fail(lang(array('string' => 'This item is already shared by link until {var:1}.', 'vars' => pg_short_time_text((int) $open['expires_at']))), 'item_id');
     }
 
     if (ws_share_links_open_count((int) $agent_channel['id'], $now) >= WS_SHARE_LINK_MAX_OPEN) {
@@ -903,7 +903,7 @@ function ws_share_link_make($message, $checked, $kind, $item_id, $maker, $now = 
         return array('ok' => false, 'error' => lang('The link could not be made.'), 'link' => null, 'url' => '');
     }
 
-    log_activity(lang(array('string' => 'a workspace item was shared by link until {var:1}: {var:2}', 'vars' => array(date('d.m.Y H:i', (int) $checked['expires_at']), (string) $checked['name']))));
+    log_activity(lang(array('string' => 'a workspace item was shared by link until {var:1}: {var:2}', 'vars' => array(pg_short_time_text((int) $checked['expires_at']), (string) $checked['name']))));
 
     ws_share_link_note($message, $maker, true, (int) $checked['expires_at'], (int) $checked['channel']['id'], (string) $checked['name']);
 
@@ -1442,7 +1442,7 @@ function ws_share_link_page($answer, $html)
     };
     $site = (string) ORGANIZATION_NAME;
     $name = (string) $answer['name'];
-    $until = lang(array('string' => 'Shared by link until {var:1}', 'vars' => date('d.m.Y H:i', (int) $answer['link']['expires_at'])));
+    $until = lang(array('string' => 'Shared by link until {var:1}', 'vars' => pg_short_time_text((int) $answer['link']['expires_at'])));
 
     return '<!DOCTYPE html>
 <html lang="' . h(lang(array('info' => ''))) . '">

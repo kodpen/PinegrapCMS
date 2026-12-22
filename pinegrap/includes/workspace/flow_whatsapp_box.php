@@ -516,6 +516,20 @@ function ws_step_whatsapp_person($owner, $run, $fallback)
 }
 
 /**
+ * Whether the box ends with nothing sent before it is queued: no number, and
+ * no e-mail to send in its place, or a buyer the marketplace tells, to whom
+ * that e-mail does not go either. Pure but for lang().
+ *
+ * @param array $person   ws_step_whatsapp_person()
+ * @param bool  $fallback whether the box may send an e-mail
+ * @return bool
+ */
+function ws_step_whatsapp_nothing_goes($person, $fallback)
+{
+    return ((string) $person['number'] === '') && (!$fallback || ((string) $person['error'] === ws_flow_marketplace_buyer_line()));
+}
+
+/**
  * Why the record's person has no number, as the WhatsApp box says it: the
  * number is read as the SMS box reads it (ws_step_sms_person()), whose
  * reasons name an SMS. A reason that names no channel stays. Pure but for

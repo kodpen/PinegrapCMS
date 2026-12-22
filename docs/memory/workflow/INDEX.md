@@ -284,6 +284,10 @@
 - decisions-made-product-282.md: Decisions made, product part 282 (2026-12-22): the File Manager refuses to delete the site's live theme, on its own, in a selection or with its folder
 - decisions-made-product-283.md: Decisions made, product part 283 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
 - decisions-made-product-284.md: Decisions made, product part 284 (2026-12-22, architect): four record kinds join the Translations screen; the booking widget's e-mail sentence and manage link; an erasure and ERP log lines
+- decisions-made-product-285.md: Decisions made, product part 285 (2026-12-22): free photo searches go through the Kodpen API's photos route; a site's own Unsplash key stays; what leaves the site with a search
+- decisions-made-product-286.md: Decisions made, product part 286 (2026-12-22): a bulk campaign more than 24 hours late waits for a person; unpaid transfer cancels wait 24 hours after a long stop; event-bound messages
+- decisions-made-product-287.md: Decisions made, product part 287 (2026-12-22, architect): backup folder warning, "order received" line, Import Users consent, quiz answer length, an offer's deleted product, erased address in ERP logs
+- decisions-made-product-288.md: Decisions made, product part 288 (2026-12-22, architect and designer): several rows chosen by touch on a list (long press), the File Manager's selection circle on touch, a board read past 500 tasks
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
@@ -441,6 +445,7 @@
 - decisions-made-schema-79.md: Decisions made, schema part 79 (2026-12-22): perf_stats primary key (hour_start, bucket_key), idx_hour goes; three indexes on ws_mail_items and aclfolder; none on perf_log.duration_ms
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-80.md: Decisions made, schema part 80 (2026-12-22): Address 1 and Address 2 of orders, ship_tos, address_book and contacts become varchar(255); names and company stay 50
+- decisions-made-schema-81.md: Decisions made, schema part 81 (2026-12-22): an index on erp_invoices.parent_invoice_id, for the reads that look for an invoice's returns and corrections
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
@@ -589,7 +594,7 @@
 - merge-train-forks.md: A PR from a fork never rides a merge train, never lands alone and is never merged by a session; the owner reviews it. Where tools/merge_train.php enforces it
 - merge-train-landing.md: How a green merge train lands (2026-10-25): one fast-forward push, GitHub marks the PRs merged and wakes their sessions, no push to PR branches; why not a squash per PR; a red train; the merge queue
 - merge-train-newest-run.md: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)
-- merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 3,000 lines in all
+- merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 5,000 lines in all while a backlog lasts
 - merge-train-tool.md: tools/merge_train.php (#2002): --start (the lock), --list (train order), --build (merge, settle, changelog, push), --land (fast-forward), --wait; what it leaves to the merging session
 - merge-train-wait.md: tools/merge_train.php --wait (#11186), the merging session's waiter: what it reads, when it exits, the --since key, its interval and timeout, failed gh calls, its GitHub calls
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
@@ -648,7 +653,7 @@
 - user-docs-coverage-modules.md: pinegrap.com documentation pages for visitors, SEO, design, languages, commerce, ERP, Workspace, API and security: what each page covers and the memory folders and clusters it is written from
 - user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry [decision: here]
 - user-docs-help-anchors.md: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, the Artifact Canvas anchors waiting for a help button (#11185), two rows corrected, how to recheck
-- user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed
+- user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed [decision: decisions-made-product-285.md]
 - user-docs-publish-sheet.md: Publishing pinegrap.com documentation pages with the editor's Save and Publish sheet (2026-12-08): rows never ticked, the check that takes an example address in a code sample for a dead link
 - user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog [decision: here]
 - windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file [decision: here]

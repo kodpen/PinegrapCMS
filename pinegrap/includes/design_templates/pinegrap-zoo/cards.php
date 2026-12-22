@@ -126,7 +126,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // only while the shop is on when the template opens, so a site without the
 // shop has no dead link.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $zoo, $habitat_titles, $query, $attr) {
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $shop_on = pg_design_template_shop_on();
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();

@@ -59,6 +59,10 @@ if (!$_POST) {
         $liveform->validate_required_field('last_name', lang('Last Name is required.'));
     }
 
+    // A text longer than its column would lose its end in the database.
+    pg_address_liveform_lengths($liveform);
+    pg_address_liveform_lengths($liveform, 'business_');
+
     // If this PHP version supports user timezones, and a timezone was set,
     // and timezone is not valid, then output error.
     if (

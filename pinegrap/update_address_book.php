@@ -73,6 +73,9 @@ if (!$_POST) {
         }
     }
 
+    // A text longer than its column would lose its end in the database.
+    pg_address_liveform_lengths($liveform);
+
     // If a country has been selected and then determine if state and zip code are required.
     if ($liveform->get('country')) {
 

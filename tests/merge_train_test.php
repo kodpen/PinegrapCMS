@@ -335,7 +335,7 @@ function test_merge_train_order_small_longest_waiting_first()
 		array('number' => 1932, 'product_lines' => 5, 'docs_only' => false, 'eligible_since' => null),
 		array('number' => 1933, 'product_lines' => 818, 'docs_only' => false, 'eligible_since' => $now - 9000),
 		array('number' => 1934, 'product_lines' => 100, 'docs_only' => false, 'eligible_since' => $now - 600),
-		array('number' => 1935, 'product_lines' => 1500, 'docs_only' => false, 'eligible_since' => $now - 60),
+		array('number' => 1935, 'product_lines' => 3500, 'docs_only' => false, 'eligible_since' => $now - 60),
 	);
 
 	pg_assert_same(array('alone' => array(), 'train' => array(1935, 1931, 1930, 1934, 1932), 'later' => array(1933)), merge_train_order($prs));
@@ -361,21 +361,29 @@ function test_merge_train_order_total_limit()
 {
 	$now = strtotime('2026-11-07T22:00:00Z');
 	$prs = array(
-		array('number' => 2201, 'product_lines' => 900, 'docs_only' => false, 'eligible_since' => $now - 5000),
-		array('number' => 2202, 'product_lines' => 850, 'docs_only' => false, 'eligible_since' => $now - 4000),
-		array('number' => 2203, 'product_lines' => 800, 'docs_only' => false, 'eligible_since' => $now - 3000),
-		array('number' => 2204, 'product_lines' => 950, 'docs_only' => false, 'eligible_since' => $now - 2000),
-		array('number' => 2205, 'product_lines' => 400, 'docs_only' => false, 'eligible_since' => $now - 1000),
+		array('number' => 2201, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 7000),
+		array('number' => 2202, 'product_lines' => 980, 'docs_only' => false, 'eligible_since' => $now - 6000),
+		array('number' => 2203, 'product_lines' => 970, 'docs_only' => false, 'eligible_since' => $now - 5000),
+		array('number' => 2204, 'product_lines' => 960, 'docs_only' => false, 'eligible_since' => $now - 4000),
+		array('number' => 2205, 'product_lines' => 950, 'docs_only' => false, 'eligible_since' => $now - 3000),
+		array('number' => 2206, 'product_lines' => 400, 'docs_only' => false, 'eligible_since' => $now - 2000),
+		array('number' => 2207, 'product_lines' => 150, 'docs_only' => false, 'eligible_since' => $now - 1000),
 	);
 
-	pg_assert_same(3000, MERGE_TRAIN_TOTAL_LIMIT);
-	pg_assert_same(array('alone' => array(), 'train' => array(2201, 2202, 2203, 2205), 'later' => array(2204)), merge_train_order($prs));
+	pg_assert_same(5000, MERGE_TRAIN_TOTAL_LIMIT);
+	pg_assert_same(array('alone' => array(), 'train' => array(2201, 2202, 2203, 2204, 2205, 2207), 'later' => array(2206)), merge_train_order($prs));
 
 	// The next train starts with the one left behind.
-	$prs = array($prs[3], array('number' => 2206, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 500),
-		array('number' => 2207, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 300),
-		array('number' => 2208, 'product_lines' => 300, 'docs_only' => false, 'eligible_since' => $now - 100));
-	pg_assert_same(array('alone' => array(), 'train' => array(2204, 2206, 2207), 'later' => array(2208)), merge_train_order($prs));
+	$prs = array(
+		$prs[5],
+		array('number' => 2208, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 900),
+		array('number' => 2209, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 800),
+		array('number' => 2210, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 700),
+		array('number' => 2211, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 600),
+		array('number' => 2212, 'product_lines' => 990, 'docs_only' => false, 'eligible_since' => $now - 500),
+		array('number' => 2213, 'product_lines' => 300, 'docs_only' => false, 'eligible_since' => $now - 400),
+	);
+	pg_assert_same(array('alone' => array(), 'train' => array(2206, 2208, 2209, 2210, 2211, 2213), 'later' => array(2212)), merge_train_order($prs));
 }
 
 // With only oversized PRs waiting, the longest-waiting of them is the train.
@@ -401,7 +409,7 @@ function test_merge_train_order_one_oversized_with_small()
 		array('number' => 1910, 'product_lines' => 40, 'docs_only' => false, 'eligible_since' => $now - 60),
 		array('number' => 1911, 'product_lines' => 1500, 'docs_only' => false, 'eligible_since' => $now - 3600),
 		array('number' => 1912, 'product_lines' => 1100, 'docs_only' => false, 'eligible_since' => $now - 1800),
-		array('number' => 1913, 'product_lines' => 1300, 'docs_only' => false, 'eligible_since' => $now - 7200),
+		array('number' => 1913, 'product_lines' => 3300, 'docs_only' => false, 'eligible_since' => $now - 7200),
 		array('number' => 1914, 'product_lines' => 0, 'docs_only' => true, 'eligible_since' => $now - 60),
 		array('number' => 1915, 'product_lines' => 900, 'docs_only' => false, 'eligible_since' => $now - 600),
 		array('number' => 1916, 'product_lines' => 900, 'docs_only' => false, 'eligible_since' => $now - 300),
@@ -424,7 +432,7 @@ function test_merge_train_order_over_the_total_alone()
 {
 	$prs = array(
 		array('number' => 1920, 'product_lines' => 40, 'docs_only' => false, 'eligible_since' => 1700000000),
-		array('number' => 1921, 'product_lines' => 3200, 'docs_only' => false, 'eligible_since' => 1699990000),
+		array('number' => 1921, 'product_lines' => 5200, 'docs_only' => false, 'eligible_since' => 1699990000),
 	);
 
 	pg_assert_same(array('alone' => array(), 'train' => array(1921), 'later' => array(1920)), merge_train_order($prs));

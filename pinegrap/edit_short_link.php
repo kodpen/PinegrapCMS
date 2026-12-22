@@ -169,6 +169,7 @@ if (!$_POST) {
                 // A timed link says until when it opens, or that it closed.
                 'state' => pg_short_link_state($short_link)['label'],
                 'keep' => array(
+                    'destination_type' => $short_link['destination_type'],
                     'product_group_id' => $liveform->get_field_value('product_group_id'),
                     'product_id' => $liveform->get_field_value('product_id')))),
             '

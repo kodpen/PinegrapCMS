@@ -13,7 +13,7 @@ module: privacy_requests
 - A request's steps are `audit_log` lines (`entity_type = 'privacy_request'`, actions create, update, answer, refuse) with kind, status, result, handler and dates only: no address, name or text.
 
 ## What runs by itself?
-- `job.php` every tick: `pg_privacy_requests_sweep()` deletes unproven rows past `due_at` (500 a tick); `pg_privacy_requests_remind()` at 7 and 2 days left, each once: a bell line `privacy_request` (managers and up, `includes/notifications.php`) and an e-mail to who handles it, else the site's address.
+- `job.php` every tick: `pg_privacy_requests_sweep()` deletes unproven rows past `due_at` (500 a tick); `pg_privacy_requests_remind()` at 7 and 2 days left, claimed, each once, saying the days really left (a late run): a bell line `privacy_request` (managers and up) and an e-mail to who handles it, else the site's address.
 
 ## How is the screen built?
 - `privacy_centre.php?view=requests` loads `includes/privacy_centre_requests.php`: segments Data inventory / Retention rules / Data requests (open count), the toolbar's fill "Add a request", filters Open, Answered, All; a line "N requests end within 7 days" filters to them (`filter=ending`). The list is a printed list table (`privacy_requests`): Person first, carrying the link that opens the request, then Kind (PC2).

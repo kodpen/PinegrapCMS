@@ -896,17 +896,29 @@ function erp_export_write_csv($columns, $rows, $path)
         return false;
     }
 
-    fwrite($handle, "\xEF\xBB\xBF");
+    // Each line is made in memory and its bytes counted into the file: the
+    // caller marks the records as exported, so a file the disk cut off must
+    // not pass for a whole one.
+    $line = fopen('php://memory', 'w+');
     $delimiter = erp_csv_delimiter();
-    fputcsv($handle, $columns, $delimiter, '"', '\\');
+    $written = pg_stream_write_all($handle, "\xEF\xBB\xBF");
+    array_unshift($rows, $columns);
 
     foreach ($rows as $row) {
-        fputcsv($handle, array_map('strval', $row), $delimiter, '"', '\\');
+        if (!$written) {
+            break;
+        }
+
+        ftruncate($line, 0);
+        rewind($line);
+        fputcsv($line, array_map('strval', $row), $delimiter, '"', '\\');
+        rewind($line);
+        $written = pg_stream_write_all($handle, (string) stream_get_contents($line));
     }
 
-    fclose($handle);
+    fclose($line);
 
-    return true;
+    return @fclose($handle) && $written;
 }
 
 /**

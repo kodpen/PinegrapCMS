@@ -1,6 +1,6 @@
 ---
 name: mail-screen-phone
-description: Communication › Incoming e-mail below 768 px: the pane in the list's place, the toolbar folded while a mail is read, the scroll to the pane, the narrower paddings (#10082), the channel pill on touch
+description: Communication › Incoming e-mail below 768 px: the pane in the list's place, the toolbar folded while a mail is read, where the views and filters stand, the scroll, the paddings, the channel pill
 ---
 
 ## What does the screen do on a phone?
@@ -9,8 +9,9 @@ description: Communication › Incoming e-mail below 768 px: the pane in the lis
 - `open()` in `workspace_mail.js` scrolls the screen's root into view on a first open when `phone()` (`matchMedia('(max-width: 767.98px)')`, the stylesheet's width) holds; a redraw after a change does not move the page.
 - The pane and each mail have .5rem paddings there, so a mail is no longer about 260 px of a 375 px screen.
 
-## Why do the views wrap?
-- The views (Incoming, Sent, Not sent, Blocked e-mail, Drafts) are a `btn-group … flex-wrap` (`ws_mail_list_filters_html()`, #10543). The Workspace toolbar's rule keeps a group on one line, scrolling sideways with no scrollbar: at 390 px the group was 619 px in 358 and Blocked e-mail and Drafts lay out of sight.
+## Where do the views and filters stand on a phone?
+- The views (Incoming, Sent, Not sent, Blocked e-mail, Drafts) wrap inside `.ws-mail-views`, a line of the bar under its tools row, so each is seen without scrolling (#10543, #17772). `ws_mail_list_filters_html()` puts them there itself: any slot of `pg_screen_toolbar()` with a `pg-seg` lands on the tools row, which scrolls sideways with no scrollbar, and at 390 px the views began at 1,728 px.
+- The tools row starts with Check e-mail, then the filters, so Status is on the first screen (it began at 609 px). Mark all as read, My calendar, My e-mail settings and the pin end the row (the view slot); from 768 px up `backend.src.css` gives them `order: 2`, beside Check e-mail, and the views `order: 6`: the wide bar is as before.
 
 ## How high are the pane's status and holder?
 - 31 px, as the pane's buttons: `state(…, roomy)` in `workspace_mail.js` leaves out `py-0` for the pane (#10543); before they were 23 px. A channel's mail card keeps `py-0`.

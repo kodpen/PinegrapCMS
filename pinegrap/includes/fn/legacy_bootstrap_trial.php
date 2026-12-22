@@ -605,7 +605,7 @@ function pg_lbs_trial_copy_file($source, $text, $description, $user_id)
  * Takes back what a trial made: its style row, the copies of its parts
  * that no other tree places (passes until one deletes nothing, as a part
  * inside another copy is free once that one is gone) and the files made for
- * it that no other design links.
+ * it that no other design links and that are not the site's live theme.
  *
  * @param int   $trial_id
  * @param array $map       shared part id => its copy's id
@@ -648,10 +648,13 @@ function pg_lbs_trial_take_back($trial_id, $map, $file_ids, $row = true)
         if ($out['parts'] === $before) break;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     foreach (array_map('intval', (array)$file_ids) as $fid) {
-        $file = ($fid > 0) ? db_item("SELECT id, name FROM files WHERE id = '$fid' LIMIT 1") : null;
+        $file = ($fid > 0) ? db_item("SELECT id, name, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '$fid' LIMIT 1") : null;
         if (!$file) continue;
+        // All Themes lists the trial's copy of the theme: once activated
+        // there, the whole site is drawn with it.
+        if (pg_recycle_live_theme_refusal($file) !== '') continue;
         $like = e(str_replace(array('%', '_'), array('\\%', '\\_'), (string)$file['name']));
         $linked = (int)db_value("SELECT COUNT(*) FROM style WHERE theme_id = '$fid'
                                  OR style_custom_css LIKE '%" . $like . "%' OR style_custom_js LIKE '%" . $like . "%'");

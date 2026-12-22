@@ -10284,7 +10284,7 @@ function pg_design_template_prepare($template_id, $user)
 {
     $tpl = pg_design_template($template_id);
     if (!$tpl) return array('ok' => false, 'error' => lang('The template could not be found.'));
-    return pg_design_template_prepare_from($tpl, $user);
+    return pg_design_template_prepare_from(pg_design_template_opened($tpl, $user), $user);
 }
 
 // pg_design_template_prepare() for a template array already read: the

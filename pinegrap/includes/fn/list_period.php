@@ -65,7 +65,8 @@ function pg_list_period_ordered(array $range)
 }
 
 /**
- * The default range of a list screen: a month (31 days) ago, or the day of
+ * The default range of a list screen: a month (31 calendar days, so a clock
+ * change in between moves no day) ago, or the day of
  * $start when one is given (the contacts list starts with the oldest
  * contact), to the day of $now.
  *
@@ -75,7 +76,7 @@ function pg_list_period_ordered(array $range)
  */
 function pg_list_period_default($now, $start = null)
 {
-    $month_ago = ($start === null) ? ($now - 2678400) : (int) $start;
+    $month_ago = ($start === null) ? pg_calendar_days_later(-31, $now) : (int) $start;
 
     return array(
         'start_month' => date('m', $month_ago),

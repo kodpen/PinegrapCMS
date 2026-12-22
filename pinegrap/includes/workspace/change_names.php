@@ -331,6 +331,11 @@ function ws_change_reader_name($viewer, $type, $id)
         case 'event_location':
         case 'glossary_term':
         case 'group_members':
+        case 'bundle_publish':
+        case 'ad':
+        case 'ad_region':
+        case 'auto_dialog':
+        case 'common_region':
             $record = ws_change_allowed($viewer, $type, $id) ? ws_change_record($type, $id) : null;
             break;
     }

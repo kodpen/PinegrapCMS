@@ -328,6 +328,37 @@ function pg_google_signin_button($send_to = '', $signup = 'create')
     return function_exists('pg_signin_button') ? pg_signin_button('google', $send_to, $signup) : '';
 }
 
+/**
+ * Marks the fields of a member's form whose text is longer than its column
+ * (user and contacts: names 50 characters, addresses, usernames and password
+ * hints 100). The session is not strict, so a longer text would be cut
+ * without an error: an address cut that way is another address, which the
+ * person cannot sign in with and no mail reaches. A field that is absent or
+ * already carries an error is left as it is.
+ *
+ * @param liveform $form
+ * @param array    $fields field names of the form, by what they hold:
+ *                         first_name, last_name, username, email, password_hint
+ */
+function pg_member_text_lengths($form, $fields)
+{
+    $columns = array(
+        'first_name'    => array(50, lang('First Name')),
+        'last_name'     => array(50, lang('Last Name')),
+        'username'      => array(100, lang('Username')),
+        'email'         => array(100, lang('Email')),
+        'password_hint' => array(100, lang('Password Hint')),
+    );
+
+    foreach ($fields as $kind => $name) {
+        list($limit, $label) = $columns[$kind];
+
+        if (($form->check_field_error($name) == false) && pg_name_too_long($form->get_field_value($name), $limit)) {
+            $form->mark_error($name, lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($label, $limit))));
+        }
+    }
+}
+
 // Whether the address typed a second time on a sign-up form (email_verify,
 // or email_address_verify on the membership entrance's own screen) agrees
 // with the first. The second copy is optional - the software's own forms ask
@@ -521,6 +552,9 @@ function pg_member_register($form, $opts = array())
     $form->validate_required_field('email', lang('Email is required.'));
     $form->validate_required_field('password', lang('New Password is required.'));
     $form->validate_required_field('password_verify', lang('Please type new password again.'));
+
+    pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name',
+        'username' => 'username', 'email' => 'email', 'password_hint' => 'password_hint'));
 
     $email = (string) $form->get_field_value('email');
 
@@ -800,6 +834,9 @@ function pg_member_activate($form, $opts = array())
         $form->validate_required_field('password', lang('New Password is required.'));
         $form->validate_required_field('password_verify', lang('Please type new password again.'));
     }
+
+    pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name',
+        'username' => 'username', 'email' => $email_field, 'password_hint' => 'password_hint'));
 
     $member_id = (string) $form->get_field_value('member_id');
     $email     = (string) $form->get_field_value($email_field);

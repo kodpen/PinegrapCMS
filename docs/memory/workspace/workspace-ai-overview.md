@@ -23,4 +23,5 @@ description: Start file of the workspace-ai-* cluster: Pinegrap AI in the Worksp
 - [[workspace-ai-call-timeout]]: how long one model call may take.
 - [[workspace-ai-rewrite]]: "Rewrite with AI" in the composer.
 - [[workspace-ai-token-counter]]: the daily token counter of the licence.
+- [[workspace-ai-allowance-left]]: `read_ai_allowance`, what is left of the day (PP21).
 - [[workspace-ai-step-size]]: what one step costs, the tool groups a request's words call for, load_tools.

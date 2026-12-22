@@ -123,12 +123,12 @@ function test_dashboard_v2_goal_sql()
 	pg_assert_true(strpos($aov, 'SUM(BASE(orders.total))') !== false, 'totals in base');
 	pg_assert_true(strpos($aov, "status IN ('complete', 'exported')") !== false);
 	$aov_group = pg_dashboard_v2_goal_sql('aov', $since, 5, $base);
-	pg_assert_true(strpos($aov_group, 'SUM(BASE(order_items.price * order_items.quantity))') !== false, 'the group\'s lines');
+	pg_assert_true(strpos($aov_group, 'SUM(BASE(' . pg_order_line_charged_sql('order_items.price * order_items.quantity', $since) . '))') !== false, 'the group\'s lines');
 	pg_assert_true(strpos($aov_group, 'COUNT(DISTINCT orders.id)') !== false, 'over the orders holding one');
 	pg_assert_true(strpos($aov_group, 'product_group = 5') !== false);
 
 	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 0, $base), 'SUM(BASE(orders.total))') !== false);
-	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 5, $base), 'SUM(BASE(order_items.price * order_items.quantity))') !== false);
+	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 5, $base), 'SUM(BASE(' . pg_order_line_charged_sql('order_items.price * order_items.quantity', $since) . '))') !== false);
 	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('orders', $since, 5, $base), "status != 'incomplete'") !== false, 'orders count as the chip counts them');
 	pg_assert_same(null, pg_dashboard_v2_goal_sql('orders', $since, 0, $base), 'the chip counts the rest');
 	pg_assert_same(null, pg_dashboard_v2_goal_sql('subscribers', $since, 9, $base), 'a metric that does not narrow');

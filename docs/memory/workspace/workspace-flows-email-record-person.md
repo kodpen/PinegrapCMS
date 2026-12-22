@@ -12,6 +12,9 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 - A run an event started keeps the event's contact as its subject (`workspace-flows-leave.md`); its address still comes from the event's record.
 - `ws_flow_mail_person()`: the record read with the owner's rights (`ws_step_record_get_read()`; a mail by `ws_can_read_channel()` on its channel), then the address: `orders.billing_email_address`, `get_submitter_email_address()`, `bookings.email`, `contacts.email_address`, `ws_mail_conversations.customer_email`.
 
+## An order a marketplace sold?
+- Nothing is sent to its buyer, whom the marketplace tells (the address is its relay): `orders.type` `marketplace`, read by `ws_flow_marketplace_buyer()`, which the e-mail, SMS and WhatsApp boxes share; the run and Try say `ws_flow_marketplace_buyer_line()` (#17817). A typed address is written to as before.
+
 ## Consent and unsubscribe?
 - `ws_flow_mail_marketing_refusal()`: as a campaign's commercial mail at send time: a contact with the address and `opt_in = 1`, not refused in İYS (`pg_iys_email_refused()`), not blocked by bounces (`pg_mail_address_blocked()`). `contacts.opt_in` is the e-mail marketing flag (`core/consent-log-writers.md`); unsubscribing turns it off.
 - Marketing mail: `ws_scheduled_mail(..., true)` sends with `type campaign`, `purpose commercial` (List-Unsubscribe headers in `email()`) and `ws_flow_mail_unsubscribe_footer()` adds the organization's line and the `pg_email_preferences_url()` link (none without ENCRYPTION_KEY); a page body, fields, sender and a group's opt-out: [[workspace-flows-email-campaign]]. The action key `email.marketing` has its parity line.

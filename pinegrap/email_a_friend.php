@@ -187,7 +187,7 @@ $row = mysqli_fetch_assoc($result);
 $next_page_id = $row['next_page_id'];
 
 // send user to next page
-header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($next_page_id));
+header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(pg_live_page_name($next_page_id)));
 
 // remove liveform
 $liveform->remove_form();

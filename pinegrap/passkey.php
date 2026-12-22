@@ -110,7 +110,7 @@ $session_token = (string) ($_SESSION['software']['token'] ?? '');
 $post_token = (string) ($_POST['token'] ?? '');
 
 if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-    passkey_answer(array('ok' => false, 'error' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
+    passkey_answer(array('ok' => false, 'error' => 'session', 'message' => pg_session_refusal_message($_COOKIE, true)), 403);
 }
 
 switch ($action) {

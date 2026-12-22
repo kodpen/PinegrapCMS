@@ -11,7 +11,7 @@ description: Census MC2, the comparison: what the Site Log, Performance Log, Fir
 - **Figure cards**, four ways: `card h-100` with `h4` (Performance), with `h3` (Firewall), `pg_messages_sends_figures_html()` (Sends), and `pg_report_figures_html()` (`includes/fn/report_view.php`), whose cards the Sends copy repeats.
 - **Clear the whole log**: a handler each in `view_log.php`, `view_performance_log.php`, `view_waf_log.php`, `view_not_found_log.php`.
 - **The missing-table warning**: Performance Log, Firewall Log and 404 Log each write one.
-- **A run's row**: `runsSide()` and `countsSide()` draw one each, with their own load, more and retry (`loadRuns()`, `loadCountRuns()`).
+- **A run's row**: `runsSide()` and `countsSide()` draw one each; load, more and retry are shared (`workspace/workspace-flows-run-lists.md`).
 
 ## What differs for a reason?
 - The Performance Log's page tables are one grouped read, the best 25 of each kept while it streams (`pg_perf_report()`): three sorted reads hit a server's 60 s limit ([[performance-log-screen]]). They are a report, not a list of lines.

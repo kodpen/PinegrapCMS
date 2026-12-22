@@ -153,7 +153,7 @@ function ws_mail_reply_quote($answered)
         $quoted[] = '> …';
     }
 
-    return lang(array('string' => 'On {var:1}, {var:2} wrote:', 'vars' => array(date('d.m.Y H:i', $when), $who)))
+    return lang(array('string' => 'On {var:1}, {var:2} wrote:', 'vars' => array(pg_short_time_text($when), $who)))
         . "\n" . implode("\n", $quoted);
 }
 

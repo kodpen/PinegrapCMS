@@ -726,3 +726,18 @@ function test_consent_notice_follows_the_page_direction()
 	pg_assert_true(strpos($css, 'text-align: start;') !== false, 'text starts at the page direction');
 	pg_assert_true(strpos($css, 'margin-inline-end: -6px;') !== false, 'the close button pulls to its outer side');
 }
+
+// The notice follows a larger text size chosen in the browser, and a design
+// that makes the root text smaller never shrinks it.
+function test_consent_notice_text_follows_the_browser_text_size()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+
+	pg_assert_same(0, preg_match('/font-size:\s*[\d.]+(?:px|rem)\s*;/', $css), 'no size bound to one unit');
+	preg_match_all('/font-size:\s*max\(([\d.]+)px, ([\d.]+)rem\);/', $css, $sizes, PREG_SET_ORDER);
+	pg_assert_true(count($sizes) >= 9, 'the sizes are written with both units');
+	foreach ($sizes as $size) {
+		pg_assert_same((float) $size[1], round($size[2] * 16, 4), $size[0] . ' is the same size at the default text size');
+	}
+	pg_assert_contains("    width: 360px;\n    width: max(360px, 22.5rem);\n", $css, 'the card widens with its text');
+}

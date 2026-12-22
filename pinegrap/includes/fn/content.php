@@ -2705,7 +2705,7 @@ function send_user_to_login_home()
     // get user information
     $user = validate_user();
     // get home page name
-    $home_page_name = get_page_name($user['home']);
+    $home_page_name = pg_live_page_name($user['home']);
     // if there is a send to, then forward user to the send to
     if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

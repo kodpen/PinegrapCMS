@@ -48,7 +48,7 @@ if ($aj_autosave) {
     if (($aj_session === '') || !is_string($_POST['token'] ?? null) || !hash_equals($aj_session, $_POST['token'])) {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(array('ok' => false, 'message' => lang('Your session expired. Reload the page and try again.')));
+        echo json_encode(array('ok' => false, 'message' => pg_session_refusal_message($_COOKIE)));
         exit;
     }
 

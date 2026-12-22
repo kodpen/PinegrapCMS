@@ -192,3 +192,24 @@ function test_key_code_import_offer_code_compares_as_the_database()
 	pg_assert_same(array('enabled' => 0), pg_key_code_import_changes(array('code' => 'P', 'offer_code' => 'GROUP2', 'enabled' => 0), array($existing[1])), 'a changed column');
 	pg_assert_same(array('offer_code' => 'GROUP9'), pg_key_code_import_changes(array('code' => 'P', 'offer_code' => 'GROUP9'), $existing), 'another offer code');
 }
+
+// A code the spreadsheet damaged is reported, not added beside the original.
+function test_pg_key_code_import_damaged_names_what_the_spreadsheet_did()
+{
+	$stored = array('00123', '0042', 'YAZ25');
+
+	pg_assert_contains('00123', pg_key_code_import_damaged('123', $stored), 'the code on file is named');
+	pg_assert_contains('1,23457E+15', pg_key_code_import_damaged('1,23457E+15', $stored), 'the shortened cell is named');
+	pg_assert_same('', pg_key_code_import_damaged('124', $stored), 'another number is a new code');
+	pg_assert_same('', pg_key_code_import_damaged('YAZ26', $stored), 'so is a word');
+	pg_assert_same('', pg_key_code_import_damaged('000123', $stored), 'and a longer code');
+}
+
+function test_import_key_codes_checks_a_new_code_for_damage()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_key_codes.php');
+	$check = strpos($source, "pg_key_code_import_damaged(\$values['code'],");
+
+	pg_assert_true($check !== false, 'the import asks');
+	pg_assert_true($check < strpos($source, 'INSERT INTO key_codes'), 'before a code is added');
+}

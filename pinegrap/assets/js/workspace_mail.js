@@ -1884,9 +1884,14 @@
             address(0);
         }
 
+        // Whether the address holds a search, whose words the server trims.
+        function searching() {
+            return (new URLSearchParams(window.location.search).get('q') || '').trim() !== '';
+        }
+
         // Remind me later (mail_remind.php): a menu of times for whoever
         // reads the conversation. Once set, the conversation leaves this
-        // person's list and the pane closes; while one is set the menu says
+        // person's list (not a search) and the pane closes; while one is set the menu says
         // when and offers Cancel reminder.
         function remind(offer) {
             var t = h.t;
@@ -1930,15 +1935,24 @@
 
                     h.toast(t('mail_remind_set'), 'success');
 
-                    // It leaves this person's list until it comes back.
+                    // It leaves this person's list until it comes back; a
+                    // search still finds it, so there the row stays.
                     var row = root.querySelector('[data-ws-mail-row="' + id + '"]');
+                    var gone = false;
 
-                    if (row && row.parentNode) {
+                    if (row && row.parentNode && !searching()) {
                         row.parentNode.removeChild(row);
+                        gone = true;
                     }
 
                     if (current === id) {
                         close();
+                    }
+
+                    // The last row left: the server says the list is empty,
+                    // or draws the rows Load more would have brought.
+                    if (gone && !root.querySelector('[data-ws-mail-row]')) {
+                        refresh();
                     }
                 }).catch(function (error) {
                     toggle.disabled = false;
@@ -2283,7 +2297,7 @@
         // Check e-mail: the server reads the person's boxes now (or the box
         // the list is narrowed to) and answers the line over the list; when
         // mail came, the list as the address filters it, the open
-        // conversation still marked.
+        // conversation still marked, and the main menu's unread number.
         function check(button) {
             var line = root.querySelector('[data-ws-mail-check-line]');
             var data = { box_id: button.getAttribute('data-ws-mail-check') || '0', conversation: String(current || 0) };
@@ -2322,6 +2336,10 @@
 
                 if (result.list && list) {
                     list.innerHTML = result.list;
+                }
+
+                if (typeof result.unread === 'number') {
+                    badge(result.unread);
                 }
             }).catch(function (error) {
                 done();

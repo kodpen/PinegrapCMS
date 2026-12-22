@@ -12,7 +12,7 @@ module: panel_screens
 2. **The fold (small).** `ws_fold()` calls `pg_list_search_fold()`, the same rule written twice. In the browser the marks fold through `pgFoldTR()` (`search-window.md`).
 3. **The window (done).** One panel script, `pg_search_window.js` (`search-window.md`); the Workspace's box stands on it.
 4. **The panel on that window (one step; two if the toolbar frame needs its own).** `#SearchBox` and its part of `backend.src.js` go. Kept: chips as the first group, Load More, the settings chip that opens after the window closed, the toolbar's `target=_parent`.
-5. **Record kinds (several).** `ws_record_kinds()` (`refs.php`) grows into the one list: columns, address, the panel's own kinds; `search.php` and `ws_ref_search()` read it; `TYPE_META` goes and the server sends the address. The strict scope of the panel wins in a search. A tag already written keeps resolving as today (`ws_refs_resolve()`). One step for each few kinds; the ten shared ones first.
+5. **Record kinds (the ten shared ones done).** `ws_record_kinds()` (`refs.php`) is the one list of columns and addresses, with the panel's strict scope (`workspace/workspace-record-kind-search.md`). Left: the panel's own kinds join it.
 - Order: 1, 2, 3, 4, then 5. Each step is of use if the next is never made.
 
 ## What stays apart, and why?
@@ -27,7 +27,6 @@ module: panel_screens
 - What stands before typing: the last search with its results (#8996), or the last five searches. Suggested: the last search kept, the five under an emptied field.
 - Whether the Workspace's box also finds screens and settings, and the panel's box the Workspace's things for a member. Suggested: the first yes, as the last group; the second only on a picked kind, since every letter would read the messages too.
 - Then on a Workspace screen, whether the top bar's field opens the Workspace's box; today it opens the panel's.
-- A manager no longer finds an administrator's account in the Workspace's search.
 
 ## What was not checked?
 - No sandbox was opened and no speed measured. Everything is read in the code; the sizes are guesses.

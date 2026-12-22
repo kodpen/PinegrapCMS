@@ -12,7 +12,7 @@ description: Marketplace template 1.1.0 (TR6): product reviews with stars under 
 - `features`: `commerce`, `forms` ([[design-template-features]]). Version 1.0.2 → 1.1.0, a fifth highlight.
 
 ## Where is Favourites linked?
-- Only while the shop is on (`ECOMMERCE`): the footer's Help column (`{{page:favourites}}`, a guest's way in; `$shop_on` of parts.php) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`). A site without the shop has neither, so no dead link.
+- Only with the shop ([[design-template-shop-answer]]): the footer's Help column (`{{page:favourites}}`, a guest's way in; `$shop_on` of parts.php) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`). A site without the shop has neither, so no dead link.
 
 ## Why no testimonials beside the Google reviews?
 - The market has no sample testimonials; its reviews are the makers' and products' own threads. With Google Reviews not set up the widget draws nothing and the Promises section is as before.

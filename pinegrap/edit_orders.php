@@ -106,7 +106,8 @@ if (!empty($_POST['orders'])) {
                     orders.discount,
                     orders.payment_installment,
                     orders.installment_charges,
-                    contacts.tax_number AS contact_tax_number
+                    contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
+                    orders.charged_currency, orders.charged_rate" : "") . "
                 FROM orders
                 LEFT JOIN user ON orders.user_id = user.user_id
                 LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -182,6 +183,15 @@ if (!empty($_POST['orders'])) {
                     'K' => 'Pinegrap CMS',                                  // KATEGORİ
                 );
 
+                // A market's order is kept in the currency it was charged in.
+                $parasut_currency = pg_order_parasut_currency($row, BASE_CURRENCY_CODE);
+                if ($parasut_currency['currency'] !== '') {
+                    $invoice_cells[$i_obj_1]['D'] = $parasut_currency['currency'];  // DÖVİZ CİNSİ
+                    if ($parasut_currency['rate'] > 0) {
+                        $invoice_cells[$i_obj_1]['E'] = $parasut_currency['rate'];  // DÖVİZ KURU
+                    }
+                }
+
                 $query = "SELECT
                     order_items.product_id as product_id,
                     order_items.price as price,
@@ -232,8 +242,8 @@ if (!empty($_POST['orders'])) {
                         $invoice_cells[$i_obj_1] = (isset($invoice_cells[$i_obj_1]) ? $invoice_cells[$i_obj_1] : array()) + array(
                             'L' => (string) $product_name,      // HİZMET/ÜRÜN*
                             'O' => $quantity,                   // MİKTAR*
-                            'P' => ($price / 100),              // BİRİM FİYATI*
-                            'Q' => ($product_discount / 100),   // İNDİRİM TUTARI
+                            'P' => ($price * $parasut_currency['factor'] / 100),              // BİRİM FİYATI*
+                            'Q' => ($product_discount * $parasut_currency['factor'] / 100),   // İNDİRİM TUTARI
                             'R' => $product_tax_rate,           // KDV ORANI*
                             'S' => 0,                           // ÖİV ORANI
                         );
@@ -264,7 +274,7 @@ if (!empty($_POST['orders'])) {
                     $invoice_cells[$i_obj_1] = (isset($invoice_cells[$i_obj_1]) ? $invoice_cells[$i_obj_1] : array()) + array(
                         'L' => $fee_line[0],    // HİZMET/ÜRÜN*
                         'O' => 1,               // MİKTAR*
-                        'P' => ($fee / 100),    // BİRİM FİYATI*
+                        'P' => ($fee * $parasut_currency['factor'] / 100),    // BİRİM FİYATI*
                         'Q' => 0,               // İNDİRİM TUTARI
                         'R' => $product_tax_rate, // KDV ORANI*
                         'S' => 0,               // ÖİV ORANI
@@ -294,9 +304,9 @@ if (!empty($_POST['orders'])) {
                 mkdir($temps_location . $temp_folder_name, 0777, true);
             }
 
-            // Dates as d.mm.yyyy, amounts with two decimals, the VAT rate whole.
+            // Dates as d.mm.yyyy, amounts with two decimals, the exchange rate with four, the VAT rate whole.
             $invoice_layout = pg_parasut_sheet_layout('invoices');
-            $invoice_layout['formats'] = array(2 => 'd.mm.yyyy', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
+            $invoice_layout['formats'] = array(2 => 'd.mm.yyyy', 4 => '#,##0.0000', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
             pg_xlsx_write_layout($invoice_layout, pg_parasut_sheet_rows($invoice_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_satis_faturalari_' . $output_date . '.xlsx');
             pg_xlsx_write_layout(pg_parasut_sheet_layout('contacts'), pg_parasut_sheet_rows($contact_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_musteri_ve_tedarikciler_' . $output_date . '.xlsx');
 

@@ -65,5 +65,5 @@ function test_panel_tap_targets_audit_open_icon()
 
 function test_panel_tap_targets_erp_account_contact_icon()
 {
-	panel_tap_targets_assert_box(panel_tap_targets_tag(panel_tap_targets_source('erp_accounts.php'), 'bi-person-check'), 'ERP contact icon');
+	panel_tap_targets_assert_box(panel_tap_targets_tag(panel_tap_targets_source('includes/fn/erp_account_list.php'), 'bi-person-check'), 'ERP contact icon');
 }

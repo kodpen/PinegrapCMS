@@ -468,7 +468,10 @@ function api_campaign_profile_prepare($params, $row) {
 
 	}
 
-	$commerce = defined('ECOMMERCE') && (ECOMMERCE === true) && (((int)$owner['role'] < 3) || ($owner['manage_ecommerce'] == true));
+	// With the shop switched off the profile's own order action stays, as on
+	// the edit screen; another one is refused.
+	$commerce = !pg_shop_choice_refused($values['action'], array($values['action']), ($row === null) ? '' : (string)$row['action'])
+		&& (((int)$owner['role'] < 3) || ($owner['manage_ecommerce'] == true));
 
 	// The time is checked above in its own form; the form's check reads the
 	// site's clock format.

@@ -865,7 +865,7 @@ function test_order_completion_payment_links_or_opens_an_account()
 {
 	$completion = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 
-	pg_assert_contains("if ((\$user_id <= 0) && \$settings['auto_registration']) {", $completion, 'a guest\'s order, with the page\'s switch on');
+	pg_assert_contains("if ((\$user_id <= 0) && pg_order_access_opens_account(\$settings['auto_registration'], \$lines)) {", $completion, 'a guest\'s order, with the page\'s switch on or a folder sold');
 	pg_assert_contains("\$registration = pg_order_auto_register(\$order['billing_email_address'], (int) \$order['contact_id']);", $completion, 'the shared auto-registration');
 	pg_assert_contains("'auto_registration' => \$registration['type'],", $completion, 'the address book of the account');
 	pg_assert_false(strpos($completion, 'pg_session_sign_in(') !== false, 'never signs anyone in');
