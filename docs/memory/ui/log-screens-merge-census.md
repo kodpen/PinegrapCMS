@@ -9,7 +9,7 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 
 ## Site Log (`view_log.php`, `includes/fn/site_log_list.php`)?
 - Entered from System tools › Monitoring and the dashboard; role 0-2 (`validate_area_access()`, `'manager'`). Error log files: role 0 only.
-- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and an Advanced Filters bar of six selects; default 30 days.
+- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and Advanced Filters (six selects); default 30 days.
 - "Show Error Logs" (kept in the session) merges the error files in and adds type buttons (`pg_list_seg_filters()`). Search: the driver's.
 - Driver list, sort menu, export. Rows: Show More, Copy. Below: Panel JavaScript Errors (50 rows, role 0).
 - Empty: the driver's line. Failed: `output_error()`, an error page.
@@ -18,7 +18,7 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 - Entered from System tools while monitoring is on, and the dashboard; role 0-2.
 - Period: rolling 24 hours / 7 (default) / 30 days, and an area; both selects submit on change. Search: one phrase, in the address.
 - Four figure cards, then three plain tables: the 25 slowest pages, the 25 heaviest, the 50 slowest requests. The first two sort by own headings (`pmon_sort_header()`); no paging, export or row buttons.
-- States: monitoring off, tables missing, empty period, a read that did not finish (notice and dashes; its notice stands always, #17653).
+- States: monitoring off, tables missing, empty period, a read that did not finish (notice, dashes; always shown, #17653).
 
 ## Firewall Log (`view_waf_log.php`, `includes/fn/waf_log_list.php`)?
 - Entered from Site Settings › Firewall, the dashboard and the ban mail (`waf_notice.php`, with `range` and `search`); role 0-2.
@@ -36,7 +36,7 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 - Communication › Automatic sends (gate `email_or_flows`). Flows that send, not what was sent: start, sends, status, runs today, changed. Printed whole on the driver; no period or filter.
 
 ## Flow runs (`runsSide()`, `loadRuns()` in `assets/js/workspace_flow.js`; `ws_flow_runs_list()` in `includes/workspace/flow_runs.php`)?
-- "Flow runs" on a flow's canvas: a side panel, one flow, newest first, 20 a page with a button for more. For whoever may view the flow; its owner reads all runs, others those of channels they read.
+- "Flow runs" on a flow's canvas: a side panel, one flow, newest first, 20 a page. For whoever may view the flow; its owner reads all runs, others those of channels they read.
 - No period, search, sort or export. A count on a box narrows it to that box and state (`countsSide()`, 7 days for passed and failed).
 - A run opens on the canvas. Empty: a sentence. Failed: the reason with Try again.
 - Runs of all flows (`ws_flow_runs_across()`): only the API and a digest, no screen.
