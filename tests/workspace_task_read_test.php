@@ -261,7 +261,7 @@ function test_workspace_task_read_late_answer_draws_nothing()
 {
 	$parts = '';
 
-	foreach (array('wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'saveValue') as $name) {
+	foreach (array('filesCame', 'wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -1007,7 +1007,7 @@ function test_workspace_task_read_words_not_saved_stay()
 {
 	$parts = '';
 
-	foreach (array('wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'stillShown', 'saveValue') as $name) {
+	foreach (array('filesCame', 'wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'filesOut', 'withLateFiles', 'busy', 'stillShown', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -1083,6 +1083,98 @@ run("description", new Error("Not in the team.")).then(function (got) { out.refu
 	pg_assert_same(array('New title', 'New title'), array($result['title']['title'], $result['title']['sent']), 'a title refused stays as typed');
 }
 
+// What saves on its own (a label, the cover, a task field, a note) draws the
+// page again with the description's open box carried over; a file tagged in
+// the store meanwhile goes with the words. Only the box's own save and its
+// "Cancel" leave it behind.
+function test_workspace_task_read_words_stay_over_another_save()
+{
+	$parts = '';
+
+	foreach (array('filesCame', 'filesOut', 'withLateFiles', 'wordsKept', 'redraw', 'notSaved', 'clashText', 'refusalText', 'busy', 'stillShown', 'saveValue') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var next = null; var saves = 0;
+function closePicker() {}
+function makeCtx(late, focused) {
+	var box = new El("div"); var input = new El("div"); var body = new El("div"); var node = new El("div");
+	input.closest = function () { return box; };
+	input.contains = function (one) { return one === input; };
+	document.activeElement = focused ? input : null;
+	global.window = { getSelection: function () { return { rangeCount: 1, getRangeAt: function () { return { startContainer: input, startOffset: 2, endContainer: input, endOffset: 2 }; } }; } };
+	body.querySelector = function (selector) { return (selector === ".ws-tr-desc.is-writing") ? new El("section") : null; };
+	var task = { id: 5, title: "T", description: "Old <#file:1>" };
+	return { h: h, task: task, body: body, reopen: "", box: box, drawer: { task: task, node: node, lateFiles: late,
+		values: function () { return { title: "T", description: "New" }; }, fields: { description: { input: input } }, render: function () {}, changed: function () {} } };
+}
+var out = {};
+var stored = { id: 5, title: "T", description: "Old <#file:1>\n<#file:7>\n<#order:2>\n<#file:3>" };
+var ctx = makeCtx(["<#file:3>"], false);
+redraw(ctx, stored, { saved: true, focus: "labels", reopen: "labels" });
+out.other = { box: next.kept.box === ctx.box, late: next.kept.late, focused: !!next.kept.focused };
+ctx = makeCtx([], true);
+redraw(ctx, stored, { focus: "cover" });
+out.typing = !!next.kept.focused; out.caret = next.kept.caret && next.kept.caret[1];
+ctx = makeCtx([], false);
+redraw(ctx, ctx.task, { focus: "description", writing: false });
+out.cancel = next.kept.box;
+ctx = makeCtx([], false);
+h.api = function (action) { return Promise.resolve((action === "ws_task_get") ? { task: stored } : {}); };
+saveValue(ctx, "description");
+setTimeout(function () { out.saved = next.kept.box; console.log(JSON.stringify(out)); }, 20);');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_true($result['other']['box'], 'a label saved keeps the description being written');
+	pg_assert_same(array('<#file:3>', '<#file:7>'), $result['other']['late'], 'the files tagged in the store meanwhile go with the next save, each once');
+	pg_assert_false($result['other']['focused'], 'the picker keeps the focus when the words had it not');
+	pg_assert_true($result['typing'], 'a box typed in when the answer comes keeps the focus');
+	pg_assert_same(2, $result['caret'], 'at the caret it has now');
+	pg_assert_same(null, $result['cancel'], '"Cancel" leaves the box behind');
+	pg_assert_same(null, $result['saved'], 'so does the save of the words');
+}
+
+// "Save" and "Cancel" of a box carried over a drawing work on the page drawn
+// last, not on the one the box was opened on: that one's task is older.
+function test_workspace_task_read_carried_box_works_on_the_page_shown()
+{
+	$parts = workspace_task_read_test_function('editDescription');
+
+	pg_assert_true($parts !== '', 'editDescription() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [], drawn = [];
+function saveValue(ctx, key) { saved.push([ctx.task.labels, key]); }
+function redraw(ctx, task, state) { drawn.push([task.labels, state.writing]); }
+function refresh() {}
+function showWriting() {}
+var box = new El("div"); var input = new El("div"); box.appendChild(new El("div"));
+input.closest = function () { return box; }; input.focus = function () {};
+var drawer = { fields: { description: { input: input, dirty: function () { return false; } } }, lateFiles: [] };
+var first = { h: h, task: { labels: 0 }, drawer: drawer };
+drawer.page = first;
+editDescription(first, new El("section"), null);
+drawer.page = { h: h, task: { labels: 1 }, drawer: drawer };
+made.filter(function (node) { return node.tag === "button"; }).forEach(function (node) { node.dispatchEvent({ type: "click" }); });
+box.dispatchEvent({ type: "keydown", key: "Enter", ctrlKey: true, preventDefault: function () {} });
+console.log(JSON.stringify({ saved: saved, drawn: drawn }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(1, 'description'), array(1, 'description')), $result['saved'], '"Save" and Ctrl+Enter save over the task as the page shows it');
+	pg_assert_same(array(array(1, false)), $result['drawn'], '"Cancel" goes back to it, without the box');
+}
+
 // The drawing puts the carried box where the form's new one would stand and
 // gives its field back to the form, so the next save sends the words.
 function test_workspace_task_read_carried_box_is_put_back()
@@ -1106,19 +1198,21 @@ var part = new El("section"); var heading = new El("div"); var edit = new El("bu
 part.appendChild(heading); heading.appendChild(edit); part.appendChild(text);
 part.querySelector = function () { return edit; };
 var input = new El("div"); var box = new El("div");
-var field = { input: input };
+var field = { input: input, rich: { savedRange: null } };
+global.document.createRange = function () { return { setStart: function (node, at) { this.from = [node === text, at]; }, setEnd: function (node, at) { this.to = [node === text, at]; } }; };
 var kept = { field: field, box: box, late: ["<#file:3>"], scroll: 12, caret: [text, 4, text, 6] };
 var ctx = { h: h, state: { why: { key: "description", text: "Not in the team." } }, drawer: { fields: {}, lateFiles: [] } };
 writeOn(ctx, part, kept);
 caretBack(kept);
 console.log(JSON.stringify({ parts: part.children.map(function (one) { return one === heading ? "heading" : (one === box ? "box" : one.className); }), edit: heading.children.length,
-	field: ctx.drawer.fields.description === field, late: ctx.drawer.lateFiles, described: !!input.getAttribute("aria-describedby"), focused: focused === input, selected: selected, scroll: input.scrollTop }));');
+	field: ctx.drawer.fields.description === field, late: ctx.drawer.lateFiles, described: !!input.getAttribute("aria-describedby"), focused: focused === input, selected: selected, scroll: input.scrollTop, place: [field.rich.savedRange.from, field.rich.savedRange.to] }));');
 
 	if ($result === null) {
 		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
 		return;
 	}
 
+	pg_assert_same(array(array(true, 4), array(true, 6)), $result['place'], 'a tool of the box writes where the caret was');
 	pg_assert_same(array('heading', 'box', 'ws-tr-why'), $result['parts'], 'the box in the text\'s place, the reason under it');
 	pg_assert_same(0, $result['edit'], '"Edit" is gone while the box is open');
 	pg_assert_true($result['field'], 'the form reads the words from the carried box');
