@@ -1,0 +1,168 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The "From a document" form and its rows as they are drawn and pressed
+ * (assets/js/pg_document_rows.js, mount()): counts of one, late answers,
+ * dropped files, corrected words. Runs in Node over a small document of its
+ * own; skipped where Node cannot run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_start.php');
+
+// Runs `$code` (the body of an async function returning the answer) with the
+// form mounted by `start(options)`: `box` and `foot` hold what is drawn,
+// `press(el)` clicks, `rest()` lets waiting promises run. The texts are the
+// form's English ones. Null without Node.
+function document_rows_dom_run($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$script = <<<'JS'
+var window = globalThis.window = {};
+function El(tag) { this.tagName = String(tag).toUpperCase(); this.attrs = {}; this.children = []; this.parentNode = null; this.on = {}; this.dataset = {}; this.style = {}; this.value = ''; }
+function Txt(text) { this.text = text; this.parentNode = null; }
+var VOID = {INPUT: 1, BR: 1, IMG: 1, LINK: 1};
+function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); }
+function parse(html) {
+	var root = new El('root'), at = root, m, re = /<\/([\w-]+)>|<([\w-]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>|([^<]+)/g;
+	while ((m = re.exec(html))) {
+		if (m[1]) { at = at.parentNode; } else if (m[4]) { var x = new Txt(decode(m[4])); x.parentNode = at; at.children.push(x); } else {
+			var e = new El(m[2]);
+			(m[3].match(/[\w-]+(="[^"]*")?/g) || []).forEach(function (a) { var i = a.indexOf('='); e.setAttribute(i < 0 ? a : a.slice(0, i), i < 0 ? '' : decode(a.slice(i + 2, -1))); });
+			at.appendChild(e);
+			if (!VOID[e.tagName]) at = e;
+		}
+	}
+	return root.children;
+}
+function matches(e, sel) {
+	return sel.split(',').some(function (s) {
+		var m = s.trim().match(/^([\w-]+)?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/);
+		return m && (!m[1] || e.tagName === m[1].toUpperCase()) && m[2].split('.').filter(Boolean).every(function (c) { return e.classList.contains(c); })
+			&& (!m[3] || (e.getAttribute(m[3]) !== null && (m[4] == null || e.getAttribute(m[3]) === m[4])));
+	});
+}
+El.prototype = {
+	setAttribute: function (n, v) { this.attrs[n] = String(v); },
+	getAttribute: function (n) { return n in this.attrs ? this.attrs[n] : null; },
+	appendChild: function (k) { k.remove && k.parentNode && k.remove(); k.parentNode = this; this.children.push(k); return k; },
+	remove: function () { var p = this.parentNode, me = this; if (p) { p.children = p.children.filter(function (x) { return x !== me; }); this.parentNode = null; } },
+	insertAdjacentHTML: function (where, html) {
+		var kids = parse(html), to = /^(before|after)(begin|end)$/.exec(where), inside = where === 'afterbegin' || where === 'beforeend', p = inside ? this : this.parentNode;
+		var i = where === 'afterbegin' ? 0 : (where === 'beforeend' ? p.children.length : p.children.indexOf(this) + (where === 'afterend' ? 1 : 0));
+		kids.forEach(function (k) { k.parentNode = p; });
+		p.children.splice.apply(p.children, [i, 0].concat(kids));
+	},
+	querySelectorAll: function (sel) { var out = []; (function go(e) { e.children.forEach(function (k) { if (k.children) { if (matches(k, sel)) out.push(k); go(k); } }); })(this); return out; },
+	querySelector: function (sel) { return this.querySelectorAll(sel)[0] || null; },
+	contains: function (k) { for (; k; k = k.parentNode) { if (k === this) return true; } return false; },
+	addEventListener: function (n, f) { (this.on[n] = this.on[n] || []).push(f); },
+	removeEventListener: function (n, f) { this.on[n] = (this.on[n] || []).filter(function (x) { return x !== f; }); },
+	focus: function () { document.activeElement = this; },
+	setSelectionRange: function () {},
+	fire: function (n, more) {
+		var e = Object.assign({type: n, target: this, prevented: false, stopped: false, preventDefault: function () { e.prevented = true; }, stopPropagation: function () { e.stopped = true; }}, more || {});
+		for (var at = this; at && !e.stopped; at = at.parentNode) { e.currentTarget = at; (at.on[n] || []).slice().forEach(function (f) { f(e); }); }
+		return e;
+	}
+};
+Object.defineProperties(El.prototype, {
+	id: {get: function () { return this.getAttribute('id') || ''; }, set: function (v) { this.setAttribute('id', v); }},
+	className: {get: function () { return this.getAttribute('class') || ''; }, set: function (v) { this.setAttribute('class', v); }},
+	classList: {get: function () { var e = this, all = function () { return e.className.split(/\s+/).filter(Boolean); }; return {
+		contains: function (c) { return all().indexOf(c) !== -1; }, add: function (c) { if (all().indexOf(c) < 0) e.className = all().concat(c).join(' '); }, remove: function (c) { e.className = all().filter(function (x) { return x !== c; }).join(' '); }}; }},
+	disabled: {get: function () { return 'disabled' in this.attrs; }, set: function (v) { if (v) this.attrs.disabled = ''; else delete this.attrs.disabled; }},
+	textContent: {get: function () { return this.children.map(function (k) { return k.children ? k.textContent : k.text; }).join(''); }, set: function (v) { var x = new Txt(String(v)); x.parentNode = this; this.children = [x]; }},
+	innerHTML: {get: function () { return ''; }, set: function (v) { this.children.forEach(function (k) { k.parentNode = null; }); this.children = []; this.insertAdjacentHTML('beforeend', v); }}
+});
+var root = new El('body');
+var document = globalThis.document = {activeElement: null, head: new El('head'), createElement: function (t) { return new El(t); }, querySelector: function (s) { return root.querySelector(s); },
+	getElementById: function (id) { return root.querySelectorAll('[id="' + id + '"]')[0] || null; }, addEventListener: function () {}, removeEventListener: function () {}};
+JS;
+	foreach (array('pg_document_reader', 'pg_document_rows') as $file) {
+		$script .= "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file . '.js');
+	}
+	$script .= "\nvar TEXTS = " . json_encode(pg_document_start_texts()) . ";\n" . <<<'JS'
+var area = root.appendChild(new El('div')), box = area.appendChild(new El('div')), foot = area.appendChild(new El('div'));
+function start(o) { return window.PGDocumentRows.mount(Object.assign({box: box, foot: foot, texts: TEXTS, reader: window.PGDocumentReader, dropArea: area}, o || {})); }
+function press(e) { if (!e.disabled) e.fire('click'); }
+function rest() { return new Promise(function (r) { setTimeout(r, 2); }); }
+function type(e, v) { e.value = v; e.fire('input'); }
+function readText(text) { type(box.querySelector('textarea'), text); press(foot.querySelector('.pg-doc-read')); }
+function said(sel) { return box.querySelectorAll(sel).map(function (e) { return e.textContent; }); }
+function file(name) { return {name: name, size: 10}; }
+function button(label, where) { return (where || box).querySelectorAll('button').filter(function (b) { return b.textContent === label || b.getAttribute('aria-label') === label; })[0]; }
+JS;
+	$script .= "\n(async function () {\n" . $code . "\n})().then(function (out) { console.log(JSON.stringify(out)); }, function (e) { console.log(e.stack); });";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdocdom');
+	file_put_contents($file, $script);
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status === 127) {
+		return null;
+	}
+
+	$answer = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($answer), 'the rows ran in Node: ' . implode("\n", array_slice($out, 0, 6)));
+
+	return $answer;
+}
+
+// One of a thing is told in the singular: in the rows, the head and the notes.
+function test_document_rows_counts_of_one()
+{
+	$out = document_rows_dom_run(<<<'JS'
+start({readFile: function () { return Promise.resolve({status: 'success', name: 'a.docx', text: '', cut: 'x', read: {paragraphs: 1, percent: 5}, pictures: [{n: 0}], pictures_lost: 0, paragraphs: [{style: 'h1', text: 'Spa'}]}); }});
+var out = [];
+readText('Hello');
+out.push(said('.pg-doc-head')[0], said('.pg-doc-count')[0]);
+press(foot.querySelectorAll('button')[0]);
+readText('# Spa\n\nWe open daily.\n\n## Rooms\n\nTwo words');
+out.push(said('.pg-doc-head')[0], said('.pg-doc-count').join());
+press(foot.querySelectorAll('button')[0]);
+area.fire('drop', {dataTransfer: {files: [file('a.docx')]}});
+press(foot.querySelector('.pg-doc-read'));
+await rest();
+return out.concat(said('.alert'), said('.pg-doc-head'));
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(
+		'1 sectionread from the pasted text · 1 word', '1 word',
+		'2 sectionsread from the pasted text · 5 words', '1 paragraph,2 words',
+		'The first paragraph, about 5%, was read', '1 picture goes to the file manager', '1 sectionread from a.docx · 0 words',
+	), $out, 'counts');
+}
+
+// Every count has its singular, in Turkish and in German too.
+function test_document_rows_counts_of_one_translated()
+{
+	$texts = pg_document_start_texts();
+	$tr = pg_lang_map('tr');
+	$de = pg_lang_map('de');
+
+	pg_assert_same(array_keys($texts['counts']), array_keys($texts['one']['counts'] ?? array()), 'a singular for each count');
+	foreach (array_merge($texts['one']['counts'] ?? array(), array($texts['one']['sections'] ?? '', $texts['one']['pictures'] ?? '')) as $key) {
+		pg_assert_true(isset($tr[$key], $de[$key]), $key . ': translated');
+	}
+	pg_assert_same('{var:1} Absatz', $de[$texts['one']['counts']['paragraphs'] ?? ''] ?? '', 'one paragraph in German');
+}
