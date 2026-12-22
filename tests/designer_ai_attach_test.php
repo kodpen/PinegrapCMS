@@ -91,6 +91,37 @@ function test_designer_ai_attach_subs_are_routed()
 	}
 }
 
+// Only the box has a chip to take out: a stopped request taken up without
+// chips, and a file just chosen, each say their own way on.
+function test_designer_ai_attach_refusal_fits_its_place()
+{
+	$chip = array(array('kind' => 'folder', 'id' => 3));
+
+	pg_assert_same('box', pg_design_ai_attach_place(0, $chip), 'Send with chips');
+	pg_assert_same('box', pg_design_ai_attach_place(0, array()), 'Send without chips');
+	pg_assert_same('request', pg_design_ai_attach_place(8, array()), 'a request taken up carries the stopped one\'s');
+	pg_assert_same('request', pg_design_ai_attach_place(8, array(array('kind' => 'file', 'id' => 0))), 'an unusable chip is no chip');
+	pg_assert_same('box', pg_design_ai_attach_place(8, $chip), 'a request taken up with chips of its own');
+
+	$box = pg_design_ai_attach_gone_text('box');
+	$request = pg_design_ai_attach_gone_text('request');
+	$pick = pg_design_ai_attach_gone_text('pick');
+
+	pg_assert_same(lang('An attached file or folder cannot be used any more. Take it out of the box and choose it again.'), $box, 'Send names the chip in the box');
+	pg_assert_same(lang('A file or folder this request carried cannot be used any more. Write the request again in the box and attach what it needs there.'), $request, '"Go on" and "Start again" send the person to the box');
+	pg_assert_same(lang('This file or folder cannot be attached. Choose another one.'), $pick, 'a pick asks for another one');
+}
+
+function test_designer_ai_attach_callers_name_their_place()
+{
+	$ask = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$resolve = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+
+	pg_assert_true(strpos($ask, 'pg_design_ai_attach_resolve($user, $attach_input, $attach_place)') !== false, 'ai_ask says where the attachments come from');
+	pg_assert_true(preg_match("/case 'ai_attach_check':\s+[^;]*, 'pick'\);/", $ask) === 1, 'ai_attach_check is a pick');
+	pg_assert_true(strpos($resolve, "'error' => pg_design_ai_attach_gone_text(\$place)") !== false, 'the refusal, of a file or a folder, is the place\'s');
+}
+
 function test_picker_folder_mode_takes_the_open_folder()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_picker.js');
