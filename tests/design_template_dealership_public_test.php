@@ -141,3 +141,16 @@ function test_dealership_public_finance_promises_the_requests_answer()
 	$request = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/finance_requests.php');
 	pg_assert_contains('Our adviser calls you within a working day.', $request, 'what the request answers');
 }
+
+// A mileage is plain digits, as the vehicle widgets print the field: "3,200"
+// reads as three kilometres where the comma is the decimal sign.
+function test_dealership_public_mileage_has_no_thousands_comma()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/';
+	foreach (array('parts.php', 'vehicles.php') as $file) {
+		pg_assert_same(0, preg_match('/number_format\([^;]*mileage/', file_get_contents($dir . $file)), $file . ': the mileage is not grouped');
+	}
+	$pages = _test_dlp_load();
+	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_same(0, preg_match('/"\d{1,3},\d{3}"/', $json), 'no grouped number on the home page');
+}
