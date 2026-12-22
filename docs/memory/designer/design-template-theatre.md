@@ -5,7 +5,7 @@ description: Theatre template (pinegrap-theatre): productions and performances a
 
 ## What does it ship?
 - Home (`home_productions`, `home_performances`, `home_posts`, `google_reviews`), `visit`, `support`, `about`, `faq`; `season` (`?genre=`, `?status=`), `production`, `production_new`; `whats_on` (from today; `?production=` a code, `?access=`), `past_performances`, `performance`, `performance_new`; three requests, each with its form page, `_view`, `my_…`, `staff_…` and two e-mail pages: venue hire (`hire`, `?space=`), school groups (`school_group`, `?workshop=`), youth theatre places (`youth_place`, `?group=`); `privacy`, `email_reply`; the shop pages (`tickets`, `friends`, …); the standard pages with News; account and staff pages. The full list is `_test_th_page_keys()`.
-- Catalog: Tickets, Friends, Gift Cards and Gifts groups, SKUs `THEATRE-<TICKET|FRIEND|GIFTCARD|DONATE>-<key>`, nothing shipped; 1.1.0: [[design-template-theatre-refresh]]. Prices come from one table each through `$money()`; only the shop pages and `address_book` carry `requires => ecommerce`, the public pages say the prices as words.
+- Catalog: Tickets, Friends, Gift Cards and Gifts groups, SKUs `THEATRE-<TICKET|FRIEND|GIFTCARD|DONATE>-<key>`, nothing shipped; [[design-template-theatre-refresh]], [[design-template-theatre-map-events]]. One price table each, by `$money()`; only the shop pages and `address_book` carry `requires => ecommerce`, public pages write them in words.
 - Shared: account_bar, notice, header, footer, staff_bar, box_office_band, email_header/footer. Order 107 (105 is the Marina's), icon `bi-ticket-perforated`, palette and look: [[design-template-theatre-theme]]. Contact group `newsletter`. Built in #7792 to #8014.
 
 ## Why a main file plus a folder?
