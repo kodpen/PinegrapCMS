@@ -27,14 +27,32 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  */
 function mail_single_calls($file, $mark)
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
-	preg_match_all('/\bemail\((array(\((?:[^()]++|(?2))*\)))\)/', $source, $calls);
+	$calls = array();
+	$tokens = token_get_all((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 
-	return array_values(array_filter(array_map(function ($call) {
-		return preg_replace('/\s+/', ' ', $call);
-	}, $calls[0]), function ($call) use ($mark) {
-		return strpos($call, $mark) !== false;
-	}));
+	foreach ($tokens as $start => $token) {
+		if (!is_array($token) || ($token[0] !== T_STRING) || ($token[1] !== 'email') || ($tokens[$start + 1] !== '(')) {
+			continue;
+		}
+
+		$call = '';
+		$depth = 0;
+
+		for ($i = $start + 1; $i < count($tokens); $i++) {
+			$call .= is_array($tokens[$i]) ? $tokens[$i][1] : $tokens[$i];
+			$depth += ($tokens[$i] === '(') ? 1 : (($tokens[$i] === ')') ? -1 : 0);
+
+			if ($depth === 0) {
+				break;
+			}
+		}
+
+		if (strpos($call, $mark) !== false) {
+			$calls[] = preg_replace('/\s+/', ' ', $call);
+		}
+	}
+
+	return $calls;
 }
 
 // Signing up and activating a membership: the account is made before the
@@ -61,4 +79,17 @@ function test_mail_single_affiliate_sign_up_queued()
 	foreach ($calls as $call) {
 		pg_assert_contains("'queue' => true", $call);
 	}
+}
+
+// The profile is switched off before the e-mail that tells the customer, so
+// no later run sends it again: a refused one has to be tried by the queue,
+// and the activity log counts only those handed on.
+function test_mail_single_ended_profile_mail_queued_and_counted()
+{
+	$calls = mail_single_calls('recurring_payment_job.php', "'recurring_profile_disabled_email_subject'");
+	pg_assert_same(1, count($calls));
+	pg_assert_contains("'queue' => true", $calls[0]);
+
+	$source = preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/recurring_payment_job.php'));
+	pg_assert_contains('if ($sent) { $number_of_emails_sent++; }', $source);
 }

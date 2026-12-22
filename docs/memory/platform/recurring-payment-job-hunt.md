@@ -12,6 +12,7 @@ description: The bug hunt of the recurring payment job script (2026-12-08): the 
 - An iyzico recurring line is marked `recurring_profile_enabled = 1` with no profile ID (`submit_order.php`). After a switch to PayPal Payments Pro the job asked PayPal about the empty ID, got 11552 (invalid profile) and ended the customer's membership, revoked the folder and mailed them while the store kept charging. The query now asks only about lines with an ID.
 - Each enabled profile logged "Undefined array key" (`L_ERRORCODE0` missing on a success, `STATUS` on a failure) on every run. The answer is read by `pg_paypal_recurring_profile_ended()` (module `subscription_renewal`).
 - The activity log counted a revoked folder access even when the user had none left; now only a changed row counts.
+- The "profile ended" e-mail is queued and counted only when handed on: the profile is switched off before it, so one the mail server refused was lost and still logged as sent.
 - Tests: `tests/recurring_payment_job_gate_test.php`, `tests/job_script_claim_test.php`.
 
 ## What read clean?
