@@ -483,11 +483,11 @@ function pg_explorer_handle_create_office($type, $request, $user)
         'message' => lang('The file was created successfully.')));
 }
 
-// A new name for one folder, page or file.
-// Each typed file name as prepare_file_name() stores it, in the order sent,
-// for the Bulk Rename preview; a blank or a value that is not text stays
-// blank. At most 500 names, the most a preview asks for at once.
-function pg_explorer_rename_preview_names($names)
+// Each typed name as a rename stores it, in the order sent, for the Bulk
+// Rename preview: a page's as pg_explorer_rename_page_name() cleans it, a
+// file's as prepare_file_name() makes it. A blank or a value that is not
+// text stays blank. At most 500 names, the most a preview asks for at once.
+function pg_explorer_rename_preview_names($names, $item_kind = 'file')
 {
     $prepared = array();
 
@@ -497,7 +497,15 @@ function pg_explorer_rename_preview_names($names)
 
     foreach (array_slice(array_values($names), 0, 500) as $name) {
         $name = is_string($name) ? trim($name) : '';
-        $prepared[] = ($name === '') ? '' : prepare_file_name($name);
+
+        if ($name === '') {
+            $prepared[] = '';
+        } elseif ($item_kind === 'page') {
+            // The page type decides only whether a slash is refused.
+            $prepared[] = pg_explorer_rename_page_name($name, '')['name'];
+        } else {
+            $prepared[] = prepare_file_name($name);
+        }
     }
 
     return $prepared;
@@ -518,12 +526,18 @@ function pg_explorer_rename_page_name($name, $page_type)
     return array('name' => $clean['name'], 'error' => $clean['error']);
 }
 
+// A new name for one folder, page or file.
 function pg_explorer_handle_rename($type, $request, $user)
 {
-    // A preview writes nothing: it answers the names as a file rename would
-    // store them, so Bulk Rename shows and compares those before applying.
+    // A preview writes nothing: it answers the names as a rename of that kind
+    // would store them, so Bulk Rename shows and compares those before applying.
     if (!empty($request['preview'])) {
-        respond(array('status' => 'success', 'request' => $type, 'names' => pg_explorer_rename_preview_names(isset($request['names']) ? $request['names'] : array())));
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'names' => pg_explorer_rename_preview_names(
+                isset($request['names']) ? $request['names'] : array(),
+                isset($request['item_kind']) ? $request['item_kind'] : 'file')));
     }
 
     $item_kind = isset($request['item_kind']) ? $request['item_kind'] : '';

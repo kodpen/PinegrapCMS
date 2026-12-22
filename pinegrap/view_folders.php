@@ -849,6 +849,7 @@ $explorer_lang = array(
     'rename_preview' => lang('Preview'),
     'rename_unchanged' => lang('unchanged'),
     'rename_clash' => lang('the same name twice'),
+    'rename_held' => lang('another selected item has this name'),
     'rename_nothing' => lang('Nothing would change.'),
     'rename_apply' => lang('Rename {var:1} item(s)'),
     'rename_server_note' => lang('File names are shown as they will be saved: accented letters become plain letters, spaces and signs become underscores.'),
@@ -9706,8 +9707,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
-    function undoToast(message, entry) {
-        toast(message, true, (entry && entry.undo) ? { label: L.undo, run: function () { undoEntry(entry); } } : null);
+    // partial: some of the items stayed out, and the message says why.
+    function undoToast(message, entry, partial) {
+        toast(message, true, (entry && entry.undo) ? { label: L.undo, run: function () { undoEntry(entry); } } : null, partial ? { tone: 'warning' } : null);
     }
 
     // The Undo toast after a move to the bin counts what the server moved,
@@ -9970,7 +9972,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'bin', items: response.created }, redo: null })
                     : null;
 
-                undoToast(response.message || L.pasted, entry);
+                undoToast(response.message || L.pasted, entry, response.status === 'partial');
                 reload();
                 finish();
             });
@@ -10476,7 +10478,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'bin', items: response.created }, redo: null })
                     : null;
 
-                undoToast(response.message || L.pasted, entry);
+                undoToast(response.message || L.pasted, entry, response.status === 'partial');
                 reload();
             });
         }
@@ -10513,7 +10515,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var target = (item.kind === 'folder') ? item.parent_id : (item.folder_id || state.folderId);
 
         api({ type: 'explorer_paste', target_folder_id: target, items: [{ kind: item.kind, id: item.id }], duplicate: true }, function (response) {
-            toast(response.message || L.request_failed, response.status !== 'error');
+            toast(response.message || L.request_failed, response.status !== 'error', null, (response.status === 'partial') ? { tone: 'warning' } : null);
 
             if ((response.status !== 'error') && response.created && response.created.length > 0 && state.recycle.available) {
                 pushUndo({ undo: { type: 'bin', items: response.created }, redo: null });
@@ -11371,8 +11373,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var bulkRenameOffcanvas = null;
     var bulkRenameItems = [];
-    // Typed file name -> the name the server stores it under, from the
-    // preview of explorer_rename; names on their way are in the second map.
+    // Kind and typed name ("file:Ürün 1.jpg") -> the name the server stores
+    // it under, from the preview of explorer_rename; names on their way are
+    // in the second map.
     var bulkRenameStored = {};
     var bulkRenameAsking = {};
     var bulkRenameAskTimer = null;
@@ -11438,43 +11441,100 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // A file outside the catalog is stored under the name prepare_file_name()
     // makes of it: plain letters, '_' for spaces and signs, no trailing dot,
-    // at most 100 characters. Folders, pages, groups and products keep what
-    // was typed. Undefined while the server's answer is still on its way.
+    // at most 100 characters. A page is stored under the address the page
+    // screens make of it: '_' for spaces and signs, no leading slash. Folders,
+    // groups and products keep what was typed. Undefined while the server's
+    // answer is still on its way.
     function bulkRenameStoredName(item, typed) {
 
-        if ((typed === '') || (item.kind !== 'file') || insideCatalog()) { return typed; }
+        if ((typed === '') || ((item.kind !== 'file') && (item.kind !== 'page')) || insideCatalog()) { return typed; }
 
-        return Object.prototype.hasOwnProperty.call(bulkRenameStored, typed) ? bulkRenameStored[typed] : undefined;
+        var asked = item.kind + ':' + typed;
+
+        return Object.prototype.hasOwnProperty.call(bulkRenameStored, asked) ? bulkRenameStored[asked] : undefined;
     }
 
-    // Asks the server's own rule for the names not known yet; the answer
-    // redraws the preview. A failed answer does not redraw, so it is not
-    // asked again in a loop: the next change asks again.
-    function bulkRenameAskStored(names) {
+    // Asks the server's own rule for the names of the rows not known yet, one
+    // request for each kind; the answer redraws the preview. A failed answer
+    // does not redraw, so it is not asked again in a loop: the next change
+    // asks again.
+    function bulkRenameAskStored(rows) {
 
-        var missing = names.filter(function (name) { return !bulkRenameAsking[name]; }).slice(0, 500);
+        ['file', 'page'].forEach(function (kind) {
 
-        if (missing.length === 0) { return; }
+            var missing = rows.filter(function (row) {
+                return (row.item.kind === kind) && (!bulkRenameAsking[kind + ':' + row.typed]);
+            }).map(function (row) { return row.typed; }).slice(0, 500);
 
-        missing.forEach(function (name) { bulkRenameAsking[name] = true; });
+            if (missing.length === 0) { return; }
 
-        api({ type: 'explorer_rename', preview: 1, names: missing }, function (response) {
+            missing.forEach(function (name) { bulkRenameAsking[kind + ':' + name] = true; });
 
-            var names = ((response.status === 'success') && Array.isArray(response.names)) ? response.names : null;
+            api({ type: 'explorer_rename', preview: 1, item_kind: kind, names: missing }, function (response) {
 
-            missing.forEach(function (name, index) {
-                delete bulkRenameAsking[name];
-                if (names && (typeof names[index] === 'string')) { bulkRenameStored[name] = names[index]; }
+                var names = ((response.status === 'success') && Array.isArray(response.names)) ? response.names : null;
+
+                missing.forEach(function (name, index) {
+                    delete bulkRenameAsking[kind + ':' + name];
+                    if (names && (typeof names[index] === 'string')) { bulkRenameStored[kind + ':' + name] = names[index]; }
+                });
+
+                if (!names) { toast(response.message || L.request_failed, false); return; }
+
+                bulkRenameRefresh();
+
+            }, function () {
+                missing.forEach(function (name) { delete bulkRenameAsking[kind + ':' + name]; });
+                toast(L.request_failed, false);
             });
-
-            if (!names) { toast(response.message || L.request_failed, false); return; }
-
-            bulkRenameRefresh();
-
-        }, function () {
-            missing.forEach(function (name) { delete bulkRenameAsking[name]; });
-            toast(L.request_failed, false);
         });
+    }
+
+    // One key for the names the server takes as the same name: its columns
+    // compare without case or accents, and "I", "i" and "İ" are one letter to
+    // them while "ı" is its own. In front stands where the name has to be
+    // free: pages and files share the web root, a folder is compared with the
+    // folders beside it, a group and a product each with their own kind.
+    function bulkRenameKey(item, name) {
+
+        var place = insideCatalog() ? item.kind : ((item.kind === 'folder') ? ('folder ' + (item.parent_id || 0)) : 'root');
+
+        return place + '/' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+    }
+
+    // The rows that can be applied, in the order they are sent: a row goes
+    // once no other row still to go, and none that keeps its name, holds the
+    // name it takes ("photo-2" moves to "photo-3" before "photo-1" becomes
+    // "photo-2"). Rows left out would be refused in any order.
+    function bulkRenameOrder(plan) {
+
+        var holders = {};
+        var order = [];
+
+        plan.forEach(function (row) { holders[bulkRenameKey(row.item, row.item.name)] = row; });
+
+        var left = plan.filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.pending); });
+        var moved = true;
+
+        while (moved && (left.length > 0)) {
+
+            moved = false;
+
+            left = left.filter(function (row) {
+
+                var holder = holders[bulkRenameKey(row.item, row.name)];
+
+                if (holder && (holder !== row)) { return true; }
+
+                delete holders[bulkRenameKey(row.item, row.item.name)];
+                order.push(row);
+                moved = true;
+
+                return false;
+            });
+        }
+
+        return order;
     }
 
     function bulkRenamePlan() {
@@ -11527,8 +11587,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // stored, so "Ürün 1.jpg" and "Urun_1.jpg" are one name. A product
             // code another product outside the selection holds is refused by
             // the server, and its message names the code and the holder.
-            var key = name.toLocaleLowerCase('tr');
-            var clash = (!pending) && (name !== '') && (taken[key] === true);
+            var key = bulkRenameKey(item, name);
+            var unchanged = ((name === '') || ((!pending) && (name === item.name)));
+            var clash = (!pending) && (!unchanged) && (taken[key] === true);
 
             if ((!pending) && (name !== '')) { taken[key] = true; }
 
@@ -11537,20 +11598,40 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 typed: typed,
                 name: name,
                 pending: pending,
-                unchanged: ((name === '') || ((!pending) && (name === item.name))),
-                clash: clash
+                unchanged: unchanged,
+                clash: clash,
+                held: false
             });
         });
 
+        // Not known while a name is still on its way.
+        if (plan.every(function (row) { return !row.pending; })) {
+
+            var order = bulkRenameOrder(plan);
+
+            plan.forEach(function (row) {
+                row.held = (!row.unchanged) && (!row.clash) && (order.indexOf(row) === -1);
+            });
+        }
+
         return plan;
+    }
+
+    // What was refused, each with the item it is about unless its message
+    // already names it; the first three are written out, the rest counted.
+    function bulkRenameRefusals(errors) {
+
+        return errors.slice(0, 3).map(function (error) {
+            return (error.message.indexOf(error.name) === -1) ? (error.name + ': ' + error.message) : error.message;
+        }).join(' ') + ((errors.length > 3) ? (' +' + (errors.length - 3)) : '');
     }
 
     function bulkRenameRefresh() {
 
         var mode = bulkRenameField('rename_mode');
         var plan = bulkRenamePlan();
-        var doable = plan.filter(function (row) { return (!row.unchanged) && (!row.clash); });
-        var asked = plan.filter(function (row) { return row.pending; }).map(function (row) { return row.typed; });
+        var doable = plan.filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.held); });
+        var asked = plan.filter(function (row) { return row.pending; });
         var waiting = (asked.length > 0);
 
         // Asked once the typing pauses, not on every key.
@@ -11567,13 +11648,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         plan.forEach(function (row) {
 
-            var note = row.clash ? L.rename_clash : (row.unchanged ? L.rename_unchanged : '');
+            var note = row.unchanged ? L.rename_unchanged : (row.clash ? L.rename_clash : (row.held ? L.rename_held : ''));
 
             html += '<div class="d-flex align-items-baseline gap-3 py-1 border-bottom small' +
                 '">' +
                 '<span class="text-break' + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' + esc(row.item.name) + '</span>' +
                 '<i class="bi bi-arrow-right fg-secondary" aria-hidden="true"></i>' +
-                '<span class="text-break' + (row.clash ? ' fg-danger' : '') + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' +
+                '<span class="text-break' + ((row.clash || row.held) ? ' fg-danger' : '') + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' +
                 esc(row.unchanged ? row.item.name : row.name) + '</span>' +
                 (note ? ('<span class="fg-secondary text-nowrap">' + esc(note) + '</span>') : '') +
                 '</div>';
@@ -11595,7 +11676,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function runBulkRename() {
 
-        var queue = bulkRenamePlan().filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.pending); });
+        var queue = bulkRenameOrder(bulkRenamePlan());
         var total = queue.length;
 
         if (total === 0) { return; }
@@ -11622,10 +11703,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'rename-many', endpoint: endpoint, items: back }, redo: null })
                     : null;
 
-                // The refused rows are named by their own messages; the
-                // ones that went through are still counted beside them.
+                // The ones that went through are counted beside the refused.
                 if (errors.length > 0) {
-                    toast(((done > 0) ? (fmt(L.rename_done, [done]) + '. ') : '') + errors.slice(0, 3).join(' '), false);
+                    toast(((done > 0) ? (fmt(L.rename_done, [done]) + '. ') : '') + bulkRenameRefusals(errors), false);
                 } else {
                     undoToast(fmt(L.rename_done, [done]), entry);
                 }
@@ -11644,15 +11724,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     done++;
                     // Pushed in front, so undoing walks back the way it came.
                     back.unshift({ kind: row.item.kind, id: row.item.id, name: row.item.name });
-                } else if (response.message) {
-                    errors.push(response.message);
+                } else if (response.status !== 'success') {
+                    errors.push({ name: row.item.name, message: response.message || L.request_failed });
                 }
 
                 setProgress(L.renaming, total - queue.length, total);
                 next();
 
             }, function () {
-                errors.push(L.request_failed);
+                errors.push({ name: row.item.name, message: L.request_failed });
                 setProgress(L.renaming, total - queue.length, total);
                 next();
             });
@@ -13366,7 +13446,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (!entry) {
                 clearProgress();
 
-                if (uploaded > 0) {
+                // A folder made for files that were then all refused is still
+                // a change: it is shown and can be taken back.
+                if ((uploaded > 0) || (rootFolderIds.length > 0)) {
 
                     // Undo takes back the folders that were made and the files
                     // that landed loose beside them; a file inside a new folder
@@ -13392,7 +13474,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         }).join('') + '</ul>', true, null, { html: true, tone: 'warning', sticky: true });
                     } else if (renamedUploads.length > 0) {
                         toast(doneText, true, null, { tone: 'warning', sticky: true });
-                    } else {
+                    } else if (uploaded > 0) {
                         toast(fmt(L.upload_done, [uploaded]));
                     }
 
@@ -13530,21 +13612,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // What makes two picks the same file: the path, the size and the time of
+    // the last change. The path alone is not enough, as a loose file comes
+    // without its folder: photo.jpg picked from two folders is two pictures.
+    // The backup folder numbers no names, so there one path is one file.
+    function uploadEntryKey(entry) {
+        if (insideBackups()) { return entry.relative; }
+
+        return JSON.stringify([entry.relative, entry.file.size, entry.file.lastModified]);
+    }
+
     // Adds to what is already picked rather than replacing it, so a folder and
-    // a few loose files can be sent together. The same path twice is the same
-    // file twice -- picking a folder again after changing your mind about it
-    // should not send everything in it a second time.
+    // a few loose files can be sent together. Picking a folder again after
+    // changing your mind about it does not send everything in it twice.
     function addUploadEntries(entries) {
 
         var seen = {};
 
-        uploadPicked.forEach(function (entry) { seen[entry.relative] = true; });
+        uploadPicked.forEach(function (entry) { seen[uploadEntryKey(entry)] = true; });
 
         (entries || []).forEach(function (entry) {
 
-            if ((!entry) || (!entry.file) || (seen[entry.relative])) { return; }
+            if ((!entry) || (!entry.file) || (seen[uploadEntryKey(entry)])) { return; }
 
-            seen[entry.relative] = true;
+            seen[uploadEntryKey(entry)] = true;
             uploadPicked.push(entry);
         });
 

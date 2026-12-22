@@ -58,6 +58,22 @@ function test_duplicate_folder_screen_reads_the_switch()
 	pg_assert_contains('Files and sub-folders were not copied.', $screen, 'the notice says what was not copied');
 }
 
+// A paste some items stayed out of still says what was copied and under which
+// names, before the reasons; the notice is a warning, not a plain success.
+function test_partial_paste_says_what_was_copied()
+{
+	pg_assert_same(
+		'1 item(s) were pasted. Copied under a new name: a.txt → a[1].txt. Access denied for b.txt.',
+		pg_explorer_paste_message(1, array(array('a.txt', 'a[1].txt')), false, array('Access denied for b.txt.')));
+	pg_assert_same('No. Never.', pg_explorer_paste_message(0, array(), false, array('No.', 'Never.')), 'nothing copied: only the reasons');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php');
+	pg_assert_contains("pg_explorer_paste_message(\$copied, \$renamed, !empty(\$request['duplicate']), \$errors)", $handler);
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	pg_assert_same(2, substr_count($screen, "undoToast(response.message || L.pasted, entry, response.status === 'partial');"), 'paste and drag copy');
+}
+
 function test_paste_message_names_the_new_names()
 {
 	pg_assert_same('2 item(s) were pasted.', pg_explorer_paste_message(2, array(), false));

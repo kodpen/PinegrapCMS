@@ -184,12 +184,17 @@ function pg_explorer_breadcrumb($folder_id, $folders_that_user_has_access_to)
 // The answer of a paste or a Duplicate: how many items were copied and, for
 // each copy that took another name than its original (the name was taken in
 // the target, or a file name had to lose letters an address cannot carry),
-// the name it now has, since that name is its address on the site. Plain
-// text: the File Manager writes it with textContent.
-function pg_explorer_paste_message($copied, $renamed, $duplicate)
+// the name it now has, since that name is its address on the site. $errors
+// says why items stayed out: it follows the count, or stands alone when
+// nothing was copied. Plain text: the File Manager writes it with textContent.
+function pg_explorer_paste_message($copied, $renamed, $duplicate, $errors = array())
 {
     $copied = (int) $copied;
     $renamed = is_array($renamed) ? $renamed : array();
+
+    if (count($errors) > 0) {
+        return (($copied > 0) ? (pg_explorer_paste_message($copied, $renamed, $duplicate) . ' ') : '') . implode(' ', $errors);
+    }
 
     if ($duplicate && ($copied === 1) && (count($renamed) === 1)) {
         return lang(array('string' => 'Duplicated as {var:1}.', 'vars' => array((string) $renamed[0][1])));
@@ -589,13 +594,21 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     // Sub-folders, bottom of the recursion.
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
-    if ($children) {
-        foreach ($children as $child) {
-            $copied += pg_explorer_copy_folder((int) $child['folder_id'], $new_folder_id, $user, $errors, $created, $depth + 1);
-        }
+    foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
+        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1);
     }
 
     return $copied;
+}
+
+// The ids of the subfolder rows a folder copy takes along: all but $hidden,
+// other people's direct-message folders. They stay behind without a word,
+// as the listing does not show that they exist. Pure.
+function pg_explorer_copy_child_ids($children, $hidden)
+{
+    $ids = is_array($children) ? array_map('intval', array_column($children, 'folder_id')) : array();
+
+    return array_values(array_diff($ids, $hidden));
 }
 
 // Archives: the backup browser, zip creation and zip extraction.

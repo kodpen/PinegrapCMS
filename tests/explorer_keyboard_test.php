@@ -130,7 +130,7 @@ function test_explorer_rename_preview_list_scrolls_and_wraps()
 	pg_assert_contains('<h6 id="rename_preview_heading"', $source, 'the heading names the list');
 	pg_assert_true(strpos($source, '<span class="text-truncate\' + (row.unchanged') === false, 'old names are not cut off');
 	pg_assert_true(strpos($source, '<span class="text-truncate\' + (row.clash') === false, 'new names are not cut off');
-	pg_assert_contains('<span class="text-break\' + (row.clash', $source, 'new names wrap');
+	pg_assert_contains('<span class="text-break\' + ((row.clash || row.held)', $source, 'new names wrap');
 }
 
 function test_explorer_context_menu_opens_from_the_keyboard()
