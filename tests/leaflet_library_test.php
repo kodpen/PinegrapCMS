@@ -88,7 +88,7 @@ function test_leaflet_library_waits_for_its_stylesheet_under_node()
 		. 'var r = {};'
 		. 'var a = page(); a.ask(); a.ask(); a.script(); r.scriptOnly = a.n; a.ask(); r.between = a.n; a.tag("link").onload(); r.both = a.n; a.ask(); r.later = a.n; r.tags = a.tags.length; r.folder = a.win.L.Icon.Default.imagePath;'
 		. 'var b = page(); b.ask(); b.tag("link").onload(); r.styleOnly = b.n; b.script(); r.styleFirst = b.n;'
-		. 'var c = page(); c.ask(); c.tag("link").onerror(); c.script(); r.styleFailed = c.n; r.failedFolder = c.win.L.Icon.Default.imagePath;'
+		. 'var c = page(); c.ask(); c.tag("link").onerror(); c.script(); r.styleFailed = c.n; r.rules = (c.tag("style") || {}).textContent || ""; r.failedFolder = c.win.L.Icon.Default.imagePath;'
 		. 'var d = page(); d.win.L = { map: function () {} }; d.ask(); r.own = d.n; r.ownTags = d.tags.length;'
 		. 'console.log(JSON.stringify(r));';
 	$file = tempnam(sys_get_temp_dir(), 'pgleaflet');
@@ -114,6 +114,7 @@ function test_leaflet_library_waits_for_its_stylesheet_under_node()
 	pg_assert_same(1, $r['styleFirst'], 'the stylesheet may come first');
 	pg_assert_same(1, $r['styleFailed'], 'a stylesheet that fails does not keep the map away');
 	pg_assert_same('/site/pinegrap/assets/lib/leaflet/images/', $r['failedFolder'], 'and its markers have their pictures');
+	pg_assert_contains('.leaflet-container{overflow:hidden}', $r['rules'], 'and its layers stay inside its box');
 	pg_assert_same(1, $r['own'], 'a Leaflet the page already has is used');
 	pg_assert_same(0, $r['ownTags'], 'without a second one');
 }

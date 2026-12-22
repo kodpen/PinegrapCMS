@@ -174,6 +174,20 @@
         return String(style || '').replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'images/';
     }
 
+    // The rules of leaflet.css a map cannot do without: its layers over one
+    // another inside the map's box, its buttons and credit in the corners.
+    // Used only when the stylesheet fails, as the tiles would otherwise lie
+    // over the page around the map.
+    var LAYOUT_RULES = '.leaflet-container{overflow:hidden}'
+        + '.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-popup{position:absolute;left:0;top:0}'
+        + '.leaflet-container img{max-width:none!important;max-height:none!important;padding:0}'
+        + '.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}'
+        + '.leaflet-zoom-animated{transform-origin:0 0}'
+        + '.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-shadow-pane{z-index:500}.leaflet-marker-pane{z-index:600}.leaflet-popup-pane{z-index:700}'
+        + '.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000}.leaflet-top{top:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}.leaflet-right{right:0}'
+        + '.leaflet-control{background:#fff;color:#333;padding:0 .5rem;font-size:.75rem}.leaflet-control-zoom a{display:block;font-size:1.25rem;text-align:center}'
+        + '.leaflet-popup{left:auto;top:auto}.leaflet-popup-content-wrapper{background:#fff;color:#333;padding:.75rem;border-radius:.75rem}.leaflet-popup-close-button{position:absolute;top:0;right:.5rem}';
+
     // Gives the page's loadLibrary(map, done): Leaflet's stylesheet and
     // script, asked for once however many maps the page has. done is called
     // when the script has run and the stylesheet has loaded or failed: a map
@@ -216,7 +230,12 @@
             var style = win.document.createElement('link');
             style.rel = 'stylesheet';
             style.onload = arrived;
-            style.onerror = arrived;
+            style.onerror = function () {
+                var rules = win.document.createElement('style');
+                rules.textContent = LAYOUT_RULES;
+                win.document.head.appendChild(rules);
+                arrived();
+            };
             style.href = map.style;
             win.document.head.appendChild(style);
 
@@ -385,7 +404,7 @@
     // "Near me" and, while the lookup is on, the address box, under the
     // search. Each sets the point the list is ordered from and draws again.
     function nearTools(block, search, list, view) {
-        var bar = el('div', 'd-flex flex-wrap align-items-center gap-2 mb-3');
+        var bar = el('div', 'd-flex flex-wrap align-items-center gap-2 my-3');
         var said = el('p', 'small mb-0 w-100');
         said.setAttribute('role', 'status');
         said.hidden = true;
