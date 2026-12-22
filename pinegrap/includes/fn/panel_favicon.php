@@ -202,13 +202,39 @@ function pg_panel_favicon_slot_row($slot, $menu_items)
 }
 
 /**
- * The app icon, for a browser without SVG favicons and for a home screen.
+ * The brand's logo a private label puts in place of the app icon. Pure.
  *
- * @param string $base OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
+ * @param bool   $private_label PRIVATE_LABEL
+ * @param string $logo          LOGO_URL
+ * @return string '' without a private label
+ */
+function pg_panel_favicon_brand_logo($private_label, $logo)
+{
+    return $private_label ? trim((string) $logo) : '';
+}
+
+/**
+ * The app icon, for a browser without SVG favicons and for a home screen.
+ * Under a private label it is the brand's logo: the app icon is the
+ * software's own mark. The logo's type and size are not known, so its links
+ * name neither.
+ *
+ * @param string      $base OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
+ * @param string|null $logo the brand's logo, '' for the app icon, null to
+ *                          read the site's own (Private label branding)
  * @return string
  */
-function pg_panel_favicon_app_links($base)
+function pg_panel_favicon_app_links($base, $logo = null)
 {
+    if ($logo === null) {
+        $logo = pg_panel_favicon_brand_logo(defined('PRIVATE_LABEL') && PRIVATE_LABEL, defined('LOGO_URL') ? LOGO_URL : '');
+    }
+
+    if ($logo !== '') {
+        return '<link rel="icon" href="' . h($logo) . '">'
+            . '<link rel="apple-touch-icon" href="' . h($logo) . '">';
+    }
+
     $png = h($base . '/assets/images/icon-192.png');
 
     return '<link rel="icon" type="image/png" sizes="192x192" href="' . $png . '">'

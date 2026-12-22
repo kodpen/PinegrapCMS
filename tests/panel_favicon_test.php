@@ -317,3 +317,20 @@ function test_panel_favicon_secure_visitor_follows_the_icon_rule()
 	pg_assert_true(strpos($header, 'pg_panel_secure_title(') !== false, 'the secure header writes the title through the helper');
 	pg_assert_false(strpos($header, 'content="Pinegrap CMS"') !== false, 'the application name is not fixed to the software');
 }
+
+// Under a private label the browser's fallback icon and the home screen's
+// are the brand's logo: the shipped app icon is Pinegrap's own mark.
+function test_panel_favicon_private_label_app_icon()
+{
+	$links = pg_panel_favicon_app_links('/pinegrap', '/files/acme "logo".svg');
+
+	pg_assert_true(strpos($links, 'icon-192.png') === false, 'not the software\'s mark');
+	pg_assert_same(
+		'<link rel="icon" href="/files/acme &quot;logo&quot;.svg"><link rel="apple-touch-icon" href="/files/acme &quot;logo&quot;.svg">',
+		$links);
+	pg_assert_contains('/pinegrap/assets/images/icon-192.png', pg_panel_favicon_app_links('/pinegrap', ''), 'no private label: the app icon');
+
+	pg_assert_same('/a.png', pg_panel_favicon_brand_logo(true, ' /a.png '));
+	pg_assert_same('', pg_panel_favicon_brand_logo(false, '/a.png'), 'the card is off');
+	pg_assert_same('', pg_panel_favicon_brand_logo(true, ''), 'no logo');
+}
