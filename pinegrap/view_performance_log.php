@@ -251,10 +251,6 @@ if ($unread) {
     $report = pg_perf_report(array(), $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
 }
 
-$unread_notice = ($unread || !$recent_slow_result)
-    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
-    : '';
-
 $summary = $report['summary'];
 $total = (int) $summary['total'];
 
@@ -284,6 +280,11 @@ $recent_slow_query =
     LIMIT 50";
 
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
+
+// One notice for both reads, so it is worked out after the second.
+$unread_notice = ($unread || !$recent_slow_result)
+    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
+    : '';
 
 // ---- Render helpers --------------------------------------------------------
 

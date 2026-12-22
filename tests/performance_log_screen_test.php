@@ -196,3 +196,61 @@ function test_performance_log_unfinished_read_is_no_report()
 	pg_assert_same(6, substr_count($source, '$unread ? \'&mdash;\' :'), 'no card shows a zero and no page table an empty period for a read that failed');
 	pg_assert_contains('!$recent_slow_result ? \'&mdash;\' :', $source, 'nor does the table of single requests');
 }
+
+// Runs the screen's own part between its first read and its drawing helpers,
+// with the two queries answered by the test; returns the notice.
+function performance_log_screen_test_notice($groups, $recent, $errno)
+{
+	$source = performance_log_screen_test_source();
+	$start = strpos($source, '$groups_result = mysqli_query(');
+	$end = strpos($source, '// ---- Render helpers');
+	pg_assert_true($start !== false && $end !== false && $end > $start, 'the reading part of the screen is found');
+
+	$part = strtr(substr($source, $start, $end - $start), array(
+		'mysqli_query('       => '$answer(',
+		'mysqli_errno('       => '$errno_answer(',
+		'mysqli_free_result(' => '$ignore(',
+		'function () {'       => 'function () use ($errno_answer) {',
+		'db::$con'            => 'null',
+	));
+
+	$answers = array($groups, $recent);
+	$answer = function () use (&$answers) {
+		return array_shift($answers);
+	};
+	$errno_answer = function () use ($errno) {
+		return $errno;
+	};
+	$ignore = function () {
+	};
+	$groups_query = $where = '';
+	$has_query_log = false;
+	$slow_sort = 'avg_ms';
+	$mem_sort = 'max_kb';
+	$slow_dir = $mem_dir = 'desc';
+
+	// A variable read before it is set fails the test instead of passing as null.
+	set_error_handler(function ($level, $message) {
+		throw new Exception($message);
+	});
+	try {
+		eval($part);
+	} finally {
+		restore_error_handler();
+	}
+
+	return $unread_notice;
+}
+
+// The notice was worked out before the query of the single requests, so it
+// stood above every report that had been read whole.
+function test_performance_log_notice_only_for_a_failed_read()
+{
+	$groups = array(performance_log_screen_test_group('/a', 'frontend', 4, 400, 200, 1000, 300));
+	$recent = array(array('id' => 1));
+
+	pg_assert_same('', performance_log_screen_test_notice($groups, $recent, 0), 'both reads whole: no notice');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice($groups, false, 0), 'the read of the single requests failed');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice(false, $recent, 1969), 'the grouped read was refused');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice($groups, $recent, 1317), 'the grouped read ended among its rows');
+}
