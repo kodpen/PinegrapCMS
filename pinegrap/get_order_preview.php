@@ -102,6 +102,11 @@ function get_order_preview_content($properties) {
         update_order_item_taxes();
     }
 
+    // A visitor who is not signed in and buys access to a private folder is
+    // told, before paying, that an account will be opened.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $access_account_line = pg_order_access_checkout_line((int) $order_id, USER_LOGGED_IN);
+
     $system = '';
 
     if ($layout_type == 'system') {
@@ -1986,6 +1991,7 @@ function get_order_preview_content($properties) {
         $output =
             $form->output_errors() . '
             ' . $form->output_notices() . '
+            ' . $access_account_line . '
             <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_preview.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="page_id" value="' . $page_id . '" />
@@ -3416,7 +3422,8 @@ function get_order_preview_content($properties) {
 
         $layout_data = array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . $access_account_line,
+            'access_account_line' => $access_account_line,
             'form' => $form,
             'attributes' => $attributes,
             'recipients' => $recipients,

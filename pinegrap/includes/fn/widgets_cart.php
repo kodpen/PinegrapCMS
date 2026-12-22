@@ -3638,6 +3638,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
         pg_minimum_order_warn($_eo_lf);
     }
+    // A visitor who is not signed in and buys access to a private folder is
+    // told, before paying, that an account will be opened. Drawn above the
+    // form on every design, never through the form's one-shot messages.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $_eo_access_line = pg_order_access_checkout_line((int)($_SESSION['ecommerce']['order_id'] ?? 0), defined('USER_LOGGED_IN') && USER_LOGGED_IN);
     $errors_html  = $_eo_lf ? (string)$_eo_lf->output_errors()  : '';
     $warnings_html = $_eo_lf ? (string)$_eo_lf->get_warnings() : '';
     $notices_html = $_eo_lf ? (string)$_eo_lf->output_notices() : '';
@@ -4104,6 +4109,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // properly (nested-in-form modals leave a stuck black overlay).
         $form_html =
             '<div class="container py-4 pg-eo-wrap">'
+            . $_eo_access_line
             . $eo_auto_upsell
             . $eo_auto_applied
             . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'
@@ -4136,6 +4142,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         . $errors_html
         . $warnings_html
         . $notices_html
+        . $_eo_access_line
         . $eo_mono_upsell
         . $eo_mono_applied
         . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'

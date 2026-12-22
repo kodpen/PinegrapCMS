@@ -800,6 +800,7 @@ function bs6_site_functions()
 		'includes/fn/design_themes.php' => array('pg_design_looks'),
 		'includes/fn/designer_messages.php' => array('pg_messages_alert_html'),
 		'includes/fn/form_payment_step.php' => array('pg_form_payment_render', 'pg_form_payment_retry_html', 'pg_form_payment_step_html'),
+		'includes/fn/order_access_account.php' => array('pg_order_access_checkout_line_html'),
 		'includes/fn/passkeys.php' => array('pg_passkey_account_section', 'pg_passkey_add_form_script'),
 		'includes/fn/payments.php' => array('pg_payment_box'),
 		'includes/fn/privacy.php' => array('pg_consent_sms_checkout_row'),
