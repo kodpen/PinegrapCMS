@@ -126,7 +126,9 @@ function pg_sms_twilio_signature($url, $fields, $token)
 }
 
 /**
- * Whether a post carries Twilio's signature for this account. Pure.
+ * Whether a post carries Twilio's signature for this account. Pure. A field
+ * that is a list is never Twilio's, and the signature could not vouch for
+ * what is in it, so such a post is not signed.
  *
  * @param string $url
  * @param array  $fields
@@ -136,6 +138,12 @@ function pg_sms_twilio_signature($url, $fields, $token)
  */
 function pg_sms_twilio_signed($url, $fields, $header, $token)
 {
+    foreach ((array) $fields as $value) {
+        if (!is_scalar($value)) {
+            return false;
+        }
+    }
+
     return ((string) $token !== '') && ((string) $header !== '') && hash_equals(pg_sms_twilio_signature($url, $fields, $token), (string) $header);
 }
 
@@ -319,6 +327,30 @@ function pg_sms_incoming_receive($message, $now)
 }
 
 /**
+ * Whether this request is an SMS the provider posted and signed with the
+ * account's auth token. The firewall asks it before its signature scan
+ * (waf_form_is_signed()), pg_sms_webhook_receive() before it takes the
+ * message. A post over the size limit is not looked at.
+ *
+ * @param array|null $app pg_sms_app() of the provider, null to read it
+ * @return bool
+ */
+function pg_sms_webhook_signed($app = null)
+{
+    $provider = (isset($_GET['provider']) && is_string($_GET['provider'])) ? $_GET['provider'] : '';
+    $signature = isset($_SERVER['HTTP_X_TWILIO_SIGNATURE']) ? (string) $_SERVER['HTTP_X_TWILIO_SIGNATURE'] : '';
+    $length = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+
+    if (($provider !== 'twilio') || ($signature === '') || ($length > PG_SMS_WEBHOOK_MAX_BODY)) {
+        return false;
+    }
+
+    $app = is_array($app) ? $app : pg_sms_app($provider);
+
+    return $app['enabled'] && pg_sms_twilio_signed(pg_sms_webhook_url($provider), $_POST, $signature, $app['password']);
+}
+
+/**
  * Answers a call to sms_webhook.php and ends the request: an SMS Twilio
  * posts, signed with the account's auth token, answered with an empty TwiML
  * response so Twilio sends no reply of its own. A wrong signature counts as
@@ -353,9 +385,7 @@ function pg_sms_webhook_receive()
         pg_whatsapp_webhook_answer(413, 'too_large', 'text/plain');
     }
 
-    $signature = isset($_SERVER['HTTP_X_TWILIO_SIGNATURE']) ? (string) $_SERVER['HTTP_X_TWILIO_SIGNATURE'] : '';
-
-    if (!pg_sms_twilio_signed(pg_sms_webhook_url($provider), $_POST, $signature, $app['password'])) {
+    if (!pg_sms_webhook_signed($app)) {
         pg_whatsapp_webhook_offence();
         pg_whatsapp_webhook_answer(401, 'wrong_signature', 'text/plain');
     }

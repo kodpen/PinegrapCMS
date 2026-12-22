@@ -95,6 +95,13 @@ function waf_rules_corpus_test_honest()
 		'search: sleep mask',
 		'iframe nedir',
 		'Onerror ne demek?',
+
+		// Words that begin with "on" beside a "<" or an equals sign.
+		'Stokta <A12 onay = bekliyor, online = evet>',
+		'a <b and only = c, once = d',
+		'oninput = kullanici yazinca calisan olay mi?',
+		'Onplay = video baslayinca mi calisir?',
+		'Is my parcel ontrack = yes or no?',
 	);
 }
 
@@ -242,6 +249,58 @@ function test_waf_rules_corpus_attacks_are_refused()
 	foreach (waf_rules_corpus_test_attacks() as $value) {
 		list($score, $hits) = waf_rules_corpus_test_scan('ARGS:q', $value);
 		pg_assert_true($score >= waf_rules_corpus_test_threshold(), 'ARGS:q ' . $value . ' scored ' . $score);
+	}
+}
+
+// Every event attribute a browser knows, in a tag whatever its value and
+// broken out of an attribute with code: what Chromium's elements, document
+// and window list, then those of Firefox, Safari and older browsers.
+function test_waf_rules_corpus_every_browser_event()
+{
+	$events = 'onabort onafterprint onanimationcancel onanimationend onanimationiteration onanimationstart '
+		. 'onappinstalled onautofill onauxclick onbeforecopy onbeforecut onbeforefilter onbeforeinput '
+		. 'onbeforeinstallprompt onbeforematch onbeforepaste onbeforeprint onbeforetoggle onbeforeunload '
+		. 'onbeforexrselect onbegin onblur oncancel oncanplay oncanplaythrough onchange onclick onclose '
+		. 'oncommand oncomplete oncontentvisibilityautostatechange oncontextlost oncontextmenu '
+		. 'oncontextrestored oncopy oncuechange oncut ondblclick ondrag ondragend ondragenter ondragleave '
+		. 'ondragover ondragstart ondrop ondurationchange onelementgeometryupdate onemptied onencrypted '
+		. 'onend onended onenterpictureinpicture onerror onfocus onfocusreset onformdata onfreeze '
+		. 'onfullscreenchange onfullscreenerror ongamepadconnected ongamepaddisconnected '
+		. 'ongamepadrawinputchanged ongotpointercapture onhashchange oninput oninstallresult oninvalid '
+		. 'onkeydown onkeypress onkeyup onlanguagechange onleavepictureinpicture onload onloadeddata '
+		. 'onloadedmetadata onloadstart onlocation onlostpointercapture onmessage onmessageerror '
+		. 'onmousedown onmouseenter onmouseleave onmousemove onmouseout onmouseover onmouseup onmousewheel '
+		. 'onmove onoffline ononline onoverscrollcancel onoverscrollchanging onoverscrollend '
+		. 'onoverscrollstart onpagehide onpagereveal onpageshow onpageswap onpaint onpaste onpause onplay '
+		. 'onplaying onpointercancel onpointerdown onpointerenter onpointerleave onpointerlockchange '
+		. 'onpointerlockerror onpointermove onpointerout onpointerover onpointerup onpopstate '
+		. 'onprerenderingchange onprogress onpromptaction onpromptdismiss onratechange onreadystatechange '
+		. 'onrejectionhandled onrepeat onreset onresize onresume onscroll onscrollend onscrollsnapchange '
+		. 'onscrollsnapchanging onsearch onsecuritypolicyviolation onseeked onseeking onselect '
+		. 'onselectionchange onselectstart onslotchange onstalled onstorage onstream onsubmit onsuspend '
+		. 'ontimeupdate ontimezonechange ontoggle ontrack ontransitioncancel ontransitionend '
+		. 'ontransitionrun ontransitionstart onunhandledrejection onunload onvalidationstatuschange '
+		. 'onvisibilitychange onvolumechange onwaiting onwaitingforkey onwebkitanimationend '
+		. 'onwebkitanimationiteration onwebkitanimationstart onwebkitfullscreenchange '
+		. 'onwebkitfullscreenerror onwebkittransitionend onwheel '
+		. 'onpointerrawupdate ontouchstart ontouchmove ontouchend ontouchcancel onfocusin onfocusout '
+		. 'onorientationchange ondevicemotion ondeviceorientation ondeviceorientationabsolute '
+		. 'ondevicelight ondragexit onbeforescriptexecute onafterscriptexecute onmozfullscreenchange '
+		. 'onmozfullscreenerror ongesturestart ongesturechange ongestureend onwebkitmouseforcewillbegin '
+		. 'onwebkitmouseforcechanged onwebkitplaybacktargetavailabilitychanged '
+		. 'onwebkitpresentationmodechanged onwebkitneedkey onbeforeload onshow onstart onfinish onbounce '
+		. 'onzoom onactivate ondeactivate onbeforeactivate onpropertychange onlosecapture onmovestart '
+		. 'onmoveend onresizestart onresizeend onhelp onstop onfilterchange onlayoutcomplete '
+		. 'ondataavailable onmsgesturetap';
+
+	foreach (explode(' ', $events) as $event) {
+		foreach (array('<x ' . $event . '=y>', '<img src=x/' . strtoupper($event) . " =\ny>", '" ' . $event . '="alert(1)') as $value) {
+			foreach (array('BODY:message', 'ARGS:q') as $target) {
+				$result = array('score' => 0, 'hits' => array());
+				waf_scan_value($target, $value, $result);
+				pg_assert_true(in_array('xss-handler', array_column($result['hits'], 'id'), true), $target . ' ' . $value);
+			}
+		}
 	}
 }
 
