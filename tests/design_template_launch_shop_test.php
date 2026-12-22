@@ -270,6 +270,7 @@ function test_launch_product_page_reviews_and_questions()
 	preg_match_all('/"templateWidget":"(product_[a-z]+)"/', json_encode($p['tree']), $m);
 	pg_assert_same(array('product_detail', 'product_reviews', 'product_questions'), $m[1], 'the product, its reviews, its questions');
 	$w = $d['shop']['widgets'];
+	pg_assert_same('starter', $w['product_detail']['tree'], 'the editor\'s own layout, which draws the reference price line under the price');
 	pg_assert_same('questions', pg_product_question_widget_shows($w['product_questions']['config']));
 	pg_assert_true(pg_product_question_widget_shows($w['product_reviews']['config']) !== 'questions', 'the reviews are no questions');
 }
