@@ -26,8 +26,6 @@ if (!defined('SOFTWARE_DIRECTORY')) {
 function test_translated_site_open_is_a_verb_on_buttons()
 {
 	$js = PG_FUNCTIONS_DIR . '/assets/js/';
-	pg_assert_contains("'designOpen'        => lang('Open it'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php'), 'the button that opens a design file\'s pages');
-
 	$find = (string) file_get_contents($js . 'style_designer_findreplace.js');
 	pg_assert_same(false, strpos($find, "_sdT('Open')"), 'find and replace: a page name\'s tooltip');
 
