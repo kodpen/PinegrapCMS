@@ -139,13 +139,83 @@ function test_pg_ui_page_covered_counter()
 	pg_assert_same(false, $r['end'], 'mark cleared at the end');
 }
 
+// The endless animations that go on under a window, by selector.
+function pg_ui_page_covered_test_going_on()
+{
+	return array(
+		'.pg-preloader-bar i' => 'the page is loading',
+		'.pg-preloader-dots i' => 'the page is loading',
+		'.pg-leave-bar i' => 'the next page is on its way',
+	);
+}
+
+// The rule that pauses the covered page: its selectors, without spaces that
+// carry no meaning.
+function pg_ui_page_covered_test_rule()
+{
+	$css = (string) preg_replace('#/\*.*?\*/#s', ' ', file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css'));
+
+	if (!preg_match('/(html\.pg-page-covered [^{}]*)\{\s*animation-play-state: paused !important;\s*\}/', $css, $m)) {
+		return '';
+	}
+
+	return trim((string) preg_replace('/\s+/', ' ', $m[1]));
+}
+
 function test_pg_ui_page_covered_css()
 {
+	$rule = pg_ui_page_covered_test_rule();
+	pg_assert_true($rule !== '', 'the covered page rule exists');
+	pg_assert_same(3, preg_match_all('/:not\((?:dialog, \.drawer, )?dialog \*, \.drawer \*\)/', $rule), 'the open window\'s content is left alone');
+	pg_assert_same(0, preg_match('/html\.pg-page-covered (?::not\(|\*)/', $rule), 'only what is named pauses: an entrance played once would stay at its unseen start');
+
 	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
-	$start = strpos($css, 'html.pg-page-covered :not(');
-	pg_assert_true($start !== false, 'the covered page rule exists');
-	$block = substr($css, $start, 600);
-	pg_assert_true(strpos($block, 'animation-play-state: paused !important') !== false, 'endless animations pause');
-	pg_assert_true(strpos($block, 'dialog *') !== false && strpos($block, '.drawer *') !== false, 'the open window\'s content is left alone');
-	pg_assert_true(preg_match('/html\.pg-page-covered \.pg-dash-card[^{]*\{[^}]*backdrop-filter: none !important/s', $block) === 1, 'the cards draw no backdrop-filter');
+	pg_assert_true(preg_match('/html\.pg-page-covered \.pg-dash-card[^{]*\{[^}]*backdrop-filter: none !important/s', $css) === 1, 'the cards draw no backdrop-filter');
+}
+
+// Every endless animation of the panel, the Workspace and the designer is
+// named in the rule, the part drawn before or after an element too.
+function test_pg_ui_page_covered_names_every_endless_animation()
+{
+	require_once __DIR__ . '/panel_light_draw_census_test.php';
+
+	$rule = pg_ui_page_covered_test_rule();
+	$parts = array('' => '', '::before' => '', '::after' => '');
+
+	foreach (explode('html.pg-page-covered ', $rule) as $piece) {
+		$piece = rtrim($piece, ', ');
+		$at = preg_match('/::(?:before|after)$/', $piece, $m) ? $m[0] : '';
+		$parts[$at] .= ', ' . preg_replace(array('/^:is\( /', '/ ?\)?:not\([^()]*\)(?:::\w+)?$/'), '', $piece) . ',';
+	}
+
+	$site = panel_light_draw_census_site_output();
+	$going = pg_ui_page_covered_test_going_on();
+	$missing = array();
+
+	foreach (panel_light_draw_census_sources(array('infinite')) as $path => $source) {
+		if (isset($site[$path])) {
+			continue;
+		}
+
+		foreach (panel_light_draw_census_effects($source) as $effect) {
+			$names = panel_light_draw_census_keyframes($effect[2]);
+
+			if ($effect[0] !== 'animation' || isset($site[$names[0]])) {
+				continue;
+			}
+
+			foreach (panel_light_draw_census_split($effect[1]) as $selector) {
+				$at = preg_match('/::(?:before|after)$/', $selector, $m) ? $m[0] : '';
+				$name = substr($selector, 0, strlen($selector) - strlen($at));
+				// The panel stylesheet names no chat root (tests/chat_page_test.php).
+				$name = (string) preg_replace('/^#pg-chat-root /', '', $name);
+
+				if (!isset($going[$selector]) && strpos($parts[$at], ', ' . $name . ',') === false) {
+					$missing[] = $path . ': ' . $selector;
+				}
+			}
+		}
+	}
+
+	pg_assert_same('', implode("\n", $missing), 'an endless animation pauses under a window (html.pg-page-covered in backend.src.css, docs/memory/ui/panel-covered-page-still.md) or is listed here with its reason');
 }

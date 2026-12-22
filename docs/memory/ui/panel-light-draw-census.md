@@ -10,6 +10,7 @@ description: Every blur and endless animation of the panel, the Workspace and th
   - a see-through wash mixes into `var(--pg-wash-base, transparent)` in place of `transparent`: nothing while the blur is drawn, `--pg-surface-1` at 92 % under the class;
   - a rule of `html.pg-light-draw <the same selector>` with a `background`.
 - An endless animation's twin is `html.pg-light-draw <the same selector>` with `animation: none` or `display: none`.
+- An endless animation is also named in the covered page's rule (`panel-covered-page-still.md`).
 - Needs none (a spinner, a dot, an opaque scrim): one line with the reason in the test's list, by keyframes or selector. A reason whose style is gone fails too.
 
 ## Why is it not in tools/check_look.php?

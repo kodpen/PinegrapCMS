@@ -153,9 +153,13 @@
     }
 
     function dispose(kind, target) {
-        var instance = find(kind, target);
+        var instance = find(kind, target), el = node(target);
         if (instance && typeof instance.dispose === 'function') {
             instance.dispose();
+            // Bootstrap closes an open one without a 'hidden' event.
+            if (el && el.tagName === 'DIALOG') {
+                markCovered(covers.remove(el));
+            }
         }
     }
 
@@ -272,6 +276,12 @@
             },
             count: function () {
                 return open.length;
+            },
+            has: function (el) {
+                return open.indexOf(el) !== -1;
+            },
+            last: function () {
+                return open[open.length - 1] || null;
             }
         };
     }
@@ -295,9 +305,22 @@
         }
     }
 
+    // Bootstrap opens the <dialog> right after its 'show' event, so what
+    // became of it is known when the script that asked has ended: one opened
+    // beside the page (modal: false) leaves the page in use, and one whose
+    // place the window before it refused to give never opened.
     function coverShow(event) {
-        if (event && event.target && !event.defaultPrevented) {
-            markCovered(covers.add(event.target));
+        var el = event && event.target;
+        if (!el || event.defaultPrevented) {
+            return;
+        }
+        markCovered(covers.add(el));
+        if (el.tagName === 'DIALOG') {
+            Promise.resolve().then(function () {
+                if (covers.has(el) && !(el.open && el.matches(':modal'))) {
+                    markCovered(covers.remove(el));
+                }
+            });
         }
     }
 
@@ -324,6 +347,102 @@
         }
         return (opening && opening.has(el)) ? 'opening' : '';
     }
+
+    // The dialog or drawer Escape is for: the last one opened, unless a
+    // window Bootstrap does not know (the image editor, a picker) or a
+    // popover lies over it.
+    function escapeTarget() {
+        var open = document.querySelectorAll('dialog[open]'), i, top = covers.last();
+        for (i = 0; i < open.length; i++) {
+            if (open[i].matches(':modal') && !covers.has(open[i])) {
+                return null;
+            }
+        }
+        if (!top || top.tagName !== 'DIALOG' || !top.open || document.querySelector(':popover-open')) {
+            return null;
+        }
+        return (find('dialog', top) || find('drawer', top)) ? top : null;
+    }
+
+    // Asks a dialog to close as the browser does; Bootstrap's own listener
+    // and a screen's answer it.
+    function askToClose(el) {
+        if (el.open && !moving(el)) {
+            el.dispatchEvent(new Event('cancel', { cancelable: true }));
+        }
+    }
+
+    // Chromium lets a page refuse a dialog's close request once between two
+    // clicks. The next Escape closed the window past Bootstrap: one only its
+    // buttons close, one that asks about unsaved changes, one still opening.
+    // So the key is taken here and the request made by hand, which can be
+    // refused each time. On the window, after the screens' own listeners.
+    function escapeKey(event) {
+        var el = event.target, top;
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || version() !== 6) {
+            return;
+        }
+        // The browser empties a search field with this key.
+        if (el && el.tagName === 'INPUT' && el.type === 'search' && el.value !== '') {
+            return;
+        }
+        top = escapeTarget();
+        if (!top) {
+            return;
+        }
+        event.preventDefault();
+        if (moving(top) !== 'opening') {
+            askToClose(top);
+        } else if (!escaping || !escaping.has(top)) {
+            if (escaping) {
+                escaping.add(top);
+            }
+            settleOn(top, find('drawer', top) ? 'drawer' : 'dialog', ['shown', 'hidden']).then(function () {
+                if (escaping) {
+                    escaping['delete'](top);
+                }
+                askToClose(top);
+            });
+        }
+    }
+
+    // The dialogs with an Escape waiting for their 'shown'.
+    var escaping = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    if (window.addEventListener) {
+        window.addEventListener('keydown', escapeKey);
+    }
+
+    // A <dialog> the browser closed by itself (a phone's Back, a second time)
+    // gives no 'hidden' event, so its screen never cleaned up, a question
+    // asked in it was never answered and the page stayed marked as covered.
+    // The event is given here; one closed while it opened gets it after
+    // 'shown', when Bootstrap is done with it. A dialog Bootstrap hides
+    // carries .hiding until its own 'hidden'.
+    function closedByBrowser(event) {
+        var el = event.target, kind;
+        if (!el || el.tagName !== 'DIALOG' || el.open || !covers.has(el) || el.classList.contains('hiding')) {
+            return;
+        }
+        kind = find('drawer', el) ? 'drawer' : (find('dialog', el) ? 'dialog' : '');
+        markCovered(covers.remove(el));
+        function tell() {
+            if (!el.open) {
+                el.dispatchEvent(new CustomEvent('hidden.bs.' + kind, { bubbles: true }));
+            }
+        }
+        if (!kind) {
+            return;
+        }
+        if (opening && opening.has(el)) {
+            settleOn(el, kind, ['shown']).then(tell);
+        } else {
+            tell();
+        }
+    }
+
+    // The close event does not bubble, hence the capture phase.
+    document.addEventListener('close', closedByBrowser, true);
 
     // Settles on the first of the events named, or after SETTLE_AFTER.
     function settleOn(el, kind, events) {
