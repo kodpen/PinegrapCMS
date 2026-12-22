@@ -527,6 +527,26 @@
         return !!drawer.node.querySelector('.is-writing');
     }
 
+    // A file tagged in the store while words are being written: the task the
+    // page holds gets its tag too, and the description saved next carries it
+    // (withLateFiles()), or that save would take the file off again.
+    function lateFile(drawer, fileId, name) {
+        var token = '<#file:' + fileId + '>';
+        var ref = { token: token, type: 'file', id: fileId, label: name, icon: 'bi-file-earmark' };
+        var text = String(drawer.task.description || '').replace(/\s+$/, '');
+
+        drawer.task.description = text + (text ? '\n' : '') + token;
+        drawer.task.refs = (drawer.task.refs || []).concat([ref]);
+        drawer.refs.push(ref);
+        drawer.lateFiles = (drawer.lateFiles || []).concat([token]);
+    }
+
+    function withLateFiles(description, tokens) {
+        return (tokens || []).reduce(function (text, token) {
+            return (text.indexOf(token) !== -1) ? text : text.replace(/\s+$/, '') + (text ? '\n' : '') + token;
+        }, String(description || ''));
+    }
+
     function redraw(ctx, task, state) {
         state.scroll = ctx.body.scrollTop;
         next = state;
@@ -581,6 +601,7 @@
             return;
         }
 
+        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
         data.files_out = filesOut(task.description, data.description);
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
@@ -2032,7 +2053,14 @@
         var save = h.button('pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check2');
 
         function giveUp() {
+            // "Files" does not show one added meanwhile yet: read again.
+            var late = (ctx.drawer.lateFiles || []).length > 0;
+
             redraw(ctx, ctx.task, { focus: 'description' });
+
+            if (late) {
+                refresh(ctx, { focus: 'description' });
+            }
         }
 
         cancel.addEventListener('click', giveUp);
@@ -2278,10 +2306,8 @@
                     return;
                 }
 
-                // The form saves the records it holds: the file joins them,
-                // or the words being written would drop it when saved.
                 if (stillShown(ctx.drawer, task.id)) {
-                    ctx.drawer.refs.push({ token: '<#file:' + data.file_id + '>', type: 'file', id: data.file_id, label: file.name });
+                    lateFile(ctx.drawer, data.file_id, file.name);
                 }
 
                 h.toast(h.t('cv_file_added', task.number), 'success');
@@ -2502,6 +2528,8 @@
         next = null;
         closePicker(true);
         reset(node);
+
+        drawer.lateFiles = [];
 
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };

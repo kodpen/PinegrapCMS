@@ -261,7 +261,7 @@ function test_workspace_task_read_late_answer_draws_nothing()
 {
 	$parts = '';
 
-	foreach (array('redraw', 'filesOut', 'busy', 'saveValue') as $name) {
+	foreach (array('redraw', 'filesOut', 'withLateFiles', 'busy', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -940,7 +940,7 @@ console.log(JSON.stringify({ repeat: hosted("repeat"), remind: hosted("remind") 
 // still shows the task and nobody writes on it.
 function test_workspace_task_read_upload_ends_elsewhere()
 {
-	$parts = workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing');
+	$parts = workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing') . workspace_task_read_test_function('lateFile') . workspace_task_read_test_function('withLateFiles');
 
 	pg_assert_true(strpos($parts, 'function uploadFile(') !== false, 'uploadFile() is in workspace_task_read.js');
 
@@ -962,7 +962,8 @@ function run(id, shown, writes) {
 ' . $parts . '
 run(5, 5, false); run(6, 9, false); run(7, 0, false);
 var kept = run(8, 8, true);
-setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: drawn, toasts: toasts, changed: changed, refs: kept.refs.map(function (ref) { return ref.token; }) })); }, 20);');
+setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: drawn, toasts: toasts, changed: changed, refs: kept.refs.map(function (ref) { return ref.token; }),
+	saved: withLateFiles("My words", kept.lateFiles), there: withLateFiles("A <#file:11>", kept.lateFiles), held: kept.task.description })); }, 20);');
 
 	if ($result === null) {
 		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
@@ -973,7 +974,8 @@ setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: dra
 	pg_assert_same(array(5), $result['drawn'], 'only the page still showing its task is drawn again');
 	pg_assert_same(array('cv_file_added(T-6)', 'cv_file_added(T-7)', 'cv_file_added(T-8)'), $result['toasts'], 'elsewhere, and while something is written, a toast says it');
 	pg_assert_same(4, $result['changed'], 'the lists behind follow');
-	pg_assert_same(array('<#file:11>'), $result['refs'], 'the words saved next keep the file');
+	pg_assert_same(array('<#file:11>'), $result['refs'], 'the form\'s records hold the file');
+	pg_assert_same(array("My words\n<#file:11>", 'A <#file:11>', '<#file:11>'), array($result['saved'], $result['there'], $result['held']), 'the words saved next carry its tag once, and so does the task Cancel goes back to');
 }
 
 // A file's tag taken out of the description takes the file off "Files": the
