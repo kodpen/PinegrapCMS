@@ -75,7 +75,8 @@
      *                       again; changed(): the steps were drawn (read, added,
      *                       removed)
      * @return {Object} node, redraw(), save(planId), filled(): it has a step
-     *                  with a title, cleared(): the saved steps were removed here
+     *                  with a title, removed(): the ids of the saved steps when
+     *                  every step was removed here, else none
      */
     function section(h, s, plan, hooks) {
         var el = h.el;
@@ -513,7 +514,7 @@
             // The bar follows the drawer's days.
             redraw: drawBar,
             filled: filled,
-            cleared: function () { return known.length > 0 && !filled(); },
+            removed: function () { return filled() ? [] : known; },
             save: function (planId) {
                 return read.then(function (done) {
                     if (!editable || !done) {

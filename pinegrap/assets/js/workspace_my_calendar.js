@@ -1094,21 +1094,16 @@
 
             function send(mode) {
                 // A roadmap given a repeat: its steps are never dropped
-                // unsaid; those removed here go first, or the plan would
-                // still have them.
+                // unsaid. Those removed here are deleted once the plan is
+                // saved, so a rule that is refused deletes nothing.
                 if (repeat.value && roadmap && roadmap.filled()) {
                     return Promise.reject(new Error(s('roadmap_no_repeat')));
                 }
 
-                if (repeat.value && plan && roadmap && roadmap.cleared()) {
-                    return roadmap.save(plan.id).then(function () { return write(mode); });
-                }
+                var removed = (repeat.value && plan && roadmap) ? roadmap.removed() : [];
 
-                return write(mode);
-            }
-
-            function write(mode) {
                 return h.api('ws_personal_plan_save', {
+                    steps_removed: removed,
                     mode: mode || '',
                     time_day: plan ? (plan.time_day || plan.start) : '',
                     repeat: repeat.value,
@@ -1142,7 +1137,7 @@
                         return result;
                     });
                 }).then(function (result) {
-                    return (roadmap && !repeat.value) ? roadmap.save(result.plan.id) : null;
+                    return (roadmap && (!repeat.value || removed.length)) ? roadmap.save(result.plan.id) : null;
                 });
             }
 

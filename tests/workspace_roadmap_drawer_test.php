@@ -218,7 +218,8 @@ JS
 
 // Repeat chosen on a plan whose roadmap has steps: the section stays in view
 // and the save says why, instead of dropping the typed steps without a word;
-// steps removed in the same drawer go before the rule is saved.
+// steps removed in the same drawer refuse no rule, and are deleted only once
+// the plan is saved.
 function test_workspace_roadmap_steps_are_not_dropped_when_a_repeat_is_set()
 {
 	$result = workspace_roadmap_drawer_run(<<<'JS'
@@ -238,9 +239,9 @@ function test_workspace_roadmap_steps_are_not_dropped_when_a_repeat_is_set()
 	calls[0].answer({ roadmap: { plan_id: 7, can_edit: true, steps: [step(4, 'Draft')] } });
 	await settle();
 	out.told = told > 0;
-	out.cleared = [saved.cleared()];
+	out.cleared = [saved.removed()];
 	find(saved.node, 'ws-roadmap-tools')[0].children[1].fire('click');
-	out.cleared.push(saved.cleared());
+	out.cleared.push(saved.removed());
 JS
 	);
 
@@ -249,13 +250,14 @@ JS
 		pg_assert_false($result['blank'], 'a row with no title is no step');
 		pg_assert_true($result['typed']);
 		pg_assert_true($result['told'], 'the drawer hears once the steps are read');
-		pg_assert_same(array(false, true), $result['cleared'], 'the saved steps were removed in the drawer');
+		pg_assert_same(array(array(), array(4)), $result['cleared'], 'the saved steps were removed in the drawer');
 	}
 
 	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
 	pg_assert_contains("roadmap.node.classList.toggle('d-none', !!repeat.value && !roadmap.filled());", $drawer, 'the section with steps stays in view');
 	pg_assert_contains("return Promise.reject(new Error(s('roadmap_no_repeat')));", $drawer, 'the save is refused, the words kept');
-	pg_assert_contains('roadmap.cleared()', $drawer, 'the removed steps go before the rule is saved');
+	pg_assert_contains('steps_removed: removed', $drawer, 'the plan is saved first, the removed steps deleted after it');
+	pg_assert_contains("(array) (\$data['steps_removed'] ?? array())", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php'));
 	pg_assert_same(lang('A roadmap does not repeat. Remove its steps first.'), ws_personal_plan_steps_js_strings()['roadmap_no_repeat'] ?? '', 'in the server\'s words');
 }
 
