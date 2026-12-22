@@ -118,4 +118,4 @@
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
-- widget-parts-selectable.md: Plan (owner 2026-12-20): the Data view and every system widget part still drawn as one placeholder are found and opened into elements picked in the tree, the HTML and by a click; steps WS1, WS2
+- widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
