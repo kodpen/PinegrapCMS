@@ -3542,7 +3542,11 @@ function ws_ai_propose_change($row, &$state, $args)
     // against it yet.
     $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0));
 
-    if (!$checked['ok'] && ($action !== 'create')) {
+    // Nor is the second field of a pair held against its first
+    // (change_moves.php).
+    $waits = ($action === 'update') ? ws_change_waits_for($type, array_keys($change['fields'])) : array();
+
+    if (!$checked['ok'] && ($action !== 'create') && empty($waits)) {
         return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']));
     }
 
@@ -3553,7 +3557,8 @@ function ws_ai_propose_change($row, &$state, $args)
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
-            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : ''),
+            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
+            . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
     );
 }
 

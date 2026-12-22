@@ -21,7 +21,7 @@ module: store_currencies
 ## What asks every time?
 - tax_zone, currency and exchange_rates: every field tier 3 and `ask_always`, so no leave and no channel agent's tier applies one.
 - In every kind: a delete, an amount, a list (it reads back in its table's order, so an Undo cannot be sure of it), the "default" switch of a country or an arrival date (it comes off another record), a state's country (it leaves its zones), a shipping method's time window, live rate and label service.
-- The rest (a name, a code, a sort order) may go under a leave once `ws_talk_leave_kinds()` classes the kind `may`; a kind it does not name asks.
+- The rest (a name, a code, a sort order) may go under a leave: `ws_talk_leave_kinds()` classes the other eight kinds `may`; tax_zone, currency and exchange_rates `asks`.
 
 ## Related
 - workspace-ai-store-attribute-offer.md, pinegrap-ai-store-writes.md, docs/memory/api/api-store-zone-writes.md, docs/memory/api/api-store-shipping-method-writes.md, docs/memory/api/api-store-currency-writes.md

@@ -28,8 +28,7 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 ## What is left out on purpose?
 - A person's own plans (writing) and the meeting link: the owner allowed reading alone (`workflow/decisions-made-product-276.md`). `ws_ai_parity()` names each `left_out:<file>`.
 
-## What waits for changes.php?
-- `ws_change_check()` has no case for the own kinds, so a wrong value (a time gone by) shows when the change is applied, and Claude's answer in a channel is refused at the apply, not at the proposal.
-- `ws_change_enum_label()` has no words for a status, its end or a plan item's kind: the card shows the key (`busy`, `1h`).
+## What is checked when it is proposed?
+- `ws_change_check()` asks `ws_ai_pk_check()`, and `ws_changes_input()` refuses the own kinds outside the person's own talk, for Claude too. The card names a status, its end and a plan item's kind in their screens' words (`ws_change_enum_label()`). PR #17566.
 
 Related: assistant-note-writes.md, pinegrap-ai-parity-writes.md, person-status.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md

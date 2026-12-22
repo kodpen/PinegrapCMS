@@ -24,8 +24,7 @@ description: Pinegrap AI proposes a file posted in a channel and a message's fil
 - Its routes: `workspace.files.create`, `workspace.channels.library_files.create`, `.office_files.create`, `workspace.messages.file.replace`, `.file.office.edit`, `.office.replace`, `.office.copy`; `workspace.changes.propose` takes both kinds.
 
 ## What is still open?
-- `ws_change_check()` (changes.php) does not yet send the two kinds to `ws_ai_wk_check()`: until it does, a proposal is checked only when applied (the writers check everything again).
-- A `message_file` update cannot be proposed yet: #17542.
+- Nothing: `ws_change_check()` asks `ws_ai_wf_check()` when the change is proposed, and the writers check again. Pinegrap AI gives `version` and the edit one by one: `workspace-change-moves.md`.
 - Tests: `tests/workspace_ai_file_kinds_test.php`. Not run against a database: the writers' posts and replaces.
 
 Related: agenda-file-note-ai-hunt.md, docs/memory/api/workspace-office-file-writes-api.md, workspace-office-edits.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md

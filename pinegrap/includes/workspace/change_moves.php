@@ -1,0 +1,186 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the fields of a proposed change (changes.php) that are moves
+ * rather than stored values: a note kept in a group, a workbook's cells, a
+ * flow run, a checklist item ticked. The record holds no value beside them,
+ * so such a field has no column in ws_change_types(); here stands which of
+ * them change the record on their own, which are given together, and what is
+ * kept with a tick or a column so that a late approval sees the task moved on.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The fields without a column that change the record on their own, by kind.
+ * A field without a column that is not listed is a remark (the reason of a
+ * cancellation, the version a file was read as). Pure.
+ *
+ * @return array kind => string[]
+ */
+function ws_change_moves()
+{
+    return array(
+        'task'         => array('checklist_add', 'item_checked', 'item_cleared'),
+        'flow_state'   => array('run'),
+        'note_keep'    => array('group_id', 'channel_id', 'share_channel_id', 'can_edit'),
+        'note_group'   => array('position'),
+        'message_file' => array('cells', 'paragraphs', 'content', 'copy'),
+    );
+}
+
+/**
+ * Whether an update changes anything: one of its fields has a column, or is
+ * a move of its kind. Pure.
+ *
+ * @param string  $type
+ * @param array   $fields the kind's fields (ws_change_types())
+ * @param array[] $list   name, from, to
+ * @return bool
+ */
+function ws_change_does_something($type, $fields, $list)
+{
+    $moves = ws_change_moves()[(string) $type] ?? array();
+
+    foreach ((array) $list as $item) {
+        $name = (string) ($item['name'] ?? '');
+
+        if (((string) ($fields[$name][3] ?? '') !== '') || in_array($name, $moves, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What an update still needs beside the fields it holds, for the kinds
+ * whose moves take two fields. Pinegrap AI names one field a call, so the
+ * first of a pair is kept until the second comes. Pure.
+ *
+ * @param string   $type
+ * @param string[] $names the fields given so far
+ * @return string[] each a field, or "a or b" where one of several does
+ */
+function ws_change_waits_for($type, $names)
+{
+    $edits = array('cells', 'paragraphs', 'content');
+    $pairs = array(
+        'note_keep'    => array(
+            'share_channel_id' => array(array('can_edit')),
+            'can_edit'         => array(array('share_channel_id')),
+        ),
+        'message_file' => array(
+            'version'    => array($edits),
+            'replace'    => array(array('version'), $edits),
+            'cells'      => array(array('version')),
+            'paragraphs' => array(array('version')),
+        ),
+    );
+    $waits = array();
+
+    foreach ((array) $names as $name) {
+        foreach ($pairs[(string) $type][(string) $name] ?? array() as $any) {
+            if (!array_intersect($any, (array) $names)) {
+                $waits[] = implode(' or ', $any);
+            }
+        }
+    }
+
+    return array_values(array_unique($waits));
+}
+
+/**
+ * Whether a field names an item of a task's checklist by its number. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @return bool
+ */
+function ws_change_is_item($type, $name)
+{
+    return ((string) $type === 'task') && in_array((string) $name, array('item_checked', 'item_cleared'), true);
+}
+
+/**
+ * The words of a task's checklist item, '' when the list has no such item.
+ * Pure.
+ *
+ * @param array $record the task
+ * @param int   $number counted from 0
+ * @return string
+ */
+function ws_change_item_words($record, $number)
+{
+    return (string) (ws_checklist_items((string) ($record['description'] ?? ''))[(int) $number]['text'] ?? '');
+}
+
+/**
+ * A field of an update as it is kept: with a tick the item's words stand in
+ * from, since its number alone would name another item once the list
+ * changes; with a column the task's status, since the first column of every
+ * status is stored as 0. Pure.
+ *
+ * @param string $type
+ * @param array  $item   name, from, to
+ * @param array  $record
+ * @return array
+ */
+function ws_change_item_kept($type, $item, $record)
+{
+    if (ws_change_is_item($type, $item['name'])) {
+        $item['from'] = ws_change_item_words($record, $item['to']);
+    }
+
+    if (((string) $type === 'task') && ($item['name'] === 'column')) {
+        $item['from_status'] = (string) ($record['status'] ?? '');
+    }
+
+    return $item;
+}
+
+/**
+ * Whether the task moved on since a tick or a column was proposed. A
+ * proposal kept without the words or the status is not compared. Pure.
+ *
+ * @param string $type
+ * @param array  $item   as ws_change_item_kept() gave it
+ * @param array  $record the record now
+ * @return bool
+ */
+function ws_change_item_moved($type, $item, $record)
+{
+    if (ws_change_is_item($type, $item['name'] ?? '') && is_string($item['from'] ?? null)) {
+        return ws_change_item_words($record, $item['to'] ?? 0) !== $item['from'];
+    }
+
+    return isset($item['from_status']) && ((string) ($record['status'] ?? '') !== (string) $item['from_status']);
+}
+
+/**
+ * A field's new value as the card, the decision and the API print it: a
+ * checklist item by its words, every other value as ws_change_show() does.
+ *
+ * @param string $type
+ * @param array  $item  name, from, to
+ * @param int    $limit characters of text shown
+ * @return string
+ */
+function ws_change_item_show($type, $item, $limit = 300)
+{
+    $name = (string) ($item['name'] ?? '');
+
+    if (ws_change_is_item($type, $name) && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
+        return ws_change_show($type, 'checklist_add', $item['from'], $limit);
+    }
+
+    return ws_change_show($type, $name, $item['to'] ?? '', $limit);
+}

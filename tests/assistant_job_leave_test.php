@@ -49,13 +49,6 @@ function test_assistant_job_leave_every_kind_classed()
 	pg_assert_true(count(assistant_job_leave_test_source_kinds()) >= 10, 'the catalogue\'s own list is read');
 
 	foreach ($all as $kind) {
-		// A store setting the list does not name is asked, as any kind it
-		// does not name (ws_talk_leave_may()).
-		if (!isset($kinds[$kind]) && ws_ai_setting_is($kind)) {
-			pg_assert_false(ws_talk_leave_may($kind, 'update', array('name')), $kind . ' is asked while it is not classed');
-			continue;
-		}
-
 		pg_assert_true(isset($kinds[$kind]), 'the kind ' . $kind . ' is classed for a leave');
 	}
 
@@ -94,6 +87,7 @@ function test_assistant_job_leave_always_asks()
 	pg_assert_same(false, ws_talk_leave_may('comment', 'update', array('reply'), $types), 'a reply to a visitor is sent: asked');
 	pg_assert_same(false, ws_talk_leave_may('page_publish', 'update', array('published'), $types), 'a page published goes out: asked');
 	pg_assert_same(false, ws_talk_leave_may('user', 'update', array('role'), $types), 'a person\'s role asks');
+	pg_assert_same(false, ws_talk_leave_may('tax_zone', 'update', array('name'), $types), 'a tax zone changes what is paid: asked');
 	pg_assert_same(false, ws_talk_leave_may('no_such_kind', 'update', array(), $types), 'a kind not classed asks');
 
 	$row = array('record_type' => 'product', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'name', 'value' => 'Mug'))));

@@ -1,0 +1,190 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a proposed change's card and decision call its record and
+ * who reads its values (includes/workspace/change_names.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// A booking's decision names it without the customer, new or moved, and
+// says the status it stands in.
+function test_workspace_change_names_booking_keeps_the_customer()
+{
+	$types = ws_ai_agenda_kinds(true);
+	$record = array('id' => 12, 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'phone' => '0555 111', 'status' => 'requested');
+	$new = array();
+
+	foreach (array('service_id' => 3, 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'phone' => '0555 111', 'notes' => 'Allergic to nuts', 'status' => 'confirmed') as $name => $value) {
+		$new[] = array('name' => $name, 'from' => null, 'to' => $value);
+	}
+
+	$moved = array(array('name' => 'status', 'from' => 'requested', 'to' => 'cancelled'), array('name' => 'reason', 'from' => '', 'to' => 'Ada is ill'));
+
+	foreach (array('create' => $new, 'update' => $moved) as $action => $fields) {
+		$values = array_column($fields, 'to', 'name');
+		$body = ws_change_decision_text($types, 'booking', $action, $fields, $values, ($action === 'create') ? null : $record, 12, array('ok' => true), '#12 · Haircut')['body'];
+
+		foreach (array('Ada', 'ada@example.com', '0555 111', 'Allergic') as $private) {
+			pg_assert_false(strpos($body, $private) !== false, $action . ': ' . $private . ' is not posted');
+		}
+
+		pg_assert_contains('“#12 · Haircut” (' . lang('Booking') . ')', $body, $action . ' names the booking');
+		pg_assert_contains(lang('Status') . ': “', $body, $action . ' says its status');
+	}
+
+	pg_assert_same(lang('Confirmed'), ws_change_enum_label('booking', 'confirmed'), 'in the agenda\'s words');
+
+	pg_assert_contains(lang('Booking') . ' #12', ws_change_decision_text($types, 'booking', 'update', $moved, array(), $record, 12, array('ok' => true))['body'], 'by its number without a label');
+}
+
+// The values are shown to whoever may see the booking; a kind with a right
+// of its own asks that right alone.
+function test_workspace_change_names_who_sees()
+{
+	$row = array('record_id' => 12, 'requested_by' => 5);
+
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'contacts' => 1), 'contact', 'contacts', $row));
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'contact', 'contacts', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'task', '', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'booking', '', array('record_id' => 0) + $row), 'the one who asked for a new booking');
+
+	$sees = pg_test_function_source('ws_change_sees');
+	pg_assert_contains("ws_change_allowed(\$viewer, 'booking', (int) \$row['record_id'])", $sees, 'a booking that is there: whoever reaches it');
+	pg_assert_contains('ws_ai_agenda_booking_scope($viewer) === null', $sees, 'a new one: whoever reaches them all');
+
+	$map = pg_test_function_source('ws_changes_map');
+	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
+	pg_assert_contains('if (!$sees && ws_change_decision_private($type)) {', $map, 'nor is the customer\'s name the card\'s title');
+}
+
+// A change that leaves the name as it is names the record it was made on; a
+// kind without a name goes by its label, else by its number.
+function test_workspace_change_names_decision_of_a_change()
+{
+	$types = array(
+		'zone'  => array('label' => 'Tax Zone', 'tag' => '', 'names' => array('name'), 'fields' => array('name' => array('text', 100, 'Name', 'name'), 'rate' => array('text', 10, 'Tax rate', 'tax_rate'))),
+		'card'  => array('label' => 'Gift Card', 'tag' => '', 'names' => array(), 'fields' => array('note' => array('text', 100, 'Note', 'note'))),
+		'group' => array('label' => 'Note group', 'tag' => '', 'names' => array('name'), 'fields' => array('position' => array('int', array(1, 9), 'Place', ''))),
+	);
+	$record = array('id' => 4, 'name' => 'Marmara', 'tax_rate' => '18');
+	$decide = function ($type, $action, $fields, $record, $label = '', $named = true) use ($types) {
+		return ws_change_decision_text($types, $type, $action, $fields, array_column($fields, 'to', 'name'), $record, 4, array('ok' => true), $label, $named)['body'];
+	};
+	$rate = array(array('name' => 'rate', 'from' => '18', 'to' => '20'));
+	$name = array(array('name' => 'name', 'from' => 'Marmara', 'to' => 'Ege'));
+
+	pg_assert_contains('“Marmara” (Tax Zone)', $decide('zone', 'update', $rate, $record));
+	pg_assert_contains('“Ege” (Tax Zone)', $decide('zone', 'update', $name, $record), 'a new name stands for the old one');
+	pg_assert_contains('“Ege” (Tax Zone)', $decide('zone', 'create', $name, null));
+	pg_assert_contains('“Marmara” (Tax Zone #4)', $decide('zone', 'delete', array(array('name' => 'name', 'from' => 'Marmara', 'to' => null)), $record));
+
+	$note = array(array('name' => 'note', 'from' => '', 'to' => 'Sent'));
+	pg_assert_contains('Gift Card #4', $decide('card', 'update', $note, array('id' => 4)), 'by its number');
+	pg_assert_contains('“#4 · 100 TL” (Gift Card)', $decide('card', 'update', $note, array('id' => 4), '#4 · 100 TL'), 'by its label');
+
+	pg_assert_same('Your status', ws_change_decision_name(array('label' => 'Your status', 'tag' => ''), 'own_status', '', 5), 'the person\'s own has no number');
+
+	// What only some people may open is not named to a whole channel.
+	$place = array(array('name' => 'position', 'from' => null, 'to' => 1));
+	pg_assert_contains('Note group #4', $decide('group', 'update', $place, $record, '', false));
+	$deleted = $decide('group', 'delete', array(), $record, '', false);
+	pg_assert_contains('Note group #4', $deleted);
+	pg_assert_false(strpos($deleted, 'Marmara') !== false);
+	pg_assert_same(lang(array('string' => '{var:1} was deleted on Claude\'s proposal.', 'vars' => 'Note group #4')), $deleted, 'and nothing it held is announced');
+	pg_assert_contains('“Marmara” (Note group)', $decide('group', 'update', $place, $record), 'in the person\'s own talk it is');
+
+	foreach (array('““', '“”') as $empty) {
+		pg_assert_false(strpos($decide('card', 'update', $note, array('id' => 4)), $empty) !== false);
+	}
+}
+
+// Where a decision may name a record only some people open: the person's own
+// talk, and a message's file in the channel the message stands in.
+function test_workspace_change_names_open()
+{
+	$viewer = array('id' => 5);
+	$channel = array('id' => 8, 'kind' => 'public', 'created_by' => 5);
+
+	pg_assert_true(ws_change_decision_named($viewer, 'tax_zone', array(), $channel));
+
+	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file') as $type) {
+		pg_assert_false(ws_change_decision_named($viewer, $type, array('channel_id' => 9), $channel), $type);
+	}
+
+	pg_assert_true(ws_change_decision_named($viewer, 'message_file', array('channel_id' => 8), $channel), 'a file of this channel');
+	pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source('ws_change_decision_named'));
+}
+
+// A channel, a file, a note or a group a change points at, by its name for a
+// reader who may see it and by its number for anybody else.
+function test_workspace_change_names_points()
+{
+	pg_assert_same('channel', ws_change_points_to('channel_file', 'channel_id'));
+	pg_assert_same('file', ws_change_points_to('channel_file', 'file_id'));
+	pg_assert_same('channel', ws_change_points_to('note_keep', 'share_channel_id'));
+	pg_assert_same('note_group', ws_change_points_to('note_keep', 'group_id'));
+	pg_assert_same('note', ws_change_points_to('note_word', 'note_id'));
+	pg_assert_same('', ws_change_points_to('channel_file', 'parent_id'));
+	pg_assert_same('', ws_change_points_to('contact', 'group_id'));
+
+	$refs = array(
+		'channel:8' => array('type' => 'channel', 'id' => 8, 'label' => '#sales', 'url' => '', 'meta' => '', 'status' => '', 'known' => true, 'icon' => 'bi-hash'),
+		'channel:9' => array('type' => 'channel', 'id' => 9, 'label' => 'Private channel', 'url' => '', 'meta' => '', 'status' => '', 'known' => false, 'icon' => 'bi-lock'),
+	);
+	$known = ws_change_point_show(array('id' => 5), 'channel', 8, $refs);
+	pg_assert_same('#sales', $known['to']);
+	pg_assert_contains('#sales', $known['html'], 'as the tag it is');
+	pg_assert_same(null, ws_change_point_show(array('id' => 5), 'channel', 9, $refs), 'out of the reader\'s reach');
+	pg_assert_same(null, ws_change_point_show(array('id' => 5), 'channel', 10, $refs), 'gone');
+	pg_assert_same(lang('No group'), ws_change_point_show(array('id' => 5), 'note_group', 0, array())['to'], 'taken out of its group');
+
+	$show = pg_test_function_source('ws_change_point_show');
+	pg_assert_contains("ws_note_for(\$viewer, (int) \$id, 'view')", $show);
+	pg_assert_contains('ws_note_lock_name($viewer, $note)', $show, 'a locked note says no word of its text');
+	pg_assert_contains('ws_note_group_reached($viewer, (int) $id)', $show);
+	pg_assert_contains('ws_change_point_show(', pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("ws_change_points_to(", pg_test_function_source('ws_api_change_fields_present'), 'the API names it as the card does');
+}
+
+// The decision tags the channel and the file, so each reader reads the name
+// or that it is not theirs to see.
+function test_workspace_change_names_points_in_the_decision()
+{
+	$types = array('channel_file' => array('label' => 'File in a channel', 'tag' => '', 'names' => array('name'), 'fields' => array(
+		'channel_id' => array('int', array(1, 9), 'Channel', ''), 'name' => array('text', 200, 'Name', ''))));
+	$fields = array(array('name' => 'channel_id', 'from' => null, 'to' => 8), array('name' => 'name', 'from' => null, 'to' => 'notes.txt'));
+	$body = ws_change_decision_text($types, 'channel_file', 'create', $fields, array('channel_id' => 8, 'name' => 'notes.txt'), null, 40, array('ok' => true))['body'];
+
+	pg_assert_contains('Channel: <#channel:8>', $body);
+	pg_assert_contains('“notes.txt” (File in a channel)', $body);
+}
+
+// The record an update is made on, by its name for a reader who may open it.
+function test_workspace_change_names_the_card_of_an_update()
+{
+	$source = pg_test_function_source('ws_change_reader_name');
+
+	foreach (array("ws_note_for(\$viewer, \$id, 'view')", 'ws_note_group_reached($viewer, $id)', 'ws_can_read_channel($viewer, $channel)', "ws_flow_for(\$viewer, \$id, 'view')",
+		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
+		pg_assert_contains($gate, $source, $gate);
+	}
+
+	pg_assert_same('', ws_change_reader_name(array('id' => 5), 'no_such_kind', 4), 'a kind it does not know is not named');
+	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
+}

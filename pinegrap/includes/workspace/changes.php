@@ -59,6 +59,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 // and note below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
 
+// The fields that are moves rather than stored values.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
+
+// Who reads a change's values, and what its record is called.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -2304,14 +2310,15 @@ function ws_change_recycle_ready()
  *
  * @param string $type
  * @param array  $row column => value
+ * @param array|null $kind the kind's entry of ws_change_types(), read when null
  * @return string
  */
-function ws_change_record_name($type, $row)
+function ws_change_record_name($type, $row, $kind = null)
 {
-    $types = ws_change_types();
+    $kind = ($kind === null) ? (ws_change_types()[$type] ?? array()) : $kind;
     $parts = array();
 
-    foreach ($types[$type]['names'] ?? array() as $column) {
+    foreach ($kind['names'] ?? array() as $column) {
         $value = trim(strip_tags((string) ($row[$column] ?? '')));
 
         if ($value === '') {
@@ -2994,6 +3001,26 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'memory':
         case 'mail_reply':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
+        case 'note_keep':
+        case 'note_copy':
+        case 'channel_note':
+        case 'note_word':
+        case 'note_group':
+            return function_exists('ws_ai_nk_check') ? ws_ai_nk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A file posted in a channel, a message's file edited (ai_file_kinds.php).
+        case 'channel_file':
+        case 'message_file':
+            return function_exists('ws_ai_wf_check') ? ws_ai_wf_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The person's own status and quiet hours (ai_plan_kinds.php).
+        case 'own_status':
+        case 'own_quiet_hours':
+            return function_exists('ws_ai_pk_check') ? ws_ai_pk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A campaign, a contact group, an event location (ai_campaign_kinds.php).
+        case 'campaign':
+        case 'contact_group':
+        case 'event_location':
+            return function_exists('ws_ai_campaign_check') ? ws_ai_campaign_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3287,6 +3314,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             return $refuse(lang(array('string' => 'type is one of {var:1}.', 'vars' => implode(', ', array_keys($types)))));
         }
 
+        // A person's own status and quiet hours, only in their own talk with
+        // an assistant: in a channel they would read as somebody else's.
+        if (in_array($type, ws_ai_pk_own_kinds(), true) && (((int) $task_id !== 0) || !ws_ai_pk_own_talk(ws_channel($channel_id), $asker_id))) {
+            return $refuse(lang('A person\'s own status and quiet hours are changed only in their own talk with the assistant.'));
+        }
+
         $action = (string) ($change['action'] ?? 'update');
 
         if (((int) $task_id > 0) && (($action === 'bulk') || ($type === 'channel'))) {
@@ -3446,7 +3479,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 // A form's answers: only fields it has, laid over the ones it
                 // keeps, so that what is stored reads the whole set as it
                 // will be.
-                if ($field[0] === 'answers') {
+                if (($field[0] === 'answers') && ($field[3] !== '')) {
                     $unknown = array_diff(array_keys($to), array_keys($from));
 
                     if (!empty($unknown)) {
@@ -3500,17 +3533,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 }
 
                 $list[] = empty($engines)
-                    ? array('name' => $name, 'from' => $from, 'to' => $to)
+                    ? ws_change_item_kept($type, array('name' => $name, 'from' => $from, 'to' => $to), $record)
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
             if ($action === 'update') {
-                // A reason on its own changes nothing.
-                $real = array_filter($list, function ($item) use ($types, $type) {
-                    return $types[$type]['fields'][$item['name']][3] !== '';
-                });
-
-                if (empty($real)) {
+                // A reason on its own changes nothing; a move does.
+                if (!ws_change_does_something($type, $types[$type]['fields'], $list)) {
                     return $refuse(lang('Nothing in it differs from what the record holds now.'));
                 }
             }
@@ -3718,9 +3747,26 @@ function ws_change_enum_label($type, $value)
         $labels = ws_task_statuses() + ws_task_priorities();
     }
 
+    // A person's status and its ends as the Status dialog names them.
+    if (($type === 'own_status') && function_exists('ws_person_status_end_options')) {
+        $labels = pg_person_status_kinds() + array('clear' => lang('No status')) + array_column(ws_person_status_end_options(), 1, 0);
+    }
+
+    // A plan item's kind as the planning board names it.
+    if (($type === 'plan_item') && function_exists('ws_event_kinds')) {
+        $labels = ws_event_kinds();
+    }
+
     // A return's status as its screen names it.
     if (($type === 'return') && function_exists('pg_return_status_label') && (pg_return_status_label((string) $value) !== '')) {
         return pg_return_status_label((string) $value);
+    }
+
+    // A booking's status as the agenda names it.
+    if (($type === 'booking') && function_exists('ws_ai_agenda_load')) {
+        ws_ai_agenda_load();
+
+        return (string) (pg_booking_agenda_status_badges()[(string) $value][0] ?? $value);
     }
 
     return $labels[(string) $value] ?? (string) $value;
@@ -3970,6 +4016,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     $tokens[] = array('type' => $types[$field[1]]['tag'], 'id' => (int) $id);
                 }
             }
+
+            // The channel or the file a field names by its number.
+            $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $item['to'] ?? 0)));
         }
     }
 
@@ -4081,7 +4130,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         }
 
         $right = $types[$type]['right'];
-        $sees = ($right === '') || !empty($viewer[$right]);
+        $sees = ws_change_sees($viewer, $type, $right, $row);
         $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
 
         // The one who asked may apply it only with a right to this very record
@@ -4179,14 +4228,22 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
 
             $entry = array(
+                'name'  => $name,
                 'label' => $field[2],
                 'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '') : '',
-                'to'    => ($action === 'delete') ? '' : ws_change_show($type, $name, $item['to'] ?? ''),
+                'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item),
                 'html'  => '',
             );
 
             if (($field[0] === 'ids') && ($action !== 'delete') && isset($types[$field[1]])) {
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
+            }
+
+            $point = ($action !== 'delete') ? ws_change_points_to($type, $name) : '';
+            $shown = ($point !== '') ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+
+            if ($shown !== null) {
+                $entry = array_merge($entry, $shown);
             }
 
             $items[] = $entry;
@@ -4204,12 +4261,31 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
+        // A customer's name is one of the values the reader may not see.
+        if (!$sees && ws_change_decision_private($type)) {
+            $label = '';
+        }
+
         // A comment or an address not found has no tag: its words name it,
         // and a job's change says what it does ("Comment · hide").
         $upkeep = (function_exists('ws_assist_up_change_label') && $sees) ? ws_assist_up_change_label($row) : '';
 
         if (($label === '') && ($upkeep !== '') && ($types[$type]['tag'] === '')) {
             $label = ws_assist_up_record_label($type, (int) $row['record_id']);
+        }
+
+        // An update names the record it is made on to whoever may open it; a
+        // deletion of what only some people open, to the others by nothing.
+        $title = '';
+
+        if ($sees && ($types[$type]['tag'] === '') && ((int) $row['record_id'] > 0)) {
+            $hidden = ($action === 'delete') && !$asker && !ws_change_decision_named($viewer, $type, null, null);
+
+            if ($hidden || (($action === 'update') && ($label === ''))) {
+                $title = ws_change_reader_name($viewer, $type, (int) $row['record_id']);
+                // A note's link carries its title instead.
+                $label = ($type === 'note') ? '' : $title;
+            }
         }
 
         $warning = '';
@@ -4240,7 +4316,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             } elseif (($type === 'note') && $sees) {
                 // A note has no tag: the note made from it is linked by its title.
                 $record_html = '<a class="ws-change-link" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_notes.php?note=' . (int) $row['record_id']) . '">'
-                    . '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>' . h(($label !== '') ? $label : lang('Workspace note')) . '</a>';
+                    . '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>' . h(($label !== '') ? $label : (($title !== '') ? $title : lang('Workspace note'))) . '</a>';
             }
         }
 
@@ -4485,6 +4561,12 @@ function ws_change_apply_record_check($viewer, $change)
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was);
 
+        // A tick's number names another item by now, or the task left the
+        // status it had: neither shows in the field's own value.
+        if (($action === 'update') && ws_change_item_moved($type, $item, $record)) {
+            $moved = true;
+        }
+
         // A record the change names (a product for a group, a parent group)
         // that is gone since.
         if (($field[0] === 'ids') && (ws_change_value($field, $item['to']) === null)) {
@@ -4658,7 +4740,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
 
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done);
+    $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, $record, $channel));
     $body = $decision['body'];
 
     if (function_exists('ws_ai_voice')) {
@@ -4721,24 +4804,10 @@ function ws_change_told_job($change)
 }
 
 /**
- * Does an applied proposal's decision leave a kind's values out? A contact's
- * are personal data (e-mail address, phones, addresses), and the decision is
- * read by every member of the channel, also those without the contacts
- * right; ws_quick_create_save() names a contact by its tag alone as well.
- *
- * @param string $type a kind of ws_change_types()
- * @return bool
- */
-function ws_change_decision_private($type)
-{
-    return $type === 'contact';
-}
-
-/**
  * The decision an applied proposal posts in its channel: who changed what,
  * on Claude's proposal. A kind of record with no tag (a note) is named by its
- * words. A contact is named without its values: every member reads the
- * decision, also those without the contacts right.
+ * words. A contact and a booking are named without the customer's values:
+ * every member reads the decision, also those without the right to them.
  *
  * @param array  $types     ws_change_types()
  * @param string $type      a kind of ws_change_types()
@@ -4748,14 +4817,16 @@ function ws_change_decision_private($type)
  * @param array  $record    the record as the writer was given it
  * @param int    $record_id the record written
  * @param array  $done      the writer's answer: ok, id, binned, invoice_id
+ * @param string $label     what a record without a tag or a name is called
+ *                          (ws_assist_up_record_label())
+ * @param bool   $named     whether the name the record holds may be posted
+ *                          (ws_change_decision_named())
  * @return array body (the translated sentence), lines (the value lines)
  */
-function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done)
+function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true)
 {
     $record_id = (int) $record_id;
-    $tag = ($types[$type]['tag'] !== '')
-        ? '<#' . $types[$type]['tag'] . ':' . $record_id . '>'
-        : '“' . ws_change_record_name($type, $values) . '” (' . $types[$type]['label'] . ')';
+    $tag = ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, $named), $record_id, $label);
 
     if ($type === 'setting') {
         $tag = ws_change_setting_heading(array_keys($values));
@@ -4765,8 +4836,13 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.
     $private = ws_change_decision_private($type);
+    $open = ws_change_decision_open($type);
 
-    foreach ($private ? array() : $fields as $item) {
+    foreach ($fields as $item) {
+        if ($private && !in_array((string) $item['name'], $open, true)) {
+            continue;
+        }
+
         $field = ws_change_field($types[$type], (string) $item['name']);
 
         // A note or a file on a task names its task in the sentence.
@@ -4774,11 +4850,15 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
+        $point = ($action !== 'delete') ? ws_change_point_tag($type, (string) $item['name'], $item['to']) : '';
+
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
+        } elseif ($point !== '') {
+            $lines[] = $field[2] . ': ' . $point;
         } elseif ($action === 'update') {
             $lines[] = ($field[3] === '')
-                ? $field[2] . ': “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”'
+                ? $field[2] . ': “' . ws_change_item_show($type, $item, 120) . '”'
                 : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
         } elseif ($action === 'delete') {
             if (!in_array($item['from'], array('', null, false, 0), true)) {
@@ -4809,7 +4889,17 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
                 break;
             }
 
-            $tag = '“' . ws_change_record_name($type, $record) . '” (' . $types[$type]['label'] . ' #' . $record_id . ')';
+            $name = $named ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
+            $tag = $types[$type]['label'] . ' #' . $record_id;
+            $tag = ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
+
+            if (empty($lines)) {
+                $sentence = !empty($done['binned'])
+                    ? '{var:1} was moved to the Recycle Bin on Claude\'s proposal.'
+                    : '{var:1} was deleted on Claude\'s proposal.';
+                break;
+            }
+
             $sentence = !empty($done['binned'])
                 ? '{var:1} was moved to the Recycle Bin on Claude\'s proposal. It held: {var:2}'
                 : '{var:1} was deleted on Claude\'s proposal. It held: {var:2}';

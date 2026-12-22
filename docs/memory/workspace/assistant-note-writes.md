@@ -24,9 +24,10 @@ description: Pinegrap AI proposes a note kept in a group, moved, shared to chang
 ## What does Claude use?
 - Its routes: `workspace.notes.place`, `.move`, `.copy_mine`, `.delete`, `.word.send`, `workspace.channels.notes.create`, `.word`, `workspace.note_groups.*`; `workspace.notes.channel_edit` stays the person's own word. `workspace.changes.propose` takes the same kinds.
 
-## What is not done yet?
-- The check at proposal time: `ws_change_check()` (`changes.php`) has no case for these kinds, so a refusal shows when the change is applied (each writer asks `ws_ai_nk_check()` first). The case lines wait for `changes.php` to be free.
-- A `note_keep` update, and a `note_group` moved by `position` alone, cannot be proposed yet: #17542.
+## When is it checked?
+- When it is proposed (`ws_change_check()` asks `ws_ai_nk_check()`) and again by each writer. A move alone, and `share_channel_id` with `can_edit`: `workspace-change-moves.md`.
+
+## What is elsewhere?
 - Plan items, the asker's status and quiet hours: `assistant-plan-writes.md`.
 - PR #17395 (PP5g, notes part).
 
