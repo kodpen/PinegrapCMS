@@ -13,7 +13,7 @@ description: Edit Page, Edit Theme, the page toolbar, lists, pickers and reports
 - Dashboard: the Forms card and the goals. Visitor statistics: the content and speed tables (`pg_visitor_label_content_rows()`) and Clicks.
 - Lists: submitted forms (Page), menu items (Link), users (Start Page, folders), products (Start Page, private folder, E-mail Page), courses, waiting content changes.
 - Choices: Fediverse forms and folders, lead score pages, a course's folder and pages, audience conditions (folder, form), the Workspace's form rule.
-- Bell rows and texts of content changes and prototype comments, a Workspace flow's e-mail step, a page linked in a message, the signature receipt.
+- Bell rows and texts of content changes and prototype comments, a Workspace flow's e-mail step, a page linked in a message, the signature receipt. The Workspace's other places: docs/memory/workspace/binned-names-in-workspace.md.
 - `pg_page_record_name()` adds "[IN RECYCLE BIN]" and is for a record's stored page (e-mail campaign profiles).
 
 ## Can it be renamed there?

@@ -123,6 +123,11 @@ function test_workspace_ai_cards_whole_card_of_each_kind()
 	pg_assert_same('made', $picture['state']);
 	pg_assert_same(array('width: 1200', 'height: 630'), $picture['rows']);
 
+	$binned = ws_ai_card_work_whole('p34.1', 'p', array('file_id' => 90), array('id' => 90, 'name' => 'pgbin_90_cover.png'), '/');
+	pg_assert_same('Picture "cover.png"', $binned['title'], 'a file in the Recycle Bin, under its own name');
+	pg_assert_same('cover.png', $binned['file']['name']);
+	pg_assert_same('/pgbin_90_cover.png', $binned['file']['url'], 'the address stays the stored one');
+
 	$gone = ws_ai_card_work_whole('p34.2', 'p', array('file_id' => 91), null, '/');
 	pg_assert_same('gone', $gone['state']);
 	pg_assert_same(0, $gone['file']['id']);

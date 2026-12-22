@@ -847,7 +847,19 @@ function ws_assist_up_thread_name($row)
 {
     $name = ((string) $row['item_type'] !== '') ? (string) pg_comment_item_name((string) $row['item_type'], (int) $row['item_id']) : '';
 
-    return ($name !== '') ? $name : (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "'");
+    return ($name !== '') ? $name : ws_assist_up_page_name($row['page_id']);
+}
+
+/**
+ * A page's own name. One in the Recycle Bin is stored under a parked name;
+ * its own is the address it had and a restore gives back.
+ *
+ * @param int $page_id
+ * @return string '' when there is no such page
+ */
+function ws_assist_up_page_name($page_id)
+{
+    return pg_row_own_name((string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $page_id . "'"), (int) $page_id);
 }
 
 /**
@@ -1102,7 +1114,7 @@ function ws_assist_up_change_label($row)
 
         foreach ($fields as $item) {
             if (((string) ($item['name'] ?? '') === 'page') && ((int) ($item['to'] ?? 0) > 0)) {
-                $about['to'] = '/' . (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $item['to'] . "'");
+                $about['to'] = '/' . ws_assist_up_page_name($item['to']);
             }
         }
     }
@@ -1159,7 +1171,7 @@ function ws_assist_up_diff_tabs($type, $fields, $record)
         }
 
         $page = (int) ($item['to'] ?? 0);
-        $to = ($page > 0) ? '/' . (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $page . "'") : '';
+        $to = ($page > 0) ? '/' . ws_assist_up_page_name($page) : '';
         $from = is_array($record) ? '/' . (string) $record['path'] : '';
 
         $tabs[] = array(

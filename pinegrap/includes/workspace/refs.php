@@ -1507,7 +1507,7 @@ function ws_refs_resolve($viewer, $tokens)
             }
 
             if ($open) {
-                $put('file', $row['id'], $row['name'], PATH . encode_url_path($row['name']), '', '', true, 'bi-file-earmark');
+                $put('file', $row['id'], pg_row_own_name($row['name'], $row['id']), PATH . encode_url_path($row['name']), '', '', true, 'bi-file-earmark');
             } else {
                 $put('file', $row['id'], lang('File'), '', '', '', false, 'bi-file-earmark');
             }

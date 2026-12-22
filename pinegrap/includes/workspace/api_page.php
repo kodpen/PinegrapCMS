@@ -288,7 +288,7 @@ function ws_api_page_message($message)
     }
 
     if ((int) $part['file_id'] !== (int) $message['file_id']) {
-        $part['file_name'] = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $part['file_id'] . "'");
+        $part['file_name'] = pg_row_own_name((string) db_value("SELECT name FROM files WHERE id = '" . (int) $part['file_id'] . "'"), (int) $part['file_id']);
     }
 
     return $part;
