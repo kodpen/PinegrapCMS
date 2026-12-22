@@ -26,4 +26,5 @@ module: cron
 ## What was left, and why?
 - The bell's line for a data request reads "ends within 0 days" for an overdue one, and its comment names 7 or 2: #18022 (file held by another PR).
 - A quote that ran out in the gap is never announced: #18023 (same).
-- Product questions put to the architect: an ordinary campaign whose start time is days past, automatic campaigns of an event already over, unpaid transfer orders cancelled on the first run before staff could enter payments.
+- A campaign set for before a calendar event still goes out once the event has begun. Decided, not built here (`email_campaign_job.php` was held by #17930): at the moment of sending it is closed as if sent, with one Site Log line naming the event and the profile; one set for after the event goes however late; each occurrence of a repeating event counts on its own.
+- Open with the owner, behaviour unchanged: an ordinary campaign whose start time is days past still goes out on the first run; unpaid bank transfer orders are cancelled on the first run, before staff could enter payments that came in the gap.
