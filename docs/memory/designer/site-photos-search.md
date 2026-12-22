@@ -10,8 +10,12 @@ module: site_photos
 
 ## Which searches does a phrase take?
 - `ws_canvas_photo_queries()` (`includes/workspace/canvas_photos.php`), in order: the phrase, its last two words (what an English phrase names), its first two, its last word. Joining words ("of", "the") are left out of the shorter ones; each is asked once, four at most.
+- Two words or more before "at", "in", "on", "with" and the like stand for the phrase: "olive grove at sunset" is asked next as "olive grove"; "grove sunset" found beaches.
 - A phrase with search signs (quotes, a minus before a word) is searched only as it is.
 - The describe prompt asks for a common two-word phrase, so most bands take one search and two at most.
+
+## Do the photos it finds fit?
+- Often not (looked at 2026-12-22, first six of nine searches): "olive grove" and "control panel" mostly fitted; "control room" gave cartoons, "industrial robot" no robot, "panel assembly" a known politician. 375 of 395 results came from Flickr. Openverse's `source` parameter names archives, stock photo ones among them; it is not sent.
 
 ## When does a run stop searching?
 - `pg_site_photos_find()`: a band is searched until it has as many unused photos as it asks for. Words already searched for an earlier band of the page are not searched again; their next unused photos are taken.

@@ -113,7 +113,10 @@ function ws_canvas_photo_openverse_search_url($q, $page)
  * only the photos that match every word, so a phrase that finds too few is
  * searched again by its last two words (what an English phrase names:
  * "control room" of "scada control room"), its first two, and its last word;
- * joining words are left out of these. A phrase with search signs (quotes, a
+ * joining words are left out of these. Two words or more before a word like
+ * "at" or "with" stand for the whole phrase in them, since what follows is
+ * only the setting ("olive grove" of "olive grove at sunset", not "grove
+ * sunset"). A phrase with search signs (quotes, a
  * minus before a word) is searched only as it is. At most four, each once:
  * Openverse gives a keyless caller few searches a day. Pure.
  *
@@ -134,10 +137,21 @@ function ws_canvas_photo_queries($q)
         return array($q);
     }
 
-    $joining = array('-', 'a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with');
-    $words = array_values(array_filter(explode(' ', $q), function ($word) use ($joining) {
-        return !in_array(mb_strtolower($word), $joining, true);
-    }));
+    $setting = array('at', 'by', 'for', 'from', 'in', 'on', 'to', 'with');
+    $joining = array_merge($setting, array('-', 'a', 'an', 'and', 'of', 'or', 'the'));
+    $words = array();
+
+    foreach (explode(' ', $q) as $word) {
+        $small = mb_strtolower($word);
+
+        if (in_array($small, $setting, true) && (count($words) >= 2)) {
+            break;
+        }
+
+        if (!in_array($small, $joining, true)) {
+            $words[] = $word;
+        }
+    }
 
     if (!$words) {
         return array($q);

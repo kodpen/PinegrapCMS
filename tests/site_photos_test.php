@@ -112,6 +112,9 @@ function test_site_photos_queries()
 	pg_assert_same(array(), ws_canvas_photo_queries(' '), 'no words, no search');
 	pg_assert_same(array(), ws_canvas_photo_queries(null), 'not text');
 	pg_assert_same(array('a glass of wine', 'glass wine', 'wine'), ws_canvas_photo_queries('a glass of wine'), 'joining words are left out of the shorter searches');
+	pg_assert_same(array('olive grove at sunset', 'olive grove', 'grove'), ws_canvas_photo_queries('olive grove at sunset'), 'the setting after "at" is given up first');
+	pg_assert_same(array('Fresh Bread On a wooden table', 'Fresh Bread', 'Bread'), ws_canvas_photo_queries('Fresh Bread On a wooden table'), 'the same in any case');
+	pg_assert_same(array('chef in kitchen', 'chef kitchen', 'kitchen'), ws_canvas_photo_queries('chef in kitchen'), 'one word before it is too little to search by');
 	pg_assert_same(array('of the'), ws_canvas_photo_queries('of the'), 'only joining words: as it is');
 	pg_assert_same(array('zeytin bahçesi', 'bahçesi'), ws_canvas_photo_queries('zeytin bahçesi'), 'letters of any language');
 	pg_assert_same(4, count(ws_canvas_photo_queries('one two three four five six seven eight')), 'four searches at most, however long the phrase');
