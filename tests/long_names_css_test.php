@@ -41,3 +41,8 @@ function test_long_names_decisions_card_keeps_its_width()
 
 	pg_assert_contains('overflow-wrap: anywhere', _long_names_css_test_rule('backend.src.css', '.ws-tl-who > :last-child'));
 }
+
+function test_long_names_dashboard_comment_writer_wraps()
+{
+	pg_assert_contains('overflow-wrap: anywhere', _long_names_css_test_rule('pg_dash.src.css', '.pg-dash-bubble-who'));
+}
