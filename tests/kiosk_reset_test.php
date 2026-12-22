@@ -1,0 +1,50 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests what the kiosk removes from the shared browser between two
+ * customers (kiosk.php, includes/fn/kiosk.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php')) {
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php';
+}
+
+function test_kiosk_reset_clears_every_cookie_of_the_last_customer()
+{
+	$sent = 'PHPSESSID=s; pg_ws_guest=a; pg_language=de; pg_data=b; pg_lead=c; pg_wishlist=d; pg_kb_votes=1.2; pg_exp=e; pg_ret=1;'
+		. ' software[affiliate_code]=x; software[tracking_code]=y; software[auth]=z:1; software[remember_me]=true; software[device_type]=mobile; lsid=u';
+
+	pg_assert_same(
+		array('pg_ws_guest', 'pg_language', 'pg_data', 'pg_lead', 'pg_wishlist', 'pg_kb_votes', 'pg_exp', 'pg_ret',
+			'software[affiliate_code]', 'software[tracking_code]', 'software[auth]', 'software[remember_me]', 'software[device_type]', 'lsid'),
+		pg_kiosk_cookies_to_clear($sent, 'PHPSESSID'),
+		'every visitor cookie of the software'
+	);
+}
+
+function test_kiosk_reset_keeps_the_consent_answer_and_foreign_cookies()
+{
+	pg_assert_same(array(), pg_kiosk_cookies_to_clear('pg_consent=1.a; pg_nc=1; pg_sess=s; cf_clearance=x; _ga=1; AWSALB=2', 'pg_sess'), 'consent, cache marker, session and foreign cookies stay');
+	pg_assert_same(array(), pg_kiosk_cookies_to_clear('', 'PHPSESSID'), 'no cookie');
+	pg_assert_same(array('pg_data'), pg_kiosk_cookies_to_clear("pg_data=a=b; pg_data=c; pg_a b=1;;=x", 'PHPSESSID'), 'named once; a name setcookie() refuses is skipped');
+}
+
+function test_kiosk_logout_clears_the_cookies_before_the_session_ends()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/kiosk.php');
+	$logout = substr($source, (int) strpos($source, "case 'logout':"));
+	$at = strpos($logout, 'pg_kiosk_cookies_clear();');
+
+	pg_assert_true($at !== false, 'the kiosk logout clears the cookies');
+	pg_assert_true(($at > (int) strpos($logout, '$kiosk_on')) && ($at < (int) strpos($logout, 'session_destroy();')), 'after the gate, before the session ends');
+}
