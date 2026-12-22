@@ -1848,6 +1848,7 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
+    $answers = ws_forward_answers($sources);
     $sources = array_values(array_unique(array_filter($sources)));
     $alive = array();
 
@@ -1870,14 +1871,14 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id] ?: null;
-        $sender = ws_forward_sender($row['source_sender_kind'], $row['source_sender_id'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
             $channel,
             isset($alive[(int) $row['source_message_id']]),
-            $sender,
-            ws_plain_text($viewer, (string) $row['body'], $refs)
+            $words['sender'],
+            ws_plain_text($viewer, $words['text'], $refs)
         );
     }
 
@@ -1906,7 +1907,8 @@ function ws_api_message_forward_item($row, $channel, $alive, $sender, $text)
         'source_channel_name' => $readable ? (string) $channel['name'] : null,
         'can_open'            => $readable && $alive,
         'sender'              => is_array($sender) ? array(
-            'user_id' => ($row['source_sender_kind'] === 'user') ? (int) $row['source_sender_id'] : null,
+            // An MCP agent's answer is no person's, though kept in the asker's name.
+            'user_id' => (($row['source_sender_kind'] === 'user') && empty($sender['app'])) ? (int) $row['source_sender_id'] : null,
             'name'    => (string) ($sender['name'] ?? ''),
         ) : null,
         // A guest's or a mail's words stay marked as from outside the team

@@ -249,12 +249,14 @@ function ws_message_quotes_map($viewer, $message_ids)
     }
 
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $links));
+    $answers = ws_forward_answers(array_column($links, 'quoted_id'));
     $out = array();
 
     foreach ($links as $row) {
         $deleted = ($row['body'] === null) || ((int) $row['deleted_at'] > 0);
-        $sender = ws_forward_sender($row['sender_kind'], $row['sender_id'], $people);
-        $text = $deleted ? '' : ws_plain_excerpt($viewer, (string) $row['body'], 90);
+        $words = ws_forward_words($answers, $row['quoted_id'], $row['sender_kind'], $row['sender_id'], $row['body'], $people);
+        $sender = $words['sender'];
+        $text = $deleted ? '' : ws_plain_excerpt($viewer, $words['text'], 90);
 
         $out[(int) $row['message_id']][] = array(
             'id'      => (int) $row['quoted_id'],
@@ -441,6 +443,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
     }
 
     $people = ws_people(array_map(function ($copy) { return ($copy['source_sender_kind'] === 'user') ? (int) $copy['source_sender_id'] : 0; }, $copies));
+    $answers = ws_forward_answers(array_column($copies, 'source_message_id'));
     $places = array((int) $picked['channel']['id'] => ' · #' . $picked['channel']['name']);
     $parts = array();
 
@@ -458,9 +461,10 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
             $places[$place] = ($channel && ws_can_read_channel($viewer, $channel)) ? ' · #' . $channel['name'] : '';
         }
 
-        $sender = ws_forward_sender($copy['source_sender_kind'], $copy['source_sender_id'], $people);
+        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        $sender = $words['sender'];
         $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . date('d.m.Y H:i', (int) $copy['source_created_at']) . $places[$place];
-        $text = trim((string) $copy['body']);
+        $text = trim($words['text']);
 
         if ((string) $copy['file_name'] !== '') {
             $text .= (($text !== '') ? "\n" : '') . '📎 ' . $copy['file_name'];
@@ -560,6 +564,7 @@ function ws_message_forwards_map($viewer, $message_ids)
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
+    $answers = ws_forward_answers(array_column($rows, 'source_message_id'));
     $readable = array();
     $out = array();
 
@@ -572,19 +577,19 @@ function ws_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id];
-        $sender = ws_forward_sender($row['source_sender_kind'], $row['source_sender_id'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
         $open = $channel && ((int) db_value("SELECT deleted_at FROM ws_messages WHERE id = '" . (int) $row['source_message_id'] . "'") === 0);
 
         $out[(int) $row['message_id']][] = array(
             'source_id' => (int) $row['source_message_id'],
             'channel'   => $channel ? array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'kind' => (string) $channel['kind']) : null,
             'can_open'  => $open,
-            'sender'    => $sender,
+            'sender'    => $words['sender'],
             'time'      => ws_time_label($row['source_created_at']),
             // A guest's words with the few marks a guest may use, as the
             // panel draws them where they were written (messages.php).
             'html'      => (($row['source_sender_kind'] === 'guest') && function_exists('ws_guest_render'))
-                ? ws_guest_render((string) $row['body']) : ws_render_body((string) $row['body'], $refs),
+                ? ws_guest_render((string) $row['body']) : ws_render_body($words['text'], $refs),
             'file_name' => (string) $row['file_name'],
         );
     }
@@ -612,6 +617,40 @@ function ws_forward_sender($kind, $id, $people)
     }
 
     return ($kind === 'user') ? ($people[(int) $id] ?? null) : null;
+}
+
+/**
+ * Who wrote a message that was forwarded or quoted, with its words as the
+ * channel shows them. An MCP agent's answer is kept in the name of the
+ * person who asked, under a line naming the tool: it reads as the agent's,
+ * without that line, as in its channel (mcp_agent.php).
+ *
+ * @param array[] $answers ws_forward_answers()
+ * @param int     $id      the source message
+ * @param string  $kind    user | app | guest
+ * @param int     $sender_id
+ * @param string  $body
+ * @param array   $people  ws_people() of the people among them
+ * @return array sender (array or null), text
+ */
+function ws_forward_words($answers, $id, $kind, $sender_id, $body, $people)
+{
+    if (($kind === 'user') && isset($answers[(int) $id])) {
+        return ws_mcp_agent_answer_view($answers[(int) $id], (string) $body);
+    }
+
+    return array('sender' => ws_forward_sender($kind, $sender_id, $people), 'text' => (string) $body);
+}
+
+/**
+ * Which of these messages are MCP agents' answers, for ws_forward_words().
+ *
+ * @param int[] $message_ids
+ * @return array[] message id => the request it answers
+ */
+function ws_forward_answers($message_ids)
+{
+    return function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($message_ids) : array();
 }
 
 /**

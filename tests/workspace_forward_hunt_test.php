@@ -60,3 +60,26 @@ function test_workspace_forward_channel_and_note_carry_the_copies()
 		pg_assert_contains('WS_FORWARD_COPIES_MAX', $source, $name . ' bounds them');
 	}
 }
+
+// An MCP agent's answer is kept in the asker's name: its copy put the
+// agent's words, with the line naming its tool, in that person's mouth.
+function test_workspace_forward_names_the_agent_that_answered()
+{
+	$people = array(9 => array('id' => 9, 'name' => 'Ada'));
+	$plain = ws_forward_words(array(), 5, 'user', 9, 'my words', $people);
+
+	pg_assert_same('Ada', $plain['sender']['name'], 'a person\'s own message');
+	pg_assert_same('my words', $plain['text'], 'whole');
+
+	foreach (array('ws_message_forwards_map', 'ws_message_quotes_map', 'ws_forward_to_note_check') as $name) {
+		$source = pg_test_function_source($name);
+
+		pg_assert_contains('ws_forward_words($answers', $source, $name . ' asks who answered');
+		pg_assert_false(strpos($source, 'ws_forward_sender(') !== false, $name . ' names nobody past it');
+	}
+
+	pg_assert_contains('ws_mcp_agent_answer_view(', pg_test_function_source('ws_forward_words'), 'the agent\'s own view');
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	pg_assert_contains('ws_forward_words($answers', $api, 'and so does the API');
+}
