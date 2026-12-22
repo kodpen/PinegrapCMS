@@ -942,7 +942,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     // A trial keeps its proposals in a list of its own (assist_trial.php).
     $list = empty($job['trial']) ? (array) ($state['proposals']['changes'] ?? array()) : (array) ($state['trial_changes'] ?? array());
     $outside = ws_assist_rn_outside_field($job, $calls);
-    $all = array_column($calls, 'field');
+    $first = (string) $calls[0]['field'];
 
     if ($outside !== '') {
         // Run alone, the field is refused and logged as any other.
@@ -984,8 +984,9 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         }
 
         if (!empty($out['error'])) {
-            return ($outside === '') ? $out : array('error' => $outside . ': ' . $out['error'] . ' Nothing of the new record was proposed'
-                . (($outside !== $all[0]) ? '; propose it again without ' . $outside . ', and say so in the answer.' : '.'));
+            // The first field stands for the kind: refused, nothing may be made.
+            return (($outside === '') || ($outside === $first)) ? $out : array('error' => 'Outside the job\'s permission: ' . $outside
+                . ' cannot be set in this job. Nothing of it was proposed: call propose_record again without ' . $outside . ', and say so in the answer.');
         }
     }
 
