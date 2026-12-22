@@ -5,7 +5,7 @@ module: ws_task_bin
 ---
 
 ## Where is "Delete" on a task?
-- Last in `taskMenu()` (workspace.js), under a divider, in the danger colour, when the task carries `can_delete`: every task menu (the task page's "⋯", the Board card, list rows, the phone sheet). `can_delete` comes from `ws_task_can_delete()` on `ws_tasks_list()` rows, `ws_task_detail()` and `ws_channel_board_task_card()`; a caller building its own task object passes it on.
+- Last in `taskMenu()` (workspace.js), under a divider, in the danger colour, when the task carries `can_delete`: every task menu (the task page's "⋯", the Board card, list rows, the card in a channel, the phone sheet). `can_delete` comes from `ws_task_can_delete()` on `ws_tasks_list()` rows, `ws_task_detail()` and `ws_channel_board_task_card()`; a caller building its own task object passes it on.
 - It asks first with `ask()`: "Delete this task?", "It can be brought back for N days." (`CFG.task_bin_days`, the Recycle Bin's days), "Delete" / "Cancel".
 - After `ws_task_delete` the drawer open on the task shuts, the list behind it is drawn again (the drawer's `onSaved`, not the task page's onChange, which would open the task again), and a toast says "Task deleted" with "Undo" (`ws_task_restore`).
 
@@ -22,6 +22,9 @@ module: ws_task_bin
 - `ws_task_delete`, `ws_task_restore`, `ws_task_purge`, `ws_task_bin` (`channel_id` narrows it; classed `item` in `ws_direct_action_classes()`, so a direct message or assistant talk refuses it).
 - `ws_task_purge()`: the people who may restore; a task with time on an invoice is refused ("Time on this task is on an invoice, so it stays in the bin."); a Site Log line.
 - Who deleted is not stored: `ws_task_bin_list()` reads the first `<@user:N>` of the task's system line written at or after `deleted_at` (`ws_task_bin_deleter_from_line()`); a personal task's deleter is its maker.
+
+## When is the view drawn again?
+- `taskBinRows(container, channelId, redraw, alive)`: `redraw()` after a restore, a delete for good or a refusal of the server (somebody else took the row); the Tasks screen then reads the views' counts too. `alive()` keeps a late answer off another view.
 
 ## A menu sheet's danger row?
 - Under 576 px a menu is a bottom sheet (`menuSheet()`); its danger rows (Delete, Leave the channel) were drawn plain, as `.ws-ctx-danger` was coloured only inside `.ws-ctx`. `.ws-tools-sheet-item.ws-ctx-danger` now takes `--pg-danger-fg-emphasis` (#17274).
