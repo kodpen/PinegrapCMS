@@ -401,3 +401,15 @@ function test_library_turkish_words()
 		if (preg_match('/\bReservations?\b/', $key)) pg_assert_true(mb_stripos($tr, 'ayırt', 0, 'UTF-8') !== false, "'$key' says ayırtma");
 	}
 }
+
+// The opening hours the footer and the contact page say in one line are
+// the Central Library's own hours, day group by day group.
+function test_library_hours_line_matches_the_branch()
+{
+	$d = _test_lb_load();
+	foreach ($d['branches']['central']['hours'] as $row) {
+		$days = explode(' ', $row['days']);
+		list($from, $to) = explode(' - ', $row['hours']);
+		pg_assert_contains(implode(' ', $days) . ', ' . $from . ' to ' . $to, $d['library']['hours'], "the hours line: {$row['days']}");
+	}
+}

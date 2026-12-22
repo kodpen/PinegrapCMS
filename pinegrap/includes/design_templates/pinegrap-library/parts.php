@@ -158,7 +158,7 @@ $library = array(
     'address' => lang('Library Square 1, Town Centre'),
     'phone'   => '+90 555 000 00 00',
     'email'   => 'ask@example.com',
-    'hours'   => lang('Central Library: Monday to Saturday, 9:00 to 20:00; Sunday, 12:00 to 17:00'),
+    'hours'   => lang('Central Library: Monday to Friday, 9:00 to 20:00; Saturday, 9:00 to 18:00; Sunday, 12:00 to 17:00'),
     'licence' => lang('A public library run by the town council, free to join for everyone who lives, works or studies here'),
 );
 
