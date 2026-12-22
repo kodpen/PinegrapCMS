@@ -90,3 +90,25 @@ function test_image_editor_layout_hunt_locked()
 
 	pg_assert_same(array('free' => 'g1', 'locked' => '', 'again' => 'g1'), $r, 'the Layout part shows while no frame is locked');
 }
+
+// A filled shape's zero stroke does not empty a line, an arrow or an open
+// path; a closed shape takes it, and a line takes any other stroke.
+function test_image_editor_style_hunt_line()
+{
+	$r = image_editor_layout_node(
+		'var st = { family: "shape", color: "#ff0000", stroke: 0, fill: "solid" }, thick = Object.assign({}, st, { stroke: 9 });'
+		. 'var line = { type: "line", x: 0, y: 0, w: 200, h: 6, stroke: 6, color: "#000000" }, open = { type: "path", d: "M0 0L10 10", vw: 10, vh: 10, open: true, x: 0, y: 0, w: 100, h: 100, stroke: 4, color: "#000000" };'
+		. 'var rect = { type: "rect", x: 0, y: 0, w: 100, h: 100, stroke: 4, color: "#000000", fill: "none" };'
+		. 'console.log(JSON.stringify({ line: [M.styleOnto(line, st).stroke, M.styleOnto(line, st).color, M.styleOnto(line, thick).stroke], arrow: M.styleOnto(Object.assign({}, line, { type: "arrow" }), st).stroke,'
+		. 'open: M.styleOnto(open, st).stroke, rect: M.styleOnto(rect, st).stroke }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(6, '#ff0000', 9), $r['line'], 'a line keeps its stroke, takes the colour');
+	pg_assert_same(6, $r['arrow'], 'an arrow too');
+	pg_assert_same(4, $r['open'], 'an open path too');
+	pg_assert_same(0, $r['rect'], 'a box takes the zero');
+}

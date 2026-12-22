@@ -20424,7 +20424,9 @@
             return out;
         }
 
-        if (typeof style.stroke === 'number') {
+        // A line or an open path is its stroke: a filled shape's zero would
+        // leave nothing of it to see.
+        if ((typeof style.stroke === 'number') && (closed || (style.stroke > 0))) {
             out.stroke = style.stroke;
 
             if (LINE_KINDS.indexOf(out.type) >= 0) {
