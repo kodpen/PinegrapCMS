@@ -17,7 +17,7 @@ description: The Workspace channels of a deleted, disabled or taken out account:
 - A channel a group's access brought them into keeps them too: `ws_group_sync_split()` takes the holders of the access rows, in the team or not (`ws_group_holders_from()`), and only access taken back ends the membership.
 
 ## Who becomes the owner, and who is told?
-- `ws_channel_gone_successor()`: the member in it longest (`joined_at`, then id) who is in the team now (`ws_team_condition()`: not disabled, not taken out). Today's leaving (`ws_channel_leave()`) takes any member; a gone person's channel never goes to another gone person.
+- `ws_channel_gone_successor()`: the member in it longest (`joined_at`, then id) who is in the team now (`ws_team_condition()`: not disabled, not taken out). Leaving (`ws_channel_leave()`) asks the same first and only with nobody of the team in the channel takes any member, so a channel with members is not archived; a gone person's channel never goes to another gone person.
 - The new owner gets the inbox kind `owner` (#15875), never when they are the one who deleted, disabled or took the person out (`ws_channel_gone_tell_owner()`). `pg_user_delete()` takes the deleting account as `$editor_id` from Edit User, the user list's Delete and the users API.
 
 ## What did the upgrade do for running sites?
