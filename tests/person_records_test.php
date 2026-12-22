@@ -43,7 +43,7 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 
 $GLOBALS['sql'] = array();
 $GLOBALS['contacts'] = array(
-	array('id' => '5', 'first_name' => 'Ada', 'last_name' => 'Byron', 'company' => 'Engine Ltd', 'email_address' => 'ada@example.com'),
+	array('id' => '5', 'first_name' => 'Ada', 'last_name' => 'Byron', 'company' => 'Engine Ltd', 'email_address' => 'ada@example.com', 'member_id' => 'M-1', 'file_id' => '9', 'image' => ''),
 	array('id' => '7', 'first_name' => '', 'last_name' => '', 'company' => '', 'email_address' => 'only@example.com'),
 );
 $GLOBALS['users'] = array(
@@ -87,9 +87,14 @@ function pg_contact_heading_name($contact)
 	return ($name !== '') ? $name : (string) $contact['email_address'];
 }
 function pg_can_open_user($user, $target) { return ($user['role'] === 0) || (($user['role'] <= 2) && ($user['role'] < (int) $target)); }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function pg_contact_picture_address($file_id) { return '/site/face-' . $file_id . '.jpg?v=1'; }
+function pg_contact_image_address($image) { return (string) $image; }
+define('MEMBER_ID_LABEL', 'Member ID');
 
 require PG_FUNCTIONS_DIR . '/includes/fn/person_records.php';
 
+$direct = array('direct_names' => true);
 $admin = pg_person_viewer(array('id' => 1, 'role' => 0));
 $manager = pg_person_viewer(array('id' => 2, 'role' => 2));
 $clerk = pg_person_viewer(array('id' => 40, 'role' => 3, 'manage_erp' => true));
@@ -132,7 +137,7 @@ function test_person_records_full_rights_see_every_record_from_any_side()
 	pg_assert_same(array(
 		'type' => 'contact', 'kind' => 'Contact', 'own' => true, 'known' => true,
 		'id' => 5, 'name' => 'Ada Byron Engine Ltd', 'url' => '/site/pinegrap/edit_contact.php?id=5',
-		'company' => 'Engine Ltd', 'email' => 'ada@example.com',
+		'company' => 'Engine Ltd', 'email' => 'ada@example.com', 'member_id' => 'M-1', 'file_id' => 9, 'image' => '',
 	), $contact['contact'], 'the contact');
 	pg_assert_same(array(
 		'type' => 'user_account', 'kind' => 'User', 'own' => false, 'known' => true,
@@ -326,4 +331,95 @@ function test_person_records_workspace_links_are_the_ties_seen()
 	pg_assert_same(array(), $tags[2], 'none');
 	pg_assert_same(array('#erp_account:71'), $tags[3], 'a contact told by its name alone is no tag');
 	pg_assert_same(array(), $tags[4], 'nobody');
+}
+
+// Edit Contact names the contact's user and Edit User the user's contact to a
+// reader who may not open it; records further away stay closed.
+function test_person_records_direct_names_keep_the_name_of_the_tied_record_only()
+{
+	$run = person_records_test_run('$out = array(pg_person_records("contact", 5, $group + $direct), pg_person_records("contact", 5, $group), pg_person_records("user_account", 40, $nobody + $direct), pg_person_records("erp_account", 70, $clerk + $direct), pg_person_records("contact", 5, $manager + $direct));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($contact, $workspace, $user, $account, $manager) = $run['out'];
+	$closed_user = person_records_test_closed('user_account', 'User');
+	$closed_account = person_records_test_closed('erp_account', 'Current account');
+
+	pg_assert_same(array('type' => 'user_account', 'kind' => 'User', 'own' => false, 'known' => true, 'id' => 0, 'name' => 'ada', 'url' => ''), $contact['users'][0], 'the name and no more');
+	pg_assert_same(array($closed_account, $closed_account), $contact['accounts'], 'an account keeps its kind');
+	pg_assert_same(array($closed_user, $closed_user), $workspace['users'], 'only when it is asked for');
+	pg_assert_same('Ada Byron Engine Ltd', $user['contact']['name'], 'the contact of a user');
+	pg_assert_same(array(0, '', ''), array($user['contact']['id'], $user['contact']['url'], $user['contact']['email']), 'by its name alone');
+	pg_assert_same(array(person_records_test_closed('user_account', 'User', true), $closed_user), $user['users'], 'the other user of the contact is further away');
+	pg_assert_same(person_records_test_closed('contact', 'Contact'), $account['contact'], 'an account has no direct tie');
+	pg_assert_same(array(40, 41), array_column($manager['users'], 'id'), 'who sees users gets the whole row');
+}
+
+function test_person_records_card_names_a_closed_user_without_a_link()
+{
+	$run = person_records_test_run('$out = array(pg_person_records_card_html(pg_person_records("contact", 5, $group + $direct), array("open_account" => false)), pg_person_records_card_html(pg_person_records("contact", 5, $manager + $direct)), pg_person_records_card_html(pg_person_records("contact", 7, $group + array("contacts" => true) + $direct), array("missing" => "<p>none</p>")));', false);
+
+	if ($run === null) {
+		return;
+	}
+
+	list($clerk, $manager, $empty) = $run['out'];
+
+	pg_assert_contains('<b>ada</b><span>User</span>', $clerk, 'the name is told');
+	pg_assert_false(strpos($clerk, '<a ') !== false, 'and nothing on the card is a link');
+	pg_assert_false(strpos($clerk, 'ada@example.com') !== false, 'nor is the e-mail told');
+	pg_assert_contains('href="/site/pinegrap/edit_user.php?id=40"', $manager, 'a lower role opens');
+	pg_assert_same(1, substr_count($manager, '<a '), 'another manager does not');
+	pg_assert_contains('<b>ada.manager</b>', $manager, 'and is named');
+	pg_assert_contains('<p>none</p>', $empty, 'no user tied');
+}
+
+function test_person_records_card_of_a_user_links_its_contact()
+{
+	$run = person_records_test_run('$out = array(pg_person_records_card_html(pg_person_records("user_account", 40, $admin + $direct), array("send_to" => "/a?b=1")), pg_person_records_card_html(pg_person_records("user_account", 50, $admin + $direct), array("missing" => "<p>none</p>", "open_account" => true)), pg_person_records_card_html(pg_person_records("user_account", 40, $nobody + $direct), array("open_account" => true)));', false);
+
+	if ($run === null) {
+		return;
+	}
+
+	list($card, $alone, $closed) = $run['out'];
+
+	pg_assert_same(2, substr_count($card, 'href="/site/pinegrap/edit_contact.php?id=5&amp;send_to=%2Fa%3Fb%3D1"'), 'the row and Open contact, with the way back');
+	pg_assert_contains('src="/site/face-9.jpg?v=1"', $card, 'the picture');
+	pg_assert_contains('<span>Contact</span><span>ada@example.com</span><span>Member ID: M-1</span>', $card, 'its lines');
+	pg_assert_false(strpos($card, 'ada.manager') !== false, 'the other user of the contact is not on it');
+	pg_assert_contains('<p>none</p>', $alone, 'no contact tied');
+	pg_assert_false(strpos($alone, 'add_erp_account.php') !== false, 'no account without a contact');
+	pg_assert_contains('<b>Ada Byron Engine Ltd</b>', $closed, 'a closed contact is named');
+	pg_assert_false(strpos($closed, '<a ') !== false, 'without a link');
+}
+
+function test_person_records_ledger_line_asks_the_erp_right()
+{
+	$run = person_records_test_run('$contact = array("id" => 5, "own" => true); $none = array("contact" => $contact, "accounts" => array()); $closed = array("contact" => $contact, "accounts" => array(array("known" => false)));'
+		. ' $out = array(pg_person_ledger_html($none, true), pg_person_ledger_html($none, false), pg_person_ledger_html($closed, true), pg_person_ledger_html(array("contact" => null, "accounts" => array()), true),'
+		. ' pg_person_may_open_account(array("role" => 2)), pg_person_may_open_account(array("role" => 3, "manage_erp" => "1")), pg_person_may_open_account(array("role" => 3, "manage_erp" => "1", "manage_erp_readonly" => "1")), pg_person_may_open_account(array("role" => 3)));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains('href="add_erp_account.php?contact_id=5"', $run['out'][0], 'no account yet: open one');
+	pg_assert_same(array('', '', ''), array_slice($run['out'], 1, 3), 'without the right, a closed account, no contact');
+	pg_assert_same(array(true, true, false, false), array_slice($run['out'], 4), 'a manager, a clerk, a read-only accountant, nobody');
+}
+
+function test_person_records_screens_draw_the_one_card()
+{
+	foreach (array('edit_contact.php' => "'contact'", 'edit_user.php' => "'user_account'") as $file => $type) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_person_records(' . $type . ", \$id, array('direct_names' => true) + pg_person_viewer(\$user))", $source, $file . ' reads the ties once');
+		pg_assert_contains('pg_person_records_card_html($person_records', $source, $file . ' draws the card');
+		pg_assert_false(strpos($source, 'erp_accounts') !== false, $file . ' writes no ledger line of its own');
+	}
+
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/customer.php'), 'direct_names') !== false, 'the Workspace keeps the kind only');
 }

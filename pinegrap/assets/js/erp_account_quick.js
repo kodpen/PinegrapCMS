@@ -5,8 +5,8 @@
  *
  * A link carrying data-erp-account-quick opens the dialog that
  * erp_account_quick_modal() prints; the account is opened by
- * erp_account_quick.php and lands, picked, in the select the link names in
- * data-target. data-kind says whether a customer or a supplier is opened;
+ * erp_account_quick.php and lands, picked, in the select or the picker field
+ * (its posted hidden input) the link names in data-target. data-kind says whether a customer or a supplier is opened;
  * "auto" reads the screen's #direction (a purchase, or a cheque given, opens
  * a supplier). The link keeps its href, so a middle or modified click still
  * opens the full account form.
@@ -156,10 +156,14 @@
         formError.classList.remove('d-none');
     }
 
+    function isPicker(node) {
+        return !!(node.closest('[data-pg-picker-field]') && window.pgPicker && window.pgPicker.set);
+    }
+
     function open(trigger) {
         var selector = trigger.getAttribute('data-target') || '';
         var select = selector ? document.querySelector(selector) : null;
-        if (!select || select.tagName !== 'SELECT' || !window.pgUI || !window.fetch || !window.FormData) {
+        if (!select || (select.tagName !== 'SELECT' && !isPicker(select)) || !window.pgUI || !window.fetch || !window.FormData) {
             return false;
         }
         target = select;
@@ -193,6 +197,10 @@
 
     function pick(answer) {
         var id = String(parseInt(answer.id, 10));
+        if (isPicker(target)) {
+            window.pgPicker.set(target, { value: id, text: String(answer.title || ''), type: 'erp_account', detail: '#' + id });
+            return;
+        }
         var option = null;
         for (var i = 0; i < target.options.length; i++) {
             if (target.options[i].value === id) {

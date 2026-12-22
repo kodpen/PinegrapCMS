@@ -11,7 +11,7 @@ module: workspace_mail_gate
 
 ## Who asks it?
 - The tab: `pg_messages_mail_visible()` (menu row and strip) and `messages_mail.php` through `ws_screen_gate($user, false, true)`.
-- The panel actions: `ws_action_switch_allows(…, $mail_on)` lets `ws_mail_actions_without_workspace()` through: every `ws_mail_*` case, `ws_whatsapp_reply_form`/`_reply`, `ws_bootstrap` (the holder picker's team) and `ws_tick` (with the Workspace off it runs the flows' pass only while `pg_flows_enabled()`).
+- The panel actions: `ws_action_switch_allows(…, $mail_on)` lets `ws_mail_actions_without_workspace()` through: every `ws_mail_*` case, `ws_whatsapp_reply_form`/`_reply`, `ws_sms_reply_form`/`_reply` (#17773), `ws_bootstrap` (the holder picker's team) and `ws_tick` (with the Workspace off it runs the flows' pass only while `pg_flows_enabled()`).
 - The jobs: `job.php`'s IMAP pass and orphans pass, `workspace_mail_job.php`, the HTML fill and the .eml sweep of `workspace_recurring_job.php`.
 - `workspace_mail_frame.php` (a mail's HTML in the pane).
 - The external API and MCP: `api_modules()` module `mail` (`api_modules_mail_alone()`), file `includes/workspace/api_mail_alone.php`, merges the routes whose id starts `workspace.mail_` or `workspace.mail.`, the `WorkspaceMail*` objects and `workspace.mail.received`, under `workspace:read`/`write`, as the flows module does (`automation-flows-api.md`). With flows merged too, the permission row reads "Automation flows and e-mail".

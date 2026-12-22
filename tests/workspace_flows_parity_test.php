@@ -1835,7 +1835,7 @@ function workspace_flows_parity_read_news()
 	$out = array_values(array_diff(workspace_flows_parity_php_calls(workspace_flows_parity_source('ws_scheduled_report')), array('lang', 'implode', 'ws_person_name', 'function_exists')));
 	$deletes = array_diff(workspace_flows_parity_runs_deletes(), array(
 		'includes/workspace/scheduled_messages.php ws_scheduled_message_delete',
-		'includes/workspace/scheduled_messages.php ws_scheduled_message_run',
+		'includes/workspace/scheduled_messages.php ws_scheduled_message_posted',
 	));
 
 	if (empty($deletes)) {

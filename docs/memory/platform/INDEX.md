@@ -35,6 +35,7 @@
 - background-render-hunt.md: Bug hunt in the background page renderer (2026-12-06, #13847): pg_background_render() and its passes (structure, records, accessibility, search index); what was fixed and what read clean
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
 - backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents [decision: decisions-made-product-39.md]
+- backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line [decision: here]
 - backup-folder-download-zip.md: Backup Manager Download and File Manager Zip of a folder backup: one writer with "/" names; the archive inside the folder is rebuilt when the backup was updated after it.
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
@@ -103,6 +104,7 @@
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
 - disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional.
+- disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
 - docker-check.md: How the Docker stack is checked: tools/check_docker.sh in CI (docker-check.yml) and how to build and run it in the cloud sandbox
 - docker-decisions.md: Owner's Docker decisions (2026-10-19/20): docker/ in the release tree, an addition only, no env in the product, nginx only, Software Update in the container left as it is
@@ -624,6 +626,7 @@
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
+- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); what is not moved, Excel's day 60, what is left
 - xlsx-export-hunt.md: Second bug hunt of the Excel (xlsx) exports (2026-12-18, PR #16228): the shared writer and its callers; six faults fixed, what read clean, what was opened in LibreOffice
 - xlsx-sheet-names.md: The sheet names the shared xlsx writer gives (pg_xlsx_sheet_title()): what Excel refuses and how each is changed, PR #13277
 - xlsx-workbook-part.md: Where .xlsx readers and editors find the workbook part: through _rels/.rels (pg_sheet_xlsx_workbook(), PR #10905), else xl/workbook.xml; which editor refuses one kept elsewhere

@@ -256,13 +256,18 @@ if (!$_POST) {
 
             // if files are being deleted
             case 'delete':
+                require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
                 foreach ($_POST['files'] as $file_id) {
                     // get properties for file, in order to validate access
                     $query =
                         "SELECT
+                            id,
                             name,
                             design,
-                            folder AS folder_id
+                            folder AS folder_id,
+                            activated_desktop_theme,
+                            activated_mobile_theme
                         FROM files
                         WHERE id = ?";
                     $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
@@ -285,6 +290,15 @@ if (!$_POST) {
                     ) {
                         log_activity(lang('access denied to delete files because user does not have access to file'), $_SESSION['sessionusername']);
                         output_error(lang('You do not have access to delete the files you selected') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+                    }
+
+                    // The site's live theme stays and is named; the other
+                    // files go, as in the File Manager.
+                    $live_theme_refusal = pg_recycle_live_theme_refusal($row);
+
+                    if ($live_theme_refusal !== '') {
+                        $liveform->mark_error('file_' . (int) $row['id'], h($live_theme_refusal));
+                        continue;
                     }
 
                     $audit_before = pg_audit_fetch('files', $file_id);

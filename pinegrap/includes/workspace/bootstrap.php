@@ -93,6 +93,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_mail.php');

@@ -15,7 +15,7 @@ description: How big one step of Pinegrap AI's channel, talk, task or note reque
 
 ## What is offered now?
 - `ws_ai_step()` sends `ws_ai_tools_offered($row, $state)`: `ws_ai_tools()` built with every gate as before, then `ws_ai_tools_pick()` keeps every tool in no group and the groups `ws_ai_tool_groups_called()` names, in the same order, and adds `load_tools` naming the rest by group in one line.
-- `ws_ai_tool_groups()` (pure): change, task, schedule, flow, runs, mail, report, messages, voice, design, live_page, canvas, picture, document. Each has its tools, the word stems that call it (Turkish and English, lower case, `İ` read as `i`) and a few words for load_tools' line.
+- `ws_ai_tool_groups()` (pure): change, task, schedule, flow, runs, mail, report, messages, voice, design, live_page, canvas, picture, document, module, site, screen, post, allowance. Each has its tools, the word stems that call it (Turkish and English, lower case, `İ` read as `i`) and a few words for load_tools' line.
 - A task request always takes change and task. Groups loaded earlier are kept in the state as `tools_loaded`.
 - A tool in no group is always offered, so a new tool costs every step until it is put in a group.
 - Not picked (whole lists, `ws_ai_tools_picked_for()`): a flow's assistant job, an MCP server's alias, a request of the Studio, the daily digest.

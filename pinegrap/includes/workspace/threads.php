@@ -401,7 +401,7 @@ function ws_thread_conclude_left($channel, $thread, $user_id)
 function ws_thread_conclude_line($user_id, $purge)
 {
     return lang(array('string' => '{var:1} concluded the discussion. It is kept until {var:2}, then deleted; its decisions and tasks stay in the channel.', 'vars' => array(
-        '<@user:' . (int) $user_id . '>', date('d.m.Y', (int) $purge))));
+        '<@user:' . (int) $user_id . '>', pg_short_time_text((int) $purge, 'date'))));
 }
 
 /**
@@ -665,7 +665,7 @@ function ws_thread_close_for_agent($row, $handle, $check = false)
     if (($problem === '') && !$check) {
         ws_thread_conclude($channel, $thread, $asker, function ($purge) use ($who, $asker) {
             return lang(array('string' => '{var:1} concluded the discussion at {var:2}\'s request. It is kept until {var:3}, then deleted; its decisions and tasks stay in the channel.', 'vars' => array(
-                $who, '<@user:' . $asker . '>', date('d.m.Y', $purge))));
+                $who, '<@user:' . $asker . '>', pg_short_time_text($purge, 'date'))));
         });
     }
 
@@ -1563,7 +1563,7 @@ function ws_thread_present($viewer, $thread, $channel)
         'can_join'   => ws_thread_can_join($viewer, $channel),
         'closed'     => $closed,
         'closed_text' => $closed ? lang(array('string' => 'Concluded by {var:1} on {var:2}; kept until {var:3}', 'vars' => array(
-            ws_person_name($thread['closed_by']), date('d.m.Y', (int) $thread['closed_at']), date('d.m.Y', (int) $thread['purge_at'])))) : '',
+            ws_person_name($thread['closed_by']), pg_short_time_text((int) $thread['closed_at'], 'date'), pg_short_time_text((int) $thread['purge_at'], 'date')))) : '',
         'assistants' => $names,
         'follow'     => $follow['follow'],
         'follow_handle' => ws_thread_follow_handle($follow['follow'], $channel),

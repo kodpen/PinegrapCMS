@@ -291,6 +291,18 @@ if (!$_POST) {
     
     // if file was selected for delete
     if (!empty($_POST['delete'])) {
+        // The theme the site is drawn with is not deleted, as in the File
+        // Manager: every page on it would lose its stylesheet.
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+        $stored_theme = db_item("SELECT id, name, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $audit_id . "'");
+        $live_theme_refusal = pg_recycle_live_theme_refusal($stored_theme);
+
+        if ($live_theme_refusal !== '') {
+            $liveform->add_error(h($live_theme_refusal));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . $audit_id);
+            exit();
+        }
+
         // delete file row
         $audit_before = pg_audit_fetch('files', $audit_id);
         $query = "DELETE FROM files WHERE id = ?";

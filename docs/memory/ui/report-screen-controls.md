@@ -16,7 +16,7 @@ description: Report and panel controls on Bootstrap 6: period changers, named ar
 
 ## How are the date range filters of list screens named?
 - Each date (orders, submitted forms, contacts, commissions) is a `<fieldset>` whose `<legend class="form-label">` is Start / End, and its month, day and year selects carry `aria-label` Month / Day / Year. A `<label>` without `for` named nothing: the runtime binder in `backend.src.js` only binds a label to a next field that has an id.
-- The performance log's Search, Time Range and Area labels point at `perf_log_search`, `perf_log_range`, `perf_log_area`.
+- The performance log's Search, Period and Area labels point at `perf_log_search`, `perf_log_range`, `perf_log_area`.
 
 ## Other report formats?
 - The visitor detail pager links are First page / Previous page / Next page / Last page in a `<nav>` named Pagination.

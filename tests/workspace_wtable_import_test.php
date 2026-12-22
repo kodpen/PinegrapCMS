@@ -166,6 +166,14 @@ function test_workspace_wtable_import_checkbox()
 	pg_assert_same(true, ws_wtable_import_checkbox('1'));
 	pg_assert_same(null, ws_wtable_import_checkbox('1', false), 'digits only when asked');
 	pg_assert_same(null, ws_wtable_import_checkbox('maybe'));
+
+	foreach (array('Ja', 'JA', 'Sí', 'SÍ', 'si', 'Oui', 'WAHR', 'VERDADERO', 'VRAI') as $yes) {
+		pg_assert_same(true, ws_wtable_import_checkbox($yes, false), $yes);
+	}
+
+	foreach (array('Nein', 'NEIN', 'No', 'Non', 'FALSCH', 'FALSO', 'FAUX') as $no) {
+		pg_assert_same(false, ws_wtable_import_checkbox($no, false), $no);
+	}
 }
 
 function test_workspace_wtable_import_guess()

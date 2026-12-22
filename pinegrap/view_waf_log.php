@@ -196,8 +196,6 @@ if (!$table_exists) {
 
 // ---- Filters ---------------------------------------------------------------
 
-$range_options = pg_waf_log_list_ranges();
-$category_options = pg_waf_log_list_categories();
 $range = $filters['range'];
 $category = $filters['category'];
 $search = $filters['search'];
@@ -231,7 +229,7 @@ $summary_result = db_q(
 $summary = $summary_result ? mysqli_fetch_assoc($summary_result) : null;
 
 $figure = function ($key) use ($summary) {
-    return ($summary === null) ? '&mdash;' : pg_format_number((int) $summary[$key], 0);
+    return ($summary === null) ? '—' : pg_format_number((int) $summary[$key], 0);
 };
 
 $mode = function_exists('waf_mode') ? waf_mode() : 'off';
@@ -474,12 +472,12 @@ $csp_mode    = function_exists('waf_setting') ? (string) waf_setting('security_c
 // sorted by the kept sort.
 
 $list_sort = pg_waf_log_list_sort();
-$list_query = array_filter(array('range' => $range, 'category' => $category, 'search' => $search), 'strlen');
+$list_query = pg_log_filters_set($filters, pg_waf_log_list_defaults());
 
 // The list is left out only when the summary counted no rows. A summary that
 // was not read says nothing about the period: the list's own count does.
 $no_events = ($summary !== null && (int) $summary['rows_stored'] === 0);
-$list_source = $no_events ? null : pg_waf_log_list_source($user, array('filters' => array('range' => $range, 'category' => $category, 'search' => $search)));
+$list_source = $no_events ? null : pg_waf_log_list_source($user, array('filters' => $filters));
 $list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
 
 if ($summary === null) {
@@ -497,19 +495,10 @@ echo pg_page_shell(array(
 
 echo '<main id="content" class="container-fluid">';
 
-// The toolbar: the stored-rows fact, the filter form and the sort menu at
-// the right end. The sort menu is drawn only when there are events to sort.
-$range_select = '';
-
-foreach ($range_options as $value => $label) {
-    $range_select .= '<option value="' . h($value) . '"' . ($range === (string) $value ? ' selected="selected"' : '') . '>' . h($label) . '</option>';
-}
-
-$category_select = '';
-
-foreach ($category_options as $value => $label) {
-    $category_select .= '<option value="' . h($value) . '"' . ($category === $value ? ' selected="selected"' : '') . '>' . h($label) . '</option>';
-}
+// The toolbar: the stored-rows fact, the period and category selects, the
+// search and the sort menu at the right end. The sort menu is drawn only when
+// there are events to sort.
+$list_keep = array_keys(pg_waf_log_list_defaults());
 
 // Clearing the log and the policy reports is screen-wide work: the overflow
 // menu, each row its own token form. The policy reports live in a file the
@@ -528,21 +517,18 @@ echo pg_screen_toolbar(array(
         'string' => 'Identical events within five minutes share one row. {var:1} requests are stored as {var:2} rows.',
         'vars'   => array($figure('total'), $figure('rows_stored')),
     )) . '</span>',
-    'search' => '<form method="get" action="view_waf_log.php" class="pg-toolbar-filter disable_shortcut d-inline-flex flex-wrap row-gap-2 gap-2 align-items-center">
-        <div class="input-group input-group-sm w-auto flex-nowrap">
-            <label class="input-group-text" for="range" title="' . h(lang('Period')) . '"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Period')) . '</span></label>
-            <select name="range" id="range" class="form-control form-control-sm w-auto">' . $range_select . '</select>
-        </div>
-        <div class="input-group input-group-sm w-auto flex-nowrap">
-            <label class="input-group-text" for="category" title="' . h(lang('Category')) . '"><i class="bi bi-tag" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Category')) . '</span></label>
-            <select name="category" id="category" class="form-control form-control-sm w-auto">' . $category_select . '</select>
-        </div>
+    'search' => array(
+        pg_filter_select('range', pg_log_periods(), $range, array('keep' => $list_keep, 'label' => lang('Period'), 'icon' => 'calendar3', 'action' => 'view_waf_log.php', 'id' => 'range')),
+        pg_filter_select('category', pg_waf_log_list_categories(), $category, array('keep' => $list_keep, 'label' => lang('Category'), 'icon' => 'tag', 'action' => 'view_waf_log.php', 'id' => 'category')),
+        '<form method="get" action="view_waf_log.php" class="pg-toolbar-filter disable_shortcut d-inline-flex gap-2 align-items-center" role="search">
+        ' . pg_log_filters_hidden($filters, pg_waf_log_list_defaults(), 'search') . '
         <div class="input-group input-group-sm w-auto flex-nowrap">
             <label class="input-group-text" for="search" title="' . h(lang('Every word in the address, request, user agent, rule, reference, match or action')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Search')) . '</span></label>
-            <input type="text" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
+            <input type="search" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
         </div>
-        <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-funnel" aria-hidden="true"></i>' . lang('Filter') . '</button>
+        <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
     </form>',
+    ),
     'view'   => $no_events ? '' : pg_list_sort_menu('view_waf_log.php', $list_sort['sort_columns'], $list_sort['sort_levels'], $list_sort['sort_default'], $list_query),
     'overflow' => $clear_menu,
 ), array('class' => 'mb-7'));
@@ -553,33 +539,18 @@ echo $unread_notice;
 echo $mode_banner;
 
 // Summary cards.
-echo '<div class="row g-5 mb-7">
-    <div class="col-6 lg:col-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="fg-secondary small text-uppercase">' . lang('Logged events') . '</div>
-            <div class="h3 mb-0">' . $figure('total') . '</div>'
-            . (($summary !== null && (int) $summary['bans'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => 'Bans: {var:1}', 'vars' => pg_format_number((int) $summary['bans'], 0))) . '</div>' : '') . '
-        </div></div>
-    </div>
-    <div class="col-6 lg:col-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="fg-secondary small text-uppercase">' . lang('Blocked') . '</div>
-            <div class="h3 mb-0 fg-danger">' . $figure('blocked') . '</div>
-        </div></div>
-    </div>
-    <div class="col-6 lg:col-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="fg-secondary small text-uppercase">' . lang('Would block') . '</div>
-            <div class="h3 mb-0 fg-warning">' . $figure('would_block') . '</div>
-        </div></div>
-    </div>
-    <div class="col-6 lg:col-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="fg-secondary small text-uppercase">' . lang('Distinct Addresses') . '</div>
-            <div class="h3 mb-0">' . $figure('addresses') . '</div>
-        </div></div>
-    </div>
-</div>';
+echo '<div class="mb-7">' . pg_report_figures_html(array(
+    pg_report_view_figure(
+        lang('Logged events'),
+        $figure('total'),
+        'bi-shield',
+        'blue',
+        ($summary !== null && (int) $summary['bans'] > 0) ? lang(array('string' => 'Bans: {var:1}', 'vars' => pg_format_number((int) $summary['bans'], 0))) : ''
+    ),
+    pg_report_view_figure(lang('Blocked'), $figure('blocked'), 'bi-shield-x', 'rose') + array('class' => 'fg-danger'),
+    pg_report_view_figure(lang('Would block'), $figure('would_block'), 'bi-shield-exclamation', 'amber') + array('class' => 'fg-warning'),
+    pg_report_view_figure(lang('Distinct Addresses'), $figure('addresses'), 'bi-hdd-network', 'violet'),
+)) . '</div>';
 
 // Possible false positives.
 if ($suspects) {

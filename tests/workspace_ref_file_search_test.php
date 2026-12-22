@@ -39,9 +39,7 @@ function test_workspace_ref_file_search_leaves_the_workspace_branch_out()
 
 function test_workspace_ref_file_search_uses_the_rule()
 {
-	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/workspace/refs.php');
-	$start = strpos($source, "        case 'file':\n            // Files");
+	$source = pg_test_function_source('ws_ref_search');
 
-	pg_assert_true($start !== false, 'ws_ref_search() has its file case');
-	pg_assert_true(strpos(substr($source, (int) $start, 600), 'ws_ref_file_search_where(') !== false, 'the file case asks ws_ref_file_search_where()');
+	pg_assert_same(1, preg_match("/if \(\\\$type === 'file'\) \{\s*\\\$where \.= ' AND ' \. ws_ref_file_search_where\(ws_library_parents\(\), ws_library_workspace_folder\(\)\);/", $source), 'the search of files asks ws_ref_file_search_where()');
 }

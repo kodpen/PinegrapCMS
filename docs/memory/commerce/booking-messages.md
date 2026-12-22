@@ -18,7 +18,7 @@ module: booking_messages
 - `pg_booking_staff_public_name()` (pure): the contact's name only, `''` without one, never the login name (#7752: the manage page, mails and .ics showed it). Empty is left out.
 
 ## What is in the .ics?
-- `pg_booking_ics()` (pure): METHOD:PUBLISH, one VEVENT, UID `booking-<id>@<host>`, UTC times, SEQUENCE `updated_at - created_at`, STATUS CONFIRMED / TENTATIVE / CANCELLED. RFC 5545 escaping, CRLF, folded at 75 octets.
+- `pg_booking_ics()` (pure): METHOD:PUBLISH, one VEVENT, UID ([[booking-calendar-uid]]), UTC times, SEQUENCE `updated_at - created_at`, STATUS CONFIRMED / TENTATIVE / CANCELLED. RFC 5545 escaping, CRLF, folded at 75 octets.
 
 ## Which SMS go out?
 - Events `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` in `pg_sms_message_events()`, kind `booking` (not commercial) in `pg_sms_kinds()`, off until switched on, shown on the SMS card only once the tables exist (`pg_sms_message_event_shown(…, $booking_on)`). To `bookings.phone`; fields store, name, service, date, time, manage_url.

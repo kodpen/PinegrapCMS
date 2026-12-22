@@ -929,7 +929,7 @@ function ws_personal_ical_card($user_id)
             $state = h(lang('Hidden'));
         } else {
             $state = h(lang(array('string' => '{var:1} events', 'vars' => (int) $feed['events'])))
-                . ((int) $feed['synced_at'] > 0 ? ' · ' . h(lang(array('string' => 'read {var:1}', 'vars' => date('d.m.Y H:i', (int) $feed['synced_at'])))) : '');
+                . ((int) $feed['synced_at'] > 0 ? ' · ' . h(lang(array('string' => 'read {var:1}', 'vars' => pg_short_time_text((int) $feed['synced_at'])))) : '');
         }
 
         $rows .= '

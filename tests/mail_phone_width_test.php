@@ -30,6 +30,38 @@ function test_mail_phone_views_wrap()
 	pg_assert_contains('data-ws-mail-new', $toolbar, 'the toolbar is the sending one');
 }
 
+function test_mail_phone_views_and_filters_in_sight()
+{
+	// The tools row scrolls sideways with no scrollbar: at 390 px Status
+	// began at 609 px and the views at 1,728 px.
+	$toolbar = ws_mail_list_filters_html(ws_mail_list_filters(array()), array(1 => 'Sales', 2 => 'Support'), true, true, array(), true, true, true, false);
+	$start = (int) strpos($toolbar, '<div class="pg-toolbar-tools">');
+	$views = (int) strpos($toolbar, '<div class="ws-mail-views">');
+	$tools = substr($toolbar, $start, $views - $start);
+
+	pg_assert_true(($start > 0) && ($views > $start), 'the views follow the tools row');
+	pg_assert_same(substr_count($tools, '<div'), substr_count($tools, '</div>'), 'and stand outside it, in the bar itself');
+	pg_assert_same(false, strpos($tools, 'pg-seg-item'), 'no view on the scrolling row');
+	pg_assert_true((bool) preg_match('#</span></div></nav>$#', $toolbar), 'the bar ends with them');
+
+	$at = function ($part) use ($tools) {
+		$found = strpos($tools, $part);
+		pg_assert_true($found !== false, $part . ' is a tool');
+
+		return (int) $found;
+	};
+
+	pg_assert_true($at('data-ws-mail-check=') < $at('name="status"'), 'Check e-mail, then the filters');
+	pg_assert_true($at('First answer overdue') < $at('data-ws-mail-read-all'), 'the other buttons follow the filters');
+	pg_assert_true($at('data-ws-mail-read-all') < $at('data-ws-my-calendar'), 'in their own order');
+
+	$css = str_replace("\r\n", "\n", (string) pg_css_bundle_text('assets/css/backend.min.css'));
+
+	pg_assert_contains(".ws-mail-views {\n  flex: 0 0 100%;", $css, 'the views take a line of their own at every width');
+	pg_assert_contains("  .ws-mail-screen > .pg-toolbar-rows .pg-toolbar-at-6 > * {\n    order: 2;", $css, 'from 768 px up those buttons stand beside Check e-mail');
+	pg_assert_contains("  .ws-mail-screen > .pg-toolbar-rows > .ws-mail-views {\n    order: 6;", $css, 'and the views under the filters');
+}
+
 function test_mail_phone_box_row_buttons_wrap()
 {
 	// Test connection and Edit side by side are about 240 px: on a 320 px

@@ -295,7 +295,8 @@ function test_order_list_screen_wires_the_quick_filters()
 	$screen = file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php');
 	pg_assert_contains('pg_order_list_quick_value($_SESSION[\'software\'][\'ecommerce\'][\'view_orders\'][\'quick\'] ?? \'\')', $screen, 'the choice kept in the session, as the status select\'s');
 	pg_assert_contains('pg_order_list_quick_counts_sql($orders_quick_base_sql,', $screen, 'counted over the list without the quick filter');
-	pg_assert_contains('$sql_type .= \' AND \' . $sql_quick;', $screen, 'every query of the list narrowed by it');
+	$filters = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_page_list.php');
+	pg_assert_contains('$filter[\'type\'] .= \' AND \' . $quick;', $filters, 'every query of the list narrowed by it');
 	pg_assert_contains('pg_order_list_change_html($filter_totals_minor,', $screen, 'the total\'s change');
 	pg_assert_contains('pg_order_list_change_html((int) $number_of_results,', $screen, 'the count\'s change');
 }

@@ -249,7 +249,7 @@ function test_csv_export_orders_guard_every_text_cell()
 		pg_assert_same(0, substr_count($source, "'\"' . " . $cell . " . '\",'"), $cell . ' is not written unguarded');
 	}
 
-	pg_assert_same(2, substr_count($source, "\$currency_code = '\"' . pg_csv_formula_guard(\$order['currency_code']) . '\",';"), 'the currency code');
+	pg_assert_contains("pg_csv_formula_guard(pg_order_amount_currency(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php'), 'the currency code');
 	pg_assert_same(1, substr_count($source, "'\"' . pg_csv_formula_guard(\$row['notes']) . '\"' . \"\\n\";"), 'item notes, multiple files');
 	pg_assert_same(2, substr_count($source, "'\"' . pg_csv_formula_guard(\$order_item['notes']) . '\"' . \"\\n\";"), 'item notes, single file');
 

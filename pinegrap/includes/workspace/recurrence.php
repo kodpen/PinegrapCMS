@@ -249,6 +249,44 @@ function ws_written_day_label($time, $with_year)
 }
 
 /**
+ * The date() pattern of a day and its month alone, "24. Dezember", "24 de
+ * diciembre", "24 December": ws_written_day_pattern() without its weekday.
+ * Pure.
+ *
+ * @param string|null $language a software language code; the active one when null
+ * @return string
+ */
+function ws_written_day_month_pattern($language = null)
+{
+    return preg_replace('/^l,? |, l$/', '', ws_written_day_pattern(false, $language));
+}
+
+/**
+ * The same for a script: {1} stands for the day, {2} for the month's name.
+ * Pure.
+ *
+ * @param string|null $language a software language code; the active one when null
+ * @return string
+ */
+function ws_written_day_month_template($language = null)
+{
+    return strtr(ws_written_day_month_pattern($language), array('j' => '{1}', 'F' => '{2}', '\\' => ''));
+}
+
+/**
+ * A day and its month in the panel's language, without the year.
+ *
+ * @param int $time
+ * @return string
+ */
+function ws_written_day_month_label($time)
+{
+    return strtr(date(ws_written_day_month_pattern(), $time), array(
+        date('F', $time) => ws_recurrence_month_names()[(int) date('n', $time)],
+    ));
+}
+
+/**
  * @return array month number => name
  */
 function ws_recurrence_month_names()
@@ -449,8 +487,7 @@ function ws_recurrence_label($series)
             break;
 
         case 'yearly':
-            $detail = (int) date('j', $time) . ' ' . ws_recurrence_month_names()[(int) date('n', $time)];
-            $label = $say('Every year on {var:1}', 'Every {var:1} years on {var:2}', $detail);
+            $label = $say('Every year on {var:1}', 'Every {var:1} years on {var:2}', ws_written_day_month_label($time));
             break;
 
         default:
@@ -1585,6 +1622,7 @@ function ws_recurrence_js_strings()
         'repeat_weekly_on'      => ws_js_template('Every week on {var:1}', 1),
         'repeat_monthly_on'     => ws_js_template('Every month on day {var:1}', 1),
         'repeat_yearly_on'      => ws_js_template('Every year on {var:1}', 1),
+        'repeat_day_month'      => ws_written_day_month_template(),
         'repeat_n_days'         => ws_js_template('Every {var:1} days', 1),
         'repeat_n_weeks_on'     => ws_js_template('Every {var:1} weeks on {var:2}', 2),
         'repeat_n_months_on'    => ws_js_template('Every {var:1} months on day {var:2}', 2),

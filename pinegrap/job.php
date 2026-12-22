@@ -611,12 +611,19 @@ try {
 // process_order_cancellation() refuses an order that is already cancelled, so
 // two runs that overlap do no harm. The batch is capped so one tick of the
 // job never spends its whole budget here; the rest is picked up next time.
+//
+// After the job stood still for more than a day the sweep waits another day,
+// so the team can enter the transfers that came in meanwhile
+// (includes/fn/transfer_cancel_wait.php).
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
 
 if (
     ECOMMERCE
     and defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS')
     and (ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0)
     and pg_schema_has('orders', 'paid_at')
+    and pg_transfer_cancel_may_run(time())
 ) {
 
     $cancel_days = (int) ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS;

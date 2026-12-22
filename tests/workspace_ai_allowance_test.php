@@ -73,11 +73,11 @@ function test_workspace_ai_allowance_sentence_is_pinegraps_own()
 	$now = mktime(21, 0, 0, 12, 20, 2026);
 
 	$daily = ws_ai_quota_sentence('daily_tokens_used', 3 * 3600, $now);
-	pg_assert_same(lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => '00:00')), $daily, 'the day, with its renewal');
+	pg_assert_same(lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => pg_short_time_text($now + 3 * 3600, 'time'))), $daily, 'the day, with its renewal');
 	pg_assert_false(strpos($daily, 'Istanbul') !== false, 'not the gateway\'s words');
 
 	pg_assert_same(lang('Today\'s Pinegrap AI allowance is used up.'), ws_ai_quota_sentence('daily_tokens_used', 0, $now), 'the day, no Retry-After');
-	pg_assert_same(lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => '01.01.2027 00:00')),
+	pg_assert_same(lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => pg_short_time_text($now + 11 * 86400 + 3 * 3600))),
 		ws_ai_quota_sentence('month_budget', 11 * 86400 + 3 * 3600, $now), 'the month');
 	pg_assert_true(ws_ai_quota_sentence('call_too_large', 0, $now) !== '', 'a call too large');
 	pg_assert_true(ws_ai_quota_sentence('calls_running', 10, $now) !== '', 'calls running');

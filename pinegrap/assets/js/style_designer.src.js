@@ -367,7 +367,7 @@ const StyleDesigner = (function () {
     var _systemTabFetched = false;    // true once loadSystemTab has fetched at least once
 
     // ── Dirty tracking (for beforeunload warning + guarded navigation) ──
-    // isDirty() itself lives with the page-tabs code: it has to look at
+    // isDirty() and _pgLeaveAsks() live with the page-tabs code: they look at
     // every tab and at the shared design fields, not one tree snapshot.
     var _suppressUnloadWarn  = false; // flipped right before an intentional navigation
 
@@ -1289,6 +1289,7 @@ const StyleDesigner = (function () {
                                     _sharedSnapshots[sid] = _sdSharedTreeJSON(parsed);
                                     _sharedCache[sid].tree = st;
                                     _sharedDirty[sid] = true;
+                                    _pgLeaveOwnMark(sid);
                                     repaired.push(item.name || ('#' + sid));
                                 }
                             }
@@ -3319,7 +3320,9 @@ const StyleDesigner = (function () {
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
                     _cfSwitch('sd-cf-quiz', !!rec.quiz_question, _sdT('Quiz question')) +
                     (rec.quiz_question
-                        ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-answer" maxlength="255" placeholder="' + esc(_sdT('The correct answer')) + '" value="' + esc(rec.quiz_answer || '') + '">'
+                        ? '<textarea class="form-control form-control-sm mt-1 sd-cf-answer" rows="3" placeholder="' + esc(_sdT('The correct answer')) + '" aria-label="' + esc(_sdT('The correct answer')) + '">' + esc(rec.quiz_answer || '') + '</textarea>' +
+                          '<div class="fg-danger d-none sd-cf-answer-error" role="alert" style="font-size:.66rem;margin-top:3px;line-height:1.45"></div>' +
+                          _cfHint(esc(_sdT('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')))
                         : '') +
                     '</div></div>';
         }
@@ -4742,8 +4745,22 @@ const StyleDesigner = (function () {
             _cfRec(lead).quiz_question = !!el.checked;
             commit(true);
         });
+        // An answer longer than its column (255) is told under the box and
+        // not written: a cut one would be another right answer.
+        var answerFits = function (el) {
+            var length = Array.from(el.value.trim()).length;
+            var note = el.parentNode.querySelector('.sd-cf-answer-error');
+            note.textContent = length > 255 ? _sdT('The right answers do not fit and are not saved: {var:1} characters, at most 255. Shorten them; a choice may be named by its value.', [length]) : '';
+            note.classList.toggle('d-none', length <= 255);
+            el.classList.toggle('is-invalid', length > 255);
+            return length <= 255;
+        };
+        var answerBox = host.querySelector('.sd-cf-answer');
+        // Not through on(): it would keep an undo step for every letter.
+        if (answerBox) answerBox.addEventListener('input', function () { answerFits(answerBox); });
         on('sd-cf-answer', 'change', function (el) {
-            _cfRec(lead).quiz_answer = el.value;
+            if (!answerFits(el)) return;
+            _cfRec(lead).quiz_answer = el.value.trim();
             commit(false);
         });
     }
@@ -10939,7 +10956,7 @@ const StyleDesigner = (function () {
                     if (window.history.length > 1) window.history.back();
                     else window.location.href = '/';
                 };
-                if (!isDirty()) { goBack(); return; }
+                if (!_pgLeaveAsks()) { goBack(); return; }
                 if (typeof window.pgConfirm === 'function') {
                     window.pgConfirm({
                         title: _sdT('There are unpublished changes'),
@@ -48078,6 +48095,7 @@ const StyleDesigner = (function () {
                     if (typeof saveState === 'function') saveState();
                     _sharedCache[sid].tree = _buildExpressOrderStarterTree();
                     _sharedDirty[sid] = true;
+                    _pgLeaveOwnMark(sid);
                     _eoTreeObj = _sharedCache[sid].tree;
                     // Defer render + property-panel re-paint to next tick so
                     // the current renderProperties() invocation completes
@@ -89942,6 +89960,12 @@ const StyleDesigner = (function () {
         try { window.localStorage.removeItem(SD_SKETCH_NEW.prefix + _sdSketchNewTok); } catch (e) {}
     }
 
+    // Whether this unsaved design has a sketch: leaving drops it.
+    function _sdSketchNewHeld() {
+        if (!_sdSketchNewTok || (_design && _design.styleId)) return false;
+        try { return window.localStorage.getItem(SD_SKETCH_NEW.prefix + _sdSketchNewTok) !== null; } catch (e) { return false; }
+    }
+
     // A new design's first save gives it an id: its sketch (drawn before
     // the save, or the start's pages) moves to the id's key, so it is
     // still there once the design is saved.
@@ -97005,6 +97029,94 @@ const StyleDesigner = (function () {
         return false;
     }
 
+    // ── Leaving: what is there to lose
+    // What the editor itself opened with and nobody has saved: the blank
+    // page of a new design, the tabs, name and widgets a template fills in.
+    // isDirty() counts all of it, because a save has to write it; leaving
+    // loses nothing while it is as it was opened (_pgLeaveAsks()). Null once
+    // a save has written the design.
+    var _pgLeaveStart = null;
+
+    // Layouts the editor gave shared components by itself, by id: the row's
+    // tree it stood in for and the layout. A template's widgets have them,
+    // and a stored widget without a layout gets one when it is loaded. Kept
+    // with the row's tree, so a save, which changes that, ends it.
+    var _pgLeaveOwn = {};
+
+    function _pgLeaveOwnKey(sid) {
+        var c = _sharedCache[sid];
+        return JSON.stringify([_sharedSnapshots[sid] || '', _sdSharedTreeJSON(c && c.tree)]);
+    }
+    function _pgLeaveOwnMark(sid) { _pgLeaveOwn[sid] = _pgLeaveOwnKey(sid); }
+
+    // Whether a shared component holds an edit a person made.
+    function _pgLeaveSharedEdited() {
+        _sdSharedCatchEdits();
+        return Object.keys(_sharedDirty).some(function (k) {
+            return !!_sharedDirty[k] && _pgLeaveOwn[k] !== _pgLeaveOwnKey(k);
+        });
+    }
+
+    // The parts of a design never saved that no page and no design field
+    // holds, and that the first save writes: the tabs with their order and
+    // groups, the Prototype view's settings and flows.
+    function _pgLeaveLayout() {
+        return JSON.stringify([
+            _pages.map(function (p) { return [p.key, p.tabGroup || '']; }),
+            _pgTabGroups, _pgTabProto, _pgTabFlows
+        ]);
+    }
+
+    // A cached shared component besides its tree: its name and settings.
+    function _pgLeaveSharedMeta(c) {
+        return JSON.stringify([c.name || '', c.system_region_config || null]);
+    }
+
+    function _pgLeaveStartTake() {
+        var start = { pages: {}, style: _pgStyleJSON(), layout: _pgLeaveLayout(), meta: {} };
+        _pgReadFieldsIntoPage(_pgActivePage());
+        _pages.forEach(function (p) { if (p.page_id === 0) start.pages[p.key] = _pgBaselineOf(p); });
+        Object.keys(_sharedCache).forEach(function (k) {
+            var c = _sharedCache[k];
+            if (!c) return;
+            start.meta[k] = _pgLeaveSharedMeta(c);
+            if (_sharedDirty[k]) _pgLeaveOwnMark(k);
+        });
+        _pgLeaveStart = start;
+    }
+
+    // A step of the editor's own start that comes after it opened (a
+    // template's pages, the folder a link names). Work done before the step
+    // stays work: the start is taken again only when there was none.
+    function _pgLeaveFill(fn) {
+        var untouched = !_pgLeaveAsks();
+        fn();
+        if (untouched) _pgLeaveStartTake();
+    }
+
+    // Whether leaving the editor now would lose something a person did.
+    function _pgLeaveAsks() {
+        if (_sdComponentOnly()) return _pgLeaveSharedEdited();
+        // Typed in the code view and not in the tree yet.
+        _sdCodeFlush();
+        // _pgPageDirty() answers for a page never saved without reading them.
+        _pgReadFieldsIntoPage(_pgActivePage());
+        var start = _pgLeaveStart;
+        var style = _pgStyleJSON();
+        if (_styleBaseline !== null && style !== _styleBaseline && !(start && start.style === style)) return true;
+        if (Object.keys(_swFormColl).length) return true;
+        if (_pages.some(function (p) {
+            return _pgPageDirty(p) && !(start && p.page_id === 0 && start.pages[p.key] === _pgBaselineOf(p));
+        })) return true;
+        if (_pgLeaveSharedEdited()) return true;
+        if (!start || (_design && _design.styleId)) return false;
+        return start.layout !== _pgLeaveLayout() || _sdSketchNewHeld() ||
+            Object.keys(start.meta).some(function (k) {
+                return !!_sharedCache[k] && start.meta[k] !== _pgLeaveSharedMeta(_sharedCache[k]);
+            });
+    }
+    // ── end of leaving
+
     // ── Per-page settings ⇄ form fields ───────────────────────────────────
     // Inputs carrying `.sd-page-field[data-page-key]` (toolbar name, the
     // "This page" settings tab) and the hidden pg_comments* inputs the
@@ -98457,14 +98569,16 @@ const StyleDesigner = (function () {
             // A new design: its first, still blank page goes to the folder.
             var first = _pgActivePage();
             if (first && first.page_id === 0 && folder > 0) {
-                first.page_folder = folder;
-                _pgLoadPageIntoFields(first);
+                _pgLeaveFill(function () {
+                    first.page_folder = folder;
+                    _pgLoadPageIntoFields(first);
+                });
             }
             if (first && first.page_id === 0 && act.place === 'form') _pgStartPlaceForm();
             return;
         }
         if (act.kind === 'new_page') {
-            _pgTabsAddNew({ folder: folder });
+            _pgLeaveFill(function () { _pgTabsAddNew({ folder: folder }); });
             if (act.place === 'form') _pgStartPlaceForm();
             return;
         }
@@ -100639,7 +100753,7 @@ const StyleDesigner = (function () {
                     curtain.step(2);
                     whenCanvas(function () {
                         try {
-                            _pgTemplateApply(res);
+                            _pgLeaveFill(function () { _pgTemplateApply(res); });
                         } catch (e) {
                             console.error('[pg-template]', e);
                             curtain.fail('');
@@ -101320,6 +101434,7 @@ const StyleDesigner = (function () {
             delete p.page_name_redirect;
         });
         _styleBaseline = _pgStyleJSON();
+        _pgLeaveStart = null;
         _pgTabsRender();
         _pgTabsSyncUrl();
         // The tabs that got ids keep their places. Sent at once, since a new
@@ -102901,7 +103016,7 @@ const StyleDesigner = (function () {
         var target = url || (_design && _design.exitUrl) ||
                      ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/view_system_styles.php');
         var go = function () { _suppressUnloadWarn = true; _sdSketchNewDrop(); window.location.href = target; };
-        if (!isDirty()) { go(); return; }
+        if (!_pgLeaveAsks()) { go(); return; }
         if (typeof window.pgConfirm === 'function') {
             window.pgConfirm({
                 title: _sdT('There are unpublished changes'),
@@ -103041,7 +103156,7 @@ const StyleDesigner = (function () {
             window._pgUnloadBound = true;
             window.addEventListener('beforeunload', function (e) {
                 if (_suppressUnloadWarn) return;
-                if (!isDirty()) return;
+                if (!_pgLeaveAsks()) return;
                 e.preventDefault();
                 e.returnValue = '';
                 return '';
@@ -111155,6 +111270,9 @@ const StyleDesigner = (function () {
             initPanelResizes();
             initPanelDocking();
             initSettingsMenu();
+            // Only now: initAssetsPanel() writes the framework rows a design
+            // lacks (all of them on a new one) into its asset fields.
+            _pgLeaveStartTake();
             // Prefetch shared components referenced by the loaded tree so the
             // canvas shows them correctly on first render (not "Not found").
             var _initSharedIds = {};

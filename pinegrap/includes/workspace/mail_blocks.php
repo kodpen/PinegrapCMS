@@ -657,7 +657,7 @@ function ws_mail_blocks_html($blocks, $form)
 
         $rows .= '<div class="pg-list-row"><span class="pg-icon-tile pg-tone-gray" aria-hidden="true"><span class="bi bi-slash-circle"></span></span>'
             . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h($what) . '</span>'
-            . '<span class="pg-list-row-time">' . h(date('d.m.Y', (int) $block['created_at'])) . '</span></div>'
+            . '<span class="pg-list-row-time">' . h(pg_short_time_text((int) $block['created_at'], 'date')) . '</span></div>'
             . '<div class="pg-list-row-text">' . h($kind) . ' · ' . h($where) . '</div>'
             . (($form !== '') ? '<div class="pg-list-row-actions"><button type="submit" name="ws_mail_allow" value="' . (int) $block['id'] . '" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm">'
                 . h(lang('Allow again')) . '</button></div>' : '')

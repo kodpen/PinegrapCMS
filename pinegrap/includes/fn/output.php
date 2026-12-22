@@ -307,9 +307,12 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
             help_url = "' . escape_javascript($help_url) . '",
             translate = ' . encode_json($translate) . ';
         (function() {
-          const storedTheme = localStorage.getItem("pinegrap backend color scheme");
+          let storedTheme = null;
+          // Reading localStorage throws where the browser refuses storage;
+          // the page then follows the system.
+          try { storedTheme = localStorage.getItem("pinegrap backend color scheme"); } catch (e) {}
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          const theme = storedTheme || (prefersDark ? "dark" : "light");
+          const theme = (storedTheme && storedTheme !== "auto") ? storedTheme : (prefersDark ? "dark" : "light");
           document.documentElement.setAttribute("data-bs-theme", theme);
         })();   
     </script>

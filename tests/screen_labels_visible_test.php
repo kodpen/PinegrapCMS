@@ -36,14 +36,24 @@ function test_find_results_summary_sits_in_the_toolbar()
 function test_log_filters_say_what_they_filter()
 {
 	$screens = array(
-		'view_waf_log.php' => array('for="range"', 'for="category"', 'for="search"'),
-		'view_performance_log.php' => array('for="perf_log_search"', 'for="perf_log_range"', 'for="perf_log_area"'),
+		'view_waf_log.php' => array('for="search"'),
+		'view_performance_log.php' => array('for="perf_log_search"'),
 	);
 
 	foreach ($screens as $file => $fors) {
 		$source = screen_labels_source($file);
 		foreach ($fors as $for) {
 			pg_assert_true((bool) preg_match('/<label (class="input-group-text" ' . preg_quote($for, '/') . '|' . preg_quote($for, '/') . ' class="input-group-text")/', $source), $file . ': ' . $for . ' has a visible label');
+		}
+	}
+
+	// The selects are pg_filter_select()'s: an icon draws the visible label.
+	foreach (array(
+		'view_waf_log.php' => array('range' => 'Period', 'category' => 'Category'),
+		'view_performance_log.php' => array('range' => 'Period', 'area' => 'Area'),
+	) as $file => $selects) {
+		foreach ($selects as $name => $label) {
+			pg_assert_true((bool) preg_match("/pg_filter_select\('" . $name . "', .*'label' => lang\('" . $label . "'\), 'icon' => '/", screen_labels_source($file)), $file . ': ' . $name . ' has a visible label');
 		}
 	}
 

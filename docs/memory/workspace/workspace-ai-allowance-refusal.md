@@ -13,9 +13,9 @@ description: What a Pinegrap AI request does when the gateway refuses a call for
 - `calls_running`: a hold of `Retry-After` bounded to 5-60 s; the attempt counted for the call is given back, so it never gives the request up.
 
 ## What does the asker read?
-- `ws_ai_quota_sentence()` in the panel's language, e.g. "Today's Pinegrap AI allowance is used up. It renews at 00:00." (time = now + Retry-After, site time zone; the month's with date). `ws_ai_http_error()` returns it, so the Studio's site run and every `pg_ai_chat()` caller show it instead of "Pinegrap AI answered HTTP 429." with the gateway's English.
+- `ws_ai_quota_sentence()` in the panel's language, e.g. "Today's Pinegrap AI allowance is used up. It renews at 00:00." (time = now + Retry-After, site time zone and clock; the month's with the date in the site's order). `ws_ai_http_error()` returns it, so the Studio's site run and every `pg_ai_chat()` caller show it instead of "Pinegrap AI answered HTTP 429." with the gateway's English.
 - The gateway's English goes to the Site Log ("Pinegrap AI refused a call for the licence's allowance: …").
-- While held, a waiting request's line (`ws_ai_request_state()`) is "Waiting: <hold reason>. Next try: HH:MM.", the request taken before the hold included, never "Pinegrap AI is working on it".
+- While held, a waiting request's line (`ws_ai_request_state()`) is "Waiting: <hold reason>. Next try: <time>." (`ws_time_label()`: the day too when it is not today), the request taken before the hold included, never "Pinegrap AI is working on it".
 - A request asked during the hold waits for it to end, then runs.
 
 ## What happens to an answer an earlier step already wrote?

@@ -29,7 +29,7 @@ function erp_list_names_wrap_pins()
 		'includes/erp/drawer.php' => array(
 			'<h5 class="drawer-title text-break me-auto" id="erp_drawer_title"></h5>',
 		),
-		'erp_accounts.php' => array(
+		'includes/fn/erp_account_list.php' => array(
 			'data-pg-open>\' . h($account[\'title\']) . \'</a>\' . $output_edoc_flag, \'align-middle text-wrap text-break\'',
 		),
 		'erp_aging.php' => array(
@@ -99,7 +99,7 @@ function test_erp_list_names_wrap_no_cut_name_cells()
 {
 	$cut = array(
 		'includes/erp/drawer.php' => array('drawer-title text-truncate'),
-		'erp_accounts.php' => array('text-truncate align-middle chart_label'),
+		'includes/fn/erp_account_list.php' => array('text-truncate align-middle chart_label'),
 		'erp_aging.php' => array('text-nowrap text-truncate align-middle chart_label'),
 		'erp_cash.php' => array('text-truncate align-middle">\' . h($till[\'iban\'])'),
 		'erp_cheques.php' => array('class="text-truncate">\' . h((string) $row[\'account_title\'])', 'fg-secondary text-truncate">\' . h((string) $row[\'drawer\'])'),

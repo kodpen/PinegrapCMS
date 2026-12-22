@@ -60,5 +60,8 @@ function test_contact_user_link_rights_privacy_export_asks_the_user_screen()
 
 function test_contact_user_link_rights_workspace_user_tag_asks_the_user_screen()
 {
-	pg_assert_true(_contact_user_link_rights_pin('includes/workspace/refs.php', 'edit_user.php', 'pg_can_open_user(', 3) === 1);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
+
+	pg_assert_same(1, substr_count($source, "ws_record_address('user_account'"), 'the user screen is linked in one place');
+	pg_assert_same(1, preg_match("/pg_can_open_user\(array\('role' => \\\$viewer\['role'\]\), \\\$row\['user_role'\]\)\s*\?\s*ws_record_address\('user_account'/", $source), 'and only when it would open');
 }

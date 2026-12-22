@@ -215,6 +215,87 @@ function pg_backup_cloud_default_folder($hostname)
 
 
 /**
+ * The folder change the Backups card warns about: with the folder box empty
+ * the name follows the Hostname, so a new Hostname starts a new folder and
+ * the backups in the old one are no longer pruned. Pure.
+ *
+ * @param array $config pg_backup_remote_normalize() of a cloud destination
+ * @param string $hostname the site's Hostname now
+ * @return array|null array('old' => string, 'new' => string), or null while
+ *                    there is nothing to say
+ */
+function pg_backup_cloud_folder_change(array $config, $hostname)
+{
+    $known = isset($config['known_folder']) ? (string) $config['known_folder'] : '';
+
+    if (((string) $config['folder'] !== '') || ($known === '')) {
+        return null;
+    }
+
+    $new = pg_backup_cloud_default_folder($hostname);
+
+    return ($known === $new) ? null : array('old' => $known, 'new' => $new);
+}
+
+
+/**
+ * A destination's settings after a backup reached $folder, the one named
+ * after the Hostname. The last folder moves with every backup; the known one
+ * is only set the first time, so the card's warning stays until a person
+ * answers it. With a folder of its own nothing is kept. Pure.
+ *
+ * @param array $config pg_backup_remote_normalize() of a cloud destination
+ * @param string $folder the folder the backup went to
+ * @return array array('config' => array, 'left' => string) -- left: the
+ *               folder the backups went to before, '' when it is the same
+ */
+function pg_backup_cloud_folder_sent(array $config, $folder)
+{
+    if ($config['folder'] !== '') {
+        return array('config' => $config, 'left' => '');
+    }
+
+    $before = $config['sent_folder'];
+    $config['sent_folder'] = (string) $folder;
+
+    if ($config['known_folder'] === '') {
+        $config['known_folder'] = (string) $folder;
+    }
+
+    return array('config' => $config, 'left' => (($before !== '') && ($before !== (string) $folder)) ? $before : '');
+}
+
+
+/**
+ * A destination's settings as a save of the Backups card keeps them: the
+ * kept folder names stay with the account they belong to, and "Continue with
+ * the new folder" makes the name it showed the known one. An answer about a
+ * name the Hostname no longer gives counts for nothing. Pure.
+ *
+ * @param array $posted pg_backup_remote_normalize() of the form
+ * @param array $stored pg_backup_remote_normalize() of the stored settings
+ * @param string $continue the new folder the pressed button named, '' for none
+ * @param string $hostname the site's Hostname now
+ * @return array
+ */
+function pg_backup_cloud_folder_saved(array $posted, array $stored, $continue, $hostname)
+{
+    $same_account = ($posted['connection_id'] === $stored['connection_id']);
+
+    $posted['known_folder'] = $same_account ? $stored['known_folder'] : '';
+    $posted['sent_folder'] = $same_account ? $stored['sent_folder'] : '';
+
+    $change = pg_backup_cloud_folder_change($posted, $hostname);
+
+    if (($change !== null) && ((string) $continue === $change['new'])) {
+        $posted['known_folder'] = $change['new'];
+    }
+
+    return $posted;
+}
+
+
+/**
  * The parts a file of $size bytes is sent in.
  *
  * @param int $size
@@ -411,6 +492,59 @@ function pg_backup_cloud_folder_segments(array $config)
     }
 
     return explode('/', $folder);
+}
+
+
+/**
+ * Keep where a backup was sent, and write one Site Log line when it is the
+ * first one in a new folder.
+ *
+ * Sending takes minutes and the settings may be saved meanwhile, so the row
+ * is read again and written only while it still holds what was read; a save
+ * that chose another destination, account or folder wins.
+ *
+ * @param string $type a key of pg_backup_cloud_types()
+ * @param array $config the settings the backup was sent with
+ * @return void
+ */
+function pg_backup_cloud_folder_record($type, array $config)
+{
+    if ($config['folder'] !== '') {
+        return;
+    }
+
+    $settings = pg_backup_settings(true);
+    $remote = pg_backup_remote_decode($settings['backup_remote_settings']);
+
+    if (($settings['backup_remote_type'] !== $type)
+        || ($remote[$type]['connection_id'] !== $config['connection_id'])
+        || ($remote[$type]['folder'] !== '')
+    ) {
+        return;
+    }
+
+    $folder = implode('/', pg_backup_cloud_folder_segments($config));
+    $sent = pg_backup_cloud_folder_sent($remote[$type], $folder);
+
+    if ($sent['config'] === $remote[$type]) {
+        return;
+    }
+
+    $remote[$type] = $sent['config'];
+
+    db("UPDATE config SET backup_remote_settings = '" . escape(pg_backup_remote_encode($remote)) . "'
+        WHERE backup_remote_settings = '" . escape($settings['backup_remote_settings']) . "'");
+
+    $kept = (mysqli_affected_rows(db::$con) > 0);
+
+    pg_backup_settings(true);
+
+    if ($kept && ($sent['left'] !== '')) {
+        log_activity(lang(array(
+            'string' => 'The backups to {var:1} now go to the folder {var:2}. The earlier ones stay in the folder {var:3} and are no longer deleted automatically.',
+            'vars'   => array(pg_backup_cloud_types()[$type]['label'], $folder, $sent['left']),
+        )), 'SYSTEM');
+    }
 }
 
 

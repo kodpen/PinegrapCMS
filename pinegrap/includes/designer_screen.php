@@ -4321,6 +4321,12 @@ function pg_designer_screen_post($ctx)
     foreach ($cf_plan['again'] as $cf_page_id) {
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids));
     }
+    foreach (pg_cf_quiz_refused() as $cf_label) {
+        $warnings[] = lang(array(
+            'string' => 'The right answers of the field "{var:1}" do not fit in 255 characters and were not saved. The answer it had stays; a field that had none is not scored.',
+            'vars'   => array(strip_tags($cf_label)),
+        ));
+    }
 
     // The "Use as a collection" switch of a form a Form List View or Form
     // Item View widget shows: written to that form alone, for a person who
