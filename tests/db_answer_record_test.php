@@ -66,6 +66,7 @@ function test_db_answer_record_due_once_an_hour()
 	pg_assert_true(pg_db_answer_record_due(null, 1700000000), 'never run');
 	pg_assert_false(pg_db_answer_record_due(array('checked_at' => 1000), 1000 + 3599), 'within the hour');
 	pg_assert_true(pg_db_answer_record_due(array('checked_at' => 1000), 1000 + 3600), 'an hour on');
+	pg_assert_true(pg_db_answer_record_due(array('checked_at' => 1000 + 7200), 1000), 'a stamp in the future (the clock was set back) does not stop the run until then');
 }
 
 function test_db_answer_slow_row_reads_the_last_six_hours()
@@ -105,4 +106,47 @@ function test_db_answer_day_label()
 	pg_assert_same('', pg_db_answer_day_label(null));
 	pg_assert_contains('–22 ms', pg_db_answer_day_label(array('low' => 4.1, 'high' => 22.0, 'runs' => 3)));
 	pg_assert_contains('4.1', pg_db_answer_day_label(array('low' => 4.1, 'high' => 22.0, 'runs' => 3)));
+}
+
+function test_db_answer_day_label_one_figure()
+{
+	$one = pg_db_answer_day_label(array('low' => 6.2, 'high' => 6.2, 'runs' => 1));
+	pg_assert_contains(pg_db_answer_ms(6.2) . ' ms', $one, 'one run prints its figure');
+	pg_assert_false(strpos($one, '–') !== false, 'one run is no range: ' . $one);
+
+	$same = pg_db_answer_day_label(array('low' => 6.21, 'high' => 6.24, 'runs' => 2));
+	pg_assert_false(strpos($same, '–') !== false, 'two runs that print alike are no range: ' . $same);
+}
+
+function test_db_answer_hourly_run_leaves_a_held_lock_alone()
+{
+	$path = pg_db_answer_record_path();
+	$kept = is_file($path) ? file_get_contents($path) : null;
+
+	if (!is_dir(dirname($path))) {
+		@mkdir(dirname($path), 0755, true);
+	}
+
+	file_put_contents($path, json_encode(array('checked_at' => 1000, 'medians' => array())));
+
+	// Another tick holds the run.
+	$held = fopen($path . '.lock', 'c');
+	flock($held, LOCK_EX);
+
+	pg_db_answer_hourly_run(function ($sql) {
+		return true;
+	});
+
+	$after = pg_db_answer_record_read();
+
+	flock($held, LOCK_UN);
+	fclose($held);
+
+	if ($kept === null) {
+		@unlink($path);
+	} else {
+		file_put_contents($path, $kept);
+	}
+
+	pg_assert_same(1000, $after['checked_at'], 'a tick that finds the run held does not stamp or measure');
 }
