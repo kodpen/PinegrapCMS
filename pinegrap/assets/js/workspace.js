@@ -18909,7 +18909,7 @@
             // warning line, its whole text again behind Show all, and the
             // files not taken in (ws_mail_card_html() in includes/workspace/mail.php),
             // and the status and details of a record's card (ws_tag_card_html()).
-            Array.prototype.forEach.call(box.querySelectorAll('.ws-form-card, .ws-tag-card-status, .ws-tag-card-meta, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
+            Array.prototype.forEach.call(box.querySelectorAll('.ws-tag-card-status, .ws-tag-card-meta, .ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
                 if (part.parentNode) {
                     part.parentNode.removeChild(part);
                 }

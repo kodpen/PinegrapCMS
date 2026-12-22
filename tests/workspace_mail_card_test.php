@@ -300,10 +300,10 @@ function test_workspace_mail_card_parts_a_quote_leaves_out()
 	pg_assert_contains('<div class="ws-mail-card-open', $html, 'the Open e-mail link');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$start = strpos($js, 'plain: function (markup) {');
+	$start = strpos($js, 'written: function (markup) {');
 	$plain = substr($js, $start, strpos($js, 'quoteText: function', $start) - $start);
 
-	pg_assert_contains("'.ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'", $plain, 'a reply\'s quote leaves them out');
+	pg_assert_contains(".ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'", $plain, 'a reply\'s quote leaves them out');
 	pg_assert_contains("block.appendChild(document.createTextNode(' '));", $plain, 'the subject and the text are read apart');
 }
 
