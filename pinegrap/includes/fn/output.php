@@ -2668,6 +2668,48 @@ function pg_output_page_title($title)
     return htmlspecialchars($title, ENT_QUOTES, 'UTF-8', false) . ' - ';
 }
 
+/**
+ * What a tab title says between the screen's name and the host: the software
+ * and its version, nothing under a private label. Pure.
+ *
+ * @param bool   $private_label PRIVATE_LABEL
+ * @param string $version       get_short_version()
+ * @return string
+ */
+function pg_panel_software_title($private_label, $version)
+{
+    return $private_label ? '' : trim('Pinegrap ' . $version) . ' | ';
+}
+
+/**
+ * The application name of a staff screen, escaped for the head. A browser
+ * offers it as the name of a shortcut, so under a private label it is the
+ * site's name: the organization name, else the host. Pure.
+ *
+ * @param bool        $private_label PRIVATE_LABEL
+ * @param string|null $organization  ORGANIZATION_NAME
+ * @param string      $host
+ * @return string
+ */
+function pg_panel_application_name($private_label, $organization, $host)
+{
+    return $private_label ? pg_panel_secure_site_name($organization, $host) : 'Pinegrap CMS';
+}
+
+/**
+ * The brand's logo under a private label, for the link of the panel's bar.
+ * Its shape is not known: backend.src.css (.pg-brand-logo) fits it into the
+ * bar in its own proportions. Pure.
+ *
+ * @param string $url  LOGO_URL
+ * @param string $name what the picture stands for, already escaped
+ * @return string HTML
+ */
+function pg_panel_brand_logo($url, $name)
+{
+    return '<span class="pg-brand-logo"><img src="' . h($url) . '" alt="' . $name . '"></span>';
+}
+
 function output_header_secure($properties = false)
 {
     // Messages printed from here on are panel markup (liveform::panel_output()).
@@ -2675,12 +2717,8 @@ function output_header_secure($properties = false)
         define('PG_PANEL_OUTPUT', true);
     }
 
-    $software_title = '';
-    if (!defined('PRIVATE_LABEL') or !PRIVATE_LABEL) {
-        $software_title = trim('Pinegrap ' . get_short_version()) . ' | ';
-    } else {
-        $software_title = ' | ';
-    }
+    $private_label = (defined('PRIVATE_LABEL') && PRIVATE_LABEL);
+    $software_title = pg_panel_software_title($private_label, get_short_version());
 
     $output_body_class = '';
     if (isset($properties['extra classes'])) {
@@ -2700,7 +2738,7 @@ function output_header_secure($properties = false)
     $output_visitor = pg_panel_secure_visitor(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff());
     $output_organization = defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '';
     $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
-    $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : 'Pinegrap CMS';
+    $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : pg_panel_application_name($private_label, $output_organization, $output_host);
 
     $output = '<!DOCTYPE html>
 <html lang="' . h(lang(array('info' => ''))) . '">
@@ -2925,12 +2963,8 @@ function output_header($properties = false)
         $output_menu_title = ' (Ctrl+D | &#x2318;+D)';
     }
 
-    $software_title = '';
-    if (!defined('PRIVATE_LABEL') or !PRIVATE_LABEL) {
-        $software_title = trim('Pinegrap ' . get_short_version()) . ' | ';
-    } else {
-        $software_title = ' | ';
-    }
+    $private_label = (defined('PRIVATE_LABEL') && PRIVATE_LABEL);
+    $software_title = pg_panel_software_title($private_label, get_short_version());
 
 
 
@@ -3058,6 +3092,7 @@ function output_header($properties = false)
 
     $output_software_metanames = '';
     $output_logo = '';
+    $output_application = pg_panel_application_name($private_label, defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '', HOSTNAME);
 
     if (!defined('PRIVATE_LABEL') or PRIVATE_LABEL == false) {
         $output_software_metanames = '<link rel="manifest" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/manifest.php">';
@@ -3069,7 +3104,7 @@ function output_header($properties = false)
             . pg_logo_markup()
             . '</span>';
     } else {
-        $output_logo = '<li class="nav-item"><a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/welcome.php"' . $output_parent_target . ' type="button" class="nav-link p-0 me-1 position-relative overflow-hidden" style="width:39.97px;;height:39.99px;border-radius:2px;"><img src="' . h(LOGO_URL) . '" style="object-fit: scale-down;height: inherit;width: inherit;transform: rotate3d(0, 1, 0, 180deg);" border="0" alt="logo" title="" /></a></li>';
+        $output_logo = pg_panel_brand_logo(LOGO_URL, $output_application);
     }
 
     // Carries its own list wrapper so the whole group disappears when there is
@@ -3507,7 +3542,7 @@ function output_header($properties = false)
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
         <title>' . $software_page_title . $software_title . h($_SERVER['HTTP_HOST']) . ' </title>
-        <meta name="application-name" content="Pinegrap CMS">
+        <meta name="application-name" content="' . $output_application . '">
         <meta name="color-scheme" content="light dark">
         ' . $output_software_metanames . '
         <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url(isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '')) . '">
