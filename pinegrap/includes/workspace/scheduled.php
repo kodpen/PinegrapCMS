@@ -3760,9 +3760,121 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
 }
 
 /**
+ * The key a flow is started under by a start waiting in the queue: the row's
+ * number and the second it was written, the same however often the row is
+ * taken (ws_flow_runs.start_key is unique per flow). The number alone may
+ * come again once the table was emptied. An event's start gets none: its key
+ * is the event's (ws_flow_anchor_start()). Pure.
+ *
+ * @param array $item a ws_scheduled_queue row
+ * @return string '' for an event's start
+ */
+function ws_scheduled_queue_start_key($item)
+{
+    $carried = json_decode((string) ($item['context'] ?? ''), true);
+
+    if (is_array($carried) && ((string) ($carried['event'] ?? '') !== '')) {
+        return '';
+    }
+
+    return 'queue:' . (int) $item['id'] . '-' . (int) $item['created_at'];
+}
+
+/**
+ * What a start in the queue carries, with the run it began and whether that
+ * run was a flow's anchor: an action may be converted into a flow before its
+ * row is taken again. Pure.
+ *
+ * @param string|null $context ws_scheduled_queue.context
+ * @param int         $run_id  ws_scheduled_runs id
+ * @param bool        $anchor  the run starts a flow
+ * @return string '' when the column (TEXT, 65535 bytes) cannot hold it
+ */
+function ws_scheduled_queue_context_with_run($context, $run_id, $anchor)
+{
+    $carried = json_decode((string) $context, true);
+    $carried = is_array($carried) ? $carried : array();
+    $carried['run_id'] = (int) $run_id;
+    $carried['run_anchor'] = $anchor ? 1 : 0;
+    $text = json_encode($carried, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    return (is_string($text) && (strlen($text) <= 65535)) ? $text : '';
+}
+
+/**
+ * Writes the run a start began on its row in the queue, before the run does
+ * anything: a row taken again after its request died knows by it what was
+ * begun (ws_scheduled_queue_again()).
+ *
+ * @param int  $queue_id ws_scheduled_queue id
+ * @param int  $run_id   ws_scheduled_runs id
+ * @param bool $anchor   the run starts a flow
+ */
+function ws_scheduled_queue_began($queue_id, $run_id, $anchor)
+{
+    if (((int) $queue_id <= 0) || !ws_scheduled_join_ready()) {
+        return;
+    }
+
+    $context = ws_scheduled_queue_context_with_run(db_value("SELECT context FROM ws_scheduled_queue WHERE id = '" . (int) $queue_id . "'"), $run_id, $anchor);
+
+    if ($context !== '') {
+        db("UPDATE ws_scheduled_queue SET context = '" . e($context) . "' WHERE id = '" . (int) $queue_id . "'");
+    }
+}
+
+/**
+ * What a start taken from the queue does, by the run it began when it was
+ * taken before. A run that ended is not repeated: only the row was left
+ * open. A flow's anchor goes on with its run, since the start key finds the
+ * flow run already started. An action that stopped half way may have posted
+ * or sent already, so it is not tried again, as a flow's box is not
+ * (ws_flow_stale_action()). Pure.
+ *
+ * @param array|null $run    id, finished_at; null when none was begun
+ * @param bool       $anchor the run was begun to start a flow
+ * @return string run | resume | done | stopped
+ */
+function ws_scheduled_queue_again($run, $anchor)
+{
+    if (!is_array($run)) {
+        return 'run';
+    }
+
+    if ((int) $run['finished_at'] > 0) {
+        return 'done';
+    }
+
+    return $anchor ? 'resume' : 'stopped';
+}
+
+/**
+ * Ends the run of an action whose request died half way: failed, told as
+ * any failed run is.
+ *
+ * @param array $row the action, decoded
+ * @param array $run ws_scheduled_runs row: id, started_at
+ */
+function ws_scheduled_queue_stopped($row, $run)
+{
+    $now = time();
+    $steps = array(array('step' => 'action', 'ok' => false, 'text' => lang('The action stopped half way and may have done its work, so it was not tried again.')));
+
+    db("UPDATE ws_scheduled_runs SET finished_at = '" . $now . "', status = 'failed', detail = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE)) . "'
+        WHERE id = '" . (int) $run['id'] . "'");
+    db("UPDATE ws_scheduled_actions SET last_run_at = '" . $now . "', run_count = run_count + 1,
+            running_at = IF(running_at = '" . (int) $run['started_at'] . "', 0, running_at)
+        WHERE id = '" . (int) $row['id'] . "'");
+
+    ws_scheduled_report($row, 'failed', $steps, ws_scheduled_run_news($row, $run['id'], 'failed', false));
+}
+
+/**
  * Takes one start from the queue and runs its action. A paused or finished
  * action does not run, and its history says that a chain reached it; one
- * that is running already is tried again half a minute later.
+ * that is running already is tried again half a minute later. A row taken
+ * before by a request that died does not do its work a second time
+ * (ws_scheduled_queue_again()).
  *
  * @param array $item a ws_scheduled_queue row
  * @return string ran | skipped | failed | ''
@@ -3781,6 +3893,8 @@ function ws_scheduled_queue_take($item)
         'depth'            => (int) $item['depth'],
         'source_action_id' => (int) $item['source_action_id'],
         'source_run_id'    => (int) $item['source_run_id'],
+        'queue_id'         => (int) $item['id'],
+        'start_key'        => ws_scheduled_queue_start_key($item),
     );
 
     // A start a join wrote: who joined, and where.
@@ -3796,6 +3910,25 @@ function ws_scheduled_queue_take($item)
             $context['event_payload'] = is_array($carried['payload'] ?? null) ? $carried['payload'] : array();
             $context['event_id'] = (int) ($carried['event_id'] ?? 0);
         }
+    }
+
+    // Taken before, by a request that died: the run it began.
+    $begun = (is_array($carried) && ((int) ($carried['run_id'] ?? 0) > 0))
+        ? db_item("SELECT id, started_at, finished_at FROM ws_scheduled_runs WHERE id = '" . (int) $carried['run_id'] . "' AND action_id = '" . (int) $item['action_id'] . "'") : null;
+    $again = $target ? ws_scheduled_queue_again($begun, is_array($carried) && !empty($carried['run_anchor'])) : 'run';
+
+    if (($again === 'done') || ($again === 'stopped')) {
+        if ($again === 'stopped') {
+            ws_scheduled_queue_stopped($target, $begun);
+        }
+
+        db("UPDATE ws_scheduled_queue SET status = 'done' WHERE id = '" . (int) $item['id'] . "'");
+
+        return ($again === 'stopped') ? 'failed' : '';
+    }
+
+    if ($again === 'resume') {
+        $context['run_id'] = (int) $begun['id'];
     }
 
     if (!$target || ($target['status'] !== 'active')) {
@@ -3864,7 +3997,7 @@ function ws_scheduled_record_run($row, $status, $steps, $context, $message_id, $
  *
  * @param int   $id
  * @param bool  $by_hand run at once, whatever its time
- * @param array $context trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas)
+ * @param array $context trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
  * @return string ran | skipped | failed | '' (not run: somebody else has it)
  */
 function ws_scheduled_execute($id, $by_hand = false, $context = array())
@@ -3932,9 +4065,18 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => $info ? (string) $info['label'] : $fill['event']);
     }
 
-    // The run is written first, so a start it hands on can name it.
-    $run_id = ws_scheduled_record_run($row, 'done', array(), $context, 0, $now);
+    // The run is written first, so a start it hands on can name it, and its
+    // row in the queue is told. A row taken again goes on with its run.
+    $resumed = (int) ($context['run_id'] ?? 0) > 0;
+    $run_id = $resumed ? (int) $context['run_id'] : ws_scheduled_record_run($row, 'done', array(), $context, 0, $now);
     db("UPDATE ws_scheduled_runs SET finished_at = 0 WHERE id = '" . $run_id . "'");
+
+    // Only once the run reads as open: a row naming one that reads as ended
+    // would not be carried out again (ws_scheduled_queue_again()).
+    if (!$resumed) {
+        ws_scheduled_queue_began((int) ($context['queue_id'] ?? 0), $run_id, (int) ($row['flow_id'] ?? 0) > 0);
+    }
+
     $fill['run_id'] = $run_id;
 
     // A workspace event this run causes starts the actions waiting for it
@@ -4045,8 +4187,9 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     db(ws_scheduled_finish_sql($row, $new_status, $next, $finished));
 
     // A converted anchor that started its flow tells how it went once the
-    // flow's run ends (ws_flow_anchor_run_ended()).
-    if (($flow_run === 0) || !ws_scheduled_anchor_converted($row)) {
+    // flow's run ends (ws_flow_anchor_run_ended()), and so does one taken
+    // again whose flow was started already.
+    if ((($flow_run === 0) && !($resumed && ($status === 'done'))) || !ws_scheduled_anchor_converted($row)) {
         ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news($row, $run_id, $status, $by_hand));
     }
 
