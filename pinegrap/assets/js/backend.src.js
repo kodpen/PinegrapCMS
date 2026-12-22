@@ -623,6 +623,24 @@ window.pgSettingsFoldOpenKeys = function (scope) {
     }
 })();
 
+// The height of the sticky save bar, for the window's bottom scroll padding
+// (backend.src.css): the bar has one row or, with three buttons on a phone,
+// three, and the control Tab brings in has to stop above it.
+$(function () {
+    var nav = document.querySelector('nav.buttons.navigation.position-sticky, .position-sticky > nav.buttons.navigation');
+    var bar = nav ? nav.closest('.position-sticky') : null;
+
+    if (!bar || typeof window.ResizeObserver !== 'function') {
+        return;
+    }
+
+    new window.ResizeObserver(function () {
+        var height = bar.offsetHeight + (parseFloat(window.getComputedStyle(bar).bottom) || 0);
+
+        document.documentElement.style.setProperty('--pg-save-bar-h', Math.ceil(height) + 'px');
+    }).observe(bar);
+});
+
 // The folded rows of a settings pane: a click on a row's head opens it and
 // folds the others, as one row is open at a time; a second click folds it.
 // pgSettingsFoldReveal() opens the row an element sits in, for every way
