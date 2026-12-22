@@ -30,14 +30,14 @@ function test_messages_calendar_filters()
 
 function test_messages_calendar_days()
 {
-	$week = pg_messages_calendar_days('week', '2026-11-14');
+	$week = pg_messages_calendar_days('week', '2026-11-14', 1);
 
 	pg_assert_same(7, count($week), 'a week has seven days');
 	pg_assert_same('2026-11-09', $week[0]['date'], 'it starts on Monday');
 	pg_assert_same('2026-11-15', $week[6]['date'], 'it ends on Sunday');
 	pg_assert_true($week[5]['weekend'] && !$week[4]['weekend'], 'Saturday is a weekend, Friday is not');
 
-	$month = pg_messages_calendar_days('month', '2026-11-14');
+	$month = pg_messages_calendar_days('month', '2026-11-14', 1);
 
 	pg_assert_same('2026-10-26', $month[0]['date'], 'the month starts on the Monday of its first week');
 	pg_assert_same('2026-12-06', end($month)['date'], 'and ends on the Sunday of its last');
@@ -93,7 +93,7 @@ function test_messages_calendar_clashes_mark_same_group_same_hour()
 
 function test_messages_calendar_bucket_by_day_and_hour()
 {
-	$days = pg_messages_calendar_days('week', '2026-11-14');
+	$days = pg_messages_calendar_days('week', '2026-11-14', 1);
 	$buckets = pg_messages_calendar_bucket(array(
 		array('at' => strtotime('2026-11-10 14:30:00'), 'title' => 'B'),
 		array('at' => strtotime('2026-11-10 09:00:00'), 'title' => 'A'),
@@ -126,7 +126,7 @@ function test_messages_calendar_month_title()
 
 function test_messages_calendar_week_chip_keeps_its_clock()
 {
-	$days = pg_messages_calendar_days('week', '2026-11-16');
+	$days = pg_messages_calendar_days('week', '2026-11-16', 1);
 	$at = strtotime('2026-11-17 09:30:00');
 	$html = pg_messages_calendar_grid_html('week', $days, pg_messages_calendar_bucket(array(array('kind' => 'mail', 'at' => $at, 'title' => 'Alone', 'url' => 'x', 'groups' => array(), 'clash' => array())), $days), '2026-11-14', pg_messages_calendar_weekdays(), 'messages_sends.php?view=calendar');
 

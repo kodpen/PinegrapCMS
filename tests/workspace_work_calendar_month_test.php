@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 /**
  * ws_calendar() for a board holder over the given rows.
  *
- * @param array $asked month, person, zone, tasks (ws_tasks rows with people), messages (unix times)
+ * @param array $asked month, person, language, zone, tasks (ws_tasks rows with people), messages (unix times)
  * @return array|null null where no process can be started
  */
 function workspace_work_calendar_test_run($asked)
@@ -41,7 +41,17 @@ define('WS_DEFAULT_TASK_MINUTES', 60);
 $asked = json_decode(base64_decode($argv[2]), true);
 date_default_timezone_set($asked['zone'] ?? 'UTC');
 
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function lang($text)
+{
+	global $asked;
+
+	// The panel's language, which the week's first day is read from.
+	if (is_array($text) && isset($text['info'])) {
+		return $asked['language'] ?? 'tr';
+	}
+
+	return is_array($text) ? $text['string'] : $text;
+}
 function e($text) { return (string) $text; }
 function db_items($sql)
 {
@@ -113,6 +123,8 @@ function ws_minutes_label($minutes) { return $minutes . ' min'; }
 function ws_day_label($date) { return $date; }
 function ws_weekday_short_names() { return array(1 => 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'); }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php';
 
@@ -181,6 +193,31 @@ function test_workspace_work_calendar_people_keep_their_figures_beside_a_picked_
 	pg_assert_same(array(2 => 3, 1 => 2, 3 => 0), $figures, 'everyone\'s own tasks');
 	pg_assert_same(2, $month['totals']['tasks'], 'the month\'s figures are the picked person\'s');
 	pg_assert_same(array(), $month['weeks'][1]['1']['tasks'], 'the grid shows no task of somebody else');
+}
+
+// The weeks, their heads and the weekend follow the language's first day.
+function test_workspace_work_calendar_weeks_start_on_the_language_s_first_day()
+{
+	$starts = array(
+		'tr' => array('2030-04-29', '2030-06-02', 'Mon', array(5, 6)),
+		'en' => array('2030-04-28', '2030-06-01', 'Sun', array(0, 6)),
+		'ar' => array('2030-04-27', '2030-05-31', 'Sat', array(0, 1)),
+	);
+
+	foreach ($starts as $language => $expected) {
+		$month = workspace_work_calendar_test_run(array('month' => '2030-05', 'language' => $language));
+
+		if ($month === null) {
+			return;
+		}
+
+		$weeks = $month['weeks'];
+		$last = end($weeks);
+		$weekend = array_keys(array_filter(array_column($weeks[1], 'weekend')));
+
+		pg_assert_same($expected, array($weeks[0][0]['date'], $last[6]['date'], $month['weekdays'][0], $weekend), $language);
+		pg_assert_same(array(7, 7), array(count($last), count($month['weekdays'])), 'whole weeks, ' . $language);
+	}
 }
 
 // A zone half an hour off the hour: midnight falls inside a clock hour of

@@ -182,3 +182,57 @@ function test_calendar_whole_weeks_read_the_panel_language_when_no_day_is_given(
 {
 	pg_assert_same(pg_list_period_whole_weeks('2026-11', pg_list_period_week_first_day()), pg_list_period_whole_weeks('2026-11'));
 }
+
+/**
+ * The weekday heads of a server-drawn grid: name => whether it is marked as
+ * a weekend, in the order of the columns.
+ */
+function calendar_whole_weeks_test_heads($html)
+{
+	$start = strpos($html, '<div class="ws-cal-head"');
+	preg_match_all('~<div( class="ws-cal-weekend")?>([^<]*)</div>~', substr($html, $start, strpos($html, '<div class="ws-cal-grid"') - $start), $found, PREG_SET_ORDER);
+	$heads = array();
+
+	foreach ($found as $head) {
+		$heads[$head[2]] = ($head[1] !== '');
+	}
+
+	return $heads;
+}
+
+function test_calendar_whole_weeks_server_drawn_heads_stand_over_their_days()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_calendar.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/render.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_calendar.php');
+
+	$weekend = array(lang('Mon') => false, lang('Tue') => false, lang('Wed') => false, lang('Thu') => false, lang('Fri') => false, lang('Sat') => true, lang('Sun') => true);
+	$names = array_keys($weekend);
+
+	foreach (array(1 => 0, 0 => 6, 6 => 5) as $first_day => $at) {
+		$heads = array();
+
+		foreach (array_merge(array_slice($names, $at), array_slice($names, 0, $at)) as $name) {
+			$heads[$name] = $weekend[$name];
+		}
+
+		foreach (array('week', 'month') as $view) {
+			$days = pg_messages_calendar_days($view, '2026-11-14', $first_day);
+			$html = pg_messages_calendar_grid_html($view, $days, array(), '2026-11-14', pg_messages_calendar_weekdays(), 'messages_sends.php?view=calendar');
+			pg_assert_same($heads, calendar_whole_weeks_test_heads($html), 'Sends, ' . $view . ' from ' . $first_day);
+		}
+
+		$html = ws_wtable_calendar_grid_html(ws_wtable_calendar_days('2026-11', '2026-11-14', $first_day), array('days' => array()), '', '');
+		pg_assert_same($heads, calendar_whole_weeks_test_heads($html), 'Data table from ' . $first_day);
+	}
+}
+
+function test_calendar_whole_weeks_no_screen_counts_its_own()
+{
+	foreach (array('includes/fn/messages_calendar.php', 'includes/workspace/calendar.php', 'includes/workspace/my_calendar.php', 'includes/workspace/wtable_calendar.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_list_period_whole_weeks(', $source, $file);
+		pg_assert_same(0, preg_match("/7 - \\(int\\)|format\\('N'\\) - 1|\\)\\) - 1\\) \\. ' days'/", $source), 'no week of its own in ' . $file);
+	}
+}

@@ -44,17 +44,20 @@ function ws_my_calendar_view($view)
 
 /**
  * The days a view covers around a day it is anchored on, and where the
- * previous and next buttons go. A month is drawn in whole weeks, Monday
- * first, like the Work Calendar; a week runs Monday to Sunday; the list runs
- * WS_MY_CALENDAR_LIST_DAYS days from the anchor. Pure.
+ * previous and next buttons go. A month is drawn in whole weeks, like the
+ * Work Calendar, and a week is seven days, both from the day the week starts
+ * on (pg_list_period_whole_weeks()); the list runs WS_MY_CALENDAR_LIST_DAYS
+ * days from the anchor. Pure when $first_day is given.
  *
  * @param string $view   ws_my_calendar_view()
  * @param string $anchor Y-m-d ('' or a bad date: $today)
  * @param string $today  Y-m-d
+ * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6;
+ *                       the panel language's when null
  * @return array view, anchor, from, to (Y-m-d, both included), prev, next
  *               (anchors), month (Y-m, the month view's month)
  */
-function ws_my_calendar_range($view, $anchor, $today)
+function ws_my_calendar_range($view, $anchor, $today, $first_day = null)
 {
     $view = ws_my_calendar_view($view);
     $anchor = is_string($anchor) ? $anchor : '';
@@ -67,13 +70,9 @@ function ws_my_calendar_range($view, $anchor, $today)
     $shift = function ($date, $modify) {
         return date('Y-m-d', strtotime($date . ' 12:00:00 ' . $modify));
     };
-    $monday = function ($date) use ($shift) {
-        return $shift($date, '-' . ((int) date('N', strtotime($date . ' 12:00:00')) - 1) . ' days');
-    };
 
     if ($view === 'week') {
-        $from = $monday($anchor);
-        $to = $shift($from, '+6 days');
+        list($from, , , , , , $to) = pg_list_period_whole_weeks($anchor, $first_day);
 
         return array('view' => $view, 'anchor' => $anchor, 'from' => $from, 'to' => $to,
             'prev' => $shift($from, '-7 days'), 'next' => $shift($from, '+7 days'), 'month' => substr($anchor, 0, 7));
@@ -87,11 +86,9 @@ function ws_my_calendar_range($view, $anchor, $today)
     }
 
     $first = date('Y-m-01', $noon);
-    $last = date('Y-m-t', $noon);
-    $from = $monday($first);
-    $to = $shift($last, '+' . (7 - (int) date('N', strtotime($last . ' 12:00:00'))) . ' days');
+    $dates = pg_list_period_whole_weeks(substr($first, 0, 7), $first_day);
 
-    return array('view' => $view, 'anchor' => $first, 'from' => $from, 'to' => $to,
+    return array('view' => $view, 'anchor' => $first, 'from' => $dates[0], 'to' => $dates[count($dates) - 1],
         'prev' => $shift($first, '-1 month'), 'next' => $shift($first, '+1 month'), 'month' => substr($first, 0, 7));
 }
 
@@ -338,7 +335,7 @@ function ws_my_calendar($viewer, $view, $anchor = '')
         'now'      => ws_my_calendar_minutes(date('H:i')),
         'days'     => array_values($days),
         'spans'    => $spans,
-        'weekdays' => array_values(ws_weekday_short_names()),
+        'weekdays' => ws_calendar_weekday_heads(array_keys($days)),
         'layers'   => array_values(array_filter(array_keys($layers), 'strlen')),
         'plans'    => function_exists('ws_personal_plans_ready') && ws_personal_plans_ready(),
     );

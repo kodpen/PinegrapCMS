@@ -293,17 +293,14 @@ function pg_list_period_whole_weeks($period, $first_day = null)
     }
 
     $whole_month = (strlen($period) === 7);
-    $year = (int) substr($period, 0, 4);
-    $month = (int) substr($period, 5, 2);
-    $day = $whole_month ? 1 : (int) substr($period, 8, 2);
     // Counted at noon: a clock change never moves a day.
-    $start = mktime(12, 0, 0, $month, $day, $year);
+    $start = strtotime($period . ($whole_month ? '-01' : '') . ' 12:00:00');
     $before = ((int) date('w', $start) - (int) $first_day + 7) % 7;
     $count = (int) ceil(($before + ($whole_month ? (int) date('t', $start) : 1)) / 7) * 7;
     $days = array();
 
     for ($i = 0; $i < $count; $i++) {
-        $days[] = date('Y-m-d', mktime(12, 0, 0, $month, $day - $before + $i, $year));
+        $days[] = date('Y-m-d', strtotime(($i - $before) . ' days', $start));
     }
 
     return $days;

@@ -90,31 +90,27 @@ function ws_wtable_calendar_month_steps($month)
 }
 
 /**
- * The days the grid draws: the whole weeks, Monday first, that hold the
- * month, as the Work Calendar draws them.
+ * The days the grid draws: the whole weeks that hold the month, as the Work
+ * Calendar draws them (pg_list_period_whole_weeks()).
  *
  * @param string $month Y-m
  * @param string $today Y-m-d
+ * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6;
+ *                      the panel language's when null
  * @return array[] date, day, in_month, today, weekend
  */
-function ws_wtable_calendar_days($month, $today)
+function ws_wtable_calendar_days($month, $today, $first_day = null)
 {
-    $first = strtotime($month . '-01 12:00:00');
-    $last = strtotime(date('Y-m-t', $first) . ' 12:00:00');
-    $day = strtotime('-' . ((int) date('N', $first) - 1) . ' days', $first);
-    $end = strtotime('+' . (7 - (int) date('N', $last)) . ' days', $last);
     $days = array();
 
-    while ($day <= $end) {
-        $date = date('Y-m-d', $day);
+    foreach (pg_list_period_whole_weeks($month, $first_day) as $date) {
         $days[] = array(
             'date'     => $date,
-            'day'      => (int) date('j', $day),
+            'day'      => (int) substr($date, 8),
             'in_month' => (substr($date, 0, 7) === $month),
             'today'    => ($date === $today),
-            'weekend'  => ((int) date('N', $day) >= 6),
+            'weekend'  => ((int) date('N', strtotime($date . ' 12:00:00')) >= 6),
         );
-        $day = strtotime('+1 day', $day);
     }
 
     return $days;
@@ -236,8 +232,8 @@ function ws_wtable_calendar_grid_html($days, $placed, $open, $add)
     $names = ws_weekday_short_names();
     $head = '';
 
-    foreach (array_values($names) as $index => $name) {
-        $head .= '<div' . (($index >= 5) ? ' class="ws-cal-weekend"' : '') . '>' . h($name) . '</div>';
+    foreach (array_slice($days, 0, 7) as $day) {
+        $head .= '<div' . ($day['weekend'] ? ' class="ws-cal-weekend"' : '') . '>' . h($names[(int) date('N', strtotime($day['date'] . ' 12:00:00'))]) . '</div>';
     }
 
     $cells = '';

@@ -195,8 +195,8 @@
         // 07:00 at the top of the view, its label whole above the line.
         scroller.scrollTop = Math.max(0, Math.round(grid.offsetHeight * FIRST_HOUR / 24) - 10);
 
-        // One hour takes the focus from the keyboard: today's (or Monday's)
-        // nine o'clock first, then the one last reached with the arrows.
+        // One hour takes the focus from the keyboard: today's (or the
+        // week's first day's) nine o'clock first, then the one last reached with the arrows.
         if (kit.newPlan) {
             var first = data.days.findIndex(function (day) { return day.today; });
 

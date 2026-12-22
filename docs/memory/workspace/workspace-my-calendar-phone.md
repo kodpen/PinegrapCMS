@@ -10,7 +10,7 @@ description: My calendar below 576 px (CM2): the month's chosen day listed under
 
 ## What does the week show on a phone?
 - One day with the hour grid (`workspace_my_calendar_week.js` drawn with that day alone; the column count is `--ws-mycal-days`). Its chips are whole (`.ws-mycal-one-day`), not the month's bars. The bar's title is that day's name.
-- The day is the one stepped to, else today, else Monday. The bar's arrows and a sideways swipe on the card (over 50 px and mostly sideways) step one day; past Sunday or before Monday the next or previous week is read. "Today" returns to today.
+- The day is the one stepped to, else today, else the week's first (`ui/list-period-week.md`). The bar's arrows and a sideways swipe on the card (over 50 px and mostly sideways) step one day; past the week's last or before its first the next or previous week is read. "Today" returns to today.
 
 ## What changed in the bar?
 - The views Month, Week, List are icon segments (`.pg-seg-icons`, icons `bi-calendar3`, `bi-calendar-week`, `bi-list-ul`), never the narrow bar's select on this screen; below 576 px the chosen one keeps its word.

@@ -71,37 +71,27 @@ function pg_messages_calendar_filters($get, $today)
 }
 
 /**
- * The days a view draws, Monday first (pure): the week of the date, or the
- * whole weeks that hold the date's month. Each day says whether it is in the
- * month asked (a week's days always are) and whether it is a weekend.
+ * The days a view draws (pg_list_period_whole_weeks()): the week of the date,
+ * or the whole weeks that hold the date's month. Each day says whether it is
+ * in the month asked (a week's days always are) and whether it is a weekend.
  *
  * @param string $view week or month
  * @param string $date Y-m-d
+ * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6;
+ *                     the panel language's when null
  * @return array[] date, day (number), in_range, weekend
  */
-function pg_messages_calendar_days($view, $date)
+function pg_messages_calendar_days($view, $date, $first_day = null)
 {
-    $anchor = new DateTime($date . ' 12:00:00');
-    $month = $anchor->format('Y-m');
-
-    if ($view === 'month') {
-        $first = new DateTime($month . '-01 12:00:00');
-        $last = new DateTime($first->format('Y-m-t') . ' 12:00:00');
-    } else {
-        $first = clone $anchor;
-        $last = clone $anchor;
-    }
-
-    $first->modify('-' . ((int) $first->format('N') - 1) . ' days');
-    $last->modify('+' . (7 - (int) $last->format('N')) . ' days');
+    $month = substr($date, 0, 7);
     $days = array();
 
-    for ($day = clone $first; $day <= $last; $day->modify('+1 day')) {
+    foreach (pg_list_period_whole_weeks(($view === 'month') ? $month : $date, $first_day) as $day) {
         $days[] = array(
-            'date'     => $day->format('Y-m-d'),
-            'day'      => (int) $day->format('j'),
-            'in_range' => ($view !== 'month') || ($day->format('Y-m') === $month),
-            'weekend'  => ((int) $day->format('N') >= 6),
+            'date'     => $day,
+            'day'      => (int) substr($day, 8),
+            'in_range' => ($view !== 'month') || (substr($day, 0, 7) === $month),
+            'weekend'  => ((int) date('N', strtotime($day . ' 12:00:00')) >= 6),
         );
     }
 
@@ -277,8 +267,8 @@ function pg_messages_calendar_grid_html($view, $days, $buckets, $today, $weekday
 {
     $head = '';
 
-    foreach (array_values($weekdays) as $index => $name) {
-        $head .= '<div' . (($index >= 5) ? ' class="ws-cal-weekend"' : '') . '>' . h($name) . '</div>';
+    foreach (array_slice($days, 0, 7) as $day) {
+        $head .= '<div' . ($day['weekend'] ? ' class="ws-cal-weekend"' : '') . '>' . h($weekdays[(int) date('N', strtotime($day['date'] . ' 12:00:00'))]) . '</div>';
     }
 
     $cells = '';
@@ -580,7 +570,7 @@ function pg_messages_calendar_entries($user, $from, $to)
 }
 
 /**
- * The weekdays' short names, Monday first.
+ * The weekdays' short names by their number, 1 Monday to 7 Sunday.
  *
  * @return array 1..7 => name
  */
@@ -645,9 +635,9 @@ function pg_messages_calendar_body($user, $get, $now)
         : prepare_form_data_for_output($in_range[0]['date'], 'date') . ' – ' . prepare_form_data_for_output($in_range[count($in_range) - 1]['date'], 'date');
 
     $nav = '<div class="pg-sendcal-nav" role="group" aria-label="' . h(lang('Days shown')) . '">'
-        . '<a class="pg-button pg-button-quiet pg-button-sm pg-button-icon" href="' . h($url(pg_messages_calendar_step($filters['view'], $filters['date'], -1))) . '" title="' . h(lang('Previous')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Previous')) . '</span></a>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm pg-button-icon" href="' . h($url(pg_messages_calendar_step($filters['view'], $filters['date'], -1))) . '" title="' . h(lang('Previous')) . '" aria-label="' . h(lang('Previous')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>'
         . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url('')) . '">' . h(lang('Today')) . '</a>'
-        . '<a class="pg-button pg-button-quiet pg-button-sm pg-button-icon" href="' . h($url(pg_messages_calendar_step($filters['view'], $filters['date'], 1))) . '" title="' . h(lang('Next')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Next')) . '</span></a>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm pg-button-icon" href="' . h($url(pg_messages_calendar_step($filters['view'], $filters['date'], 1))) . '" title="' . h(lang('Next')) . '" aria-label="' . h(lang('Next')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>'
         . '<span class="pg-sendcal-range pg-text-2">' . h($range) . '</span></div>';
 
     $keep = array('view' => 'calendar', 'date' => ($filters['date'] === $today) ? '' : $filters['date']);

@@ -9,7 +9,7 @@ description: Calendar view of a Data table (#15687): rows as chips on the day of
 - Server-drawn by `includes/workspace/wtable_calendar.php` with the Work Calendar's classes (`.ws-cal`, `.ws-cal-day`, `.ws-cal-task`), not by `workspace.js`, which the tables screen does not load. Its own rules are an inline style (`ws_wtable_calendar_style()`), as the grid's.
 
 ## Which rows are shown, and how?
-- Every row (`ws_wtable_rows()`, the 5000-row limit), the query bar's filter and sort applied (`ws_wtable_query_rows()`); a day's chips come in that order. Whole weeks, Monday first; days of the next or last month are drawn faded and hold their rows too.
+- Every row (`ws_wtable_rows()`, the 5000-row limit), the query bar's filter and sort applied (`ws_wtable_query_rows()`); a day's chips come in that order. Whole weeks from the language's first day (`ui/list-period-week.md`); days of the next or last month are drawn faded and hold their rows too.
 - A chip: the first filled text cell, else "Row n"; a date with a time puts the clock first, in the site's time format. Three a day, then "N more", which shows the rest in the cell.
 - Rows whose cell holds no date (or text that is no date) are counted under the grid: "Rows without a date: N". A row dated outside the grid is neither drawn nor counted.
 - Phone (under 768 px): one column of the days that hold a row, and today, each named in full, as the Sends calendar.

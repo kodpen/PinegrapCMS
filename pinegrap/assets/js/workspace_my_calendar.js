@@ -430,7 +430,7 @@
             var head = el('div', 'ws-cal-head');
 
             data.weekdays.forEach(function (name, index) {
-                head.appendChild(el('div', index >= 5 ? 'ws-cal-weekend' : '', name));
+                head.appendChild(el('div', data.days[index].weekend ? 'ws-cal-weekend' : '', name));
             });
 
             box.appendChild(head);
