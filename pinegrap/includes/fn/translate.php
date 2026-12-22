@@ -564,6 +564,8 @@ function pg_tr_visitor_scripts()
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
         'confirm_email_address.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
+        'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
     );
 }
 
@@ -657,12 +659,33 @@ function pg_tr_script_screen($html, $language = null)
         return $match[1] . $hidden . $match[2];
     }, $html);
 
-    $html = is_string($done) ? $done : $html;
+    return pg_tr_script_links(is_string($done) ? $done : $html, $language);
+}
 
-    $done = preg_replace_callback('~(<a\b[^>]*?\shref=")([^"]*)(")~i', function ($match) use ($language) {
+/**
+ * The links of a piece of HTML that open a software script, with the
+ * language in their address. On a page of the site only a visitor's scripts
+ * are meant (pg_tr_visitor_scripts()): a design's "Track your order" and an
+ * order's legal documents opened in the source language.
+ *
+ * @param string     $html
+ * @param string     $language
+ * @param array|null $scripts file names to take, null for every script
+ * @return string
+ */
+function pg_tr_script_links($html, $language, $scripts = null)
+{
+    $done = preg_replace_callback('~(<a\b[^>]*?\shref=")([^"]*)(")~i', function ($match) use ($language, $scripts) {
+        // A look at the raw text first: a page holds hundreds of links and
+        // few to a script.
+        if (stripos($match[2], '.php') === false) {
+            return $match[0];
+        }
+
         $url = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $script = pg_tr_script_name($url);
 
-        if ((pg_tr_script_name($url) === '') || preg_match('~[?&]pg_lang=~', $url)) {
+        if (($script === '') || (is_array($scripts) && !in_array($script, $scripts, true)) || preg_match('~[?&]pg_lang=~', $url)) {
             return $match[0];
         }
 

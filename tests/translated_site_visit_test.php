@@ -130,3 +130,16 @@ function test_translated_site_ticket_names_product_in_language()
 {
 	pg_assert_contains('pg_tr_data_text((string) ($row[\'product_title\'] ?? \'\'))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php'));
 }
+
+// A design's link to a visitor's script, and an order's legal documents,
+// opened in the source language: a script has no language directory.
+function test_translated_site_page_links_to_scripts_carry_language()
+{
+	$software = PATH . SOFTWARE_DIRECTORY . '/';
+	$html = '<a href="' . $software . 'track_shipment.php">t</a><a class="d" href="' . $software . 'legal_document.php?order_id=4&amp;type=preinfo">l</a>'
+		. '<a href="' . $software . 'welcome.php">w</a><a href="/fr/about">p</a>';
+	pg_assert_same('<a href="' . $software . 'track_shipment.php?pg_lang=fr">t</a><a class="d" href="' . $software . 'legal_document.php?order_id=4&amp;type=preinfo&amp;pg_lang=fr">l</a>'
+		. '<a href="' . $software . 'welcome.php">w</a><a href="/fr/about">p</a>',
+		pg_tr_script_links($html, 'fr', pg_tr_visitor_scripts()), 'the panel and the pages stay');
+	pg_assert_contains('pg_tr_script_links($content, $current, pg_tr_visitor_scripts())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php'));
+}
