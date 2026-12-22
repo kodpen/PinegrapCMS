@@ -312,6 +312,23 @@ function ws_digest_sheet_forms_readable($asker)
 }
 
 /**
+ * The query of a channel's open tasks due today or before, binned tasks
+ * left out (ws_task_live_sql()), so a deleted task is never overdue.
+ *
+ * @param int $channel_id
+ * @param int $now
+ * @return string SQL
+ */
+function ws_digest_sheet_tasks_sql($channel_id, $now)
+{
+    return "SELECT id, title, due_date, due_time FROM ws_tasks
+        WHERE channel_id = '" . (int) $channel_id . "' AND status NOT IN ('done', 'cancelled')
+            AND due_date IS NOT NULL AND due_date > '1000-01-01' AND due_date <= '" . e(date('Y-m-d', (int) $now)) . "'
+            AND " . ws_task_live_sql() . "
+        ORDER BY due_date ASC, id ASC LIMIT 200";
+}
+
+/**
  * Tasks and deadlines: the tasks of the digest's channel overdue or due
  * today, and the submissions of each form unread for over a day.
  *
@@ -325,11 +342,7 @@ function ws_digest_sheet_tasks($asker, $now)
     $channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
 
     if (ws_digest_sheet_tasks_readable($asker, $channel_id)) {
-        $tasks = (array) db_items("SELECT id, title, due_date, due_time FROM ws_tasks
-            WHERE channel_id = '" . $channel_id . "' AND status NOT IN ('done', 'cancelled')
-                AND due_date IS NOT NULL AND due_date > '1000-01-01' AND due_date <= '" . e(date('Y-m-d', (int) $now)) . "'
-            ORDER BY due_date ASC, id ASC LIMIT 200");
-        $rows = ws_digest_sheet_task_rows($tasks, $now);
+        $rows = ws_digest_sheet_task_rows((array) db_items(ws_digest_sheet_tasks_sql($channel_id, $now)), $now);
     }
 
     if (ws_digest_sheet_forms_readable($asker)) {

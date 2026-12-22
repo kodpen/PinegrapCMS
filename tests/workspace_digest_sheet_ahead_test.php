@@ -141,3 +141,13 @@ function test_workspace_digest_sheet_wider_kinds_sorted()
 
 	pg_assert_same(array('waiting', 'ahead'), array_column(ws_digest_sheet_sorted($rows), 'kind'), 'what waits comes before what is ahead');
 }
+
+function test_workspace_digest_sheet_tasks_read_leaves_the_bin_out()
+{
+	$sql = ws_digest_sheet_tasks_sql(4, mktime(10, 0, 0, 12, 21, 2026));
+
+	pg_assert_contains('FROM ws_tasks', $sql, 'it reads the tasks');
+	pg_assert_contains(ws_task_live_sql(), $sql, 'binned tasks are left out');
+	pg_assert_contains("channel_id = '4'", $sql, 'of the digest\'s channel');
+	pg_assert_contains("due_date <= '2026-12-21'", $sql, 'due today or before');
+}
