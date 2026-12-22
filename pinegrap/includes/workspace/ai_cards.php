@@ -380,6 +380,12 @@ function ws_ai_card_tool_run($row, $asker, $args)
         return array('error' => 'A handle is a card\'s name as the talk shows it, like c12 or d34.1.');
     }
 
+    // Asked in a channel: a card made after the person's own plans were
+    // read may hold their words (ai_own_plans.php).
+    if (((int) $channel['id'] !== (int) ($row['channel_id'] ?? 0)) && (ws_ai_own_plans_since($channel) > 0)) {
+        return array('error' => 'The cards of this talk are not read in a channel: the person\'s own plans were read in it.');
+    }
+
     $card = ws_ai_card_read($asker, $channel, (string) $args['handle']);
 
     return $card ? array('card' => $card) : array('error' => 'There is no card by that handle in this talk since its last New conversation.');

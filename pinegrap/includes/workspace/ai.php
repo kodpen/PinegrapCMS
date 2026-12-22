@@ -2539,7 +2539,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names());
 }
 
 /**
@@ -4305,6 +4305,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
             . ws_ai_site_kinds_line($readable),
         '- Finish with one call of answer, or of fail when you cannot do the request.',
         '- A tool the request needs and you were not given is named by load_tools, which loads it for the next step.',
+        '- ' . ws_ai_own_plans_rule(),
         '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
         '- Mention people as <@user:ID> and records as tags such as <#order:ID>, <#product:ID> or <#task:ID>. A tag is shown with its name, so do not write the name again next to it. Use only IDs you have read; never make one up.',
         '- A screen you name (a Workspace section, a panel screen) is written as a Markdown link to the address you were given; never make up an address.',
@@ -5242,6 +5243,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker)));
     // A look at the person's screen again, while "Watch my screen" is on (ai_screen.php).
     $tools = array_merge($tools, ws_ai_screen_tools($tool, $row, $asker));
+    // The asker's own plans, in their own talk while they let it (ai_own_plans.php).
+    $tools = array_merge($tools, ws_ai_own_plans_tools($tool, $row, $asker));
 
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
@@ -5748,6 +5751,17 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'look_at_screen') {
         return ws_ai_screen_tool_run($row, $asker, $state);
+    }
+
+    if ($name === 'read_my_plans') {
+        return ws_ai_own_plans_tool_run($row, $asker, (array) $args);
+    }
+
+    // What a plan says is not carried into a channel (ai_own_plans.php).
+    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), $name, (array) $args);
+
+    if ($kept_in !== '') {
+        return array('error' => $kept_in);
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {
@@ -7138,3 +7152,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');
 
 // A look at the person's screen again (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
+// The asker's own plans, read in their own talk (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');

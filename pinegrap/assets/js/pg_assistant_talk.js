@@ -1578,6 +1578,11 @@
             });
         }
 
+        // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
+        if (window.pgAssistantPlans && data.plans) {
+            pgAssistantPlans.attach({holder: holder, place: opts.place || "", plans: data.plans, send: send});
+        }
+
         // What the server is told of the screen with a command or a
         // reading: the record or the list the about line names.
         function screenRequest(request) {

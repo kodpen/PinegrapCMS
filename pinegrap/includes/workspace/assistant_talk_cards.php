@@ -246,6 +246,10 @@ function ws_talk_work_label($tool)
         return lang('Read a card');
     }
 
+    if ($tool === 'read_my_plans') {
+        return lang('Read your plans');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen'), true)) {
         return lang('Searched');
     }

@@ -72,7 +72,7 @@ function test_assistant_panel_screen_button_markup()
 
 	$row = pg_assistant_panel_menu_row();
 
-	pg_assert_contains('<li class="sm:d-none pg-assistant-menu-row">', $row, 'the account menu\'s item shows below 576 px only');
+	pg_assert_contains('<li class="pg-assistant-menu-row">', $row, 'the account menu\'s item shows at every width');
 	pg_assert_contains('data-pg-assistant-open', $row, 'the column\'s script answers it');
 	pg_assert_contains('Ask the assistant', $row, 'its label');
 }
