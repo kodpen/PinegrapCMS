@@ -161,3 +161,43 @@ function test_bulk_rename_clash_is_compared_as_the_server_does()
 	pg_assert_same(array(false, true), $res['siblings']);
 	pg_assert_same(array(false, false, true), $res['catalog'], 'a group and a product may share a name');
 }
+
+// Numbered names move up by one: each name is free only once the row that
+// holds it has moved on, so the last one goes first. Two rows that would
+// swap names hold each other up, and a name a row keeps is not free at all;
+// both are said in the preview instead of refused by the server.
+function test_bulk_rename_goes_in_the_order_the_names_come_free()
+{
+	$res = explorer_bulk_rename_node("
+		L.rename_held = 'held';
+		var run = function (names, pattern, start) {
+			bulkRenameItems = names.map(function (name, index) { return { kind: 'folder', id: index, name: name, parent_id: 1 }; });
+			F.rename_mode = 'number'; F.rename_pattern = pattern; F.rename_start = String(start);
+			var plan = bulkRenamePlan();
+			return {
+				order: bulkRenameOrder(plan).map(function (row) { return row.item.name + '>' + row.name; }),
+				held: plan.filter(function (row) { return row.held; }).map(function (row) { return row.item.name; }),
+				clash: plan.filter(function (row) { return row.clash; }).map(function (row) { return row.item.name; })
+			};
+		};
+		out = {
+			up: run(['photo-1', 'photo-2', 'photo-3'], 'photo-#', 2),
+			down: run(['photo-2', 'photo-3', 'photo-4'], 'photo-#', 1),
+			swap: run(['photo-2', 'photo-1', 'other'], 'photo-#', 1),
+			kept: run(['a', 'b', 'photo-3'], 'photo-3', 1),
+			letterCase: run(['PHOTO-1'], 'photo-#', 1)
+		};");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('photo-3>photo-4', 'photo-2>photo-3', 'photo-1>photo-2'), $res['up']['order']);
+	pg_assert_same(array(), $res['up']['held']);
+	pg_assert_same(array('photo-2>photo-1', 'photo-3>photo-2', 'photo-4>photo-3'), $res['down']['order']);
+	pg_assert_same(array('other>photo-3'), $res['swap']['order'], 'the row beside a swap still goes');
+	pg_assert_same(array('photo-2', 'photo-1'), $res['swap']['held']);
+	pg_assert_same(array(), $res['kept']['order'], 'photo-3 keeps its name, so nothing can take it');
+	pg_assert_same(array('a'), $res['kept']['held']);
+	pg_assert_same(array('PHOTO-1>photo-1'), $res['letterCase']['order'], 'a row is not held up by its own name');
+}

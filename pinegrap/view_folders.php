@@ -849,6 +849,7 @@ $explorer_lang = array(
     'rename_preview' => lang('Preview'),
     'rename_unchanged' => lang('unchanged'),
     'rename_clash' => lang('the same name twice'),
+    'rename_held' => lang('another selected item has this name'),
     'rename_nothing' => lang('Nothing would change.'),
     'rename_apply' => lang('Rename {var:1} item(s)'),
     'rename_server_note' => lang('File names are shown as they will be saved: accented letters become plain letters, spaces and signs become underscores.'),
@@ -11500,6 +11501,41 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return place + '/' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
     }
 
+    // The rows that can be applied, in the order they are sent: a row goes
+    // once no other row still to go, and none that keeps its name, holds the
+    // name it takes ("photo-2" moves to "photo-3" before "photo-1" becomes
+    // "photo-2"). Rows left out would be refused in any order.
+    function bulkRenameOrder(plan) {
+
+        var holders = {};
+        var order = [];
+
+        plan.forEach(function (row) { holders[bulkRenameKey(row.item, row.item.name)] = row; });
+
+        var left = plan.filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.pending); });
+        var moved = true;
+
+        while (moved && (left.length > 0)) {
+
+            moved = false;
+
+            left = left.filter(function (row) {
+
+                var holder = holders[bulkRenameKey(row.item, row.name)];
+
+                if (holder && (holder !== row)) { return true; }
+
+                delete holders[bulkRenameKey(row.item, row.item.name)];
+                order.push(row);
+                moved = true;
+
+                return false;
+            });
+        }
+
+        return order;
+    }
+
     function bulkRenamePlan() {
 
         var mode = bulkRenameField('rename_mode');
@@ -11551,7 +11587,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // code another product outside the selection holds is refused by
             // the server, and its message names the code and the holder.
             var key = bulkRenameKey(item, name);
-            var clash = (!pending) && (name !== '') && (taken[key] === true);
+            var unchanged = ((name === '') || ((!pending) && (name === item.name)));
+            var clash = (!pending) && (!unchanged) && (taken[key] === true);
 
             if ((!pending) && (name !== '')) { taken[key] = true; }
 
@@ -11560,10 +11597,21 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 typed: typed,
                 name: name,
                 pending: pending,
-                unchanged: ((name === '') || ((!pending) && (name === item.name))),
-                clash: clash
+                unchanged: unchanged,
+                clash: clash,
+                held: false
             });
         });
+
+        // Not known while a name is still on its way.
+        if (plan.every(function (row) { return !row.pending; })) {
+
+            var order = bulkRenameOrder(plan);
+
+            plan.forEach(function (row) {
+                row.held = (!row.unchanged) && (!row.clash) && (order.indexOf(row) === -1);
+            });
+        }
 
         return plan;
     }
@@ -11572,7 +11620,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var mode = bulkRenameField('rename_mode');
         var plan = bulkRenamePlan();
-        var doable = plan.filter(function (row) { return (!row.unchanged) && (!row.clash); });
+        var doable = plan.filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.held); });
         var asked = plan.filter(function (row) { return row.pending; });
         var waiting = (asked.length > 0);
 
@@ -11590,13 +11638,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         plan.forEach(function (row) {
 
-            var note = row.clash ? L.rename_clash : (row.unchanged ? L.rename_unchanged : '');
+            var note = row.unchanged ? L.rename_unchanged : (row.clash ? L.rename_clash : (row.held ? L.rename_held : ''));
 
             html += '<div class="d-flex align-items-baseline gap-3 py-1 border-bottom small' +
                 '">' +
                 '<span class="text-break' + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' + esc(row.item.name) + '</span>' +
                 '<i class="bi bi-arrow-right fg-secondary" aria-hidden="true"></i>' +
-                '<span class="text-break' + (row.clash ? ' fg-danger' : '') + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' +
+                '<span class="text-break' + ((row.clash || row.held) ? ' fg-danger' : '') + (row.unchanged ? ' fg-2' : '') + '" style="flex:1 1 0;min-width:0;">' +
                 esc(row.unchanged ? row.item.name : row.name) + '</span>' +
                 (note ? ('<span class="fg-secondary text-nowrap">' + esc(note) + '</span>') : '') +
                 '</div>';
@@ -11618,7 +11666,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function runBulkRename() {
 
-        var queue = bulkRenamePlan().filter(function (row) { return (!row.unchanged) && (!row.clash) && (!row.pending); });
+        var queue = bulkRenameOrder(bulkRenamePlan());
         var total = queue.length;
 
         if (total === 0) { return; }
