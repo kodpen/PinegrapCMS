@@ -207,6 +207,34 @@ function test_api_returns_approve_takes_the_screens_suggestion()
 	pg_assert_same('X-9', $checked['options']['carrier_code']);
 }
 
+// The route takes a carrier by its key or its name: the name is kept as the
+// key, so the customer's mail carries that carrier's return code.
+function test_api_returns_carrier_name_is_kept_as_its_key()
+{
+	$context = array(
+		'suggested' => array('carrier' => '', 'carrier_code' => ''),
+		'codes'     => array('yurtici' => 'Y-100'),
+	);
+
+	foreach (array('Yurtiçi Kargo', 'YURTİÇİ KARGO', 'yurtici', 'Yurtici') as $sent) {
+		$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => $sent), $context);
+
+		pg_assert_same('yurtici', $checked['options']['carrier'], $sent);
+		pg_assert_same('Y-100', $checked['options']['carrier_code'], $sent . ': its latest code');
+	}
+
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'carrier' => 'MNG Kargo'), array());
+
+	pg_assert_same('mng', $checked['options']['carrier'], 'ship reads the name too');
+
+	foreach (pg_shipping_carriers() as $key => $entry) {
+		pg_assert_same($key, api_return_carrier($entry['name']), $entry['name']);
+	}
+
+	pg_assert_same('Aras Ekspres', api_return_carrier('Aras Ekspres'), 'a carrier the site does not know stays as typed');
+	pg_assert_same('', api_return_carrier(''));
+}
+
 function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 {
 	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'tracking_number' => 'YK55', 'carrier' => ''), array());

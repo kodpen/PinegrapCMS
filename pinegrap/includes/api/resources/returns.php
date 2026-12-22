@@ -279,6 +279,39 @@ function api_returns_get($params) {
 
 }
 
+// The carrier a call names, as a return keeps it: the key of a carrier the
+// site knows when the text is its key or, as a whole, one of its names
+// ("Yurtiçi Kargo"), else the text itself. The panel's list sends keys only;
+// a name kept as text would find neither the carrier's return code nor its
+// label service. Words inside a longer text are not read: a return keeps what
+// was typed for a carrier the site does not know.
+function api_return_carrier($value) {
+
+	$carrier = pg_return_carrier($value);
+
+	$name = pg_shipping_carrier_text($carrier);
+
+	if ($name === '') {
+
+		return $carrier;
+
+	}
+
+	foreach (pg_shipping_carriers() as $key => $entry) {
+
+		if (in_array($name, pg_shipping_carrier_names($key, $entry), true)
+			|| ($name === pg_shipping_carrier_text($entry['name']))) {
+
+			return (string)$key;
+
+		}
+
+	}
+
+	return $carrier;
+
+}
+
 // Whether an action may be made on a return as it stands, and with what:
 // every check of the screen and of the write function, before anything is
 // written, so a rehearsal answers what the call would. Pure: the caller reads
@@ -373,7 +406,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			if (array_key_exists('carrier', $params)) {
 
-				$carrier = pg_return_carrier($params['carrier']);
+				$carrier = api_return_carrier($params['carrier']);
 
 				$options['carrier'] = $carrier;
 
@@ -398,7 +431,7 @@ function api_return_action_check($row, $params, $context = array()) {
 			// An empty carrier keeps the one given with the approval.
 			if (isset($params['carrier']) && (trim((string)$params['carrier']) !== '')) {
 
-				$options['carrier'] = (string)$params['carrier'];
+				$options['carrier'] = api_return_carrier($params['carrier']);
 
 			}
 
