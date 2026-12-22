@@ -491,7 +491,7 @@ function ws_canvas_ai_photo_tool($tool)
     return $tool('find_photos', 'Search free photos for a canvas: openverse (CC0 and public domain, needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
         'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search; openverse when left out.'),
         'q'      => array('type' => 'string', 'description' => 'The words to search for, in English for the best results: on openverse one or two common words, as a photo has to match every word.'),
-        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '; twenty photos a page. Ask the next page with the q of the answer: the words that found the photos.'),
+        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '. Ask the next page with the q of the answer: the words that found the photos.'),
     ), array());
 }
 

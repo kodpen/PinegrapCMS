@@ -183,6 +183,8 @@ function test_site_photos_alt()
 	pg_assert_same('Olive grove, Crete', pg_site_photos_alt(" Olive\n grove, Crete ", 'olive farm'));
 	pg_assert_same('Route 66 at dusk', pg_site_photos_alt('Route 66 at dusk', 'road'), 'a number in a title is a title');
 	pg_assert_same('Zeytinlik', pg_site_photos_alt('Zeytinlik.JPG', 'olive farm'), 'without a file\'s extension');
+	pg_assert_same('closeup aircraft engine', pg_site_photos_alt('Free closeup aircraft engine image', 'engineer'), 'without a stock archive\'s wrapping');
+	pg_assert_same('Free climbing', pg_site_photos_alt('Free climbing', 'sport'), 'only the wrapping');
 	pg_assert_same('富士', pg_site_photos_alt('富士', 'mountain'), 'a short title of another script');
 
 	foreach (array('', '  ', 'IMG_2041', 'DSC_0042.jpg', 'DSCF1201', 'P1010023.JPG', '20190612_101530', 'image', 'Untitled', '-', 'PXL_20210503_1', 'DJI 0031') as $title) {
@@ -194,22 +196,22 @@ function test_site_photos_alt()
 
 /**
  * The searches of a phrase: the phrase, its last two words, its first two,
- * its last word; never more than four, each once.
+ * the first of its last two; never more than four, each once.
  */
 function test_site_photos_queries()
 {
-	pg_assert_same(array('scada control room', 'control room', 'scada control', 'room'), ws_canvas_photo_queries('scada control room'), 'three words');
-	pg_assert_same(array('industrial robot production line', 'production line', 'industrial robot', 'line'), ws_canvas_photo_queries('industrial robot production line'), 'four words');
-	pg_assert_same(array('olive grove', 'grove'), ws_canvas_photo_queries(' olive  grove '), 'two words: the phrase, then what it names');
+	pg_assert_same(array('scada control room', 'control room', 'scada control', 'control'), ws_canvas_photo_queries('scada control room'), 'three words');
+	pg_assert_same(array('industrial robot production line', 'production line', 'industrial robot', 'production'), ws_canvas_photo_queries('industrial robot production line'), 'four words');
+	pg_assert_same(array('olive grove', 'olive'), ws_canvas_photo_queries(' olive  grove '), 'two words: the phrase, then its subject');
 	pg_assert_same(array('factory'), ws_canvas_photo_queries('factory'), 'one word has no shorter search');
 	pg_assert_same(array(), ws_canvas_photo_queries(' '), 'no words, no search');
 	pg_assert_same(array(), ws_canvas_photo_queries(null), 'not text');
-	pg_assert_same(array('a glass of wine', 'glass wine', 'wine'), ws_canvas_photo_queries('a glass of wine'), 'joining words are left out of the shorter searches');
-	pg_assert_same(array('olive grove at sunset', 'olive grove', 'grove'), ws_canvas_photo_queries('olive grove at sunset'), 'the setting after "at" is given up first');
-	pg_assert_same(array('Fresh Bread On a wooden table', 'Fresh Bread', 'Bread'), ws_canvas_photo_queries('Fresh Bread On a wooden table'), 'the same in any case');
-	pg_assert_same(array('chef in kitchen', 'chef kitchen', 'kitchen'), ws_canvas_photo_queries('chef in kitchen'), 'one word before it is too little to search by');
+	pg_assert_same(array('a glass of wine', 'glass wine', 'glass'), ws_canvas_photo_queries('a glass of wine'), 'joining words are left out of the shorter searches');
+	pg_assert_same(array('olive grove at sunset', 'olive grove', 'olive'), ws_canvas_photo_queries('olive grove at sunset'), 'the setting after "at" is given up first');
+	pg_assert_same(array('Fresh Bread On a wooden table', 'Fresh Bread', 'Fresh'), ws_canvas_photo_queries('Fresh Bread On a wooden table'), 'the same in any case');
+	pg_assert_same(array('chef in kitchen', 'chef kitchen', 'chef'), ws_canvas_photo_queries('chef in kitchen'), 'one word before it is too little to search by');
 	pg_assert_same(array('of the'), ws_canvas_photo_queries('of the'), 'only joining words: as it is');
-	pg_assert_same(array('zeytin bahçesi', 'bahçesi'), ws_canvas_photo_queries('zeytin bahçesi'), 'letters of any language');
+	pg_assert_same(array('zeytin bahçesi', 'zeytin'), ws_canvas_photo_queries('zeytin bahçesi'), 'letters of any language');
 	pg_assert_same(4, count(ws_canvas_photo_queries('one two three four five six seven eight')), 'four searches at most, however long the phrase');
 
 	foreach (array('"control room" night', 'control room -night', 'cat | dog') as $q) {
@@ -229,12 +231,12 @@ function test_site_photos_find_shorter()
 	pg_assert_same(array('scada control room', 'control room'), $log, 'no search past the one that was enough');
 
 	$log = array();
-	$found = pg_site_photos_find(array(array('q' => 'olive grove', 'n' => 1)), array(), 0, site_photos_test_search(array('olive grove' => array('a'), 'grove' => array('b')), $log), 'site_photos_test_keep');
+	$found = pg_site_photos_find(array(array('q' => 'olive grove', 'n' => 1)), array(), 0, site_photos_test_search(array('olive grove' => array('a'), 'olive' => array('b')), $log), 'site_photos_test_keep');
 	pg_assert_same(array(array('a')), site_photos_test_ids($found));
 	pg_assert_same(array('olive grove'), $log, 'words that find enough are searched once');
 
 	$log = array();
-	$found = pg_site_photos_find(array(array('q' => 'olive grove', 'n' => 3)), array('used'), 0, site_photos_test_search(array('olive grove' => array('used', 'a'), 'grove' => array('a', 'b', 'c', 'd')), $log), 'site_photos_test_keep');
+	$found = pg_site_photos_find(array(array('q' => 'olive grove', 'n' => 3)), array('used'), 0, site_photos_test_search(array('olive grove' => array('used', 'a'), 'olive' => array('a', 'b', 'c', 'd')), $log), 'site_photos_test_keep');
 	pg_assert_same(array(array('a', 'b', 'c')), site_photos_test_ids($found), 'too few unused: the rest from the shorter search, none twice');
 }
 
@@ -250,7 +252,7 @@ function test_site_photos_find_limit()
 		array('q' => 'no photos asked', 'n' => 0),
 	), array(), 0, site_photos_test_search(array(), $log), 'site_photos_test_keep');
 	pg_assert_same(array(array(), array()), $found, 'nothing found: every band has its empty list');
-	pg_assert_same(array('one two three four five', 'four five', 'one two', 'five'), $log, 'four searches, then the band keeps its samples');
+	pg_assert_same(array('one two three four five', 'four five', 'one two', 'four'), $log, 'four searches, then the band keeps its samples');
 
 	$log = array();
 	$found = pg_site_photos_find(array(
