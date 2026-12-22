@@ -13786,9 +13786,14 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
+                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
-                line.appendChild(document.createTextNode(self.plain(message.html) || (message.file ? message.file.name : '')));
-                list.appendChild(line);
+                line.appendChild(document.createTextNode(words));
+
+                if (words || !(message.forwards || []).length) {
+                    list.appendChild(line);
+                }
 
                 // A forward sent on brings the copies it carries.
                 (message.forwards || []).forEach(function (card) {
