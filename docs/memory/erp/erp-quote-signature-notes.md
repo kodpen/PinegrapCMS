@@ -9,7 +9,7 @@ description: What a sales quote's signature binds: the notes are part of its doc
 - The signing forms post the same hash back (`erp_quote_shown_hash()`; erp-quote-link-accept-lock.md).
 
 ## What was wrong before?
-- The notes were outside the hash (#17585). A signed quote opened again and saved with other notes still read "The quote is unchanged since it was signed." and its PDF printed the signature under the new terms.
+- The notes were outside the hash (#17585, fixed in #17677). A signed quote opened again and saved with other notes still read "The quote is unchanged since it was signed." and its PDF printed the signature under the new terms.
 
 ## How is a stored hash checked?
 - `erp_signature_document_matches($record, $quote)` is the one check: the signature card of Edit Sales Quote, the PDF (`erp_signature_document_block()`) and the API's `document_changed` ask it. A new reader asks it too and never compares a hash itself.
