@@ -17,6 +17,6 @@ description: Personal data erasure and export screens (PC4): a kept section's wo
 - Before PC4 all 50 sections were listed: the card was over 2,000 px tall for one record and "Download JSON" far down a phone.
 
 ## How are the tables drawn?
-- Both screens' tables are plain tables straight in a card: `table table-hover mb-0 pg-card-table` in `card-body p-0`, the card `overflow-hidden`, so the cells' fill does not cover the card's round corners at any width (`ui/look-content-screens.md`).
+- Both screens' tables are plain tables straight in a card: `table table-hover mb-0 pg-card-table pg-card-table-fit` in `card-body p-0`, the card `overflow-hidden`, so the cells' fill does not cover the card's round corners at any width (`ui/look-content-screens.md`).
 
 Related: docs/memory/core/personal-data-erasure.md, docs/memory/core/personal-data-export.md, docs/memory/core/privacy-inventory.md
