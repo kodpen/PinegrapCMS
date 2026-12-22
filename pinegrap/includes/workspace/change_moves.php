@@ -4,9 +4,9 @@
  *
  * Workspace - the fields of a proposed change (changes.php) that are moves
  * rather than stored values: a note kept in a group, a workbook's cells, a
- * flow run. The record holds no value beside them, so such a field has no
- * column in ws_change_types(); here stands which of them change the record on
- * their own and which are given together.
+ * flow run, a checklist item ticked. The record holds no value beside them,
+ * so such a field has no column in ws_change_types(); here stands which of
+ * them change the record on their own and which are given together.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_change_moves()
 {
     return array(
+        'task'         => array('checklist_add', 'item_checked', 'item_cleared'),
         'flow_state'   => array('run'),
         'note_keep'    => array('group_id', 'channel_id', 'share_channel_id', 'can_edit'),
         'note_group'   => array('position'),

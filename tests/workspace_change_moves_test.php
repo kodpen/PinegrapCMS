@@ -38,6 +38,10 @@ function test_workspace_change_moves_alone()
 		pg_assert_true($does($type, array($name)), $type . ' ' . $name);
 	}
 
+	foreach (array('checklist_add', 'item_checked', 'item_cleared') as $name) {
+		pg_assert_true($does('task', array($name)), 'a task\'s ' . $name);
+	}
+
 	pg_assert_true($does('order', array('title')), 'a field with a column');
 	pg_assert_false($does('order', array('reason')), 'a reason alone changes nothing');
 	pg_assert_false($does('message_file', array('version', 'replace')), 'a version alone neither');
