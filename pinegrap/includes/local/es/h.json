@@ -380,6 +380,7 @@
     "Heading and text": "Encabezado y texto",
     "Heading font": "Fuente de los encabezados",
     "Heading levels skipped {var:1} time{suffix:1}": "Niveles de encabezado saltados {var:1} vez(veces)",
+    "Heading of the chart (empty without a title)": "Encabezado del gráfico (vacío si no tiene título)",
     "Heading of this box": "Encabezado de este cuadro",
     "Heading up the mountain? See the snow, the weather and which slopes and lifts are open today.": "¿Va a subir a la montaña? Vea la nieve, el tiempo y qué pistas y remontes abren hoy.",
     "Heading weight": "Grosor de los encabezados",
