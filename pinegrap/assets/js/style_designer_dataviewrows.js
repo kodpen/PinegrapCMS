@@ -125,10 +125,19 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         })(layout);
     }
 
+    // Whether a layout is that part alone, empty: a chart chosen for it is a
+    // new one, drawn as elements; a layout with more is the person's own and
+    // its chart is opened from the part's panel.
+    function _sdDataViewPlaceAlone(layout) {
+        var kids = (layout && layout.children) || [];
+        return kids.length === 1 && !(kids[0].children || []).length && _sdDataViewHasPlace(kids[0]);
+    }
+
     // "Show as" changed: the layout follows when it cannot draw the new
     // choice. Designed rows need a main loop (the designed table starter
     // from the chosen columns, so a ready table's first look stays); a
-    // chart or a ready table needs its part; Only JSON draws no layout.
+    // chart needs its elements (a ready table's empty part takes them too),
+    // a ready table its part; Only JSON draws no layout.
     // One undo step brings the layout and the choice back.
     function switchShow(sid, show) {
         var cached = sid ? K._sharedCache[sid] : null;
@@ -141,7 +150,9 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         var next = null;
         if (show === 'rows' && !_sdDataViewRowsParts(tree0).loop) {
             next = _sdDataViewRowsTree(_sdDataViewStarterColumns(cfg, K._sdDataViewTableOf(cfg.table)));
-        } else if ((show === 'chart' || show === 'table') && !_sdDataViewHasPlace(tree0)) {
+        } else if (show === 'chart' && !K._sdDataViewHasChart(tree0) && (!_sdDataViewHasPlace(tree0) || _sdDataViewPlaceAlone(tree0))) {
+            next = K._sdDataViewChartTree(cfg);
+        } else if (show === 'table' && !_sdDataViewHasPlace(tree0)) {
             next = K._sdDataViewPlaceTree();
         }
         if (next) {

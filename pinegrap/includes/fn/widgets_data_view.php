@@ -6,7 +6,9 @@
  * table shown on a site page as a chart or a table. The description is the
  * widget's settings; what is read and drawn is includes/fn/data_view.php.
  * The widget's layout holds one part bound as section 'data_view', where the
- * view is placed; without it the view follows the layout.
+ * view is placed; without it the view follows the layout. An opened chart is
+ * the layout's own elements: its heading, its legend (a list of the series)
+ * and its empty words, with the drawing in the part bound as 'data_chart'.
  *
  * @author      Erdal Güral
  * @copyright   2026 Erdal Güral. All rights reserved.
@@ -95,20 +97,21 @@ function pg_data_view_widget_format($description, $language)
 
 /**
  * The widget's layout with its view's place marked: the children of the
- * first part bound as section 'data_view' become one marker. false when no
+ * first part bound as section $section become one marker. false when no
  * part is bound. Pure.
  *
- * @param array  $node   tree node, changed in place
+ * @param array  $node    tree node, changed in place
  * @param string $marker
+ * @param string $section data_view, or data_chart: an opened chart's drawing
  * @return bool
  */
-function pg_data_view_widget_mark(&$node, $marker)
+function pg_data_view_widget_mark(&$node, $marker, $section = 'data_view')
 {
     if (!is_array($node)) {
         return false;
     }
 
-    if ((string) ($node['props']['_bindings']['section'] ?? '') === 'data_view') {
+    if ((string) ($node['props']['_bindings']['section'] ?? '') === $section) {
         $node['children'] = array(array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $marker), 'children' => array()));
 
         return true;
@@ -116,7 +119,7 @@ function pg_data_view_widget_mark(&$node, $marker)
 
     if (!empty($node['children']) && is_array($node['children'])) {
         foreach ($node['children'] as &$child) {
-            if (pg_data_view_widget_mark($child, $marker)) {
+            if (pg_data_view_widget_mark($child, $marker, $section)) {
                 unset($child);
 
                 return true;
@@ -590,6 +593,166 @@ function pg_data_view_widget_rows_view($tree, $cfg, $user_id, $staff, $reader, $
 }
 
 /**
+ * Whether the layout draws the widget's chart as its own elements: a part
+ * bound as section 'data_chart' stands anywhere in it while the view is
+ * shown as a chart. The editor's _sdDataViewChartOpen() asks the same.
+ * Pure.
+ *
+ * @param mixed $tree the widget's layout, or a node of it
+ * @param mixed $cfg  the stored description
+ * @return bool
+ */
+function pg_data_view_widget_chart_open($tree, $cfg)
+{
+    if (!is_array($tree) || (is_array($cfg) && in_array($cfg['show'] ?? '', array('table', 'json', 'rows'), true))) {
+        return false;
+    }
+
+    if ((string) ($tree['props']['_bindings']['section'] ?? '') === 'data_chart') {
+        return true;
+    }
+
+    foreach ((array) ($tree['children'] ?? array()) as $child) {
+        if (pg_data_view_widget_chart_open($child, $cfg)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The parts of a layout bound as section 'data_chart' taken out: an empty
+ * chart has no drawing, and a view that cannot be read has none. Pure.
+ *
+ * @param array $node tree node, changed in place
+ * @return void
+ */
+function pg_data_view_widget_drop_chart(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return;
+    }
+
+    $kept = array();
+
+    foreach ($node['children'] as $child) {
+        if ((string) ($child['props']['_bindings']['section'] ?? '') !== 'data_chart') {
+            pg_data_view_widget_drop_chart($child);
+            $kept[] = $child;
+        }
+    }
+
+    $node['children'] = $kept;
+}
+
+/**
+ * An opened chart (pg_data_view_widget_chart_open()): the layout drawn as
+ * designed, the chart's drawing alone in the part bound as 'data_chart'.
+ * __data_heading reads the title when one is set, and the tokens of
+ * pg_data_view_static_tokens() are at hand; the list data.series is the
+ * legend; the flags has_data_rows, no_data_rows and has_data_series keep or
+ * drop parts, no_data_rows following the drawing: a donut with no value
+ * above zero is empty too. A view that cannot be shown draws what a closed
+ * chart does there: nothing for a visitor, the staff line in the widget's
+ * part for staff. The line saying who sees it and the rows as JSON follow
+ * as with designed rows. Parameters as pg_data_view_widget_rows_view().
+ *
+ * @param array      $tree
+ * @param mixed      $cfg
+ * @param int        $user_id
+ * @param bool       $staff
+ * @param array|null $reader
+ * @param array|null $table
+ * @param array      $options
+ * @param int        $widget_id
+ * @return string
+ */
+function pg_data_view_widget_chart_view($tree, $cfg, $user_id, $staff, $reader, $table, $options, $widget_id)
+{
+    static $placement = 0;
+
+    $got = pg_data_view_read($cfg, $user_id, $staff, $reader, $table, $options);
+
+    if ($got['read'] === null) {
+        return pg_data_view_widget_closed_view($tree, $got['line'], $widget_id);
+    }
+
+    $read = $got['read'];
+    $widget_id = (int) $widget_id;
+    $chart = pg_data_view_chart($read, true);
+    $table_id = (int) $read['data']['table'];
+    $tokens = array('__data_heading' => (string) $read['data']['title'], 'data_table_id' => (string) $table_id) + pg_data_view_static_tokens($read);
+
+    _eo_apply_visibility_bindings($tree, array(
+        'has_data_rows'   => !$chart['empty'],
+        'no_data_rows'    => $chart['empty'],
+        'has_data_series' => (bool) $chart['series'],
+    ));
+    _pg_inject_messages_node($tree, 'data_view');
+
+    $marker = '<!--pg-data-chart-' . $widget_id . '-->';
+
+    if ($chart['empty']) {
+        pg_data_view_widget_drop_chart($tree);
+    } else {
+        pg_data_view_widget_mark($tree, $marker, 'data_chart');
+    }
+
+    $drawn = '';
+
+    foreach ((array) ($tree['children'] ?? array()) as $child) {
+        $drawn .= _render_tree_node($child, 0, 0);
+    }
+
+    pg_sw_list_publish('data', pg_sw_list_data_rows($table_id, $chart['series'], pg_data_view_paint()));
+
+    $drawn = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens(trim($drawn), pg_data_view_widget_escape($tokens))), $widget_id, 1000 + (++$placement));
+    $under = $got['designing'] ? pg_data_view_audience_line($read['level']) : '';
+    $json = (($widget_id > 0) && $read['data']['json'] && !empty($options['json'])) ? pg_data_view_json_html($read, $widget_id) : '';
+
+    return str_replace($marker, $chart['svg'], $drawn) . $under . $json;
+}
+
+/**
+ * The widget's layout around a view that is not drawn from it: $view in the
+ * part bound as section 'data_view', whatever that part holds, else after
+ * the layout; nothing when $view prints nothing. The parts of an opened
+ * chart standing elsewhere have no value to show, whatever the view is
+ * shown as now: the drawing is taken out and the tokens read empty.
+ *
+ * @param array  $tree
+ * @param string $view
+ * @param int    $widget_id
+ * @return string
+ */
+function pg_data_view_widget_closed_view($tree, $view, $widget_id)
+{
+    $opened = pg_data_view_widget_chart_open($tree, array());
+
+    // No form posts to this widget: its Messages block, if a layout
+    // carries one, is named for it alone and takes no other form's alerts.
+    _pg_inject_messages_node($tree, 'data_view');
+    $marker = '<!--pg-data-view-' . (int) $widget_id . '-->';
+    pg_data_view_widget_mark($tree, $marker);
+
+    if ($opened) {
+        _eo_apply_visibility_bindings($tree, array('has_data_rows' => false, 'no_data_rows' => false, 'has_data_series' => false));
+        pg_data_view_widget_drop_chart($tree);
+    }
+
+    $drawn = '';
+
+    foreach ((array) ($tree['children'] ?? array()) as $child) {
+        $drawn .= _render_tree_node($child, 0, 0);
+    }
+
+    $drawn = trim($opened ? pg_sw_sweep_tokens($drawn) : $drawn);
+
+    return pg_data_view_widget_place($drawn, $marker, $view);
+}
+
+/**
  * Render a 'data_view' system widget: its layout with the Data view in the
  * part bound as section 'data_view'. Nothing in an e-mail. A view with no
  * table chosen prints nothing; staff see a line saying so.
@@ -669,6 +832,12 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
             return pg_data_view_widget_rows_view($tree, $description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options, $widget_id);
         }
 
+        // An opened chart: its heading, legend and empty words are the
+        // layout's own elements.
+        if (pg_data_view_widget_chart_open($tree, $description)) {
+            return pg_data_view_widget_chart_view($tree, $description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options, $widget_id);
+        }
+
         $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options);
     }
 
@@ -678,16 +847,5 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
         return trim((string) $view) === '' ? '' : $view;
     }
 
-    // No form posts to this widget: its Messages block, if a layout
-    // carries one, is named for it alone and takes no other form's alerts.
-    _pg_inject_messages_node($tree, 'data_view');
-    $marker = '<!--pg-data-view-' . (int) $widget_id . '-->';
-    pg_data_view_widget_mark($tree, $marker);
-    $drawn = '';
-
-    foreach ((array) ($tree['children'] ?? array()) as $child) {
-        $drawn .= _render_tree_node($child, 0, 0);
-    }
-
-    return pg_data_view_widget_place(trim($drawn), $marker, $view);
+    return pg_data_view_widget_closed_view($tree, $view, $widget_id);
 }
