@@ -2209,8 +2209,16 @@
             });
         }
 
+        // Load more is asked once: a key held on the link comes again before
+        // the answer. The list may be drawn anew meanwhile (a status changed
+        // in the pane, Check e-mail): the answer is then no longer the page
+        // after it and is left out.
         function more(link) {
             var data = {};
+
+            if (link.getAttribute('aria-disabled') === 'true') {
+                return;
+            }
 
             new URLSearchParams(link.search).forEach(function (value, key) {
                 data[key] = value;
@@ -2222,9 +2230,18 @@
             h.api('ws_mail_rows', data).then(function (result) {
                 var holder = link.parentNode;
 
+                if (!root.contains(link)) {
+                    return;
+                }
+
                 root.querySelector('[data-ws-mail-rows]').insertAdjacentHTML('beforeend', result.html);
                 holder.insertAdjacentHTML('afterend', result.more || '');
                 holder.parentNode.removeChild(holder);
+
+                // The open conversation's row may be among them.
+                if (current > 0) {
+                    mark(root.querySelector('[data-ws-mail-row="' + current + '"]'));
+                }
             }).catch(function (error) {
                 link.classList.remove('disabled');
                 link.removeAttribute('aria-disabled');

@@ -499,3 +499,17 @@ function test_workspace_mail_menu_count_follows()
 	pg_assert_true(isset(ws_mail_screen_js_strings()['menu_unread']), 'its title');
 	pg_assert_false(strpos($script, '[data-ws-nav="mail"]') !== false, 'no tile that no page draws');
 }
+
+// Load more asked twice, or answered after the list was drawn anew, never
+// writes the same page twice nor a page the list has not reached.
+function test_workspace_mail_list_load_more_once()
+{
+	$script = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'));
+	$more = substr($script, strpos($script, 'function more(link)'), strpos($script, 'function refresh()') - strpos($script, 'function more(link)'));
+	$asked = strpos($more, "link.getAttribute('aria-disabled') === 'true'");
+	$gone = strpos($more, 'if (!root.contains(link))');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($more, "h.api('ws_mail_rows'")), 'a second press waits for the first');
+	pg_assert_true(($gone !== false) && ($gone < strpos($more, 'insertAdjacentHTML')), 'an answer for a list drawn anew is dropped');
+	pg_assert_contains("mark(root.querySelector('[data-ws-mail-row=\"' + current + '\"]'));", $more, 'the open conversation is marked in a later page too');
+}
