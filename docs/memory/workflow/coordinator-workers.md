@@ -1,6 +1,6 @@
 ---
 name: coordinator-workers
-description: How many workers a coordinator keeps: 12 working (since 2026-12-21; 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
+description: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
 ---
 
 ## Why a fixed number?
@@ -8,8 +8,9 @@ description: How many workers a coordinator keeps: 12 working (since 2026-12-21;
 - A fixed number needs nothing read from the quota each hour. It was 8 from 2026-11-07, when the two coordinators running then fitted the queue limit: 2 × 8 of the 25 places.
 
 ## How many?
-- Each coordinator keeps 12 workers working. Nothing is read from the quota to raise or lower it.
-- Owner (2026-12-21, agent channel message 4987), as a second coordinator joined: "koordinatörlerin işçi sınırı 12 şer". It was 10 from 2026-11-29 ("koordinatör işçi sınırı 10 olsun", said of a day he found slow). The queue limit (`queue-limit.md`) stays and still stops a start, whatever the count.
+- Each coordinator keeps 20 workers working. Nothing is read from the quota to raise or lower it.
+- Owner (2026-12-22, agent channel message 5182), to everyone: "işçi sınırı 20 ve ready pr sınırı 80 ve kordineli ilerleme kuralları aynı".
+- It was 12 from 2026-12-21 (agent channel message 4987, as a second coordinator joined: "koordinatörlerin işçi sınırı 12 şer") and 10 from 2026-11-29 ("koordinatör işçi sınırı 10 olsun", said of a day he found slow). The queue limit (`queue-limit.md`) stays and still stops a start, whatever the count.
 
 ## What counts as a worker?
 - A session working on its step, from its start until it marks its PR ready; a fix the merging session asks for later is worked as a short new start.

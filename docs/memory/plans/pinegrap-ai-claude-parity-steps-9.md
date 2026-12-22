@@ -13,7 +13,7 @@ Plan: `pinegrap-ai-claude-parity.md`. Owner (2026-12-22): when Pinegrap AI canno
 - At most one card an answer. The same fault is not offered again in the same talk after "Dismiss".
 - Only in the person's own talk; in a channel the answer says where Send feedback is. Not offered where `pg_vendor_feedback_shown()` is false (private label, demo).
 - Claude's half: the same card by a route, inside the person's talk with Claude only.
-- Tests: no send without the press; the switch off sends no site; a text over the limit; private label; a second card refused. About 600 lines. After PP21.
+- Tests: no send without the press; the switch off sends no site; a text over the limit; private label; a second card refused. About 600 lines. It does not wait for PP21: each tool is a file of its own.
 
 ## How is PP22's card put together? (screen)
 - Under the answer, as a proposal's card (`ui/assistant-panel-cards.md`): icon and title "Feedback to Kodpen"; the draft in a text area the person can change, with the live count of the Send feedback drawer; the switch "Include this site's address", off; the drawer's one meta line of what goes with it.
