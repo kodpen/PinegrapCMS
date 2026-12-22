@@ -379,7 +379,7 @@ function test_workspace_ai_module_reads_plan_days()
 // The cursor of a page is given as has_more and next_cursor.
 function test_workspace_ai_module_reads_answer()
 {
-	pg_assert_same(array('data' => array(), 'has_more' => true, 'next_cursor' => 'c2'), ws_ai_module_reads_answer(array('data' => array(), 'page' => array('has_more' => true, 'next_cursor' => 'c2'))), 'the page');
+	pg_assert_same(array('has_more' => true, 'next_cursor' => 'c2', 'data' => array()), ws_ai_module_reads_answer(array('data' => array(), 'page' => array('has_more' => true, 'next_cursor' => 'c2'))), 'the page');
 	pg_assert_same(array('id' => 1), ws_ai_module_reads_answer(array('id' => 1)), 'a record as it is');
 }
 

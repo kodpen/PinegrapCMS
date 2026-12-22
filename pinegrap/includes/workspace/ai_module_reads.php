@@ -372,7 +372,8 @@ function ws_ai_module_reads_refused_by($scope, $app, $effective)
 
 /**
  * A route's answer as the model reads it: the page cursor as has_more and
- * next_cursor. Pure.
+ * next_cursor, before the rows, where a long answer's cut does not reach
+ * them. Pure.
  *
  * @param array $body the route's answer
  * @return array
@@ -381,17 +382,19 @@ function ws_ai_module_reads_answer($body)
 {
     $body = (array) $body;
 
+    $first = array();
+
     if (isset($body['page']) && is_array($body['page'])) {
-        $body['has_more'] = !empty($body['page']['has_more']);
+        $first['has_more'] = !empty($body['page']['has_more']);
 
         if (!empty($body['page']['next_cursor'])) {
-            $body['next_cursor'] = (string) $body['page']['next_cursor'];
+            $first['next_cursor'] = (string) $body['page']['next_cursor'];
         }
 
         unset($body['page']);
     }
 
-    return $body;
+    return $first + $body;
 }
 
 /**
@@ -467,7 +470,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         $out[] = ws_api_plan_item_present($asker, $event, $contacts);
     }
 
-    return ($id > 0) ? $out[0] : array('data' => $out, 'from' => $days['from'], 'to' => $days['to']);
+    return ($id > 0) ? $out[0] : ws_ai_reads_rows_fit(array('data' => $out, 'from' => $days['from'], 'to' => $days['to']));
 }
 
 /**
@@ -521,14 +524,14 @@ function ws_ai_module_reads_memory($row, $asker, $args)
             $out[] = ws_api_memory_present($found, false) + array('snippet' => ws_memory_search_snippet((string) $found['text'], $terms));
         }
 
-        return array('channel_id' => (int) $channel['id'], 'data' => $out, 'has_more' => !empty($page['more']));
+        return ws_ai_reads_rows_fit(array('channel_id' => (int) $channel['id'], 'has_more' => !empty($page['more']), 'data' => $out));
     }
 
     foreach (ws_memory_index_rows((int) $channel['id']) as $found) {
         $out[] = ws_api_memory_present($found, false);
     }
 
-    return array('channel_id' => (int) $channel['id'], 'data' => $out);
+    return ws_ai_reads_rows_fit(array('channel_id' => (int) $channel['id'], 'data' => $out));
 }
 
 /**
@@ -621,7 +624,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    $done = ws_report_ai_route_run($route, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params), $effective);
+    $done = ws_ai_reads_run_fit(function ($query) use ($route, $effective) {
+        return ws_report_ai_route_run($route, $query, $effective);
+    }, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
