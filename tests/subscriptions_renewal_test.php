@@ -430,6 +430,12 @@ function test_subscription_mail_fields()
 	pg_assert_same('', $empty[2]['data'], 'held: no next date');
 	pg_assert_same('', $empty[3]['data']);
 
+	$due = pg_subscription_mail_fields(array_merge($row, array('status' => 'cancelled', 'retry_count' => '1')), array());
+	pg_assert_same('', $due[2]['data'], 'cancelled with a payment due: never charged on the stored date');
+
+	$paid = pg_subscription_mail_fields(array_merge($row, array('status' => 'cancelled', 'retry_count' => '0')), array());
+	pg_assert_same('2027-04-30', $paid[2]['data'], 'cancelled in a paid period: the day it runs until');
+
 	$filled = replace_variables(array('content' => '^^subscription_product^^[[ ^^subscription_confirm_url^^||-]]', 'fields' => $empty, 'format' => 'plain_text'));
 	pg_assert_same('-', $filled);
 }
