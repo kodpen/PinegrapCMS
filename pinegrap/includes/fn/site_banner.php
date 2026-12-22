@@ -159,7 +159,8 @@ function pg_site_banner_messages($in, $guide)
 
 /**
  * The <svg> element of the model's answer, '' when there is none: a code
- * fence and words around it are left out. Pure.
+ * fence and words around it, also those that name an <svg>, are left out.
+ * Pure.
  *
  * @param mixed $text
  * @return string
@@ -168,11 +169,41 @@ function pg_site_banner_svg($text)
 {
     $text = is_string($text) ? $text : '';
 
-    if (!preg_match('~<svg\b.*</svg>~is', $text, $m)) {
+    if (!preg_match('~<svg\s[^>]*=.*</svg>~is', $text, $m) && !preg_match('~<svg\b.*</svg>~is', $text, $m)) {
         return '';
     }
 
     return $m[0];
+}
+
+/**
+ * The drawing at the banner's size: the root's own size becomes its viewBox
+ * when it has none, so what is drawn is scaled to fill the board rather
+ * than kept as the small picture the model may have sized it as. Pure.
+ *
+ * @param string $svg pg_site_banner_svg()
+ * @return string
+ */
+function pg_site_banner_board($svg)
+{
+    if (!preg_match('~^<svg\b([^>]*)>~i', $svg, $m)) {
+        return '';
+    }
+
+    $size = array('width' => PG_SITE_BANNER_WIDTH, 'height' => PG_SITE_BANNER_HEIGHT);
+
+    if (preg_match('~\swidth\s*=\s*["\']\s*(\d+)(?:\.\d+)?(?:px)?\s*["\']~i', $m[1], $w) && preg_match('~\sheight\s*=\s*["\']\s*(\d+)(?:\.\d+)?(?:px)?\s*["\']~i', $m[1], $h)
+        && ((int) $w[1] > 0) && ((int) $h[1] > 0)) {
+        $size = array('width' => (int) $w[1], 'height' => (int) $h[1]);
+    }
+
+    $attributes = rtrim((string) preg_replace('~\s(?:width|height|preserveAspectRatio)\s*=\s*(?:"[^"]*"|\'[^\']*\')~i', '', $m[1]));
+
+    if (!preg_match('~\sviewBox\s*=~i', $attributes)) {
+        $attributes .= ' viewBox="0 0 ' . $size['width'] . ' ' . $size['height'] . '"';
+    }
+
+    return '<svg' . $attributes . ' width="' . PG_SITE_BANNER_WIDTH . '" height="' . PG_SITE_BANNER_HEIGHT . '" preserveAspectRatio="xMidYMid slice">' . substr($svg, strlen($m[0]));
 }
 
 /**
@@ -227,7 +258,7 @@ function pg_site_banner_request($request, $user)
     }
 
     $alt = ($in['q'] !== '') ? $in['q'] : $in['name'];
-    $kept = pg_site_banner_keep(pg_site_banner_svg($reply['text']), pg_site_photos_words(lang('Banner') . ' ' . $alt), $user);
+    $kept = pg_site_banner_keep(pg_site_banner_board(pg_site_banner_svg($reply['text'])), pg_site_photos_words(lang('Banner') . ' ' . $alt), $user);
 
     if ($kept['error'] !== '') {
         return $fail(array('drawn' => lang('Pinegrap AI could not draw the banner.'), 'folder' => lang('The folder for the pictures could not be made.'),
