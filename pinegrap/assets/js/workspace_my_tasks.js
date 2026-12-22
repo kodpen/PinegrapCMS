@@ -321,7 +321,7 @@
             });
         });
 
-        Array.prototype.forEach.call(document.querySelectorAll('[data-ws-cb-card="task:' + id + '"] .ws-cb-dot'), function (dot) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-ws-cb-card="task:' + id + '"] .pg-unread-dot'), function (dot) {
             dot.parentNode.removeChild(dot);
         });
     }

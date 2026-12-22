@@ -172,3 +172,13 @@ function test_workspace_my_tasks_views_hunt_add_line_two_titles()
 	$answer = $run($two . "await answer(0, { needs_confirm: true });");
 	pg_assert_same(array('One', array('One')), array($answer['field'], $answer['drawer']), 'asked in the drawer, the title stays until it is saved');
 }
+
+// Opening a Board card took the coloured dot out of its channel column's
+// chip as well: the chip's dot carries .ws-cb-dot too.
+function test_workspace_my_tasks_views_hunt_opening_a_card_keeps_the_chip_dot()
+{
+	$read = workspace_my_tasks_views_hunt_test_function('read');
+
+	pg_assert_contains('\'[data-ws-cb-card="task:\' + id + \'"] .pg-unread-dot\'', $read, 'the unread dot alone goes');
+	pg_assert_true(strpos($read, '.ws-cb-dot') === false);
+}
