@@ -13,7 +13,7 @@ description: The bug hunt in scheduled actions (2026-12-01, PR #12707): schedule
 ## What was read and found clean?
 - `ws_scheduled_next_run()` (well tested: month ends, 29 February, every N weeks, until, clock changes, workdays), `ws_scheduled_hours_hold()`, `ws_scheduled_compare()`.
 - A record condition on a money field: kept in minor units, since the form and the flow's condition box send minor units (`saValueInput()`, `conditionValue()`); no unit mix.
-- Claims: `ws_scheduled_execute()` by `running_at`, the queue's take by `status = 'waiting'`, a dead take freed after `WS_SCHEDULED_LOCK`; chain depth and the hourly limit in `ws_scheduled_start()`.
+- Claims: `ws_scheduled_execute()` by `running_at`, the queue's take by `status = 'waiting'`, a dead take freed after `WS_SCHEDULED_LOCK` (what it does then: `scheduled-start-once.md`); chain depth and the hourly limit in `ws_scheduled_start()`.
 - `ws_scheduled_set_status_check()`: a resumed action runs from its next time from now; one whose time went by is refused.
 - The draft's tidy-up (`ws_scheduled_draft_when()`, `_condition()`, `_clock()`, `_days()`, `_addresses()`) gives what `ws_scheduled_rule_input()` accepts: same limits of "every", 20 addresses.
 
