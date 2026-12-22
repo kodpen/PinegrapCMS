@@ -3841,7 +3841,7 @@ body:not(.toolbar) .software-content > #footer {
      (the menu button, the logo group and the separator: 234px) and 12px
      (the 16px gap less the 4px of padding at the heading's end). Where the screen is wide
      enough the plain 26rem wins and nothing is given up. A private-label
-     logo is narrower, so the gap there is only wider. */
+     logo is never wider than Pinegrap's (.pg-brand-logo). */
   #header:has(.pg-searchbar) .pg-navhead {
     max-width: min(26rem, calc(50% - (var(--pg-searchbar-w) / 2) - 15.375rem));
   }
@@ -11002,6 +11002,46 @@ html[data-bs-theme="dark"] .pg-next {
   #header .pg-brand-item > a {
     padding-left: 4px;
     padding-right: 4px;
+  }
+}
+
+/* Private label branding: the brand's logo as it was given, wide, square or
+   tall, in its own proportions. It is as high as the 50px bar allows and at
+   most as wide as Pinegrap's lockup, the room the heading and the search
+   field leave. The picture's own box is the bar's height even when its width
+   is capped, so the row keeps its height while the picture loads. */
+.pg-brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  max-width: 149px;
+  line-height: 0;
+}
+
+.pg-brand-logo > img {
+  display: block;
+  width: auto;
+  height: 36px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* On a phone the logo takes what the menu button and the right hand cluster
+   leave, and it is the logo that gives way, never a control. */
+@media (max-width: 767.98px) {
+  #header > .navbar-nav:has(.pg-brand-logo) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  #header > .navbar-nav > .pg-brand-item:has(.pg-brand-logo) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  #header:has(.pg-brand-logo) > .pg-rightcluster {
+    flex: none;
   }
 }
 
