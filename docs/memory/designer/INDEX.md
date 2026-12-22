@@ -252,6 +252,7 @@
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
+- data-view-chart-open-hunt.md: The bug hunt over the Data widget's chart as design elements (2026-12-22): no fault to fix, what read clean on the site and in the editor, what was left
 - data-view-chart-open.md: The Data widget's chart as design elements: heading, legend list (data.series), drawing (section data_chart) and empty words; "Convert to design elements", what a saved chart keeps
 - data-view-overview.md: Start file of the Data widget (kind data_view) cluster: what it is, what binds it, its parts by their labels, which file holds what [decision: here]
 - data-view-rows-hunt.md: The Data widget designed rows bug hunt (2026-12-21): the starter refill on a later day, the gallery starters' refill, "Add to the row" in a card, what read clean
