@@ -144,6 +144,24 @@ function test_lang_pack_french_typed_values_stay_english()
 	}
 }
 
+// The word that stands in {var:N} may begin with a vowel ("Aperçu de Agence"
+// for "Aperçu d’Agence"): a label takes a colon or « » before it instead.
+function test_lang_pack_french_no_open_de_before_a_name()
+{
+	$wording = lang_pack_french_test_wording();
+	$keys = array(
+		'Preview of {var:1}', 'Sessions of {var:1}', 'Statement of {var:1}', 'Plan of {var:1}', 'Pool of {var:1}',
+		'Copy of {var:1}', 'Count of {var:1}', 'Sum of {var:1}', 'Rows of {var:1}', 'Variant of {var:1}',
+		'New value of {var:1}', 'New version of {var:1}', 'Weekly hours of {var:1}', 'Open the account of {var:1}',
+		'The value of {var:1} was changed.', 'The status of {var:1} is now {var:2}',
+	);
+
+	foreach ($keys as $key) {
+		pg_assert_true(isset($wording[$key]), $key);
+		pg_assert_same(0, preg_match('/\bde \{var:1\}/u', $wording[$key] ?? ''), $key);
+	}
+}
+
 // Keys whose English has a second meaning: the French is the one the panel
 // shows them for.
 function test_lang_pack_french_words_of_the_screen_that_shows_them()

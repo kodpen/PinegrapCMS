@@ -2017,7 +2017,7 @@
     "Open the Working calendar": "Ouvrir le calendrier de travail",
     "Open the Workspace": "Ouvrir l’espace de travail",
     "Open the account": "Ouvrir le compte",
-    "Open the account of {var:1}": "Ouvrir le compte de {var:1}",
+    "Open the account of {var:1}": "Ouvrir le compte « {var:1} »",
     "Open the animation: {name}": "Ouvrir l’animation : {name}",
     "Open the app and sign in with the account you use on the web.": "Ouvrez l’application et connectez-vous avec le compte utilisé sur le web.",
     "Open the app's settings and choose Restore Purchases, signed in with the same Apple or Google account you bought with.": "Ouvrez les paramètres de l’application et choisissez Restaurer les achats, connecté avec le compte Apple ou Google de l’achat.",

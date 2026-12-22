@@ -8443,7 +8443,7 @@
     "Approve asks for it and it is required; a number is read as the calculator reads it. The flow gets the last decider's answer.": "Le bouton Approuver la demande et elle est obligatoire ; un nombre est lu comme la calculatrice le lit. Le scénario reçoit la réponse du dernier décideur.",
     "Approve selected": "Approuver la sélection",
     "Approve the Return": "Approuver le retour",
-    "Approve the change to {var:1}": "Approuver le changement de {var:1}",
+    "Approve the change to {var:1}": "Approuver le changement : {var:1}",
     "Approve the change: {var:1}": "Approuver le changement : {var:1}",
     "Approve the ones flagged suspicious as well": "Approuver aussi ceux signalés comme suspects",
     "Approve the payment in your bank's app": "Approuvez le paiement dans l’application de votre banque",
