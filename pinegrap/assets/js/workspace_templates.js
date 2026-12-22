@@ -666,8 +666,13 @@
 
                 earlier.forEach(function (other, index) {
                     var on = row.after.indexOf(other.key) !== -1;
-                    var chip = el('button', 'btn btn-sm rounded-pill ' + (on ? 'btn-solid theme-primary' : 'btn-outline theme-secondary'), String(index + 1) + '. ' + (other.data.title || t('tpl_task_n', index + 1)));
+                    var name = String(index + 1) + '. ' + (other.data.title || t('tpl_task_n', index + 1));
+                    // A name wider than the card ends in an ellipsis and
+                    // is whole in the title.
+                    var chip = el('button', 'pg-button pg-button-quiet pg-button-sm max-w-100');
                     chip.type = 'button';
+                    chip.title = name;
+                    chip.appendChild(el('span', 'text-truncate lh-sm', name));
                     chip.setAttribute('aria-pressed', on ? 'true' : 'false');
                     chip.addEventListener('click', function () {
                         var at = row.after.indexOf(other.key);
@@ -685,7 +690,7 @@
                 });
 
                 afterBox.appendChild(chips);
-                afterBox.appendChild(el('div', 'form-text', t('tpl_after_help')));
+                afterBox.appendChild(el('div', 'pg-field-help', t('tpl_after_help')));
                 node.appendChild(afterBox);
             }
 

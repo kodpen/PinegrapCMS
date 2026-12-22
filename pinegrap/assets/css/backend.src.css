@@ -21830,6 +21830,8 @@ a.ws-chip-message:hover,
 }
 .ws-rich-block-text > b {
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ws-rich-block-text > span {
   max-width: 22rem;
