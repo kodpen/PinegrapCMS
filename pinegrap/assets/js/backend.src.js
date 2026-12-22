@@ -959,8 +959,14 @@ window.pgSettingsFoldOpenKeys = function (scope) {
 (() => {
     "use strict";
 
+    // The button pressed on this page: it holds here even where the browser
+    // refuses storage or has no room to keep it.
+    let chosenTheme = null;
+
+    const getChosenTheme = () => chosenTheme || pgStoredTheme("pinegrap backend color scheme");
+
     const getPreferredTheme = () => {
-        const storedTheme = localStorage.getItem("pinegrap backend color scheme");
+        const storedTheme = getChosenTheme();
         if (storedTheme) {
             return storedTheme;
         }
@@ -972,8 +978,15 @@ window.pgSettingsFoldOpenKeys = function (scope) {
         const resolvedTheme = theme === "auto" ? (prefersDarkScheme ? "dark" : "light") : theme;
 
         document.documentElement.setAttribute("data-bs-theme", resolvedTheme);
-        localStorage.setItem("pinegrap backend color scheme", theme);
-        document.cookie = `prefers-color-scheme=${resolvedTheme}`;
+
+        // Storage throws where the browser blocks it, the cookie in a
+        // sandboxed frame; the scheme then holds for the open page only.
+        try {
+            localStorage.setItem("pinegrap backend color scheme", theme);
+        } catch (e) {}
+        try {
+            document.cookie = `prefers-color-scheme=${resolvedTheme}`;
+        } catch (e) {}
 
         // Push the resolved theme to every code editor on the page.
         updateCodeEditorTheme(resolvedTheme);
@@ -1006,8 +1019,14 @@ window.pgSettingsFoldOpenKeys = function (scope) {
     };
 
     const onSchemeChange = () => {
-        if (localStorage.getItem("pinegrap backend color scheme") === "auto") {
+        const theme = getChosenTheme();
+        if (theme === "auto") {
             setTheme("auto");
+        } else if (!theme) {
+            // Nothing chosen and nothing could be kept: follow the system.
+            const systemTheme = getPreferredTheme();
+            setTheme(systemTheme);
+            showActiveTheme(systemTheme);
         }
     };
 
@@ -1021,6 +1040,7 @@ window.pgSettingsFoldOpenKeys = function (scope) {
         document.querySelectorAll("[data-bs-theme-value]").forEach(button => {
             button.addEventListener("click", () => {
                 const selectedTheme = button.getAttribute("data-bs-theme-value");
+                chosenTheme = selectedTheme;
                 setTheme(selectedTheme);
                 showActiveTheme(selectedTheme);
             });
@@ -1056,8 +1076,18 @@ function lang($string) {
     return window.pgLang($string);
 }
 
+// A scheme kept in localStorage; null when there is none or the browser
+// refuses storage, where reading window.localStorage itself throws.
+function pgStoredTheme(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (e) {
+        return null;
+    }
+}
+
 function getPreferredTheme() {
-    var LocalStorageSoftwarePinegrapTheme = localStorage.getItem('Software_Pinegrap_Theme');
+    var LocalStorageSoftwarePinegrapTheme = pgStoredTheme('Software_Pinegrap_Theme');
     if (LocalStorageSoftwarePinegrapTheme && LocalStorageSoftwarePinegrapTheme != 'auto') {
         if (LocalStorageSoftwarePinegrapTheme == 'dark') {
             return 'dark';
@@ -1075,7 +1105,10 @@ function getPreferredTheme() {
 }
 
 function getPreferredThemeColor() {
-    var LocalStorageSoftwarePinegrapTheme = localStorage.getItem('pinegrap backend color scheme');
+    // The scheme on <html> first: a button pressed on this page is there even
+    // where it could not be kept.
+    var LocalStorageSoftwarePinegrapTheme = document.documentElement.getAttribute('data-bs-theme')
+        || pgStoredTheme('pinegrap backend color scheme');
     if (LocalStorageSoftwarePinegrapTheme && LocalStorageSoftwarePinegrapTheme != 'auto') {
         if (LocalStorageSoftwarePinegrapTheme == 'dark') {
             return '#fff';
