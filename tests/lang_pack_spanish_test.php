@@ -68,6 +68,53 @@ function test_lang_pack_spanish_one_word_for_a_term()
 	}
 }
 
+// A walk-in queue's screens call a desk by the word on their tab, and that
+// tab by its own name: Puesto, Puestos. "ask at the desk" is the reception.
+function test_lang_pack_spanish_queue_desk_has_one_word()
+{
+	$wording = lang_pack_spanish_test_wording();
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/*queue*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue*.php'), array(PG_FUNCTIONS_DIR . '/includes/api/resources/queue.php'));
+	$read = 0;
+	$found = array();
+
+	foreach ($files as $file) {
+		foreach (token_get_all((string) file_get_contents($file)) as $token) {
+			$key = (is_array($token) && ($token[0] === T_CONSTANT_ENCAPSED_STRING)) ? stripslashes(substr($token[1], 1, -1)) : '';
+
+			if (!isset($wording[$key]) || !preg_match('/\bdesks?\b/i', $key) || (strpos($key, 'ask at the desk') !== false)) {
+				continue;
+			}
+
+			$read++;
+
+			if (preg_match('/mostrador|escritorio|\bcajas?\b|oficina|ventanilla/iu', $wording[$key])) {
+				$found[] = $key;
+			}
+		}
+	}
+
+	pg_assert_true($read > 20, 'the queue screens name their desks');
+	pg_assert_same(array(), array_values(array_unique($found)));
+}
+
+// The steps under an assistant's answer say what it did, all in one tense.
+function test_lang_pack_spanish_assistant_steps_are_in_the_past()
+{
+	$wording = lang_pack_spanish_test_wording();
+	$steps = array('Read a report', 'Asked for a page change', 'Read a card', 'Read your plans', 'Searched', 'Looked up a record', 'Prepared a proposal', 'Drew a picture', 'Started a video',
+		'Wrote a document', 'Drew a video', 'Prepared changes for the canvas', 'Looked for free photos', 'Drew on a canvas', 'Changed the page', 'Used a tool');
+
+	foreach ($steps as $step) {
+		pg_assert_same(1, preg_match('/^(Se )?\\p{Lu}?\\p{Ll}*ó\\b/u', $wording[$step] ?? ''), $step);
+	}
+}
+
+function test_lang_pack_spanish_debit_and_credit_are_a_pair()
+{
+	$wording = lang_pack_spanish_test_wording();
+	pg_assert_same(array('Debe', 'Haber'), array($wording['Debit'] ?? null, $wording['Credit'] ?? null));
+}
+
 function test_lang_pack_spanish_one_spelling()
 {
 	pg_assert_same(array(), lang_pack_spanish_test_found('/./', '/período/iu'), 'periodo');

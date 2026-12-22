@@ -64,3 +64,13 @@ function test_message_table_frame_draws_its_bar()
 
 	pg_assert_true(strpos(narrow_column_css_test_guest(), '--pg-scrollbar-thumb:') !== false, 'the guest page defines the scrollbar token');
 }
+
+// A job card's head: the state's pill goes to a line of its own rather than
+// leave its title a few letters.
+function test_assist_card_head_keeps_room_for_its_title()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_ws_assist.src.css');
+
+	pg_assert_contains('flex-wrap: wrap', (string) narrow_column_css_test_rule($css, '.ws-assist-head'));
+	pg_assert_same(1, preg_match('/\n  \.ws-assist-title \{\s*flex: 1 1 11rem;/', $css));
+}

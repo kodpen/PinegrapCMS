@@ -56,7 +56,7 @@ function ws_note_lock_js_strings()
         'nlock_locked_note'   => lang('Locked note'),
         'nlock_pane_note'     => lang('This note is locked. Type your PIN to open it.'),
         'nlock_pane_list'     => lang('Type your PIN to see the notes in your locked groups.'),
-        'nlock_open'          => lang('Open'),
+        'nlock_open'          => lang('Open it'),
         'nlock_forgot'        => lang('Forgot your PIN?'),
         'nlock_wait'          => ws_js_template('Too many wrong PINs. Try again in {var:1} min, or use a code by e-mail.', 1),
         'nlock_code_sent'     => ws_js_template('We sent a code to {var:1}. It works for 10 minutes.', 1),

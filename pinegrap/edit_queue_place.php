@@ -222,7 +222,7 @@ $qp_remove = '<button type="button" class="pg-icon-button pg-icon-button-sm" dat
 $qp_service_row = function (array $service) use ($qp_remove) {
     return '<div class="pg-card-inner-row flex-wrap" data-pg-queue-row>'
         . '<input type="hidden" name="service_key[]" value="' . h($service['key'] ?? '') . '">'
-        . '<input type="text" class="pg-input text-center flex-shrink-0" style="width:3.5rem" name="service_letter[]" maxlength="1" value="' . h($service['letter'] ?? '') . '" aria-label="' . h(lang('Letter')) . '" data-pg-queue-letter>'
+        . '<input type="text" class="pg-input text-center flex-shrink-0" style="width:3.5rem" name="service_letter[]" maxlength="1" value="' . h($service['letter'] ?? '') . '" aria-label="' . h(lang('Letter of the service')) . '" data-pg-queue-letter>'
         . '<input type="text" class="pg-input flex-grow-1" style="width:auto;min-width:10rem;flex-basis:10rem" name="service_name[]" maxlength="60" value="' . h($service['name'] ?? '') . '" aria-label="' . h(lang('Service')) . '" placeholder="' . h(lang('Service')) . '">'
         . '<span class="pg-input w-auto flex-shrink-0"><input type="number" min="1" max="240" step="1" name="service_minutes[]" value="' . h((string) ($service['minutes'] ?? 10)) . '" aria-label="' . h(lang('Minutes a person takes')) . '"><span class="pg-input-end">' . h(lang('min')) . '</span></span>'
         . $qp_remove . '</div>';
@@ -450,7 +450,7 @@ foreach (array(
         . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($screen[1]) . '</strong><div class="pg-text-meta">' . h($screen[2]) . '</div>'
         . '<div class="pg-text-meta text-break" id="qp_screen_' . $kind . '">' . h($url) . '</div></div>'
         . pg_copy_button($url, lang(array('string' => 'Copy the link of {var:1}', 'vars' => array($screen[1]))), 'qp_screen_' . $kind)
-        . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener">' . h(lang('Open')) . '</a></div>';
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a></div>';
 }
 
 $qp_screens_html = ($qp_screen_rows === '') ? '' : '<section class="pg-card p-5 mb-5" aria-labelledby="qp_screens_title"><h2 class="pg-title-section mb-0" id="qp_screens_title">' . h(lang('Screens')) . '</h2>'

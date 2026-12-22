@@ -3996,7 +3996,7 @@ function ws_notes_js_strings()
         'cn_tab'                => lang('Notes'),
         'cn_tab_count'          => ws_js_template('{var:1} notes', 1),
         'cn_search'             => lang('Search the titles'),
-        'cn_open'               => lang('Open'),
+        'cn_open'               => lang('Open it'),
         'cn_none'               => lang('No notes have been written here yet.'),
         'cn_none_found'         => lang('No note has that in its title.'),
         'cn_older'              => lang('Older notes'),

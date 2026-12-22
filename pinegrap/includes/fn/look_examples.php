@@ -440,7 +440,7 @@ function pg_look_examples_round_section($p)
             . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_state" aria-label="' . h(lang('State')) . '"><option>' . h(lang('Open')) . '</option></select>'
             . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_who" aria-label="' . h(lang('Assignee')) . '"><option>' . h(lang('Nobody')) . '</option></select>'
             . '</div><div class="pg-look-line">'
-            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Open')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Open it')) . '</button>'
             . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Reply')) . '</button>'
             . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
             . '</div><div class="pg-look-line">'

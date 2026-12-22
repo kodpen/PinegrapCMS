@@ -491,7 +491,7 @@ function pg_volunteer_pill($value)
         'applied'     => array(lang('Applicant'), 'pg-tone-blue'),
         'active'      => array(lang('Active'), 'pg-tone-teal'),
         'paused'      => array(lang('Paused'), 'pg-tone-amber'),
-        'left'        => array(lang('Left'), 'pg-tone-gray'),
+        'left'        => array(lang('Has left'), 'pg-tone-gray'),
         'valid'       => array(lang('Valid'), 'pg-tone-teal'),
         'missing'     => array(lang('Missing'), 'pg-tone-rose'),
         'running_out' => array(lang('Running out'), 'pg-tone-amber'),

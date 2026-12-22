@@ -348,7 +348,7 @@ echo $course_shell . '
                                     <table class="table align-middle mb-3 pg-course-lessons">
                                         <colgroup><col class="pg-course-col-number" /><col /><col class="pg-course-col-days" /><col class="pg-course-col-quiz" /><col class="pg-course-col-score" /><col class="pg-course-col-actions" /></colgroup>
                                         <thead><tr>
-                                            <th scope="col"><span class="visually-hidden">' . h(lang('Order')) . '</span></th>
+                                            <th scope="col"><span class="visually-hidden">' . h(lang('Position')) . '</span></th>
                                             <th scope="col"><span class="pg-field-label mb-0">' . h(lang('Lesson page')) . '</span></th>
                                             <th scope="col"><span class="pg-field-label mb-0">' . h(lang('Opens after')) . '</span></th>
                                             <th scope="col"><span class="pg-field-label mb-0">' . h(lang('Quiz to pass')) . '</span></th>

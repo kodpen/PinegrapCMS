@@ -174,7 +174,7 @@ function pg_notify_slack_body($message)
     if ($message['url'] !== '') {
         $blocks[] = array('type' => 'actions', 'elements' => array(array(
             'type' => 'button',
-            'text' => array('type' => 'plain_text', 'text' => lang('Open')),
+            'text' => array('type' => 'plain_text', 'text' => lang('Open it')),
             'url'  => $message['url'],
         )));
     }
@@ -220,7 +220,7 @@ function pg_notify_teams_body($message)
     );
 
     if ($message['url'] !== '') {
-        $card['actions'] = array(array('type' => 'Action.OpenUrl', 'title' => lang('Open'), 'url' => $message['url']));
+        $card['actions'] = array(array('type' => 'Action.OpenUrl', 'title' => lang('Open it'), 'url' => $message['url']));
     }
 
     return array(
@@ -254,7 +254,7 @@ function pg_notify_telegram_body($message, $chat_id)
     }
 
     if ($message['url'] !== '') {
-        $text .= "\n" . '<a href="' . htmlspecialchars($message['url'], ENT_QUOTES, 'UTF-8') . '">' . $esc(lang('Open')) . '</a>';
+        $text .= "\n" . '<a href="' . htmlspecialchars($message['url'], ENT_QUOTES, 'UTF-8') . '">' . $esc(lang('Open it')) . '</a>';
     }
 
     if (function_exists('mb_strlen') && (mb_strlen($text, 'UTF-8') > 4096)) {
