@@ -428,6 +428,7 @@
 - panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
 - passkey-two-step-hunt.md: Bug hunt of passkeys and two-step sign-in end to end (2026-12-17): reset link and owed setup, device notifications after passkey and rule sign-outs fixed; what read clean, what was left
 - performance-monitor-cost.md: Performance monitor cost rules (perf_monitor_shutdown()): hourly perf_stats buckets, slow requests only in perf_log, no percentile, sanity gate, flush-gated sweep, row cap, sampling. [decision: decisions-made-schema-79.md]
+- photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself [decision: here]
 - php86-audit.md: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and tests, bundled libraries, install, upgrade, panel and checkout pass, the faults and their fixes; CI on 8.6 since #13052
 - picture-motion-hunt.md: Bug hunt of the picture motion twin (includes/fn/picture_motion.php against pg_image_editor_model.js, #14798): two faults fixed, what was read clean
 - place-coordinates-fields.md: Which fields "Find from the address" and "Find missing coordinates" use: the Map of places block's chosen fields first, then the name rule; whose block wins for a form on several pages (#10628)
