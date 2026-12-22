@@ -19,11 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
 
-$default_inactivity_time = 30;
-$default_dialog_time = 15;
-$default_dialog_message = lang('Do you want to continue?');
-$default_continue_button_label = lang('Continue');
-$default_logout_button_label = lang('Exit');
+$defaults = pg_kiosk_defaults();
 
 // The session token, read as logout.php reads it: a link planted on a page
 // elsewhere does not carry it, so it can neither sign a user out nor put a
@@ -91,7 +87,7 @@ switch ($_GET['action'] ?? '') {
 
         // Otherwise store default value in session.
         } else {
-            $_SESSION['software']['kiosk']['inactivity_time'] = $default_inactivity_time;
+            $_SESSION['software']['kiosk']['inactivity_time'] = $defaults['inactivity_time'];
         }
 
         // If a dialog time was passed in the query string,
@@ -106,7 +102,7 @@ switch ($_GET['action'] ?? '') {
 
         // Otherwise store default value in session.
         } else {
-            $_SESSION['software']['kiosk']['dialog_time'] = $default_dialog_time;
+            $_SESSION['software']['kiosk']['dialog_time'] = $defaults['dialog_time'];
         }
 
         // If a dialog message was passed in the query string, then store value in session.
@@ -117,7 +113,7 @@ switch ($_GET['action'] ?? '') {
 
         // Otherwise store default value in session.
         } else {
-            $_SESSION['software']['kiosk']['dialog_message'] = $default_dialog_message;
+            $_SESSION['software']['kiosk']['dialog_message'] = $defaults['dialog_message'];
         }
 
         // If a continue button label was passed in the query string, then store value in session.
@@ -126,7 +122,7 @@ switch ($_GET['action'] ?? '') {
             
         // Otherwise store default value in session.
         } else {
-            $_SESSION['software']['kiosk']['continue_button_label'] = $default_continue_button_label;
+            $_SESSION['software']['kiosk']['continue_button_label'] = $defaults['continue_button_label'];
         }
 
         // If a logout button label was passed in the query string, then store value in session.
@@ -135,7 +131,7 @@ switch ($_GET['action'] ?? '') {
             
         // Otherwise store default value in session.
         } else {
-            $_SESSION['software']['kiosk']['logout_button_label'] = $default_logout_button_label;
+            $_SESSION['software']['kiosk']['logout_button_label'] = $defaults['logout_button_label'];
         }
 
         if ($kiosk_url != '') {
@@ -152,6 +148,15 @@ switch ($_GET['action'] ?? '') {
 
         break;
 
+    case 'keep_alive':
+        // Asked by a kiosk page that waits: opening the session above kept it.
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        print $kiosk_on ? 'ok' : 'restart';
+        exit();
+
+        break;
+
     case 'logout':
         // Only a kiosk session is restarted here, and a signed-in one only
         // with the token (the kiosk script sends it). Anything else is the
@@ -160,14 +165,8 @@ switch ($_GET['action'] ?? '') {
             go(PATH . SOFTWARE_DIRECTORY . '/logout.php');
         }
 
-        // Remember kiosk properties before we clear session, so we can re-init session
-        // with those values after we are done clearing the session.
-        $url = ($_SESSION['software']['kiosk']['url'] ?? '');
-        $inactivity_time = ($_SESSION['software']['kiosk']['inactivity_time'] ?? '');
-        $dialog_time = ($_SESSION['software']['kiosk']['dialog_time'] ?? '');
-        $dialog_message = ($_SESSION['software']['kiosk']['dialog_message'] ?? '');
-        $continue_button_label = ($_SESSION['software']['kiosk']['continue_button_label'] ?? '');
-        $logout_button_label = ($_SESSION['software']['kiosk']['logout_button_label'] ?? '');
+        // Remember the address that starts this kiosk again before we clear session.
+        $init_url = pg_kiosk_start_url($_SESSION['software']['kiosk'], $defaults);
 
         // The kiosk is shared, so the next customer starts without what this
         // one left in the browser beside the session.
@@ -183,42 +182,6 @@ switch ($_GET['action'] ?? '') {
             session_destroy();
             pg_session_end_clear_cache();
         }
-
-        $parameters = array();
-
-        // If we know where we should send the visitor, then include URL parameter for that.
-        if ($url != '') {
-            $parameters['url'] = $url;
-        }
-
-        // If inactivity time is not the default, then include URL parameter for that.
-        if ($inactivity_time != $default_inactivity_time) {
-            $parameters['inactivity_time'] = $inactivity_time;
-        }
-
-        // If dialog time is not the default, then include URL parameter for that.
-        if ($dialog_time != $default_dialog_time) {
-            $parameters['dialog_time'] = $dialog_time;
-        }
-
-        // If dialog message is not the default, then include URL parameter for that.
-        if ($dialog_message != $default_dialog_message) {
-            $parameters['dialog_message'] = $dialog_message;
-        }
-
-        // If continue button label is not the default, then include URL parameter for that.
-        if ($continue_button_label != $default_continue_button_label) {
-            $parameters['continue_button_label'] = $continue_button_label;
-        }
-
-        // If logout button label is not the default, then include URL parameter for that.
-        if ($logout_button_label != $default_logout_button_label) {
-            $parameters['logout_button_label'] = $logout_button_label;
-        }
-
-        $init_url = build_url(array(
-            'url' => PATH . SOFTWARE_DIRECTORY . '/kiosk.php',
-            'parameters' => $parameters));
 
         // Send visitor to kiosk initialization script, by way of a page that
         // empties the browser's storage. Where the browser knows the header it

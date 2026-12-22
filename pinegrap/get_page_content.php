@@ -1214,6 +1214,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             var software_kiosk_dialog_message = "' . escape_javascript(($_SESSION['software']['kiosk']['dialog_message'] ?? '')) . '";
             var software_kiosk_continue_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['continue_button_label'] ?? '')) . '";
             var software_kiosk_logout_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['logout_button_label'] ?? '')) . '";';
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
+            $output_kiosk_javascript .= pg_kiosk_keep_alive_script(
+                PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
+                pg_kiosk_start_url($_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                (int) ini_get('session.gc_maxlifetime')
+            );
         }
 
         $output_edit_region_code = '';

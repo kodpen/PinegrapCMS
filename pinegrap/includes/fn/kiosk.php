@@ -103,3 +103,73 @@ window.location.replace(' . $script_url . ');
 <body></body>
 </html>';
 }
+
+/**
+ * The settings a kiosk has when its start address names none.
+ *
+ * @return array
+ */
+function pg_kiosk_defaults()
+{
+    return array(
+        'url' => '',
+        'inactivity_time' => 30,
+        'dialog_time' => 15,
+        'dialog_message' => lang('Do you want to continue?'),
+        'continue_button_label' => lang('Continue'),
+        'logout_button_label' => lang('Exit'),
+    );
+}
+
+/**
+ * The address that starts the same kiosk again: only the settings that differ
+ * from the defaults are in it. Pure.
+ *
+ * @param array $settings $_SESSION['software']['kiosk']
+ * @param array $defaults pg_kiosk_defaults()
+ * @return string
+ */
+function pg_kiosk_start_url($settings, $defaults)
+{
+    $parameters = array();
+
+    foreach ($defaults as $name => $default) {
+        $value = isset($settings[$name]) ? $settings[$name] : '';
+
+        if ($value != $default) {
+            $parameters[$name] = $value;
+        }
+    }
+
+    return build_url(array(
+        'url' => PATH . SOFTWARE_DIRECTORY . '/kiosk.php',
+        'parameters' => $parameters));
+}
+
+/**
+ * The part of the page script that keeps a waiting kiosk a kiosk. Kiosk mode
+ * lives in the session, which the server removes once nothing used it for
+ * session.gc_maxlifetime: after a quiet night the next customers got a page
+ * without the timer, and nothing reset the browser between them. The page
+ * asks often enough to keep the session; when it is gone all the same (the
+ * computer slept, the server was cleaned), the kiosk starts again. Pure.
+ *
+ * @param string $keep_alive_url
+ * @param string $start_url
+ * @param int $session_lifetime seconds
+ * @return string JavaScript
+ */
+function pg_kiosk_keep_alive_script($keep_alive_url, $start_url, $session_lifetime)
+{
+    $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
+    $seconds = max(10, min(300, (int) floor((int) $session_lifetime / 3)));
+
+    return '
+            setInterval(function () {
+                fetch(' . json_encode((string) $keep_alive_url, $flags) . ', {cache: "no-store", credentials: "same-origin"}).then(function (response) {
+                    return response.ok ? response.text() : "";
+                }).then(function (text) {
+                    if (text === "restart") { window.location.replace(' . json_encode((string) $start_url, $flags) . '); }
+                }).catch(function () {});
+            }, ' . ($seconds * 1000) . ');';
+}

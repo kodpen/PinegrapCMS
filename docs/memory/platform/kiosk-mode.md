@@ -1,6 +1,7 @@
 ---
 name: kiosk-mode
-description: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required, visitor cookies cleared), and why the text parameters must be strings
+description: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required), what of the last visitor the reset removes (cookies, browser storage), the keep-alive
+module: kiosk
 ---
 
 ## What does kiosk.php do?
@@ -17,6 +18,12 @@ description: kiosk.php: what its query string sets in the session, how logout re
 - Turning kiosk mode on from a signed-in session without the token shows a confirm form (GET, the link's settings and the token). A kiosk normally starts signed out, and its logout comes back with a fresh session, so the kiosk loop asks nothing.
 - `tests/kiosk_text_parameters_test.php` (source pins).
 
-## Which cookies does the kiosk logout clear?
-- The session alone held nothing of the guest wishlist (`pg_wishlist` cookie, a year) or the `software[affiliate_code]` / `software[tracking_code]` cookies: the next customer saw the last one's saved products, a sign-in at the kiosk merged them into that account (`pg_wishlist_merge()`), and the next order was credited to the last visitor's partner.
-- Since this fix `action=logout` calls `pg_wishlist_cookie_clear()` and expires both codes before the session ends. The consent answer is kept. `tests/kiosk_text_parameters_test.php` (source pin).
+## What does the reset remove from the browser?
+- Ending the session alone left the last visitor's cookies and stored data to the next one: favourites, partner code, language, the pass of a guest conversation, votes, form drafts.
+- `pg_kiosk_cookies_clear()` (`includes/fn/kiosk.php`) expires every cookie the browser sent whose name starts with `pg_` or `software[`, plus `lsid` and `prefers-color-scheme`, on `/` and `PATH`. A new visitor cookie named `pg_…` needs no line there; one with another name does. Kept: `pg_consent` (the consent answer), `pg_nc`, the session cookie, cookies of others (a proxy's).
+- The answer is `pg_kiosk_reset_page()`, not a redirect: it clears `localStorage` and `sessionStorage`, then goes on to `kiosk.php`. The header `Clear-Site-Data: "cache", "storage"` also removes IndexedDB and the service worker, but browsers read it only over https.
+- `tests/kiosk_reset_test.php`.
+
+## How does a kiosk stay one overnight?
+- Kiosk mode lives in the session, which PHP removes after `session.gc_maxlifetime` (1440 s) without a request; the next visitors then got pages without the timer and were never reset.
+- `pg_kiosk_keep_alive_script()`, printed with the `software_kiosk*` variables, asks `kiosk.php?action=keep_alive` every five minutes (a third of a shorter session life). On `restart` (session gone: the computer slept) the page goes to `pg_kiosk_start_url()`, the same settings.

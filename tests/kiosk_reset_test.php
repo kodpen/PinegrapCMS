@@ -15,6 +15,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php')) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php';
 }
@@ -70,4 +77,29 @@ function test_kiosk_logout_answers_with_the_reset_page()
 
 	pg_assert_true(($header !== false) && ($header > (int) strpos($logout, 'pg_session_end_clear_cache();')), 'the storage header replaces the cache one');
 	pg_assert_contains('print pg_kiosk_reset_page($init_url);', $logout, 'the reset page is the answer');
+}
+
+function test_kiosk_page_keeps_its_session_and_restarts_when_it_is_gone()
+{
+	$script = pg_kiosk_keep_alive_script('/pinegrap/kiosk.php?action=keep_alive', '/pinegrap/kiosk.php?dialog_message=</script>', 1440);
+
+	pg_assert_contains('fetch("/pinegrap/kiosk.php?action=keep_alive"', $script, 'asks the server');
+	pg_assert_contains('}, 300000);', $script, 'every five minutes');
+	pg_assert_contains('if (text === "restart") { window.location.replace("/pinegrap/kiosk.php?dialog_message=', $script, 'starts the kiosk again');
+	pg_assert_same(false, strpos($script, '</script>'), 'the address does not end the script');
+	pg_assert_contains('}, 40000);', pg_kiosk_keep_alive_script('a', 'b', 120), 'a third of a shorter session');
+	pg_assert_contains('}, 10000);', pg_kiosk_keep_alive_script('a', 'b', 0), 'never a busy loop');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	pg_assert_contains(' pg_kiosk_keep_alive_script(', $page, 'printed on the kiosk page');
+	$kiosk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/kiosk.php');
+	pg_assert_contains("print \$kiosk_on ? 'ok' : 'restart';", $kiosk, 'the answer');
+}
+
+function test_kiosk_start_url_names_only_the_settings_that_differ()
+{
+	$defaults = array('url' => '', 'inactivity_time' => 30, 'dialog_message' => 'Go on?');
+
+	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', pg_kiosk_start_url(array('enabled' => true, 'inactivity_time' => '30', 'dialog_message' => 'Go on?'), $defaults), 'defaults');
+	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php?url=%2Fblog&inactivity_time=90', pg_kiosk_start_url(array('url' => '/blog', 'activity' => true, 'inactivity_time' => '90', 'dialog_message' => 'Go on?'), $defaults), 'the others');
 }
