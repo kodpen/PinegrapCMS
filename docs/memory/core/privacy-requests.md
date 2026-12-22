@@ -21,7 +21,7 @@ module: privacy_requests
 - Words ("başvuru"): `privacy-request-words.md`. The facts say "Proof of the address" ("Typed in by staff", "Proven by its link"). Handler and refusal reason: the request tab; "I checked who asks": Answer's step 1. Due pill: days left grey, amber from 7, rose from 2 and overdue.
 
 ## What does answering do?
-- The Answer tab: `privacy-request-answer.md`. `pg_privacy_request_send()`: the e-mail first; for an erasure, the erase runs after the mail has gone and the answer is written back into the anonymised row. The erasure and requests (an open one holds it, unproven ones deleted): `privacy-request-holds-erasure.md`. Refuse uses it to send the reason and close the request.
+- The Answer tab: `privacy-request-answer.md`. `pg_privacy_request_send()`: the e-mail first; for an erasure, the erase runs after the mail has gone and the answer is kept without the name. The erasure and requests (an open one holds it, unproven ones deleted): `privacy-request-holds-erasure.md`. Refuse uses it to send the reason and close the request.
 - An information answer carries a signed download link to the export, never the file (`privacy-request-export-link.md`).
 
 ## Tests?

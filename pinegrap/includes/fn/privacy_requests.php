@@ -603,6 +603,11 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true, (int) $request['id']);
     }
 
+    // The answer to an erasure is kept without the person it greets.
+    if ($erase) {
+        $text = pg_privacy_request_answer_kept($text, array_merge(array($request), $siblings), lang('Deleted customer'));
+    }
+
     $closed = array(
         'status'    => $refuse ? 'refused' : 'answered',
         'result'    => $refuse ? 'refused' : ($erase ? 'erased' : 'sent'),
@@ -621,6 +626,46 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     }
 
     return 'ok';
+}
+
+/**
+ * An erasure's answer as it is kept with the request once the person is
+ * erased: the names and addresses of the requests it answers, whole words
+ * whatever their case, become the word that replaces them. Pure.
+ *
+ * @param string  $text
+ * @param array[] $requests  name, email
+ * @param string  $word      what stands in their place
+ * @return string
+ */
+function pg_privacy_request_answer_kept($text, array $requests, $word)
+{
+    $parts = array();
+
+    foreach ($requests as $request) {
+        foreach (array('email', 'name') as $key) {
+            $value = trim((string) ($request[$key] ?? ''));
+
+            if ($value !== '') {
+                $parts[$value] = preg_quote($value, '/');
+            }
+        }
+    }
+
+    if (!$parts) {
+        return (string) $text;
+    }
+
+    // The longest first: an address before the name it may start with.
+    usort($parts, function ($a, $b) {
+        return strlen($b) - strlen($a);
+    });
+
+    $kept = preg_replace_callback('/(?<![\p{L}\p{N}])(?:' . implode('|', $parts) . ')(?![\p{L}\p{N}])/iu', function () use ($word) {
+        return (string) $word;
+    }, (string) $text);
+
+    return is_string($kept) ? $kept : (string) $text;
 }
 
 /**
