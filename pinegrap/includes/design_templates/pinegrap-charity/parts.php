@@ -240,8 +240,8 @@ $places = array(
 // What the charity has done, as figures for the home and impact pages:
 // sample figures the site owner changes to its own.
 $impact = array(
-    array('figure' => '48,000', 'text' => lang('people with safe water close to home')),
-    array('figure' => '6,500', 'text' => lang('children back in school')),
+    array('figure' => lang('48,000'), 'text' => lang('people with safe water close to home')),
+    array('figure' => lang('6,500'), 'text' => lang('children back in school')),
     array('figure' => '120', 'text' => lang('villages we work with')),
     array('figure' => '900', 'text' => lang('volunteers who give their time')),
 );

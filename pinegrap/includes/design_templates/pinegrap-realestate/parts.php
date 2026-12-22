@@ -355,7 +355,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
         array('buy', lang('Homes for Sale')),
         array('rent', lang('Homes to Rent')),
         array('neighbourhoods', lang('Neighbourhoods')),
-        array('services', lang('Services')),
+        array('services', lang('Our Services')),
         array('agents', lang('Agents')),
         array('blog', lang('News')),
         array('contact', lang('Contact us')),
