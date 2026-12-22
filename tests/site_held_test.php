@@ -100,6 +100,30 @@ function test_site_held_told_by_the_widgets()
 }
 
 /**
+ * A design opened from a template of the site's own: its page keys are made
+ * of the pages' names, so the widget's kind says what the page is.
+ */
+function test_site_held_told_in_a_template_of_the_site()
+{
+	$read = function ($id) {
+		return ($id === 'custom-3') ? array('widgets' => array('login-2' => array('page' => 'uye-girisi'), 'giris' => array('page' => ''))) : null;
+	};
+	$tab = function ($tab, $origin, $kind) {
+		return array('tab' => $tab, 'id' => 0, 'name' => $tab, 'title' => '', 'key' => '', 'widgets' => array(array('kind' => $kind, 'origin' => $origin)));
+	};
+	$held = pg_site_held(array(
+		$tab('new1', 'custom-3/giris', ''),
+		$tab('new2', 'custom-3/login-2', 'login_form'),
+		$tab('new3', 'custom-9/sepet', 'shopping_cart'),
+		$tab('new4', 'custom-3/list', 'form_list_view'),
+	), $read);
+
+	pg_assert_same('new2', $held['pages']['login']['tab'] ?? '', 'the sign-in page under its own name');
+	pg_assert_same('new3', $held['pages']['cart']['tab'] ?? '', 'the cart of a template deleted since');
+	pg_assert_same(2, count($held['pages']), 'a sign-in inside a shared header and a list make no page');
+}
+
+/**
  * A page saved before pages kept their own layout has it on its design:
  * the saved pages are read with that fallback.
  */

@@ -24,8 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_SITE_HELD_TABS', 300);
 
 /**
- * The kit page a widget made outside a template makes of its page, by the
- * widget's kind: those only one kit page places. Pure.
+ * The kit page a widget makes of its page by its kind, where no template
+ * tells it: those only one kit page places. Pure.
  *
  * @return array widget kind => kit page key
  */
@@ -58,7 +58,9 @@ function pg_site_held_kinds()
  * names the page it stands on. A page of another template counts where its
  * own widget makes it what it is (the account, the shop, search, the error
  * page); the inbox, the staff area and the blog share their forms, so
- * theirs count only from the kit's template. Pure apart from $read.
+ * theirs count only from the kit's template. A widget whose template tells
+ * no such page (made from a design of the site, or deleted) counts by its
+ * kind. Pure apart from $read.
  *
  * @param array    $tabs list of tab, id (0 for an unsaved tab), name, title,
  *                       key (the template page an unsaved tab opened from),
@@ -115,6 +117,10 @@ function pg_site_held($tabs, $read)
             $from[$id] = true;
             if ($page !== '' && ($id === $source ? isset($all[$page]) : isset($any[$page]))) {
                 $keys[$page] = true;
+            } elseif (isset($kinds[$w['kind']])) {
+                // A template of the site's own names its pages by their
+                // names, and one deleted since names none.
+                $keys[$kinds[$w['kind']]] = true;
             }
             foreach ($caps as $cap => $item) {
                 if ($item['template'] === $id && in_array($page, $item['pages'], true)) {
