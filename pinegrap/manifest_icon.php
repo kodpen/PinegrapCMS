@@ -15,7 +15,8 @@
 // that changes twice a year, each size is drawn here once and kept in
 // data/temp; the cache name carries the source and its modification time, so
 // replacing the file in the Files screen replaces the icon with no button to
-// press.
+// press. The name ends in "upright" since a photo is turned by its EXIF
+// orientation, so a copy drawn on its side before is not sent again.
 //
 // The image is never stretched or cropped. It is scaled to fit and centred on a
 // square of the background colour: a wide logo keeps its proportions and gains
@@ -73,7 +74,7 @@ if ($source == '') {
 $cache_directory = dirname(__FILE__) . '/data/temp/app_icon';
 
 $cache_file = $cache_directory . '/'
-	. sha1(basename($icon_name) . '|' . (int) @filemtime($source) . '|' . $size . '|' . (($maskable) ? 'm' : 'a'))
+	. sha1(basename($icon_name) . '|' . (int) @filemtime($source) . '|' . $size . '|' . (($maskable) ? 'm' : 'a') . '|upright')
 	. '.png';
 
 if (is_file($cache_file)) {
@@ -149,6 +150,10 @@ function pg_app_icon_render($source, $target, $size, $maskable)
 				$image = $image->getImage();
 			}
 
+			// A phone photo is stored on its side with a tag the PNG does
+			// not carry: the pixels are turned before the size is fitted.
+			pg_image_apply_imagick_orientation($image);
+
 			$image->thumbnailImage($inner, $inner, true);
 
 			$canvas = new Imagick();
@@ -201,14 +206,26 @@ function pg_app_icon_render($source, $target, $size, $maskable)
 		return false;
 	}
 
+	// Turning a photo holds its pixels twice; running out of memory would end
+	// the request without an icon.
+	if (!pg_image_ensure_memory((int) $details[0], (int) $details[1])) {
+		return false;
+	}
+
 	$image = @$loader($source);
 
 	if (!$image) {
 		return false;
 	}
 
-	$width = (int) $details[0];
-	$height = (int) $details[1];
+	// GD reads the pixels alone: a phone photo stored on its side is turned
+	// by its EXIF orientation, and a quarter turn swaps the sides.
+	if ($type === IMAGETYPE_JPEG) {
+		$image = pg_image_apply_gd_orientation($image, $source);
+	}
+
+	$width = imagesx($image);
+	$height = imagesy($image);
 	$scale = min($inner / $width, $inner / $height);
 
 	$scaled_width = max(1, (int) round($width * $scale));
