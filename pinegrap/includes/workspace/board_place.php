@@ -179,7 +179,10 @@ function ws_board_place_writes($column, $task_id, $after, $before)
 /**
  * The places a drop writes, the column read again once the card's status is
  * written: none when the card stands there no more, moved on by somebody
- * else meanwhile. Pure.
+ * else meanwhile. A card dropped in a column that shows no other card, while
+ * the board hides some of it (tasks finished earlier, those a filter leaves
+ * out), keeps no place either: it stands first there, as one moved by its
+ * menu, and the hidden ones are not numbered. Pure.
  *
  * @param array[] $column  as ws_board_place_writes()
  * @param int     $task_id
@@ -192,6 +195,10 @@ function ws_board_place_drop_writes($column, $task_id, $after, $before)
     $ids = array_map(function ($card) { return (int) $card['id']; }, (array) $column);
 
     if (!in_array((int) $task_id, $ids, true)) {
+        return array();
+    }
+
+    if (((int) $after <= 0) && ((int) $before <= 0) && (count($ids) > 1)) {
         return array();
     }
 
@@ -443,31 +450,6 @@ function ws_board_mine_places($user_id, $task_ids)
 }
 
 /**
- * The places a drop on "Mine" writes. A card dropped in a column that shows
- * no other card, while the bar's filter hides some of it (the finished
- * tasks), keeps no place: it stands first there, as one moved by its menu.
- * Pure.
- *
- * @param array[] $column  ws_board_place_rows() of the person's tasks there
- * @param int     $task_id
- * @param int     $after
- * @param int     $before
- * @return array task id => place
- */
-function ws_board_mine_writes($column, $task_id, $after, $before)
-{
-    if (((int) $after <= 0) && ((int) $before <= 0)) {
-        foreach ((array) $column as $card) {
-            if ((int) $card['id'] !== (int) $task_id) {
-                return array();
-            }
-        }
-    }
-
-    return ws_board_place_drop_writes($column, $task_id, $after, $before);
-}
-
-/**
  * Drops a task at a place of a status column of My Tasks' "Mine": the
  * status first, through the door a move to it takes, then the place on the
  * reader's own rows alone. A refusal writes nothing.
@@ -502,7 +484,7 @@ function ws_board_mine($viewer, $task, $status, $after, $before)
         FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
         WHERE t.status = '" . e((string) $status) . "' AND " . ws_task_live_sql('t')));
 
-    ws_board_place_save('ws_task_assignees', 'position', 'task_id', ws_board_mine_writes($column, (int) $task['id'], (int) $after, (int) $before), "user_id = '" . $me . "'");
+    ws_board_place_save('ws_task_assignees', 'position', 'task_id', ws_board_place_drop_writes($column, (int) $task['id'], (int) $after, (int) $before), "user_id = '" . $me . "'");
     ws_board_place_unlock($lock);
 
     return array('ok' => true, 'error' => '');

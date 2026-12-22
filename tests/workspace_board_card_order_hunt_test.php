@@ -88,3 +88,15 @@ function test_workspace_board_card_order_the_later_column_wins()
 	pg_assert_same(array(), ws_board_place_drop_writes(board_card_order_cards(array(1 => 1024, 2 => 2048)), 9, 1, 2));
 	pg_assert_same(array(9 => 1536), ws_board_place_drop_writes(board_card_order_cards(array(9 => 0, 1 => 1024, 2 => 2048)), 9, 1, 2), 'still there: between the two');
 }
+
+function test_workspace_board_card_order_hidden_cards_are_not_numbered()
+{
+	// "Done" shows a week's tasks: one dropped into it while it showed none
+	// went under every task finished earlier and numbered them all.
+	$column = board_card_order_cards(array(9 => 0, 1 => 0, 2 => 0));
+
+	pg_assert_same(array(), ws_board_place_drop_writes($column, 9, 0, 0), 'no neighbour named beside cards the board hides: first, as one never placed');
+	pg_assert_same(array(9 => 1024), ws_board_place_drop_writes(board_card_order_cards(array(9 => 0)), 9, 0, 0), 'an empty column');
+	pg_assert_same(true, strpos(board_card_order_php('board_place.php', 'ws_board_place'), 'ws_board_place_drop_writes(') !== false, 'on a channel\'s Board');
+	pg_assert_same(true, strpos(board_card_order_php('board_place.php', 'ws_board_mine'), 'ws_board_place_drop_writes(') !== false, 'and under "Mine"');
+}

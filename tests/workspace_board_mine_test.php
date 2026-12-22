@@ -87,17 +87,17 @@ function test_workspace_board_mine_drops()
 	// The first drop: the whole column in the order shown, the card between.
 	$column = ws_board_place_rows(array($row(1, 0, 'low'), $row(2, 0, 'normal', null), $row(3, 0, 'urgent'), $row(9, 0, 'normal', '2026-12-24')));
 	pg_assert_same(array(3, 9, 2, 1), board_mine_ids($column));
-	$writes = ws_board_mine_writes($column, 9, 2, 1);
+	$writes = ws_board_place_drop_writes($column, 9, 2, 1);
 	asort($writes);
 	pg_assert_same(array(3 => 1024, 2 => 2048, 9 => 3072, 1 => 4096), $writes);
 
 	// Between two placed ones: the dropped card alone.
 	$column = ws_board_place_rows(array($row(1, 1024), $row(2, 2048), $row(9, 4096)));
-	pg_assert_same(array(9 => 1536), ws_board_mine_writes($column, 9, 1, 2));
+	pg_assert_same(array(9 => 1536), ws_board_place_drop_writes($column, 9, 1, 2));
 
 	// A column that is empty, and one whose cards the filter hides.
-	pg_assert_same(array(9 => 1024), ws_board_mine_writes(ws_board_place_rows(array($row(9, 0))), 9, 0, 0));
-	pg_assert_same(array(), ws_board_mine_writes(ws_board_place_rows(array($row(5, 0), $row(9, 0))), 9, 0, 0), 'hidden tasks are not numbered');
+	pg_assert_same(array(9 => 1024), ws_board_place_drop_writes(ws_board_place_rows(array($row(9, 0))), 9, 0, 0));
+	pg_assert_same(array(), ws_board_place_drop_writes(ws_board_place_rows(array($row(5, 0), $row(9, 0))), 9, 0, 0), 'hidden tasks are not numbered');
 }
 
 function test_workspace_board_mine_writes_the_readers_rows_alone()
