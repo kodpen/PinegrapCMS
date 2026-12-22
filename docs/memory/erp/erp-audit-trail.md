@@ -17,6 +17,9 @@ description: ERP audit trail (erp_audit_log, 4.90): its two writers (events and 
 - Description, record name and user cells carry `text-break`, so one long word does not widen the table (#5739).
 - `object_type` is the event name's second part. `edoc` (Incoming e-invoices, links `erp_inbox_document.php`) and `quote_template` (Quote templates, no screen: an empty URL prefix, no link) have their rows too; before, the CSV's Record column read the bare key. A new type needs its label and amount in `erp_audit_event()`, a row in `erp_audit_object_types()` (filter label and link) and its sentence in `erp_audit_event_text()`.
 
+## What does an erasure change?
+- Only the name in the lines of the person's current account; no row goes. Rules, limits and what is left: `erp-audit-erased-person.md` (#17734).
+
 ## How is the date filter read?
 - `erp_audit_day_bounds()` turns Start and End dates into the site's local midnights in PHP (`mktime`). MySQL's `UNIX_TIMESTAMP('Y-m-d')` was used before; the connection's `time_zone` is today's offset (`init.php`), so across a daylight saving change the range was an hour off.
 

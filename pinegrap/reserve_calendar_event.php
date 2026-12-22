@@ -131,6 +131,13 @@ if ($calendar_event['reservations'] == 0) {
     output_error(lang('Reservations are not allowed for this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// The reservation is sold as the event's product, so with the shop switched
+// off it is refused, and the waiting list for it as well.
+if (((string) $calendar_event['product_id'] !== '') && pg_shop_off()) {
+    log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because the shop is disabled.', 'vars' => array($calendar_event['name'], $page_name))), $_SESSION['sessionusername'] ?? '');
+    pg_shop_off_refuse();
+}
+
 // if the product no longer exists for the calendar event, then log activity and output error
 if ($calendar_event['product_id'] == '') {
     log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because product no longer exists for calendar event.', 'vars' => array($calendar_event['name'], $page_name))), $_SESSION['sessionusername'] ?? '');
@@ -246,7 +253,7 @@ update_order_item_prices();
 apply_offers_to_cart();
 
 // send user to next page
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($calendar_event['next_page_id'])));
+header('Location: ' . URL_SCHEME . HOSTNAME . pg_cart_next_page_path($calendar_event['next_page_id']));
 
 $liveform->remove_form();
 ?>

@@ -557,6 +557,24 @@ function api_owner_scopes($owner) {
 
 }
 
+// Why nobody holds a permission right now although a key was granted it: the
+// module it belongs to is switched off in Site Settings, so api_owner_scopes()
+// leaves it out for every owner. '' when the module is on or the permission
+// belongs to none. Pure.
+function api_scope_module_off($scope, $shop_on, $calendars_on) {
+
+	$group = explode(':', (string)$scope, 2)[0];
+
+	if (!$shop_on && in_array($group, array('products', 'inventory', 'orders', 'store', 'offers', 'gift_cards', 'key_codes', 'commissions'), true)) {
+
+		return 'ecommerce';
+
+	}
+
+	return (!$calendars_on && ($group === 'calendars')) ? 'calendars' : '';
+
+}
+
 // The set actually in force for a request: what the application was granted,
 // widened by the write-implies-read rule, then narrowed to what its owner may
 // still delegate today.

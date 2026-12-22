@@ -87,7 +87,8 @@ function ws_wtable_import_names($header)
 
 /**
  * A number as written in a file, as the store takes it ("1234.5"), or null.
- * Spaces and a thousands separator are dropped; with both "." and "," the
+ * Spaces and a thousands separator are dropped, but a mark before a space
+ * separates the numbers of a list, which is no number; with both "." and "," the
  * last one is the decimal mark, and the same mark more than once separates
  * thousands (groups of three after one to three digits; 192.168.1.10 is
  * no number). A lone mark is the decimal, unless it stands before three
@@ -99,6 +100,11 @@ function ws_wtable_import_names($header)
  */
 function ws_wtable_import_number($text)
 {
+    // "1.234, 2" is a list of numbers as the download writes one.
+    if (preg_match('/[.,]\s+[-+]?[0-9]/u', (string) $text)) {
+        return null;
+    }
+
     $text = str_replace(array(' ', "\xC2\xA0", "'"), '', trim((string) $text));
 
     if (!preg_match('/^[-+]?[0-9.,]+$/', $text) || !preg_match('/[0-9]/', $text)) {
@@ -343,16 +349,34 @@ function ws_wtable_import_guess($values)
 }
 
 /**
+ * How many decimals a figure of ws_wtable_import_number() is written with;
+ * the 0 the download closes 1.234 with (ws_wtable_export_figure()) is not
+ * one of them. Pure.
+ *
+ * @param string $number
+ * @return int
+ */
+function ws_wtable_import_decimals($number)
+{
+    $at = strpos($number, '.');
+    $decimals = ($at === false) ? 0 : strlen($number) - $at - 1;
+
+    return (($decimals === 4) && (substr($number, -1) === '0')) ? 3 : $decimals;
+}
+
+/**
  * The options a column of a type is made with, from its values: a number's
- * decimals (the most written, 0-6), money's currency (the first named) with
- * 2 decimals, whether a date keeps a time, a status's choices (each label
+ * decimals (the most written, 0-6), money's currency (the first named, else
+ * the heading's) with 2 decimals, or 3 when an amount is written with
+ * exactly three, whether a date keeps a time, a status's choices (each label
  * once, in the order met), a list of numbers when every item is one.
  *
  * @param string   $type
  * @param string[] $values
+ * @param string   $currency the currency the column's heading names, '' for none
  * @return array
  */
-function ws_wtable_import_options($type, $values)
+function ws_wtable_import_options($type, $values, $currency = '')
 {
     $values = array_filter(array_map('trim', array_map('strval', (array) $values)), 'strlen');
 
@@ -376,23 +400,22 @@ function ws_wtable_import_options($type, $values)
             $decimals = 0;
 
             foreach ($values as $value) {
-                $number = (string) ws_wtable_import_number($value);
-                $at = strpos($number, '.');
-                $decimals = max($decimals, ($at === false) ? 0 : min(6, strlen($number) - $at - 1));
+                $decimals = max($decimals, min(6, ws_wtable_import_decimals((string) ws_wtable_import_number($value))));
             }
 
             return array('decimals' => $decimals);
 
         case 'money':
+            $named = '';
+            $decimals = 0;
+
             foreach ($values as $value) {
                 $money = ws_wtable_import_money($value);
-
-                if ($money && ($money['currency'] !== '')) {
-                    return array('decimals' => 2, 'currency' => $money['currency']);
-                }
+                $named = ($money && ($named === '')) ? $money['currency'] : $named;
+                $decimals = max($decimals, $money ? ws_wtable_import_decimals(rtrim($money['amount'], '0')) : 0);
             }
 
-            return array('decimals' => 2, 'currency' => '');
+            return array('decimals' => ($decimals === 3) ? 3 : 2, 'currency' => ($named !== '') ? $named : (string) $currency);
 
         case 'date':
             foreach ($values as $value) {
@@ -524,42 +547,135 @@ function ws_wtable_import_cell($column, $text, $people = array())
 }
 
 /**
+ * A heading as the download writes a money column's: its name, then its
+ * currency in brackets (ws_wtable_export_sheet(), "Price (EUR)"). Null for
+ * any other heading. Pure.
+ *
+ * @param string $name
+ * @return array|null name, currency (three capitals)
+ */
+function ws_wtable_import_heading($name)
+{
+    if (!preg_match('/^(.*\S)\s*\(\s*([A-Za-z]{3})\s*\)$/us', trim((string) $name), $parts)) {
+        return null;
+    }
+
+    return array('name' => $parts[1], 'currency' => strtoupper($parts[2]));
+}
+
+/**
+ * The currencies a heading may name: those whose sign the import reads
+ * (ws_wtable_import_money()) and the site's own, so that "Price (NET)" or
+ * "Fiyat (KDV)" names none.
+ *
+ * @return string[]
+ */
+function ws_wtable_import_currencies()
+{
+    static $codes = null;
+
+    if ($codes === null) {
+        $codes = array('TRY', 'USD', 'EUR', 'GBP');
+
+        foreach (function_exists('db_values') ? (array) db_values("SELECT code FROM currencies") : array() as $code) {
+            $codes[] = strtoupper(trim((string) $code));
+        }
+
+        $codes = array_values(array_unique(array_filter($codes, 'strlen')));
+    }
+
+    return $codes;
+}
+
+/**
  * The file's columns matched to a table's by name, case, dotted or dotless i
  * and spaces aside (ws_fold());
  * each table column takes one file column, a formula column none.
  *
- * @param string[] $names   the file's column names
- * @param array    $columns column id => column (name, type)
- * @return array map (file column index => column id), unmatched (names)
+ * A heading no column is called is read as a money column's download
+ * heading (ws_wtable_import_heading()): "Price (EUR)" is the money column
+ * Price in EUR. In another currency, or with none, that column is left
+ * alone and the reason is told: the amounts would change their worth.
+ *
+ * @param string[]      $names   the file's column names
+ * @param array         $columns column id => column (name, type, options)
+ * @param string[]|null $known   the currencies a reason is told for, null for ws_wtable_import_currencies()
+ * @return array map (file column index => column id), unmatched (names),
+ *               reasons (file column index => column, currency (the file's), column_currency)
  */
-function ws_wtable_import_match($names, $columns)
+function ws_wtable_import_match($names, $columns, $known = null)
 {
     $key = function ($name) {
         return ws_fold(trim(preg_replace('/\s+/u', ' ', (string) $name)));
     };
 
+    $names = array_values((array) $names);
     $by_name = array();
+    $money = array();
 
     foreach ((array) $columns as $id => $column) {
         if (ws_wtable_type_stores((string) $column['type']) && !isset($by_name[$key($column['name'])])) {
             $by_name[$key($column['name'])] = (int) $id;
         }
+
+        if ((string) $column['type'] === 'money') {
+            $money[$key($column['name'])][(int) $id] = strtoupper((string) ($column['options']['currency'] ?? ''));
+        }
     }
 
     $map = array();
-    $unmatched = array();
+    $reasons = array();
 
-    foreach (array_values((array) $names) as $i => $name) {
+    foreach ($names as $i => $name) {
         $id = $by_name[$key($name)] ?? 0;
 
         if (($id > 0) && !in_array($id, $map, true)) {
             $map[$i] = $id;
-        } else {
-            $unmatched[] = (string) $name;
         }
     }
 
-    return array('map' => $map, 'unmatched' => $unmatched);
+    // After every heading found by its whole name, so that a column really
+    // called "Price (EUR)" is taken first.
+    foreach ($names as $i => $name) {
+        $heading = isset($map[$i]) ? null : ws_wtable_import_heading($name);
+        $named = $heading ? ($money[$key($heading['name'])] ?? array()) : array();
+
+        if (empty($named)) {
+            continue;
+        }
+
+        $same = array_keys($named, $heading['currency'], true);
+
+        foreach ($same as $id) {
+            if (!in_array($id, $map, true)) {
+                $map[$i] = $id;
+                break;
+            }
+        }
+
+        if (empty($same) && in_array($heading['currency'], ($known === null) ? ws_wtable_import_currencies() : $known, true)) {
+            $id = (int) key($named);
+            $reasons[$i] = array('column' => (string) $columns[$id]['name'], 'currency' => $heading['currency'], 'column_currency' => $named[$id]);
+        }
+    }
+
+    ksort($map);
+
+    return array('map' => $map, 'unmatched' => array_values(array_diff_key($names, $map)), 'reasons' => $reasons);
+}
+
+/**
+ * Why a heading was not matched, in words (reasons of
+ * ws_wtable_import_match()). Pure but for lang().
+ *
+ * @param array $reason column, currency, column_currency
+ * @return string
+ */
+function ws_wtable_import_reason_text($reason)
+{
+    return ($reason['column_currency'] !== '')
+        ? lang(array('string' => 'Not matched: the file is in {var:1}, the column {var:2} is in {var:3}.', 'vars' => array($reason['currency'], $reason['column'], $reason['column_currency'])))
+        : lang(array('string' => 'Not matched: the file is in {var:1}, the column {var:2} has no currency.', 'vars' => array($reason['currency'], $reason['column'])));
 }
 
 /**
@@ -707,7 +823,9 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
         require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
 
         $error = '';
-        $csv = pg_products_import_to_csv($path, $file_name, $error, max(0, (int) $sheet));
+        // Where a lone dot before three digits groups thousands, a number
+        // cell of 1.234 comes as 1,234, or it would be read as 1234.
+        $csv = pg_products_import_to_csv($path, $file_name, $error, max(0, (int) $sheet), function_exists('ws_calc_decimal_comma') && ws_calc_decimal_comma());
 
         if ($csv === '') {
             return $fail(($error !== '') ? $error : lang('The file could not be read.'));
@@ -1393,7 +1511,7 @@ function ws_wtable_import_check($viewer, $table, $read, $choice)
             }
 
             $type = in_array($column['type'] ?? '', ws_wtable_import_types(), true) ? (string) $column['type'] : 'text';
-            $input = array('name' => (string) ($column['name'] ?? ''), 'type' => $type, 'options' => ws_wtable_import_options($type, $values));
+            $input = array('name' => (string) ($column['name'] ?? ''), 'type' => $type, 'options' => ws_wtable_import_options($type, $values, (string) ($column['currency'] ?? '')));
             $checked = ws_wtable_column_input_check($input);
 
             if (!$checked['ok']) {
@@ -1528,37 +1646,103 @@ function ws_wtable_import_rows_check($columns, $map, $rows, $room, $people = arr
 }
 
 /**
- * The plan of a new table made from a source: every column kept, under its
- * name, in the type its values suggest unless $types names another
- * (ws_wtable_import_types(); '' leaves the column out). Pure.
+ * What each column of a new table is offered as: its name, the type its
+ * values suggest (ws_wtable_import_guess()) and the currency its heading
+ * names. A column of amounts, or an empty one, whose heading names a
+ * currency ("Price (EUR)", as a download writes it) is money in it, called
+ * Price; it keeps the whole heading when another column has that name, or
+ * when its amounts name another currency.
  *
- * @param string[] $names the source's column names
- * @param array    $rows  the source's rows, header left out
- * @param array    $types source column name => type
- * @return array list of index, name, type
+ * @param string[]      $names the source's column names
+ * @param array         $rows  the source's rows, header left out
+ * @param string[]|null $known the currencies a heading may name, null for ws_wtable_import_currencies()
+ * @return array source index => name, type, currency ('' for none)
  */
-function ws_wtable_import_plan($names, $rows, $types = array())
+function ws_wtable_import_suggest($names, $rows, $known = null)
+{
+    $names = array_values((array) $names);
+    $headings = array();
+    $used = array();
+
+    foreach ($names as $index => $name) {
+        $heading = ws_wtable_import_heading($name);
+
+        if ($heading && in_array($heading['currency'], ($known === null) ? ws_wtable_import_currencies() : $known, true)) {
+            $headings[$index] = $heading;
+            $name = $heading['name'];
+        }
+
+        $used[ws_fold($name)] = ($used[ws_fold($name)] ?? 0) + 1;
+    }
+
+    $suggested = array();
+
+    foreach ($names as $index => $name) {
+        $values = array();
+
+        foreach ((array) $rows as $row) {
+            $values[] = (string) ($row[$index] ?? '');
+        }
+
+        $guess = ws_wtable_import_guess($values);
+        $column = array('name' => (string) $name, 'type' => $guess['type'], 'currency' => '');
+
+        if (isset($headings[$index])) {
+            $currency = $headings[$index]['currency'];
+            $amounts = ($guess['type'] === 'number') || (trim(implode('', $values)) === '')
+                || (($guess['type'] === 'money') && ($guess['options']['currency'] === $currency));
+
+            foreach (($guess['type'] === 'number') ? $values : array() as $value) {
+                // A figure past the money range, which the store refuses.
+                $amounts = $amounts && (abs((float) ws_wtable_import_number($value)) < 1e12);
+            }
+
+            $column['currency'] = $currency;
+
+            if ($amounts) {
+                $column['type'] = 'money';
+                $column['name'] = ($used[ws_fold($headings[$index]['name'])] === 1) ? $headings[$index]['name'] : (string) $name;
+            }
+        }
+
+        $suggested[$index] = $column;
+    }
+
+    return $suggested;
+}
+
+/**
+ * The plan of a new table made from a source: every column kept, under the
+ * name and in the type ws_wtable_import_suggest() offers unless $types names
+ * another type (ws_wtable_import_types(); '' leaves the column out).
+ *
+ * @param string[]      $names the source's column names
+ * @param array         $rows  the source's rows, header left out
+ * @param array         $types source column name => type
+ * @param string[]|null $known as ws_wtable_import_suggest()
+ * @return array list of index, name, type, and currency when the heading names one
+ */
+function ws_wtable_import_plan($names, $rows, $types = array(), $known = null)
 {
     $plan = array();
+    $names = array_values((array) $names);
 
-    foreach (array_values((array) $names) as $index => $name) {
+    foreach (ws_wtable_import_suggest($names, $rows, $known) as $index => $column) {
+        $name = $names[$index];
+
         if (array_key_exists($name, (array) $types)) {
             $type = (string) $types[$name];
 
             if ($type === '') {
                 continue;
             }
-        } else {
-            $values = array();
 
-            foreach ((array) $rows as $row) {
-                $values[] = (string) ($row[$index] ?? '');
-            }
-
-            $type = ws_wtable_import_guess($values)['type'];
+            // Kept as another type, the column keeps its currency in its name.
+            $column = array('name' => ($type === $column['type']) ? $column['name'] : (string) $name, 'type' => $type, 'currency' => $column['currency']);
         }
 
-        $plan[] = array('index' => $index, 'name' => (string) $name, 'type' => $type);
+        $plan[] = array('index' => $index, 'name' => $column['name'], 'type' => $column['type'])
+            + (($column['currency'] !== '') ? array('currency' => $column['currency']) : array());
     }
 
     return $plan;
@@ -1596,7 +1780,7 @@ function ws_wtable_import_create($viewer, $name, $plan, $rows, $channel_id = 0)
         }
 
         $type = in_array($column['type'], ws_wtable_import_types(), true) ? $column['type'] : 'text';
-        $result = ws_wtable_column_create($viewer, $table, array('name' => $column['name'], 'type' => $type, 'options' => ws_wtable_import_options($type, $values)));
+        $result = ws_wtable_column_create($viewer, $table, array('name' => $column['name'], 'type' => $type, 'options' => ws_wtable_import_options($type, $values, (string) ($column['currency'] ?? ''))));
 
         if (!$result['ok']) {
             ws_wtable_delete_final((int) $table['id']);

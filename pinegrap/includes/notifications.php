@@ -755,6 +755,42 @@ function pg_notification_comment_texts($comment, $message)
 	return $texts;
 }
 
+/**
+ * The period a "Goal reached" line names: "This year" while the span the
+ * goal was reached in still runs, that span's own name ("2026", "Q4 2026",
+ * "Dec 2026", its first day for a day or a week) once it has ended, since
+ * the line is worded when it is read.
+ *
+ * @param string $span      a key of pg_dashboard_v2_goal_spans()
+ * @param int    $timestamp when the line was written; 0 when unknown
+ * @param int    $now       unix time
+ * @return string plain text; '' for an unknown span
+ */
+function pg_notification_goal_period($span, $timestamp, $now)
+{
+	// layout.php first: it defines the constant the others check.
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	$labels = pg_dashboard_v2_goal_span_labels();
+
+	if (!isset($labels[$span])) {
+		return '';
+	}
+
+	$reached = pg_dashboard_v2_goal_span($span, $timestamp);
+
+	if (($timestamp <= 0) || ($now < $reached['end'])) {
+		return $labels[$span];
+	}
+
+	return pg_dashboard_v2_goal_span_name($span, $reached['start'], array(
+		'day'     => pg_date_pattern('plain', null, false),
+		'months'  => pg_short_month_names(),
+		'quarter' => lang('Q{var:1} {var:2}'),
+	));
+}
+
 // title, description and details are returned as HTML: the dropdown inserts
 // them as markup (details carries a <br/>), so every value that came from the
 // row is escaped here. The row's title is whatever the creator passed - a
@@ -1036,19 +1072,12 @@ function pg_notification_display($notification, $reader_role = null)
 		// title keeps the goal's name, order_total the figure reached,
 		// product_id the target and form_id the span's key
 		// (pg_dashboard_v2_goal_bell()).
-		$spans = array(
-			'day'     => lang('Today'),
-			'week'    => lang('This week'),
-			'month'   => lang('This month'),
-			'quarter' => lang('This quarter'),
-			'year'    => lang('This year'),
-		);
-		$span = (string) ($notification['form_id'] ?? '');
+		$period = pg_notification_goal_period((string) ($notification['form_id'] ?? ''), (int) ($notification['timestamp'] ?? 0), time());
 		$brief = lang(array('string' => '{var:1} of {var:2}', 'vars' => array((string) ($notification['order_total'] ?? ''), (string) ($notification['product_id'] ?? ''))));
 		$goal_name = (string) ($notification['title'] ?? '');
 		$display['title']  = h(lang(array('string' => 'You reached your goal "{var:1}".', 'vars' => array($goal_name))));
 		$display['short']  = h(lang(array('string' => 'Goal reached: {var:1}', 'vars' => array($goal_name))));
-		$display['brief']  = h($brief . (isset($spans[$span]) ? ' · ' . $spans[$span] : ''));
+		$display['brief']  = h($brief . (($period === '') ? '' : ' · ' . $period));
 		$display['url']    = 'welcome.php';
 		$display['icon']   = 'assets/images/notification-general.png';
 		$display['badge']  = 'assets/images/notification-general-badge.png';

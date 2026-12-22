@@ -38,12 +38,15 @@ function pg_experiment_goal_kinds()
  * The Experiments sheet's form cleaned: name (1-100 characters), goal kind,
  * goal target (a click goal's name of letters, digits, - and _; a page
  * goal's page id; empty for the others) and the variant's weight (1-99, the
- * live page takes the rest). Pure.
+ * live page takes the rest). Only a new experiment is sent through the form,
+ * so an order goal is refused while the shop is switched off. Pure with
+ * $shop_on given.
  *
- * @param array $in name, goal_kind, goal_target, weight_b
- * @return array errors (codes: name, goal, target, weight), values
+ * @param array     $in      name, goal_kind, goal_target, weight_b
+ * @param bool|null $shop_on null reads the site's switch
+ * @return array errors (codes: name, goal, shop, target, weight), values
  */
-function pg_experiment_sheet_clean(array $in)
+function pg_experiment_sheet_clean(array $in, $shop_on = null)
 {
     $errors = array();
 
@@ -59,6 +62,8 @@ function pg_experiment_sheet_clean(array $in)
     if (!in_array($kind, pg_experiment_goal_kinds(), true)) {
         $errors[] = 'goal';
         $kind = '';
+    } elseif (pg_shop_choice_refused($kind, array('order'), '', $shop_on)) {
+        $errors[] = 'shop';
     }
 
     $target = trim(isset($in['goal_target']) && is_scalar($in['goal_target']) ? (string) $in['goal_target'] : '');
@@ -188,6 +193,8 @@ function pg_experiment_sheet_error_message($code)
             return lang('Give the experiment a name of up to 100 characters.');
         case 'goal':
             return lang('Choose what counts as a conversion.');
+        case 'shop':
+            return lang('E-commerce is not enabled on this site.');
         case 'target':
             return lang('A click goal needs a goal name of letters, digits, - and _; a page goal needs a page.');
         default:

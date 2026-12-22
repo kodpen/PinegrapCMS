@@ -24,8 +24,8 @@ module: auto_dialogs
 - The API fields: `api/api-design-dialogs-regions.md`. The cookie's catalogue row: `cookie-consent-catalogue.md`.
 
 ## What still uses jQuery UI?
-- On sites: the edit-region dialog, share comments and the kiosk dialog (`frontend.src.js`); jQuery UI still loads on every site page. In the panel: the theme designer.
-- So the `ui-dialog` rules in `frontend.src.css`, `livesite.src.css`, `pinegrap.src.css`, `generate_system_theme_css.php` and the 8 backup themes stay: share-comment and kiosk dialogs carry `software mobile_dialog`. None of them reaches an auto dialog any more.
+- On sites: the edit-region dialog and share comments (`frontend.src.js`); jQuery UI still loads on every site page. In the panel: the theme designer.
+- So the `ui-dialog` rules in `frontend.src.css`, `livesite.src.css`, `pinegrap.src.css`, `generate_system_theme_css.php` and the 8 backup themes stay: share-comment dialogs carry `software mobile_dialog` (the kiosk's warning is a browser `<dialog>`: `kiosk-warning-and-tabs.md`). None of them reaches an auto dialog any more.
 
 ## How is a new part added?
 - A new open setting or content kind: a VARCHAR value read through `pg_auto_dialog_open_settings()` or `pg_auto_dialog_content()` with today's behaviour as default; a new column is asked first (`CLAUDE.md`, Working mode 10).

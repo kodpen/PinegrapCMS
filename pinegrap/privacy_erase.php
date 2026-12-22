@@ -173,7 +173,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                     <span>' . h($privacy_erase_title) . '</span>
                 </div>
                 <div class="card-body p-0 table-responsive">
-                    <table class="table table-hover mb-0 pg-card-table">
+                    <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
                         <thead>
                             <tr>
                                 <th>' . h(lang('Section')) . '</th>

@@ -526,6 +526,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // A new table: each kept file column in the type chosen.
                 $plan = array();
+                $offered = ws_wtable_import_suggest($kept['names'], $kept['rows']);
                 $names = $chosen('col_name');
                 $types = $chosen('col_type');
 
@@ -533,7 +534,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (($keep === '1') && isset($kept['names'][(int) $index])) {
                         $name = (isset($names[$index]) && is_string($names[$index]) && (trim($names[$index]) !== '')) ? trim($names[$index]) : $kept['names'][(int) $index];
                         $type = (isset($types[$index]) && is_string($types[$index])) ? $types[$index] : 'text';
-                        $plan[] = array('index' => (int) $index, 'name' => $name, 'type' => $type);
+                        $plan[] = array('index' => (int) $index, 'name' => $name, 'type' => $type, 'currency' => $offered[(int) $index]['currency']);
                     }
                 }
 
@@ -848,6 +849,7 @@ $import_card = '';
 if ($kept) {
     $columns_now = $table ? ws_wtable_columns((int) $table['id']) : array();
     $match = ws_wtable_import_match($kept['names'], $columns_now);
+    $offered = $table ? array() : ws_wtable_import_suggest($kept['names'], $kept['rows']);
     $type_labels = ws_wtable_column_types();
     $lines = '';
 
@@ -873,10 +875,11 @@ if ($kept) {
             }
 
             $lines .= '<tr><td class="fw-semibold">' . h($name) . '</td>'
-                . '<td><select class="pg-input pg-input-sm" name="col_map[' . (int) $index . ']" aria-label="' . h(lang(array('string' => 'Column for {var:1}', 'vars' => $name))) . '">' . $choices . '</select></td>'
+                . '<td><select class="pg-input pg-input-sm" name="col_map[' . (int) $index . ']" aria-label="' . h(lang(array('string' => 'Column for {var:1}', 'vars' => $name))) . '">' . $choices . '</select>'
+                . (isset($match['reasons'][$index]) ? '<div class="pg-field-help">' . h(ws_wtable_import_reason_text($match['reasons'][$index])) . '</div>' : '') . '</td>'
                 . '<td class="small fg-secondary">' . h($sample_text) . '</td></tr>';
         } else {
-            $guess = ws_wtable_import_guess($values);
+            $guess = $offered[$index];
             $types_list = '';
 
             foreach (ws_wtable_import_types() as $type) {
@@ -884,9 +887,10 @@ if ($kept) {
             }
 
             $lines .= '<tr><td><input class="check" type="checkbox" name="col_keep[' . (int) $index . ']" value="1" checked aria-label="' . h(lang(array('string' => 'Import {var:1}', 'vars' => $name))) . '"></td>'
-                . '<td><input type="text" class="pg-input pg-input-sm" name="col_name[' . (int) $index . ']" value="' . h($name) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" aria-label="' . h(lang('Name')) . '"></td>'
-                . '<td><select class="pg-input pg-input-sm" name="col_type[' . (int) $index . ']" aria-label="' . h(lang('Type')) . '">' . $types_list . '</select></td>'
-                . '<td class="small fg-secondary">' . h($sample_text) . '</td></tr>';
+                . '<td><input type="text" class="pg-input pg-input-sm" style="min-width: 9rem;" name="col_name[' . (int) $index . ']" value="' . h($guess['name']) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" aria-label="' . h(lang('Name')) . '"></td>'
+                . '<td><select class="pg-input pg-input-sm" style="min-width: 8rem;" name="col_type[' . (int) $index . ']" aria-label="' . h(lang('Type')) . '">' . $types_list . '</select>'
+                . (($guess['currency'] !== '') ? '<div class="pg-field-help">' . h(lang(array('string' => 'Money in {var:1}', 'vars' => $guess['currency']))) . '</div>' : '') . '</td>'
+                . '<td class="small fg-secondary" style="min-width: 9rem;">' . h($sample_text) . '</td></tr>';
         }
     }
 
@@ -1270,18 +1274,35 @@ if (!$table) {
     $from = 0;
     $query_rows = null;
 
+    // An offset past the last row (the last row of the last page deleted, an
+    // old link) steps back to the start of the last page that has rows.
+    $offset_with_rows = function ($offset, $count, $limit) {
+        return ($offset < $count) ? $offset : (int) (floor(max(0, $count - 1) / $limit) * $limit);
+    };
+
     if ($query_on) {
         // Filtered or sorted: worked out over every row, paged by an offset.
         $from = (is_string($_GET['from'] ?? null) && ((int) $_GET['from'] > 0)) ? (int) $_GET['from'] : 0;
         $after = 0;
         $after_id = 0;
         $query_rows = ws_wtable_query_rows($columns, ws_wtable_rows($id, $columns), $query);
+        $from = $offset_with_rows($from, count($query_rows), 100);
         $page = $on_table ? ws_wtable_query_page($query_rows, $from, 100) : null;
     } else {
         $page = $on_table ? ws_wtable_rows_page($id, $columns, $after, 100, $after_id) : null;
 
         if ($totals_all && $on_table) {
             $query_rows = ws_wtable_rows($id, $columns);
+        }
+
+        if ($page && empty($page['rows']) && ($after > 0)) {
+            // Nothing after the row the address names: the last page that has
+            // rows, which starts after the last row of the page before it.
+            $all_rows = array_values($query_rows ?? ws_wtable_rows($id, $columns));
+            $last_from = $offset_with_rows(count($all_rows), count($all_rows), 100);
+            $after = ($last_from > 0) ? (int) $all_rows[$last_from - 1]['position'] : 0;
+            $after_id = ($last_from > 0) ? (int) $all_rows[$last_from - 1]['id'] : 0;
+            $page = ws_wtable_rows_page($id, $columns, $after, 100, $after_id);
         }
     }
 
@@ -1308,6 +1329,9 @@ if (!$table) {
     $gallery_qs = $on_gallery ? ws_wtable_gallery_qs($gallery_id) : '';
 
     if ($on_gallery) {
+        $gallery_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
+        $gallery_count = count($gallery_rows);
+        $gallery_from = $offset_with_rows($gallery_from, $gallery_count, WS_WTABLE_GALLERY_CARDS);
         $page_qs = $query_qs . $gallery_qs . ($gallery_from ? '&from=' . $gallery_from : '');
     }
 
@@ -2227,9 +2251,6 @@ if (!$table) {
             $by .= '</div>';
         }
 
-        $gallery_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
-
-        $gallery_count = count($gallery_rows);
         $gallery_page = ws_wtable_query_page($gallery_rows, $gallery_from, WS_WTABLE_GALLERY_CARDS);
         $gallery_rows = ws_wtable_joined_fill($viewer, $columns, $gallery_page['rows'], $linked_kept);
         $gallery_lookups = ws_wtable_joined_targets($viewer, $columns);
@@ -2829,19 +2850,31 @@ $shell . '
     // script of the grid (assets/js/workspace_wtable_grid.js).
 
     // New row opens the drawer in place when the page holds the form of a new row;
-    // the "+" of a calendar day puts the day in the date field the calendar reads.
+    // the "+" of a calendar day puts the day in the date field the calendar reads,
+    // and New row takes that day out again while the field still holds it; a date
+    // the person chose stays. The "+" opened as a link has its day from the server.
     // A calendar chip and a gallery card open their own row, so they follow their link.
+    var plusDay = "";
+    var calendarGrid = document.getElementById("ws-wt-calendar");
+    var dayField = calendarGrid ? document.getElementById(calendarGrid.dataset.wsWtCalField || "") : null;
+    if (dayField && new URLSearchParams(window.location.search).has("new")) { plusDay = dayField.defaultValue; }
+    function setDay(value) {
+        dayField.value = value;
+        dayField.dispatchEvent(new Event("input", { bubbles: true }));
+        dayField.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     document.addEventListener("click", function (e) {
         var link = e.target.closest("a[href$=\"#ws-wt-row-form\"]");
         var drawer = document.getElementById("ws-wt-row-form");
         if (!link || link.closest("tr, .ws-wt-cal-chip, .ws-wt-gallery-card") || !drawer || !drawer.hasAttribute("data-ws-wt-new") || !window.pgUI) { return; }
         e.preventDefault();
-        var calendar = link.dataset.wsWtDate ? document.getElementById("ws-wt-calendar") : null;
-        var dated = calendar ? document.getElementById(calendar.dataset.wsWtCalField || "") : null;
-        if (dated) {
-            dated.value = (dated.type === "datetime-local") ? link.dataset.wsWtDate + "T09:00" : link.dataset.wsWtDate;
-            dated.dispatchEvent(new Event("input", { bubbles: true }));
-            dated.dispatchEvent(new Event("change", { bubbles: true }));
+        var day = link.dataset.wsWtDate || "";
+        if (dayField && day) {
+            setDay((dayField.type === "datetime-local") ? day + "T09:00" : day);
+            plusDay = dayField.value;
+        } else if (dayField && plusDay) {
+            if (dayField.value === plusDay) { setDay(""); }
+            plusDay = "";
         }
         window.pgUI.drawer.show(drawer).then(function () {
             var first = drawer.querySelector(".drawer-body input:not([type=hidden]), .drawer-body select, .drawer-body textarea");

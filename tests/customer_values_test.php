@@ -453,3 +453,52 @@ function cv_test_function_source($name)
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
+
+// A web order charged in a market's currency keeps its total in it: it
+// counts at its own rate in the customer's value, the months and the rhythm
+// and lead figures that read the same rule, never as if it were base units.
+function test_customer_values_a_market_order_counts_at_its_rate()
+{
+	$now = 1700000000;
+	$euro = array('charged_currency' => 'EUR', 'charged_rate' => '40.00000000');
+
+	pg_assert_same(200000, pg_customer_value_order_base(_cv_test_order(1, 100, 'a@x.com', 6000, $euro + array('refunded_amount' => 1000)), 'TRY'), '50.00 euros left at 40');
+	pg_assert_same(5000, pg_customer_value_order_base(_cv_test_order(1, 100, 'a@x.com', 5000), 'TRY'), 'a base order as it is');
+	pg_assert_same(0, pg_customer_value_order_base(_cv_test_order(1, 100, 'a@x.com', 5000, array('charged_currency' => 'EUR', 'charged_rate' => '0')), 'TRY'), 'no rate known');
+
+	$summary = _cv_test_summary(array(
+		_cv_test_order(1, $now - 20 * 86400, 'a@x.com', 10000),
+		_cv_test_order(2, $now - 10 * 86400, 'a@x.com', 5000, $euro),
+	), $now);
+
+	pg_assert_same(210000, $summary['top']['all'][0][1], 'the customer is worth 100.00 and 50.00 euros at 40');
+	pg_assert_same(array(), $summary['apart'], 'no web order is left out');
+
+	list($sql) = pg_customer_value_page_query($now, 0, 0, 500, array('charged_currency', 'charged_rate'));
+	pg_assert_contains('charged_currency', $sql, 'the walk reads the currency');
+	pg_assert_false(strpos($sql, 'AS charged_currency'), 'read as it is stored');
+	list($sql) = pg_customer_value_page_query($now, 0, 0, 500, array());
+	pg_assert_contains("'' AS charged_currency, 0 AS charged_rate", $sql, 'a site without the columns reads base');
+
+	$customer = pg_customer_rhythm_customer(array(_cv_test_order(1, $now - 86400, 'a@x.com', 5000, $euro)), null, $now);
+	pg_assert_same(200000, $customer['average'], 'the rhythm\'s average order');
+
+	$lead = pg_lead_customer_read(array('at' => 1000, 'detail' => 'order', 'ref_id' => 1), _cv_test_order(1, 1000, 'a@x.com', 5000, $euro), array());
+	pg_assert_same(200000, $lead['revenue'], 'the lead sources revenue');
+}
+
+// "Total spent" of the contact group rule, the assistant's customer search
+// and the Mailchimp customer is the Customers Report's: less the refunds.
+function test_customer_values_total_spent_is_less_the_refunds()
+{
+	pg_assert_same('o.total', pg_customer_value_order_amount_sql('o', false), 'a site without the column');
+	pg_assert_same('GREATEST(0, CAST(o.total AS SIGNED) - CAST(COALESCE(o.refunded_amount, 0) AS SIGNED))', pg_customer_value_order_amount_sql('o', true));
+
+	foreach (array('includes/fn/audiences.php' => "'orders'", 'mailchimp.php' => "'orders'", 'includes/workspace/search_ai.php' => "'o'") as $file => $table) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_order_base_sql(pg_customer_value_order_amount_sql(' . $table . ", pg_schema_has('orders', 'refunded_amount'))", $source, $file);
+	}
+
+	pg_assert_contains('ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php'));
+}

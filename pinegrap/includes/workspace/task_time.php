@@ -289,7 +289,7 @@ function ws_task_time_present($viewer, $row, $people = array())
         'minutes'    => (int) $row['minutes'],
         'label'      => $running ? lang('Running') : ws_task_time_label($row['minutes']),
         'worked_on'  => (string) $row['worked_on'],
-        'day_label'  => ws_day_label((string) $row['worked_on']),
+        'day_label'  => ws_mail_invitation_day((string) $row['worked_on'], date('Y')),
         'note'       => (string) $row['note'],
         'billable'   => ((int) $row['billable'] === 1),
         'invoice_id' => (int) $row['invoice_id'],

@@ -818,7 +818,29 @@ function api_basic_challenge() {
 
 }
 
+// A permission of a module that is switched off is refused with that, as the
+// calendar routes always meant to (api_calendars_require()): "does not hold
+// the permission" sent the key's owner to grant one it already had.
 function api_fail_scope($needed) {
+
+	require_once(dirname(__FILE__) . '/scopes.php');
+
+	$off = api_scope_module_off(
+		$needed,
+		defined('ECOMMERCE') && (ECOMMERCE === true),
+		!defined('CALENDARS') || (CALENDARS === true));
+
+	if ($off === 'ecommerce') {
+
+		api_fail(503, 'service_unavailable', lang('The shop is switched off on this site.'));
+
+	}
+
+	if ($off === 'calendars') {
+
+		api_fail(503, 'service_unavailable', lang('Calendars are switched off on this site.'));
+
+	}
 
 	api_fail(403, 'insufficient_scope', lang(array(
 		'string' => 'This application does not hold the {var:1} permission.',

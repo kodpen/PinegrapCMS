@@ -8769,16 +8769,32 @@
         node.style.height = (height || item.h) + 'px';
     }
 
+    // The day a note was written (Y-m-d) as its head says it: "31 Dec", the
+    // year too when it is not this year's; '' for no day.
+    function noteDay(day) {
+        var date = day ? new Date(day + 'T12:00:00') : null;
+        var shape = { day: 'numeric', month: 'short' };
+
+        if (!date || isNaN(date)) {
+            return '';
+        }
+
+        if (date.getFullYear() !== new Date().getFullYear()) {
+            shape.year = 'numeric';
+        }
+
+        return date.toLocaleDateString(CFG.locale || undefined, shape);
+    }
+
     // A note: its writer's first name and day over the text; while the
     // draft may change, the text edited in place, its × and the corner.
     function noteEl(note) {
         var card = el('div', 'wsf-note');
         var head = el('div', 'wsf-note-head');
         var text = el('textarea', 'wsf-note-text');
-        var day = note.day ? new Date(note.day + 'T12:00:00') : null;
 
         card.setAttribute('data-note', note.id);
-        head.appendChild(el('span', 'wsf-note-by', [note.by, (day && !isNaN(day)) ? day.toLocaleDateString(CFG.locale || undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · ')));
+        head.appendChild(el('span', 'wsf-note-by', [note.by, noteDay(note.day)].filter(Boolean).join(' · ')));
         text.value = note.text;
         text.maxLength = 2000;
         text.setAttribute('aria-label', t('fl_note'));

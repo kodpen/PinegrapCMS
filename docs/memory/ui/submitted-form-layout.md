@@ -11,4 +11,4 @@ description: The submitted form create and edit screens on the wide edit layout:
 - Create: Summary (custom form) and Notifications (the send switch). The first step, picking the custom form, keeps its one card.
 
 ## Why does Record an offline payment carry a form attribute?
-- It now sits inside the screen's own form, and a form inside a form is dropped by the browser. The button posts the empty `#pg_record_offline_payment` form printed after the screen's form (`form="pg_record_offline_payment"`), with the token and the id.
+- It stands under the Summary's lines, first of its buttons, inside the screen's own form, and a form inside a form is dropped by the browser. The button posts the empty `#pg_record_offline_payment` form printed after the screen's form (`form="pg_record_offline_payment"`), with the token and the id.

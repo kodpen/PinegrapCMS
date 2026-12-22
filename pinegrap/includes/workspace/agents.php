@@ -912,22 +912,29 @@ function ws_channel_agent_wake_changed($before, $after)
  * @param int    $actor_id who made the change; unused for deleted
  * @param string $handle   the agent's handle
  * @param array  $row      for added and changed: the row after the save (wake_rule, wake_prefix)
+ * @param string $kind     the channel's kind: a discussion (thread) is called one
  * @return string
  */
-function ws_channel_agent_line($event, $actor_id, $handle, $row = array())
+function ws_channel_agent_line($event, $actor_id, $handle, $row = array(), $kind = '')
 {
+    $thread = ((string) $kind === 'thread');
     $actor = '<@user:' . (int) $actor_id . '>';
     $agent = '@' . (string) $handle;
 
     switch ((string) $event) {
         case 'added':
-            return lang(array('string' => '{var:1} added the agent {var:2} to this channel: {var:3}.',
-                'vars' => array($actor, $agent, ws_channel_agent_wake_words($row['wake_rule'] ?? 'mention', $row['wake_prefix'] ?? ''))));
+            $vars = array($actor, $agent, ws_channel_agent_wake_words($row['wake_rule'] ?? 'mention', $row['wake_prefix'] ?? ''));
+
+            return $thread
+                ? lang(array('string' => '{var:1} added the agent {var:2} to this discussion: {var:3}.', 'vars' => $vars))
+                : lang(array('string' => '{var:1} added the agent {var:2} to this channel: {var:3}.', 'vars' => $vars));
         case 'changed':
             return lang(array('string' => '{var:1} changed how {var:2} wakes here: {var:3}.',
                 'vars' => array($actor, $agent, ws_channel_agent_wake_words($row['wake_rule'] ?? 'mention', $row['wake_prefix'] ?? ''))));
         case 'removed':
-            return lang(array('string' => '{var:1} removed the agent {var:2} from this channel.', 'vars' => array($actor, $agent)));
+            return $thread
+                ? lang(array('string' => '{var:1} removed the agent {var:2} from this discussion.', 'vars' => array($actor, $agent)))
+                : lang(array('string' => '{var:1} removed the agent {var:2} from this channel.', 'vars' => array($actor, $agent)));
     }
 
     return lang(array('string' => 'The agent {var:1} was deleted and no longer answers here.', 'vars' => $agent));
@@ -983,7 +990,7 @@ function ws_channel_agent_save($viewer, $channel_id, $agent_id, $values)
     db("INSERT INTO ws_channel_agents SET channel_id = '" . (int) $channel_id . "', agent_id = '" . (int) $agent_id . "', " . $sets . ",
         added_by = '" . (int) $viewer['id'] . "', added_at = '" . time() . "'");
 
-    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('added', $viewer['id'], $handle, $after));
+    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('added', $viewer['id'], $handle, $after, (string) (ws_channel((int) $channel_id)['kind'] ?? '')));
 
     return true;
 }
@@ -1005,7 +1012,7 @@ function ws_channel_agent_remove($viewer, $channel_id, $agent_id)
     db("DELETE FROM ws_channel_agents WHERE channel_id = '" . (int) $channel_id . "' AND agent_id = '" . (int) $agent_id . "'");
 
     $agent = ws_agent((int) $agent_id);
-    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('removed', $viewer['id'], $agent ? (string) $agent['handle'] : ''));
+    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('removed', $viewer['id'], $agent ? (string) $agent['handle'] : '', array(), (string) (ws_channel((int) $channel_id)['kind'] ?? '')));
 
     return true;
 }

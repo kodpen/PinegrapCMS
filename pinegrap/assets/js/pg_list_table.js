@@ -767,6 +767,28 @@
     }
 
     /**
+     * How far the rows' box has to scroll so that a focused part stands
+     * clear of what sticks over the rows (the heading, the name column, the
+     * buttons column): { x, y }, in px. item and clear are boxes with left,
+     * right, top and bottom; clear is the part of the box nothing covers. A
+     * part larger than the clear space keeps its place on that axis.
+     */
+    function coverShift(item, clear) {
+        function axis(start, end, from, to) {
+            if ((end - start) > (to - from)) {
+                return 0;
+            }
+
+            return (start < from) ? start - from : ((end > to) ? end - to : 0);
+        }
+
+        return {
+            x: axis(item.left, item.right, clear.left, clear.right),
+            y: axis(item.top, item.bottom, clear.top, clear.bottom)
+        };
+    }
+
+    /**
      * The top the frame's height is measured from (--pg-list-table-top), in
      * px. A list that starts in the first screen with at least half the
      * window left below it fills the window from where it starts, so the
@@ -1057,6 +1079,14 @@
 
         this.table.addEventListener('keydown', function (event) {
             self.key(event);
+        });
+
+        // The browser scrolls a focused part to the box's edge, under the
+        // columns and the heading that stick there; the next frame clears it.
+        this.table.addEventListener('focusin', function (event) {
+            window.requestAnimationFrame(function () {
+                self.uncover(event.target);
+            });
         });
 
         this.more.addEventListener('click', function () {
@@ -1660,11 +1690,14 @@
     Driver.prototype.watchPhone = function () {
         var self = this;
 
+        this.headingStops();
+
         if (!this.phoneQuery || !('IntersectionObserver' in window)) {
             return;
         }
 
         var crossed = function () {
+            self.headingStops();
             self.watch();
 
             if (self.thumbWatch) {
@@ -1678,6 +1711,84 @@
             this.phoneQuery.addEventListener('change', crossed);
         } else if (typeof this.phoneQuery.addListener === 'function') {
             this.phoneQuery.addListener(crossed);
+        }
+    };
+
+    /**
+     * On a phone the heading row is drawn for screen readers only, so its
+     * sort buttons take no Tab stop there: the focus would go through a
+     * column's worth of invisible buttons. The toolbar's Sort by menu sorts.
+     */
+    Driver.prototype.headingStops = function () {
+        var phone = this.phone();
+
+        Array.prototype.forEach.call(this.table.tHead.querySelectorAll('.pg-list-table-sort'), function (button) {
+            if (phone) {
+                button.tabIndex = -1;
+            } else {
+                button.removeAttribute('tabindex');
+            }
+        });
+    };
+
+    /** Scrolls the rows' box until nothing that sticks covers the focused part. */
+    Driver.prototype.uncover = function (item) {
+        var cell = item.closest ? item.closest('td, th') : null;
+        var heading = this.table.tHead.rows[0];
+
+        if (!heading || (document.activeElement !== item)) {
+            return;
+        }
+
+        // On a phone the page scrolls, under the selection bar that sticks
+        // below the top bar.
+        if (this.phone()) {
+            var hidden = this.bar.getBoundingClientRect().bottom - item.getBoundingClientRect().top;
+
+            if (hidden > 0) {
+                window.scrollBy(0, -hidden - 4);
+            }
+
+            return;
+        }
+
+        var box = this.scroll.getBoundingClientRect();
+        var left = box.left + this.scroll.clientLeft;
+        var top = box.top + this.scroll.clientTop;
+        var clear = { left: left, right: left + this.scroll.clientWidth, top: top, bottom: top + this.scroll.clientHeight };
+        var sticks = false;
+
+        // The name column and the buttons column stand at the box's two
+        // edges, on either side by the page's direction.
+        [heading.cells[0], heading.querySelector('[data-pg-col="actions"]')].forEach(function (th) {
+            var rect = th ? th.getBoundingClientRect() : null;
+
+            if (!rect || !rect.width) {
+                return;
+            }
+
+            sticks = sticks || (!!cell && (cell.cellIndex === th.cellIndex));
+
+            if (Math.abs(rect.left - left) < 2) {
+                clear.left = rect.right;
+            } else if (Math.abs(rect.right - (left + box.width)) < 20) {
+                clear.right = Math.min(clear.right, rect.left);
+            }
+        });
+
+        var part = item.getBoundingClientRect();
+
+        // The heading's cells stick, its row scrolls away.
+        clear.top = heading.cells[0].getBoundingClientRect().bottom;
+
+        var shift = coverShift(part, clear);
+
+        if (shift.x && !sticks) {
+            this.scroll.scrollLeft += shift.x;
+        }
+
+        if (shift.y && !this.table.tHead.contains(item)) {
+            this.scroll.scrollTop += shift.y;
         }
     };
 
@@ -3149,6 +3260,7 @@
         cardMore: cardMore,
         detailsReturn: detailsReturn,
         watchRoot: watchRoot,
+        coverShift: coverShift,
         fitTop: fitTop,
         exportColumns: exportColumns,
         exportAddress: exportAddress,

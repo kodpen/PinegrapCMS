@@ -890,6 +890,8 @@ function test_assistant_canvas_picture_lends_base()
 	$got = assistant_canvas_test_part(<<<'JS'
 var done;
 M.sceneCount = function () { return 1; };
+M.sceneIndex = function () { return -1; };
+M.sceneList = function (doc) { return [{ id: '', layers: doc.layers }]; };
 M.saveBox = function () { return { x: 0, y: 0, w: 10, h: 10 }; };
 M.assistPictureSize = function () { return { w: 10, h: 10, scale: 1 }; };
 e.ready = true;
@@ -917,4 +919,299 @@ JS
 	pg_assert_same(null, $got['error'] ?? null);
 	pg_assert_true($got['started'], 'the drawing ran');
 	pg_assert_same('export', $got['base'], 'the export dialog keeps its base');
+}
+
+// Runs $script under Node with the tab's part on an editor that keeps the
+// real model, history, change() and undo of pg_image_editor.js: e holds a
+// canvas with A (l1) and B (l2); send(id) sends a line as the talk does,
+// answer(id, asked, ops) draws its answer and gives the job back.
+// null when Node cannot run.
+function assistant_canvas_test_lines($script)
+{
+	return assistant_canvas_test_node('var window = global.window = { pgAssistantTalk: {} };
+global.document = { createTextNode: function () { return {}; } };
+var M_ = M;
+function Editor() {}
+Editor.inits = [];
+Editor.prototype = {
+    constructor: Editor,
+    render: function () { this.renderView(); }, renderView: function () {}, renderPanel: function () {},
+    attachFit: function (o, c) { return c; },
+    keepSelection: function () { var d = this.doc; this.sel = this.sel.filter(function (id) { return d.layers.some(function (l) { return l.id === id; }); }); },
+    layerName: function (l) { return l.name || (l.type + " " + (this.doc.layers.indexOf(l) + 1)); },
+    change: function (mutate, key) {
+        var before = M_.clone(this.doc);
+        this.history.push(before, key);
+        mutate(this.doc);
+        M_.attachKeep(before, this.doc, this.attachFit.bind(this));
+    },
+    restore: function (snapshot) { this.doc = snapshot; this.keepSelection(); },
+    undo: function () { this.restore(this.history.undo(M_.clone(this.doc))); },
+    redo: function () { this.restore(this.history.redo(M_.clone(this.doc))); }
+};
+var node = function () { return { appendChild: function () {}, parentNode: null }; };
+window.PgImageEditor = { parts: { Editor: Editor, M: M, t: function (k) { return (k === "sceneName") ? "Scene {n}" : ((k === "assistGone") ? "gone {name}" : ((k === "assistOutside") ? "outside {name}" : k)); }, el: node, config: function () { return { assistant: {} }; } } };
+require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
+var e = new Editor();
+Editor.inits.forEach(function (f) { f.call(e); });
+e.opts = {};
+e.sel = [];
+e.history = new M.History(100);
+e.doc = M.newDocument({ blank: { width: 800, height: 600, background: "#ffffff" } });
+var rect = function (id, name, x) { return { id: id, type: "rect", name: name, x: x, y: 0, w: 50, h: 50, rot: 0, color: "#123456", fill: "solid" }; };
+e.doc.layers = [rect("l1", "A", 10), rect("l2", "B", 100)];
+var ids = function (layers) { return layers.map(function (l) { return l.id; }); };
+var at = function (i) { return M.sceneList(e.doc)[i].layers; };
+var send = function (id) { var line = e.assistExtra(); e.assistLineSent(id, e.assistAsked); return JSON.parse(line.canvas); };
+var answer = function (id, asked, ops) { e.assistUnder({ id: id, asked: asked, canvas: ops }); return e.assistJobs[id]; };
+var rows = function (job) { return job.rows.map(function (r) { return r.ok ? "ok" : r.text; }); };
+var move = function (layer, x) { return { op: "box", layer: layer, x: x }; };
+var out = {};
+' . $script . '
+console.log(JSON.stringify(out));');
+}
+
+// Each answer runs with the scope and the layers chosen of the line it
+// answers, whatever was sent after it.
+function test_assistant_canvas_line_keeps_scope()
+{
+	$got = assistant_canvas_test_lines(<<<'JS'
+// Canvas first, then Selection on B.
+e.assistPick = 'canvas';
+send(1);
+e.sel = ['l2'];
+e.assistPick = 'selection';
+send(2);
+out.canvas = rows(answer(11, 1, [move('l1', 200)]));
+out.picked = rows(answer(12, 2, [move('l1', 300), move('l2', 300)]));
+out.x = at(0).map(function (l) { return l.x; });
+// The other way round: a Selection line stays in its layers.
+send(3);
+e.assistPick = 'canvas';
+send(4);
+out.kept = rows(answer(13, 3, [move('l1', 400)]));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('ok'), $got['canvas'], 'asked for the whole canvas: A moves');
+	pg_assert_same(array('outside A', 'ok'), $got['picked']);
+	pg_assert_same(array(200, 300), $got['x']);
+	pg_assert_same(array('outside A'), $got['kept'], 'asked for the selection: nothing outside it');
+}
+
+// The scene opened meanwhile is left as it is: the answer runs on the scene
+// its line was sent from, which stays closed, and Undo takes it back there.
+function test_assistant_canvas_line_keeps_scene()
+{
+	$got = assistant_canvas_test_lines(<<<'JS'
+send(1);
+e.change(function (doc) { M.sceneAdd(doc, false); });
+e.change(function (doc) { doc.layers.push(rect('l1', 'Other', 5)); });
+var closed = at(0), before = M.clone(e.doc);
+var job = answer(11, 1, [{ op: 'add', type: 'shape', shape: 'rectangle', color: '#ff0000' }, move('A', 200), { op: 'background', color: '#00ff00' }]);
+out.rows = rows(job);
+out.open = [e.doc.scene, ids(e.doc.layers), e.doc.layers[0].x, e.doc.artboard.background];
+out.own = [at(0).length, at(0)[0].x, M.sceneList(e.doc)[0].background];
+out.fresh = at(0) !== closed;
+out.undo = e.assistUndo(job);
+out.back = M.sameDocument(before, e.doc);
+
+// What is attached to a layer goes with it on the closed scene too.
+e.change(function (doc) { M.sceneOpen(doc, 's1'); });
+e.change(function (doc) { doc.layers[1].att = 'l1'; });
+e.change(function (doc) { M.sceneOpen(doc, 's2'); });
+job = answer(14, 1, [move('A', 60)]);
+out.follower = at(0).map(function (l) { return l.x; });
+e.assistUndo(job);
+
+// A scene the answer adds stands after its own scene; its next steps go
+// there, and the person stays on the scene they opened.
+send(2);
+e.change(function (doc) { M.sceneOpen(doc, 's1'); });
+answer(12, 2, [{ op: 'scene', name: 'New' }, { op: 'add', type: 'text', text: 'Hi' }]);
+out.added = [e.doc.scene, M.sceneList(e.doc).map(function (s) { return s.name + ':' + s.layers.length; })];
+
+// With the line's scene open, a scene it adds opens, as before.
+send(3);
+answer(13, 3, [{ op: 'scene', name: 'Next' }]);
+out.opened = M.sceneList(e.doc)[M.sceneIndex(e.doc)].name;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('ok', 'ok', 'ok'), $got['rows']);
+	pg_assert_same(array('s2', array('l1'), 5, '#ffffff'), $got['open'], 'the open scene is untouched');
+	pg_assert_same(array(3, 200, '#00ff00'), $got['own'], 'the line\'s own scene is changed');
+	pg_assert_true($got['fresh'], 'a new list of layers: the strip draws its thumbnail again');
+	pg_assert_true($got['undo']);
+	pg_assert_true($got['back'], 'undone together');
+	pg_assert_same(array(60, 150), $got['follower']);
+	pg_assert_same(array('s1', array(':2', ':1', 'New:1')), $got['added']);
+	pg_assert_same('Next', $got['opened']);
+}
+
+// A deleted scene is never changed and never mistaken for the one that
+// took its id or was left alone; brought back by Undo it is found again.
+function test_assistant_canvas_line_scene_deleted()
+{
+	$got = assistant_canvas_test_lines(<<<'JS'
+var ops = [move('l1', 200), { op: 'background', color: '#00ff00' }];
+send(1);
+e.change(function (doc) { M.sceneAdd(doc, true); });
+send(2);
+// The second scene deleted: one scene is left, the document names none.
+e.change(function (doc) { M.sceneDelete(doc, 's2'); });
+out.left = rows(answer(12, 2, ops));
+// Another scene takes the id s2.
+e.change(function (doc) { M.sceneAdd(doc, true); });
+out.reused = [e.doc.scene, rows(answer(13, 2, ops)), at(0)[0].x, at(1)[0].x];
+// The first one, sent from while it was alone, is still known; then
+// deleted, and the scene left alone is not it.
+out.first = [rows(answer(14, 1, [move('l1', 30)])), at(0)[0].x, at(1)[0].x];
+e.change(function (doc) { M.sceneOpen(doc, 's1'); });
+e.change(function (doc) { M.sceneDelete(doc, 's1'); });
+out.alone = rows(answer(15, 1, [move('l1', 40)]));
+e.undo();
+out.undone = [rows(answer(16, 1, [move('l1', 50)])), at(0)[0].x, at(1)[0].x];
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('gone Scene 2', 'gone Scene 2'), $got['left']);
+	pg_assert_same(array('s2', array('gone Scene 2', 'gone Scene 2'), 10, 10), $got['reused']);
+	pg_assert_same(array(array('ok'), 30, 10), $got['first']);
+	pg_assert_same(array('gone Scene 1'), $got['alone']);
+	pg_assert_same(array(array('ok'), 50, 10), $got['undone']);
+}
+
+// A layer deleted before the answer came is gone, also when a new layer
+// took its id: that one is not what the line named or chose.
+function test_assistant_canvas_line_layer_deleted()
+{
+	$got = assistant_canvas_test_lines(<<<'JS'
+e.sel = ['l1', 'l2'];
+send(1);
+e.change(function (doc) { doc.layers = doc.layers.filter(function (l) { return l.id !== 'l1'; }); });
+out.gone = rows(answer(11, 1, [move('l1', 200), move('l2', 200)]));
+e.change(function (doc) { doc.layers.push(rect('l1', 'New', 5)); });
+out.reused = rows(answer(12, 1, [move('l1', 300), move('New', 300)]));
+out.x = at(0).map(function (l) { return l.x; });
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('gone l1', 'ok'), $got['gone']);
+	pg_assert_same(array('gone l1', 'outside New'), $got['reused']);
+	pg_assert_same(array(200, 5), $got['x'], 'the new layer stays where it is');
+}
+
+// The picture drawn ahead goes only with a line sent from its own scene,
+// and another canvas opened in the same editor is not the line's.
+function test_assistant_canvas_line_picture_and_file()
+{
+	$got = assistant_canvas_test_lines(<<<'JS'
+e.assistPic = { data: 'one' };
+e.assistPicScene = e.assistSceneMark();
+out.same = send(1).picture;
+e.change(function (doc) { M.sceneAdd(doc, false); });
+out.other = send(2).picture || null;
+
+e.opts.fileId = 7;
+e.history = new M.History(100);
+e.doc = M.clone(e.doc);
+out.file = rows(answer(12, 2, [{ op: 'background', color: '#00ff00' }]));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('data' => 'one'), $got['same']);
+	pg_assert_same(null, $got['other'], 'a picture of another scene is not sent');
+	pg_assert_same(array('gone Scene 2'), $got['file']);
+}
+
+// A locked or hidden layer is told: the browser marks it, the block says
+// it, and a step on a locked one is refused at the call unless it was
+// unlocked before.
+function test_assistant_canvas_locked_and_hidden()
+{
+	$outline = assistant_canvas_test_outline(3);
+	$outline['layers'][0]['locked'] = true;
+	$outline['layers'][1]['hidden'] = true;
+	$checked = ws_talk_canvas_check(json_encode($outline))['outline'];
+	$text = ws_talk_canvas_text($checked);
+	pg_assert_contains('300 x 41 · [locked] · #ffffff', $text);
+	pg_assert_contains('300 x 41 · [hidden] · #ffffff', $text);
+	pg_assert_same(false, isset($checked['layers'][2]['locked']) || isset($checked['layers'][2]['hidden']));
+	pg_assert_same($checked['layers'], ws_talk_canvas_of(array('ai_state' => ws_talk_canvas_state($checked)))['layers'], 'read back from the request');
+
+	$bad = $outline;
+	$bad['layers'][0]['locked'] = 'yes';
+	pg_assert_false(ws_talk_canvas_check($bad)['ok'], 'a flag is true or false');
+
+	$asked = ws_talk_canvas_asked_of($checked);
+	pg_assert_same(array('l1'), $asked['locked']);
+	$check = function ($ops, $before = array(), $of = null) use ($asked) {
+		return ws_talk_canvas_ops_check($ops, $of === null ? $asked : $of, null, $before);
+	};
+	$move = array('op' => 'box', 'layer' => 'l1', 'x' => 5);
+	$unlock = array('op' => 'lock', 'layer' => 'Title 1', 'locked' => false);
+	$lock = array('op' => 'lock', 'layer' => 'l1', 'locked' => true);
+
+	pg_assert_contains('is locked', $check(array($move))['error']);
+	pg_assert_contains('is locked', $check(array(array('op' => 'remove', 'layer' => 'Title 1')))['error'], 'by its name too');
+	pg_assert_true($check(array($unlock, $move, $lock))['ok'], 'unlocked first');
+	pg_assert_contains('Operation 2: ', $check(array($unlock, $lock, $move))['error'], 'locked again before it');
+	pg_assert_true($check(array($move), array($unlock))['ok'], 'unlocked by an earlier call of the answer');
+	pg_assert_true($check(array(array('op' => 'box', 'layer' => 'l2', 'x' => 5)))['ok'], 'a hidden layer may be changed');
+	pg_assert_contains('[hidden]', ws_talk_canvas_ops_text());
+
+	// A name two layers share is refused before its lock is asked, and in
+	// an earlier call it unlocks neither.
+	$twins = $asked;
+	$twins['layers']['l2'] = 'Title 1';
+	pg_assert_contains('more than one layer is named', $check(array($unlock), array(), $twins)['error']);
+	pg_assert_contains('is locked', $check(array($move), array($unlock), $twins)['error']);
+
+	// An outline or a work file from before the fields is taken as it was.
+	pg_assert_true($check(array($move), array(), assistant_canvas_test_asked('canvas'))['ok']);
+	$old = $asked;
+	unset($old['locked']);
+	pg_assert_true($check(array($move), array(), $old)['ok']);
+
+	$got = assistant_canvas_test_node(<<<'JS'
+var rect = function (id, more) { return Object.assign({ id: id, type: 'rect', x: 0, y: 0, w: 9, h: 9 }, more); };
+var doc = { artboard: { width: 90, height: 90 }, layers: [rect('l1', { locked: true }), rect('l2', { hidden: true }), rect('l3', { locked: false })] };
+console.log(JSON.stringify(M.assistOutline(doc, { scope: 'canvas', sel: [] }).layers.map(function (l) { return [l.locked, l.hidden, 'locked' in l]; })));
+JS
+	);
+
+	if ($got !== null) {
+		pg_assert_same(array(array(true, null, true), array(null, true, false), array(null, null, false)), $got);
+	}
 }

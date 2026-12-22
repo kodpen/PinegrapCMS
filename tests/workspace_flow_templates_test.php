@@ -370,7 +370,7 @@ function test_workspace_flow_templates_reminder_failed_runs_overdue()
 	// Booking: read, wait until a day before its start, read again, and
 	// only a booking still confirmed tells the host and mails the guest.
 	$booking = array_column($by_key['booking_reminder']['graph']['nodes'], null, 'id');
-	pg_assert_same(array('start:next', 'read:done', 'wait:done', 'again:done', 'still:yes', 'still:yes'), $on('booking_reminder'));
+	pg_assert_same(array('start:next', 'read:done', 'wait:done', 'again:done', 'still:yes', 'ahead:yes', 'ahead:yes'), $on('booking_reminder'));
 	pg_assert_same(array('record' => 'booking', 'id' => '{{trigger.record_id}}'), array_intersect_key($booking['again']['config'], array('record' => 0, 'id' => 0)));
 	pg_assert_same(array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days'),
 		array_intersect_key($booking['wait']['config'], array('mode' => 0, 'at' => 0, 'amount' => 0, 'unit' => 0)));
@@ -1201,4 +1201,25 @@ function test_workspace_flow_templates_post_digest_answers()
 	pg_assert_same(array(array(5), '07:30', 12, 4, 'New this week'),
 		array($nodes['start']['days'], $nodes['start']['time'], $nodes['read']['page_id'], $nodes['mail']['group_id'], $nodes['mail']['subject']));
 	pg_assert_same(array(), array_column(ws_flow_graph_check($graph), 'text'), 'publishable as filled');
+}
+
+// The texts of the booking reminder say "tomorrow": they go only on the day
+// before the booking. A wait that ended while the scheduled task stood still
+// lets the run go on days later, and a booking made for today never waits.
+function test_workspace_flow_templates_booking_reminder_only_the_day_before()
+{
+	$graph = array_column(ws_flow_templates(ws_flow_templates_test_fill()), null, 'key')['booking_reminder']['graph'];
+	$rule = array_column($graph['nodes'], null, 'id')['ahead']['config']['rule'];
+	$start = mktime(15, 30, 0, 12, 10, 2026);
+
+	$holds = function ($now) use ($graph, $rule, $start) {
+		$values = array('again' => array('start' => date('Y-m-d H:i', $start), 'status' => 'confirmed'));
+
+		return ws_flow_condition_value_holds($rule, ws_flow_pure_values($graph, $values, $now) + $values, $graph)['holds'];
+	};
+
+	pg_assert_true($holds(mktime(15, 31, 0, 12, 9, 2026)), 'the day before, on time');
+	pg_assert_true($holds(mktime(23, 50, 0, 12, 9, 2026)), 'the day before, hours late');
+	pg_assert_true(!$holds(mktime(9, 0, 0, 12, 10, 2026)), 'on the day itself it is not tomorrow');
+	pg_assert_true(!$holds(mktime(9, 0, 0, 12, 12, 2026)), 'not once the booking is over');
 }

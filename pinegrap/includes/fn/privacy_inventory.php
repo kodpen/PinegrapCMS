@@ -246,6 +246,8 @@ function pg_privacy_inventory()
         // Accounting.
         'erp_accounts' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Customer accounts of the accounting', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('id', 'int')),
+        'erp_audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
+            'purpose' => 'The audit trail of the accounting', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'erp_invoices' => array('categories' => array('identity', 'contact', 'address', 'order_payment'), 'subjects' => array('customer'),
             'purpose' => 'Invoices', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_quotes' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),

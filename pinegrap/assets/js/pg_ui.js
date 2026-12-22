@@ -30,7 +30,8 @@
  * A Bootstrap 6 modal dialog or drawer shown without focus inside gets it
  * here, for every screen (focusShown()); an open dialog whose body scrolls
  * carries pg-dialog-scrolls (watchScrolls()). A file input's cancel event
- * never reaches the <dialog> around it (foreignCancel()).
+ * never reaches the <dialog> around it (foreignCancel()). A menu placed
+ * against the window stays inside it (keepInside()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -809,6 +810,53 @@
     document.addEventListener('shown.bs.dialog', focusShown);
     document.addEventListener('shown.bs.drawer', focusShown);
 
+    // A dialog or drawer opened from a menu's item (a list row's Cancel
+    // Order): the menu is shut by the time the window closes, so the browser
+    // cannot give the focus back to the item and leaves it on <body>. The
+    // button that opens the menu takes it. A screen that puts the focus
+    // somewhere itself is left alone.
+    var menuButtons = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function menuButtonOf(el) {
+        var menu = el && el.closest ? el.closest('.menu') : null, button = null;
+        // A flyout's own button sits in a menu that is shut too: one level up.
+        while (menu && menu.parentElement) {
+            button = menu.parentElement.querySelector('[data-bs-toggle="menu"]') || button;
+            menu = menu.parentElement.closest('.menu');
+        }
+        return button;
+    }
+
+    function rememberMenuButton(event) {
+        var el = event && event.target, button;
+        if (version() !== 6 || !el || el.tagName !== 'DIALOG' || !menuButtons) {
+            return;
+        }
+        button = menuButtonOf(document.activeElement) || menuButtonOf(event.relatedTarget);
+        if (button) {
+            menuButtons.set(el, button);
+        } else {
+            menuButtons['delete'](el);
+        }
+    }
+
+    function focusMenuButton(event) {
+        var el = event && event.target, active = document.activeElement, button;
+        if (!el || !menuButtons || !menuButtons.has(el)) {
+            return;
+        }
+        button = menuButtons.get(el);
+        menuButtons['delete'](el);
+        if ((!active || active === document.body || !canFocus(active)) && canFocus(button)) {
+            button.focus({ preventScroll: true });
+        }
+    }
+
+    ['dialog', 'drawer'].forEach(function (kind) {
+        document.addEventListener('show.bs.' + kind, rememberMenuButton);
+        document.addEventListener('hidden.bs.' + kind, focusMenuButton);
+    });
+
     // The body of a dialog that is not full screen scrolls inside its height
     // limit (backend.src.css). While it is open and its body has more than it
     // shows, the dialog carries pg-dialog-scrolls and its foot draws a line.
@@ -896,10 +944,52 @@
         return lookup;
     }
 
+    // A menu placed against the window (data-bs-strategy="fixed") does not
+    // move with the page. In a low window, or one zoomed in, neither side of
+    // its button may have the room, and Bootstrap only moves it sideways: the
+    // foot of a list's Columns menu lay below the window for good. It slides
+    // back inside, over its button if need be, and scrolls when it is taller
+    // than the window.
+    var MENU_EDGE = 8;
+
+    function keepInside(state) {
+        var box = state.elements.floating, height = state.rects.floating.height, room = window.innerHeight - 2 * MENU_EDGE;
+        // The place is counted from the menu's containing block, which is
+        // not the window's corner inside a transformed box.
+        var shift = state.elements.reference.getBoundingClientRect().top - state.rects.reference.y;
+        var top = state.y + shift, button = state.rects.reference.y + shift;
+        // Its button scrolled out of sight takes the menu along.
+        if (button + state.rects.reference.height < 0 || button > window.innerHeight) {
+            return {};
+        }
+        if (height > room) {
+            box.style.maxHeight = 'calc(100vh - ' + (2 * MENU_EDGE) + 'px)';
+            box.style.overflowY = 'auto';
+            height = room;
+        }
+        top = Math.max(MENU_EDGE, Math.min(top, window.innerHeight - MENU_EDGE - height));
+        return { y: top - shift };
+    }
+
+    function menuInsideWindow(base) {
+        var chain = function () {
+            var list = base.apply(this, arguments);
+            if (this._config && this._config.strategy === 'fixed') {
+                list = list.concat({ name: 'pgInsideWindow', fn: keepInside });
+            }
+            return list;
+        };
+        chain.pgKeepsInside = true;
+        return chain;
+    }
+
     ready(function (b) {
         var proto = b && b.Menu && b.Menu.prototype;
         if (proto && typeof proto._getItemsInMenu === 'function' && !proto._getItemsInMenu.pgListItems) {
             proto._getItemsInMenu = menuListItems(proto._getItemsInMenu);
+        }
+        if (proto && typeof proto._getFloatingMiddleware === 'function' && !proto._getFloatingMiddleware.pgKeepsInside) {
+            proto._getFloatingMiddleware = menuInsideWindow(proto._getFloatingMiddleware);
         }
     });
 

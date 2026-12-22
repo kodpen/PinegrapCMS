@@ -176,6 +176,9 @@ $tax_exempt = pg_vat_checkout_apply($liveform, $tax_exempt, $_SESSION['ecommerce
 // A Turkish district is saved in its listed spelling.
 pg_place_liveform_fix($liveform, 'billing_');
 
+// A text longer than its column would lose its end in the database.
+pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
 // add data to orders table
 $query =
     "UPDATE orders

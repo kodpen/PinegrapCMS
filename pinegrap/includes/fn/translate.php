@@ -549,6 +549,153 @@ function pg_tr_script_url($url, $language = null)
 }
 
 /**
+ * The software scripts a visitor is sent on to while signing in, signing up,
+ * confirming something or reading a mailed link. A redirect to one of them
+ * from a script that answers in another language keeps that language
+ * (pg_tr_redirect_script_url()). A panel screen is not on the list: the panel
+ * speaks the software language.
+ *
+ * @return array file names
+ */
+function pg_tr_visitor_scripts()
+{
+    return array(
+        'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
+        'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
+        'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
+        'confirm_email_address.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
+        'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
+    );
+}
+
+/**
+ * The name of the software script an address of this site points to
+ * ("tickets.php"), '' for a page, a file or another site.
+ *
+ * @param string $url unescaped, absolute or root-relative
+ * @return string
+ */
+function pg_tr_script_name($url)
+{
+    $url = trim((string) $url);
+    $host = '';
+
+    if (preg_match('~^(?:https?:)?//([^/?#]*)(.*)$~is', $url, $match)) {
+        $host = strtolower(preg_replace('~:\d+$~', '', $match[1]));
+        $url = $match[2];
+
+        $own = array();
+
+        foreach (array('HOSTNAME', 'HOSTNAME_SETTING') as $constant) {
+            if (defined($constant)) {
+                $own[] = strtolower(preg_replace('~:\d+$~', '', trim((string) constant($constant))));
+            }
+        }
+
+        if (($host === '') || !in_array($host, $own, true)) {
+            return '';
+        }
+    }
+
+    return preg_match('~^' . preg_quote(PATH . SOFTWARE_DIRECTORY, '~') . '/([a-z0-9_]+\.php)(?:[?#]|$)~i', $url, $match)
+        ? strtolower($match[1])
+        : '';
+}
+
+/**
+ * The target of a redirect with the language added when it is a visitor's
+ * script (pg_tr_visitor_scripts()) that does not carry one yet.
+ *
+ * @param string $url      the Location value
+ * @param string $language '' leaves it as it is
+ * @return string
+ */
+function pg_tr_redirect_script_url($url, $language)
+{
+    if (((string) $language === '') || preg_match('~[?&]pg_lang=~', (string) $url)
+        || !in_array(pg_tr_script_name($url), pg_tr_visitor_scripts(), true)) {
+        return (string) $url;
+    }
+
+    return pg_tr_script_url($url, $language);
+}
+
+/**
+ * The HTML of a screen a software script draws for a visitor without a page
+ * of the site (pg_secure_card(), pg_secure_cards(), the second sign-in step),
+ * kept in the language it was opened in. Such a screen never passes
+ * pg_tr_finalize(), so its form posted without pg_lang and its links to other
+ * scripts dropped it: the next answer came in the source language.
+ *
+ * Every form that posts gets pg_lang as a hidden field unless it has one, and
+ * every link to a software script gets it in its address. Pure when
+ * $language is given.
+ *
+ * @param string      $html
+ * @param string|null $language '' for the source language; null for the
+ *                              language of the request
+ * @return string
+ */
+function pg_tr_script_screen($html, $language = null)
+{
+    $html = (string) $html;
+
+    if ($language === null) {
+        $language = pg_tr_active() ? pg_tr_language() : '';
+    }
+
+    if ((string) $language === '') {
+        return $html;
+    }
+
+    $hidden = '<input type="hidden" name="pg_lang" value="' . h($language) . '">';
+
+    $done = preg_replace_callback('~(<form\b[^>]*>)(.*?)(?=</form>)~is', function ($match) use ($hidden) {
+        if (!preg_match('~\smethod\s*=\s*["\']?post~i', $match[1]) || (stripos($match[2], 'name="pg_lang"') !== false)) {
+            return $match[0];
+        }
+
+        return $match[1] . $hidden . $match[2];
+    }, $html);
+
+    return pg_tr_script_links(is_string($done) ? $done : $html, $language);
+}
+
+/**
+ * The links of a piece of HTML that open a software script, with the
+ * language in their address. On a page of the site only a visitor's scripts
+ * are meant (pg_tr_visitor_scripts()): a design's "Track your order" and an
+ * order's legal documents opened in the source language.
+ *
+ * @param string     $html
+ * @param string     $language
+ * @param array|null $scripts file names to take, null for every script
+ * @return string
+ */
+function pg_tr_script_links($html, $language, $scripts = null)
+{
+    $done = preg_replace_callback('~(<a\b[^>]*?\shref=")([^"]*)(")~i', function ($match) use ($language, $scripts) {
+        // A look at the raw text first: a page holds hundreds of links and
+        // few to a script.
+        if (stripos($match[2], '.php') === false) {
+            return $match[0];
+        }
+
+        $url = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $script = pg_tr_script_name($url);
+
+        if (($script === '') || (is_array($scripts) && !in_array($script, $scripts, true)) || preg_match('~[?&]pg_lang=~', $url)) {
+            return $match[0];
+        }
+
+        return $match[1] . h(pg_tr_script_url($url, $language)) . $match[3];
+    }, $html);
+
+    return is_string($done) ? $done : $html;
+}
+
+/**
  * sitemap.xml with the other languages' addresses and their alternates
  * (get_sitemap_info.php).
  */

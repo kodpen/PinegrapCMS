@@ -1065,6 +1065,22 @@ function pg_data_rows_refused($code, $message = '', $column = 0)
 }
 
 /**
+ * The refusal of a request whose token is not good. A visitor's token is
+ * bound to a cookie start sets, so where the browser sends none the reason
+ * is that and not the age of the page.
+ *
+ * @param array $cookies $_COOKIE
+ * @param int   $user_id 0 for a visitor
+ * @return array status, body
+ */
+function pg_data_rows_token_refused(array $cookies, $user_id)
+{
+    $blocked = ((int) $user_id <= 0) && pg_request_sent_no_cookies($cookies);
+
+    return pg_data_rows_refused('token', $blocked ? pg_session_refusal_message($cookies) : '');
+}
+
+/**
  * The message of a sign_in refusal: a write asks the visitor to sign in to
  * write, as the page may already show them the table's rows.
  *
@@ -1147,7 +1163,7 @@ function pg_data_rows_answer($do, $request, $now)
     $issued = pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, pg_data_rows_binding($user_id, false), $key, $now);
 
     if (!$issued) {
-        return pg_data_rows_refused('token');
+        return pg_data_rows_token_refused($_COOKIE, $user_id);
     }
 
     if (($do === 'mine') && ($user_id <= 0)) {

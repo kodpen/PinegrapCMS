@@ -933,6 +933,9 @@ function pg_tr_render_finalize($content)
 
         $content = pg_tr_rewrite_links($content, $prefix);
 
+        // A link to a script of the visitor's has no language directory.
+        $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
+
         // A Design Canvas picture drawn in this language in place of the
         // source's (includes/fn/picture_translation.php); the links are
         // root-relative by now.

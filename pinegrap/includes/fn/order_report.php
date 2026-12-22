@@ -393,6 +393,29 @@ function pg_order_report_saved_range($ranges, $id)
 }
 
 /**
+ * The period a report opens on before one is picked: 31 calendar days
+ * before the day of $now, to that day. All six parts come from the one
+ * moment, so a page opened at midnight never mixes two days. Pure.
+ *
+ * @param int $now Unix timestamp
+ * @return array start_month, start_day, start_year, stop_month, stop_day, stop_year
+ */
+function pg_order_report_default_range($now)
+{
+    $now = (int) $now;
+    $start = pg_calendar_days_later(-31, $now);
+
+    return array(
+        'start_month' => date('m', $start),
+        'start_day' => date('d', $start),
+        'start_year' => date('Y', $start),
+        'stop_month' => date('m', $now),
+        'stop_day' => date('d', $now),
+        'stop_year' => date('Y', $now),
+    );
+}
+
+/**
  * Whether a "day(s) ago" count can be stored: a whole number from 0 up to
  * what the INT UNSIGNED column holds; empty means today. Pure.
  *

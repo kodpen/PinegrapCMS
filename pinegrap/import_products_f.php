@@ -112,9 +112,12 @@ function pg_products_import_row_has_text($row)
 // than one sheet asks which (pg_sheet_import_workbook_ask(),
 // includes/fn/sheet_import.php), counted as pg_sheet_names() counts them.
 //
+// $comma writes a number cell that would read as thousands where the decimal
+// mark is a comma (1.234) with a comma (pg_products_import_figure()).
+//
 // Returns '' and fills $error when the file cannot be read. The caller owns
 // the returned file and should unlink() it when the import is over.
-function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0)
+function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0, $comma = false)
 {
     $error = '';
 
@@ -133,10 +136,18 @@ function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0
     // past. The older Excel format and OpenDocument are read by the sheet
     // reader (includes/fn/sheet_read.php).
     if (($kind == 'xlsx') && class_exists('ZipArchive')) {
-        return pg_products_import_xlsx_to_csv($source_path, $error, $sheet);
+        return pg_products_import_xlsx_to_csv($source_path, $error, $sheet, $comma);
     }
 
-    return pg_products_import_sheet_to_csv($source_path, $kind, $error, $sheet);
+    return pg_products_import_sheet_to_csv($source_path, $kind, $error, $sheet, $comma);
+}
+
+// A number cell's text for a reader whose decimal mark is a comma: a lone dot
+// before three digits groups thousands there, so 1.234 is written 1,234. Any
+// other number reads the same either way and stays as it is.
+function pg_products_import_figure($text)
+{
+    return preg_match('/^-?[1-9][0-9]{0,2}\.[0-9]{3}$/', (string) $text) ? str_replace('.', ',', (string) $text) : (string) $text;
 }
 
 // Turn one sheet of a workbook (0 for the first) into the CSV the importer
@@ -147,7 +158,7 @@ function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0
 // to the widest one in the sheet, so a short line never reads the next
 // column's value. An .ods is held to the reader's cell ceilings and an .xls
 // is read whole by the reader anyway, so this costs no more than the file.
-function pg_products_import_sheet_to_csv($source_path, $kind, &$error, $sheet = 0)
+function pg_products_import_sheet_to_csv($source_path, $kind, &$error, $sheet = 0, $comma = false)
 {
     $error = '';
     $reader_error = '';
@@ -162,6 +173,10 @@ function pg_products_import_sheet_to_csv($source_path, $kind, &$error, $sheet = 
         foreach ($cells as $cell) {
 
             $value = pg_sheet_cell_text($cell);
+
+            if ($comma && is_array($cell) && (($cell['t'] ?? '') === 'n')) {
+                $value = pg_products_import_figure($value);
+            }
 
             if ($value !== '') {
                 $filled = true;
@@ -466,7 +481,7 @@ function pg_products_import_xlsx_date($serial)
 }
 
 // Turn a .xlsx into the CSV the importer reads, and return its path.
-function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
+function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comma = false)
 {
     $error = '';
 
@@ -610,6 +625,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
                         } else {
                             // A formula's 17-digit result as the sheet shows it.
                             $value = pg_sheet_number_text($value);
+                            $value = $comma ? pg_products_import_figure($value) : $value;
                         }
                     }
 

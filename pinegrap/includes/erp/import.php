@@ -79,6 +79,7 @@ function erp_import_fields()
         'payment_days' => array('label' => lang('Payment Term (days)'), 'length' => 4),
         'overdue_notify_days' => array('label' => lang('Reminder threshold (days)'), 'length' => 4),
         'overdue_notify_customer' => array('label' => lang('Remind the customer'), 'length' => 10),
+        'account_id' => array('label' => lang('Account ID'), 'length' => 10),
     );
 
     $synonyms = erp_import_field_synonyms();
@@ -95,9 +96,11 @@ function erp_import_fields()
  * The header names each field is recognised by, whatever the panel language.
  *
  * Besides the common names, each field knows the heading the accounts export
- * writes for it (erp_export_columns()) in English and in Turkish: the export
- * writes headings in the panel language, so a file taken from a site in the
- * other language, or written before the language was switched, still loads.
+ * writes for it (erp_export_columns()) in every panel language: the export
+ * writes headings in the language of the person who takes it, so a file from
+ * a colleague or a site in another language still loads. The German, Spanish
+ * and French ones are written out, as reading a whole language for one
+ * heading would slow every import.
  * The order of the fields decides ties (erp_import_guess_field()).
  *
  * @return array  field => synonyms
@@ -157,6 +160,7 @@ function erp_import_field_synonyms()
         'overdue_notify_customer' => array(
             'müşteriye hatırlat', 'musteriye hatirlat', 'müşteriye yaz', 'musteriye yaz', 'müşteriye hatırlatma', 'musteriye hatirlatma',
             'notify customer', 'remind customer', 'customer reminder', 'customer reminders'),
+        'account_id' => array(),
     );
 
     // English source of each export heading; the tax id heading depends on
@@ -167,11 +171,32 @@ function erp_import_field_synonyms()
         'city' => 'City', 'state' => 'State / Province', 'postcode' => 'Postal Code', 'country_code' => 'Country',
         'currency' => 'Currency', 'status' => 'Status', 'notes' => 'Notes', 'payment_days' => 'Payment Term (days)',
         'overdue_notify_days' => 'Reminder threshold (days)', 'overdue_notify_customer' => 'Remind the customer',
+        'account_id' => 'Account ID',
+    );
+    $translated = array(
+        'title' => array('Nombre', 'Nom'), 'kind' => array('Typ', 'Tipo'),
+        'is_person' => array('Steuerpflichtigen-Art', 'Contribuyente', 'Contribuable'),
+        'tax_number' => array('Steuernummer', 'Número fiscal', 'Numéro fiscal'),
+        'tax_office' => array('Finanzamt', 'Oficina tributaria', 'Centre des impôts'),
+        'email' => array('E-Mail-Adresse', 'Dirección de correo electrónico', 'Adresse e-mail'),
+        'phone' => array('Telefonnummer', 'Número de teléfono', 'Numéro de téléphone'),
+        'address' => array('Adresse', 'Dirección'), 'district' => array('Bezirk', 'Distrito', 'Arrondissement'),
+        'city' => array('Stadt', 'Ciudad', 'Ville'), 'state' => array('Bundesland / Provinz', 'Estado / provincia', 'Région / province'),
+        'postcode' => array('Postleitzahl', 'Código postal', 'Code postal'), 'country_code' => array('Land', 'País', 'Pays'),
+        'currency' => array('Währung', 'Moneda', 'Devise'), 'status' => array('Estado', 'Statut'), 'notes' => array('Notizen', 'Notas'),
+        'payment_days' => array('Zahlungsziel (Tage)', 'Plazo de pago (días)', 'Délai de paiement (jours)'),
+        'overdue_notify_days' => array('Erinnerungsschwelle (Tage)', 'Umbral del recordatorio (días)', 'Seuil de rappel (jours)'),
+        'overdue_notify_customer' => array('Kunden erinnern', 'Recordárselo al cliente', 'Relancer le client'),
+        'account_id' => array('Konto-Nr.', 'Id. de cuenta', 'ID du compte'),
     );
 
     foreach ($headings as $field => $heading) {
         $synonyms[$field][] = $heading;
         $synonyms[$field][] = lang(array('string' => $heading, 'language' => 'tr'));
+    }
+
+    foreach ($translated as $field => $headings) {
+        $synonyms[$field] = array_merge($synonyms[$field], $headings);
     }
 
     return $synonyms;
@@ -401,7 +426,7 @@ function erp_import_guess_mapping($header)
 }
 
 /**
- * Kind words, Turkish and English, to the column's values.
+ * Kind words, in each panel language, to the column's values.
  *
  * @param string $value
  * @return string  'customer', 'supplier', 'both' or '' when not recognised
@@ -416,6 +441,9 @@ function erp_import_parse_kind($value)
         'herikisi' => 'both', 'ikisi' => 'both', 'musteritedarikci' => 'both', 'musterivetedarikci' => 'both', 'both' => 'both', 'b' => 'both',
         // The English words the accounts export writes for 'both'.
         'customerandsupplier' => 'both', 'supplierandcustomer' => 'both',
+        // And the German, Spanish and French ones.
+        'kunde' => 'customer', 'cliente' => 'customer', 'lieferant' => 'supplier', 'proveedor' => 'supplier', 'fournisseur' => 'supplier',
+        'kundeundlieferant' => 'both', 'clienteyproveedor' => 'both', 'clientetfournisseur' => 'both',
     );
 
     return isset($map[$key]) ? $map[$key] : '';
@@ -445,6 +473,7 @@ function erp_import_parse_status($value)
 
     $map = array(
         'aktif' => 'active', 'active' => 'active', 'acik' => 'active', 'evet' => 'active', 'yes' => 'active', '1' => 'active',
+        'aktiv' => 'active', 'activo' => 'active', 'actif' => 'active', 'passiv' => 'passive', 'pasivo' => 'passive', 'inactif' => 'passive',
         'pasif' => 'passive', 'passive' => 'passive', 'kapali' => 'passive', 'inactive' => 'passive', 'hayir' => 'passive', 'no' => 'passive', '0' => 'passive',
     );
 
@@ -459,8 +488,8 @@ function erp_import_parse_is_person($value)
 {
     $key = erp_import_normalize_header($value);
 
-    $person = array('sahis', 'kisi', 'gercek', 'gercekkisi', 'bireysel', 'person', 'individual', 'evet', 'yes', '1', 'tckn');
-    $company = array('sirket', 'firma', 'tuzel', 'tuzelkisi', 'kurumsal', 'company', 'corporate', 'legal', 'hayir', 'no', '0', 'vkn');
+    $person = array('sahis', 'kisi', 'gercek', 'gercekkisi', 'bireysel', 'person', 'individual', 'evet', 'yes', '1', 'tckn', 'persona', 'personne');
+    $company = array('sirket', 'firma', 'tuzel', 'tuzelkisi', 'kurumsal', 'company', 'corporate', 'legal', 'hayir', 'no', '0', 'vkn', 'unternehmen', 'empresa', 'société');
 
     if (in_array($key, $person, true)) {
         return 1;
@@ -483,11 +512,11 @@ function erp_import_parse_yes_no($value)
 {
     $key = erp_import_normalize_header($value);
 
-    if (in_array($key, array('evet', 'yes', '1', 'true', 'acik', 'on', 'var'), true)) {
+    if (in_array($key, array('evet', 'yes', '1', 'true', 'acik', 'on', 'var', 'dogru', 'ja', 'sí', 'si', 'oui'), true)) {
         return 1;
     }
 
-    if (in_array($key, array('hayir', 'no', '0', 'false', 'kapali', 'off', 'yok'), true)) {
+    if (in_array($key, array('hayir', 'no', '0', 'false', 'kapali', 'off', 'yok', 'yanlis', 'nein', 'non'), true)) {
         return 0;
     }
 
@@ -582,7 +611,7 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
         'title' => '', 'kind' => $defaults['kind'], 'is_person' => null, 'tax_number' => '', 'tax_office' => '',
         'email' => '', 'phone' => '', 'address' => '', 'district' => '', 'city' => '', 'state' => '', 'postcode' => '',
         'country_code' => '', 'currency' => '', 'status' => 'active', 'notes' => '', 'payment_days' => '',
-        'overdue_notify_days' => '',
+        'overdue_notify_days' => '', 'account_id' => 0,
     );
     $mapped = array();
     $unparsed = array();
@@ -595,6 +624,12 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
         $value = trim((string) $cells[$index]);
 
         if ($value === '') {
+            continue;
+        }
+
+        // The number only finds the account; an update never writes it.
+        if ($field === 'account_id') {
+            $account['account_id'] = (preg_match('/^[0-9]{1,10}$/', $value) === 1) ? (int) $value : 0;
             continue;
         }
 
@@ -721,7 +756,9 @@ function erp_import_validate_row($account)
     // The rules of the account's country (erp_tax_number_check()).
     $tax = erp_tax_number_check($account['tax_number'], (string) $account['country_code']);
 
-    if ($tax['error'] !== '') {
+    if (pg_sheet_shortened_number($account['tax_number'])) {
+        $errors[] = erp_import_shortened_text($account['tax_number']);
+    } elseif ($tax['error'] !== '') {
         $errors[] = $tax['error'];
     }
 
@@ -755,7 +792,75 @@ function erp_import_validate_row($account)
 }
 
 /**
- * The account already on file that this row describes, if any.
+ * What a row is told whose long number the spreadsheet shortened.
+ *
+ * @param string $value  The cell, 1,23457E+15
+ * @return string
+ */
+function erp_import_shortened_text($value)
+{
+    return lang(array('string' => 'The spreadsheet shortened the number {var:1}. Format the column as text and save the file again.', 'vars' => array($value)));
+}
+
+/**
+ * Whether the account a row's Account ID names is the row's account: the
+ * two share the tax number, the e-mail, the name or the phone. The exported
+ * file carries the number, so an account whose name or e-mail was changed in
+ * the spreadsheet is still found; the number alone is not enough, as a file
+ * of another site numbers its accounts by itself.
+ *
+ * @param array $account  From erp_import_normalize_row()
+ * @param array $stored   The account on file with that number
+ * @return bool
+ */
+function erp_import_id_match_usable($account, $stored)
+{
+    $row_number = (string) $account['tax_number'];
+    $stored_number = (string) $stored['tax_number'];
+
+    if (($row_number !== '') && ($stored_number !== '')
+        && (!erp_account_tax_number_changed($stored_number, $row_number) || pg_sheet_damaged_number($row_number, $stored_number))) {
+        return true;
+    }
+
+    foreach (array('email', 'title') as $field) {
+        $value = mb_strtolower(trim((string) $account[$field]), 'UTF-8');
+
+        if (($value !== '') && ($value === mb_strtolower(trim((string) $stored[$field]), 'UTF-8'))) {
+            return true;
+        }
+    }
+
+    $row_phone = ltrim((string) preg_replace('/\D+/', '', (string) $account['phone']), '0');
+
+    return ($row_phone !== '') && ($row_phone === ltrim((string) preg_replace('/\D+/', '', (string) $stored['phone']), '0'));
+}
+
+/**
+ * The row with the numbers its account holds, where the cell is only what a
+ * spreadsheet left of them: 06100 saved as 6100, a phone without its first
+ * zero, a tax number shortened to 1,23457E+15. Written as read, the damage
+ * replaced the stored number.
+ *
+ * @param array $account  From erp_import_normalize_row()
+ * @param array $stored   The account on file
+ * @param array $fields
+ * @return array  The account
+ */
+function erp_import_restore_numbers($account, $stored, $fields = array('tax_number', 'phone', 'postcode'))
+{
+    foreach ($fields as $field) {
+        if (pg_sheet_damaged_number($account[$field], (string) $stored[$field])) {
+            $account[$field] = (string) $stored[$field];
+        }
+    }
+
+    return $account;
+}
+
+/**
+ * The account already on file that this row describes, if any, for a row
+ * whose Account ID named none.
  *
  * Tax number first, then e-mail, then - only when the row carries neither -
  * the exact name. A name alone is a weak match, two people can share one, so
@@ -898,7 +1003,9 @@ function erp_import_claim_existing($existing_id, $line, &$claimed)
  * Work out what the import would do with each row, without writing anything.
  *
  * The preview draws this and the import executes it, so the two cannot
- * disagree about a row.
+ * disagree about a row. A row whose Account ID names its account
+ * (erp_import_id_match_usable()) is that account and no repeat of a row with
+ * another number, whatever name or e-mail the two share.
  *
  * @param array $rows      From erp_import_read()
  * @param array $mapping
@@ -913,7 +1020,45 @@ function erp_import_plan($rows, $mapping, $defaults)
 
     foreach ($rows as $row) {
         $account = erp_import_normalize_row($row['cells'], $mapping, $defaults);
+        $named = ($account['account_id'] > 0) ? erp_account($account['account_id']) : null;
+        $by_id = is_array($named) && erp_import_id_match_usable($account, $named);
+
+        if ($by_id) {
+            $account = erp_import_restore_numbers($account, $named, array('tax_number'));
+        }
+
         $errors = erp_import_validate_row($account);
+        $existing = array('id' => 0, 'by' => '');
+
+        if (empty($errors)) {
+            $existing = erp_import_find_existing($account);
+
+            // A tax number is the stronger key: a row carrying another
+            // account's number is that account, whatever its Account ID.
+            if ($by_id && ($existing['by'] !== 'tax_number')) {
+                $existing = array('id' => (int) $named['id'], 'by' => 'id');
+            } elseif (is_array($named) && !$by_id && ($existing['id'] === 0)) {
+                $errors[] = lang(array(
+                    'string' => 'Account ID {var:1} is “{var:2}” here and nothing else on the row matches it. Skip the Account ID column to add the row as a new account.',
+                    'vars' => array($account['account_id'], (string) $named['title']),
+                ));
+            }
+
+            $damaged = array_filter(array('phone', 'postcode'), function ($field) use ($account) {
+                return preg_match('/^\d+$/', $account[$field]) || pg_sheet_shortened_number($account[$field]);
+            });
+
+            if ($damaged && ($existing['id'] > 0)) {
+                $stored = ($by_id && ($existing['id'] === (int) $named['id'])) ? $named : erp_account($existing['id']);
+                $account = is_array($stored) ? erp_import_restore_numbers($account, $stored, $damaged) : $account;
+            }
+
+            foreach ($damaged as $field) {
+                if (pg_sheet_shortened_number($account[$field])) {
+                    $errors[] = erp_import_shortened_text($account[$field]);
+                }
+            }
+        }
 
         $entry = array(
             'line' => (int) $row['line'],
@@ -925,10 +1070,10 @@ function erp_import_plan($rows, $mapping, $defaults)
         );
 
         if (empty($errors)) {
-            $entry['duplicate_of'] = erp_import_file_duplicate($account, $entry['line'], $seen);
+            $repeat = erp_import_file_duplicate($account, $entry['line'], $seen);
+            $entry['duplicate_of'] = $by_id ? 0 : $repeat;
 
             if ($entry['duplicate_of'] === 0) {
-                $existing = erp_import_find_existing($account);
                 $entry['duplicate_of'] = erp_import_claim_existing($existing['id'], $entry['line'], $claimed);
 
                 if ($entry['duplicate_of'] === 0) {
@@ -1004,6 +1149,35 @@ function erp_import_merge($existing, $account)
 }
 
 /**
+ * Whether an update would write only what the account already holds. The
+ * exported file comes back with every account in it and a few of them
+ * changed; the others were saved again, stamped and counted as updated.
+ *
+ * @param array $existing  The row from erp_accounts
+ * @param array $data      From erp_import_merge()
+ * @return bool
+ */
+function erp_import_changes_nothing($existing, $data)
+{
+    foreach ($data as $field => $value) {
+        // The import reads an e-mail address in lower case and a line break
+        // in a note as LF.
+        $pair = array((string) (is_bool($value) ? (int) $value : $value), (string) ($existing[$field] ?? ''));
+
+        foreach ($pair as $side => $text) {
+            $text = trim(str_replace(array("\r\n", "\r"), "\n", $text));
+            $pair[$side] = ($field === 'email') ? mb_strtolower($text, 'UTF-8') : $text;
+        }
+
+        if ($pair[0] !== $pair[1]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Write the plan.
  *
  * Rows are committed in batches so a failure late in a long file does not
@@ -1013,11 +1187,11 @@ function erp_import_merge($existing, $account)
  * @param array  $plan     From erp_import_plan()
  * @param string $mode     'update' or 'skip' for rows that match an account
  * @param int    $user_id
- * @return array  counts (created, updated, skipped, failed) and results (line => ['status' => string, 'reason' => string, 'id' => int])
+ * @return array  counts (created, updated, unchanged, skipped, failed) and results (line => ['status' => string, 'reason' => string, 'id' => int])
  */
 function erp_import_run($plan, $mode, $user_id)
 {
-    $counts = array('created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0);
+    $counts = array('created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0);
     $results = array();
     $update = ($mode === 'update');
 
@@ -1058,7 +1232,14 @@ function erp_import_run($plan, $mode, $user_id)
                         continue;
                     }
 
-                    $saved = erp_account_save(erp_import_merge($existing, $entry['account']));
+                    $merged = erp_import_merge($existing, $entry['account']);
+
+                    if (erp_import_changes_nothing($existing, $merged)) {
+                        $batch_results[$line] = array('status' => 'unchanged', 'reason' => '', 'id' => (int) $existing['id']);
+                        continue;
+                    }
+
+                    $saved = erp_account_save($merged);
 
                     if (!$saved['success']) {
                         $failed_message = $saved['error'];
@@ -1073,7 +1254,7 @@ function erp_import_run($plan, $mode, $user_id)
                 $account['id'] = 0;
                 $account['is_person'] = ((int) $account['is_person'] === 1);
                 $account['created_by'] = (int) $user_id;
-                unset($account['mapped'], $account['unparsed']);
+                unset($account['mapped'], $account['unparsed'], $account['account_id']);
 
                 $saved = erp_account_save($account);
 
@@ -1253,6 +1434,10 @@ function erp_import_preview_cell($field, $account, $kind_options)
         return ($value === 'passive') ? lang('Passive') : lang('Active');
     }
 
+    if ($field === 'account_id') {
+        return ((int) $value > 0) ? (string) $value : '';
+    }
+
     if ($field === 'overdue_notify_customer') {
         if (($value === '') || ($value === null)) {
             return '';
@@ -1274,7 +1459,8 @@ function erp_import_preview_cell($field, $account, $kind_options)
  */
 function erp_import_template_csv()
 {
-    $fields = erp_import_fields();
+    // A file of new accounts has no account numbers.
+    $fields = array_diff_key(erp_import_fields(), array('account_id' => true));
 
     $header = array();
     foreach ($fields as $field => $definition) {

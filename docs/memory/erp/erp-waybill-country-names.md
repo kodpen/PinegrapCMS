@@ -1,6 +1,6 @@
 ---
 name: erp-waybill-country-names
-description: How a delivery note names countries: the form's Country select in the panel's language with the store's country first, the place line of the page, PDF and drawer, what still prints English
+description: How a delivery note names countries: the form's Country select in the panel's language, the store's country first; the place line of the page, PDF and drawer
 ---
 
 ## How does the form list the countries?
@@ -12,7 +12,7 @@ description: How a delivery note names countries: the form's Country select in t
 - The PDF's country follows `lang()`, as its `label.*` words do. A kept PDF of an issued note stays as it was made.
 - Before (#17668) the form, the page, the PDF and the drawer printed `countries.name`: "Germany" on a Spanish panel.
 
-## What still prints the stored English name?
-- `erp_address_locality()` with its country (`erp_country_name()`, `includes/erp/accounts.php`): the account's drawer, the PDFs of invoices, quotes, purchase orders and the reconciliation letter. `erp_country_name()` itself stays the stored name: Paraşüt is sent it (`erp_edoc_parasut_country_name()`).
+## What about the other ERP documents?
+- The account's drawer and the invoice, quote, purchase order and reconciliation PDFs: `erp-address-country-language.md`.
 
 Related: docs/memory/commerce/country-names-display.md, docs/memory/erp/erp-waybill-save-checks.md, docs/memory/erp/erp-account-country-rules.md

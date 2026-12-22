@@ -44,7 +44,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `email-campaign-*`: 11 files; start at `email-campaign-overview.md`.
 - `form-list-*`: 6 files.
 - `graph-canvas-*`: 6 files.
-- `image-editor-*`: 161 files; start at `image-editor-overview.md`.
+- `image-editor-*`: 162 files; start at `image-editor-overview.md`.
 - `launch-journey-*`: 9 files; start at `launch-journey.md`.
 - `list-table-*`: 58 files; start at `list-table-overview.md`.
 - `list-view-*`: 8 files.
@@ -57,7 +57,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `settings-ecommerce-*`: 8 files; start at `settings-ecommerce.md`.
 - `settings-maintenance-*`: 14 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
-- `submitted-form-*`: 14 files; start at `submitted-form-overview.md`.
+- `submitted-form-*`: 15 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 19 files; start at `translations-screen-overview.md`.
 
 ## Files

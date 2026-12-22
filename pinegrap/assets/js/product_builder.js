@@ -95,6 +95,7 @@
 
         var $container = $('#software_image_picker_container');
         var $items = $container.find('.item');
+        var focused = document.activeElement;
 
         /* Firefox ignores -webkit-user-drag, so the attribute is what stops
            the browser tearing the picture out as a drag payload when the
@@ -108,6 +109,11 @@
 
         if (add && add !== $container[0].lastElementChild) {
             $container[0].appendChild(add);
+
+            /* A moved element loses the focus it had. */
+            if (add.contains(focused)) {
+                focused.focus();
+            }
         }
 
         $items.find('.pg-pic-mark-cover').remove();
@@ -135,6 +141,13 @@
         $('#pg_pb_pics_count').text($items.length);
         /* A tile still uploading or refused keeps the grid up too. */
         $('#pg_pb_image_drop').toggleClass('is-empty', !$container.children('.pg-pic').not('.pg-pic-add').length);
+
+        /* The first picture hides the empty card's Choose from Files: the
+           picture's menu takes the focus the button had. */
+        if ($items.length && focused && focused !== document.body && !focused.getClientRects().length
+            && $(focused).closest('#pg_pb_image_drop').length) {
+            $items.last().find('.pg-pic-menu').trigger('focus');
+        }
 
         if (typeof updatePreview === 'function') {
             updatePreview();
@@ -3698,11 +3711,21 @@
 
     /* Attribute ordering — the order these cards sit in is the order the
        variant picker renders on the product page. */
+
+    /* A card taken out and put back loses the focus its button had: the
+       button takes it again, so the next press moves the card on. */
+    function keepMoveFocus($card, button) {
+        if ($card[0].contains(button)) {
+            button.focus();
+        }
+    }
+
     $(document).on('click', '.pg-pb-attr-up', function () {
         var $card = $(this).closest('.pg-pb-attribute');
         var $prev = $card.prev('.pg-pb-attribute');
         if ($prev.length) {
             $card.insertBefore($prev);
+            keepMoveFocus($card, this);
             renderMatrix();
         }
     });
@@ -3712,6 +3735,7 @@
         var $next = $card.next('.pg-pb-attribute');
         if ($next.length) {
             $card.insertAfter($next);
+            keepMoveFocus($card, this);
             renderMatrix();
         }
     });
@@ -3788,9 +3812,19 @@
         $wrap.find('.pg-pb-option-add-form').removeClass('d-none').find('.pg-pb-option-add-input').val('').trigger('focus');
     });
 
+    /* The small form's fields and buttons go out of sight, so the "+" that
+       opened it takes the focus. Not when the operator has moved on while an
+       option was being saved. */
     function closeOptionAdd($wrap) {
+        var active = document.activeElement;
+        var mine = !active || active === document.body || $wrap[0].contains(active);
+
         $wrap.find('.pg-pb-option-add-form').addClass('d-none');
         $wrap.find('.pg-pb-option-add-open').removeClass('d-none');
+
+        if (mine) {
+            $wrap.find('.pg-pb-option-add-open').trigger('focus');
+        }
     }
 
     $(document).on('click', '.pg-pb-option-add-cancel', function () {

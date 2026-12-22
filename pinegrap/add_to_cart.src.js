@@ -20,6 +20,21 @@
 
 software.add_to_cart = {};
 
+// Whether a cookie written here can be read back. navigator.cookieEnabled is no
+// answer: Chromium says true with every cookie blocked, and in a frame of
+// another site.
+software.add_to_cart.keeps_cookies = function() {
+
+    try {
+        document.cookie = 'pg_cookie_test=1; path=/; SameSite=Lax';
+        var kept = /(?:^|; )pg_cookie_test=1/.test(document.cookie);
+        document.cookie = 'pg_cookie_test=; path=/; max-age=0; SameSite=Lax';
+        return kept;
+    } catch (e) {
+        return false;
+    }
+};
+
 software.add_to_cart.init = function(request) {
 
     request = request || {};
@@ -55,10 +70,20 @@ software.add_to_cart.init = function(request) {
                     action: 'add_to_cart',
                     product: product,
                     form: request.form,
-                    notice: request.notice}),
+                    notice: request.notice,
+                    // Only sent when the browser refuses cookies: the cart
+                    // would be lost with the session (add_to_cart.php).
+                    cookies: software.add_to_cart.keeps_cookies() ? undefined : false}),
                 type: 'POST'});
 
             add_to_cart.done(function(response) {
+
+                // The page the callback leads to has no session to show this
+                // refusal from, so it is said here.
+                if (response && (response.code === 'cookies')) {
+                    window.alert(response.message);
+                }
+
                 if (typeof request.complete == 'function') {
                     request.complete(response);
                 }

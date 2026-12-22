@@ -556,6 +556,75 @@ function test_workspace_command_date_words_in_the_dative()
 	pg_assert_same('', ws_parse_date_word("ali'ye", '2026-10-21'), 'a name with a suffix');
 }
 
+// 29 February without a year is the next one there is: a year without it is
+// passed over, the century year 2100 too. A day no year has stays unread and
+// a typed year is never changed.
+function test_workspace_command_leap_day_without_a_year()
+{
+	$cases = array(
+		array('29.2', '2027-12-31', '2028-02-29', 'the year before a leap year'),
+		array('29.2', '2028-02-28', '2028-02-29', 'the day before'),
+		array('29.2', '2028-02-29', '2028-02-29', 'the day itself'),
+		array('29.2', '2028-03-01', '2032-02-29', 'the day after'),
+		array('29.2', '2096-02-29', '2096-02-29', 'the last one before 2100'),
+		array('29.2', '2096-03-01', '2104-02-29', '2100 has none'),
+		array('29.2', '2100-02-28', '2104-02-29', 'in 2100'),
+		array('29.2', '2101-01-01', '2104-02-29', 'after 2100'),
+		array('29/2', '2027-12-31', '2028-02-29', 'with a slash'),
+		array('29.02', '2028-03-01', '2032-02-29', 'with a zero'),
+		array("29.2'ye", '2027-12-31', '2028-02-29', 'with a suffix'),
+		array('29.2,', '2027-12-31', '2028-02-29', 'with a comma'),
+		array('28.2', '2028-03-01', '2029-02-28', 'an ordinary day is next year\'s'),
+		array('29.2.2028', '2028-03-01', '2028-02-29', 'a typed year is kept'),
+		array('29.2.28', '2028-03-01', '2028-02-29', 'a typed short year is kept'),
+		array('29.2.2027', '2026-12-31', '', 'a typed year without the day'),
+		array('29.2.2100', '2099-12-31', '', 'a typed century year without the day'),
+		array('30.2', '2027-12-31', '', '30 February'),
+		array('31.4', '2027-12-31', '', '31 April'),
+		array('1.13', '2027-12-31', '', 'a thirteenth month'),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case[2], ws_parse_date_word($case[0], $case[1]), $case[0] . ' on ' . $case[1] . ': ' . $case[3]);
+	}
+
+	$task = ws_command_parse_task('Report 29.2', '2027-12-31');
+
+	pg_assert_same('2028-02-29', $task['due_date'], '/task reads it as the due date');
+	pg_assert_same('Report', $task['title'], '/task takes it off the title');
+}
+
+// A range that begins or ends on 29 February stays the few days it names:
+// both its days move to the year that has them.
+function test_workspace_command_leap_day_in_a_range()
+{
+	$cases = array(
+		array('27.2-29.2', '2027-01-10', array('2028-02-27', '2028-02-29'), 'ends on it'),
+		array('29.2-3.3', '2027-01-10', array('2028-02-29', '2028-03-03'), 'begins on it'),
+		array('29/2-3/3', '2028-03-01', array('2028-02-29', '2028-03-03'), 'already begun'),
+		array('27.2-29.2', '2028-02-28', array('2028-02-27', '2028-02-29'), 'begun, ends on it'),
+		array('27.2-29.2', '2028-03-01', array('2032-02-27', '2032-02-29'), 'gone by'),
+		array('29.2-3.3', '2029-01-10', array('2032-02-29', '2032-03-03'), 'gone by the year before'),
+		array('28.12-29.2', '2026-12-16', array('2027-12-28', '2028-02-29'), 'across the new year'),
+		array('29.2-3.3.2027', '2027-01-10', null, 'no such first day before the typed last one'),
+		array('30.2-3.3', '2027-01-10', null, 'a first day no year has'),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case[2], ws_parse_date_range_word($case[0], $case[1]), $case[0] . ' on ' . $case[1] . ': ' . $case[3]);
+	}
+
+	foreach (array('27.2 29.2 Trip', "27.2'den 29.2'ye Trip", '27.2-29.2 Trip') as $text) {
+		$away = ws_command_away_data($text, '2027-01-10');
+
+		pg_assert_same(array('2028-02-27', '2028-02-29', 'Trip'), array($away['start'], $away['end'], $away['title']), '/away ' . $text);
+	}
+
+	$away = ws_command_away_data('15.12 18.12', '2026-12-16');
+
+	pg_assert_same(array('2027-12-15', '2027-12-18'), array($away['start'], $away['end']), '/away with two words never begins in the past');
+}
+
 // A time written as hour:minute is the due time; alone it is today's,
 // "saat" or "at" before it is not a word of the title.
 function test_workspace_command_parse_task_reads_a_time()

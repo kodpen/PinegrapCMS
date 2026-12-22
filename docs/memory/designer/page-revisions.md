@@ -15,6 +15,8 @@ description: Page revisions (page_revisions, 11.0.15): what a row holds, when a 
 ## What do the source labels mean?
 - `publish` (editor save, external API), `restore` (History, the API, a bundle taken back), `import` (HTML/ZIP/site importer, design template), `ai` (the AI editor), `bundle` (`release-bundle-publish.md`). Callers pass `revision_source`; `pg_page_revision_source()` turns anything else into `publish`: a bad label mislabels, never breaks.
 
+- A restore through the API or a card first records the stored layout when no revision holds it (`pg_page_revision_keep_stored()`).
+
 ## How long are revisions kept?
 - Retention, the trim after each write and the daily sweep: `page-revisions-retention.md`.
 

@@ -266,7 +266,7 @@ function pg_pack_items($ship_to_id)
 
     foreach ($items as $item) {
         $id = ($item['catalog_id'] !== null) ? (int) $item['product_id'] : 0;
-        $name = trim(strip_tags((string) $item['short_description']));
+        $name = pg_product_title_text($item['short_description']);
 
         $out[] = array(
             'product_id' => $id,
@@ -740,7 +740,7 @@ function pg_pack_product_names(array $ids)
     }
 
     foreach (db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-        $name = trim(strip_tags((string) $row['short_description']));
+        $name = pg_product_title_text($row['short_description']);
         $out[(int) $row['id']] = ($name !== '') ? $name : (string) $row['name'];
     }
 

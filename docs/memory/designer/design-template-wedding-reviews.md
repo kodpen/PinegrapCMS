@@ -9,7 +9,7 @@ description: Wedding template 2.1.0 (TR45): reviews with stars under every depos
 - `features`: `commerce`, `forms`, since 2.2.0 `maps` ([[design-template-features]]). Version 2.0.3 → 2.1.0; the fourth highlight names the reviews.
 
 ## Where are the reviews reached from?
-- Before 2.1.0 no shared part linked a shop page. The footer's For Couples column now carries "Deposits and Gift Cards" (`{{page:shop}}`) after My Enquiries, only while `ECOMMERCE` is on (`$shop_on` in `$footer`), so a site without the shop has no dead link. Header, date band and record pages still link no shop page.
+- Before 2.1.0 no shared part linked a shop page. The footer's For Couples column now carries "Deposits and Gift Cards" (`{{page:shop}}`) after My Enquiries, only with the shop ([[design-template-shop-answer]]) (`$shop_on` in `$footer`), so a site without the shop has no dead link. Header, date band and record pages still link no shop page.
 
 ## Which tests cover it?
 - `tests/design_template_wedding_shop_test.php` (`test_wedding_shop_product_reviews`), `…_assembly_test.php` (version, features, `product_reviews` among the comment widgets, stars on the product page), `…_test.php` (`test_wedding_shared_parts_stand_without_the_shop`: the footer's one shop link only with the shop on).

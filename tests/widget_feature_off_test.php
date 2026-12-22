@@ -31,13 +31,14 @@ function test_shop_widgets_silent_while_shop_off()
 	$off = array('calendars' => true, 'ecommerce' => false);
 	pg_assert_same('ecommerce', pg_sw_feature_off('catalog_listing', $off), 'catalog_listing');
 	pg_assert_same('ecommerce', pg_sw_feature_off('wishlist', $off), 'wishlist');
+	pg_assert_same('ecommerce', pg_sw_feature_off('catalog_item_view', $off), 'catalog_item_view: its "Add to Cart" has no cart to go to');
 	pg_assert_same('', pg_sw_feature_off('calendar_view', $off), 'calendar_view keeps drawing');
 }
 
 function test_widgets_draw_with_their_feature_on()
 {
 	$on = array('calendars' => true, 'ecommerce' => true);
-	foreach (array('calendar_view', 'calendar_event_view', 'catalog_listing', 'wishlist') as $kind) {
+	foreach (array('calendar_view', 'calendar_event_view', 'catalog_listing', 'catalog_item_view', 'wishlist') as $kind) {
 		pg_assert_same('', pg_sw_feature_off($kind, $on), $kind);
 	}
 }
@@ -55,7 +56,7 @@ function test_other_widgets_need_no_feature()
 function test_designer_list_holds_the_silenced_kinds()
 {
 	$features = pg_sw_widget_features();
-	foreach (array('calendar_view' => 'calendars', 'calendar_event_view' => 'calendars', 'catalog_listing' => 'ecommerce', 'wishlist' => 'ecommerce') as $kind => $feature) {
+	foreach (array('calendar_view' => 'calendars', 'calendar_event_view' => 'calendars', 'catalog_listing' => 'ecommerce', 'catalog_item_view' => 'ecommerce', 'wishlist' => 'ecommerce') as $kind => $feature) {
 		pg_assert_same($feature, $features[$kind] ?? '', $kind);
 	}
 }

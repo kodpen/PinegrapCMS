@@ -457,8 +457,8 @@ StyleDesigner.definePart('collection', function (K) {
                     own.props.cssClass = String(own.props.cssClass || '').trim() + ' stretched-link';
                     return;
                 }
-                n.children.push(S.host.node('content', { contentType: 'link', text: _sdT('Open'), href: '#',
-                    cssClass: 'card-link stretched-link small', customName: _sdT('Open'), _bindings: { href: 'form_item_view' } }));
+                n.children.push(S.host.node('content', { contentType: 'link', text: _sdT('View'), href: '#',
+                    cssClass: 'card-link stretched-link small', customName: _sdT('View'), _bindings: { href: 'form_item_view' } }));
                 return;
             }
             (n.children || []).forEach(walk);

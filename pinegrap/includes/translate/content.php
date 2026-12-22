@@ -1936,7 +1936,66 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'))
         }
     }
 
-    return null;
+    $seeded = pg_tr_seed_text($value);
+
+    return ($seeded === null) ? null : array($seeded, 'text');
+}
+
+/**
+ * A text of the settings or the arrival dates as the installer wrote it, in
+ * the page's language, or null. These rows are no owner of the Translations
+ * screen, so "Send me offers" on the sign-up form and "At Once" at the
+ * checkout stayed in the site's language. A text the operator wrote is not
+ * the software's wording and comes back null.
+ *
+ * @param string $value
+ * @return string|null plain text
+ */
+function pg_tr_seed_text($value)
+{
+    static $keys = null;
+
+    if ($keys === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+
+        $language = (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE)
+            ? ENFORCEMENT_SOFTWARE_LANGUAGE
+            : ((defined('SOFTWARE_LANGUAGE') && SOFTWARE_LANGUAGE) ? SOFTWARE_LANGUAGE : 'en');
+        $keys = pg_tr_seed_keys(pg_install_seed_rows(), function ($entry) use ($language) {
+            return lang(array('string' => $entry['string'], 'language' => (string) $language));
+        });
+    }
+
+    $normalized = pg_tr_normalize($value, 'text');
+
+    return isset($keys[$normalized]) ? (string) lang(array('string' => $keys[$normalized])) : null;
+}
+
+/**
+ * The installer's texts a visitor reads, by their wording in the site's own
+ * language: wording => lang() key. The site's name and description stay out,
+ * they are the operator's to write. Pure.
+ *
+ * @param array    $rows    pg_install_seed_rows()
+ * @param callable $wording lang() entry => its wording in the site's language
+ * @return array
+ */
+function pg_tr_seed_keys(array $rows, $wording)
+{
+    $columns = array('member_id_label', 'opt_in_label', 'ecommerce_tax_exempt_label', 'ecommerce_product_restriction_message', 'ecommerce_no_shipping_methods_message');
+    $entries = array_values(array_intersect_key(isset($rows['config']['']) ? $rows['config'][''] : array(), array_flip($columns)));
+
+    foreach (isset($rows['arrival_dates']) ? $rows['arrival_dates'] : array() as $texts) {
+        $entries = array_merge($entries, array_values($texts));
+    }
+
+    $keys = array();
+
+    foreach ($entries as $entry) {
+        $keys[pg_tr_normalize((string) call_user_func($wording, $entry), 'text')] = $entry['string'];
+    }
+
+    return $keys;
 }
 
 /**

@@ -137,7 +137,7 @@ function ws_wtable_api_routes()
             'returns'     => 'WorkspaceTableImport',
             'summary'     => 'Import rows into a workflow table',
             'description' => 'Brings the rows of a file or of a table inside a note into a workflow table. Source: file_id (needs files:read too) or note_id with note_table (a note the owner reads). Its first row names the columns; at most ' . $limits['columns'] . ' columns and ' . $limits['rows'] . ' rows. Target: table_id (a table the owner may change) or name (a new table). A refused row is reported (line counts the header as 1), the others are written. A dry run writes nothing. No rows or no column to fill: 422 validation_failed (no_rows, map_empty).',
-            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the rows it would add and every row refused.' . $errors,
+            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; Price (EUR), as a download heads a money column, is the money column Price in EUR and no other currency\'s. map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest, amounts under Price (EUR) making a money column Price in EUR; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the source columns left out (unmatched, with the reason when a currency differs), the rows it would add and every row refused.' . $errors,
             'params'      => array(
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of the site to read: csv, xlsx, xlsm, xls or ods.'),
                 array('name' => 'note_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A note holding the table to read, instead of a file.'),
@@ -1406,6 +1406,28 @@ function ws_api_wtable_import_map($names, $columns, $map)
 }
 
 /**
+ * The source columns pairing by name leaves out, as the dry run tells them.
+ * Pure but for lang().
+ *
+ * @param string[] $names
+ * @param array    $match ws_wtable_import_match()
+ * @return array list of source, reason ('' when no column has the name)
+ */
+function ws_api_wtable_import_left_out($names, $match)
+{
+    $left_out = array();
+
+    foreach (array_diff_key(array_values((array) $names), $match['map']) as $index => $name) {
+        $left_out[] = array(
+            'source' => (string) $name,
+            'reason' => isset($match['reasons'][$index]) ? ws_wtable_import_reason_text($match['reasons'][$index]) : '',
+        );
+    }
+
+    return $left_out;
+}
+
+/**
  * What is wrong with a new table's types, '' when nothing: each names a
  * source column (a name of digits arrives from JSON as an integer key, so
  * names are compared as text) and a type an import makes, or '' to leave
@@ -1485,7 +1507,13 @@ function ws_api_wtables_import($params)
     $names = ws_wtable_import_names($read['table'][0]);
     $kept = array('names' => $names, 'rows' => array_slice($read['table'], 1));
 
+    $left_out = array();
+
     if ($table !== null) {
+        if (!isset($params['map'])) {
+            $left_out = ws_api_wtable_import_left_out($names, ws_wtable_import_match($names, ws_wtable_columns((int) $table['id'])));
+        }
+
         $choice = array('map' => ws_api_wtable_import_map($names, ws_wtable_columns((int) $table['id']), isset($params['map']) ? (array) $params['map'] : null));
     } else {
         $types = isset($params['types']) ? (array) $params['types'] : array();
@@ -1507,6 +1535,7 @@ function ws_api_wtables_import($params)
     $detail = array(
         'table_id'      => $table ? (int) $table['id'] : null,
         'columns'       => $checked['columns'],
+        'unmatched'     => $left_out,
         'rows'          => $checked['rows'],
         'updated'       => $checked['updated'],
         'refused_count' => $checked['refused_count'],

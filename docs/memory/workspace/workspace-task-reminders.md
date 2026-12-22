@@ -13,11 +13,11 @@ description: Task reminders, overdue and meeting notices (reminders.php): who is
 - Symptom fixed: before, one mail for all named the private channel to every person on the task. Test: `tests/workspace_task_reminder_mail_test.php`.
 
 ## Can two job runs send the same reminder twice?
-- No. Tasks and meetings are claimed with `UPDATE … SET reminded_at = now WHERE … AND reminded_at = 0` and only the run with one affected row sends. Overdue notices claim their stretch by moving the `cron_runs` mark with a guarded update.
+- No. Tasks and meetings are claimed with `UPDATE … SET reminded_at = now WHERE … AND reminded_at = 0` and only a run with one affected row sends. The overdue run claims its stretch by moving the `cron_runs` mark; people hear 2 days back, events 30.
 
 ## In which time zone are the moments?
 - The site's (`TIMEZONE`, set in `init.php`); there is no per-person zone. Due moments are `strtotime()` of local date and time, so a DST change moves nothing.
-- The overdue run's lower date bound `date('Y-m-d', $from - 86400)` stays right across DST: a local day is 23 to 25 hours, so stepping back 24 hours never skips the day before, and the exact window `(from, now]` is checked per task.
+- The overdue run's lower date bound `date('Y-m-d', $from - 86400)` stays right across DST: a local day is 23 to 25 hours, so 24 hours back never skips the day before, and the exact window `(from, now]` is checked per task.
 
 ## Is there a snooze?
 - No. A changed date, time or lead time re-arms the reminder (`ws_task_reminder_sync()`); a repeating task's copy takes the newest copy's time, and its reminder when the series says so (`remind_each`).

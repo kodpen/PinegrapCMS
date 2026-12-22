@@ -1795,6 +1795,46 @@ function pg_upload_image_profile($posted, $settings)
 
 
 /**
+ * A folder of this name directly under the top folder, outside the Recycle
+ * Bin: the one found, or, for a person, a public one made when there is none.
+ *
+ * @param string $name
+ * @param int    $make_for the person a missing folder is made for, 0 only to
+ *                         look
+ * @return int 0 when there is none
+ */
+function pg_top_folder_named($name, $make_for = 0)
+{
+    $top = db_item("SELECT folder_id, folder_level FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+
+    if (!is_array($top) || ((int) ($top['folder_id'] ?? 0) <= 0)) {
+        return 0;
+    }
+
+    $bin_ids = array_map('intval', pg_recycle_bin_folder_ids());
+
+    foreach ((array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . (int) $top['folder_id'] . "' AND folder_name = '" . e($name) . "' ORDER BY folder_id") as $found) {
+        if (!in_array((int) $found, $bin_ids, true)) {
+            return (int) $found;
+        }
+    }
+
+    if ((int) $make_for <= 0) {
+        return 0;
+    }
+
+    db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type, folder_archived, folder_timestamp, folder_user)
+        VALUES ('" . e($name) . "', '" . (int) $top['folder_id'] . "', '" . ((int) $top['folder_level'] + 1) . "', '0', 'public', '0', UNIX_TIMESTAMP(), '" . (int) $make_for . "')");
+    $id = (int) mysqli_insert_id(db::$con);
+
+    if ($id > 0) {
+        log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+    }
+
+    return $id;
+}
+
+/**
  * Whether a library upload may land in this folder: a positive folder id
  * that exists and is neither the Recycle Bin nor inside it. The rule the
  * File Manager's own upload keeps (pg_explorer_handle_upload()). A file

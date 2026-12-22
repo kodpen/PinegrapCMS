@@ -44,6 +44,66 @@ function pg_link_resolve_env()
 }
 
 /**
+ * An address the owner typed in a settings field as "a path on this site",
+ * for a site installed in a subfolder of its domain: a path from the root
+ * ("/privacy") gets the site's folder in front ("/shop/privacy"), one that
+ * already starts with the folder keeps it once. A full address, "//host", a
+ * name without a leading slash and a fragment stay as written. Pure.
+ *
+ * @param string $address
+ * @param string $base the site's base path (PATH), "/" at the root
+ * @return string
+ */
+function pg_site_path_in_folder($address, $base)
+{
+    $address = (string) $address;
+    $folder = '/' . trim((string) $base, '/');
+
+    if (($folder === '/') || (substr($address, 0, 1) !== '/') || (substr($address, 0, 2) === '//')
+        || preg_match('#^' . preg_quote($folder, '#') . '(?:[/?\#]|$)#D', $address)) {
+        return $address;
+    }
+
+    return $folder . $address;
+}
+
+/**
+ * A page read away from its address (the PDF maker reads it from its
+ * standard input): the links get whole addresses and the head a base tag for
+ * everything else. A name ("shop") is below the site's folder, a path from
+ * the root ("/shop/x") and "../x" are below the host. An address that names
+ * its scheme (tel:, mailto:, data: ...), "//host", a fragment and an empty
+ * href stay as written; a base tag of the page's own is kept. Pure.
+ *
+ * @param string $html
+ * @param string $site scheme and host, no trailing slash
+ * @param string $base the site's base path (PATH), "/" at the root
+ * @return string
+ */
+function pg_page_links_whole($html, $site, $base)
+{
+    $folder = trim((string) $base, '/');
+    $root = $site . '/';
+    $home = ($folder === '') ? $root : $root . $folder . '/';
+
+    $html = (string) preg_replace_callback(
+        '/(<\s*a\s+[^>]*?\bhref\s*=\s*(["\'])\s*+)(?![a-z][a-z0-9+.\-]*:|\/\/|#|\2)(\/|(?:\.\.\/)+|\.\/|)/i',
+        function ($match) use ($root, $home) {
+            return $match[1] . ((($match[3] === '') || ($match[3] === './')) ? $home : $root);
+        },
+        (string) $html
+    );
+
+    if (preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](?:http:\/\/|https:\/\/|ftp:\/\/)/i', $html)) {
+        return $html;
+    }
+
+    return (string) preg_replace_callback('/<head>/i', function () use ($home) {
+        return '<head>' . "\n" . '<base href="' . h($home) . '" />';
+    }, $html, 1);
+}
+
+/**
  * Reads one href as far as it can be read without any name: an answer for
  * what is not an address of this site (or not an address at all), else the
  * item name the router would look up.

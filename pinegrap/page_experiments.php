@@ -101,7 +101,7 @@ if ($is_post) {
         $clean = pg_experiment_sheet_clean($_POST);
 
         foreach ($clean['errors'] as $code) {
-            $liveform->mark_error($code === 'goal' ? 'goal_kind' : ($code === 'weight' ? 'weight_b' : ($code === 'target' ? 'goal_target' : 'name')), pg_experiment_sheet_error_message($code));
+            $liveform->mark_error((($code === 'goal') || ($code === 'shop')) ? 'goal_kind' : ($code === 'weight' ? 'weight_b' : ($code === 'target' ? 'goal_target' : 'name')), pg_experiment_sheet_error_message($code));
         }
 
         if (!$clean['errors']) {
@@ -297,6 +297,8 @@ if (!$has_open) {
     foreach ($goal_labels as $kind => $label) {
         $goal_options[h($label)] = $kind;
     }
+
+    $goal_options = pg_shop_choices($goal_options, array('order'), '');
 
     $draft_options = array(h(lang('A new copy of the live page')) => '0');
 

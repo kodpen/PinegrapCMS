@@ -171,8 +171,9 @@ function ws_task_assignees_map($task_ids)
 }
 
 /**
- * A due date as a person reads it: "Today", "Tomorrow", "Fri 26.09", and
- * "overdue" when it has passed.
+ * A due date as a person reads it: "Today", "Tomorrow", "Fri 26.09", with
+ * the year when it is not the reader's ("Mon 04.01.2027"), and "overdue"
+ * when it has passed.
  *
  * @param array  $task
  * @param string $today Y-m-d, the reader's day (ws_task_reader_today());
@@ -194,7 +195,7 @@ function ws_task_due_label($task, $today = '')
     } elseif ($due === gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + 86400)) {
         $label = lang('Tomorrow');
     } else {
-        $label = ws_day_label($due);
+        $label = ws_mail_invitation_day($due, substr($today, 0, 4));
     }
 
     // The time on the due date, where the task has one (reminders.php).

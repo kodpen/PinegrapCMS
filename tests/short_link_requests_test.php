@@ -57,7 +57,7 @@ function test_short_link_list_values_are_not_given()
 
 	pg_assert_same('destination_type', $type['error'], 'a destination type posted as a list');
 
-	$product = pg_short_link_read_request(array('destination_type' => 'product', 'catalog_detail_page_id' => '986', 'product_id' => array('31')), null);
+	$product = pg_short_link_read_request(array('destination_type' => 'product', 'catalog_detail_page_id' => '986', 'product_id' => array('31')), null, array('destination_type' => 'product'));
 
 	pg_assert_same('product_id', $product['error'], 'a product posted as a list is asked for');
 
@@ -81,7 +81,7 @@ function test_short_link_save_refuses_the_bin_but_keeps_its_own()
 {
 	$body = short_link_requests_test_function_body(short_link_requests_test_source('includes/explorer/short_links.php'), 'pg_short_link_read_request');
 
-	pg_assert_contains("function pg_short_link_read_request(\$request, \$user, \$current = null)", $body, 'the stored link is passed in');
+	pg_assert_contains("function pg_short_link_read_request(\$request, \$user, \$current = null, \$shop_on = null)", $body, 'the stored link is passed in');
 	pg_assert_contains("((\$product_id !== (int) (\$current['product_id'] ?? 0)) && pg_catalog_product_binned(\$product_id))", $body, 'product');
 	pg_assert_contains("((\$group_id !== (int) (\$current['product_group_id'] ?? 0)) && pg_catalog_group_binned(\$group_id))", $body, 'product group');
 

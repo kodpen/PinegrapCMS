@@ -7,7 +7,9 @@
  * subject_type and subject_id) ends when such an event arrives for the same
  * contact or record: its open boxes are skipped and its status becomes
  * "left", neither completed nor failed. A run keeps the rules of the version
- * it follows; a run about no record never leaves.
+ * it follows; a run about no record never leaves. A start waits in the queue,
+ * so an event that came between it and the run is looked up as the run is
+ * written.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +26,9 @@ define('WS_FLOW_MAX_LEAVE', 10);
 
 /** The most open runs one event ends, per thing it names. */
 define('WS_FLOW_LEAVE_RUNS', 200);
+
+/** The most events read for one that came before the run was written. */
+define('WS_FLOW_LEAVE_MISSED', 1000);
 
 /* ---------------------------------------------------------------------------
    The rules (pure)
@@ -163,6 +168,51 @@ function ws_flow_leave_rule($leave, $event, $payload)
 }
 
 /**
+ * The number of the event that started a run (ws_events_in.id), from the
+ * mark its start carries (_event, ws_events_start()). Pure.
+ *
+ * @param array $payload
+ * @return int 0 for none
+ */
+function ws_flow_leave_start_event_id($payload)
+{
+    $mark = ((array) $payload)['_event'] ?? '';
+
+    return (is_string($mark) && preg_match('/^([1-9][0-9]*)-[0-9]+$/', $mark, $match)) ? (int) $match[1] : 0;
+}
+
+/**
+ * The first of some events that takes a run out of its flow: a rule names it
+ * and it is about what the run is about, both matched as for an event that
+ * finds the run open (ws_flow_leave()). Pure but for $contact_of.
+ *
+ * @param mixed    $leave      the rules of the run's version
+ * @param array    $subject    type, id of the run's subject
+ * @param array[]  $rows       event, payload (JSON), oldest first
+ * @param callable $contact_of
+ * @return string the event, '' for none
+ */
+function ws_flow_leave_missed_event($leave, $subject, $rows, $contact_of)
+{
+    if (((string) $subject[0] === '') || ((int) $subject[1] <= 0)) {
+        return '';
+    }
+
+    $about = array((string) $subject[0], (int) $subject[1]);
+
+    foreach ((array) $rows as $row) {
+        $payload = json_decode((string) $row['payload'], true);
+        $payload = is_array($payload) ? $payload : array();
+
+        if ((ws_flow_leave_rule($leave, $row['event'], $payload) >= 0) && in_array($about, ws_flow_leave_subjects($row['event'], $payload, $contact_of), true)) {
+            return (string) $row['event'];
+        }
+    }
+
+    return '';
+}
+
+/**
  * What an open box of a run that left says: which rule ended it; a box that
  * opened a task, that the task stays; one that asked for an approval, that
  * the request stays open.
@@ -263,6 +313,41 @@ function ws_flow_leave_contact_of($type, $id)
 }
 
 /**
+ * ws_flow_leave_contact_of() for many events at once: the contacts of the
+ * orders and forms they name, read in one query a table.
+ *
+ * @param array[] $rows event, payload (JSON)
+ * @return callable (type, id) => contact id, 0 for none
+ */
+function ws_flow_leave_contacts_of($rows)
+{
+    $ids = array('order' => array(), 'form' => array());
+
+    foreach ((array) $rows as $row) {
+        $payload = json_decode((string) $row['payload'], true);
+        list($type, $id) = ws_events_record_of((string) $row['event'], is_array($payload) ? $payload : array());
+
+        if (isset($ids[$type]) && ((int) $id > 0)) {
+            $ids[$type][(int) $id] = (int) $id;
+        }
+    }
+
+    $contacts = array();
+
+    foreach (array('order' => 'orders', 'form' => 'forms') as $type => $table) {
+        if (!empty($ids[$type])) {
+            foreach ((array) db_items("SELECT id, contact_id FROM " . $table . " WHERE id IN (" . implode(', ', $ids[$type]) . ")") as $item) {
+                $contacts[$type][(int) $item['id']] = (int) $item['contact_id'];
+            }
+        }
+    }
+
+    return function ($type, $id) use ($contacts) {
+        return (int) ($contacts[(string) $type][(int) $id] ?? 0);
+    };
+}
+
+/**
  * Ends the open runs an event takes out of their flows (ws_events_process()):
  * the runs about what it names, found by idx_subject, whose version has a
  * leave rule for it.
@@ -296,6 +381,59 @@ function ws_flow_leave($event, $payload)
     }
 
     return $left;
+}
+
+/**
+ * Ends a run just written when an event of its leave rules came after the
+ * one that started it and before the run was there to be found: the start
+ * waits in the queue while later events are taken. Asked after the run is
+ * written and before its first boxes are ready: an event taken from then on
+ * finds the run itself (ws_flow_leave()), and no box can be claimed. The
+ * first boxes are written as skipped with the rule that ended the run, so
+ * its history reads as that of any run that left.
+ *
+ * @param int   $run_id
+ * @param array $graph    the graph of the run's version
+ * @param array $subject  type, id of the run's subject
+ * @param int   $event_id the event that started it (ws_events_in.id)
+ * @return bool whether the run left
+ */
+function ws_flow_leave_before_start($run_id, $graph, $subject, $event_id)
+{
+    $leave = (array) ($graph['leave'] ?? array());
+    $events = array_values(array_intersect(array_column($leave, 'event'), ws_flow_leave_events()));
+
+    if (empty($events) || ((int) $event_id <= 0) || ((string) $subject[0] === '')) {
+        return false;
+    }
+
+    $rows = (array) db_items("SELECT event, payload FROM ws_events_in
+        WHERE id > '" . (int) $event_id . "' AND event IN ('" . implode("', '", array_map('e', $events)) . "')
+        ORDER BY id LIMIT " . WS_FLOW_LEAVE_MISSED);
+
+    if (empty($rows)) {
+        return false;
+    }
+
+    $event = ws_flow_leave_missed_event($leave, $subject, $rows, ((string) $subject[0] === 'contact') ? ws_flow_leave_contacts_of($rows) : function () {
+        return 0;
+    });
+
+    if ($event === '') {
+        return false;
+    }
+
+    $label = (string) (ws_events_catalog()[$event]['label'] ?? $event);
+    $now = time();
+
+    foreach (ws_flow_loop_walk($graph, ws_flow_run_steps($run_id))['ready'] as $box) {
+        db("INSERT IGNORE INTO ws_flow_run_steps (run_id, node_id, pass, status, ready_at, finished_at, result)
+            VALUES ('" . (int) $run_id . "', '" . e($box[0]) . "', '" . (int) $box[1] . "', 'skipped', '" . $now . "', '" . $now . "', '" . e(ws_flow_result_pack(ws_flow_leave_result('', $label))) . "')");
+    }
+
+    $run = ws_flow_run($run_id);
+
+    return is_array($run) && ws_flow_run_leave($run, $label, $event);
 }
 
 /**

@@ -534,6 +534,42 @@ function pg_email_campaign_profile_import_blanked_cells($format, $write)
 }
 
 /**
+ * Whether an import row leaves the stored profile as it is, so it is neither
+ * written nor stamped as modified: a number is compared as a number, the
+ * time as the column stores it, a text without the difference of line break
+ * a spreadsheet makes. Pure.
+ *
+ * @param array $write   Column name => the value to write
+ * @param array $stored  The stored profile's row
+ * @return bool
+ */
+function pg_email_campaign_profile_import_unchanged($write, $stored)
+{
+    foreach ($write as $column => $value) {
+        if (!array_key_exists($column, $stored)) {
+            return false;
+        }
+
+        $value = (string) $value;
+        $current = (string) $stored[$column];
+
+        if (in_array($column, array('enabled', 'action_item_id', 'page_id', 'schedule_length'), true)) {
+            $same = ((int) $value === (int) $current);
+        } elseif ($column === 'schedule_time') {
+            $same = (substr(($value === '') ? '00:00:00' : $value . ':00', 0, 8) === substr(($current === '') ? '00:00:00' : $current, 0, 8));
+        } else {
+            $same = (trim(str_replace("\r\n", "\n", $value)) === trim(str_replace("\r\n", "\n", $current)));
+        }
+
+        if (!$same) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Which stored profile an import row writes over, from the profiles whose
  * name matches the row's (the column's collation, read with LIMIT 2). A
  * name two stored profiles share is refused, as is a profile an earlier row
@@ -1008,7 +1044,9 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
  *                              its stored item has no row any more, so its
  *                              picker says why it is empty, and 'page_gone',
  *                              true when the stored body page has no row any
- *                              more (empty on the create screen)
+ *                              more, and 'action', the stored action, kept
+ *                              while the shop is switched off (empty on the
+ *                              create screen)
  * @param int      $profile_id  The profile being edited, 0 for a new one; it
  *                              and the profiles downstream of it are left out
  *                              of the "campaign sent" picker, as are the
@@ -1121,18 +1159,23 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     }
 
     // If commerce is enabled and the user has access to commerce,
-    // then add commerce actions and product id row.
-    if ((ECOMMERCE == true) && (USER_MANAGE_ECOMMERCE == true)) {
-        $action_options[lang('Order Abandoned')] = 'order_abandoned';
-        $action_options[lang('Order Completed')] = 'order_completed';
-        $action_options[lang('Order Review Request')] = 'order_review_request';
-        $action_options[lang('Order Delivered')] = 'order_delivered';
-        $action_options[lang('Order Shipped')] = 'order_shipped';
-        $action_options[lang('Product Ordered')] = 'product_ordered';
-        $action_options[lang('Subscription Renewed')] = 'subscription_renewed';
-        $action_options[lang('Subscription Payment Failed')] = 'subscription_failed';
-        $action_options[lang('Subscription Cancelled')] = 'subscription_cancelled';
-        $action_options[lang('Subscription Price Changed')] = 'subscription_price_changed';
+    // then add commerce actions and product id row. With the shop switched
+    // off only the action the profile already has is left, marked.
+    if (
+        (USER_MANAGE_ECOMMERCE == true)
+        && (!pg_shop_off() || pg_email_campaign_profile_action_needs_commerce((string) ($keep_pages['action'] ?? '')))
+    ) {
+        $commerce_options = array();
+        $commerce_options[lang('Order Abandoned')] = 'order_abandoned';
+        $commerce_options[lang('Order Completed')] = 'order_completed';
+        $commerce_options[lang('Order Review Request')] = 'order_review_request';
+        $commerce_options[lang('Order Delivered')] = 'order_delivered';
+        $commerce_options[lang('Order Shipped')] = 'order_shipped';
+        $commerce_options[lang('Product Ordered')] = 'product_ordered';
+        $commerce_options[lang('Subscription Renewed')] = 'subscription_renewed';
+        $commerce_options[lang('Subscription Payment Failed')] = 'subscription_failed';
+        $commerce_options[lang('Subscription Cancelled')] = 'subscription_cancelled';
+        $commerce_options[lang('Subscription Price Changed')] = 'subscription_price_changed';
 
         $output_subscription_fields = '';
 
@@ -1143,8 +1186,8 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
         // Store credit, once the upgrade has added the actions, or when the
         // profile already has one.
         if (pg_credit_mail_ready() || in_array($liveform->get_field_value('action'), pg_email_campaign_profile_credit_actions(), true)) {
-            $action_options[lang('Store Credit Issued')] = 'credit_issued';
-            $action_options[lang('Store Credit Expiring')] = 'credit_expiring';
+            $commerce_options[lang('Store Credit Issued')] = 'credit_issued';
+            $commerce_options[lang('Store Credit Expiring')] = 'credit_expiring';
 
             $output_credit_fields = '';
 
@@ -1158,6 +1201,12 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                     <ul class="form-text mb-0">' . $output_credit_fields . '</ul>
                 </div>';
         }
+
+        $action_options += pg_shop_choices(
+            $commerce_options,
+            array_merge(pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_credit_actions()),
+            (string) ($keep_pages['action'] ?? '')
+        );
 
         $output_subscription_fields_row =
             '<div class="col-12 my-3 collapse ' . $rows['subscription_fields'] . '" id="subscription_fields_row">
@@ -1386,12 +1435,15 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
 /**
  * Validates the posted profile and marks every error on the liveform.
  *
- * @param liveform $liveform
- * @param int      $profile_id  The profile being edited, 0 for a new one
- *                              (its own name is no duplicate)
+ * @param liveform  $liveform
+ * @param int       $profile_id     The profile being edited, 0 for a new one
+ *                                  (its own name is no duplicate)
+ * @param string    $stored_action  The stored profile's action, kept while the
+ *                                  shop is switched off; '' for a new one
+ * @param bool|null $shop_on        null reads the site's switch
  * @return void
  */
-function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0)
+function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0, $stored_action = '', $shop_on = null)
 {
     $liveform->validate_required_field('name', lang(array('string'=>'{var:1} is required','vars'=>lang('Name'))));
 
@@ -1410,10 +1462,14 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0)
 
     // If a commerce action (store credit included) was selected, and the user
     // is not allowed to select one, then clear value in order to generate an
-    // error, as the import and the API refuse it.
+    // error, as the import and the API refuse it. With the shop switched off
+    // the action the profile already has stays.
     if (
         pg_email_campaign_profile_action_needs_commerce($liveform->get('action'))
-        and (!ECOMMERCE or !USER_MANAGE_ECOMMERCE)
+        and (
+            !USER_MANAGE_ECOMMERCE
+            or pg_shop_choice_refused($liveform->get('action'), array($liveform->get('action')), $stored_action, $shop_on)
+        )
     ) {
         $liveform->set('action', '');
     }

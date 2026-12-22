@@ -172,9 +172,26 @@ function _pg_st_product_picture($frame)
     ));
 }
 
-function _pg_st_price($class)
+// A card's price and, under it, the reference price line, in one box: beside
+// the price a product without the line keeps the same gaps. On a picture the
+// line takes $line_class without the muted colour.
+function _pg_st_card_price($box_class, $class, $line_class = 'small text-body-secondary')
 {
-    return _pg_st_text('span', $class, lang('Price'), lang('Price'), array('text' => '__price_formatted'));
+    return _pg_st_el('div', $box_class, lang('Price'), array(
+        _pg_st_text('p', $class . ' mb-0', lang('Price'), lang('Price'), array('text' => '__price_formatted')),
+        _pg_st_reference_line($line_class),
+    ));
+}
+
+// The reference price the shop's rule names (the lowest price of the last
+// days, or the regular price): its label and amount. Both are empty for a
+// product without one, and the line then goes and leaves no gap.
+function _pg_st_reference_line($class = 'small text-body-secondary')
+{
+    return _pg_st_el('div', 'pg-hide-if-empty ' . $class, lang('Reference Price'), array(
+        _pg_st_value('span', 'me-1', lang('Label'), lang('Lowest price of the last 30 days'), '__reference_label'),
+        _pg_st_value('span', '', lang('Price'), lang('Price'), '__reference_price'),
+    ));
 }
 
 // The listing wraps the card in the form that adds the product; above the
@@ -211,8 +228,11 @@ function _pg_st_catalog_listing()
             _pg_st_heart(),
             _pg_st_el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
                 _pg_st_product_title('h3', 'h6 card-title mb-3'),
-                _pg_st_el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto position-relative z-2', lang('Price and Button'), array(
-                    _pg_st_price('fw-bold'),
+                // The button stands at the foot of the row, so the buttons of
+                // cards side by side stay level with a reference price line in
+                // one of them; `col` lets the line wrap beside the button.
+                _pg_st_el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-2 mt-auto position-relative z-2', lang('Price and Button'), array(
+                    _pg_st_card_price('col', 'fw-bold'),
                     _pg_st_add_to_cart(false),
                 )),
             )),
@@ -231,7 +251,7 @@ function _pg_st_catalog_listing()
                         _pg_st_text('p', 'card-text text-body-secondary small mb-2 pg-hide-if-empty', lang('Category'), lang('Category'),
                             array('text' => '__category_name')),
                         _pg_st_el('div', 'd-flex flex-wrap align-items-center gap-3 mt-auto position-relative z-2', lang('Price and Button'), array(
-                            _pg_st_price('fw-bold fs-5'),
+                            _pg_st_card_price('', 'fw-bold fs-5'),
                             _pg_st_add_to_cart(true),
                         )),
                     )),
@@ -242,14 +262,16 @@ function _pg_st_catalog_listing()
 
     $tile = _pg_st_col(array(
         _pg_st_el('div', 'position-relative rounded overflow-hidden h-100', lang('Product Card'), array(
-            _pg_st_product_picture('ratio ratio-4x5 bg-body-tertiary'),
+            _pg_st_product_picture('ratio ratio-1x1 bg-body-tertiary'),
             // The overlay fills the tile, so the name's stretched link (placed
             // against the nearest positioned ancestor) covers the whole tile;
             // the label inside it is not positioned.
             _pg_st_el('div', 'position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-end p-2', lang('Overlay'), array(
                 _pg_st_el('div', 'w-100 p-2 rounded bg-body bg-opacity-75', lang('Label'), array(
                     _pg_st_product_title('h3', 'h6 mb-1 text-truncate'),
-                    _pg_st_price('small fw-semibold text-body-secondary'),
+                    // The body colour: the muted one is too faint on a label a
+                    // dark or light picture shows through.
+                    _pg_st_card_price('', 'small fw-semibold text-body', 'small text-body'),
                 )),
             )),
             _pg_st_heart(),
@@ -403,18 +425,13 @@ function _pg_st_product_head($title_class)
     );
 }
 
-// The price and, under it, the reference price the shop's rule names (the
-// lowest price of the last days, or the regular price): its label and amount
-// are empty for a product without one, and the line then leaves no gap. The
-// space below is the box's, so it is the same with the line and without it.
+// The price and, under it, the reference price line. The space below is the
+// box's, so it is the same with the line and without it.
 function _pg_st_product_price($class)
 {
     return _pg_st_el('div', 'mb-3', lang('Price'), array(
         _pg_st_text('p', $class, lang('Price'), lang('Price'), array('text' => '__price_formatted')),
-        _pg_st_el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
-            _pg_st_value('span', 'me-1', lang('Label'), lang('Lowest price of the last 30 days'), '__reference_label'),
-            _pg_st_value('span', '', lang('Price'), lang('Price'), '__reference_price'),
-        )),
+        _pg_st_reference_line(),
     ));
 }
 

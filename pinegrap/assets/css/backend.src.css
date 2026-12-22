@@ -851,8 +851,11 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
      "Tüm Nakliye Yöntemleri" at 214px of text plus 33px of icon and padding;
      English is shorter. A label longer than this ellipsises rather than
      widening the rail -- see the width declaration in the lg block below for
-     why the rail must never size itself to its contents. */
-  --pg-rail-w-expanded: 256px;
+     why the rail must never size itself to its contents. It grows with the
+     browser's text size, as the labels do, up to a quarter of the window. */
+  --pg-rail-w-expanded: max(256px, min(16rem, 25vw));
+  /* The menu as a drawer (below lg, and on drawer-only screens). */
+  --pg-menu-drawer-w: min(max(280px, 17.5rem), 84vw);
   /* Radius of the pocket the content sits in, where the rail meets the bar. */
   --pg-corner: 16px;
 
@@ -3029,7 +3032,7 @@ body:not(.toolbar) .software-content > #footer {
 
   .software-container .software-sidebar,
   .software-container:not(.expanded) .software-sidebar {
-    width: min(280px, 84vw);
+    width: var(--pg-menu-drawer-w);
     left: 0;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
@@ -3245,7 +3248,7 @@ body:not(.toolbar) .software-content > #footer {
 /* As heavy as the rail's width rule and the open drawer's, between the two:
    it beats the first by order and the open drawer below beats it. */
 .software-container.menu-drawer-only .software-sidebar {
-  width: min(280px, 84vw);
+  width: var(--pg-menu-drawer-w);
   left: 0;
   transform: translateX(-100%);
   transition: transform 0.3s ease;
@@ -3375,7 +3378,7 @@ body:not(.toolbar) .software-content > #footer {
   right: auto;
   bottom: calc(var(--pg-db-foot) + 0.25rem);
   left: 0.5rem;
-  width: calc(min(280px, 84vw) - 1rem);
+  width: calc(var(--pg-menu-drawer-w) - 1rem);
   max-width: none;
   max-height: calc(100vh - var(--pg-db-foot) - 1rem);
   max-height: calc(100dvh - var(--pg-db-foot) - 1rem);
@@ -3386,7 +3389,7 @@ body:not(.toolbar) .software-content > #footer {
   top: calc(2 * var(--pg-db-row) + 0.25rem) !important;
   right: auto !important;
   left: 0.5rem !important;
-  width: calc(min(280px, 84vw) - 1rem);
+  width: calc(var(--pg-menu-drawer-w) - 1rem);
   max-width: none;
 }
 /* What a phone's bar gives up for room stays in the drawer. */
@@ -11645,24 +11648,21 @@ button.no-popover:focus-visible {
    Scroll padding on the root scroller moves that line below the bar.
 
    At the bottom, the sticky save bar and the marketplace
-   bulk bar cover the control Tab brings in, so the bottom line clears them;
-   on a phone the save bar wraps two actions per row. Each predicate is its
+   bulk bar cover the control Tab brings in, so the bottom line clears them.
+   backend.src.js measures the save bar into --pg-save-bar-h: it holds one
+   row of buttons or, on a phone, up to three. Each predicate is its
    own :has(): a :has() inside a :has() is invalid and drops the whole rule. */
 html {
   scroll-padding-top: calc(var(--pg-navbar-h) + 0.5rem);
 }
 html:has(nav.buttons.navigation.position-sticky),
 html:has(.position-sticky > nav.buttons.navigation) {
-  scroll-padding-bottom: 4rem;
+  scroll-padding-bottom: calc(var(--pg-save-bar-h, 7rem) + 0.5rem);
 }
 html:has(.mpp-bulk:not(.d-none)) {
   scroll-padding-bottom: 5rem;
 }
 @media (max-width: 575.98px) {
-  html:has(nav.buttons.navigation.position-sticky),
-  html:has(.position-sticky > nav.buttons.navigation) {
-    scroll-padding-bottom: 7rem;
-  }
   html:has(.mpp-bulk:not(.d-none)) {
     scroll-padding-bottom: 7.5rem;
   }
@@ -17611,6 +17611,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
 }
 @supports (height: 100dvh) {
   .ws-head-menu { max-height: calc(100dvh - 9rem); }
+}
+/* The longest entry ("Play a sound when something comes for me") was wider
+   than a phone and the check marks stood past its edge: the menu keeps to
+   the screen's width and an entry goes on under itself. */
+@media (max-width: 575.98px) {
+  .ws-head-menu {
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+  }
+  .ws-head-menu .menu-item { white-space: normal; }
 }
 /* The share notice above the tabs: the sentence starts from no width, so it
    stays beside its icon instead of wrapping onto a row of its own (a phone
@@ -31458,8 +31468,16 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: .35rem;
   font-size: .82rem;
 }
+/* A contact group's name wraps beside its switch. */
+[data-pg-contact-group] label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-channel {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: .15rem;
   font-weight: 600;
@@ -31502,11 +31520,19 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-tl-who {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: .35rem;
   color: var(--pg-fg-body);
 }
+/* A long name wraps beside its picture and stays on the card. */
+.ws-tl-who > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-who .avatar {
+  flex: none;
   --bs-avatar-size: 1.25rem;
 }
 .ws-tl-more {
@@ -44209,6 +44235,7 @@ body.erp_aging .pg-report-table th[scope="row"] {
 }
 .pg-campaign-kinds {
   display: flex;
+  flex-wrap: wrap;
   margin-bottom: 4px;
 }
 .pg-campaign-kinds > .pg-seg-item {
@@ -47172,11 +47199,17 @@ button.pg-var-chip:focus-visible {
    row"): a 44 px picture, the name over a grey line, "quantity × price",
    the shipped quantity over the ordered one, the total. A heading row names
    the columns once per list; the gift cards and forms bought with a line
-   sit under it. On a phone a line is two rows: name and total, then the
-   shipped quantity. The shipment card's own classes only place its parts.
+   sit under it. In a narrow list a line is two rows: name and total, then
+   the shipped quantity. The columns are rem, so the list's width in rem
+   decides, not the window's in px: large text needs the two rows sooner.
+   The shipment card's own classes only place its parts.
    ========================================================================== */
 @layer custom {
 
+.pg-line-list,
+.pg-shipment-fields {
+  container: pg-order-box / inline-size;
+}
 .pg-line-list {
   --pg-line-cols: 44px minmax(0, 1fr) 8rem 7rem;
   margin: 20px 0 0;
@@ -47329,10 +47362,9 @@ button.pg-var-chip:focus-visible {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 575.98px) {
-  .pg-line-list,
-  .pg-line-list-ship {
-    --pg-line-cols: 44px minmax(0, 1fr) auto;
+@container pg-order-box (max-width: 40rem) {
+  .pg-line-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
   }
   .pg-line-head {
     display: none;

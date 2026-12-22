@@ -229,7 +229,7 @@ function pg_eap_confirm_url($old, $new)
         return '';
     }
 
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_email_address.php?' . pg_eap_query($old, $new, $issued_at, $token);
+    return pg_tr_script_url(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_email_address.php?' . pg_eap_query($old, $new, $issued_at, $token));
 }
 
 /**

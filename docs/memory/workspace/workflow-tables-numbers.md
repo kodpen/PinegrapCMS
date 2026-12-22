@@ -18,6 +18,7 @@ description: How workflow tables read and show amounts and numbers (#3391, PR #3
 
 ## How does the file import read numbers?
 - `ws_wtable_import_number()` (`workflow-table-import.md`, PR #3524) reads a lone mark before three digits by the site's language, as `ws_calc_number()` does: Turkish `1.250` = 1250, `1,250` = 1.25; English `1,250` = 1250, `1.250` = 1.25. A lone mark not before three digits stays the decimal (`1,25`, `1.25`); both marks read as before. A head of four digits or a lone `0` is no thousands group (`1234.567`, `0.250` keep decimals).
+- A number cell of a workbook is no typed figure: 1.234 there stays 1.234 on every site (`workflow-table-round-trip.md`).
 - The type guess is unchanged; amounts with a currency go through the same reader.
 - A repeated mark is thousands only in groups of three after a head of one to three digits (`1.234.567`); anything else (`192.168.1.10`, `1.2.3`) is no number, so a column of IP addresses or versions is guessed text and a text cell does not retype into a number (before, they read as 192168110 and 123).
 - Before, a lone mark was always the decimal: a Turkish file's `1.250` came in as 1.25.

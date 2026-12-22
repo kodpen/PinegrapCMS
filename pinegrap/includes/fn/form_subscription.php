@@ -437,7 +437,7 @@ function pg_fs_confirm_url($contact_id, $group_id, $email)
         return '';
     }
 
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_subscription.php?' . pg_fs_query($contact_id, $group_id, $issued_at, $token);
+    return pg_tr_script_url(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_subscription.php?' . pg_fs_query($contact_id, $group_id, $issued_at, $token));
 }
 
 /**

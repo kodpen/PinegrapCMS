@@ -12,14 +12,14 @@ description: Application Access, Connected applications, Connections, the chat w
 - Left as they are: `api_settings.php`'s log `'time'` (H:i) and `'expires'` (Y-m-d, an input value).
 
 ## How does the chat window know the site's clock?
-- `chat.php` puts `'clock' => array('date_order', 'twelve_hours', 'zone')` in the window's config. `formatTime()` in `chat_backend.src.js` draws "2:05 PM" or "14:05" today, and "10/29 2:05 PM" or "29.10 14:05" on another day. Its `.min.js` is a bundle the landing builds (`core/js-bundles.md`).
+- `chat.php` puts `'clock' => array('date_order', 'twelve_hours', 'zone')` in the window's config. `formatTime()` in `chat_backend.src.js` draws "2:05 PM" or "14:05" today, and "10/29 2:05 PM" or "29.10 14:05" on another day, with the year when it is another ("29.10.2025 14:05"). Its `.min.js` is a bundle the landing builds (`core/js-bundles.md`).
 
 ## Which zone does the chat window draw its times in?
-- The panel's rule (`panel-times-user-time-zone.md`): `clock.zone` is `pg_timezone_canonical(USER_TIMEZONE)` when `pg_time_uses_user_zone(array())`, else `date_default_timezone_get()` (the site's). `zoneParts()` reads the message's and "now"'s date and time in it through `Intl.DateTimeFormat(…).formatToParts`, so "same day" is that zone's midnight; an unknown name falls back to the browser's getters.
+- The panel's rule (`panel-times-user-time-zone.md`): `clock.zone` is `pg_timezone_canonical(USER_TIMEZONE)` when `pg_time_uses_user_zone(array())`, else `date_default_timezone_get()` (the site's). `zoneParts()` reads the message's and now's time in it through `Intl.DateTimeFormat(…).formatToParts`, so "same day" is that zone's midnight; an unknown name falls back to the browser's getters.
 - Symptom: another browser zone read "11:05" in the list beside "Last seen" "14:05 +03".
 
 ## Where does the barcode scan log time come from?
-- `update_inventory_quantity` in `barcode_decrease_inventory.php` and `barcode_increase_inventory.php` returns `data.scanned_at`, `get_absolute_time(array('timestamp' => time()))`, and the log row prints it. The page built it by hand as "29/10/2026 9:5:3" (unpadded, neither the site's order nor its clock).
+- `update_inventory_quantity` in `barcode_decrease_inventory.php` and `barcode_increase_inventory.php` returns `data.scanned_at`, `get_absolute_time(array('timestamp' => time()))`, and the log row prints it. The page built it by hand ("29/10/2026 9:5:3").
 
 ## Why do some dates take format plain_text?
 - `get_absolute_time()` returns `<time datetime="…">…</time>` unless it gets `'format' => 'plain_text'`. A date that stands alone in HTML prints the element unescaped; a date that goes into a `lang()` var, an attribute, a string later passed through `h()`/`esc()`, JSON drawn as `textContent`/`title`, or CSV takes `plain_text` and is still escaped where printed.

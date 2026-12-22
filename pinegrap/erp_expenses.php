@@ -63,7 +63,14 @@ $base = erp_base_currency();
 if ($ready && (($_GET['export'] ?? '') === 'xlsx')) {
     $rows = array();
 
-    foreach (erp_expenses_list($filters + array('limit' => 5000)) as $expense) {
+    // Every expense of the period, each let go once its row is written: a
+    // period of years is tens of thousands of them.
+    $expenses = erp_expenses_list($filters + array('limit' => 0));
+
+    foreach (array_keys($expenses) as $expense_key) {
+        $expense = $expenses[$expense_key];
+        unset($expenses[$expense_key]);
+
         $rows[] = array(
             (string) $expense['expense_date'],
             (string) $expense['category_name'],
@@ -256,14 +263,14 @@ if ($ready && erp_expense_recurring_ready()) {
     }
 }
 
-// The period picker: the last eighteen months, this year and last year, or
-// two dates. A month or year from the address outside those (an old
+// The period picker: the last eighteen months, the years back to the first
+// expense (erp_expense_period_years()), or two dates. A month or year from the address outside those (an old
 // bookmark or back link) is offered too, so a Filter keeps it.
 $period_months = array();
 for ($i = 0; $i < 18; $i++) {
     $period_months[] = date('Y-m', strtotime(date('Y-m-01') . ' -' . $i . ' month'));
 }
-$period_years = array((int) date('Y'), (int) date('Y') - 1);
+$period_years = erp_expense_period_years($ready ? (string) db_value("SELECT MIN(expense_date) FROM erp_expenses WHERE expense_date > '0000-00-00'") : '', date('Y-m-d'));
 
 if (preg_match('/^\d{4}-\d{2}$/', $period_choice) && !in_array($period_choice, $period_months, true)) {
     $period_months[] = $period_choice;

@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The control panel's address for the staff area's button, and whether the
 // shop is on (the address book and the gifts are shop pages).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 // A sample portrait: the person's initials in neutral greys, until
 // the member's own picture or the colleague's photo takes its place. The

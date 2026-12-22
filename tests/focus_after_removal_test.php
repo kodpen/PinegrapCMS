@@ -71,3 +71,25 @@ function test_focus_after_removal_price_method_keeps_focus()
 
 	pg_assert_true(strpos($php, '$price_value_input.focus()') === false, 'changing the price method leaves focus on the select');
 }
+
+// Edit Product: an attribute card moved by its arrows keeps the focus on the
+// arrow, and the small Add Option form gives it back to its "+".
+function test_focus_after_removal_product_attributes()
+{
+	$js = focus_after_removal_source('assets/js/product_builder.js');
+
+	foreach (array('$card.insertBefore($prev);', '$card.insertAfter($next);') as $move) {
+		pg_assert_contains($move . "\n            keepMoveFocus(\$card, this);", $js, $move . ' is followed by the focus');
+	}
+
+	pg_assert_contains("\$wrap.find('.pg-pb-option-add-open').trigger('focus');", $js, 'the closed form gives the focus to its button');
+}
+
+// Edit Product: the first picture hides the empty card's buttons.
+function test_focus_after_removal_first_product_picture()
+{
+	$js = focus_after_removal_source('assets/js/product_builder.js');
+
+	pg_assert_contains("\$items.last().find('.pg-pic-menu').trigger('focus');", $js, 'the picture\'s menu takes the focus of the hidden button');
+	pg_assert_contains("if (add.contains(focused)) {\n                focused.focus();", $js, 'the Add tile keeps the focus when it is moved to the end');
+}

@@ -343,7 +343,7 @@ function pg_sketch_ai_messages($in, $language)
             'text is the heading of the box in ' . $language . ', at most six words, or an empty string.',
             'kind says what the box is, one of: ' . implode(', ', pg_sketch_ai_kinds()) . '; an empty string for a button or a box inside another box.',
             'catalog lists the shop\'s products, blog its posts, booking takes appointments: use them only on the page that is for them, never because a heading mentions products, posts or appointments.',
-            'picture is true for a band that shows a photo (an intro, a picture, a gallery, cards with pictures); photo is then two to four English words a free photo of it is searched by, about the business and the band, e.g. "olive grove harvest".',
+            'picture is true for a band that shows a photo (an intro, a picture, a gallery, cards with pictures); photo is then a common two-word English phrase a free photo of it is searched by, about the business and the band, e.g. "olive grove" or "control room"; the search has to match every word, so a longer or rarer phrase finds nothing.',
             'buttons is how many buttons a band has, 0 to 2; a button is not drawn as a box of its own then.',
             'The home page\'s intro has a picture and one or two buttons; it may be a carousel of three slides: slides 3.',
             'Never more than two text bands in a row. A page about the business has at least one band with a picture or a gallery. A page ends with a call to action or a form before the footer.',

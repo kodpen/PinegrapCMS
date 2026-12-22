@@ -17,6 +17,9 @@ module: translate, widgets_account
 - Log Out: the login region's and the account widget's `__logout_url`, and the link a signed-in visitor sees on a sign-in page (`_pg_member_render_signed_in()`). `logout.php`'s own "Do you want to log out?" form posts `pg_lang` on. The logout widget's form is a posted form, which carries `pg_lang` already.
 - Not changed: in-page links built with `PATH` (the translation rewrites them) and `pg_sw_page_type_widget_url()`, which e-mails use too.
 
+## And from one script to the next?
+- `pg_tr_redirect_rewrite()` adds `pg_lang` to a redirect to a visitor's script (`pg_tr_visitor_scripts()`), and the screens scripts draw carry it in their forms and links (`translated-site-visit-hunt.md`).
+
 ## Why not register the redirect hook in the router?
 - `get_page.php` also answers with redirects that choose a language on purpose (`pg_lang_redirect_page()`, automatic language redirect); a hook rewriting every page-level `Location` would send them back to the page's language.
 

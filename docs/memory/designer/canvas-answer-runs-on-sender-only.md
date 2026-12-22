@@ -6,10 +6,10 @@ module: image_editor
 
 ## Which canvas runs an answer's operations?
 - Only the canvas that sent the line the answer answers. A second Artifact Canvas open on the same talk reads and draws the same answer, with no rows and no "changes applied" line, and its document stays as it was.
-- Before #16619 both ran it: `assistUnder()` checked only that the answer was newer than the talk's reading (`assistSeen`) and that this canvas had sent some line (`assistAsked`), so both canvases changed.
+- Before #16619 both ran it: `assistUnder()` checked only that the answer was newer than the talk's reading (`assistSeen`) and that this canvas had sent some line, so both canvases changed.
 
 ## How does a canvas know a line is its own?
-- `pgAssistantTalk.mount()` takes `opts.sent(id)`: the talk calls it with `message_id` of each line it sent, before reading the answer. The canvas keeps the ids in `assistSent` (per editor, kept across a change of assistant).
+- `pgAssistantTalk.mount()` takes `opts.sent(id)`: the talk calls it with `message_id` of each line it sent, before reading the answer. The canvas keeps what each line went with in `assistSent` by its id (per editor, kept across a change of assistant): scope, chosen layers, scene (`ui/image-editor-assistant-line-scene.md`).
 - The server puts `asked` on every answer line: the `message_id` of the `ws_ai_requests` row whose `reply_message_id` is the answer (`ws_talk_extras()`, `includes/workspace/assistant_talk_cards.php`); 0 when no request answered it.
 - `Editor.prototype.assistMine(item)` is true only for `asked` > 0 and in `assistSent`; `assistUnder()` runs a job only then. This covers Pinegrap AI's `change_canvas` and Claude's canvas-steps alike: both ride on the answer's `canvas`.
 

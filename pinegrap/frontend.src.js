@@ -6143,119 +6143,513 @@ var software = {
         }
     },
 
+    // A kiosk is one browser many people use in turn. Its open tabs work as
+    // one: they share the time of the last activity and the id of the present
+    // visitor's round through localStorage, so the warning and the reset come
+    // only when nobody uses any of them. Without localStorage each tab counts
+    // for itself.
     kiosk: {
-        init: function() {
-            // If activity has not been detected yet for this session, then detect for it.
-            if (software_kiosk_activity == false) {
-                software_$(document).one('DOMMouseScroll keydown mousedown mousemove mousewheel', function() {
-                    software_$.ajax(software_path + software_directory + '/kiosk.php?action=update_activity');
-                    software_kiosk_activity = true;
-                    software.kiosk.detect_inactivity();
-                    software.kiosk.show_logout_button();
-                });
+        // The round: {id, url}. The tab that resets writes a new id without a
+        // url; the page the kiosk starts again on fills in its address, which
+        // is where the other tabs go. No key when the reset emptied the storage.
+        round_key: 'pg_kiosk_round',
 
-            // Otherwise activity has been detected this session,
-            // so detect for inactivity.
-            } else {
-                software.kiosk.detect_inactivity();
+        // The time of the last activity in any tab, in milliseconds.
+        activity_key: 'pg_kiosk_activity',
+
+        round_id: '',
+        last: 0,
+        written: 0,
+        started: false,
+        warning: null,
+        ending: '',
+        ending_since: 0,
+        timer: null,
+
+        init: function() {
+            var kiosk = software.kiosk;
+
+            // Scrolling is not listened to by itself: a page that scrolls on
+            // its own (a slider) would keep the kiosk from ever being reset.
+            // The finger that scrolls sends the touch events.
+            ['keydown', 'mousedown', 'mousemove', 'wheel', 'pointerdown', 'touchstart', 'touchmove'].forEach(function(name) {
+                document.addEventListener(name, kiosk.touch, {capture: true, passive: true});
+            });
+
+            // A page of this site in a frame of a kiosk page is a part of that
+            // page: it only passes the activity on.
+            if (kiosk.outer()) {
+                return;
+            }
+
+            var now = Date.now();
+            var round = kiosk.read(kiosk.round_key);
+            var last = kiosk.read_last(now);
+            var over = (software_kiosk_inactivity_time + software_kiosk_dialog_time) * 1000;
+
+            // An unused session that finds the time of a round long over (the
+            // browser was closed meanwhile) begins a new round.
+            if (!round || !round.id || !round.url || (!software_kiosk_activity && last && (now - last >= over))) {
+                round = {
+                    id: (round && round.id && !round.url) ? round.id : kiosk.new_id(),
+                    url: window.location.href.split('#')[0]
+                };
+                kiosk.write(kiosk.round_key, round);
+
+                if (!software_kiosk_activity) {
+                    kiosk.write(kiosk.activity_key, null);
+                    last = 0;
+                }
+            }
+
+            kiosk.round_id = round.id;
+            kiosk.last = last || now;
+
+            // Before the first activity there is nobody to sign out. A page
+            // that opens in a used kiosk is activity itself, unless it opens
+            // out of sight.
+            if (software_kiosk_activity || last) {
+                kiosk.start();
+
+                if (!document.hidden) {
+                    kiosk.touch();
+                }
+            }
+
+            window.addEventListener('storage', kiosk.tick);
+            document.addEventListener('visibilitychange', kiosk.tick);
+
+            // Back to a page the browser kept: it may be the last visitor's.
+            window.addEventListener('pageshow', function(event) {
+                if (event.persisted && (kiosk.ending === 'reset')) {
+                    kiosk.end();
+                } else if (event.persisted) {
+                    kiosk.tick();
+                }
+            });
+
+            kiosk.timer = setInterval(kiosk.tick, 500);
+        },
+
+        // The kiosk of the page this one is framed by, or null.
+        outer: function() {
+            try {
+                if ((window.top !== window) && (window.top.software_kiosk == true) && window.top.software.kiosk) {
+                    return window.top.software.kiosk;
+                }
+            } catch (e) {}
+
+            return null;
+        },
+
+        read: function(key) {
+            try {
+                return JSON.parse(window.localStorage.getItem(key));
+            } catch (e) {
+                return null;
+            }
+        },
+
+        // Writes a value, or removes it when it is null.
+        write: function(key, value) {
+            try {
+                if (value === null) {
+                    window.localStorage.removeItem(key);
+                } else {
+                    window.localStorage.setItem(key, JSON.stringify(value));
+                }
+            } catch (e) {}
+        },
+
+        // The time of the last activity in any tab, 0 for none. A time to come
+        // (the clock was set back) counts as now.
+        read_last: function(now) {
+            return Math.min(Number(software.kiosk.read(software.kiosk.activity_key)) || 0, now);
+        },
+
+        new_id: function() {
+            return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+        },
+
+        // Whether another tab has reset the kiosk since this page opened.
+        is_over: function() {
+            var round = software.kiosk.read(software.kiosk.round_key);
+
+            return !!(round && round.id && (round.id !== software.kiosk.round_id));
+        },
+
+        // Somebody uses this tab. Once the warning is open only its buttons
+        // answer it.
+        touch: function() {
+            var kiosk = software.kiosk;
+            var outer = kiosk.outer();
+
+            if (outer) {
+                outer.touch();
+                return;
+            }
+
+            if (kiosk.warning || kiosk.ending || kiosk.is_over()) {
+                return;
+            }
+
+            var now = Date.now();
+
+            kiosk.last = now;
+
+            // Moving the mouse sends many events a second.
+            if (Math.abs(now - kiosk.written) >= 500) {
+                kiosk.written = now;
+                kiosk.write(kiosk.activity_key, now);
+            }
+
+            if (!software_kiosk_activity) {
+                software_kiosk_activity = true;
+                software_$.ajax(software_path + software_directory + '/kiosk.php?action=update_activity');
+            }
+
+            kiosk.start();
+        },
+
+        // The visitor's time begins to count and the Exit button appears, once
+        // a page.
+        start: function() {
+            if (!software.kiosk.started) {
+                software.kiosk.started = true;
                 software.kiosk.show_logout_button();
             }
         },
 
-        detect_inactivity: function() {
-            var inactivity_timeout = setTimeout(function () {
-                software.kiosk.show_dialog();
-            }, software_kiosk_inactivity_time * 1000);
+        tick: function() {
+            var kiosk = software.kiosk;
 
-            software_$(document).on('DOMMouseScroll keydown mousedown mousemove mousewheel', function() {
-                clearTimeout(inactivity_timeout);
+            if (kiosk.ending) {
+                kiosk.follow();
+                return;
+            }
 
-                inactivity_timeout = setTimeout(function () {
-                    software.kiosk.show_dialog();
-                }, software_kiosk_inactivity_time * 1000);
-            });
-        },
+            if (kiosk.is_over()) {
+                kiosk.end();
+                return;
+            }
 
-        logout: function() {
-            window.location.href = software_path + software_directory + '/kiosk.php?action=logout&token=' + encodeURIComponent(software_token);
-        },
+            var now = Date.now();
+            var shared = kiosk.read_last(now);
 
-        show_dialog: function() {
-            // If the dialog is not already open, then show it.
-            if (software_$("#software_kiosk_dialog").dialog('isOpen') !== true) {
-                software_$('body').append('\
-                    <div id="software_kiosk_dialog">\
-                        <div id="software_kiosk_dialog_message">' + prepare_content_for_html(software_kiosk_dialog_message) + '</div>\
-                        <div id="software_kiosk_dialog_buttons"><a id="software_kiosk_dialog_continue_button" class="software_button_primary">' + prepare_content_for_html(software_kiosk_continue_button_label) + '</a><a id="software_kiosk_dialog_logout_button" class="software_button_secondary">' + prepare_content_for_html(software_kiosk_logout_button_label) + '</a></div>\
-                        <div id="software_kiosk_dialog_countdown">' + lang('Please make a choice before the time runs out') + ' (<span id="software_kiosk_dialog_countdown_seconds">' + software_kiosk_dialog_time + ' ' + lang('seconds') + '</span>).</div>\
-                    </div>');
+            kiosk.last = Math.min(Math.max(kiosk.last, shared), now);
 
-                software_$('#software_kiosk_dialog_continue_button').on('click', function() {
-                    software_$('#software_kiosk_dialog').dialog('close');
-                });
+            if (!kiosk.started) {
+                if (!shared) {
+                    return;
+                }
 
-                software_$('#software_kiosk_dialog_logout_button').on('click', function() {
-                    software.kiosk.logout();
-                });
+                // The visitor began in another tab.
+                kiosk.start();
+            }
 
-                var dialog_timeout;
-                var countdown_interval;
+            kiosk.place_logout_button();
 
-                software_$('#software_kiosk_dialog').dialog({
-                    autoOpen: true,
-                    close: function() {
-                        clearTimeout(dialog_timeout);
-                        clearInterval(countdown_interval);
-                        software_$('#software_kiosk_dialog').remove();
-                        software_$('#software_kiosk_logout_button').fadeIn();
-                    },
-                    closeOnEscape: false,
-                    dialogClass: 'software mobile_dialog',
-                    draggable: false,
-                    modal: true,
-                    open: function() {
-                        software_$('.ui-dialog-titlebar-close').hide();
+            var idle = now - kiosk.last;
+            var left = (software_kiosk_inactivity_time + software_kiosk_dialog_time) * 1000 - idle;
 
-                        var countdown_seconds = software_kiosk_dialog_time;
+            if (idle < software_kiosk_inactivity_time * 1000) {
+                kiosk.close_dialog();
 
-                        countdown_interval = setInterval(function(){
+            } else if (left <= -kiosk.patience()) {
+                kiosk.logout();
 
-                            countdown_seconds = countdown_seconds - 1;
-
-                            if (countdown_seconds == 0) {
-                                clearInterval(countdown_interval);
-
-                            } else {
-                                software_$('#software_kiosk_dialog_countdown_seconds').html(countdown_seconds + ' ' + lang('seconds'));
-                            }
-
-                        }, 1000);
-
-                        // If the visitor has not made a decision in the dialog within a certain amount of time,
-                        // then auto-logout the visitor.
-                        dialog_timeout = setTimeout(function () {
-                            if (software_$("#software_kiosk_dialog").dialog('isOpen') === true) {
-                                software.kiosk.logout();
-                            }
-                        }, software_kiosk_dialog_time * 1000);
-
-                        software_$('#software_kiosk_logout_button').fadeOut();
-                    },
-                    resizable: false,
-                    show: {effect: 'fade'},
-                    width: 400
-                });
+            // Out of sight nobody could answer the warning.
+            } else if (!document.hidden) {
+                kiosk.show_dialog(Math.max(0, Math.ceil(left / 1000)));
             }
         },
 
-        show_logout_button: function () {
-            software_$('body').append('<a id="software_kiosk_logout_button" class="software_button_secondary" style="bottom: 0; display: none; margin: 1em; position: fixed; right: 0; z-index: 2147483647">' + prepare_content_for_html(software_kiosk_logout_button_label) + '</a>');
+        // How long after the time this tab leaves the reset to another one, in
+        // milliseconds: the tab in use resets first, and two never at once.
+        patience: function() {
+            if (document.hidden) {
+                return 2000 + Math.random() * 3000;
+            }
 
-            software_$('#software_kiosk_logout_button').on('click', function() {
-                software.kiosk.logout();
+            return document.hasFocus() ? 0 : 500 + Math.random() * 1000;
+        },
+
+        logout: function() {
+            var kiosk = software.kiosk;
+
+            if (kiosk.ending) {
+                return;
+            }
+
+            if (kiosk.is_over()) {
+                kiosk.end();
+                return;
+            }
+
+            kiosk.ending = 'reset';
+            kiosk.write(kiosk.round_key, {id: kiosk.new_id(), url: ''});
+            kiosk.write(kiosk.activity_key, null);
+            kiosk.leave_unasked();
+            window.location.href = kiosk.logout_url();
+        },
+
+        logout_url: function() {
+            return software_path + software_directory + '/kiosk.php?action=logout&token=' + encodeURIComponent(software_token);
+        },
+
+        // Another tab has reset the kiosk: the last visitor's page goes out of
+        // sight at once, then to where the kiosk starts again.
+        end: function() {
+            var kiosk = software.kiosk;
+
+            kiosk.ending = 'over';
+            kiosk.ending_since = Date.now();
+            kiosk.close_dialog();
+            document.documentElement.style.setProperty('display', 'none', 'important');
+            document.title = '';
+            kiosk.follow();
+        },
+
+        follow: function() {
+            var kiosk = software.kiosk;
+
+            if (kiosk.ending !== 'over') {
+                return;
+            }
+
+            var round = kiosk.read(kiosk.round_key);
+            var url = '';
+
+            if (round && round.url && (round.id !== kiosk.round_id) && (String(round.url).indexOf(window.location.origin + '/') === 0)) {
+                url = round.url;
+
+            // The other tab was closed before its page came: a tab somebody
+            // looks at resets the kiosk itself.
+            } else if (!document.hidden && (Date.now() - kiosk.ending_since > 10000)) {
+                url = kiosk.logout_url();
+            }
+
+            if (url) {
+                kiosk.ending = 'left';
+                clearInterval(kiosk.timer);
+                kiosk.leave_unasked();
+                window.location.replace(url);
+            }
+        },
+
+        // A form that asks before its text is lost would keep the last
+        // visitor's page open with nobody there to answer. A capturing
+        // listener on the window runs before the page's own.
+        leave_unasked: function() {
+            window.addEventListener('beforeunload', function(event) {
+                event.stopImmediatePropagation();
+            }, true);
+        },
+
+        // Opens the warning, or tells the time left in the open one.
+        show_dialog: function(seconds) {
+            var kiosk = software.kiosk;
+            var dialog = kiosk.warning;
+            var time = seconds + ' ' + lang('seconds');
+
+            if (dialog) {
+                var shown = document.getElementById('software_kiosk_dialog_countdown_seconds');
+
+                if (shown.textContent !== time) {
+                    shown.textContent = time;
+
+                    // Read out now and then, not every second.
+                    if ((seconds === 5) || (seconds === 10) || (seconds === 30) || (seconds && (seconds % 60 === 0))) {
+                        document.getElementById('software_kiosk_dialog_status').textContent = time;
+                    }
+                }
+
+                kiosk.raise_dialog();
+                return;
+            }
+
+            software.dialog_style();
+            kiosk.style();
+
+            var countdown = lang('Please make a choice before the time runs out') + ' (<span id="software_kiosk_dialog_countdown_seconds">' + time + '</span>).';
+
+            dialog = document.createElement('dialog');
+            dialog.id = 'software_kiosk_dialog';
+            dialog.className = 'pg-dialog software mobile_dialog';
+            dialog.setAttribute('role', 'alertdialog');
+            dialog.setAttribute('aria-labelledby', 'software_kiosk_dialog_message');
+            dialog.setAttribute('aria-describedby', 'software_kiosk_dialog_description');
+            dialog.innerHTML =
+                '<div id="software_kiosk_dialog_message">' + prepare_content_for_html(software_kiosk_dialog_message) + '</div>' +
+                '<div id="software_kiosk_dialog_buttons">' +
+                    '<button type="button" id="software_kiosk_dialog_continue_button" class="software_button_primary" autofocus>' + prepare_content_for_html(software_kiosk_continue_button_label) + '</button>' +
+                    '<button type="button" id="software_kiosk_dialog_logout_button" class="software_button_secondary">' + prepare_content_for_html(software_kiosk_logout_button_label) + '</button>' +
+                '</div>' +
+                '<div id="software_kiosk_dialog_countdown">' + countdown + '</div>' +
+                '<div id="software_kiosk_dialog_description" hidden>' + countdown.replace(/<[^>]*>/g, '') + '</div>' +
+                '<div id="software_kiosk_dialog_status" role="status"></div>';
+
+            document.body.appendChild(dialog);
+            kiosk.warning = dialog;
+
+            var continue_button = document.getElementById('software_kiosk_dialog_continue_button');
+            var logout_button = document.getElementById('software_kiosk_dialog_logout_button');
+
+            kiosk.dress(continue_button);
+            kiosk.dress(logout_button);
+            continue_button.addEventListener('click', kiosk.resume);
+            logout_button.addEventListener('click', kiosk.logout);
+
+            // Escape does not answer the warning.
+            dialog.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                }
+            });
+            dialog.addEventListener('cancel', function(event) {
+                event.preventDefault();
             });
 
-            software_$('#software_kiosk_logout_button').fadeIn();
+            // The browser may close it all the same (a phone's Back gesture):
+            // somebody is there.
+            dialog.addEventListener('close', function() {
+                if ((kiosk.warning === dialog) && !dialog.open) {
+                    kiosk.resume();
+                }
+            });
+
+            if (typeof dialog.showModal === 'function') {
+                dialog.showModal();
+            } else {
+                dialog.className += ' pg-dialog-plain';
+                dialog.setAttribute('open', '');
+                continue_button.focus();
+            }
+
+            kiosk.toggle_logout_button(false);
+        },
+
+        // A pop-up opened after the warning covers it and takes its buttons
+        // away: opening the warning again puts it on top.
+        raise_dialog: function() {
+            var dialog = software.kiosk.warning;
+
+            if (typeof dialog.showModal !== 'function') {
+                return;
+            }
+
+            var box = dialog.getBoundingClientRect();
+            var top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+            if (top && !dialog.contains(top)) {
+                dialog.close();
+                dialog.showModal();
+            }
+        },
+
+        // The visitor is still there.
+        resume: function() {
+            software.kiosk.close_dialog();
+            software.kiosk.written = 0;
+            software.kiosk.touch();
+        },
+
+        close_dialog: function() {
+            var dialog = software.kiosk.warning;
+
+            if (!dialog) {
+                return;
+            }
+
+            software.kiosk.warning = null;
+
+            // Closing gives the focus back to where the visitor was.
+            if (dialog.open && (typeof dialog.close === 'function')) {
+                dialog.close();
+            }
+
+            dialog.parentNode.removeChild(dialog);
+            software.kiosk.toggle_logout_button(true);
+        },
+
+        show_logout_button: function () {
+            var button = document.createElement('button');
+
+            software.kiosk.style();
+            button.type = 'button';
+            button.id = 'software_kiosk_logout_button';
+            button.className = 'software_button_secondary';
+            button.innerHTML = prepare_content_for_html(software_kiosk_logout_button_label);
+            button.addEventListener('click', software.kiosk.logout);
+            document.body.appendChild(button);
+            software.kiosk.dress(button);
+            software.kiosk.place_logout_button();
+        },
+
+        toggle_logout_button: function(visible) {
+            var button = document.getElementById('software_kiosk_logout_button');
+
+            if (button) {
+                button.style.display = visible ? '' : 'none';
+            }
+        },
+
+        // The cookie notice's card stands in the same corner on a phone: the
+        // Exit button goes above it while it covers one of its buttons.
+        place_logout_button: function() {
+            var button = document.getElementById('software_kiosk_logout_button');
+            var card = document.getElementById('pg-cc-card');
+
+            if (!button) {
+                return;
+            }
+
+            var box = (card && !card.hidden) ? card.getBoundingClientRect() : null;
+            var covers = box && box.height && (box.right > button.getBoundingClientRect().left) && (box.bottom > window.innerHeight - 80);
+
+            button.style.bottom = covers ? Math.round(window.innerHeight - box.top) + 'px' : '';
+        },
+
+        // A button the page's style does not dress looks like a button without
+        // its class does: it gets the kiosk's own look.
+        dress: function(button) {
+            var bare = document.createElement('button');
+
+            bare.type = 'button';
+            button.parentNode.insertBefore(bare, button);
+
+            var given = window.getComputedStyle(button);
+            var plain = window.getComputedStyle(bare);
+            var dressed = ['backgroundColor', 'backgroundImage', 'borderTopWidth', 'borderTopColor'].some(function(name) {
+                return given[name] !== plain[name];
+            });
+
+            bare.parentNode.removeChild(bare);
+
+            if (!dressed) {
+                button.className += ' software_kiosk_plain_button';
+            }
+        },
+
+        // The rules of the warning and the buttons, once a page.
+        style: function() {
+            if (document.getElementById('software_kiosk_style')) {
+                return;
+            }
+
+            var style = document.createElement('style');
+
+            style.id = 'software_kiosk_style';
+            style.textContent =
+                'button#software_kiosk_logout_button{position:fixed;right:0;bottom:0;z-index:2147483647;margin:1em}' +
+                'dialog#software_kiosk_dialog{width:400px;padding:1.5em;overflow:auto}' +
+                '#software_kiosk_dialog_buttons{display:flex;flex-wrap:wrap;gap:.75em;margin:1em 0}' +
+                '#software_kiosk_dialog_status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}' +
+                'button.software_kiosk_plain_button{margin:0;padding:.6em 1.2em;border:1px solid #1f2937;border-radius:4px;background:#fff;color:#1f2937;font:bold 14px/1.4 Arial,Helvetica,sans-serif;cursor:pointer}' +
+                'button.software_kiosk_plain_button.software_button_primary{background:#1f2937;color:#fff}' +
+                '#software_kiosk_logout_button:focus-visible,#software_kiosk_dialog button:focus-visible{outline:3px solid #1a73e8;outline-offset:2px;box-shadow:0 0 0 2px #fff}';
+
+            (document.head || document.documentElement).appendChild(style);
         }
     },
 

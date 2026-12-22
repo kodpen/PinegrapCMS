@@ -159,16 +159,19 @@ function pg_search_expand($query, $groups, $max = PG_SEARCH_EXPAND_MAX, $languag
  * or "terms => address | title". Terms are separated by commas and kept in
  * the rollup's form; the address is a path on this site, written without
  * the site's directory (a page name, "urunler/kahve", a record address), a
- * leading "/" dropped; a full address, "//", "..", a scheme, a backslash or
+ * leading "/" dropped, and with it the directory when it was typed too
+ * ("/shop/iade" on a site at /shop/); a full address, "//", "..", a scheme, a backslash or
  * markup (<, >, ") makes the line no entry; pg_search_promoted_rejected()
  * names those lines. Pure.
  *
- * @param mixed $text
+ * @param mixed  $text
+ * @param string $base the site's base path (PATH)
  * @return array list of array('terms' => list, 'url' => path, 'title' => string)
  */
-function pg_search_promoted_parse($text)
+function pg_search_promoted_parse($text, $base = '/')
 {
     $entries = array();
+    $folder = '/' . trim((string) $base, '/') . '/';
 
     foreach (preg_split('/\R/u', is_string($text) ? $text : '') as $line) {
         $parts = explode('=>', $line, 2);
@@ -190,7 +193,13 @@ function pg_search_promoted_parse($text)
         $target = explode('|', $parts[1], 2);
         $url = trim($target[0]);
         // "//host" names another site.
-        $url = (substr($url, 0, 2) === '//') ? '' : ltrim($url, '/');
+        if (substr($url, 0, 2) === '//') {
+            $url = '';
+        } elseif (($folder !== '//') && (strpos($url, $folder) === 0)) {
+            $url = substr($url, strlen($folder));
+        }
+
+        $url = ltrim((string) $url, '/');
         $title = isset($target[1]) ? trim(preg_replace('/\s+/u', ' ', $target[1])) : '';
 
         if (!$terms || ($url === '') || (mb_strlen($url, 'UTF-8') > 255)
@@ -218,17 +227,18 @@ function pg_search_promoted_parse($text)
  * counted. The save keeps the other lines and names these, so a line never
  * disappears without a word. Pure.
  *
- * @param mixed $text
+ * @param mixed  $text
+ * @param string $base the site's base path (PATH)
  * @return array list of trimmed lines
  */
-function pg_search_promoted_rejected($text)
+function pg_search_promoted_rejected($text, $base = '/')
 {
     $rejected = array();
 
     foreach (preg_split('/\R/u', is_string($text) ? $text : '') as $line) {
         $line = trim($line);
 
-        if (($line !== '') && !pg_search_promoted_parse($line)) {
+        if (($line !== '') && !pg_search_promoted_parse($line, $base)) {
             $rejected[] = $line;
         }
     }
@@ -341,7 +351,7 @@ function pg_search_promoted()
 function pg_search_tuning_save($synonyms_text, $promoted_text)
 {
     $synonyms = pg_search_synonyms_parse($synonyms_text);
-    $promoted = pg_search_promoted_parse($promoted_text);
+    $promoted = pg_search_promoted_parse($promoted_text, defined('PATH') ? PATH : '/');
 
     $ok = pg_config_text_save('search_synonyms', $synonyms ? (string) json_encode($synonyms, JSON_UNESCAPED_UNICODE) : '');
 

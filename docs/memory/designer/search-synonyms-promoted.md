@@ -9,7 +9,7 @@ module: site_search_tuning
 - Site Settings › Features › Search Tuning (`includes/settings/features.php`, card `pgset-search-tuning`), saved only when its hidden `search_tuning_card` input was posted (`ui/settings-card-save-rules.md`); an empty box removes its row.
 - Synonyms box: one group per line, words or phrases separated by commas. Promoted box: `terms => address` or `terms => address | title`, one per line.
 - Every word and term is kept in the rollup's form (`pg_site_search_term()`, `visitors/site-search-rollup.md`): lower case, folded spaces, ≤ 100 characters. Limits: 200 groups of 20 words, 200 promoted lines of 20 terms.
-- A promoted address is a path on this site without the site directory (a page name, a product or record address, a query allowed); a scheme, `//`, `..`, a backslash or a space drops the line.
+- A promoted address is a path on this site kept without the site directory (a page name, a product or record address, a query allowed; the directory typed in front is dropped on save); a scheme, `//`, `..`, a backslash or a space drops the line.
 
 ## How does a search use them?
 - `_pg_sw_search_collect()` is a wrapper: `_pg_sw_search_collect_one()` (the search itself, the old body) runs for the typed query, then `pg_search_tuning_apply()`.

@@ -733,7 +733,8 @@ function test_page_cache_ws_change_dirties()
 	// page taken back to the bin, stayed as before on the stored pages: the
 	// writers of the assistant modules were sorted nowhere.
 	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
-		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link');
+		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link',
+		'page_restore', 'page_times', 'bundle_publish', 'ad', 'ad_region', 'auto_dialog', 'common_region');
 
 	foreach ($dirty as $type) {
 		pg_assert_true(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);

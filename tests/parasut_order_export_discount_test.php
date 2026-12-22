@@ -85,7 +85,27 @@ function test_parasut_export_writes_the_discount()
 	pg_assert_true(strpos($block, 'orders.discount,') !== false, 'the order query reads the discount');
 	pg_assert_true(strpos($block, "pg_order_parasut_line_discounts((int) \$row['discount'], \$line_totals)") !== false, 'spread over the lines');
 	pg_assert_true(strpos($block, '$product_discount = 0;') === false, 'no line forced to no discount');
-	pg_assert_true(strpos($block, "'Q' => (\$product_discount / 100),") !== false, 'the share in Q');
+	pg_assert_true(strpos($block, "'Q' => (\$product_discount * \$parasut_currency['factor'] / 100),") !== false, 'the share in Q');
 	pg_assert_true(strpos($block, '$product_discount = $product_discount / (1+$product_tax_rate/100);') !== false, 'net of VAT like the price');
 	pg_assert_true(strpos($block, 'gift_card_discount') === false, 'the gift card is not a discount');
+}
+
+// A market's order names its currency and rate: with the columns empty the
+// workbook's amounts are read as lira, so 50.00 euros became 50.00 TL.
+function test_parasut_export_currency()
+{
+	$euro = array('charged_currency' => 'EUR', 'charged_rate' => '40.50000000');
+
+	pg_assert_same(array('currency' => '', 'rate' => 0.0, 'factor' => 1.0), pg_order_parasut_currency(array(), 'TRY'), 'a base order');
+	pg_assert_same(array('currency' => '', 'rate' => 0.0, 'factor' => 1.0), pg_order_parasut_currency(array('charged_currency' => 'TRY', 'charged_rate' => '1'), 'TRY'));
+	pg_assert_same(array('currency' => 'EUR', 'rate' => 40.5, 'factor' => 1.0), pg_order_parasut_currency($euro, 'TRY'), 'named with its rate');
+	pg_assert_same(array('currency' => 'EUR', 'rate' => 0.0, 'factor' => 1.0), pg_order_parasut_currency(array('charged_rate' => '0') + $euro, 'TRY'), 'named without a rate known');
+	pg_assert_same(array('currency' => '', 'rate' => 0.0, 'factor' => 0.27), pg_order_parasut_currency(array('charged_currency' => 'JPY', 'charged_rate' => '0.27'), 'TRY'), 'a currency the workbook does not take is put in base');
+	pg_assert_same(array('currency' => '', 'rate' => 0.0, 'factor' => 1.1), pg_order_parasut_currency(array('charged_rate' => '1.1') + $euro, 'USD'), 'another base');
+
+	$block = parasut_export_discount_block();
+
+	foreach (array('orders.charged_currency, orders.charged_rate', "['D'] = \$parasut_currency['currency']", "['E'] = \$parasut_currency['rate']", "\$price * \$parasut_currency['factor']", "\$product_discount * \$parasut_currency['factor']", "\$fee * \$parasut_currency['factor']") as $part) {
+		pg_assert_contains($part, $block);
+	}
 }

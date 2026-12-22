@@ -5,6 +5,7 @@
 
 assets/js/pg_token_retry.js
 assets/js/backend.src.js
+assets/js/pg_form_keeper.js
 assets/js/pg_call_ring.js
 assets/js/pg_launch_summary.js
 assets/js/workspace_ref_drag.js

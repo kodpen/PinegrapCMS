@@ -49,7 +49,7 @@ function test_field_caption_submitted_form_fields()
 	pg_assert_contains("output_field(array('type'=>'select', 'name'=>\$name, 'id'=>\$field['id']", $source, 'the pick list gets the field id');
 	pg_assert_contains("\$file_attributes = array('type'=>'file', 'name'=>\$field['id'], 'id'=>\$field['id']", $source, 'the file upload gets the field id');
 	pg_assert_true(substr_count($source, '<label class="form-label" for="\' . h($field[\'id\']) . \'">') >= 4, 'text box, text area, pick list and file upload captions point at the field');
-	pg_assert_same(2, substr_count($source, '<legend class="form-label fs-md">\' . h($field[\'label\']) . \'</legend>'), 'radio and check box groups carry their question as a legend');
+	pg_assert_same(2, substr_count($source, '<legend class="form-label">\' . h($field[\'label\']) . \'</legend>'), 'radio and check box groups carry their question as a legend');
 }
 
 function test_field_caption_calendar_event_up_to()

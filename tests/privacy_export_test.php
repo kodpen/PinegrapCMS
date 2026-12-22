@@ -29,7 +29,7 @@ function test_privacy_export_sections_are_pinned()
 			'contact', 'contact_groups', 'address_book',
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
-			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'workspace',
+			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
 		),
 		array_keys(pg_privacy_export_sections()),
@@ -587,4 +587,47 @@ function test_privacy_export_messages_by_own_numbers()
 
 	pg_assert_contains("\$phones = pg_privacy_export_phones(array_merge(\$contacts, \$sections['orders']['rows']));", $collect, 'own numbers');
 	pg_assert_false(strpos($collect, "\$sections['address_book']['rows'], \$sections['orders']['rows']") !== false, 'no address book or shipment numbers');
+}
+
+// The accounting documents' e-mails and the ad services' rows without an
+// order are the ones the erasure finds, never those of a second rule.
+function test_privacy_export_reads_document_mails_and_leads_as_the_erasure()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$collect = pg_test_function_source('pg_privacy_export_collect');
+
+	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found);', $collect, 'the erasure\'s scope');
+	pg_assert_contains("_pg_privacy_export_in('id', \$erase_scope['ad_conversion_ids'])", $collect, 'Lead and sign-up rows');
+	pg_assert_contains("_pg_privacy_export_in('order_id', \$order_ids)", $collect, 'the orders\' rows stay');
+	pg_assert_contains('_pg_privacy_erase_document_mail_rows($erase_scope)', $collect, 'the document e-mails');
+
+	pg_assert_same(1, preg_match('/"SELECT ([^"]*?) FROM erp_document_mails /', $collect, $read), 'one read of erp_document_mails');
+	pg_assert_same('id, doc_type, doc_id, mode, status, to_address, subject, message, attachments, created_at, sent_at', $read[1], 'neither the staff member nor the mail server\'s error');
+}
+
+// An e-mail of the person's own document is given whole; on another
+// account's document the other recipients are left out.
+function test_privacy_export_document_mail_addresses()
+{
+	$row = array('id' => 4, 'to_address' => 'info@firm.example, Ali@example.com', 'subject' => 'Invoice A-1', 'message' => 'Hello');
+
+	pg_assert_same($row, pg_privacy_export_document_mail($row, true, array('ali@example.com')), 'their own document');
+	pg_assert_same(
+		array('id' => 4, 'to_address' => 'Ali@example.com', 'subject' => 'Invoice A-1', 'message' => 'Hello'),
+		pg_privacy_export_document_mail($row, false, array('ali@example.com')),
+		'a company\'s document'
+	);
+	pg_assert_same('', pg_privacy_export_document_mail(array('to_address' => 'mali@example.com'), false, array('ali@example.com'))['to_address'], 'another address that ends the same');
+}
+
+// The two short columns fit a phone instead of standing outside the card.
+function test_privacy_screens_tables_fit_a_phone()
+{
+	foreach (array('privacy_erase.php', 'privacy_export.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(substr_count($source, 'pg-card-table'), 2 * substr_count($source, 'pg-card-table pg-card-table-fit'), $file);
+		pg_assert_contains('pg-card-table pg-card-table-fit', $source, $file);
+	}
 }

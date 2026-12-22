@@ -411,7 +411,8 @@ function pg_return_carrier($value)
  * The carrier an approval names and its latest return code: the carrier as
  * stored (pg_return_carrier()) and the code of the earlier approvals for it,
  * '' for none. A carrier the site does not know is the same one in any letter
- * case. Pure.
+ * case; a code kept for the very spelling comes before one whose name only
+ * reads the same ("Öz Kargo", "Oz Kargo"). Pure.
  *
  * @param mixed $value the carrier by its key, its name or as free text
  * @param array $codes carrier => code (pg_return_approval_codes())
@@ -426,8 +427,16 @@ function pg_return_carrier_with_code($value, $codes)
         return function_exists('pg_shipping_carrier_text') ? pg_shipping_carrier_text($name) : strtolower(trim((string) $name));
     };
 
+    $codes = is_array($codes) ? $codes : array();
+
     if ($carrier !== '') {
-        foreach (is_array($codes) ? $codes : array() as $key => $code) {
+        foreach ($codes as $key => $code) {
+            if (strcasecmp((string) $key, $carrier) === 0) {
+                return array('carrier' => $carrier, 'carrier_code' => (string) $code);
+            }
+        }
+
+        foreach ($codes as $key => $code) {
             if ($read($key) === $read($carrier)) {
                 return array('carrier' => $carrier, 'carrier_code' => (string) $code);
             }

@@ -751,12 +751,6 @@ if ($liveform->check_form_errors() == false) {
     $form_id = mysqli_insert_id(db::$con);
     pg_record_revisions_forget($form_id);
     
-    // if this is a quiz custom form, then initialize variables for tracking quiz score
-    if ($quiz == 1) {
-        $number_of_quiz_questions = 0;
-        $number_of_correct_answers = 0;
-    }
-
     // Prepare to keep track of whether there are selected options that override the upload folder
     // for file upload fields.
     $upload_folder_id = '';
@@ -832,12 +826,6 @@ if ($liveform->check_form_errors() == false) {
             $liveform->assign_field_value($field['id'], prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($liveform->get_field_value($field['id']))));
         }
         
-        // if this is a quiz custom form and this is a quiz field, then increase number of quiz questions and initialize variable for correct answer
-        if (($quiz == 1) && ($field['quiz_question'] == 1)) {
-            $number_of_quiz_questions++;
-            $correct_answer = false;
-        }
-        
         // if this field has multiple values (i.e. check box group or pick list)
         if (is_array($liveform->get_field_value($field['id'])) == true) {
             foreach ($liveform->get_field_value($field['id']) as $value) {
@@ -855,11 +843,6 @@ if ($liveform->check_form_errors() == false) {
                     (string) prepare_form_data_for_input($value, $field['type']),
                     (string) $field['name'],
                     (string) $form_data_type)) or output_error('Query failed.');
-                
-                // if this is a quiz custom form and this is a quiz field and a correct answer has not already been found for this field and the answer is correct, then remember that
-                if (($quiz == 1) && ($field['quiz_question'] == 1) && ($correct_answer == false) && (mb_strtolower(prepare_form_data_for_input($value, $field['type'])) == mb_strtolower($field['quiz_answer']))) {
-                    $correct_answer = true;
-                }
             }
 
         // else this field does not have multiple values
@@ -963,18 +946,8 @@ if ($liveform->check_form_errors() == false) {
             if ($field['contact_field'] == 'email_address') {
                 $connect_to_contact_email_address = $liveform->get_field_value($field['id']);
             }
-            
-            // if this is a quiz custom form and this is a quiz field and the answer is correct, then remember that
-            if (($quiz == 1) && ($field['quiz_question'] == 1) && (mb_strtolower(prepare_form_data_for_input($data, $field['type'])) == mb_strtolower($field['quiz_answer']))) {
-                $correct_answer = true;
-            }
         }
         
-        // if this is a quiz custom form and this is a quiz field and a correct answer was submitted, then increment number of correct answers
-        if (($quiz == 1) && ($field['quiz_question'] == 1) && ($correct_answer == true)) {
-            $number_of_correct_answers++;
-        }
-
         // If this field is a pick list (without multi-selection) or radio button, then determine if there is an upload folder
         // set for the option that was selected, so that we can override the upload folder
         // for file upload fields if any exist.
@@ -1589,15 +1562,16 @@ if ($liveform->check_form_errors() == false) {
     }
     
     // if this is a quiz custom form, then calculate score for quiz and update submitted form
-    if ($quiz == 1) {
-        // if there is at least one quiz question, the calculate quiz score
-        if ($number_of_quiz_questions > 0) {
-            $quiz_score = round($number_of_correct_answers / $number_of_quiz_questions * 100);
-            
-        // else there are no quiz questions, so score is 100
-        } else {
-            $quiz_score = 100;
+    // (one saved for later is scored when it is completed, pg_cf_quiz_rescore())
+    if (($quiz == 1) && $complete) {
+        $quiz_values = array();
+
+        foreach ($fields as $field) {
+            $quiz_values[$field['id']] = $liveform->get_field_value($field['id']);
         }
+
+        // A question "Shown when" hid from the visitor was not asked.
+        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden, pg_cf_quiz_options($fields));
         
         // update submitted form with quiz score
         $query =
@@ -1838,7 +1812,7 @@ if ($liveform->check_form_errors() == false) {
     }
 
     // if this is a quiz custom form, then verify that user has passed quiz
-    if ($quiz == 1) {
+    if (($quiz == 1) && $complete) {
         // if quiz score is less than the quiz pass percentage, then prepare notice and send user back to custom form
         if ($quiz_score < $quiz_pass_percentage) {
             $liveform->add_notice(lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score)) );

@@ -9,9 +9,10 @@
  * Openverse under its free licences only (CC0 and public domain, no credit
  * needed: ws_canvas_photo_openverse_licences()) and kept as the site's files
  * in the public folder "Photos" under the top folder, so the page shows
- * them from the site itself. A band with no photo found keeps its sample.
+ * them from the site itself. A band whose words find too few photos is
+ * searched again by fewer of them; one with no photo found keeps its sample.
  *
- * Memory: docs/memory/designer/site-photos.md
+ * Memory: docs/memory/designer/site-photos.md, site-photos-search.md
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -183,6 +184,58 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
 }
 
 /**
+ * The photos of each band, kept. A band whose words find fewer unused photos
+ * than it asks for, or whose found photos are lost on the way past what
+ * $spare makes up for, is searched again by the shorter forms of its words
+ * (ws_canvas_photo_queries()) until it has enough. Words searched for an
+ * earlier band are not searched again. Once a search fails (Openverse is busy
+ * or does not answer) nothing more is searched, for this band or the next
+ * ones; the photos found before it are kept.
+ *
+ * @param array    $asks   pg_site_photos_input()'s
+ * @param string[] $used   ids taken already on the run's other pages
+ * @param int      $spare  further photos the request may try in place of lost
+ *                         ones (pg_site_photos_gather())
+ * @param callable $search words => ws_canvas_photo_search()'s answer
+ * @param callable $keep   function (array $record, string $words): array|null,
+ *                         the kept photo; $words are those that found it
+ * @return array for each band its kept photos
+ */
+function pg_site_photos_find($asks, $used, $spare, $search, $keep)
+{
+    $out = array();
+    $answers = array();
+    $failed = false;
+
+    foreach ($asks as $ask) {
+        $kept = array();
+
+        foreach (($ask['n'] > 0) ? ws_canvas_photo_queries($ask['q']) : array() as $words) {
+            if (!isset($answers[$words])) {
+                if ($failed) {
+                    continue;
+                }
+
+                $answers[$words] = call_user_func($search, $words);
+                $failed = ($answers[$words]['error'] !== '');
+            }
+
+            $kept = array_merge($kept, pg_site_photos_gather($answers[$words]['photos'], $ask['n'] - count($kept), $used, $spare, function ($record) use ($keep, $words) {
+                return call_user_func($keep, $record, $words);
+            }));
+
+            if (count($kept) >= $ask['n']) {
+                break;
+            }
+        }
+
+        $out[] = $kept;
+    }
+
+    return $out;
+}
+
+/**
  * A picture file brought down to PG_SITE_PHOTOS_EDGE in place; one that
  * fits is left as it is.
  *
@@ -285,21 +338,16 @@ function pg_site_photos_request($request, $user)
         session_write_close();
     }
 
-    $used = $in['skip'];
-    $spare = PG_SITE_PHOTOS_SPARE;
-    $out = array();
+    $photos = pg_site_photos_find($in['asks'], $in['skip'], PG_SITE_PHOTOS_SPARE, function ($words) {
+        return ws_canvas_photo_search('openverse', $words, 1, '');
+    }, function ($record, $words) use ($folder, $user) {
+        $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
 
-    foreach ($in['asks'] as $ask) {
-        $found = ($ask['n'] > 0) ? ws_canvas_photo_search('openverse', $ask['q'], 1, '') : array('error' => '', 'photos' => array());
-        $out[] = ($found['error'] !== '') ? array() : pg_site_photos_gather($found['photos'], $ask['n'], $used, $spare, function ($record) use ($ask, $folder, $user) {
-            $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
+        return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $words),
+            'width' => (int) $file['width'], 'height' => (int) $file['height']);
+    });
 
-            return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $ask['q']),
-                'width' => (int) $file['width'], 'height' => (int) $file['height']);
-        });
-    }
-
-    return array('status' => 'success', 'photos' => $out);
+    return array('status' => 'success', 'photos' => $photos);
 }
 
 /**

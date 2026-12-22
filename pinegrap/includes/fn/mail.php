@@ -2985,6 +2985,10 @@ function get_submitter_email_address($submitted_form_id)
 // have save-for-later enabled.
 function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $contact_id = 0, $require_save_for_later = false)
 {
+    // The record was just completed outside the site's form: a quiz gets its
+    // score now, before an e-mail or a page in it shows the record.
+    pg_cf_quiz_rescore($form_id);
+
     $custom_form = db_item(
         "SELECT
             page.page_id,

@@ -77,6 +77,21 @@ function test_workspace_channel_agent_line_words()
 		ws_channel_agent_line('deleted', 0, 'ci'), 'deleted, with no actor');
 }
 
+// A discussion speaks of itself, as its joining, leaving and renaming do.
+function test_workspace_channel_agent_line_words_in_a_discussion()
+{
+	$row = array('wake_rule' => 'all', 'wake_prefix' => '');
+
+	pg_assert_same(lang(array('string' => '{var:1} added the agent {var:2} to this discussion: {var:3}.', 'vars' => array('<@user:3>', '@ci', lang('wakes on every message')))),
+		ws_channel_agent_line('added', 3, 'ci', $row, 'thread'));
+	pg_assert_same(lang(array('string' => '{var:1} removed the agent {var:2} from this discussion.', 'vars' => array('<@user:3>', '@ci'))),
+		ws_channel_agent_line('removed', 3, 'ci', array(), 'thread'));
+
+	foreach (array('ws_channel_agent_save', 'ws_channel_agent_remove') as $function) {
+		pg_assert_true(strpos(ws_test_channel_agent_lines_body($function), "['kind']") !== false, $function . ' hands the line the kind');
+	}
+}
+
 // The screen, the API and the setup page call these functions; the line is
 // written in them, never in a caller.
 function test_workspace_channel_agent_lines_written_in_the_function()

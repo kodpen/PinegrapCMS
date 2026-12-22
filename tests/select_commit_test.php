@@ -149,3 +149,70 @@ function test_select_commit_list_quick_edit_waits_for_a_keyboard_pick()
 	pg_assert_true(preg_match("/control\\.addEventListener\\('blur', function \\(\\) \\{\\s*commit\\(state\\);/", $body) === 1,
 		'leaving the list still saves');
 }
+
+// The toolbar's filter lists send their form on change: a change made by a
+// key waits for Enter or for leaving the list (backend.src.js).
+function test_select_commit_filter_lists_wait_for_enter()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	if (preg_match('~// pg-filter-keys:start\n(.*?)// pg-filter-keys:end~s', $source, $match) !== 1) {
+		pg_assert_true(false, 'the filter list keys are in backend.src.js');
+
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'node is not installed');
+
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgfilter');
+	file_put_contents($file, $match[1] . <<<'JS'
+
+function Event(type) { this.type = type; }
+function run(mac, onchange, steps) {
+    var on = {}, log = [];
+    var doc = { addEventListener: function (type, f) { on[type] = f; } };
+    var el = { tagName: 'SELECT', multiple: false, value: 'a', getAttribute: function () { return onchange; } };
+    function fire(type, extra) {
+        var event = Object.assign({ type: type, target: el, stopped: false, preventDefault: function () {}, stopImmediatePropagation: function () { this.stopped = true; } }, extra || {});
+        if (on[type]) { on[type](event); }
+        if (type === 'change' && !event.stopped) { log.push(el.value); }
+    }
+    el.dispatchEvent = function (event) { fire(event.type); };
+    filterKeys(doc, mac, function () { log.push('sent'); });
+    steps.forEach(function (step) {
+        if (step.indexOf('=') === 0) { el.value = step.slice(1); fire('change'); }
+        else if (step === 'leave') { fire('focusout'); }
+        else if (step === 'press') { fire('pointerdown'); }
+        else { fire('keydown', { key: step }); }
+    });
+    return log.join(' ') + '|' + el.value;
+}
+var S = 'this.form.submit()';
+console.log(JSON.stringify([
+    run(false, S, ['ArrowDown', '=b', 'ArrowDown', '=c']),
+    run(false, S, ['ArrowDown', '=b', 'ArrowDown', '=c', 'Enter']),
+    run(false, S, ['ArrowDown', '=b', 'Tab', 'leave']),
+    run(false, S, ['ArrowDown', '=b', 'Escape', 'leave']),
+    run(false, S, ['ArrowDown', '=b', 'ArrowUp', '=a', 'Enter']),
+    run(false, S, ['press', '=b']),
+    run(false, S, [' ', '=b']),
+    run(true, S, ['ArrowDown', '=b']),
+    run(false, 'draw()', ['ArrowDown', '=b'])
+]));
+JS
+	);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array('|c', 'sent c|c', 'sent b|b', '|a', '|a', 'b|b', 'b|b', 'b|b', 'b|b'), json_decode(implode("\n", $out), true),
+		'held; Enter; leaving; Escape; back to the first; a pointer pick; a pick in the opened list; a Mac; another list: ' . implode("\n", $out));
+}

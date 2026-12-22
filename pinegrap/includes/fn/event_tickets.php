@@ -1031,7 +1031,9 @@ function pg_event_tickets_url($order_id)
 
     $base = defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY : '';
 
-    return $base . '/tickets.php?o=' . (int) $order_id . '&t=' . $token;
+    // The mail is written in the language the order was placed in; the page
+    // the link opens answers in it too.
+    return pg_tr_script_url($base . '/tickets.php?o=' . (int) $order_id . '&t=' . $token);
 }
 
 /**

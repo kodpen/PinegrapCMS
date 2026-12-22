@@ -109,7 +109,19 @@ software.cross_sell.init = function(request) {
             data: api_request,
             type: 'POST'});
 
+        // A request that failed was not answered, so the same one may be sent again.
+        get_cross_sell_items.fail(function() {
+            if (api_request === cross_sell.api_request) {
+                cross_sell.api_request = '';
+            }
+        });
+
         get_cross_sell_items.done(function(response) {
+
+            // If another request was sent meanwhile, then this answer is an old one.
+            if (api_request !== cross_sell.api_request) {
+                return;
+            }
 
             var api_response = JSON.stringify(response);
 

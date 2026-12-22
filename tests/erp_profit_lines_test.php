@@ -98,3 +98,37 @@ function test_erp_profit_order_lines_net_meets_the_header_figure()
 	pg_assert_same($header, erp_profit_lines_test_net(erp_order_lines($order, erp_order_charged_items($order, $items, false))));
 	pg_assert_same(array(), erp_order_charged_items($order, array($items[1]), false));
 }
+
+// A refund of an order without an invoice comes off the profit report's
+// revenue by its part without tax, as the order's own profit takes it.
+function test_erp_profit_order_refund_comes_off()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
+	$order = array('total' => 24000, 'gift_card_discount' => 0, 'tax' => 4000, 'refunded_amount' => 12000);
+
+	pg_assert_same(10000, erp_profit_order_refunded(20000, $order), 'half of the net went back');
+	pg_assert_same(2000, erp_profit_order_refunded(4000, $order), 'and half of the tax');
+	pg_assert_same(0, erp_profit_order_refunded(20000, array('refunded_amount' => 0) + $order), 'no refund');
+	pg_assert_same(20000, erp_profit_order_refunded(20000, array('refunded_amount' => 99999) + $order), 'never more than the amount');
+	pg_assert_same(0, erp_profit_order_refunded(0, array('total' => 0)), 'a free order');
+
+	foreach (array(array(23700, 5000, 4500, 3333), array(6000, 0, 1000, 6000), array(10000, 0, 0, 2500)) as $row) {
+		$order = array('total' => $row[0], 'gift_card_discount' => $row[1], 'tax' => $row[2], 'refunded_amount' => $row[3]);
+		$net = $row[0] + $row[1] - $row[2];
+
+		pg_assert_same(erp_order_profit_revenue($order), $net - erp_profit_order_refunded($net, $order), 'the same as the order profit');
+	}
+}
+
+// The header figure and the lines take the refund off alike.
+function test_erp_profit_order_refund_in_both_reads()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+
+	pg_assert_same('orders.tax', erp_profit_order_left_sql('orders.tax', false), 'a site without the column');
+	pg_assert_contains('LEAST((orders.total + orders.gift_card_discount), GREATEST(0, COALESCE(orders.refunded_amount, 0)))', erp_profit_order_left_sql('orders.tax', true));
+	pg_assert_contains('erp_profit_order_left_sql(', erp_profit_lines_test_function_body('erp_profit_uninvoiced_orders'));
+	pg_assert_contains('erp_allocate(erp_profit_order_refunded(', erp_profit_lines_test_function_body('erp_profit_order_lines'));
+}

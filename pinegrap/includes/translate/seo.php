@@ -619,6 +619,10 @@ function pg_tr_redirect_rewrite()
         // The rewrite works on attribute values, escaped in and out.
         $rewritten = html_entity_decode(pg_tr_rewrite_url(h($value), pg_tr_prefix(pg_tr_language()), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
+        // On to another script of the visitor's (the second sign-in step, the
+        // sign-up screen): it has no directory to carry the language.
+        $rewritten = pg_tr_redirect_script_url($rewritten, pg_tr_language());
+
         if ($rewritten !== $value) {
             header('Location: ' . $rewritten, true);
         }

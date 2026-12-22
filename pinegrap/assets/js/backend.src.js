@@ -641,6 +641,137 @@ window.pgSettingsFoldOpenKeys = function (scope) {
     }
 })();
 
+// A filter list that sends its form on change (the toolbar's Status, Group
+// and Products shown lists). An arrow key on a closed list changes it at
+// every step, so the first step reloaded the screen and the choices beyond
+// it could not be reached. A change made by a key waits for Enter or for
+// leaving the list; Escape puts the first choice back. The list takes the
+// focus again once the screen is back. On a Mac the arrow opens the list
+// and only a pick changes it, so nothing is held there.
+(function () {
+    // pg-filter-keys:start
+    function filterKeys(doc, mac, sent) {
+        var STEPS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
+        var keyed = null, held = null, first = '';
+
+        function sends(el) {
+            return !!el && el.tagName === 'SELECT' && !el.multiple && /submit/.test(el.getAttribute('onchange') || '');
+        }
+
+        function drop() {
+            keyed = null;
+            held = null;
+        }
+
+        function commit(el) {
+            var changed = el.value !== first;
+
+            drop();
+
+            if (changed) {
+                sent(el);
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        if (mac) {
+            return;
+        }
+
+        doc.addEventListener('keydown', function (event) {
+            var el = event.target;
+
+            if (!sends(el) || event.ctrlKey || event.metaKey) {
+                return;
+            }
+
+            if (event.key === 'Enter' && held === el) {
+                event.preventDefault();
+                commit(el);
+            } else if (event.key === 'Escape' && held === el) {
+                el.value = first;
+                drop();
+            } else if (STEPS.indexOf(event.key) !== -1 && !event.altKey || (event.key.length === 1 && event.key !== ' ')) {
+                if (keyed !== el && held !== el) {
+                    first = el.value;
+                }
+
+                keyed = el;
+            } else if (event.key !== 'Tab' && event.key !== 'Shift') {
+                // The list opens (Space, F4, Alt+Down): a pick in it goes at once.
+                keyed = null;
+            }
+        }, true);
+
+        doc.addEventListener('pointerdown', function () {
+            keyed = null;
+        }, true);
+
+        doc.addEventListener('change', function (event) {
+            if (keyed && keyed === event.target) {
+                held = keyed;
+                event.stopImmediatePropagation();
+            }
+        }, true);
+
+        doc.addEventListener('focusout', function (event) {
+            if (held && held === event.target) {
+                commit(held);
+            } else if (keyed === event.target) {
+                keyed = null;
+            }
+        }, true);
+    }
+    // pg-filter-keys:end
+
+    var STORE = 'pg.filter.focus';
+
+    filterKeys(document, /^Mac/.test(navigator.platform || ''), function (el) {
+        try {
+            if (el.id) {
+                window.sessionStorage.setItem(STORE, JSON.stringify([location.pathname, el.id]));
+            }
+        } catch (e) {
+            // Storage closed: the focus starts at the page's top.
+        }
+    });
+
+    $(function () {
+        var kept = null, el;
+
+        try {
+            kept = JSON.parse(window.sessionStorage.getItem(STORE) || 'null');
+            window.sessionStorage.removeItem(STORE);
+        } catch (e) {
+            // Storage closed: nothing was kept.
+        }
+
+        el = (kept && kept[0] === location.pathname) ? document.getElementById(kept[1]) : null;
+
+        if (el && (!document.activeElement || document.activeElement === document.body)) {
+            el.focus();
+        }
+    });
+})();
+
+// The height of the sticky save bar, for the window's bottom scroll padding
+// (backend.src.css): the bar has one row or, with three buttons on a phone,
+// three, and the control Tab brings in has to stop above it.
+$(function () {
+    var nav = document.querySelector('nav.buttons.navigation.position-sticky, .position-sticky > nav.buttons.navigation');
+    var bar = nav ? nav.closest('.position-sticky') : null;
+
+    if (!bar || typeof window.ResizeObserver !== 'function') {
+        return;
+    }
+
+    new window.ResizeObserver(function () {
+        var height = bar.offsetHeight + (parseFloat(window.getComputedStyle(bar).bottom) || 0);
+
+        document.documentElement.style.setProperty('--pg-save-bar-h', Math.ceil(height) + 'px');
+    }).observe(bar);
+});
+
 // The folded rows of a settings pane: a click on a row's head opens it and
 // folds the others, as one row is open at a time; a second click folds it.
 // pgSettingsFoldReveal() opens the row an element sits in, for every way
@@ -1497,6 +1628,12 @@ $(document).ready(function () {
                 e.preventDefault();
             }
         });
+
+        // A send another script stopped after this guard counted it
+        // (pg_form_keeper.js): the next press is a first one.
+        window.pgSubmitGuardForget = function (el) {
+            pg_sent.delete(el);
+        };
 
         // Back to this page from the history: everything on it can be sent
         // again.
@@ -13537,6 +13674,9 @@ var pgSettingsModal = (function () {
 
     function working() { return busy > 0; }
 
+    // For the page's leave question (assets/js/pg_form_keeper.js).
+    function unsaved() { return dirty; }
+
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
     // descendants only, so asking the dialog for .pg-sm found nothing.
@@ -14952,8 +15092,13 @@ var pgSettingsModal = (function () {
         // the top right with a padding of its own, so a shortened alert cannot
         // contain it and the button hangs out of the box.
         var alert = $('<div class="alert pg-alert-dismissible show mb-5" role="alert"></div>')
-            .addClass(tone)
-            .text(text);
+            .addClass(tone);
+
+        // A save can say several things (words() keeps them on their own
+        // lines): each stands on its own line, not in one run of text.
+        String(text).split('\n').forEach(function (line, index) {
+            $('<div></div>').addClass(index ? 'mt-2' : '').text(line).appendTo(alert);
+        });
 
         $('<button type="button" class="btn-close no-popover" data-bs-dismiss="alert"></button>')
             .attr('aria-label', say('close'))
@@ -14964,7 +15109,7 @@ var pgSettingsModal = (function () {
 
 
     function words(list) {
-        return (list && list.length) ? list.join(' ') : '';
+        return (list && list.length) ? list.join('\n') : '';
     }
 
 
@@ -15215,6 +15360,10 @@ var pgSettingsModal = (function () {
      *     where the operator was when a save asked for the pane again (send())
      */
     function load(key, place, after) {
+
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.know();
+        }
 
         // Tapping a second category before the first arrives is a normal
         // thing to do on a slow link. Both requests run, but only the newest
@@ -15506,7 +15655,7 @@ window.pgCodeEditorReady = function (markup, done) {
         // send the operator back with something to read. The endpoint hands it
         // over once, on the first pane the dialog asks for.
         if (response.errors && response.errors.length) {
-            notice(response.errors.join(' '), true, words(response.warnings));
+            notice(response.errors.join('\n'), true, words(response.warnings));
         } else {
             notice(words(response.notices), false, words(response.warnings));
         }
@@ -15682,13 +15831,39 @@ window.pgCodeEditorReady = function (markup, done) {
         if (asking) {
             asking.then(function (yes) {
                 if (yes) {
-                    send(button);
+                    sendSignedIn(button);
                 }
             });
             return;
         }
 
-        send(button);
+        sendSignedIn(button);
+    }
+
+
+    /**
+     * Sends the pane once the person is known to be signed in still, with
+     * the form token of the sign-in in force. Signed out, or cut off, the
+     * pane stays as it is and a dialog says why.
+     */
+    function sendSignedIn(button) {
+
+        if (!window.pgFormKeeper || working()) {
+            send(button);
+            return;
+        }
+
+        busy++;
+        setDirty(dirty);
+
+        window.pgFormKeeper.maySend(function () { save(button); }).then(function (yes) {
+            busy--;
+            setDirty(dirty);
+
+            if (yes) {
+                send(button);
+            }
+        });
     }
 
 
@@ -15802,7 +15977,7 @@ window.pgCodeEditorReady = function (markup, done) {
             load(pane, place).done(function (answer) {
                 if (answer && (answer.status === 'success')) {
 
-                    var later = ((answer.errors || []).join(' ') + ' ' + words(answer.warnings)).trim();
+                    var later = ((answer.errors || []).join('\n') + '\n' + words(answer.warnings)).trim();
 
                     if (later) {
                         notice(said, false, later);
@@ -15815,8 +15990,9 @@ window.pgCodeEditorReady = function (markup, done) {
 
         }).fail(function (xhr) {
 
+            // What was typed is only in this pane: the page is not loaded
+            // again over it.
             notice(complaint(xhr), true);
-            expired(xhr);
 
         }).always(function () {
 
@@ -16463,7 +16639,7 @@ window.pgCodeEditorReady = function (markup, done) {
     }
 
 
-    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
+    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh, unsaved: unsaved };
 })();
 
 

@@ -154,3 +154,126 @@ function test_workspace_wtable_import_values_download_round_trip()
 
 	unlink($path);
 }
+
+// A money column downloads as "Price (EUR)": the heading finds the column
+// again, never one in another currency.
+function test_workspace_wtable_import_values_money_heading()
+{
+	$known = array('EUR', 'USD');
+	$money = function ($name, $currency) {
+		return array('name' => $name, 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => $currency));
+	};
+	$columns = array(3 => $money('Price', 'EUR'), 4 => $money('Fee', ''), 5 => array('name' => 'Weight', 'type' => 'number', 'options' => array()));
+
+	$match = ws_wtable_import_match(array('price (eur)', 'Fee', 'Weight (USD)'), $columns, $known);
+	pg_assert_same(array(0 => 3, 1 => 4), $match['map'], 'found by the name before the currency');
+	pg_assert_same(array(), $match['reasons'], 'a number column has no currency to differ');
+
+	$match = ws_wtable_import_match(array('Price (USD)', 'Fee (EUR)', 'Price (NET)'), $columns, $known);
+	pg_assert_same(array(), $match['map'], 'dollars never fall into a euro column');
+	pg_assert_same(array('Price (USD)', 'Fee (EUR)', 'Price (NET)'), $match['unmatched']);
+	pg_assert_same(array(
+		0 => array('column' => 'Price', 'currency' => 'USD', 'column_currency' => 'EUR'),
+		1 => array('column' => 'Fee', 'currency' => 'EUR', 'column_currency' => ''),
+	), $match['reasons'], 'the reason is told for a currency, not for any three letters');
+	pg_assert_true(strpos(ws_wtable_import_reason_text($match['reasons'][0]), 'USD') !== false);
+
+	$named = array(6 => $money('Price', 'EUR'), 7 => array('name' => 'Price (EUR)', 'type' => 'text', 'options' => array()));
+	pg_assert_same(array(0 => 7), ws_wtable_import_match(array('Price (EUR)'), $named, $known)['map'], 'a column really called so wins');
+	$headings = ws_wtable_export_sheet($named, array())['headings'];
+	pg_assert_same(array('Price', 'Price (EUR)'), $headings, 'the download keeps the two apart');
+	pg_assert_same(array(0 => 6, 1 => 7), ws_wtable_import_match($headings, $named, $known)['map']);
+
+	$two = array(8 => $money('Price', 'USD'), 9 => $money('Price', 'EUR'));
+	pg_assert_same(array(0 => 9, 1 => 8), ws_wtable_import_match(array('Price (EUR)', 'Price (USD)'), $two, $known)['map'], 'one name in two currencies');
+}
+
+function test_workspace_wtable_import_values_money_heading_new_table()
+{
+	$known = array('EUR', 'USD');
+	$plan = function ($names, $rows, $types = array()) use ($known) {
+		return ws_wtable_import_plan($names, $rows, $types, $known);
+	};
+
+	pg_assert_same(array(array('index' => 0, 'name' => 'Price', 'type' => 'money', 'currency' => 'EUR')), $plan(array('Price (EUR)'), array(array('12.5'), array('8'))));
+	pg_assert_same('Price (NET)', $plan(array('Price (NET)'), array(array('12.5')))[0]['name'], 'no currency');
+	pg_assert_same('number', $plan(array('Price (NET)'), array(array('12.5')))[0]['type']);
+	pg_assert_same(array('Price (EUR)', 'text'), array_values(array_intersect_key($plan(array('Price (EUR)'), array(array('n/a')))[0], array('name' => 1, 'type' => 1))), 'no amounts');
+	pg_assert_same('Price (EUR)', $plan(array('Price (EUR)'), array(array('12.5')), array('Price (EUR)' => 'number'))[0]['name'], 'as a number the name keeps the currency');
+	pg_assert_same('Price (EUR)', $plan(array('Price (EUR)'), array(array('$12.5')))[0]['name'], 'amounts in another currency');
+	pg_assert_same(array('Price (EUR)', 'Price (USD)'), array_column($plan(array('Price (EUR)', 'Price (USD)'), array(array('1', '2'))), 'name'), 'two currencies keep their names');
+	pg_assert_same(array('decimals' => 2, 'currency' => 'EUR'), ws_wtable_import_options('money', array('12.5', '8'), 'EUR'));
+	pg_assert_same(array('decimals' => 3, 'currency' => 'USD'), ws_wtable_import_options('money', array('$1.2340', '8'), 'EUR'), 'the amounts\' own currency, three decimals kept');
+}
+
+// One column of each type out and back, where the decimal mark is a dot and
+// where it is a comma: 1.234 came back as 1234 on a comma site, and a date
+// before 1900 as another day from the workbook.
+function test_workspace_wtable_import_values_every_type_round_trip()
+{
+	$columns = array(
+		1 => array('name' => 'Name', 'type' => 'text', 'options' => array()),
+		2 => array('name' => 'Qty', 'type' => 'number', 'options' => array('decimals' => 3)),
+		3 => array('name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'EUR')),
+		4 => array('name' => 'Fuel', 'type' => 'money', 'options' => array('decimals' => 3, 'currency' => 'USD')),
+		5 => array('name' => 'Due', 'type' => 'date', 'options' => array('time' => false)),
+		6 => array('name' => 'At', 'type' => 'date', 'options' => array('time' => true)),
+		7 => array('name' => 'Done', 'type' => 'checkbox', 'options' => array()),
+		8 => array('name' => 'State', 'type' => 'status', 'options' => array('choices' => array(array('key' => 's1', 'label' => 'Open', 'color' => ''), array('key' => 's2', 'label' => 'Shut', 'color' => '')))),
+		9 => array('name' => 'Who', 'type' => 'person', 'options' => array()),
+		10 => array('name' => 'Record', 'type' => 'link', 'options' => array()),
+		11 => array('name' => 'Sizes', 'type' => 'list', 'options' => array('of' => 'number')),
+		12 => array('name' => 'Large', 'type' => 'number', 'options' => array('decimals' => 2)),
+		13 => array('name' => 'Sum', 'type' => 'formula', 'options' => array()),
+	);
+	$cells = array(
+		array(1 => 'C:\\dir\\', 2 => 1.234, 3 => 125050, 4 => 1234, 5 => '1890-05-06', 6 => '2026-10-29 09:07', 7 => true, 8 => 's1', 9 => 7, 10 => array('kind' => 'product', 'id' => 5), 11 => array(1.234, 2), 12 => 123456789012.34, 13 => 1.125),
+		array(1 => "line\nline 2", 2 => -12.345, 3 => -5, 4 => -1005, 5 => '1900-02-28', 6 => '2026-10-29 00:00', 7 => false, 8 => 's2', 9 => 7, 10 => array('kind' => 'form', 'id' => 8), 11 => array(2.5), 12 => 0.07, 13 => 2.5),
+		array(1 => '0532', 2 => 0.001, 3 => 99999999999999, 4 => 1234567, 5 => '2026-02-28', 6 => '1899-01-01 10:00', 7 => false, 8 => null, 9 => null, 10 => null, 11 => array(1234.567), 12 => 1000000.5, 13 => 3),
+	);
+	$options = array('Qty' => array('decimals' => 3), 'Price' => array('decimals' => 2, 'currency' => 'EUR'), 'Fuel' => array('decimals' => 3, 'currency' => 'USD'), 'Large' => array('decimals' => 2), 'Sum' => array('decimals' => 3));
+	$types = array('Name' => 'text', 'Qty' => 'number', 'Price' => 'money', 'Fuel' => 'money', 'Due' => 'date', 'At' => 'date', 'Done' => 'checkbox', 'State' => 'text', 'Who' => 'text', 'Record' => 'text', 'Sizes' => 'text', 'Large' => 'number', 'Sum' => 'number');
+	$path = tempnam(sys_get_temp_dir(), 'pg_test_');
+	$comma_before = ws_calc_decimal_comma();
+
+	foreach (array('dot' => false, 'comma' => true) as $mark => $comma) {
+		ws_calc_decimal_comma($comma);
+		$sheet = ws_wtable_export_sheet($columns, array_map(function ($row) { return array('cells' => $row); }, $cells), array(7 => array('name' => 'Ada')));
+		$files = array('table.csv' => ws_wtable_export_csv($sheet));
+
+		if (class_exists('ZipArchive')) {
+			pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, 'Table');
+			$files['table.xlsx'] = file_get_contents($path);
+		}
+
+		foreach ($files as $file => $bytes) {
+			$at = $file . ', decimal ' . $mark . ': ';
+			file_put_contents($path, $bytes);
+			$table = ws_wtable_import_file_table($path, $file, 10)['table'];
+			$names = ws_wtable_import_names(array_shift($table));
+			$match = ws_wtable_import_match($names, $columns, array('EUR', 'USD'));
+			pg_assert_same(array('Sum'), $match['unmatched'], $at . 'only the formula is left out');
+
+			foreach ($cells as $i => $stored) {
+				$checked = ws_wtable_row_cells_input($columns, ws_wtable_import_row_cells($table[$i], $match['map'], $columns, array('ada' => 7)));
+
+				foreach (array_diff_key($stored, array(13 => 1)) as $id => $value) {
+					pg_assert_same($value, $checked['cells'][$id] ?? null, $at . $columns[$id]['name'] . ' of row ' . ($i + 1) . ' ' . json_encode($checked['errors'] ?? array()));
+				}
+			}
+
+			foreach (ws_wtable_import_plan($names, $table, array(), array('EUR', 'USD')) as $column) {
+				if (isset($types[$column['name']])) {
+					pg_assert_same($types[$column['name']], $column['type'], $at . 'a new column ' . $column['name']);
+				}
+
+				if (isset($options[$column['name']])) {
+					pg_assert_same($options[$column['name']], ws_wtable_import_options($column['type'], array_column($table, $column['index']), $column['currency'] ?? ''), $at . 'the options of ' . $column['name']);
+				}
+			}
+		}
+	}
+
+	ws_calc_decimal_comma($comma_before);
+	unlink($path);
+}

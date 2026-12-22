@@ -97,13 +97,15 @@ function test_visitor_report_date_filter()
 	pg_assert_contains("lang('Please enter a valid date.')", $source, 'unreadable date rejected');
 }
 
-// The report's name is on the tab and in the breadcrumb, escaped.
+// The report's name is on the tab, escaped, and in the breadcrumb as stored:
+// output_header() escapes a crumb's label, so "Ali & Co" escaped here read
+// "Ali &amp; Co" in the strip.
 function test_visitor_report_name_shown()
 {
 	$source = visitor_report_filters_source();
 
 	pg_assert_contains("'title'=> lang('Visitor Report') . ': ' . h(\$output_visitor_report_name)", $source, 'tab title');
-	pg_assert_contains("array('label' => h(\$output_visitor_report_name))", $source, 'breadcrumb');
+	pg_assert_contains("array('label' => \$output_visitor_report_name)", $source, 'breadcrumb');
 	pg_assert_false(strpos($source, '$output_screen_name') !== false, 'unused screen name removed');
 }
 
