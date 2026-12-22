@@ -269,7 +269,7 @@ function pg_explorer_handle_delete_files($type, $request, $user)
 
         $file_id = (int) $file_id;
 
-        $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($file_id) . "'");
+        $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($file_id) . "'");
 
         if (!$file) {
             continue;
@@ -281,6 +281,13 @@ function pg_explorer_handle_delete_files($type, $request, $user)
         ) {
             log_activity(lang('access denied to delete files because user does not have access to file'), $_SESSION['sessionusername']);
             $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+            continue;
+        }
+
+        $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+        if ($live_theme_refusal !== '') {
+            $errors[] = $live_theme_refusal;
             continue;
         }
 

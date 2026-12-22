@@ -88,6 +88,26 @@ function pg_explorer_file_usage_setting_hits($config, $columns, $labels, $name)
     return $hits;
 }
 
+// The devices the file is the site's live theme for, one item each, linked to
+// the All Themes screen where another theme is activated when the viewer may
+// open it. None for a file that is not live. $file is a files row with its
+// two activated columns.
+function pg_explorer_file_usage_live_theme_items($file, $can_open)
+{
+    $labels = array(
+        'activated_desktop_theme' => lang('Activated for Desktop'),
+        'activated_mobile_theme' => lang('Activated for Mobile'));
+    $items = array();
+
+    foreach ($labels as $column => $label) {
+        if ((int) $file[$column] == 1) {
+            $items[] = array('name' => $label, 'note' => '', 'url' => $can_open ? 'view_themes.php' : '');
+        }
+    }
+
+    return $items;
+}
+
 // Whether the edit screen a hit would link to admits the viewer, so the
 // list keeps every name but links only where the screen will open; a hit
 // without a link is drawn as plain text. 'page' takes whether the page's
@@ -320,6 +340,16 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     };
 
     $usage_commerce = defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE;
+
+    // The site's live theme stands first: no content names it, the site is
+    // drawn with it, and the bin refuses it.
+    $usage_live_theme = db_item("SELECT activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . (int) $usage_file['id'] . "'");
+    $usage_live_items = $usage_live_theme ? pg_explorer_file_usage_live_theme_items($usage_live_theme, $usage_open('designer', false)) : array();
+
+    if ($usage_live_items) {
+        $usage_total += count($usage_live_items);
+        $usage_groups[] = array('label' => lang('Live theme of the site'), 'items' => $usage_live_items);
+    }
 
     // One source: a table, the columns worth scanning, and how to name
     // and reach what was found.

@@ -223,6 +223,63 @@ function pg_recycle_is_inside($folder_id)
     return pg_explorer_is_self_or_descendant($bin_id, $folder_id);
 }
 
+// Why a file stays out of the bin and is not deleted: it is the theme the
+// site is drawn with, the one activated for desktop or for mobile. Without it
+// every page on it loses its stylesheet. '' for any other file. $file is a
+// files row with its two activated columns.
+function pg_recycle_live_theme_refusal($file)
+{
+    if (
+        (is_array($file) == false)
+        || (((int) $file['activated_desktop_theme'] != 1) && ((int) $file['activated_mobile_theme'] != 1))
+    ) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} is the live theme of the site, so it cannot be deleted. First activate another theme in All Themes.',
+        'vars' => array(pg_explorer_own_name($file['name'], $file['id']))));
+}
+
+// The same for a folder, which takes its whole subtree along. $themes is
+// pg_recycle_live_themes_in() of the subtree.
+function pg_recycle_live_theme_folder_refusal($folder_name, $themes)
+{
+    if (count($themes) == 0) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach ($themes as $theme) {
+        $names[] = pg_explorer_own_name($theme['name'], $theme['id']);
+    }
+
+    return lang(array(
+        'string' => 'The folder {var:1} holds the live theme of the site ({var:2}), so it cannot be deleted. First activate another theme in All Themes.',
+        'vars' => array($folder_name, implode(', ', $names))));
+}
+
+// The live themes that lie in one of these folders.
+function pg_recycle_live_themes_in($folder_ids)
+{
+    $folder_ids = array_map('intval', $folder_ids);
+
+    if (count($folder_ids) == 0) {
+        return array();
+    }
+
+    $themes = db_items(
+        "SELECT id, name, activated_desktop_theme, activated_mobile_theme
+        FROM files
+        WHERE
+            (folder IN (" . implode(',', $folder_ids) . "))
+            AND ((activated_desktop_theme = '1') OR (activated_mobile_theme = '1'))
+        ORDER BY name");
+
+    return $themes ? $themes : array();
+}
+
 // Delete one files row together with everything that hangs off it — the
 // same side effects the files screen bulk delete performs.
 function pg_delete_file_record($file)
@@ -398,7 +455,7 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, 
     }
 
     // Files in this folder.
-    $files = db_items("SELECT id, name, design FROM files WHERE folder = '" . e($folder_id) . "'");
+    $files = db_items("SELECT id, name, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE folder = '" . e($folder_id) . "'");
 
     if ($files) {
         foreach ($files as $file) {
@@ -406,6 +463,14 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, 
                 $errors[] = lang('Design files in this folder can only be deleted by a designer or administrator.');
                 continue;
             }
+
+            $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+            if ($live_theme_refusal !== '') {
+                $errors[] = $live_theme_refusal;
+                continue;
+            }
+
             pg_delete_file_record($file);
             $removed++;
         }
@@ -456,7 +521,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
 
         case 'file':
 
-            $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
+            $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
             if (!$file) {
                 break;
@@ -469,6 +534,12 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
                 || (($file['design'] == 1) && ($user['role'] > 1))
             ) {
                 return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id))));
+            }
+
+            $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+            if ($live_theme_refusal !== '') {
+                return array('status' => 'error', 'message' => $live_theme_refusal);
             }
 
             pg_delete_file_record($file);

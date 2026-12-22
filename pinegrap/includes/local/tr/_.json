@@ -1779,6 +1779,7 @@
     "{var:1} is sleeping; an answer is expected after {var:2}.": "{var:1} uyuyor; yanıt {var:2} sonrasında bekleniyor.",
     "{var:1} is step {var:2}": "{var:1} artık {var:2}. adım",
     "{var:1} is the home page again.": "{var:1} yeniden ana sayfa.",
+    "{var:1} is the live theme of the site, so it cannot be deleted. First activate another theme in All Themes.": "{var:1} sitenin yayındaki teması, bu yüzden silinemez. Önce Tüm Temalar ekranında başka bir temayı etkinleştirin.",
     "{var:1} is too large.": "{var:1} çok büyük.",
     "{var:1} is too long.": "{var:1} çok uzun.",
     "{var:1} is typing…": "{var:1} yazıyor…",
