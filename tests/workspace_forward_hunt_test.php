@@ -128,3 +128,15 @@ function test_workspace_forward_cautions_where_few_read()
 
 	pg_assert_same(array_column($cases, 1), json_decode(implode('', $out), true), implode(', ', array_keys($cases)));
 }
+
+// A forward deleted for everyone kept its copies: other people's words, in
+// full, behind a message that says it was deleted.
+function test_workspace_forward_deleted_takes_its_copies()
+{
+	pg_assert_contains('DELETE FROM ws_message_forwards WHERE message_id =', pg_test_function_source('ws_forward_message_deleted'), 'its copies');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$start = strpos($source, 'function ws_message_delete($viewer');
+
+	pg_assert_contains('ws_forward_message_deleted((int) $message[\'id\'])', substr($source, (int) $start, 3000), 'a delete asks for it');
+}

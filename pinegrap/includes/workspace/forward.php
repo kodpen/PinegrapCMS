@@ -223,6 +223,23 @@ function ws_message_quotes_store($message_id, $quoted_ids)
 }
 
 /**
+ * A message deleted for everyone takes what it carried with it: the copies
+ * of a forward, which hold other people's words in full, and the list of the
+ * messages an answer answered. ws_message_delete() empties its text only.
+ *
+ * @param int $message_id
+ */
+function ws_forward_message_deleted($message_id)
+{
+    if (!ws_forwards_ready()) {
+        return;
+    }
+
+    db("DELETE FROM ws_message_forwards WHERE message_id = '" . (int) $message_id . "'");
+    db("DELETE FROM ws_message_quotes WHERE message_id = '" . (int) $message_id . "'");
+}
+
+/**
  * The other messages each of these answers, for the screen: who wrote them
  * and their first words.
  *
