@@ -1393,8 +1393,8 @@ function get_view_order_screen_content($properties)
                             <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['subtotal'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                         </tr>';
                         
-                    // if tax is on, prepare tax row
-                    if (ECOMMERCE_TAX == true) {
+                    // if tax is on or was charged, prepare tax row
+                    if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, $payment_period['tax'])) {
 
                         // If the tax is negative then set it to zero.  The tax
                         // might be negative if there are negative price products.
@@ -2437,7 +2437,7 @@ function get_view_order_screen_content($properties)
 
                     $payment_period['total'] = $payment_period['subtotal'];
 
-                    if (ECOMMERCE_TAX) {
+                    if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, $payment_period['tax'])) {
 
                         // If the tax is negative then set it to zero.  The tax
                         // might be negative if there are negative price products.
