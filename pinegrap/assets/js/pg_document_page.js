@@ -77,7 +77,8 @@
     function put(node, kind, text) {
         var n = contentOf(node, kind);
         if (n && text) {
-            n.props.text = escapeText(text);
+            // The paragraphs of one card or answer come apart by line breaks.
+            n.props.text = kind === 'paragraph' ? escapeText(text).replace(/\n/g, '<br>') : escapeText(text);
             n._filled = true;
         }
         return n;

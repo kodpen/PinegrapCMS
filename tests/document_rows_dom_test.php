@@ -297,3 +297,19 @@ JS
 		pg_assert_same(array(array('Short.', 'End.', 'picture:0'), 'Cards', true, false, '2 cards'), $out, 'the picture stays, the cards keep their words');
 	}
 }
+
+// The paragraphs of one card or answer stay apart in its field.
+function test_document_rows_field_of_several_paragraphs()
+{
+	$out = document_rows_dom_run(<<<'JS'
+start();
+readText('# Spa\n\nRest.\n\n## Rooms\n\n### Single\n\nOne bed.\n\nOne window.\n\n### Double\n\nTwo beds.\n\nTwo windows.');
+press(box.querySelectorAll('li')[1].querySelectorAll('button').filter(function (b) { return b.getAttribute('aria-label') === 'Show the words'; })[0]);
+return box.querySelectorAll('.pg-doc-field').map(function (f) { var e = f.querySelector('input, textarea'); return [e.tagName, e.value]; });
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('INPUT', 'Rooms'), array('INPUT', 'Single'), array('TEXTAREA', "One bed.\nOne window."), array('INPUT', 'Double'), array('TEXTAREA', "Two beds.\nTwo windows.")), $out, 'a one-line field drops the line break');
+	}
+}

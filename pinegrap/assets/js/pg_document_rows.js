@@ -562,7 +562,7 @@
             // A field being typed in keeps its focus over a redraw (the
             // proposals may arrive meanwhile).
             var act = document.activeElement;
-            var focus = (act && act.id && box.contains(act) && act.tagName === 'INPUT') ? [act.id, act.selectionStart, act.selectionEnd] : null;
+            var focus = (act && act.id && box.contains(act) && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA')) ? [act.id, act.selectionStart, act.selectionEnd] : null;
             st.mode = 'rows';
             var rows = st.rows;
             var kept = rows.filter(function (r) { return !r.out; }).length;
@@ -660,11 +660,14 @@
             wrap.className = 'pg-doc-fields';
             fields(row).forEach(function (f, n) {
                 var id = 'pg-doc-f-' + row.id + '-' + n;
+                // A one-line field would drop the breaks of a card or an
+                // answer of several paragraphs.
+                var lines = String(f[2] == null ? '' : f[2]).split('\n').length;
                 var div = document.createElement('div');
                 div.className = 'pg-doc-field';
                 div.innerHTML = '<label class="pg-field-label" for="' + id + '">' + esc(f[1] === 'heading' ? t.heading : t.fields[f[1]] || f[1]) + '</label>'
-                    + '<input type="text" class="pg-input" id="' + id + '">';
-                var input = div.querySelector('input');
+                    + (lines > 1 ? '<textarea class="pg-input" id="' + id + '" rows="' + Math.min(lines + 1, 8) + '"></textarea>' : '<input type="text" class="pg-input" id="' + id + '">');
+                var input = div.querySelector('input, textarea');
                 input.value = f[2] == null ? '' : f[2];
                 input.addEventListener('input', function () {
                     set(row, f[0], input.value);
