@@ -689,6 +689,76 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     }
 
     /**
+     * The status an answer takes when its database connection died while it
+     * was being made, or 0 to leave the answer as it is.
+     *
+     * The breaker only covers a connection that cannot be opened. One lost
+     * half way (a restart, a killed thread) ended in an error text under
+     * whatever status stood at that moment, mostly 200: a search engine reads
+     * that as the page's content and a payment or messaging service as
+     * "received", and never sends the message again. A 401 or a 404 decided
+     * without the table that would have said otherwise is no better. A
+     * redirect stays: it carries no content and the next request tells.
+     *
+     *   1053 ER_SERVER_SHUTDOWN          server shutdown in progress
+     *   1927 ER_CONNECTION_KILLED        connection was killed (MariaDB)
+     *   2006 CR_SERVER_GONE_ERROR        server went away
+     *   2013 CR_SERVER_LOST              lost during query
+     *   4031 ER_CLIENT_INTERACTION_TIMEOUT  closed by the server (MySQL 8)
+     *
+     * @param int $errno  mysqli_errno() of the request's connection
+     * @param int $status the status about to be sent
+     * @return int
+     */
+    function pg_db_guard_lost_status($errno, $status)
+    {
+        if (!in_array((int) $errno, array(1053, 1927, 2006, 2013, 4031), true)) {
+            return 0;
+        }
+
+        return ((int) $status >= 300 && (int) $status < 400) ? 0 : 503;
+    }
+
+    /**
+     * Runs when PHP is about to send the headers; see
+     * pg_db_guard_lost_status(). Costs one errno read on a healthy request.
+     *
+     * Registered on its own by pg_db_guard_check() for the requests that end
+     * before functions.php is loaded; afterwards pg_header_callbacks_run()
+     * (includes/fn/page_cache.php) replaces that registration and calls this
+     * last.
+     */
+    function pg_db_guard_lost_hook()
+    {
+        if (!class_exists('db', false) || !isset(db::$con) || !is_object(db::$con)) {
+            return;
+        }
+
+        try {
+            $errno = (int) @mysqli_errno(db::$con);
+        } catch (Throwable $e) {
+            // A connection closed on purpose has nothing to report.
+            return;
+        }
+
+        $status = pg_db_guard_lost_status($errno, (int) http_response_code());
+
+        if ($status === 0) {
+            return;
+        }
+
+        // An address such as /logo.png is kept by its extension on some
+        // caches, so the answer says itself that it must not be.
+        foreach (array('ETag', 'Last-Modified', 'Expires', 'Pragma') as $name) {
+            header_remove($name);
+        }
+
+        http_response_code($status);
+        header('Retry-After: ' . pg_db_guard_window());
+        header('Cache-Control: no-store, max-age=0');
+    }
+
+    /**
      * What kind of answer the caller can read: 'text' for the command line,
      * 'api' for the Site API (integration.php) and the MCP server, 'json' for
      * the panel's api.php and a script's fetch, 'html' for a browser.
@@ -1488,5 +1558,9 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         }
 
         pg_ban_shield_check();
+
+        if (!headers_sent() && function_exists('header_register_callback')) {
+            header_register_callback('pg_db_guard_lost_hook');
+        }
     }
 }

@@ -254,3 +254,35 @@ function test_db_guard_hard_failure_is_logged_not_shown()
 	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$connect_errno", $core);
 	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$router_connect_errno", $router);
 }
+
+// A connection that dies while a request is being answered: every answer but
+// a redirect becomes a 503, so neither a search engine nor a payment service
+// takes the half-made answer for a finished one.
+function test_db_guard_lost_status()
+{
+	foreach (array(2006, 2013, 1053, 1927, 4031) as $errno) {
+		pg_assert_same(503, pg_db_guard_lost_status($errno, 200), 'a 200 after error ' . $errno);
+	}
+
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 401), 'a key that could not be read is not a refusal');
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 404), 'a record that could not be read is not missing');
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 500));
+	pg_assert_same(0, pg_db_guard_lost_status(2006, 302), 'a redirect keeps its status');
+	pg_assert_same(0, pg_db_guard_lost_status(2006, 304));
+	pg_assert_same(0, pg_db_guard_lost_status(0, 200), 'a healthy connection changes nothing');
+	pg_assert_same(0, pg_db_guard_lost_status(1064, 200), 'a wrong statement is not an outage');
+	pg_assert_same(0, pg_db_guard_lost_status(1213, 500), 'a deadlock is not an outage');
+}
+
+// PHP keeps one header callback, so the shared list has to run the guard's
+// as well, and after the others: they may still set cookies or a status.
+function test_db_guard_lost_hook_is_registered()
+{
+	$guard = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+	$cache = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+
+	pg_assert_true(strpos($guard, "header_register_callback('pg_db_guard_lost_hook')") !== false, 'the guard registers its hook');
+
+	$run = substr($cache, strpos($cache, 'function pg_header_callbacks_run()'), 700);
+	pg_assert_true(strpos($run, 'pg_db_guard_lost_hook') > strpos($run, 'foreach'), 'the shared list ends with the guard\'s hook');
+}
