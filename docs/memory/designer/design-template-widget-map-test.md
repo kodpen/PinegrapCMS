@@ -18,8 +18,9 @@ module: design_template_widget_map
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
 ## What is on the list?
-- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down. Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Florist, Coworking, Market ([[design-template-market-listings]]), Museum ([[design-template-music-school-museum-features]]) and two of Events ([[design-template-events-map-news]]).
-- It began as the census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (its shoot deposits), both listed by the shop since 2.2.0, whose prices the census's name match missed.
+- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down.
+- Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Florist, Coworking, Market ([[design-template-market-listings]]), Museum ([[design-template-music-school-museum-features]]), Theatre ([[design-template-theatre-shop-prices]]) and two of Events ([[design-template-events-map-news]]).
+- It began as the census's 18 templates, and theatre, museum and photo (all listed by the shop since 2.2.0), whose prices the census's name match missed.
 - Pages beyond the census's: bakery cakes.
 
 ## Which blocks are allowed by name?
