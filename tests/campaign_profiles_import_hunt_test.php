@@ -177,3 +177,42 @@ function test_campaign_profiles_import_tells_an_unchanged_row()
 	pg_assert_true(($asked !== false) && ($update !== false) && ($asked < $update), 'the import asks before it writes');
 	pg_assert_contains('action_item_id, subject, format, body, page_id,', $source, 'the stored body is read to compare');
 }
+
+// With the shop switched off every row of a profile with an order action was
+// refused, so an exported file could not bring back a changed subject. The
+// stored action stays, as on the edit screen and in the API; a new profile
+// and a row that changes to an order action are refused as before.
+function test_campaign_profiles_import_keeps_the_order_action_with_the_shop_off()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+	$stored = strpos($source, "\$stored_action = \$existing_profile ? (string) \$existing_profile['action'] : '';");
+	$check = strpos($source, "\$commerce = USER_MANAGE_ECOMMERCE && !pg_shop_choice_refused(\$action, array(\$action), \$stored_action);");
+	$values = strpos($source, 'pg_email_campaign_profile_values_problem($values, $commerce)');
+
+	pg_assert_true($stored !== false, 'the stored action is read from the database row, a new profile has none');
+	pg_assert_true(($check !== false) && ($stored < $check), 'the shop\'s switch is asked with the stored action, the user\'s right as before');
+	pg_assert_true(($values !== false) && ($check < $values), 'the row is checked with the answer');
+
+	$reason = function ($action, $stored, $on) {
+		return pg_email_campaign_profile_values_problem(array(
+			'name' => 'Shipped',
+			'enabled' => '1',
+			'action' => $action,
+			'action_item_id' => '0',
+			'format' => 'plain_text',
+			'from_email_address' => 'shop@example.com',
+			'schedule_time' => '',
+			'schedule_length' => '1',
+			'schedule_unit' => 'days',
+			'schedule_period' => 'after',
+			'schedule_base' => 'action',
+			'purpose' => 'commercial',
+		), !pg_shop_choice_refused($action, array($action), $stored, $on));
+	};
+	$refused = lang('Sorry, you do not have access to that action.');
+
+	pg_assert_same('', $reason('order_shipped', 'order_shipped', false), 'the stored action is kept');
+	pg_assert_same($refused, $reason('order_shipped', '', false), 'a new profile');
+	pg_assert_same($refused, $reason('order_shipped', 'order_completed', false), 'a change to another order action');
+	pg_assert_same('', $reason('order_shipped', '', true), 'the shop is on');
+}
