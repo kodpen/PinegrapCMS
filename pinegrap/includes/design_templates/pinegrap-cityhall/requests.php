@@ -208,11 +208,14 @@ $meeting_row = function ($staff) use ($cy_record_row, $sample_subject, $sample_t
 
 // A detail of the record's card: the label, then the value. $value is
 // either the value's props (its sample text and binding) or, with
-// $children, the nodes it is made of.
+// $children, the nodes it is made of. An empty value takes its label with
+// it; nodes are judged by their own pg-field-value element.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -749,6 +752,9 @@ $request_widgets = array(
                 $detail(lang('Department'), '', lang('Department'), $bound($sample_department, 'department')),
                 $detail(lang('Resident'), '', lang('Resident'), $resident_name(), true),
                 $detail(lang('Photo or Document'), 'text-break', lang('Photo or Document'), array(
+                    // A link counts as content even without an address, so the
+                    // file itself is the value the row is judged by.
+                    $span('street-light.jpg', 'pg-field-value d-none', lang('Value'), $bind('photo')),
                     $link('street-light.jpg', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'photo', 'text' => 'photo'))),
                 ), true),
