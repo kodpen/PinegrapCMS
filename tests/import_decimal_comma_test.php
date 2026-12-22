@@ -49,7 +49,10 @@ function test_contact_and_user_imports_read_the_commission_rate()
 
 	$contacts = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
 	pg_assert_same(2, substr_count($contacts, '$contact_values($row, $line)'), 'both contact import modes read the cells');
-	pg_assert_true(strpos($contacts, 'pg_import_contact_value(') !== false, 'through the contact cell reader');
+	pg_assert_true(strpos($contacts, 'pg_contact_import_value(') !== false, 'through the contact import cell reader');
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php';
+	pg_assert_same(array('value' => '12.50', 'problem' => ''), pg_contact_import_value('affiliate_commission_rate', ' 12,5 ', 0, 'Rate'), 'contact import rate cell');
 
 	$users = file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 	pg_assert_true(strpos($users, 'pg_user_import_contact_row(') !== false, 'user import reads the contact cells through the shared reader');
