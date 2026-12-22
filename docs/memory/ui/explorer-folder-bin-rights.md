@@ -15,4 +15,4 @@ description: Who may send a folder to the File Manager's Recycle Bin: the subtre
 ## What does the delete window show?
 - `explorer_delete_check` lists its blockers for a permanent delete only; in bin mode the window lets the name be typed and the server's refusal comes back as the toast.
 
-Related: docs/memory/ui/explorer-bin-keys.md, docs/memory/core/recycle-bin-purge-rights.md
+Related: docs/memory/ui/explorer-live-theme-refusal.md, docs/memory/ui/explorer-bin-keys.md, docs/memory/core/recycle-bin-purge-rights.md

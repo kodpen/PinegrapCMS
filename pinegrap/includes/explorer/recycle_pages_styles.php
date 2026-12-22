@@ -99,7 +99,7 @@ function pg_recycle_page($page_id, $user)
 // permanent one; the caller takes that path itself.
 function pg_recycle_file($file_id, $user)
 {
-    $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e((int) $file_id) . "'");
+    $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e((int) $file_id) . "'");
 
     if (!$file) {
         return array('status' => 'error', 'message' => lang('File not found'));
@@ -111,6 +111,12 @@ function pg_recycle_file($file_id, $user)
 
     if ((check_edit_access($file['folder']) == false) || (($file['design'] == 1) && ($user['role'] > 1))) {
         return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name'])));
+    }
+
+    $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+    if ($live_theme_refusal !== '') {
+        return array('status' => 'error', 'message' => $live_theme_refusal);
     }
 
     $bin_id = (int) pg_recycle_folder_id(true);

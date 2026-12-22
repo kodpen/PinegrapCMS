@@ -5207,6 +5207,7 @@
     "The folder {var:1} could not be created.": "{var:1} klasörü oluşturulamadı.",
     "The folder {var:1} could not be read, so the files of the site were kept.": "{var:1} klasörü okunamadı, bu yüzden sitenin dosyaları korundu.",
     "The folder {var:1} has been created with a copy of {var:2} page(s). Files and sub-folders were not copied.": "{var:1} klasörü {var:2} sayfanın kopyasıyla oluşturuldu. Dosyalar ve alt klasörler kopyalanmadı.",
+    "The folder {var:1} holds the live theme of the site ({var:2}), so it cannot be deleted. First activate another theme in All Themes.": "{var:1} klasöründe sitenin yayındaki teması ({var:2}) var, bu yüzden silinemez. Önce Tüm Temalar ekranında başka bir temayı etkinleştirin.",
     "The folder's style": "Klasörün stili",
     "The folders and files the web server cannot write to will be set to 0777 / 0666. On a server shared with other accounts this lets them write there too; on a server that is yours alone it costs nothing.": "Web sunucusunun yazamadığı klasör ve dosyalar 0777 / 0666 yapılacak. Başka hesaplarla paylaşılan bir sunucuda bu onların da oraya yazabilmesi demektir; yalnız size ait bir sunucuda hiçbir bedeli yoktur.",
     "The folders could not be loaded.": "Klasörler yüklenemedi.",

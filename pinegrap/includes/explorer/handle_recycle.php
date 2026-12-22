@@ -142,6 +142,15 @@ function pg_explorer_handle_delete_check($type, $request, $user)
         }
     }
 
+    // The site's live theme keeps its folder.
+    $live_theme_refusal = pg_recycle_live_theme_folder_refusal(
+        pg_explorer_own_name($folder['folder_name'], $folder_id),
+        pg_recycle_live_themes_in($folder_ids));
+
+    if ($live_theme_refusal !== '') {
+        $blockers[] = $live_theme_refusal;
+    }
+
     $page_ids = array();
     foreach ($pages as $page) {
         $page_ids[] = (int) $page['page_id'];
@@ -216,6 +225,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
     $bin_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($bin_id) . "'");
     $binned = 0;
     $errors = array();
+    $live_theme_refused = false;
 
     foreach ($items as $item) {
 
@@ -238,7 +248,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
             case 'file':
 
-                $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
+                $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
                 if (!$file) {
                     break;
@@ -250,6 +260,15 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     || pg_recycle_is_inside($file['folder'])
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
+                    break;
+                }
+
+                // Refused on its own; the rest of the selection still goes.
+                $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+                if ($live_theme_refusal !== '') {
+                    $errors[] = $live_theme_refusal;
+                    $live_theme_refused = true;
                     break;
                 }
 
@@ -327,13 +346,13 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 // A folder carries its whole subtree into the bin, and the
                 // daily purge deletes it later for the software, so what
                 // its pages and design files need is asked here.
+                $subtree_ids = array();
+
+                foreach (pg_explorer_subtree_bottom_up(pg_explorer_folder_map(), $item_id) as $subtree_entry) {
+                    $subtree_ids[] = (int) $subtree_entry['id'];
+                }
+
                 if ((int) $user['role'] > 1) {
-
-                    $subtree_ids = array();
-
-                    foreach (pg_explorer_subtree_bottom_up(pg_explorer_folder_map(), $item_id) as $subtree_entry) {
-                        $subtree_ids[] = (int) $subtree_entry['id'];
-                    }
 
                     $subtree_sql = implode(',', $subtree_ids);
 
@@ -346,6 +365,17 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                         $errors[] = $folder_refusal;
                         break;
                     }
+                }
+
+                // The live theme does not leave with its folder either.
+                $live_theme_refusal = pg_recycle_live_theme_folder_refusal(
+                    pg_explorer_own_name($folder['folder_name'], $item_id),
+                    pg_recycle_live_themes_in($subtree_ids));
+
+                if ($live_theme_refusal !== '') {
+                    $errors[] = $live_theme_refusal;
+                    $live_theme_refused = true;
+                    break;
                 }
 
                 $original_parent_id = (int) $folder['folder_parent'];
@@ -410,6 +440,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
         'request' => $type,
         'binned' => $binned,
         'errors' => $errors,
+        'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => (count($errors) > 0)
             ? implode(' ', $errors)
             : lang(array('string' => '{var:1} item(s) moved to the Recycle Bin', 'vars' => $binned))));
@@ -1015,6 +1046,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
     // Pages refused for their submitted forms: the explorer offers the Forms
     // screen, where those submissions are deleted.
     $forms_page_ids = array();
+    $live_theme_refused = false;
 
     foreach ($items as $item) {
 
@@ -1038,6 +1070,10 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
             $errors[] = $result['message'];
         }
 
+        if (!empty($result['live_theme_refused'])) {
+            $live_theme_refused = true;
+        }
+
         if (isset($result['forms_page_id'])) {
             $forms_page_ids[] = (int) $result['forms_page_id'];
         }
@@ -1057,6 +1093,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'deleted' => $deleted,
         'errors' => array_values(array_unique($errors)),
         'forms_page_ids' => array_values(array_unique($forms_page_ids)),
+        'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)));
 }
 

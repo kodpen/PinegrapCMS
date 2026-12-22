@@ -1539,6 +1539,7 @@
     "Live since {var:1}": "{var:1} tarihinden beri yayında",
     "Live stories whose publication time has not come yet, the next first.": "Yayın zamanı henüz gelmemiş yayındaki yazılar; sıradaki önce.",
     "Live streaming": "Canlı yayın",
+    "Live theme of the site": "Sitenin yayındaki teması",
     "Live topics still waiting for a first reply, the oldest first.": "Hâlâ ilk yanıtını bekleyen yayındaki konular, en eskiler önce.",
     "Live · v{var:1}": "Yayında · v{var:1}",
     "Live, but no publication time": "Yayında ama yayın zamanı yok",
