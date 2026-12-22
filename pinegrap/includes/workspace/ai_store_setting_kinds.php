@@ -843,8 +843,45 @@ function ws_ai_setting_show($type, $name, $value)
         return null;
     }
 
-    $ids = array_filter(array_map('intval', (array) $value));
-    $names = empty($ids) ? array() : (array) db_values("SELECT name FROM " . $tables[$name] . " WHERE id IN (" . implode(',', $ids) . ") ORDER BY name");
+    $ids = ws_ai_setting_ids($value);
+    $rows = empty($ids) ? array() : (array) db_items("SELECT id, name FROM " . $tables[$name] . " WHERE id IN (" . implode(',', $ids) . ") ORDER BY name");
+
+    return ws_ai_setting_names($ids, $rows);
+}
+
+/**
+ * The ids a field names, read as ws_ai_setting_params() reads them ("#4" is
+ * 4), so the card shows every one that is written. Pure.
+ *
+ * @param mixed $value an id or a list of id lines
+ * @return int[]
+ */
+function ws_ai_setting_ids($value)
+{
+    return array_values(array_filter(array_map(function ($id) {
+        return (int) ltrim((string) $id, '#');
+    }, (array) $value)));
+}
+
+/**
+ * Records by name, one that is gone or has no name by its number. Pure but
+ * for lang().
+ *
+ * @param int[]   $ids
+ * @param array[] $rows id, name
+ * @return string
+ */
+function ws_ai_setting_names($ids, $rows)
+{
+    $names = array();
+
+    foreach ($rows as $row) {
+        $names[(int) $row['id']] = (trim((string) $row['name']) !== '') ? (string) $row['name'] : '#' . (int) $row['id'];
+    }
+
+    foreach ($ids as $id) {
+        $names += array($id => '#' . $id);
+    }
 
     return empty($names) ? lang('(empty)') : implode(', ', $names);
 }
