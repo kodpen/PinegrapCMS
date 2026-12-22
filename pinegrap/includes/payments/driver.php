@@ -900,10 +900,55 @@ function pg_payment_call($key, $operation, $args = array())
         // An exception from an SDK's network layer has not said what the
         // service did with the request: a dropped connection after the
         // request went out looks the same as one that never left.
-        return pg_payment_unclear(
+        $answer = pg_payment_unclear(
             lang('The payment service could not be reached.'),
             $raw);
+
+        pg_payment_keep_record($key, $operation, $answer);
+
+        return $answer;
     }
 
-    return pg_payment_answer($operation, $answer);
+    $answer = pg_payment_answer($operation, $answer);
+    pg_payment_keep_record($key, $operation, $answer);
+
+    return $answer;
+}
+
+/**
+ * Whether the caller has something to write down that the service will not
+ * tell again: it did what was asked, or may have.
+ *
+ * @param array $answer pg_payment_answer()
+ * @return bool
+ */
+function pg_payment_must_record($answer)
+{
+    return !empty($answer['success']) || !empty($answer['unclear']);
+}
+
+/**
+ * Makes sure the database can take the outcome of an operation. A service
+ * takes seconds to answer, and a database restarted meanwhile left a card
+ * that was charged with no order, or a renewal the next run charged again.
+ * A visitor is kept waiting for 20 seconds at most, a scheduled job for two
+ * minutes; if the database stays away the error log keeps the payment's
+ * number, the only trace there can be.
+ *
+ * @param string $key
+ * @param string $operation
+ * @param array  $answer    pg_payment_answer()
+ * @return void
+ */
+function pg_payment_keep_record($key, $operation, $answer)
+{
+    if (!pg_payment_must_record($answer) || !function_exists('pg_db_guard_wait_back')) {
+        return;
+    }
+
+    if (!pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20)) {
+        @error_log('Pinegrap: the database was lost during a payment and its outcome could not be recorded: '
+            . $key . ' ' . $operation . ', ' . (!empty($answer['success']) ? (string) ($answer['status'] ?? '') : 'unclear')
+            . ', transaction ' . (string) ($answer['transaction_id'] ?? ''));
+    }
 }

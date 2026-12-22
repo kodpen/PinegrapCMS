@@ -454,6 +454,12 @@ function pg_header_callbacks_run()
             call_user_func($callback);
         }
     }
+
+    // Last, over whatever status the others left: this registration replaced
+    // the one the guard had made for itself (includes/db_guard.php).
+    if (function_exists('pg_db_guard_lost_hook')) {
+        pg_db_guard_lost_hook();
+    }
 }
 
 /**
