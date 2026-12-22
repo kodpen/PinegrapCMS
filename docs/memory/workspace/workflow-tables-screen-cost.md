@@ -35,7 +35,7 @@ description: What a Data table's page (workspace_wtables.php) costs: queries, CP
 - The page of rows is read for the Table view alone; Calendar and Gallery take the filtered rows already read.
 
 ## What is left?
-- A sort, a filter, "All rows" totals, Calendar, Gallery and the Board's read take every row (at most 5,000): 250 ms of CPU, by design (`workflow-tables-query.md`).
+- A sort, a filter, "All rows" totals, Calendar, Gallery and the Board's read take every row (at most 5,000): 250 ms of CPU, by design (`workflow-tables-query.md`). With "All rows" a cell saved in the grid reads them too; with "Rows shown" only the rows on the screen.
 - `ws_canvas_uses()` reads a message for each canvas bound to a table.
 - No index is asked for: the only reads without a key go over the shares and the columns of all tables, both small.
 

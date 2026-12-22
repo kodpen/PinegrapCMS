@@ -17,7 +17,7 @@ description: A Data table's page in the rounder look (RL9, #13362): the head und
 ## What are the "#" column and the totals lines?
 - "#" (`.ws-wt-num`) is as wide as the handle and the number (width 1 %, start-aligned) and stays in view; no other column stays in view at any width.
 - While the grid is scrolled sideways (`data-ws-wt-scrolled`, set by the screen's script on scroll) the first cell of every row, head and totals included, has a line and a 6 px soft shadow on its inner side (`ws_wtable_grid_style()`); none at rest. The totals word's ground stands over it. Before #16110 the passing cells ran into the numbers with no edge.
-- The totals lines come from `ws_wtable_grid_totals_foot()` (`wtable_screen_grid.php`, pure): the word ("Sum", "Average", "Smallest", "Largest") in the "#" cell, drawn out of it at the grid's left edge (`.ws-wt-total-name > span`, absolute, the cell's background) so it never widens "#"; the whole line in the meta text style. A line with no figure in any column is not drawn; none, no `tfoot`.
+- The totals lines come from `ws_wtable_grid_totals_foot()` (`wtable_screen_grid.php`, pure; its caller for the page and a saved cell is `ws_wtable_grid_totals_html()`): the word ("Sum", "Average", "Smallest", "Largest") in the "#" cell, drawn out of it at the grid's left edge (`.ws-wt-total-name > span`, absolute, the cell's background) so it never widens "#"; the whole line in the meta text style. A line with no figure in any column is not drawn; none, no `tfoot`.
 - Before, the words stood right-aligned in "#" and widened it, leaving an empty band before every row's number.
 
 ## What pins it?

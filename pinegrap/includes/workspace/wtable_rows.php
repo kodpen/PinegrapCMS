@@ -655,6 +655,33 @@ function ws_wtable_rows($table_id, $columns = null)
 }
 
 /**
+ * Some rows of a table by their ids, in the table's order, as read; an id
+ * the table does not have is left out.
+ *
+ * @param int   $table_id
+ * @param array $columns ws_wtable_columns()
+ * @param int[] $ids
+ * @return array[]
+ */
+function ws_wtable_rows_by_id($table_id, $columns, $ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ids));
+
+    if (!ws_wtables_ready() || ((int) $table_id <= 0) || empty($ids)) {
+        return array();
+    }
+
+    $bound = ws_wtable_formulas_bound($columns);
+    $rows = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_wtable_rows WHERE id IN (" . implode(',', $ids) . ") AND table_id = '" . (int) $table_id . "' ORDER BY position, id") as $record) {
+        $rows[] = ws_wtable_row_out($record, $columns, $bound);
+    }
+
+    return $rows;
+}
+
+/**
  * Where the rows after the last row of a page begin, as SQL: past its
  * position, or, given its id too, past it in (position, id) order. Two rows
  * added at the same moment can share a position; by position alone the

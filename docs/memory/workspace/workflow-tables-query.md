@@ -16,9 +16,8 @@ description: The table screen's query bar, sort and totals line, and the rows AP
 - A column heading's menu has Sort ascending and Sort descending (`workflow-tables-grid-order.md`). With conditions the heading reads "N of M rows" and an empty result says "No row meets the conditions".
 - Paging: without a query, by position and the last row's id (`?after=&after_id=`, `ws_wtable_screen_after_qs()`; two rows may share a position, and paging by position alone hid the second before PR #10370); with one, by offset (`?from=`). Edit, Cancel and the pager keep the query and the page.
 
-## What is the totals line?
-- A `tfoot` of four lines (Sum, Average, Smallest, Largest) under each number, money and formula column (`ws_wtable_rows_totals()`), shown when the page has rows. Money in the column's decimals and currency, its average already a rounded minor unit.
-- A switch: "Rows shown" (default, the page) or "All rows" / "All matching rows" (`totals=all`, every row the query keeps, which reads the whole table).
+## Where are the totals?
+- The lines under the grid, their switch and how they follow a saved cell: `workflow-tables-totals.md`.
 
 ## How does the API take it?
 - `workspace.table_rows.list` gains `where` (JSON text, max 4000), `join`, `sort`, `dir`; values in the engine's form (money in minor units, a status by key), as the flow box takes them. The MCP tool reads the same params.
