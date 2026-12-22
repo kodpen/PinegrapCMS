@@ -53,7 +53,7 @@ function test_music_merch_pages_need_the_shop()
 {
 	$d = _test_mum_load();
 	pg_assert_same(array('pages', 'widgets', 'catalog'), array_keys($d['part']), 'the part returns pages, widgets and the catalog');
-	pg_assert_same(array('merch', 'product', 'cart', 'checkout', 'order', 'email_order'), array_keys($d['pages']));
+	pg_assert_same(array('merch', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order'), array_keys($d['pages']));
 	pg_assert_same(_test_mu_shop_keys(), array_keys($d['pages']), 'the shop pages are the template\'s shop keys');
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_same('ecommerce', $p['requires'] ?? '', "$key needs the shop");

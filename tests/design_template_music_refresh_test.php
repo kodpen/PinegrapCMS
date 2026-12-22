@@ -74,6 +74,6 @@ function test_music_release_ratings()
 function test_music_features_and_version()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-music');
-	pg_assert_same(array('forms', 'calendars', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the calendars and the tickets');
+	pg_assert_same(array('forms', 'calendars', 'commerce', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the calendars, the shop and the tickets');
 	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
 }
