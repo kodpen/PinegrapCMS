@@ -402,6 +402,38 @@ function pg_payment_notify_refund_wait()
 }
 
 /**
+ * Waits for a checkout that is still writing the order a payment is for. A
+ * card charged without the bank's page is written on its order only after
+ * the service has answered, and the service's message can come first: the
+ * order is then incomplete and keeps no payment. It is read again each
+ * second, as long as pg_payment_notify_refund_wait(), until the checkout has
+ * written it; an order that stays so is one whose checkout never learned of
+ * the payment.
+ *
+ * @param array      $answer pg_payment_answer() of notify()
+ * @param array|null $order  pg_payment_notify_order()
+ * @param callable   $read   answers the order's row as it is now
+ * @param callable   $pause  waits a second
+ * @return array|null the order as last read
+ */
+function pg_payment_notify_wait_placed($answer, $order, $read, $pause)
+{
+    for ($second = 0; $second < pg_payment_notify_refund_wait(); $second++) {
+        if (!is_array($order)
+            || !in_array($answer['status'], array('paid', 'authorized'), true)
+            || ((string) $order['status'] !== 'incomplete')
+            || ((string) $order['transaction_id'] !== '')) {
+            return $order;
+        }
+
+        call_user_func($pause);
+        $order = call_user_func($read);
+    }
+
+    return $order;
+}
+
+/**
  * Whether a refund a notify() answer reports is one the order already
  * records: its amount (integer hundredths, everything refunded on the
  * payment so far: Stripe's amount_refunded is cumulative) is above 0 and not
@@ -666,6 +698,13 @@ function pg_payment_callback_receive()
 
         $order = pg_payment_notify_order($answer);
     }
+
+    $order = pg_payment_notify_wait_placed($answer, $order, function () use ($answer) {
+        return pg_payment_notify_order($answer);
+    }, function () {
+        sleep(1);
+    });
+
     // The currency the order's amounts are in: its charged one, else the base.
     $outcome = pg_payment_notify_outcome($key, $answer, $order, pg_order_amount_currency(is_array($order) ? $order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
 

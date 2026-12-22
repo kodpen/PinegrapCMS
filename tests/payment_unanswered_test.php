@@ -298,3 +298,51 @@ function test_payment_silent_second_payment_of_an_order_is_told_to_the_staff()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 	pg_assert_contains('"id, status, transaction_id, reference_code, payment_method, total, "', $source, 'the receiver reads the code');
 }
+
+/* ---------------------------------------------------------------------------
+   The callback: the message comes while the checkout still writes the order
+   --------------------------------------------------------------------------- */
+
+// A card charged without the bank's page: Stripe's message can be here before
+// the shopper's own request has written the payment on the order.
+function test_payment_silent_message_waits_for_the_checkout_that_is_writing()
+{
+	$answer = payment_silent_test_stripe_message();
+	$writing = array('id' => '438', 'status' => 'incomplete', 'transaction_id' => '', 'total' => '0', 'reference_code' => 'AB12CD34EF', 'paid_at' => '0');
+	$placed = array('status' => 'complete', 'transaction_id' => 'pi_3Abc', 'total' => '4714', 'paid_at' => '1760950000') + $writing;
+	$rows = array($writing, $writing, $placed);
+	$pauses = 0;
+
+	$order = pg_payment_notify_wait_placed($answer, $writing, function () use (&$rows) {
+		return array_shift($rows);
+	}, function () use (&$pauses) {
+		$pauses++;
+	});
+
+	pg_assert_same(3, $pauses);
+	pg_assert_same('nothing', pg_payment_notify_outcome('stripe', $answer, $order, 'TRY')['status'], 'no false alert for a payment the checkout took');
+
+	// The checkout never writes it (its own answer was lost): the alert comes.
+	$pauses = 0;
+	$order = pg_payment_notify_wait_placed($answer, $writing, function () use ($writing) {
+		return $writing;
+	}, function () use (&$pauses) {
+		$pauses++;
+	});
+	pg_assert_same(pg_payment_notify_refund_wait(), $pauses);
+	pg_assert_same('alerted', pg_payment_notify_outcome('stripe', $answer, $order, 'TRY')['status']);
+
+	// Nothing to wait for.
+	$never = function () {
+		throw new \RuntimeException('waited');
+	};
+
+	foreach (array($placed, array('transaction_id' => 'pi_3Abc') + $writing, null) as $row) {
+		pg_assert_same($row, pg_payment_notify_wait_placed($answer, $row, $never, $never));
+	}
+
+	pg_assert_same($writing, pg_payment_notify_wait_placed(payment_silent_test_stripe_message('payment_intent.payment_failed'), $writing, $never, $never), 'a declined card');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	pg_assert_true(strpos($source, '$order = pg_payment_notify_wait_placed(') < strpos($source, '$outcome = pg_payment_notify_outcome($key'), 'the receiver waits before it decides');
+}
