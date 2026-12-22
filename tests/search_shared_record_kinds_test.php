@@ -135,9 +135,8 @@ function test_search_shared_kinds_address()
 
 	pg_assert_same('', ws_record_address('nope', 7, '/pinegrap/'), 'no such kind');
 
-	// Every kind of the panel's box has an address; a style brings its own.
 	foreach (pg_panel_search_types() as $type) {
-		pg_assert_same($type !== 'style', pg_panel_search_address($type, 7, '/pinegrap/') !== '', $type);
+		pg_assert_true(pg_panel_search_address($type, 7, '/pinegrap/') !== '', $type . " of the panel's box has an address");
 	}
 
 	pg_assert_same('/pinegrap/edit_page.php?id=7', pg_panel_search_address('form', 7, '/pinegrap/'), 'a form by its page');
@@ -250,5 +249,5 @@ function test_search_shared_kinds_closed_feature()
 		pg_assert_contains("if (\$gate['" . $gate . "']) {", $panel, 'the records under the rule of the chips: ' . $gate);
 	}
 
-	pg_assert_contains("if (\$can_manage && \$gate['calendars']) {", $panel, 'calendars');
+	pg_assert_same('CALENDARS', ws_panel_record_kinds()['calendar']['module'], 'calendars');
 }

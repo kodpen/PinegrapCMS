@@ -22,8 +22,8 @@ if (!defined('PG_PANEL_ACTIONS')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
-// The record kinds this box shares with the Workspace's: their columns, screens
-// and scope. Read whether the Workspace is on or not.
+// How every record kind is searched: those shared with the Workspace's box and
+// the panel's own. Read whether the Workspace is on or not.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
 function pg_panel_backend_search($request, $action)
@@ -47,7 +47,6 @@ function pg_panel_backend_search($request, $action)
 
     // Role helpers
     $role = (int) $user['role']; // 0=admin,1=designer,2=manager,3=user
-    $can_design = ($role <= 1);
     $can_manage = ($role <= 2);
     $can_contacts = ($role <= 2) || !empty($user['manage_contacts']);
 
@@ -177,21 +176,22 @@ function pg_panel_backend_search($request, $action)
     $words = ws_record_search_spaced($search);
     $words = (ws_ref_search_number($words) !== '') ? ws_ref_search_number($words) : $words;
 
-    // The matching records of a kind of ws_record_kinds(), best first.
-    // $columns: what the result shows; $where: a narrower condition; $tie: the
-    // order of records that match equally well.
+    // The matching records of a kind of ws_record_kinds() or
+    // ws_panel_record_kinds(), best first. $columns: what the result shows;
+    // $where: a narrower condition; $tie: the order of records that match
+    // equally well.
     $find = function ($kind, $columns, $where = '', $tie = '') use ($search, $words, $turkish, $reader, $rank, $per_limit) {
         if (!ws_record_module_on($kind)) {
             return array();
         }
 
-        $entry = ws_record_kinds()[$kind]['search'];
+        $entry = ws_searched_record_kind($kind)['search'];
 
         return db_items(
             "SELECT " . $entry['id'] . " AS id, $columns
              FROM " . $entry['from'] . "
              WHERE " . pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader) . $where . "
-             " . $rank($entry['title'], ($tie !== '') ? $tie : $entry['id'], $words) . "
+             " . $rank($entry['title'], ($tie !== '') ? $tie : $entry['id'], isset($entry['number']) ? $words : null) . "
              LIMIT $per_limit"
         );
     };
@@ -233,45 +233,23 @@ function pg_panel_backend_search($request, $action)
         );
     }
 
-    // ── Menus (designer+, as edit_menu.php) ──────────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM menus
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('menu', $r['id'], $r['name'], '', $score_fn($r['name']));
+    // ── The panel's own kinds (menus, calendars, campaign profiles, styles,
+    //    regions, short links), each for the roles its screens open to ─────
+    foreach (ws_panel_record_kinds() as $kind => $entry) {
+        if ($role > $entry['role']) {
+            continue;
         }
-    }
 
-    // ── Calendars (manager+, while the feature is on) ─────────────────────
-    if ($can_manage && $gate['calendars']) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM calendars
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('calendar', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-    }
+        $by = $entry['address_by'] ?? '';
+        $detail = $entry['search']['detail'];
+        $rows = $find($kind, $entry['search']['title'] . ' AS name'
+            . (($by !== '') ? ', ' . $by . ' AS address_by' : '')
+            . (($detail !== '') ? ', ' . $detail . ' AS detail' : ''));
 
-    // ── Email campaign profiles (manager+) ────────────────────────────────
-    if ($can_manage) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM email_campaign_profiles
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
         foreach ($rows as $r) {
-            $add('email_campaign', $r['id'], $r['name'], '', $score_fn($r['name']));
+            $add($kind, $r['id'], $r['name'], $r['detail'] ?? '', $score_fn($r['name']), array(
+                'url' => ws_record_address($kind, $r['id'], $base_url . '/', $r['address_by'] ?? '')
+            ));
         }
     }
 
@@ -347,24 +325,6 @@ function pg_panel_backend_search($request, $action)
         }
     }
 
-    // ── Design: styles + design files (designer+) ────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT style_id AS id, style_name AS name, style_type AS style_type
-             FROM style
-             WHERE " . pg_panel_search_match_sql(array('style_name'), $search, $turkish) . "
-             " . $rank('style_name', 'style_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            // Only the two edit screens that exist; else the style list.
-            $style_url = in_array($r['style_type'], array('system', 'custom'), true)
-                ? '/edit_' . $r['style_type'] . '_style.php?id=' . (int) $r['id']
-                : '/view_styles.php';
-            $add('style', $r['id'], $r['name'], '', $score_fn($r['name']), array('url' => $base_url . $style_url));
-        }
-    }
-
     // ── Contacts / Rehber (manager+ or manage_contacts) ──────────────────
     if ($can_contacts) {
         // The picture's file is read apart, as the join is this box's alone.
@@ -385,58 +345,6 @@ function pg_panel_backend_search($request, $action)
                 pg_panel_search_score($r['name'], $words, $r['sub']),
                 array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
-        }
-    }
-
-    // ── Regions (designer+) ───────────────────────────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT cregion_id AS id, cregion_name AS name
-             FROM cregion
-             WHERE cregion_designer_type = 'no'
-               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
-             " . $rank('cregion_name', 'cregion_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('common_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-
-        $rows = db_items(
-            "SELECT cregion_id AS id, cregion_name AS name
-             FROM cregion
-             WHERE cregion_designer_type = 'yes'
-               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
-             " . $rank('cregion_name', 'cregion_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('design_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-
-        $rows = db_items(
-            "SELECT id, name
-             FROM login_regions
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('login_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-    }
-
-    // ── Short links (manager+) ────────────────────────────────────────────
-    if ($can_manage) {
-        $rows = db_items(
-            "SELECT id, name, destination_type
-             FROM short_links
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . " AND name <> ''
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('short_link', $r['id'], $r['name'], $r['destination_type'], $score_fn($r['name']));
         }
     }
 
@@ -474,8 +382,8 @@ function pg_panel_search_match_sql($columns, $search, $turkish = null)
     }, $where['sql']);
 }
 
-// The WHERE condition of a kind of ws_record_kinds(): the columns the
-// Workspace's search asks too, under the panel lists' match.
+// The WHERE condition of a kind of ws_record_kinds() or
+// ws_panel_record_kinds(): its columns under the panel lists' match.
 function pg_panel_search_record_sql($kind, $search, $turkish = null)
 {
     return ws_record_search_where($kind, $search, function ($names, $exact, $words) use ($turkish) {
@@ -483,25 +391,11 @@ function pg_panel_search_record_sql($kind, $search, $turkish = null)
     });
 }
 
-// The address a result of a kind opens: the shared kinds' from
-// ws_record_kinds(), a form being found by its page, the panel's own kinds'
-// from here. '' for a kind that has none (a style brings its own).
+// The address a result of a kind opens (ws_record_address()), a form being
+// found by its page.
 function pg_panel_search_address($type, $id, $base)
 {
     $shared = array('form' => 'page', 'user' => 'user_account');
-    $own = array(
-        'menu'           => 'edit_menu.php',
-        'calendar'       => 'edit_calendar.php',
-        'email_campaign' => 'edit_email_campaign_profile.php',
-        'common_region'  => 'edit_common_region.php',
-        'design_region'  => 'edit_designer_region.php',
-        'login_region'   => 'edit_login_region.php',
-        'short_link'     => 'edit_short_link.php'
-    );
-
-    if (isset($own[$type])) {
-        return $base . $own[$type] . '?id=' . (int) $id;
-    }
 
     return ws_record_address($shared[$type] ?? $type, $id, $base);
 }

@@ -793,19 +793,19 @@ function ws_lower($text)
 }
 
 /**
- * Folds a text for a case-insensitive search: İ, I, ı and i all become i,
- * the rest is lower cased. mb_strtolower() alone turns İ into i + U+0307 and
- * I into i, so "YILDIZ" never met "Yıldız". Every character maps to exactly
- * one, so a position in the folded text is the same in the original.
+ * Folds a text for a case-insensitive search by the panel lists' rule
+ * (pg_list_search_fold(), includes/fn/list_paging.php): İ, I, ı and i all
+ * become i, the rest is lower cased. mb_strtolower() alone turns İ into
+ * i + U+0307 and I into i, so "YILDIZ" never met "Yıldız". Every character
+ * maps to exactly one, so a position in the folded text is the same in the
+ * original.
  *
  * @param string $text
  * @return string
  */
 function ws_fold($text)
 {
-    $text = str_replace(array('İ', 'I', 'ı'), 'i', (string) $text);
-
-    return mb_strtolower($text, 'UTF-8');
+    return pg_list_search_fold($text);
 }
 
 /**
