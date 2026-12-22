@@ -8,6 +8,7 @@ description: Reference price on the storefront: __reference_price / __reference_
 - Built by `pg_price_reference_tokens()`. Labels (`pg_price_reference_label()`): `lowest` "Lowest price of the last {var:1} days", `current` "Current price", `manual` "Regular price".
 - The variant payload (`$vproducts`) carries `reference_price` / `reference_label`, so `pg_civ_variants.js` swaps them with the rest.
 - Designer: "Price" group of `SW_CATALOG_TOKEN_GROUPS` and `SW_CATALOG_ITEM_TOKEN_GROUPS`; `__reference_price` is a currency sample, `__reference_label` a text sample.
+- The product page starters of the layout gallery (`_pg_st_product_price()`) place the line in a `pg-hide-if-empty` box; "Load Default Layout" does not.
 
 ## When does a product get one?
 - `lowest_*`: only while the price shown is reduced by an offer (the rules ask for the price before an advertised discount); a regular price gets none.
@@ -27,8 +28,5 @@ description: Reference price on the storefront: __reference_price / __reference_
 
 ## And the legacy Catalog Detail and Search Results pages?
 - Both print the same line under a product's price (a group gets none); a custom detail layout gets `$reference_label`, `$reference_price`, `$reference_price_info`; its starter layout does not print them (price-history-hunt.md).
-
-## How was it verified?
-- `tests/price_history_test.php`, `check_bindings.php`; no database or browser run.
 
 Related: product-reference-price.md, product-reference-price-cards-forms.md, docs/memory/designer/token-dictionary.md
