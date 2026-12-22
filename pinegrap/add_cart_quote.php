@@ -304,7 +304,7 @@ echo
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
                             <a class="btn my-1 btn-outline theme-secondary" href="' . h($back) . '"><span class="pg-btn-label">' . h(lang('Cancel')) . '</span></a>
-                            <button type="submit" class="btn my-1 btn-solid theme-primary"><span class="bi bi-link-45deg me-3" aria-hidden="true"></span><span class="pg-btn-label">' . h(lang('Save and make the link')) . '</span></button>
+                            <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-primary"><span class="bi bi-link-45deg me-3" aria-hidden="true"></span><span class="pg-btn-label">' . h(lang('Save and make the link')) . '</span></button>
                         </div>
                     </div>
                 </nav>
