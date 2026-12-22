@@ -2077,7 +2077,7 @@
 
   .pg-dash-queue-row {
     display: grid;
-    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 5.25rem minmax(0, 1fr) auto;
     align-items: center;
     gap: .75rem;
     padding: .625rem 0;

@@ -568,14 +568,7 @@ function ws_home_digest($viewer, $channels, $limit = 5)
  */
 function ws_home_date_label($date)
 {
-    $time = strtotime($date . ' 12:00:00');
-
-    $weekdays = array(
-        1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'),
-        5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'),
-    );
-
-    return (int) date('j', $time) . ' ' . ws_recurrence_month_names()[(int) date('n', $time)] . ', ' . $weekdays[(int) date('N', $time)];
+    return ws_written_day_label(strtotime($date . ' 12:00:00'), false);
 }
 
 /**

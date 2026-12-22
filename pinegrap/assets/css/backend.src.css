@@ -3667,6 +3667,16 @@ body:not(.toolbar) .software-content > #footer {
   white-space: nowrap;
 }
 
+/* A label longer than a phone's whole row breaks inside its button instead of
+   widening the page. */
+@media (max-width: 575.98px) {
+  #button_bar > .btn,
+  #button_bar > form > .btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
 /* A form (export, filter, search) or an inline wrapper in the bar lays its
    controls out on the bar's own line instead of being one inline box.
    inline-flex rather than display:contents keeps the form a box, so submit
@@ -29100,6 +29110,16 @@ body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
   background: var(--pg-bg-1);
   border-bottom: 1px solid var(--pg-border-color-translucent);
 }
+/* A phone's column is about 52 px: a day's short name with its full stop
+   ("sam.") stays on one line. */
+@media (max-width: 575.98px) {
+  .ws-cal-head > div {
+    padding-inline: .25rem;
+    letter-spacing: 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
 .ws-cal-day {
   min-height: 8.2rem;
   padding: .35rem .4rem .45rem;
@@ -29761,6 +29781,14 @@ button.ws-cal-more {
 @container ws-bar (max-width: 400px) {
   .ws-mycal-screen .ws-bar .ws-cal-title {
     display: none;
+  }
+  /* A longer word for Today or the pressed view ("Aujourd’hui") takes its
+     room from the gaps, not from the page's width. */
+  .ws-mycal-screen .ws-bar {
+    column-gap: 2px;
+  }
+  .ws-mycal-screen .ws-bar .pg-seg-item {
+    padding-inline: 8px;
   }
 }
 .ws-cal-day.ws-cal-chosen {

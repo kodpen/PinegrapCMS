@@ -419,18 +419,7 @@ function ws_timeline_day_label($date)
         return lang('Yesterday');
     }
 
-    $weekdays = array(
-        1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'),
-        5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'),
-    );
-
-    $label = (int) date('j', $time) . ' ' . ws_recurrence_month_names()[(int) date('n', $time)];
-
-    if (date('Y', $time) !== date('Y')) {
-        $label .= ' ' . date('Y', $time);
-    }
-
-    return $label . ', ' . $weekdays[(int) date('N', $time)];
+    return ws_written_day_label($time, date('Y', $time) !== date('Y'));
 }
 
 /**
