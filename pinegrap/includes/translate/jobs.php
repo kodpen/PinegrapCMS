@@ -611,13 +611,21 @@ function pg_tr_jobs_run_due($budget = 40)
     $dispatch = pg_tr_claude_dispatch();
     $summary['queue'] = $dispatch['status'];
 
-    $jobs = db_items("SELECT id FROM translation_jobs WHERE status IN ('queued', 'running') AND engine IN ('google', 'ai') ORDER BY id");
+    $jobs = db_items("SELECT id, engine FROM translation_jobs WHERE status IN ('queued', 'running') AND engine IN ('google', 'ai') ORDER BY id");
 
     if (!is_array($jobs)) {
         return $summary;
     }
 
+    // Engines that met an error in this run: the same error would meet their
+    // next job too. The other engine's jobs go on.
+    $failed_engines = array();
+
     foreach ($jobs as $row) {
+        if (isset($failed_engines[$row['engine']])) {
+            continue;
+        }
+
         $left = $budget - (microtime(true) - $started);
 
         if ($left < 2) {
@@ -629,9 +637,8 @@ function pg_tr_jobs_run_due($budget = 40)
         $summary['done'] += $result['done'];
         $summary['failed'] += $result['failed'];
 
-        if (($result['error'] !== '') && ($result['done'] === 0)) {
-            // The same error would meet the next job too.
-            break;
+        if ($result['error'] !== '') {
+            $failed_engines[$row['engine']] = true;
         }
     }
 

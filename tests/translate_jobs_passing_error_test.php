@@ -150,3 +150,83 @@ function test_translate_jobs_a_lasting_refusal_fails_its_texts()
 
 	pg_assert_same(array(1 => 'done', 2 => 'failed: no answer'), $run['items']);
 }
+
+// Runs the scheduled job over the open updates $jobs (id => engine);
+// $answers is what a run of each update gives, id => array(done, error).
+// Gives the updates worked, in order, and the summary.
+function translate_jobs_passing_test_due($jobs, $answers)
+{
+	static $loaded = false;
+
+	if (!$loaded) {
+		$loaded = true;
+
+		eval('namespace pg_test_tr_due;' . "\n" . <<<'PHP'
+const PG_TR_JOB_STALE = 86400;
+const PG_TR_CLAUDE_STALE = 1800;
+
+class store { public static $jobs, $answers, $worked; }
+
+function db($sql) { return true; }
+function db_items($sql) {
+	if (strpos($sql, 'GREATEST(') !== false) { return array(); }
+	// Only the columns the query names, as the database gives them.
+	$columns = array_flip(array_map('trim', explode(',', preg_replace('/^SELECT (.*?) FROM.*$/s', '$1', $sql))));
+	$rows = array();
+	foreach (store::$jobs as $id => $engine) {
+		$rows[] = array_intersect_key(array('id' => $id, 'engine' => $engine), $columns);
+	}
+	return $rows;
+}
+function pg_tr_job_fail($id, $error) {}
+function pg_tr_claude_dispatch() { return array('status' => 'idle'); }
+function function_exists($name) { return false; }
+function pg_tr_job_run_server($id, $budget) {
+	store::$worked[] = $id;
+	$answer = isset(store::$answers[$id]) ? store::$answers[$id] : array(1, '');
+	return array('done' => $answer[0], 'failed' => 0, 'finished' => ($answer[1] === ''), 'busy' => false, 'error' => $answer[1]);
+}
+PHP
+		. "\n" . translate_jobs_passing_test_source('pg_tr_jobs_run_due'));
+	}
+
+	\pg_test_tr_due\store::$jobs = $jobs;
+	\pg_test_tr_due\store::$answers = $answers;
+	\pg_test_tr_due\store::$worked = array();
+
+	$summary = \pg_test_tr_due\pg_tr_jobs_run_due(40);
+
+	return array('worked' => \pg_test_tr_due\store::$worked, 'summary' => $summary);
+}
+
+// Pinegrap AI on hold, its update opened first: Google's updates are worked.
+function test_translate_jobs_one_engine_on_hold_does_not_stop_the_other()
+{
+	$run = translate_jobs_passing_test_due(
+		array(1 => 'ai', 2 => 'google', 3 => 'ai', 4 => 'google'),
+		array(1 => array(0, 'Pinegrap AI is paused until 14:00.'), 3 => array(0, 'Pinegrap AI is paused until 14:00.'))
+	);
+
+	pg_assert_same(array(1, 2, 4), $run['worked'], 'only the held engine\'s other update is skipped');
+	pg_assert_same(2, $run['summary']['done']);
+	pg_assert_same(3, $run['summary']['jobs']);
+}
+
+// An error met after some texts went through meets the engine's next update
+// all the same.
+function test_translate_jobs_an_error_midway_skips_the_engine_too()
+{
+	$run = translate_jobs_passing_test_due(
+		array(1 => 'google', 2 => 'google', 3 => 'ai'),
+		array(1 => array(5, 'Operation timed out'))
+	);
+
+	pg_assert_same(array(1, 3), $run['worked']);
+}
+
+function test_translate_jobs_without_an_error_every_update_is_worked()
+{
+	$run = translate_jobs_passing_test_due(array(1 => 'ai', 2 => 'google', 3 => 'ai'), array());
+
+	pg_assert_same(array(1, 2, 3), $run['worked']);
+}
