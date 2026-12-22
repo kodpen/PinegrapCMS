@@ -6,6 +6,7 @@ description: Salon template 1.3.0 (TR1): gift cards sold with the shop on the se
 ## What did 1.3.0 add?
 - `shop.php` (all `requires => ecommerce`): the Gift Cards group (two gift card products, `SALON-GIFT-50`, `SALON-GIFT-100`), the `gift_cards` catalog listing as a whole section of the services page (`#gift-cards`), `cart_link` in the account bar, and the product, cart, checkout, order and order receipt e-mail pages.
 - No other part links a shop page, so a site without the shop has no dead link; the test checks it.
+- 1.5.0: a card's price has the reference price line under it ([[design-template-shop-reference-track]]).
 - `features`: `forms`, `commerce`, `maps`; Publish switches on those that are off ([[design-template-features]]).
 
 ## How does the contact page show the salon on a map?

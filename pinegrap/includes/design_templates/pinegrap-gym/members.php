@@ -69,6 +69,40 @@ $membership_products[] = array(
     'sort_order'      => ++$n,
     'keywords'        => lang('gym membership, monthly subscription, auto-renew, pay monthly'),
 );
+// The gift cards: a gift card product ('gift_card') sends the recipient an
+// e-mail with its code when the order completes; ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the gym'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone wants to see you train: a %s gift card for the gym.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Choose a plan on our website and enter the code at the checkout.'),
+    )),
+);
+$gift_cards = array(
+    array(
+        'sku'         => 'GYM-GIFT-MONTH',
+        'title'       => lang('Gym Gift Card'),
+        'description' => lang('Enough for a month of Unlimited, sent by e-mail with its code on the day you choose.'),
+        'price'       => $plans['unlimited']['price'],
+        'gift_card'   => $card_email,
+        'sort_order'  => 1,
+        'keywords'    => lang('gift card, gift, voucher, present'),
+    ),
+    array(
+        'sku'         => 'GYM-GIFT-SEASON',
+        'title'       => lang('Season Gift Card'),
+        'description' => lang('A bigger present for a new habit: a season of training, sent by e-mail with its code on the day you choose.'),
+        'price'       => array('USD' => 150, 'EUR' => 140, 'GBP' => 120, 'TRY' => 5500),
+        'gift_card'   => $card_email,
+        'sort_order'  => 2,
+        'keywords'    => lang('gift card, gift, voucher, present, birthday'),
+    ),
+);
 $catalog = array(
     'folder'  => 'pinegrap_gym_catalog',
     // The Details tab of every product's page.
@@ -83,6 +117,12 @@ $catalog = array(
             'title'       => lang('Memberships'),
             'description' => lang('Monthly gym memberships: the weights floor, the studios and the group classes.'),
             'products'    => $membership_products,
+        ),
+        'gift_cards' => array(
+            'parent'      => 'root',
+            'title'       => lang('Gift Cards'),
+            'description' => lang('A gift card for any plan of the gym, sent by e-mail with its code.'),
+            'products'    => $gift_cards,
         ),
     ),
 );
@@ -131,6 +171,13 @@ $member_pages[] = array(
         $el('section', 'py-5', lang('Memberships'), array(
             $container(array($widget('membership_catalog'))),
         ), $searchable('gy-memberships', lang('buy, pay online, membership, monthly pass, price'))),
+        $el('section', 'pb-5', lang('Gift Cards'), array(
+            $container(array(
+                $section_header(lang('Gift Cards'), lang('Give someone their first month')),
+                $para(lang('We e-mail the code with your message on the day you choose; it pays for any plan at the checkout.'), 'text-body-secondary mb-4'),
+                $widget('gift_card_catalog'),
+            )),
+        ), $searchable('gy-gift-cards', lang('gift card, gift, voucher, present, birthday'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
             $container(array(
                 $row(array(
@@ -313,27 +360,54 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A membership's card of the listing: its icon, its name (the link to its
-// page), its price and Add to cart.
-$membership_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $plans, $plan_price) {
+// A product's card of the listings: its icon, its name (the link to its
+// page), its text while $text is on, its price with the old or lowest
+// recent one under it, and Add to cart.
+$membership_card = function ($sample_key, $icon_name = '', $text = false, $lg = '4') use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $plans, $money) {
     $p = $plans[$sample_key];
+    $words = $text ? array($el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $p['text']), $bind('__description')))) : array();
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm pgy-lift', lang('Product Card'), array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($p['icon'], 'align-self-start mb-3'),
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array_merge(array(
+                $icon_tile($icon_name !== '' ? $icon_name : 'bi-lightning-charge', 'align-self-start mb-3'),
                 $el('h3', 'pgy-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
+            ), $words, array(
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($plan_price($sample_key), 'pgy-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($money($p['price']), 'pgy-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span('', 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
-            )),
+            ))),
         )),
-    ), '6', '4');
+    ), '6', $lg);
 };
+
+// The settings of a listing of one group on one page, without its groups'
+// menu: a product added opens the cart.
+$shop_listing = function ($group, $empty) {
+    return array(
+        'regionType'               => 'catalog_listing',
+        'product_group_id'         => '{{product_group:' . $group . '}}',
+        'group_navigation'         => 'none',
+        'items_per_page'           => 12,
+        'order_by_field'           => 'sort_order',
+        'order_by_direction'       => 'ASC',
+        'detail_page_id'           => '{{tab:product}}',
+        'add_to_cart_stay_on_page' => false,
+        'add_to_cart_next_page_id' => '{{tab:cart}}',
+        'empty_message'            => $empty,
+    );
+};
+$no_plans = lang('No memberships on sale right now. Ask for a free trial pass instead.');
 
 // A line of the receipt's totals, shown while its flag holds.
 $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $style = 'text-align:right') use ($el, $span, $bind, $show_when, $mail_style) {
@@ -351,20 +425,41 @@ $member_widgets = array(
         'page'     => 'memberships',
         'requires' => 'ecommerce',
         'slug'     => lang('catalog'),
-        'config'   => array(
-            'regionType'               => 'catalog_listing',
-            'product_group_id'         => '{{product_group:memberships}}',
-            'group_navigation'         => 'none',
-            'items_per_page'           => 12,
-            'order_by_field'           => 'sort_order',
-            'order_by_direction'       => 'ASC',
-            'detail_page_id'           => '{{tab:product}}',
-            'add_to_cart_stay_on_page' => false,
-            'add_to_cart_next_page_id' => '{{tab:cart}}',
-            'empty_message'            => lang('No memberships on sale right now. Ask for a free trial pass instead.'),
-        ),
+        'config'   => $shop_listing('memberships', $no_plans),
         'tree'     => $widget_root(array(
-            $row(array($loop(array($membership_card('unlimited')))), '4'),
+            $row(array($loop(array($membership_card('unlimited', '', false, '3')))), '4'),
+        )),
+    ),
+
+    // The same group on the plans page, with what each plan holds, and
+    // again on the home page.
+    'plan_catalog' => array(
+        'page'     => 'plans',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => $shop_listing('memberships', $no_plans),
+        'tree'     => $widget_root(array(
+            $row(array($loop(array($membership_card('unlimited', '', true, '6')))), '4'),
+        )),
+    ),
+    'home_plans' => array(
+        'page'     => 'home',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => $shop_listing('memberships', $no_plans),
+        'tree'     => $widget_root(array(
+            $fx($row(array($loop(array($membership_card('unlimited', '', true, '3')))), '4'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120)),
+        )),
+    ),
+
+    // The gift cards, under the memberships on sale.
+    'gift_card_catalog' => array(
+        'page'     => 'memberships',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => $shop_listing('gift_cards', lang('No gift cards on sale right now.')),
+        'tree'     => $widget_root(array(
+            $row(array($loop(array($membership_card('unlimited', 'bi-gift', true, '6')))), '4'),
         )),
     ),
 

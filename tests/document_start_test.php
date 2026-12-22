@@ -363,3 +363,67 @@ function test_document_start_pictures_lost_text()
 {
 	pg_assert_same('{var:1} could not be taken (larger than 2 MB, or of a kind a browser does not show)', pg_document_start_texts()['picturesLost'], 'both reasons named');
 }
+
+// The window calls the start's show() on every change event in it, so also
+// when the text box is left for "Read": the buttons stay as they are, and
+// come back after another start has used the foot.
+function test_document_start_foot_kept()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdoc');
+	file_put_contents($file, <<<'JS'
+function el() {
+	var e = {kids: [], attrs: {}, parentNode: null, hidden: false,
+		appendChild: function (k) { if (k.parentNode) k.parentNode.kids = k.parentNode.kids.filter(function (x) { return x !== k; }); k.parentNode = e; e.kids.push(k); return k; },
+		getAttribute: function (n) { return n in e.attrs ? e.attrs[n] : null; }};
+	Object.defineProperty(e, 'firstChild', {get: function () { return e.kids[0] || null; }});
+	Object.defineProperty(e, 'innerHTML', {get: function () { return ''; }, set: function () { e.kids.forEach(function (k) { k.parentNode = null; }); e.kids = []; }});
+	return e;
+}
+var read = el(), box = el(), foot = el(), other = el(), mounts = 0;
+box.attrs['data-texts'] = '{}';
+global.document = {getElementById: function () { return null; }, createElement: el};
+global.window = {PGDocumentRows: {mount: function (o) { mounts++; o.foot.appendChild(read); }}};
+var pane = {hidden: false, querySelector: function () { return box; }}, win = {querySelector: function () { return foot; }};
+function shown() { for (var at = read; at; at = at.parentNode) { if (at === foot) return true; } return false; }
+eval(SOURCE);
+var part = global.window.sdStartParts.document, out = [];
+part.show(pane, win);
+setTimeout(function () {
+	out.push(shown());
+	part.show(pane, win);
+	out.push(shown());
+	foot.innerHTML = '';
+	foot.appendChild(other);
+	out.push(shown());
+	part.show(pane, win);
+	out.push(shown(), other.parentNode === null, mounts);
+	console.log(JSON.stringify(out));
+}, 5);
+JS
+	);
+	$script = file_get_contents($file);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_document.js');
+	file_put_contents($file, str_replace('eval(SOURCE)', 'eval(' . json_encode($source) . ')', $script));
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status === 127) {
+		return;
+	}
+	pg_assert_same('[true,true,false,true,true,1]', implode("\n", $out), 'drawn, kept on a change, away, back, the other start\'s gone, mounted once');
+}
+
+/**
+ * The rows' head shares its class with the window head, which has a fixed
+ * height; without h-auto its wrapped lines cover the first row on a phone.
+ */
+function test_document_rows_head_grows() {
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_document_rows.js');
+	pg_assert_contains('<div class="pg-doc-head h-auto pb-4">', $source, 'the head grows with its lines');
+}

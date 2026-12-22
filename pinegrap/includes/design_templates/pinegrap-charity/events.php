@@ -5,7 +5,8 @@
  * Design template "Charity", its events and reports: the coming events with
  * the short sign-up form, an event's own page, the staff's form for a new
  * event with the sample events, the home page's next events, the staff's
- * form for a new report and the transparency page's list of reports.
+ * form for a new report, the transparency page's list of reports and the
+ * event calendar with a date's own page.
  * Included after parts.php, mail.php and forms.php in the same scope;
  * returns array('pages' => ..., 'widgets' => ...).
  *
@@ -16,6 +17,10 @@
  * opens the events page with the event named (?event=, the sign-up form's
  * url_param), and the sign-up is a record of the Event Sign-ups form that
  * the staff are e-mailed about.
+ *
+ * The event calendar draws the site's Calendars (Site Settings › Features):
+ * the template's sample dates ('events' in pinegrap-charity.php) until the
+ * staff add their own.
  *
  * A report is a record of the Reports collection: its title, kind, a line
  * on what it covers and its file, kept in the template's public reports
@@ -188,6 +193,7 @@ $event_pages[] = array(
         $el('section', 'py-5', lang('Coming Events'), array(
             $container(array(
                 $el('div', '', lang('Events'), array($widget('events_list')), array('_fx' => $fade_in)),
+                $link(lang('Event Calendar'), '{{page:event_calendar}}', 'btn btn-outline-primary px-4 mt-4'),
             )),
         ), $searchable('coming-events', lang('events, run, open evening, collection, talk'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Sign Up'), array(
@@ -289,6 +295,54 @@ $event_pages[] = array(
                 ), '', 'center'),
             )),
         )),
+    )),
+);
+
+// The event calendar: the coming dates of the site's calendars, then the
+// way to the events that take a sign-up.
+$event_pages[] = array(
+    'key'              => 'event_calendar',
+    'name'             => lang('event-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Event Calendar'),
+    'meta_description' => lang('Every date of the charity in one place: volunteer mornings, packing days, walks and evenings for our supporters.'),
+    'tree'             => $page(array(
+        $page_header(lang('Event Calendar'), lang('Volunteer mornings, packing days, walks and evenings for our supporters, in the order they come.')),
+        $el('section', 'py-5', lang('Dates'), array(
+            $container(array(
+                $el('div', '', lang('Calendar'), array($widget('event_calendar_view')), array('_fx' => $fade_in)),
+            )),
+        ), $searchable('calendar', lang('calendar, dates, when, what is on'))),
+        $shared('donate_band'),
+    )),
+);
+
+// One date of the calendar, then how to come along.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A date of the charity: the day, the time, the place and how to come along.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array($widget('event_calendar_event'))),
+        )),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('Sign Up'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Coming along?'), 'h4 fw-semibold mb-1'),
+                        $para(lang('Tell us you are coming, and we save you a place.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Sign up'), '{{page:events}}', 'btn btn-primary px-4'),
+                        $link(lang('Event Calendar'), '{{page:event_calendar}}', 'btn btn-outline-secondary px-4'),
+                    )),
+                )),
+            )),
+        ), array('_fx' => $fade_in)),
     )),
 );
 
@@ -438,6 +492,33 @@ $event_widgets = array(
             $row(array($loop(array($report_card()))), '4'),
         )),
     ),
+);
+
+// The calendar's coming dates, in the editor's layout for the upcoming view;
+// each date opens the calendar event page.
+$event_widgets['event_calendar_view'] = array(
+    'page'   => 'event_calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'                => 'calendar_view',
+        'calendar_ids'              => array(),
+        'default_view'              => 'upcoming',
+        'number_of_upcoming_events' => 12,
+        'event_page_id'             => '{{tab:calendar_event}}',
+        'empty_message'             => lang('No dates on the calendar yet. See our events or subscribe to the newsletter to hear about the next ones.'),
+    ),
+    'tree'   => 'starter',
+);
+// One date of the calendar, in the editor's layout for an event.
+$event_widgets['event_calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This date could not be found. It may have passed; see the event calendar for the coming ones.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

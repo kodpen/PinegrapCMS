@@ -171,7 +171,14 @@ $package_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($v['price']), 'ptv-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($money($v['price']), 'ptv-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        // The old or lowest recent price; empty without one.
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span('', 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),

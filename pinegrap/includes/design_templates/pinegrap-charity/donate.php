@@ -31,8 +31,9 @@ $donate_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()). The
-// suggested amount of every gift is the second of the gift amounts, so the
-// cart opens on a figure the donate page names.
+// suggested amount of a gift is the second of the gift amounts and the
+// monthly gift's the first, so the cart opens on a figure the donate page
+// names.
 $suggested_gift = $gift_amounts[1]['price'];
 $gift_products = array(array(
     'sku'         => $general_sku,
@@ -43,6 +44,18 @@ $gift_products = array(array(
     'featured'    => true,
     'keywords'    => lang('donation, gift, general fund, charity'),
 ));
+// The monthly gift: a donation product the shop renews ('recurring') until
+// the donor stops it in My Account.
+$gift_products[] = array(
+    'sku'         => $general_sku . '-MONTHLY',
+    'title'       => lang('A Gift Every Month'),
+    'description' => lang('The amount you choose, given again each month where it is needed most, until you stop it in My Account. It lets us plan a year ahead.'),
+    'price'       => $gift_amounts[0]['price'],
+    'donation'    => true,
+    'recurring'   => array('period' => 'Monthly'),
+    'featured'    => true,
+    'keywords'    => lang('monthly gift, regular giving, recurring donation, standing order'),
+);
 foreach ($campaigns as $key => $c) {
     $gift_products[] = array(
         'sku'         => $campaign_sku($key),
@@ -67,7 +80,7 @@ $catalog = array(
         'donate' => array(
             'parent'      => 'root',
             'title'       => lang('Donate'),
-            'description' => lang('Give where it is needed most, or to one of our campaigns.'),
+            'description' => lang('Give where it is needed most, once or every month, or to one of our campaigns.'),
             'products'    => $gift_products,
         ),
     ),
@@ -110,7 +123,7 @@ $donate_pages[] = array(
     'name'             => lang('donate'),
     'folder'           => 'public',
     'title'            => lang('Donate'),
-    'meta_description' => lang('Give once where it is needed most or to one of our campaigns, by card or bank transfer, and see what your gift can do.'),
+    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, by card or bank transfer, and see what your gift can do.'),
     'form'             => array(
         'form_name'            => lang('Pledges'),
         'confirmation_message' => lang('Thank you for your pledge. We write to you within two working days; you can follow it from your account.'),
@@ -146,8 +159,8 @@ $donate_pages[] = array(
         )),
         // The gift amounts, each opening this page's list of gifts.
         $gift_amounts_block('#give-online', $searchable('gift-amounts', lang('how much, amount, what it buys'))),
-        // The gifts of the catalog: where it is needed most and each
-        // campaign. Left out on a site without the shop.
+        // The gifts of the catalog: where it is needed most, the same every
+        // month, and each campaign. Left out on a site without the shop.
         $el('section', 'py-5 bg-body-tertiary', lang('Choose Your Gift'), array(
             $container(array(
                 $section_header(lang('Give online'), lang('Choose where your gift goes'), lang('See our campaigns'), '{{page:campaigns}}'),
@@ -271,9 +284,42 @@ $mail_pledge = function () use ($mail_box, $mail_line, $span, $bind, $pledge_kin
 $pledge_missing = lang('This pledge could not be found, or it is not yours to see.');
 $sample_gift = $money($suggested_gift);
 
+// A gift of the donate page's list: its name (the link to its page), what it
+// does, the suggested amount with the shop's reference price under it, and
+// its button. The shop marks the monthly gift itself, in the cart.
+$gift_card = function () use ($el, $link, $span, $col, $bind, $campaigns, $sample_gift) {
+    return $col(array(
+        $el('article', 'card h-100 border-0 shadow-sm pch-lift', lang('Gift Card'), array(
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                $el('h3', 'h5 fw-bold mb-2', lang('Gift Name'), array(
+                    $link($campaigns['wells']['title'], '#', 'link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                )),
+                $el('div', 'small text-body-secondary mb-4', lang('Description'), array(), array_merge(array('text' => $campaigns['wells']['summary']), $bind('__description'))),
+                $el('div', 'd-flex align-items-end justify-content-between gap-3 mt-auto', lang('Give Line'), array(
+                    $el('div', '', lang('Suggested Amount'), array(
+                        $span(lang('Suggested amount'), 'd-block small text-body-secondary', lang('Label')),
+                        $el('div', '', lang('Price'), array(
+                            $span($sample_gift, 'fs-4 fw-bold text-body-emphasis pg-charity-figure', lang('Price'), $bind('__price_formatted')),
+                            $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                                $span('', 'me-1', lang('Label'), $bind('__reference_label')),
+                                $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
+                            )),
+                        )),
+                    )),
+                    array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
+                        'variant' => 'primary', 'text' => lang('Give'), 'cssClass' => 'px-4 text-nowrap',
+                        '_bindings' => array('action' => 'catalog_add_to_cart')), 'children' => array()),
+                )),
+            )),
+        )),
+    ), '6', '4');
+};
+
 $donate_widgets = array(
 
-    // The gifts: the Donate group, the gift where it is needed most first.
+    // The gifts: the Donate group, the gift where it is needed most first,
+    // then the monthly one.
     'donate_catalog' => array(
         'page'     => 'donate',
         'requires' => 'ecommerce',
@@ -281,7 +327,7 @@ $donate_widgets = array(
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:donate}}',
-            'group_navigation'         => 'drill_down',
+            'group_navigation'         => 'none',
             'search_enabled'           => false,
             'sort_control_enabled'     => false,
             'price_filter_enabled'     => false,
@@ -294,7 +340,9 @@ $donate_widgets = array(
             'add_to_cart_next_page_id' => '{{tab:cart}}',
             'empty_message'            => lang('No gifts to choose yet. You can give by bank transfer below.'),
         ),
-        'tree'     => 'starter',
+        'tree'     => $widget_root(array(
+            $row(array($loop(array($gift_card()))), '4'),
+        )),
     ),
 
     // The way to the cart, in the account bar; left out without the shop.

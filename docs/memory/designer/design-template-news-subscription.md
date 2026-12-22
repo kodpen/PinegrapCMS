@@ -8,7 +8,7 @@ description: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, S
 - The Subscribe page (`subscribe`, slug "subscribe"): what the money pays for (three points that fade in on view), the plans (a `catalog_listing` of the group, cards that slide up on view, Subscribe adds to the cart), then the free newsletter and the notifications. Product, cart, checkout and order pages and the `email_order` receipt use the starter trees.
 - The Listen block (`listen-buttons`, [[designer-blocks-listen]]) inside the article of `blog_post`, under the byline; its `pg-listen` rule ships in User Styles.
 - The Notify Me block (`newsletter-notify`, [[visitor-push-block]]) at the end of the newsletter page, `id="notify"`.
-- `features`: `forms`, `commerce`, `site_push` ([[design-template-features]]).
+- `features`: `forms`, `commerce`, `site_push`, and `ads` since 1.5.0 ([[design-template-features]]).
 
 ## Why does the subscription lock nothing?
 - A news site's articles feed search, the lists, RSS and the breaking strip: a paywall would need a members' folder for records, which the Articles form does not have. The plans grant no folder and no membership; the page and the receipt say every article stays free and the money pays for the reporting.
@@ -19,6 +19,9 @@ description: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, S
 
 ## Why are the blocks' buttons filled, not outlined?
 - The template's rule (`test_news_css`): an outlined button with words is too faint in the dark scheme of the plain palette. The Listen buttons are `btn-primary` / `btn-secondary`; the marks and structure are the block's.
+
+## Where does a reader see the subscription and an old price?
+- Since 1.5.0: My Subscriptions in My Account, and the reference price line on the plan card: [[design-template-news-features]].
 
 ## What happens to sites made from an older version?
 - Nothing: an installed design is never changed. Opening the template again makes the Subscriptions group when the shop is on.

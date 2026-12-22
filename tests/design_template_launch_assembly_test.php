@@ -175,9 +175,9 @@ function test_launch_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-launch');
 	_tpl_threads_check_no_fixed_block('pinegrap-launch', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
-		'tradein_messages' => 'comments', 'support_messages' => 'comments',
+		'tradein_messages' => 'comments', 'support_messages' => 'comments', 'product_reviews' => 'comments', 'product_questions' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'tradein_view' => lang('Message'), 'support_view' => lang('Message'), 'conversation' => lang('reply'));
+	$labels = array('product' => lang('Review'), 'blog_post' => lang('Comment'), 'tradein_view' => lang('Message'), 'support_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
@@ -191,6 +191,23 @@ function test_launch_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the customer\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-launch', 'email_comment', 'email_reply', array('blog_post', 'tradein_view', 'support_view', 'conversation'));
+}
+
+// Every "From" price of the public pages is the model's listing, on the
+// hero, the model cards, the compare heads and the comparison tables.
+function test_launch_assembly_prices_are_the_shops()
+{
+	$tpl = _test_lx_asm_tpl();
+	pg_assert_true(in_array('commerce', pg_design_template_features($tpl), true), 'Publish switches the shop on');
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'the version moved');
+	$want = array('home' => array(1, 2, 1), 'camera' => array(1, 1, 1), 'specs' => array(1, 1, 1), 'compare' => array(2, 2, 2));
+	foreach ($tpl['pages'] as $p) {
+		if (!isset($want[$p['key']])) continue;
+		$json = json_encode($p['tree']);
+		$got = array();
+		foreach (array('mini', 'one', 'plus') as $mk) $got[] = substr_count($json, '"templateWidget":"price_' . $mk . '"');
+		pg_assert_same($want[$p['key']], $got, $p['key'] . ': a From price per model');
+	}
 }
 
 // The phone is parts.php's $models; the assembly keeps every part's return

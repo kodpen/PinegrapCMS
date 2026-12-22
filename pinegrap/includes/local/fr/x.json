@@ -1,0 +1,18 @@
+{
+    "X": "X",
+    "X (mm)": "X (mm)",
+    "X-Dry-Run must be true or false.": "X-Dry-Run doit valoir true ou false.",
+    "XML Sitemap": "Sitemap XML",
+    "Xero gave a token but would not list its organisations: {var:1}": "Xero a fourni un token mais n’a pas voulu lister ses organisations : {var:1}",
+    "Xero gave no id.": "Xero n’a pas fourni d’ID.",
+    "Xero has to be connected again: {var:1}": "Xero doit être reconnecté : {var:1}",
+    "Xero is not connected to this organisation.": "Xero n’est pas connecté à cette organisation.",
+    "Xero keeps the site's books. Disconnect Xero first, then connect QuickBooks again.": "Xero tient la comptabilité du site. Déconnectez d’abord Xero, puis reconnectez QuickBooks.",
+    "Xero keeps the site's books. Disconnect Xero first: one accounting service at a time.": "Xero tient la comptabilité du site. Déconnectez d’abord Xero : un seul service comptable à la fois.",
+    "Xero organisation": "Organisation Xero",
+    "Xero takes no record of this kind.": "Xero n’accepte aucun enregistrement de ce type.",
+    "Xero takes no withheld tax and no second tax on a line, so this invoice was not sent.": "Xero n’accepte ni retenue ni seconde taxe sur une ligne ; cette facture n’a donc pas été envoyée.",
+    "Xero was connected to several organisations. Choose the one the site's sales go to under Connection details.": "Xero a été connecté à plusieurs organisations. Choisissez dans Détails de la connexion celle qui reçoit les ventes du site.",
+    "Xero was connected, but no organisation was allowed. Connect it again and choose the organisation the site's sales go to.": "Xero a été connecté, mais aucune organisation n’a été autorisée. Reconnectez-le et choisissez l’organisation qui reçoit les ventes du site.",
+    "Xero's call limit is nearly reached.": "La limite d’appels de Xero est presque atteinte."
+}

@@ -106,12 +106,12 @@ function test_gym_public_links_name_template_pages()
 	}
 }
 
-// The home places the trainers list, the Google reviews and the notes, the
-// widgets the trainers and the standard parts define; this part defines
-// none.
+// The home places the trainers list, the plans, the Google reviews and the
+// notes, the widgets the trainers, shop and standard parts define, and the
+// plans page the shop's plans; this part's own is the list under the map.
 function test_gym_public_home_widgets()
 {
-	pg_assert_same(array(), _test_gyp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('gym_places'), array_keys(_test_gyp_load()['part']['widgets']), 'one widget of its own');
 	$widgets = array();
 	foreach (_test_gyp_pages() as $key => $p) {
 		$nodes = array();
@@ -120,7 +120,11 @@ function test_gym_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_trainers', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array(
+		'home'     => array('home_trainers', 'home_plans', 'google_reviews', 'home_posts'),
+		'plans'    => array('plan_catalog'),
+		'location' => array('gym_places'),
+	), $widgets, 'the lists the pages place');
 }
 
 // The timetable offers every class of the week to book, each with its
@@ -147,7 +151,7 @@ function test_gym_public_classes_and_timetable_open_the_request()
 			pg_assert_true(in_array($q['plan'], $d['join_choices'], true), "$key: a join link names a Plan answer");
 		}
 	}
-	pg_assert_same(count($d['plans']), count(_test_gyp_queries($pages['plans']['tree'], 'join')), 'a join link per plan');
+	pg_assert_contains('{{page:join}}', json_encode($pages['plans']['tree'], JSON_UNESCAPED_SLASHES), 'the plans page leads to the join request');
 }
 
 // Search anchors and ids carry the template's prefix, classes are its own
