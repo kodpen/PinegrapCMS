@@ -165,6 +165,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-file-earmark-text', lang('New Report'), lang('Publish an annual report or an audit on the transparency page.'), '{{page:report_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory supporters see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the contact page: an office, a warehouse, a drop-off point.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -237,7 +238,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the News and the staff directory.
+// The staff's forms: the News, the staff directory and the places of the
+// map.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -284,6 +286,17 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Charity Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -637,6 +650,29 @@ $account_widgets = array(
                 $col(array($field('ch-staff-phone', lang('Phone'), $input('ch-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('ch-staff-bio', lang('A few words'), $textarea('ch-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the contact page's map; the coordinates put its marker on
+    // it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('ch-place-name', lang('Name'), $input('ch-place-name', 'text', 'name', 'off'), '')), '6'),
+                $col(array($field('ch-place-phone', lang('Phone'), $input('ch-place-phone', 'tel', 'phone', 'off', false), '')), '6'),
+                $col(array($field('ch-place-address', lang('Address'), $input('ch-place-address', 'text', 'address', 'off'), ''))),
+                $col(array($field('ch-place-hours', lang('Hours'), $input('ch-place-hours', 'text', 'hours', 'off', false), ''))),
+                $col(array($field('ch-place-lat', lang('Latitude'), $input('ch-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))), '')), '6'),
+                $col(array($field('ch-place-lng', lang('Longitude'), $input('ch-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))), '')), '6'),
+            ), '3', '', 'mb-3'),
+            $field('ch-place-way', lang('How to get there'), $textarea('ch-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

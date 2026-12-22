@@ -74,7 +74,7 @@ $launch_hero = function () use ($el, $heading, $para, $link, $image, $span, $con
                         $span(lang('New'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-primary', lang('Badge')),
                         $heading('h1', $m['name'], 'display-3 fw-semibold mb-3'),
                         $para(lang('Made to last. A brighter screen, three matched cameras and a battery that sees out the weekend.'), 'lead text-body-secondary mb-4'),
-                        $span($price_from($featured_model), 'd-block fs-5 fw-semibold pg-launch-figure', lang('Price')),
+                        $price_from($featured_model, 'fs-5 fw-semibold pg-launch-figure'),
                         $el('div', 'd-flex flex-wrap justify-content-center justify-content-lg-start gap-3 mt-4', lang('Buttons'), array(
                             $link(lang('Buy'), '{{page:buy}}#buy-' . $featured_model, 'btn btn-primary btn-lg px-4'),
                             $link(lang('Explore the features'), '{{page:features}}', 'btn btn-secondary btn-lg px-4'),
@@ -411,8 +411,8 @@ foreach ($models as $key => $m) {
             $image($render($m['name'], 600, 600), $m['name'], 'img-fluid w-100 mb-3 object-fit-contain pg-ratio-1x1', array('_attrs' => array($attr('loading', 'lazy')))),
             $heading('h2', $m['name'], 'h5 fw-semibold mb-1'),
             $para($m['tagline'], 'small text-body-secondary mb-2'),
-            $para($price_from($key), 'fw-semibold mb-3 plx-price'),
-            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary px-4'),
+            $price_from($key, 'fw-semibold plx-price'),
+            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary px-4 mt-3'),
         )),
     ), '4', '', '', '4');
 }

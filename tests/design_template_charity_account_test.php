@@ -93,11 +93,11 @@ function test_charity_account_pages()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'my_pledges', 'staff_directory',
-		'staff', 'staff_pledges', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
+		'staff', 'staff_pledges', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), $keys);
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'my_pledges', 'staff_directory') as $key) {
 		pg_assert_same('registration', _test_charity_account_page($key)['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'staff_pledges', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'staff_pledges', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		$p = _test_charity_account_page($key);
 		pg_assert_same('private', $p['folder'], "$key: private");
 		pg_assert_same(true, $p['noindex'], "$key: noindex");
@@ -165,7 +165,7 @@ function test_charity_account_emails_menus_and_staff()
 	pg_assert_contains('"eo_visible_if":"has_orders"', json_encode($w['my_account']['tree']), 'my gifts heading only with orders');
 
 	$staff = json_encode(_test_charity_account_page('staff')['tree']);
-	foreach (array('staff_volunteers', 'staff_pledges', 'campaign_new', 'event_new', 'blog_new', 'report_new', 'staff_entry', 'inbox') as $key) {
+	foreach (array('staff_volunteers', 'staff_pledges', 'campaign_new', 'event_new', 'blog_new', 'report_new', 'staff_entry', 'place_entry', 'inbox') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area: $key");
 	}
 	pg_assert_contains('"templateShared":"staff_bar"', $staff, 'staff area: staff bar');

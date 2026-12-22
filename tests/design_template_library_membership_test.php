@@ -143,6 +143,7 @@ function test_library_membership_friends_catalog()
 	}
 	pg_assert_contains('{{page:friends}}', json_encode($d['widgets']['friends_band']['tree']), 'the band opens the Friends page');
 	pg_assert_contains('"templateWidget":"friends_band"', json_encode($d['public']), 'the about page places the band');
+	pg_assert_same(1, $d['widgets']['friends_band']['config']['max_results'], 'the band shows one product and no page numbers');
 }
 
 // Each request form: an office-only status starting at the first state, a

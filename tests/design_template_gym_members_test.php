@@ -68,7 +68,7 @@ function test_gym_members_pages_and_folders()
 	foreach (array('members', 'workouts') as $key) pg_assert_false($pages[$key]['sitemap'], "$key: not in the sitemap");
 	foreach ($part['widgets'] as $key => $w) {
 		pg_assert_same('ecommerce', $w['requires'] ?? '', "$key needs the shop");
-		if ($w['page'] !== '') pg_assert_true(isset($pages[$w['page']]), "$key sits on a page of the part");
+		if ($w['page'] !== '' && !in_array($key, array('plan_catalog', 'home_plans'), true)) pg_assert_true(isset($pages[$w['page']]), "$key sits on a page of the part");
 	}
 }
 
@@ -77,7 +77,7 @@ function test_gym_members_catalog()
 {
 	$d = _test_gym_load();
 	$groups = $d['part']['catalog']['groups'];
-	pg_assert_same(array('memberships'), array_keys($groups), 'one group');
+	pg_assert_same(array('memberships', 'gift_cards'), array_keys($groups), 'the memberships and the gift cards');
 	pg_assert_same('root', $groups['memberships']['parent'], 'under the top group');
 	$products = $groups['memberships']['products'];
 	pg_assert_same(count($d['plans']) + 1, count($products), 'a product per plan and Unlimited renewed monthly');

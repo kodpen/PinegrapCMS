@@ -71,8 +71,8 @@ $campaign_percent = function ($class) use ($el, $span, $bind, $campaign_sample) 
 // A campaign of a list, as a card of the Campaign Cards block: its cover,
 // cause and place, title, line, bar, what is raised of its goal and a way
 // to give. The title opens the campaign's page; Give to This Campaign the
-// donate page on the campaign (?campaign=). The record version of
-// parts.php's sample card.
+// donate page on the campaign (?campaign=). The card of every
+// list of campaigns.
 $campaign_record_card = function () use ($el, $para, $link, $image, $span, $col, $bind, $photo, $causes, $campaign_sample, $campaign_progress,
     $campaign_percent, $campaign_sample_goal, $campaign_sample_raised, $page_link) {
     return $col(array(
@@ -423,5 +423,20 @@ $campaign_widgets = array(
         )),
     ),
 );
+
+// The our-work page's lists: the campaigns of each cause, under its section.
+foreach ($causes as $cause_key => $c) {
+    $campaign_widgets['work_' . $cause_key] = array(
+        'page'   => 'our_work',
+        'slug'   => lang('form-list'),
+        'config' => $campaign_list_config(array(
+            'items_per_page' => 6,
+            'max_results'    => 6,
+            'filters'        => array(array('field' => 'cause', 'operator' => 'is equal to', 'value' => $c['title'], 'dynamic_value' => '')),
+            'empty_message'  => lang('No campaign of this cause is open right now. Give where it is needed most, and we put your gift to work.'),
+        )),
+        'tree'   => $campaign_grid(),
+    );
+}
 
 return array('pages' => $campaign_pages, 'widgets' => $campaign_widgets);

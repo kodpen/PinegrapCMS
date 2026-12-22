@@ -56,6 +56,22 @@ function pg_theme_file_form_validate($liveform)
 
     $liveform->validate_required_field('name', lang('Name is required.'));
 
+    // A theme in the Recycle Bin takes no other name either, and keeps the
+    // parked one it is stored under: the rules below are for a new name.
+    if (pg_folder_holds_binned_row($stored_folder, pg_recycle_bin_folder_id())) {
+        $theme_id = (int) $liveform->get_field_value('id');
+        $stored_name = (string) db_value("SELECT name FROM files WHERE id = '" . $theme_id . "'");
+
+        if (
+            ($liveform->check_field_error('name') == false)
+            && pg_binned_row_renamed($liveform->get_field_value('name'), $stored_name, $theme_id, $stored_folder, pg_recycle_bin_folder_id())
+        ) {
+            $liveform->mark_error('name', pg_theme_file_binned_name_text());
+        }
+
+        return $stored_name;
+    }
+
     if (($liveform->check_form_errors() == false) && (mb_strtolower(mb_substr($liveform->get_field_value('name'), mb_strrpos($liveform->get_field_value('name'), '.'))) != '.css')) {
         $liveform->mark_error('name', lang('The name must end with ".css".'));
     }
@@ -110,6 +126,17 @@ function pg_theme_file_folder_options($options_html, $folder_id, $name, array $b
 function pg_theme_file_binned_text()
 {
     return lang('This theme is in the Recycle Bin. To move it to another folder, restore it in the File Manager first.');
+}
+
+/**
+ * Why a theme in the Recycle Bin takes no other name: the refusal of a save
+ * and the hint under Edit Theme's Name field.
+ *
+ * @return string
+ */
+function pg_theme_file_binned_name_text()
+{
+    return lang('This theme is in the Recycle Bin. To rename it, restore it in the File Manager first.');
 }
 
 /**
@@ -215,7 +242,8 @@ function pg_theme_keep_page_styles($theme_id, $device_type)
  *
  * @param liveform $liveform
  * @param int      $user_id the user who made the change
- * @return array 'ok', 'name' (stored), 'missing' (the file is not on the
+ * @return array 'ok', 'name' (as shown: the stored one, or a binned theme's
+ *               own), 'missing' (the file is not on the
  *               disk), 'deactivated' (ids of the themes this one took the
  *               place of)
  */
@@ -224,6 +252,7 @@ function pg_theme_file_form_save($liveform, $user_id)
     $query =
         "SELECT
             name,
+            folder,
             activated_desktop_theme,
             activated_mobile_theme
         FROM files
@@ -235,7 +264,12 @@ function pg_theme_file_form_save($liveform, $user_id)
     $original_activated_desktop_theme = $row['activated_desktop_theme'];
     $original_activated_mobile_theme = $row['activated_mobile_theme'];
 
-    $name = prepare_file_name($liveform->get_field_value('name'));
+    // A theme in the Recycle Bin keeps the parked name it is stored under;
+    // the log calls it by its own.
+    $bin_id = pg_recycle_bin_folder_id();
+    $binned = pg_folder_holds_binned_row($row['folder'], $bin_id);
+    $name = $binned ? $original_name : prepare_file_name($liveform->get_field_value('name'));
+    $shown_name = $binned ? pg_row_shown_name($original_name, (int) $liveform->get_field_value('id'), $row['folder'], $bin_id) : $name;
 
     // The row every write below acts on, for its Audit Trail line.
     $audit_id = (int) $liveform->get_field_value('id');
@@ -364,7 +398,7 @@ function pg_theme_file_form_save($liveform, $user_id)
     // the disk, and the themes list must not warn that it is missing.
     $theme_file_missing = !is_file(FILE_DIRECTORY_PATH . '/' . $name);
     
-    log_activity(lang(array('string' => 'theme file ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
+    log_activity(lang(array('string' => 'theme file ({var:1}) was modified', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
 
     // What turning this theme on or off changes for each device type.
     $changes = pg_theme_activation_changes(
@@ -427,7 +461,7 @@ function pg_theme_file_form_save($liveform, $user_id)
             $_SESSION['software']['preview_theme_id'] = $liveform->get_field_value('id');
         }
 
-        log_activity(lang(array('string' => 'theme file ({var:1}) was activated for desktop', 'vars' => array($name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was activated for desktop', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
     }
 
     // if this theme file was activated for desktop before and it is not now, then log activity
@@ -435,7 +469,7 @@ function pg_theme_file_form_save($liveform, $user_id)
         ($original_activated_desktop_theme == 1)
         && ($liveform->get_field_value('activated_desktop_theme') == 0)
     ) {
-        log_activity(lang(array('string' => 'theme file ({var:1}) was deactivated for desktop', 'vars' => array($name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was deactivated for desktop', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
     }
 
     // if this theme file was not activated for mobile before and it is now,
@@ -453,7 +487,7 @@ function pg_theme_file_form_save($liveform, $user_id)
             $_SESSION['software']['preview_theme_id'] = $liveform->get_field_value('id');
         }
 
-        log_activity(lang(array('string' => 'theme file ({var:1}) was activated for mobile', 'vars' => array($name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was activated for mobile', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
     }
 
     // if this theme file was activated for mobile before and it is not now, then log activity
@@ -461,10 +495,10 @@ function pg_theme_file_form_save($liveform, $user_id)
         ($original_activated_mobile_theme == 1)
         && ($liveform->get_field_value('activated_mobile_theme') == 0)
     ) {
-        log_activity(lang(array('string' => 'theme file ({var:1}) was deactivated for mobile', 'vars' => array($name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was deactivated for mobile', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
     }
     
-    return array('ok' => true, 'name' => $name, 'missing' => $theme_file_missing, 'deactivated' => $deactivated);
+    return array('ok' => true, 'name' => $shown_name, 'missing' => $theme_file_missing, 'deactivated' => $deactivated);
 }
 
 /**

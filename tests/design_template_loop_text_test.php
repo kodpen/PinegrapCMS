@@ -49,7 +49,7 @@ function _test_dtlt_known()
 // How many entries the list holds; lowered each time one leaves.
 function _test_dtlt_known_start()
 {
-	return 9;
+	return 7;
 }
 
 // The words of a node's own text: tags stripped, entities decoded, a piece

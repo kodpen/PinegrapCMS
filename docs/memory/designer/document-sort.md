@@ -17,13 +17,17 @@ module: document_sort
 ## Which "<" is taken out of the words sent?
 - Only HTML tags (`pg_document_sort_untag()`, called by `pg_document_sort_plain()`), never with `strip_tags()`. The words are plain text (a .docx run's text, the paste box, a .md/.txt file) and the page escapes them, so markup is only what someone typed.
 - A tag is a known name (a, b, p, br, span, td…) followed by ">", "/>" or attributes that each have a value (`<a href=…>`). An opening tag right after a letter or digit counts only when its closing tag comes later; `<br>`/`<hr>` always count. Entities are read after.
-- Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). Before PR #16598 (issue #16588), "a<b and c>d" was sent as "a d".
+- Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). (PR #16598)
 
 ## How are the proposals shown and taken?
 - While it works the button reads "Sorting…" and the rows stay usable; a row whose kind or words changed since the press (`sig()`) gets no proposal (`takeProposals()`).
-- A proposal is a tinted line under its row, the head's pill "N proposals" in place of "N to check". A kind: "Proposed: Prices instead of Cards", "Accept" (`choose()`, the mark gone) and "Leave". A shorter text: "A shorter text: 96 words in place of 420", "Show"/"Hide" (yours beside the proposed one), "Use the shorter text" (`shorten()`: its paragraphs become the row's), "Keep mine". No button takes all; choosing a kind from the list drops that row's kind proposal.
+- A proposal is a tinted line under its row, the head's pill "N proposals" in place of "N to check". A kind: "Proposed: Prices instead of Cards", "Accept" (`choose()`, the mark gone) and "Keep the kind" (the proposal goes, the row stays as it is).
+- A shorter text: "A shorter text: 96 words in place of 420", "Show"/"Hide" (yours beside the proposed one), "Use the shorter text" (`shorten()`: its paragraphs become the row's), "Keep mine". No button takes all; choosing a kind from the list drops that row's kind proposal.
 - Ends: "Nothing to propose", or "Pinegrap AI did not answer" with the reason and "Try again". A field being typed in keeps its focus when the answer redraws the rows.
 
-## Where is it tested, and what did it cost?
+## Which words must keep a key of their own?
+- "Keep the kind", never `lang('Leave')`: the calendar's day off ("İzin", "Urlaub"; PR #17524). Likewise "Bring back", "Client quote", "Contact us" and "Value", not "Put back" (a done message), "Testimonial" (a patient's comment in Turkish), "Contact" (a person) and "Figure" (an image). `test_document_sort_words_read_right()` pins them.
+
+## Where is it tested?
 - `tests/document_sort_test.php` (input, prompt, proposals, texts, the rows' pure parts in Node); `tests/ai_prompt_rules_test.php` lists the builder.
-- Only the part's files grew (loaded on first use of the start): `pg_document_rows.js` 27.1 to 37.3 KB (gzip 7.2 to 9.4), its CSS 4.4 to 5.4 KB. Node 22, 61 rows: `sortSections()` 0.08 ms, `takeProposals()` 1.7 ms; PHP 8.3, 60 sections: input, prompt and proposals 2.1 ms. The New design window works out `sortOn` as it draws the start's pane.
+- Only the part's files grew (loaded on first use of the start).

@@ -60,13 +60,15 @@ function test_charity_donate_catalog_holds_the_gifts()
 	foreach ($groups['donate']['products'] as $p) {
 		$skus[] = $p['sku'];
 		pg_assert_true($p['donation'] === true, $p['sku'] . ': a donation');
-		pg_assert_same($d['gifts'][1]['price'], $p['price'], $p['sku'] . ': the suggested amount the donate page names');
+		$monthly = $p['sku'] === $d['general_sku'] . '-MONTHLY';
+		pg_assert_same($d['gifts'][$monthly ? 0 : 1]['price'], $p['price'], $p['sku'] . ': the suggested amount the donate page names');
+		pg_assert_same($monthly ? array('period' => 'Monthly') : null, isset($p['recurring']) ? $p['recurring'] : null, $p['sku'] . ': renewed only when it is the monthly gift');
 		pg_assert_same(array('selection_type' => 'donation', 'taxable' => '0', 'shippable' => '0'), _pg_tpl_product_kind($p), $p['sku'] . ': typed amount, not taxed, not shipped');
 		pg_assert_true($p['title'] !== '' && $p['description'] !== '', $p['sku'] . ': title and description');
 	}
-	$expected = array($d['general_sku']);
+	$expected = array($d['general_sku'], $d['general_sku'] . '-MONTHLY');
 	foreach (array_keys($d['campaigns']) as $key) $expected[] = call_user_func($d['sku'], $key);
-	pg_assert_same($expected, $skus, 'the general gift first, then one per campaign');
+	pg_assert_same($expected, $skus, 'the general gift first, the monthly one after it, then one per campaign');
 }
 
 function test_charity_donate_only_the_shop_needs_the_shop()

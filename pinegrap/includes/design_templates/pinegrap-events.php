@@ -31,9 +31,12 @@
  * again by their names the next time (_pg_tpl_catalog(),
  * _pg_tpl_contact_groups()). The shop pages need the shop ('requires'
  * on each page); the tickets page is always there. Publish switches on
- * what the template needs ('features'): the forms, the shop, Calendars and
- * Tickets, so a pass sold and a place booked in the calendar each come as
- * a ticket with its code.
+ * what the template needs ('features'): the forms, the shop, Calendars,
+ * Tickets, the map and visitor notifications, so a pass sold and a place
+ * booked in the calendar each come as a ticket with its code, the venue
+ * page draws its places on a map and the newsletter page offers programme
+ * news as a notification. It also makes a calendar with sample events
+ * while the site has none to come ('events').
  *
  * An event is a record of the Events form, dated when the template is
  * opened and listed from today on. A registration is a record of the
@@ -176,12 +179,28 @@ $events_css = implode("\n", array(
 
 return array(
     'name'        => lang('Events and Conferences'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 65,
     'icon'        => 'bi-calendar2-event',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps', 'site_push'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'      => array(
+        'calendar' => lang('Conference Calendar'),
+        'items'    => array(
+            array('name' => lang('Speaker announcement, live'), 'day' => 5, 'start' => '18:00', 'minutes' => 45,
+                'description' => lang('We name this year\'s keynote speakers online and answer your questions.')),
+            array('name' => lang('Venue walk-through'), 'day' => 12, 'start' => '11:00', 'minutes' => 60,
+                'description' => lang('See the halls, the workshop room and the terrace before you book your pass.')),
+            array('name' => lang('First-time speakers\' evening'), 'day' => 19, 'start' => '18:30', 'minutes' => 120,
+                'description' => lang('Bring a talk idea and leave with an outline. Open to everyone, no experience needed.')),
+            array('name' => lang('Volunteers\' briefing'), 'day' => 26, 'start' => '17:00', 'minutes' => 60,
+                'description' => lang('What the volunteers do over the two days, and how to join them.')),
+        ),
+    ),
     'description' => lang('An events and conference organiser: the annual conference\'s programme by day and track, the speakers, the venue, coming events with online registration the attendee follows from their account, an events calendar with places to book, passes on a tickets page that come as tickets with a code, news, an inbox, a staff area with the registrations and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
@@ -198,9 +217,10 @@ return array(
     'highlights'  => array(
         lang('The conference: a programme by day and track, the speakers with their talks, the venue with travel and hotels, and the sponsors.'),
         lang('Coming events added from the panel, each with its own page, and a registration the attendee follows with its status and messages from their account.'),
-        lang('A tickets page with what each pass includes; with the shop on, the passes are sold as products with cart and checkout.'),
+        lang('A tickets page that sells the passes as products with cart and checkout, or registers an attendee who pays by invoice.'),
         lang('A staff area with the registrations, the conversations with attendees and the forms for events and news, and a help center that searches the whole site.'),
         lang('An events calendar by the month whose places are booked from each event\'s page, and passes and places that come as tickets with a code to check in at the door.'),
+        lang('The venue and its places on a map with the way to each, and programme news as a notification on the visitor\'s own device.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -240,10 +260,10 @@ return array(
         'email_footer'  => array('name' => lang('Events E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the Conference blocks' rules and its pev-
+    // The template's own look: the Conference blocks' and the map's rules and its pev-
     // rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('conference-hero', 'conference-agenda', 'conference-lineup'), $events_css),
+        'css'   => pg_design_template_user_styles(array('conference-hero', 'conference-agenda', 'conference-lineup', 'locations-map'), $events_css),
         'fonts' => json_encode($events_fonts),
     ),
 );

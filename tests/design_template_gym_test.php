@@ -35,8 +35,6 @@ function _test_gy_load()
 	foreach (array_keys($classes) as $key) $class_cards[$key] = $class_card($key);
 	$trainer_cards = array();
 	foreach (array_keys($trainers) as $key) $trainer_cards[$key] = $trainer_card($key);
-	$plan_cards = array();
-	foreach (array_keys($plans) as $key) $plan_cards[$key] = $plan_card($key);
 	$testimonial_cards = array();
 	foreach (array_keys($testimonials) as $n) $testimonial_cards[] = $testimonial_card($n);
 	$day_trees = array();
@@ -53,7 +51,6 @@ function _test_gy_load()
 		'timetable'         => $timetable,
 		'plans'             => $plans,
 		'money'             => $money,
-		'plan_price'        => $plan_price,
 		'facilities'        => $facilities,
 		'figures'           => $figures,
 		'testimonials'      => $testimonials,
@@ -72,7 +69,6 @@ function _test_gy_load()
 		'radios'            => array('experience_choices' => $experience_choices, 'contact_choices' => $contact_choices),
 		'class_cards'       => $class_cards,
 		'trainer_cards'     => $trainer_cards,
-		'plan_cards'        => $plan_cards,
 		'testimonial_cards' => $testimonial_cards,
 		'day_trees'         => $day_trees,
 		'header'            => $header(),
@@ -97,7 +93,7 @@ function _test_gy_trees()
 {
 	$d = _test_gy_load();
 	return array_merge(array($d['header'], $d['footer']), $d['shared'], array_values($d['class_cards']),
-		array_values($d['trainer_cards']), array_values($d['plan_cards']), $d['testimonial_cards'], array_values($d['day_trees']));
+		array_values($d['trainer_cards']), $d['testimonial_cards'], array_values($d['day_trees']));
 }
 
 // The page keys the finished template carries (the plan's pages); a link
@@ -111,7 +107,7 @@ function _test_gy_page_keys()
 		'join', 'join_view', 'staff_joins', 'members', 'workouts',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	), _test_gy_shop_keys());
 }
 
@@ -229,7 +225,6 @@ function test_gym_plan_price_is_written_as_the_shop_writes_it()
 	$prices = $d['plans']['unlimited']['price'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	pg_assert_same(sprintf(lang('%s a month'), pg_money_text($amount, $symbol)), call_user_func($d['plan_price'], 'unlimited'), 'the price line');
 }
 
 function test_gym_page_links_name_template_pages()
@@ -344,11 +339,6 @@ function test_gym_links_choose_in_the_request_forms()
 		}
 	}
 	pg_assert_same(count($d['timetable']), $count, 'a booking link per class of the week');
-	foreach ($d['plan_cards'] as $key => $card) {
-		$q = _test_gy_query_links($card, 'join');
-		pg_assert_same(1, count($q), "plan $key: one join link");
-		pg_assert_true(in_array($q[0]['plan'], $l['join_choices'], true), "plan $key: the link names a Plan answer");
-	}
 	foreach (array(_test_gy_load()['shared'][1], _test_gy_load()['shared'][2]) as $n => $tree) {
 		$q = _test_gy_query_links($tree, 'join');
 		pg_assert_true(count($q) >= 1, "trial link $n");

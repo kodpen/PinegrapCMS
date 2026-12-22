@@ -418,8 +418,8 @@ $event_pages[] = array(
 // The library's calendar: the dates the staff keep under Calendars
 // (closures, holiday hours, sessions in a series), a month at a time.
 // The Events collection stays the list of what is on; the calendar adds
-// the days. Publish makes no calendar: an empty month shows the widget's
-// own empty text.
+// the days. Publish fills it with the template's sample events; an empty
+// month shows the widget's own empty text.
 $event_pages[] = array(
     'key'              => 'calendar',
     'name'             => lang('calendar'),

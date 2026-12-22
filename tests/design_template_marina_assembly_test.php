@@ -57,7 +57,7 @@ function test_marina_assembly_template_offered()
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the harbour office takes payment on arrival');
 	pg_assert_same(5, count($tpl['highlights']));
-	pg_assert_same(array('forms', 'maps'), $tpl['features'], 'Publish switches on the forms and the map');
+	pg_assert_same(array('forms', 'maps', 'calendars'), $tpl['features'], 'Publish switches on the forms, the map and the calendar');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
