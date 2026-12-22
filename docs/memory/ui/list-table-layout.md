@@ -6,7 +6,7 @@ module: list_table
 
 ## What does the details panel show?
 - The phone card and the page scroll below 768 px: `ui/list-table-phone.md`.
-- Details panel (`aside.pg-list-table-details`): every column of the current row (last clicked, or the keyboard's), hidden ones too, in the user's order, from the cells' markup. Beside the rows (20rem) from 1024 px, a fixed side sheet below.
+- Details panel (`aside.pg-list-table-details`): every column of the current row (last clicked, or the keyboard's), hidden ones too (a lazy one once read, `list-table-lazy-columns.md`), in the user's order, from the cells' markup. Beside the rows (20rem) from 1024 px, a fixed side sheet below.
 
 ## What layout rule does the details panel follow?
 - `ui/details-panel-rule.md`: name first, the buttons with their names, pictures, label/value lines without hairlines, SEO last, empty and dash-only values left out. The phone card uses the same label width.

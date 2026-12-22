@@ -23,7 +23,10 @@
  * choices are kept per user and list in localStorage
  * (pg.list.<user id>.<list>). Below 1024 px the panel is a sheet over the
  * list: it follows only the switch pressed on that page and opens once a
- * row is picked (detailsOpen()). A filter button
+ * row is picked (detailsOpen()). A lazy column (a submitted form's answer)
+ * starts hidden and its cells are read only while it is shown: the rows
+ * request names the ones shown, and fillLazy() asks for the cells of rows
+ * already on screen. A filter button
  * (data-pg-list-filter, PGListTable's bindFilters()) narrows the list by one
  * column: a list printed whole keeps the rows whose cell carries that
  * data-pg-filter value, a server list sends it with its parameters. Below
@@ -499,7 +502,11 @@
         return next;
     }
 
-    /** A column moved by delta places; the first column stays first. */
+    /**
+     * A column moved by delta places; the first column stays first. A stored
+     * column the list does not have now (another form's answer) keeps its
+     * place behind the column it followed.
+     */
     function columnsMove(columns, state, key, delta) {
         var next = prefsClean(state);
         var order = columnsView(columns, next).map(function (column) { return column.key; });
@@ -511,9 +518,29 @@
             order.splice(to, 0, key);
         }
 
-        next.order = order.slice(1);
+        var kept = order.slice(1);
+
+        next.order.forEach(function (stored, index) {
+            if (kept.indexOf(stored) < 0) {
+                kept.splice(index ? kept.indexOf(next.order[index - 1]) + 1 : 0, 0, stored);
+            }
+        });
+
+        next.order = kept;
 
         return next;
+    }
+
+    /**
+     * The keys of the shown columns whose cells the server reads only on
+     * request (lazy), as the rows request names them.
+     */
+    function lazyShown(columns) {
+        return columns.filter(function (column) {
+            return column.lazy && !column.hidden;
+        }).map(function (column) {
+            return column.key;
+        });
     }
 
     /**
@@ -812,6 +839,7 @@
         this.widthHeld = false;
         this.loading = false;
         this.request = 0;
+        this.filling = false;
         this.selection = new Selection();
         this.undo = null;
         this.undoTimer = 0;
@@ -858,6 +886,8 @@
         if (this.quickInit) {
             this.quickInit();
         }
+
+        this.fillLazy();
     }
 
     /**
@@ -1159,6 +1189,7 @@
         this.savePrefs();
         this.columns = columnsView(this.model, this.prefs);
         this.applyColumns();
+        this.fillLazy();
 
         var again = this.menu.querySelector('[data-pg-col-action="' + action + '"][data-pg-col="' + (key || '') + '"]');
 
@@ -1197,6 +1228,17 @@
 
         this.columns.forEach(function (column) {
             var cell = cells[column.key];
+
+            // A lazy column's cell that was never read: a waiting one while
+            // the column is shown, none while it is hidden.
+            if (column.lazy && row.parentNode && (row.parentNode.tagName === 'TBODY')) {
+                if (!cell && !column.hidden) {
+                    cell = waitingCell(column);
+                } else if (cell && column.hidden && cell.hasAttribute('data-pg-wait')) {
+                    row.removeChild(cell);
+                    cell = null;
+                }
+            }
 
             if (cell) {
                 cell.hidden = column.hidden;
@@ -2229,12 +2271,173 @@
             button.className = 'pg-button pg-button-ghost pg-button-sm';
             button.textContent = this.texts.retry || '';
             button.addEventListener('click', function () {
+                if (typeof retry === 'function') {
+                    retry();
+                    return;
+                }
+
                 self.failed = false;
                 self.load(self.pendingReset);
             });
             this.status.appendChild(document.createTextNode(' '));
             this.status.appendChild(button);
         }
+    };
+
+    /** A cell's content, classes and attributes as the server sent them. */
+    function paintCell(td, column, cell) {
+        var cls = ((cell.class || '') + ((column.align !== 'start') ? ' text-' + column.align : '')
+            + ((column.kind === 'image') ? ' pg-list-col-image' : '')).trim();
+
+        if (cls) {
+            td.className = cls;
+        }
+
+        for (var name in (cell.attrs || {})) {
+            if (has(cell.attrs, name) && /^[a-z][a-z0-9-]*$/.test(name)) {
+                td.setAttribute(name, cell.attrs[name]);
+            }
+        }
+
+        // The server escaped every cell where it built it.
+        td.innerHTML = cell.html;
+    }
+
+    /** An empty cell of a column. */
+    function emptyCell(column) {
+        var td = document.createElement('td');
+
+        td.setAttribute('role', 'cell');
+        td.setAttribute('data-pg-col', column.key);
+        td.setAttribute('data-pg-label', column.heading || '');
+        td.hidden = !!column.hidden;
+
+        return td;
+    }
+
+    /** The cell of a lazy column until its value arrives (fillLazy()). */
+    function waitingCell(column) {
+        var td = emptyCell(column);
+
+        td.setAttribute('data-pg-wait', '');
+        td.className = 'align-middle fg-secondary';
+        td.textContent = '…';
+
+        return td;
+    }
+
+    /**
+     * Asks for the lazy cells the shown columns still wait for: one request
+     * for up to 500 rows (pg_list_table_lazy_max()), then the next ones.
+     * Runs when a lazy column is shown, on a list opened with one shown and
+     * after rows loaded without it.
+     */
+    Driver.prototype.fillLazy = function () {
+        var self = this;
+        var waiting = {};
+        var ids = [];
+
+        if (this.browser || this.filling || this.loading || !lazyShown(this.columns).length) {
+            return;
+        }
+
+        Array.prototype.forEach.call(this.tbody.rows, function (row) {
+            var cells = (ids.length < 500) ? row.querySelectorAll('td[data-pg-wait]') : [];
+
+            Array.prototype.forEach.call(cells, function (td) {
+                waiting[td.getAttribute('data-pg-col')] = true;
+            });
+
+            if (cells.length) {
+                ids.push(row.getAttribute('data-pg-id'));
+            }
+        });
+
+        var shown = keys(waiting);
+
+        if (!ids.length) {
+            return;
+        }
+
+        this.filling = true;
+        this.root.setAttribute('aria-busy', 'true');
+
+        window.fetch('api.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'list_table_rows',
+                token: window.software_token || '',
+                list: this.name,
+                params: this.params,
+                shown: shown,
+                ids: ids
+            })
+        }).then(function (response) {
+            return response.json().catch(function () { return null; });
+        }).then(function (answer) {
+            if (!answer || (answer.status !== 'success')) {
+                throw new Error((answer && answer.message) || '');
+            }
+
+            self.filling = false;
+            self.takeLazy(ids, shown, answer.rows || []);
+            self.fillLazy();
+        }).catch(function (error) {
+            self.filling = false;
+
+            if (!self.loading) {
+                self.root.removeAttribute('aria-busy');
+                self.setStatus((error && error.message) || self.texts.failed, function () {
+                    self.setStatus('', false);
+                    self.fillLazy();
+                });
+            }
+        });
+    };
+
+    /**
+     * The lazy cells that arrived, put into their waiting cells. A row the
+     * answer does not have (deleted meanwhile, or out of the filter) gets
+     * empty cells, so it is not asked for again.
+     */
+    Driver.prototype.takeLazy = function (ids, shown, rows) {
+        var asked = {};
+        var filled = [];
+        var columns = {};
+
+        ids.forEach(function (id) { asked[id] = {}; });
+        rows.forEach(function (row) { asked[row.id] = row.cells || {}; });
+        this.columns.forEach(function (column) { columns[column.key] = column; });
+
+        Array.prototype.forEach.call(this.tbody.rows, function (row) {
+            var cells = asked[row.getAttribute('data-pg-id')];
+
+            if (!cells) {
+                return;
+            }
+
+            Array.prototype.forEach.call(row.querySelectorAll('td[data-pg-wait]'), function (td) {
+                var key = td.getAttribute('data-pg-col');
+
+                if (shown.indexOf(key) >= 0) {
+                    td.removeAttribute('data-pg-wait');
+                    td.className = '';
+                    paintCell(td, columns[key], cells[key] || { html: '', class: '' });
+                    Driver.markCell(td, false);
+                }
+            });
+
+            filled.push(row);
+        });
+
+        if (!this.loading) {
+            this.root.removeAttribute('aria-busy');
+        }
+
+        this.markCard(filled);
+        this.showDetails();
     };
 
     /** A row built from the rows answer. */
@@ -2261,29 +2464,21 @@
         }
 
         this.columns.forEach(function (column) {
-            var cell = (data.cells && data.cells[column.key]) || { html: '', class: '' };
-            var label = column.heading;
-            var td = document.createElement('td');
-            var cls = ((cell.class || '') + ((column.align !== 'start') ? ' text-' + column.align : '')
-                + ((column.kind === 'image') ? ' pg-list-col-image' : '')).trim();
+            var cell = data.cells && data.cells[column.key];
 
-            td.setAttribute('role', 'cell');
-            td.setAttribute('data-pg-col', column.key);
-            td.setAttribute('data-pg-label', label || '');
-
-            if (cls) {
-                td.className = cls;
-            }
-
-            for (var name in (cell.attrs || {})) {
-                if (has(cell.attrs, name) && /^[a-z][a-z0-9-]*$/.test(name)) {
-                    td.setAttribute(name, cell.attrs[name]);
+            // A lazy column that was not read: a waiting cell while it is
+            // shown (shown since the request was sent), none while hidden.
+            if (column.lazy && !cell) {
+                if (!column.hidden) {
+                    tr.appendChild(waitingCell(column));
                 }
+
+                return;
             }
 
-            // The server escaped every cell where it built it.
-            td.innerHTML = cell.html;
-            td.hidden = !!column.hidden;
+            var td = emptyCell(column);
+
+            paintCell(td, column, cell || { html: '', class: '' });
             tr.appendChild(td);
         });
 
@@ -2304,6 +2499,11 @@
             search: this.search,
             sort: sortValue(this.levels)
         };
+        var shown = lazyShown(this.columns);
+
+        if (shown.length) {
+            body.shown = shown;
+        }
 
         if (!reset) {
             if (!this.next) {
@@ -2343,6 +2543,7 @@
             self.root.removeAttribute('aria-busy');
             self.setStatus((error && error.message) || self.texts.failed, true);
             self.paint();
+            self.fillLazy();
         });
     };
 
@@ -2398,6 +2599,8 @@
         if (reset) {
             this.showDetails();
         }
+
+        this.fillLazy();
     };
 
     /** A heading click: the server sorts, or the browser for a list printed whole. */
@@ -2939,6 +3142,7 @@
         columnsToggle: columnsToggle,
         columnsMove: columnsMove,
         columnsReset: columnsReset,
+        lazyShown: lazyShown,
         detailsSections: detailsSections,
         cellDash: cellDash,
         buttonLook: buttonLook,

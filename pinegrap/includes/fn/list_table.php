@@ -136,7 +136,10 @@ function pg_list_table_edit_kinds()
  *                     no select alias), 'sortable' (default true when 'sort'
  *                     is given), 'editable' (a pg_list_table_edit_kinds()
  *                     input, or false), 'hideable' (default true), 'hidden'
- *                     (hidden until the user shows it, default false)
+ *                     (hidden until the user shows it, default false),
+ *                     'lazy' (true for a column whose cells are read only
+ *                     while it is shown, by the source's 'lazy' callable:
+ *                     hidden at first, never sorted, never a field)
  * @return array|null the column, or null when the key is not valid
  */
 function pg_list_table_column($key, array $spec)
@@ -158,6 +161,12 @@ function pg_list_table_column($key, array $spec)
     $sort = (isset($spec['sort']) && is_string($spec['sort'])) ? trim($spec['sort']) : '';
     $sortable = ($sort !== '') && (!array_key_exists('sortable', $spec) || !empty($spec['sortable']));
     $editable = (isset($spec['editable']) && is_string($spec['editable']) && in_array($spec['editable'], pg_list_table_edit_kinds(), true)) ? $spec['editable'] : '';
+    $lazy = !empty($spec['lazy']);
+
+    if ($lazy) {
+        $sortable = false;
+        $editable = '';
+    }
 
     return array(
         'key' => $key,
@@ -168,9 +177,9 @@ function pg_list_table_column($key, array $spec)
         'sortable' => $sortable,
         'sort' => $sortable ? $sort : '',
         'editable' => $editable,
-        'hideable' => !array_key_exists('hideable', $spec) || !empty($spec['hideable']),
-        'hidden' => !empty($spec['hidden']),
-    );
+        'hideable' => $lazy || !array_key_exists('hideable', $spec) || !empty($spec['hideable']),
+        'hidden' => $lazy || !empty($spec['hidden']),
+    ) + ($lazy ? array('lazy' => true) : array());
 }
 
 /**
@@ -214,7 +223,7 @@ function pg_list_table_client_columns(array $columns)
     $client = array();
 
     foreach ($columns as $column) {
-        unset($column['sort']);
+        unset($column['sort'], $column['read']);
         $client[] = $column;
     }
 
@@ -259,7 +268,11 @@ function pg_list_table_sort_columns(array $columns)
  *                    in Unix seconds, for a selection's "as of"; '' when the
  *                    list has none), 'rows' (callable: records => rows,
  *                    each array('id', 'class', 'cells' => key =>
- *                    pg_list_cell())), 'all' (true for a small list printed
+ *                    pg_list_cell())), 'lazy' (callable: (ids, column keys)
+ *                    => id => key => pg_list_cell(), or false when its
+ *                    query failed; asked once a batch for the lazy columns
+ *                    shown, never when none is; not for a list with its
+ *                    own 'page'), 'all' (true for a small list printed
  *                    whole: the browser sorts and searches it itself),
  *                    'branches' (instead of 'from': a list of
  *                    array('sql' => one SELECT, 'params') with the same
@@ -322,6 +335,7 @@ function pg_list_table_source(array $spec)
         'levels' => pg_list_table_levels(isset($spec['levels']) && is_array($spec['levels']) ? $spec['levels'] : array(), $columns),
         'created' => (string) ($spec['created'] ?? ''),
         'rows' => $spec['rows'] ?? null,
+        'lazy' => (isset($spec['lazy']) && is_callable($spec['lazy'])) ? $spec['lazy'] : null,
         'all' => !empty($spec['all']),
         'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
@@ -332,6 +346,110 @@ function pg_list_table_source(array $spec)
         // it); nothing is remembered for the next visit.
         'edit_on' => !empty($spec['edit_on']),
     );
+}
+
+/**
+ * A source with the lazy columns a request shows marked as read. Keys the
+ * list has no lazy column for change nothing, so the browser's list of
+ * shown columns can be handed over as it came. Pure.
+ *
+ * @param array $source pg_list_table_source()
+ * @param mixed $keys   the shown column keys, a list or a comma list
+ * @return array the source
+ */
+function pg_list_table_show(array $source, $keys)
+{
+    foreach (is_string($keys) ? explode(',', $keys) : (array) $keys as $key) {
+        $key = is_string($key) ? trim($key) : '';
+
+        if (!empty($source['columns'][$key]['lazy'])) {
+            $source['columns'][$key]['read'] = true;
+        }
+    }
+
+    return $source;
+}
+
+/**
+ * The cells of the lazy columns marked as read (pg_list_table_show()), one
+ * call of the source's 'lazy' for all the ids; a record without a value
+ * gets an empty cell.
+ *
+ * @param array $source pg_list_table_source()
+ * @param array $ids    record ids of the list, already read with its rights
+ * @return array|false id => key => pg_list_cell(), empty when no lazy
+ *                     column is shown; false when the read failed
+ */
+function pg_list_table_lazy_cells(array $source, array $ids)
+{
+    $keys = array();
+
+    foreach ($source['columns'] as $key => $column) {
+        if (!empty($column['read'])) {
+            $keys[] = $key;
+        }
+    }
+
+    if (!$keys || !$ids || !$source['lazy']) {
+        return array();
+    }
+
+    $read = call_user_func($source['lazy'], $ids, $keys);
+
+    if (!is_array($read)) {
+        return false;
+    }
+
+    $cells = array();
+
+    foreach ($ids as $id) {
+        foreach ($keys as $key) {
+            $cells[$id][$key] = $read[$id][$key] ?? pg_list_cell('');
+        }
+    }
+
+    return $cells;
+}
+
+/**
+ * The most rows one request asks the lazy cells of.
+ *
+ * @return int
+ */
+function pg_list_table_lazy_max()
+{
+    return 500;
+}
+
+/**
+ * The lazy cells of rows already on screen, for a column shown after they
+ * were read: the ids are read again with the list's own condition, so a
+ * record the user may not reach (any more) has no row in the answer.
+ *
+ * @param array $source pg_list_table_show()'s source
+ * @param array $ids    pg_list_table_ids()
+ * @return array|false the rows action's answer, each row its id and its
+ *                     lazy cells; false when a query failed
+ */
+function pg_list_table_lazy_answer(array $source, array $ids)
+{
+    $found = pg_list_table_selected_ids($source, array('mode' => 'ids', 'ids' => $ids), pg_list_table_lazy_max());
+    $cells = ($found === false) ? false : pg_list_table_lazy_cells($source, $found['ids']);
+
+    if ($cells === false) {
+        return false;
+    }
+
+    $columns = array_filter($source['columns'], function ($column) {
+        return !empty($column['read']);
+    });
+    $rows = array();
+
+    foreach ($cells as $id => $row) {
+        $rows[] = pg_list_table_row_data(array('id' => $id, 'cells' => $row), $columns);
+    }
+
+    return array('status' => 'success', 'rows' => $rows);
 }
 
 /**
@@ -761,7 +879,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
  * @param int|null      $limit     the batch size, null when printed whole
  * @param int|null      $total     the count, null when not counted
  * @param bool          $restarted a cursor was sent but could not be read
- * @return array as pg_list_table_page() answers
+ * @return array|false as pg_list_table_page() answers
  */
 function pg_list_table_page_answer(array $source, $result, $limit, $total, $restarted)
 {
@@ -785,10 +903,19 @@ function pg_list_table_page_answer(array $source, $result, $limit, $total, $rest
         $next = pg_list_table_cursor_encode($source, $values, $last['pg_lt_id']);
     }
 
-    $rows = is_callable($source['rows']) ? call_user_func($source['rows'], $records) : array();
+    $rows = is_callable($source['rows']) ? array_values((array) call_user_func($source['rows'], $records)) : array();
+    $lazy = pg_list_table_lazy_cells($source, array_column($rows, 'id'));
+
+    if ($lazy === false) {
+        return false;
+    }
+
+    foreach ($rows as $number => $row) {
+        $rows[$number]['cells'] = ($row['cells'] ?? array()) + ($lazy[$row['id'] ?? ''] ?? array());
+    }
 
     return array(
-        'rows' => array_values((array) $rows),
+        'rows' => $rows,
         'next' => $next,
         'total' => $total,
         'restarted' => (bool) $restarted,
@@ -887,7 +1014,8 @@ function pg_list_table_branch_page(array $source, $after, $where, array $params,
 
 /**
  * A row as the browser gets it: its id, classes and cells by column key;
- * a cell the row lacks is empty, a cell of no column is dropped.
+ * a cell the row lacks is empty, a cell of no column is dropped, and a lazy
+ * column that was not read has no cell at all.
  *
  * @param array $row     array('id', 'class', 'cells' => key => pg_list_cell(),
  *                       'ref' => pg_list_table_ref(), optional)
@@ -899,6 +1027,10 @@ function pg_list_table_row_data(array $row, array $columns)
     $cells = array();
 
     foreach ($columns as $key => $column) {
+        if (!empty($column['lazy']) && empty($column['read'])) {
+            continue;
+        }
+
         $cell = $row['cells'][$key] ?? pg_list_cell('');
         $data = array('html' => (string) ($cell['html'] ?? ''), 'class' => (string) ($cell['class'] ?? ''));
 
