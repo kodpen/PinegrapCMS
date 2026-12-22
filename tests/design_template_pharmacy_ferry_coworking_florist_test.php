@@ -263,3 +263,14 @@ function test_florist_delivery_band_ends_its_first_sentence()
 	$band = json_encode(_tpl_threads_tpl('pinegrap-florist')['shared']['delivery_band']['tree']);
 	pg_assert_contains('for delivery today. We write your message', $band);
 }
+
+// The Favourites widget brings its own heading. A page header with the same
+// title above it showed the word twice, as two h1 headings.
+function test_pharmacy_and_florist_favourites_have_one_title()
+{
+	foreach (array('pinegrap-pharmacy', 'pinegrap-florist') as $name) {
+		$tree = json_encode(_tpl_threads_page(_tpl_threads_tpl($name), 'favourites')['tree']);
+		pg_assert_contains('"templateWidget":"wishlist"', $tree, "$name: the widget is on the page");
+		pg_assert_same(false, strpos($tree, '"tag":"h1"'), "$name: the page writes no title of its own");
+	}
+}
