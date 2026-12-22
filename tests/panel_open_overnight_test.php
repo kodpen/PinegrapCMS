@@ -250,3 +250,76 @@ echo json_encode($out);
 	pg_assert_contains('state.cartId = Number(cart.id) || 0;', $script, 'kept from each answer');
 	pg_assert_contains('state.customer = customer;', $script, 'and the customer');
 }
+
+// "Tomorrow" of a page printed yesterday: counted from the day it is now, in
+// the site's zone and on the server's clock.
+function test_panel_open_overnight_workspace_day_follows_the_clock()
+{
+	$source = panel_overnight_source('assets/js/workspace.js');
+	$block = substr($source, (int) strpos($source, '    function siteDay('));
+	$block = substr($block, 0, (int) strpos($block, "\n    var S = CFG.strings"));
+	$add = panel_overnight_function($source, 'addDays', '    ');
+	$presets = panel_overnight_function($source, 'smPresets', '    ');
+	pg_assert_true(($block !== '') && ($add !== '') && ($presets !== ''), 'the day, addDays() and the send later times');
+
+	// The page printed Monday 21 December 23:30 in Istanbul, the computer's
+	// clock two hours behind; nine hours later it is Tuesday.
+	$r = panel_overnight_node('var clock = Date.parse("2026-12-21T18:30:00Z"); Date.now = function () { return clock; };'
+		. 'var t = function (key) { return key; };'
+		. 'var CFG = { today: "2026-12-21", now: Date.parse("2026-12-21T20:30:00Z") / 1000, timezone: "Europe/Istanbul" };' . "\n"
+		. $block . $add . $presets . "\n"
+		. 'var when = function () { return [CFG.today].concat(smPresets().slice(1).map(function (p) { return p.when.date; })); };'
+		. 'var out = { printed: when() }; clock += 29 * 60000; out.before = CFG.today; clock += 9 * 3600000; out.next = when();'
+		. 'out.unknown = siteDay(clock, "No/Zone", "2026-12-21"); console.log(JSON.stringify(out));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'printed' => array('2026-12-21', '2026-12-22', '2026-12-28'),
+		'before' => '2026-12-21',
+		'next' => array('2026-12-22', '2026-12-23', '2026-12-28'),
+		'unknown' => '2026-12-21',
+	), $r, 'tomorrow is counted from today');
+
+	pg_assert_contains("'now'          => time(),", panel_overnight_source('includes/workspace/screen.php'), 'the server\'s clock goes with the page');
+	pg_assert_contains("(self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)", $source, 'Today is drawn again on another day');
+}
+
+// The dashboard: on another day the greeting card comes from the page as it
+// is now and the cards are asked again; the sign-in form changes nothing.
+function test_panel_open_overnight_dashboard_turns_the_day()
+{
+	$source = panel_overnight_source('assets/js/pg_dash.js');
+	$parts = panel_overnight_function($source, 'dayNow', '    ') . panel_overnight_function($source, 'newDay', '    ') . panel_overnight_function($source, 'refresh', '    ');
+
+	$r = panel_overnight_node('var loaded = [], swapped = 0, fetched = 0, page = "", editing = false;'
+		. 'window.location = { href: "welcome.php" }; var pgDash = { edit: { editing: function () { return editing; } } };'
+		. 'var config = { timezone: "Asia/Tokyo", timing: { refresh: ["mail"] } }, turning = false;'
+		. 'var body = function (fields) { return { querySelectorAll: function () { return fields; } }; };'
+		. 'var frames = { mail: { entry: "mail", body: body([]) }, due: { entry: "due", body: body([{ type: "text", value: "", defaultValue: "" }]) }, ask: { entry: "ask", body: body([{ type: "text", value: "typed", defaultValue: "" }]) } };'
+		. 'var loadAll = function (entries) { loaded.push(entries.join()); };'
+		. 'var document = { visibilityState: "visible", adoptNode: function (n) { return n; }, querySelector: function () { return { replaceWith: function () { swapped++; } }; } };'
+		. 'var DOMParser = function () { this.parseFromString = function (html) { return { querySelector: function () { return (html === "dashboard") ? {} : null; } }; }; };'
+		. 'var fetch = function () { fetched++; return Promise.resolve({ text: function () { return Promise.resolve(page); } }); };' . "\n"
+		. $parts . "\n"
+		. 'var day = dayNow(new Date(), config.timezone); var wait = function () { return new Promise(function (r) { setTimeout(r, 5); }); };'
+		. 'refresh(); var out = { same: [loaded.join("|"), fetched] }; loaded = []; day = "yesterday"; page = "sign-in"; refresh();'
+		. 'wait().then(function () { out.ended = [loaded.join("|"), fetched, swapped]; editing = true; refresh(); out.editing = [loaded.join("|"), fetched]; editing = false; loaded = []; page = "dashboard"; refresh(); return wait(); })'
+		. '.then(function () { out.turned = [loaded.join("|"), fetched, swapped]; loaded = []; refresh(); out.after = [loaded.join("|"), fetched];'
+		. 'out.zone = dayNow(new Date("2026-12-21T16:00:00Z"), "Asia/Tokyo").split(" ")[1]; console.log(JSON.stringify(out)); });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'same' => array('mail', 0),
+		'ended' => array('', 1, 0),
+		'editing' => array('mail', 1),
+		'turned' => array('mail,due', 2, 1),
+		'after' => array('mail', 2),
+		'zone' => '2026-12-22',
+	), $r, 'what is asked when the day turns');
+}

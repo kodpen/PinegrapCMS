@@ -900,8 +900,62 @@
         load(batch, timed);
     }
 
+    // The day the page stands on: the person's own and the site's, whose
+    // zones may differ. Either one turning makes yesterday's figures stale.
+    function dayNow(now, zone) {
+        var shape = {year: "numeric", month: "2-digit", day: "2-digit"};
+        var site = "";
+        try {
+            site = new Intl.DateTimeFormat("en-CA", {timeZone: zone, year: shape.year, month: shape.month, day: shape.day}).format(now);
+        } catch (e) {}
+        return new Intl.DateTimeFormat("en-CA", shape).format(now) + " " + site;
+    }
+
+    var day = "";
+    var turning = false;
+
+    // Left open since another day: the greeting card (its date, its figures
+    // for today) comes from the page as it is now, and every card is asked
+    // again but one being written in. Once the sign-in has ended the page
+    // answers with the sign-in form, which has no greeting: what is drawn
+    // stays, and the next round tries again.
+    function newDay(now) {
+        if (turning) {
+            return;
+        }
+        turning = true;
+
+        fetch(window.location.href, {credentials: "same-origin"}).then(function (response) {
+            return response.text();
+        }).then(function (html) {
+            var fresh = new DOMParser().parseFromString(html, "text/html").querySelector(".pg-dash-greeting");
+            var old = document.querySelector(".pg-dash-greeting");
+            if (!fresh || !old) {
+                return;
+            }
+            day = now;
+            old.replaceWith(document.adoptNode(fresh));
+            loadAll(Object.keys(frames).filter(function (id) {
+                return !Array.prototype.some.call(frames[id].body.querySelectorAll("input, textarea"), function (field) {
+                    return !/^(checkbox|radio|hidden)$/.test(field.type) && (field.value !== field.defaultValue);
+                });
+            }).map(function (id) {
+                return frames[id].entry;
+            }));
+        }).catch(function () {}).then(function () {
+            turning = false;
+        });
+    }
+
     function refresh() {
         if (document.visibilityState !== "visible") {
+            return;
+        }
+
+        var editing = !!(pgDash.edit && (typeof pgDash.edit.editing === "function") && pgDash.edit.editing());
+        var now = dayNow(new Date(), config.timezone);
+        if ((now !== day) && !editing) {
+            newDay(now);
             return;
         }
 
@@ -940,6 +994,7 @@
 
         emptyCheck();
         loadAll(entries);
+        day = dayNow(new Date(), config.timezone);
 
         // A hidden tab is skipped by refresh(); coming back asks at once.
         var seconds = Math.max(10, parseInt(config.refresh, 10) || 60);
