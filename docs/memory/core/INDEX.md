@@ -78,6 +78,7 @@
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
 - code-editor-facade-and-bundle.md: The code editor facade window.PgCodeEditor (assets/js/pg_code_editor.js): lazy CodeMirror 6 bundle, opening an editor, locks and islands, tracked ranges, registries, format, Emmet, build
 - code-editor-format.md: The code editor's format command: ed.format(), Shift+Alt+F and the Format code buttons (dialog, panel fields, designer code view) via js-beautify, what refuses it (PRs #1909, #2072, #2993)
+- code-editor-lint-php-xml.md: Which valid PHP and XML the code editor's syntax lint does not mark: a PHP tag left open at the end, PHP blocks inside a tag (_blankPhpInTags); XML and SVG as a language of their own
 - code-editor-minimap.md: The code editor's minimap: @replit/codemirror-minimap in the lazy bundle, the opt-in `minimap` option and page default, setMinimap()/hasMinimap(), the toggle buttons (PR #2125), on in the designer
 - code-editor-syntax-lint.md: The code editor's syntax lint (_syntaxLinter): what is marked, empty documents, the whole document parsed in slices first (files over 100 KB), what stops a running parse, the 200-mark cap
 - concurrent-agents.md: Several agents or threads on the repo at once: own branch and area, rebase before push, migration sub-step numbers that do not collide
@@ -143,7 +144,7 @@
 - error-reporting.md: How PHP errors are reported (SET_ERROR_REPORTING, php_errors.log on Site Log), how a PHP error log is read and its warnings fixed by cause, never with @; what the 2026 PHP 8.5 log clean-up left
 - error-screen-language-and-status.md: The error screen output_error() draws: a site error in the site's language (pg_tr_finalize()), a panel screen's error in the panel's own frame (#9024); which "not found" screens answer 404
 - excel-reader2-embedding.md: The bundled excel_reader2.php (php-excel-reader 2.22) that reads an uploaded .xls for the site search index, and the local patch that makes it run and stay quiet on PHP 8
-- explorer-bin-own-names.md: File Manager inside the Recycle Bin: the breadcrumb, the open folder, "Recent" and the refusals say an item's own name, never its parked pgbin_<id>_ name (pg_explorer_own_name(), #17415)
+- explorer-bin-own-names.md: File Manager inside the Recycle Bin: the breadcrumb, "Recent", refusals and the name "Delete permanently" asks for are an item's own, never the parked pgbin_<id>_ one (pg_explorer_own_name())
 - explorer-child-folders.md: Which subfolders the File Manager listing, its menu tree and the folder pickers show (pg_explorer_child_folders()): folder map only, no binned folder outside the bin (#13444)
 - explorer-handler-files.md: pg_explorer_handle() after the split: the prelude and the dispatch, one handler per sub-action in includes/explorer/handle_*.php, where a new one goes, the tests
 - explorer-items-hunt.md: Bug hunt of the File Manager's item handlers (handle_items.php): new folder/file, rename and move; what was fixed, what read clean, what was left

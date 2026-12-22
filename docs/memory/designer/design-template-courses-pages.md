@@ -10,7 +10,7 @@ description: Online Courses template 1.3.0 (courses-2): the home on the Classroo
 
 ## What does a course page hold?
 - Its page header, then the `courses-syllabus` structure (label "Online Courses (Syllabus)"): What you will learn, the Curriculum header, an `ol` of module cards (`pg-courses-module`, number `pg-courses-num`, "N lessons · M min"), each lesson a play icon and "Free preview" badge on the first (linked), a lock on the rest, its text and length; the project (`$c['assignment']`) closes the last module. The separate "Your project" box was folded into it. The instructor follows.
-- Beside it the enrol card (`pg-courses-enrol`, sticky from 992 px): price, "This course includes" (lessons, length, project, questions, any device), the `buy_<key>` widget, Watch the free lesson, Request enrolment (`?course=`), Already enrolled? Open the classroom.
+- Beside it the enrol card (`pg-courses-enrol`, sticky from 992 px): the `buy_<key>` widget with the price ([[design-template-courses-shop]]), "This course includes" (lessons, length, project, questions, any device), Watch the free lesson, Request enrolment (`?course=`), Already enrolled? Open the classroom.
 
 ## Where is the motion?
 - `$fx`, `$rise` (slide-up on view, stagger 120), `$fade_in` in `pages_public.php`, as in Cafe ([[design-template-cafe-pages]]). Home: hero on load, headings fade, card rows and the steps rise. Courses: each subject's row rises. Course page: headings fade, modules rise. Instructors, pricing: the cards rise. About: the picture fades, the promises rise. FAQ stays still.

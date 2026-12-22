@@ -10,7 +10,7 @@ description: My calendar and a person's own plans (plans closed 2026-11-15 and 2
 - Owner (2026-11-27): the Workspace's own screens modernised (agent channel message 14812; My Tasks: `workspace-my-tasks-screen.md`, My Notes: `workspace-note-page.md`). For the calendars: My calendar's week with hours, a phone month with the day's list, a drag that moves, whole chips on the Work Calendar; built in CM1 to CM4 (#12130 the last).
 
 ## Which rules does every change keep?
-- Private is the rule: only its owner and those it names see a plan; no administrator, search, Site Log, webhook, other person's export or assistant shows it. The one gate is `ws_personal_plan_can_see()`.
+- Private is the rule: only its owner and those it names see a plan; no administrator, search, Site Log, webhook, other person's export or assistant shows it, but Pinegrap AI to its owner in their own talk by their switch (`assistant-own-plans.md`). The one gate is `ws_personal_plan_can_see()`.
 - A plan is never a `ws_events` row: many readers of `ws_events` never ask whose row it is (briefing, reminders, the outgoing subscription).
 - The Work Calendar, the planning board and capacity do not change: a plan takes no capacity.
 - Team accounts only; a guest has no calendar.

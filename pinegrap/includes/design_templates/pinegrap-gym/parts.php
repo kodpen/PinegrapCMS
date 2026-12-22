@@ -147,6 +147,20 @@ $gym = array(
     'email'   => 'hello@example.com',
 );
 
+// The first records of the Gym Places collection, on the Getting Here
+// page's map: the door and what a member looks for around it.
+$places = array(
+    array('name' => lang('The gym, Foundry Street door'), 'address' => $gym['address'], 'hours' => lang('Weekdays from 06:30'),
+        'phone' => $gym['phone'], 'latitude' => '51.5074', 'longitude' => '-0.1010',
+        'getting_here' => lang('The door is under the old print works sign; the front desk is straight ahead.')),
+    array('name' => lang('Members\' bike racks'), 'address' => lang('Foundry Street 10, Riverside'), 'hours' => lang('Open all day'),
+        'phone' => '', 'latitude' => '51.5079', 'longitude' => '-0.1018',
+        'getting_here' => lang('Two rows of covered racks beside the yard gate; bring your own lock.')),
+    array('name' => lang('Riverside car park'), 'address' => lang('Quay Road 2, Riverside'), 'hours' => lang('Open all day'),
+        'phone' => '', 'latitude' => '51.5062', 'longitude' => '-0.0989',
+        'getting_here' => lang('Leave by the river stairs and walk along Foundry Street for three minutes.')),
+);
+
 // The days of the week, in the order the timetable lists them, with the
 // gym's opening hours on each. A class starts no earlier than the opening
 // and ends before the closing (a test holds the timetable to these).
@@ -290,10 +304,6 @@ $base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENC
 $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
-};
-// A plan's "… a month" words.
-$plan_price = function ($key) use ($plans, $money) {
-    return sprintf(lang('%s a month'), $money($plans[$key]['price']));
 };
 
 // What the gym has beside the classes (the facilities page and the home).
@@ -765,28 +775,6 @@ $trainer_card = function ($sample_key = 'deniz') use ($el, $para, $span, $link, 
     ), '6', '3');
 };
 
-// A plan's card (the plans page and the home): the name, the price of a
-// month, a line, what it holds and a link that opens the join request
-// with the plan chosen. The plan most members choose is marked.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $check_list, $icon_tile, $plans, $plan_price, $query) {
-    $p = $plans[$key];
-    $top = array($icon_tile($p['icon']));
-    if ($p['featured']) $top[] = $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge'));
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm ' . ($p['featured'] ? 'border-primary border-2' : 'border-0'), lang('Plan Card'), array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Plan Heading'), $top),
-                $heading('h3', $p['title'], 'pgy-display h4 mb-1'),
-                $para($plan_price($key), 'pgy-price h5 fw-bold mb-2'),
-                $para($p['text'], 'small text-body-secondary mb-3'),
-                $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Join with this plan'), '{{page:join}}?' . $query(array('plan' => $p['title'])),
-                    ($p['featured'] ? 'btn btn-primary' : 'btn btn-outline-primary') . ' mt-auto'),
-            )),
-        )),
-    ), '', '4');
-};
-
 // The member under a quote: the portrait, the name and the class.
 $quote_author = function ($n, $size = 48) use ($el, $span, $image, $attr, $portrait, $testimonials) {
     $t = $testimonials[$n];
@@ -1113,6 +1101,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_joins', lang('Join Requests')),
                 $item('trainer_new', lang('New Trainer')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

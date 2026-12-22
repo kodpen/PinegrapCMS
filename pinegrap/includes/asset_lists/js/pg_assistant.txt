@@ -1,13 +1,15 @@
 # assets/js/pg_assistant.min.js
 # The panel's Assistant column: the talk with an assistant drawn into a
 # holder (window.pgAssistantTalk), what stands under an answer and the
-# assistant picker (window.pgAssistantCards), the pieces an open tab draws
+# assistant picker (window.pgAssistantCards), the switch "Read my
+# plans" (window.pgAssistantPlans), the pieces an open tab draws
 # in the background (window.pgAssistantPieces), the screen's text for "Watch my
 # screen" (window.pgAssistantWatch), then the column that holds it, its
 # toggle and its kept open state. The top bar prints it in the head
 # wherever its button is drawn (pg_js_bundle_tags_once()).
 
 assets/js/pg_assistant_context.js
+assets/js/pg_assistant_plans.js
 assets/js/pg_assistant_pieces.js
 assets/js/pg_assistant_talk.js
 assets/js/pg_assistant_cards.js

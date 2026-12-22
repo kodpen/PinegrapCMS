@@ -38,6 +38,55 @@ $contact_topics = array(
 );
 $sample_message = lang('Hello, could you send me last year\'s receipts again? I cannot find the e-mail.');
 
+// The map of the charity's places: the "Map of places" block of the palette
+// (Locations: Map of Places) with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Places collection, the contact_places widget): a card per place
+// with its address, hours, phone and directions, and a map once Site
+// Settings › Features › Maps is on; until then the still picture leaves and
+// the cards take the row. The sample card is the canvas's only; the page
+// drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 205C90 185 140 225 220 210S340 170 400 185V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="40" y="34" width="110" height="64" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 120H400M170 0V205M290 0V190M60 120L20 205" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M170 84c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="170" cy="104" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $places) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $places[0]['name'], 'h6 mb-1'),
+        $para($places[0]['address'], 'mb-1'),
+        $para($places[0]['hours'], 'mb-1 text-body-secondary small'),
+        $link($places[0]['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by name or address'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'ch-map-q')))),
+            $el('input', 'form-control mb-2', lang('Search Box'), array(), array('id' => 'ch-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // Contact: a message to the charity; the staff are told, the sender gets a
 // reply. A pledge or an offer to volunteer goes to its own form instead,
 // which asks what the team needs to arrange it.
@@ -105,6 +154,13 @@ $standard_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         ), $searchable('contact', lang('contact, address, phone, e-mail, office'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Our Places'), array(
+            $container(array(
+                $section_header(lang('Our places'), lang('Where to find us')),
+                $map_block(),
+                $widget('contact_places'),
+            )),
+        ), $searchable('places', lang('map, directions, warehouse, drop-off, collection point'))),
     )),
 );
 
@@ -404,6 +460,37 @@ $standard_widgets = array(
                 )),
             )),
             $loop(array()),
+        )),
+    ),
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'contact_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', '', lang('Details'), array(
+                            $heading('h3', $places[0]['name'], 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting There'), array(
+                                $span($places[0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
         )),
     ),
 

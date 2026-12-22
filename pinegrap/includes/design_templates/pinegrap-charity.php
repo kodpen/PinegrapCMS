@@ -28,8 +28,8 @@
  * uses the variables the files before it set.
  *
  * Opening the template gives the site the Donate group of the catalog with
- * a gift to where it is needed most and one per campaign ('catalog', from
- * donate.php), and the newsletter's contact group ('contact_groups'), both
+ * a gift to where it is needed most, the same gift renewed every month and
+ * one per campaign ('catalog', from donate.php), and the newsletter's contact group ('contact_groups'), both
  * made once and found again by their names the next time
  * (_pg_tpl_catalog(), _pg_tpl_contact_groups()). A gift is a product with
  * the donation selection type: the visitor types the amount in the cart.
@@ -43,8 +43,11 @@
  * messages under it are the record page's comments. The reports are a
  * collection whose files go to the public reports folder.
  *
- * Publish switches on what the template needs ('features'): the forms and
- * the shop. The volunteer shifts have no switch: a volunteer programme of
+ * Publish switches on what the template needs ('features'): the forms,
+ * the shop, the calendars and the maps. While the site has no event to
+ * come, Publish also makes the sample dates of the event calendar
+ * ('events'). The contact page's map reads the Charity Places form, a
+ * collection the staff add to. The volunteer shifts have no switch: a volunteer programme of
  * Contacts › Volunteers whose application form is the volunteer page, with
  * the offer's free-days field named in its Set-up, takes the offers in, and
  * My Account draws the member's shifts.
@@ -162,11 +165,11 @@ $charity_css = implode("\n", array(
 
 return array(
     'name'        => lang('Charity'),
-    'version'     => '1.2.1',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 81,
     'icon'        => 'bi-heart',
-    'features'    => array('forms', 'commerce'),
+    'features'    => array('forms', 'commerce', 'calendars', 'maps'),
     'description' => lang('A nonprofit\'s site: causes and campaigns with their progress, a donate page with gift amounts, bank transfer and pledges, gifts in the cart with the shop on, volunteering and pledges followed from the account, volunteer shifts signed up for there, events, reports on spending, the News, a newsletter, an inbox, a staff area and a search over the whole site.'),
 
     // The theme the template is made for; the operator can pick another
@@ -183,8 +186,8 @@ return array(
     // every template shares.
     'highlights'  => array(
         lang('Causes and campaigns as a collection: a goal, what is raised and a progress bar the staff keep up to date, a cause filter and updates under each campaign.'),
-        lang('A donate page that stands without the shop: gift amounts, a bank transfer box and a pledge followed from the account; with the shop on, gifts of any amount in the cart.'),
-        lang('Volunteering with its own page, status and messages, volunteer shifts signed up for from the account, events with a sign-up form, and a transparency page with the spending split and the reports.'),
+        lang('A donate page that stands without the shop: gift amounts, a bank transfer box and a pledge followed from the account; with the shop on, gifts of any amount in the cart, once or every month.'),
+        lang('Volunteering with its own page, status and messages, volunteer shifts signed up for from the account, events with a sign-up form, an event calendar, a map of your places, and a transparency page with the spending split and the reports.'),
         lang('The News, a newsletter, an inbox, a staff area and a search over the whole site.'),
     ),
 
@@ -199,6 +202,23 @@ return array(
     ),
 
     'catalog'        => $donate_part['catalog'],
+
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'         => array(
+        'calendar' => lang('Charity Dates'),
+        'items'    => array(
+            array('name' => lang('Volunteer Welcome Morning'), 'day' => 5, 'start' => '10:00', 'minutes' => 120,
+                'description' => lang('Coffee, a short tour of the office and a talk with the team you would join. New volunteers and the curious are welcome.')),
+            array('name' => lang('Relief Kit Packing Day'), 'day' => 12, 'start' => '09:30', 'minutes' => 240,
+                'description' => lang('We pack filters, blankets and food for the next emergency. Bring comfortable shoes; lunch is on us.')),
+            array('name' => lang('Supporters\' Evening'), 'day' => 19, 'start' => '18:30', 'minutes' => 90,
+                'description' => lang('The year so far in photos and figures, told by the people who did the work, with time for your questions.')),
+            array('name' => lang('Walk for Water'), 'day' => 26, 'start' => '09:00', 'minutes' => 180,
+                'description' => lang('Six kilometres along the river, the distance many families walk for water. All ages, no sign-up fee.')),
+        ),
+    ),
 
     'contact_groups' => array(
         'newsletter' => array(
@@ -230,7 +250,7 @@ return array(
     // The template's own look: the rules of the Charity blocks its pages
     // place and its pch- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('charity-appeal', 'charity-campaigns', 'charity-gifts'), $charity_css),
+        'css'   => pg_design_template_user_styles(array('charity-appeal', 'charity-campaigns', 'charity-gifts', 'locations-map'), $charity_css),
         'fonts' => json_encode($charity_fonts),
     ),
 );

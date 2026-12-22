@@ -44,6 +44,7 @@ function _test_booking_tpl_list()
 		'pinegrap-construction' => array('quote', 'book_online'),
 		'pinegrap-homeservices' => array('book', 'book_online'),
 		'pinegrap-sportsclub' => array('trial', 'book_online'),
+		'pinegrap-library' => array('room_booking', 'book_online'),
 	);
 }
 

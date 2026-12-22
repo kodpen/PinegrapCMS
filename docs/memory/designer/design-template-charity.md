@@ -17,10 +17,10 @@ description: Charity template (pinegrap-charity): causes and campaigns with prog
 - A gift is a shop product with the `donation` selection type ([[offer-donation-lines]]): `'donation' => true` in `_pg_tpl_catalog()`, not taxed or shipped; `CH-<CAMPAIGN>` and `CH-GENERAL` in a Donate group. Only shop pages, `email_order` and `address_book` carry `requires => ecommerce`; `donate` always stands.
 - A campaign is a Campaigns collection record ([[collection-fields]]): cause pick list (`?cause=` filters), goal and raised as text, `percent` the staff update, office `featured`. The bar is `<progress max="100">` with `value` `{{percent}}` ([[widget-attr-bindings]]); updates are the page's Comments widget, newest first, followed by e-mail.
 - Pledges (donate page form) and volunteer offers are form records as Real Estate's valuation: office status, messages as comments, `submitter_only` views, My and staff lists. Events: the Events form dated by `$event_on()` ([[design-template-events]]), a sign-up form opened with `?event=` (`r` is reserved), no seats. Reports: a collection whose file goes to `{{folder:reports}}`.
-- Not built: progress computed from orders, recurring gifts, per-donor tax receipts.
+- Not built: progress computed from orders, per-donor tax receipts.
 
-## What did the polishing round change?
-- 1.1.1 (charity-1, #14168): its block family [[designer-blocks-charity]] and a theme pass [[design-template-charity-theme]]. 1.2.0 (charity-2, #14184): home, donate and campaign pages on it [[design-template-charity-pages]].
+## What came later?
+- 1.1.1: [[designer-blocks-charity]], [[design-template-charity-theme]]. 1.2.0: [[design-template-charity-pages]]. 1.3.0, monthly gift, calendar, map: [[design-template-member-gift-features]].
 
 ## What is the pch- look?
 - `pch-brand`, `pch-eyebrow`, `pch-figure` (tabular figures), `pch-progress` (styled bar), `pch-hero`, `pch-band`, `pch-lift`; Nunito headings, Public Sans body. Field ids `ch-`.

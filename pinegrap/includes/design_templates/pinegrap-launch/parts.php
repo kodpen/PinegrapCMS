@@ -217,8 +217,9 @@ $spec_groups = array(
 );
 
 // The prices of each model and storage size per currency, in major units:
-// the buy page's cards and the shop's products read this one table (the
-// shop's SKU is ORBIT-<MODEL>-<GB>).
+// the shop's products are made from this one table (their SKU is
+// ORBIT-<MODEL>-<GB>). The pages write no price of their own: they place the
+// shop's listings, so a page always shows what the product costs now.
 $phone_prices = array(
     'mini' => array(
         '128' => array('USD' => 599, 'EUR' => 629, 'GBP' => 549, 'TRY' => 34999),
@@ -260,16 +261,17 @@ $accessories = array(
 // A price of the template as the shop writes it: the figure for the site's
 // base currency, USD's figure for a currency not listed (the same choice
 // _pg_tpl_catalog() makes for a product), with the base currency's symbol.
-// A card and the product it sells therefore show one amount.
+// The shop's listings show it as their sample on the canvas.
 $base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
 $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// A model's lowest price, the "From …" line of its card.
-$price_from = function ($model) use ($phone_prices, $money) {
-    $prices = reset($phone_prices[$model]);
-    return sprintf(lang('From %s'), $money($prices));
+// A model's "From …" line: the shop's listing of the model's cheapest size
+// (price_<model>, shop.php) in a box of the place's own look. The box is
+// empty on a site without the shop, so it takes no margin class.
+$price_from = function ($model, $class) use ($el, $widget) {
+    return $el('div', $class, lang('Price'), array($widget('price_' . $model)));
 };
 
 // The highlights, in the order the home page tells them. Each has its
@@ -386,11 +388,18 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     ));
 };
 
+// The guest parcel lookup (track_shipment.php in the software folder): the
+// order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+
 // The footer, on a dark band: the maker in a sentence, the phone, the shop,
 // support and the company. Every link names a page that stands without the
-// shop (the accessories are a section of the buy page).
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
+// shop (the accessories are a section of the buy page), but the guest parcel
+// lookup, linked only while the shop is on.
+$footer = function () use ($track_url, $el, $para, $link, $icon, $span, $heading, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -434,13 +443,14 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
                     $link(lang('Trade-in'), '{{page:tradein}}', $plain),
                     $link(lang('Launch List'), '{{page:newsletter}}', $plain),
                 )),
-                $column(lang('Support'), lang('Support'), array(
+                $column(lang('Support'), lang('Support'), array_merge(array(
                     $link(lang('Help Center'), '{{page:search}}', $plain),
                     $link(lang('FAQ'), '{{page:faq}}', $plain),
                     $link(lang('Repair and Support'), '{{page:support}}', $plain),
                     $link(lang('Support by E-mail'), '{{page:support_email}}', $plain),
+                ), $shop_on ? array($link(lang('Track Your Shipment'), $track_url, $plain)) : array(), array(
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
-                )),
+                ))),
                 $column(lang('Company'), lang('Company'), array(
                     $link(lang('About Us'), '{{page:about}}', $plain),
                     $link(lang('Newsroom'), '{{page:blog}}', $plain),
@@ -492,13 +502,13 @@ $model_card = function ($key) use ($el, $heading, $para, $link, $image, $span, $
     if ($m['featured']) $body[] = $span(lang('Most chosen'), 'badge text-bg-primary align-self-start mb-2', lang('Badge'));
     $body[] = $heading('h3', $m['name'], 'h4 fw-semibold mb-1');
     $body[] = $para($m['tagline'], 'text-body-secondary mb-3');
-    $body[] = $el('ul', 'list-unstyled small mb-4', lang('Facts'), array(
+    $body[] = $el('ul', 'list-unstyled small mb-3', lang('Facts'), array(
         $fact('bi-phone', $m['screen']),
         $fact('bi-camera', $m['camera']),
         $fact('bi-battery-charging', $m['battery']),
     ));
-    $body[] = $para($price_from($key), 'fw-semibold mb-3 plx-price');
-    $body[] = $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
+    $body[] = $price_from($key, 'fw-semibold plx-price');
+    $body[] = $el('div', 'd-flex flex-wrap gap-2 mt-auto pt-3', lang('Buttons'), array(
         $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-primary px-4'),
         $link(lang('See the specs'), '{{page:specs}}', 'btn btn-outline-secondary px-4'),
     ));
@@ -543,9 +553,9 @@ $spec_table = function ($group_keys = array(), $opts = array()) use ($el, $span,
     };
     $head = array($el('td', '', lang('Corner Cell')));
     foreach ($model_keys as $mk) {
-        $head[] = $el('th', 'text-center pb-3', $models[$mk]['name'], array(
+        $head[] = $el('th', 'text-center align-top pb-3', $models[$mk]['name'], array(
             $span($models[$mk]['name'], 'd-block h5 fw-bold mb-1', lang('Name')),
-            $span($price_from($mk), 'd-block small fw-normal text-body-secondary', lang('Price')),
+            $price_from($mk, 'small fw-normal text-body-secondary plx-price'),
         ), array('_attrs' => array($attr('scope', 'col'))));
     }
     $groups = array();

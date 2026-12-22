@@ -35,7 +35,6 @@ function _test_charity_load()
 	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-charity';
 	include $dir . '/parts.php';
 	$cards = array();
-	foreach (array_keys($campaigns) as $key) $cards[] = $campaign_card($key);
 	foreach (array_keys($causes) as $key) $cards[] = $cause_tile($key);
 	$cards[] = $appeal_hero('wells', 318);
 	$cards[] = $gift_amounts_block('{{page:donate}}');
@@ -89,11 +88,11 @@ function _test_charity_page_keys()
 		'volunteer', 'volunteer_shifts', 'volunteer_view', 'my_volunteering', 'staff_volunteers', 'privacy', 'email_reply',
 		'my_pledges', 'staff_pledges', 'email_account_welcome', 'email_password_reset',
 		'email_volunteer_new', 'email_volunteer_received', 'email_pledge_new', 'email_pledge_received',
-		'events', 'event_view', 'event_new', 'report_new',
+		'events', 'event_view', 'event_new', 'report_new', 'event_calendar', 'calendar_event',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 }
 

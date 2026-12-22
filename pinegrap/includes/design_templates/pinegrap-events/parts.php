@@ -242,6 +242,16 @@ $venue = array(
         array('name' => lang('Old Port Suites'), 'distance' => lang('10 minutes on foot'), 'text' => lang('Apartments with a kitchen, good for teams travelling together.')),
         array('name' => lang('City Hostel Galata'), 'distance' => lang('15 minutes by metro'), 'text' => lang('Private rooms and dorms for a smaller budget.')),
     ),
+    // The first records of the Venue Places collection, on the venue page's
+    // map.
+    'places'  => array(
+        array('name' => lang('Harbour Congress Centre'), 'address' => lang('Sample Quay 1, 34000 Istanbul, Türkiye'), 'hours' => lang('Doors open at 08:30'),
+            'phone' => '+90 555 000 00 00', 'latitude' => '41.0275', 'longitude' => '28.9850',
+            'getting_here' => lang('The main entrance faces the water; the badge desk is on your right as you come in.')),
+        array('name' => lang('Harbour metro station'), 'address' => lang('Sample Square, 34000 Istanbul, Türkiye'), 'hours' => lang('06:00–00:00'),
+            'phone' => '', 'latitude' => '41.0290', 'longitude' => '28.9800',
+            'getting_here' => lang('Take the exit marked Quay and walk along the water for five minutes.')),
+    ),
 );
 
 // The sponsors by tier, the headline partner first.
@@ -399,6 +409,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $venue, $a
                     $list(array(
                         $link(lang('Register'), '{{page:registration}}', $plain),
                         $link(lang('Events Calendar'), '{{page:calendar}}', $plain),
+                        $link(lang('Notifications'), '{{page:newsletter}}#notify', $plain),
                         $link(lang('My Registrations'), '{{page:my_registrations}}', $plain),
                         $link(lang('Inbox'), '{{page:inbox}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
@@ -822,6 +833,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff', lang('Staff Area')),
                 $item('my_registrations', lang('All Registrations')),
                 $item('event_new', lang('New Event')),
+                $item('place_entry', lang('Add a Venue Place')),
                 $item('blog_new', lang('New Post')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
                 $item('inbox', lang('Inbox')),

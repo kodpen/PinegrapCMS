@@ -12,7 +12,7 @@ module: quiet_hours
 - "From"/"To" are already "Kimden"/"Kime" in Turkish, so the labels are the existing keys "Start time" and "End time".
 
 ## Who sets it?
-- The person, for themselves: from the panel, action `ws_quiet_hours_save` (a `pg_panel_actions()` row), and from their team devices session, `POST /workspace/quiet-hours` (`api-workspace-quiet-hours.md` in `api/`); both reach `ws_quiet_hours_save()` (`includes/workspace/notify.php`). No manager, no MCP tool, no site-wide default.
+- The person, for themselves: from the panel, action `ws_quiet_hours_save` (a `pg_panel_actions()` row), and from their team devices session, `POST /workspace/quiet-hours` (`api-workspace-quiet-hours.md` in `api/`), or by applying a card in their own talk with an assistant (`assistant-plan-writes.md`); all reach `ws_quiet_hours_save()` (`includes/workspace/notify.php`). No manager, no MCP tool, no site-wide default.
 - Saving times the person's waiting Workspace pushes again (`ws_quiet_hours_requeue()`, `pg_quiet_hours_send_after()`): to the end of the range in force, else within the chat delay, so clearing it at night does not hold them to the old end.
 - `pg_quiet_hours_save_check($viewer, $request)` (pure) refuses a viewer who is not a team member, a request naming another `user_id`, and a bad time (`pg_quiet_hours_input()`: HH:MM, 24-hour, error field `start` or `end`).
 

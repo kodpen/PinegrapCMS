@@ -10,7 +10,7 @@ module: image_editor
 
 ## Does a picture from Files dragged onto a frame fill it?
 - Yes. `frameUnderTile()` (`pg_image_editor_frames.js`) finds the frame under the live `tileDrop`; `addFilePicture()` fills it and takes the drop point. Before, the tile lay over the frame as a new layer, while a file dropped there filled it.
-- Free photos (`placeOpenverse()`, `pg_image_editor_openverse.js`) still add a layer over a frame: left to its own file's work.
+- A free photo dragged onto a frame fills it too, with its credit (`image-editor-openverse.md`).
 
 ## Why did "Move the photo" not move it?
 - Select's press inside the frame noted `frameDrag` but left the core's `this.drag` unset; `onMove()` and `onUp()` of the core hand a move and the release to the tool only while it is set. The press now sets `{ kind: 'frame-photo' }`; the release, Escape, Done and a changed selection clear it (`photoDragEnd()`).

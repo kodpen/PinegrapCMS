@@ -10,9 +10,9 @@ module: document_start
 - The empty canvas's third card "From a document" shows while `_sdDocumentReady()` and calls `_sdDocumentOpen()`.
 
 ## How are the form and the rows put together?
-- `PGDocumentRows.mount({box, foot, texts, reader, …})` draws both, in the home pane and the editor window alike; the texts come from `pg_document_start_texts()` (the pane's `data-texts`, or `designer_document.php?texts=1` for the editor).
+- `PGDocumentRows.mount({box, foot, texts, reader, …})` draws both, in the home pane and the editor alike; the texts come from `pg_document_start_texts()` (the pane's `data-texts`, or `designer_document.php?texts=1` for the editor).
 - The form: the box "The text", the drop place with "Choose a file" and "From the file manager" (picker kind `document`: docx, md, txt, role 2), one source at a time, "Read" grey until there is text or a file. A paste is read in the browser, a file by `designer_document.php`; a file id only when the picker offers it (`pg_document_start_file_condition()`, PR #11769).
-- The rows: kind list, heading over the words' beginning, the count (items only), an arrow opening the words as fields (a list kind's words around its items too), a cross ("Put back" once left out), a handle (drag or arrow keys, read out). An unsure row shows the amber "?" and the reason until a kind is chosen; "Build the page" never waits for it.
+- The rows: kind list, heading over the words' beginning, the count (items only), an arrow opening the words as fields (a list kind's words around its items too), a cross ("Bring back" once left out), a handle (drag or arrow keys, read out). An unsure row shows the amber "?" and the reason until a kind is chosen; "Build the page" never waits for it.
 - The kind list offers only `PGDocumentReader.fits(paragraphs, section)`: the row's kind, the other readings of its words, then text. An unsure row lists the reader's options under "It could be", the rest under "Something else".
 - "Back" keeps the text or file and the rows; "Read" after a change first warns that the changes go, and reads on the second press.
 

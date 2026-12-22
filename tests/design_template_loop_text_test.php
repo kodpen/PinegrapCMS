@@ -45,15 +45,13 @@ function _test_dtlt_known()
 		'pinegrap-theatre|gift_card_catalog|Two seats in the stalls for'                 => $card,
 		'pinegrap-theatre|gift_catalog|A gift towards the free and'                      => $card,
 		'pinegrap-theatre|ticket_catalog|Every seat on the ground floor'                 => $card,
-		'pinegrap-veterinary|care_catalog|A soft finger brush, a long'                   => $card,
-		'pinegrap-veterinary|plan_catalog|Two wellness exams, the yearly booster'        => $card,
 	);
 }
 
 // How many entries the list holds; lowered each time one leaves.
 function _test_dtlt_known_start()
 {
-	return 11;
+	return 9;
 }
 
 // The words of a node's own text: tags stripped, entities decoded, a piece

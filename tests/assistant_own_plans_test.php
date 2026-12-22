@@ -1,0 +1,191 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI reading a person's own plans in their own talk
+ * (includes/workspace/ai_own_plans.php): the switch off until pressed, the
+ * rule of the tool, a call refused outside it, what the model is told of a
+ * plan, and nothing of it carried into a channel.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+
+function assistant_own_plans_test_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+// Off for everybody; the session keeps it, and only Pinegrap AI's talk has it.
+function test_assistant_own_plans_switch_lives_in_the_session()
+{
+	$kept = $_SESSION['pg_assistant_panel_plans'] ?? null;
+	unset($_SESSION['pg_assistant_panel_plans']);
+
+	pg_assert_false(ws_ai_own_plans_on(), 'off until the person turns it on');
+	pg_assert_true(ws_ai_own_plans_keep_switch(true));
+	pg_assert_true(ws_ai_own_plans_on(), 'kept');
+	pg_assert_false(ws_ai_own_plans_keep_switch(false));
+	pg_assert_same(null, ws_ai_own_plans_view('claude'), 'Claude reads plans through the person\'s own connection');
+
+	if ($kept !== null) {
+		$_SESSION['pg_assistant_panel_plans'] = $kept;
+	} else {
+		unset($_SESSION['pg_assistant_panel_plans']);
+	}
+}
+
+// Every condition of the rule, each one missing in turn.
+function test_assistant_own_plans_offered_only_in_the_own_talk_with_the_switch_on()
+{
+	$row = array('id' => 5, 'requested_by' => 7, 'channel_id' => 40, 'message_id' => 90, 'status' => 'running', 'agent' => 'ai');
+	$talk = array('id' => 40, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 7);
+	$asker = array('id' => 7, 'member' => true);
+	$on = array('own_plans' => 1);
+	$team = array(7, 8);
+
+	pg_assert_true(ws_ai_own_plans_allowed($row, $talk, $asker, $on, $team), 'the own talk, the switch on, on the team');
+	pg_assert_false(ws_ai_own_plans_allowed($row, $talk, $asker, array(), $team), 'the switch off');
+	pg_assert_false(ws_ai_own_plans_allowed($row, $talk, $asker, $on, array(8)), 'off the team');
+	pg_assert_false(ws_ai_own_plans_allowed($row, $talk, null, $on, $team), 'nobody');
+	pg_assert_false(ws_ai_own_plans_allowed($row, $talk, array('id' => 8), $on, $team), 'for somebody else');
+	pg_assert_false(ws_ai_own_plans_allowed(array('requested_by' => 8) + $row, $talk, array('id' => 8), $on, $team), 'another person\'s talk');
+	pg_assert_false(ws_ai_own_plans_allowed($row, array('kind' => 'channel', 'assistant' => '') + $talk, $asker, $on, $team), 'a channel');
+	pg_assert_false(ws_ai_own_plans_allowed($row, array('kind' => 'thread', 'assistant' => '') + $talk, $asker, $on, $team), 'a discussion');
+	pg_assert_false(ws_ai_own_plans_allowed($row, array('assistant' => 'claude') + $talk, $asker, $on, $team), 'Claude\'s talk');
+	pg_assert_false(ws_ai_own_plans_allowed($row, null, $asker, $on, $team), 'no channel');
+	pg_assert_false(ws_ai_own_plans_allowed(array('status' => 'answered') + $row, $talk, $asker, $on, $team), 'a closed request');
+
+	foreach (array('note_id', 'task_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $column) {
+		pg_assert_false(ws_ai_own_plans_allowed(array($column => 3) + $row, $talk, $asker, $on, $team), $column);
+	}
+}
+
+// A call written as text is read as a call, and refused by the same rule.
+function test_assistant_own_plans_written_call_is_refused()
+{
+	$calls = ws_ai_text_calls('functions.read_my_plans({"from": "2026-12-22"})');
+
+	pg_assert_same('read_my_plans', $calls[0]['name'] ?? '', 'read as a call');
+
+	$told = ws_ai_own_plans_tool_run(array('id' => 0, 'requested_by' => 7, 'channel_id' => 3, 'status' => 'running'), array('id' => 7), array('from' => '2026-12-22'));
+
+	pg_assert_contains('only in their own talk', $told['error'] ?? '', 'where the plans are read');
+	pg_assert_contains('Read my plans', $told['error'], 'and how');
+	pg_assert_same(array('error'), array_keys($told), 'nothing else');
+	pg_assert_same(array(), ws_ai_own_plans_tools(function () {
+		return array('offered');
+	}, array('id' => 0, 'requested_by' => 7), array('id' => 7)), 'not offered either');
+}
+
+// The daily digest and a flow's job name no such tool.
+function test_assistant_own_plans_not_in_other_requests()
+{
+	pg_assert_false(strpos(assistant_own_plans_test_source('includes/workspace/digest_ai.php'), 'read_my_plans') !== false);
+	pg_assert_false(strpos(assistant_own_plans_test_source('includes/workspace/assist_jobs.php'), 'read_my_plans') !== false);
+	pg_assert_contains("'- ' . ws_ai_own_plans_rule(),", assistant_own_plans_test_source('includes/workspace/ai.php'), 'every request is told where plans are read');
+}
+
+// Both reads end at the gate that leaves another person's plan out.
+function test_assistant_own_plans_only_the_askers_own()
+{
+	$source = assistant_own_plans_test_source('includes/workspace/ai_own_plans.php');
+
+	pg_assert_contains('ws_personal_plans_between($me, $span[0], $span[1], false, true)', $source, 'the own plans alone');
+	pg_assert_same(2, substr_count($source, 'ws_personal_plan_can_edit($me, $plan)'), 'the list and the one plan ask whose it is');
+	pg_assert_same(2, substr_count($source, 'ws_personal_plan_for_reader($me, $plan)'), 'read as its owner reads it');
+	pg_assert_false(ws_personal_plan_can_edit(7, array('id' => 1, 'user_id' => 8, 'visibility' => 'team'), array(7, 8)), 'one opened to the team is not theirs');
+	pg_assert_false((bool) preg_match('/\b(INSERT|UPDATE|DELETE)\b/', $source), 'nothing is written');
+}
+
+function test_assistant_own_plans_line()
+{
+	$plan = array('id' => 4, 'title' => 'Dentist', 'note' => str_repeat('a', 400), 'all_day' => false, 'start' => '2026-12-23', 'end' => '2026-12-23', 'start_time' => '10:00', 'end_time' => '10:30', 'visibility' => 'people', 'people' => array(8), 'repeat' => '');
+	$line = ws_ai_own_plans_line($plan, array(), false);
+
+	pg_assert_same('2026-12-23 10:00', $line['start']);
+	pg_assert_same('2026-12-23 10:30', $line['end']);
+	pg_assert_same(WS_AI_OWN_PLANS_NOTE, mb_strlen($line['note']), 'a long note is cut in a list');
+	pg_assert_same(400, mb_strlen(ws_ai_own_plans_line($plan, array(), true)['note']), 'whole for one plan');
+	pg_assert_false(isset($line['people']) || isset($line['times']), 'who else sees it is not told');
+
+	$weekly = ws_ai_own_plans_line(array('repeat' => 'weekly', 'repeat_every' => 2, 'all_day' => true, 'start_time' => '', 'end_time' => '') + $plan,
+		array(array('start' => '2026-12-23', 'start_time' => ''), array('start' => '2027-01-06', 'start_time' => '')), false);
+	pg_assert_same('2026-12-23', $weekly['start'], 'days alone');
+	pg_assert_same(array('2026-12-23', '2027-01-06'), $weekly['times']);
+	pg_assert_same(2, $weekly['repeat_every']);
+}
+
+// A request that read plans proposes nothing a channel's members get.
+function test_assistant_own_plans_stay_out_of_channels()
+{
+	$read = array('own_plans_read' => 1);
+
+	foreach (ws_ai_own_plans_channel_kinds() as $kind) {
+		pg_assert_true(ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => $kind)) !== '', $kind);
+	}
+
+	pg_assert_true(ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => ' Channel_File ')) !== '', 'however it is written');
+	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => 'product')), 'another record');
+	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'read_channel', array()), 'a read');
+	pg_assert_same('', ws_ai_own_plans_kept_in(array('own_plans' => 1), 'propose_change', array('type' => 'channel_file')), 'no plan read');
+	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => array('x'))), 'a malformed kind');
+}
+
+// "Remember": a channel reading the talk gets no answer from the first
+// one given after a plan was read on; the person's own lines stay.
+function test_assistant_own_plans_left_out_of_a_channel_read()
+{
+	$read = array('lines' => array(
+		array('id' => 9, 'from' => 'assistant', 'text' => 'later'),
+		array('id' => 8, 'from' => 'person', 'text' => 'mine'),
+		array('id' => 7, 'from' => 'assistant', 'text' => 'the plan'),
+		array('id' => 5, 'from' => 'assistant', 'text' => 'before'),
+	), 'more' => true, 'before' => 5);
+
+	pg_assert_same(array(8, 5), array_column(ws_ai_own_plans_left_out($read, 7)['lines'], 'id'));
+	pg_assert_same(5, ws_ai_own_plans_left_out($read, 7)['before'], 'the read goes on from the same place');
+	pg_assert_same($read, ws_ai_own_plans_left_out($read, 0), 'no plan read');
+	pg_assert_contains('$away ? ws_ai_own_plans_left_out(', assistant_own_plans_test_source('includes/workspace/assistant_talk_told.php'));
+	pg_assert_contains('ws_ai_own_plans_since($channel) > 0', assistant_own_plans_test_source('includes/workspace/ai_cards.php'), 'nor a card');
+}
+
+function test_assistant_own_plans_register()
+{
+	$families = ws_ai_parity();
+
+	foreach (array('workspace.personal_plans.list', 'workspace.personal_plans.get') as $route) {
+		pg_assert_same('own_plans', ws_ai_parity_family_of($route, $families), $route);
+	}
+
+	pg_assert_same('done', ws_ai_parity_state($families['own_plans']));
+	pg_assert_true(in_array('read_my_plans', ws_ai_tool_names(), true));
+	pg_assert_same('Read your plans', ws_talk_work_label('read_my_plans'), 'its row under the answer');
+}
+
+// The script: in the bundle before the talk, the switch only where the
+// talk's data carries it, the kept answer followed by every tab.
+function test_assistant_own_plans_script()
+{
+	$list = assistant_own_plans_test_source('includes/asset_lists/js/pg_assistant.txt');
+	$script = assistant_own_plans_test_source('assets/js/pg_assistant_plans.js');
+
+	pg_assert_true(strpos($list, 'assets/js/pg_assistant_plans.js') < strpos($list, 'assets/js/pg_assistant_talk.js'), 'loaded first');
+	pg_assert_contains('window.pgAssistantPlans && data.plans', assistant_own_plans_test_source('assets/js/pg_assistant_talk.js'));
+	pg_assert_contains('"menuitemcheckbox"', $script);
+	pg_assert_contains('assistant_talk_plans', $script);
+	pg_assert_contains('BroadcastChannel("pg_assistant_plans")', $script);
+
+	// "Think deeply" is kept in both senders; so is this.
+	pg_assert_same(2, substr_count(assistant_own_plans_test_source('includes/fn/assistant_panel.php'), 'ws_ai_own_plans_keep('), 'a line and a file sent');
+}

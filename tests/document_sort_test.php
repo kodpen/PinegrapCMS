@@ -169,6 +169,28 @@ function test_document_sort_texts()
 	}
 }
 
+// A word of the form that another screen uses with another meaning has a key
+// of its own: "Leave" is a day off in the Workspace calendar.
+function test_document_sort_words_read_right()
+{
+	$texts = pg_document_start_texts();
+	$words = array(
+		'a kind proposal turned down' => array($texts['sort']['leave'], 'Türü koru', 'Art behalten'),
+		'a left-out section taken back' => array($texts['putBack'], 'Geri al', 'Zurückholen'),
+		'the testimonial kind' => array($texts['kinds']['testimonial'], 'Yorum', 'Bewertung'),
+		'the contact kind' => array($texts['kinds']['contact'], 'İletişim', 'Kontakt'),
+		'the field of a figure and of a contact line' => array($texts['fields']['value'], 'Değer', 'Wert'),
+	);
+	$tr = pg_lang_map('tr');
+	$de = pg_lang_map('de');
+
+	foreach ($words as $what => $word) {
+		pg_assert_same($word[1], $tr[$word[0]] ?? '', $what . ', in Turkish');
+		pg_assert_same($word[2], $de[$word[0]] ?? '', $what . ', in German');
+	}
+	pg_assert_same(array('İzin', 'Urlaub'), array($tr['Leave'] ?? '', $de['Leave'] ?? ''), 'the calendar\'s day off keeps its word');
+}
+
 // The rows: what a press sends, the proposals of a row changed meanwhile
 // dropped, a kind the words cannot fill dropped, the shorter text taken.
 function test_document_sort_rows()

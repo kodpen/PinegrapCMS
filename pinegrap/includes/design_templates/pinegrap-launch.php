@@ -26,8 +26,8 @@
  * scope, in that order, and uses the variables the files before it set.
  *
  * Opening the template gives the site the Phones and Accessories groups of
- * the catalog, one product per model and storage size and one per
- * accessory ('catalog', from shop.php), and the launch list's contact
+ * the catalog, a group for each model under Phones, one product per model
+ * and storage size and one per accessory ('catalog', from shop.php), and the launch list's contact
  * group ('contact_groups'), both made once and found again by their names
  * the next time (_pg_tpl_catalog(), _pg_tpl_contact_groups()). The shop
  * pages need the shop ('requires' on each page); the buy page is always
@@ -39,8 +39,8 @@
  * Status is an office-use-only field the staff change in the control
  * panel; the messages under it are the page's comments.
  *
- * Publish switches on what the template needs ('features'): the forms and
- * the Workspace. A mail to a support box of Workspace › Mail becomes a
+ * Publish switches on what the template needs ('features'): the shop, the
+ * forms and the Workspace. A mail to a support box of Workspace › Mail becomes a
  * request with a number and a signed page of its own; the Support by
  * E-mail page explains it and My Account lists the member's e-mail
  * requests. The template makes no support box: the maker adds one and
@@ -158,6 +158,8 @@ $launch_css = implode("\n", array(
     // of one width, so the prices of a list line up.
     '.plx-figure{font-family:var(--pg-font-heading);letter-spacing:-.03em;font-variant-numeric:tabular-nums}',
     '.plx-price{font-variant-numeric:tabular-nums}',
+    // A product's description in a card: its last paragraph adds no gap.
+    '.plx-card-text>:last-child{margin-bottom:0}',
     // The launch band: a glow of the palette's two colours from its corners.
     '.plx-glow{background-color:var(--bs-body-bg)}',
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.plx-glow{background-image:radial-gradient(circle at 0% 100%,color-mix(in srgb,var(--bs-primary) 24%,var(--bs-body-bg)) 0%,transparent 45%),radial-gradient(circle at 100% 0%,color-mix(in srgb,var(--bs-secondary) 18%,var(--bs-body-bg)) 0%,transparent 45%)}}',
@@ -210,11 +212,11 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',
-    'features'    => array('forms', 'workspace'),
+    'features'    => array('commerce', 'forms', 'workspace'),
     'description' => lang('A maker\'s launch site for its new phone: three models with their features, camera, specifications and a compare table, a buy page and accessories with the shop on, trade-in and support requests by form or e-mail the customer follows from their account, the Newsroom, a launch list, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another

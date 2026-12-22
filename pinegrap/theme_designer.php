@@ -26,10 +26,12 @@ validate_area_access($user, 'designer');
 // hand-typed URL, file deleted meanwhile, an id sent as an array): a "not
 // found" screen instead of PHP notices from the unchecked row below or an
 // error page. The id is the one the handlers below act on: POST on a
-// submit, GET on the form.
+// submit, GET on the form. A theme in the Recycle Bin is not found either, as
+// in the CSS editor: Save wrote over the binned file and a new copy went into
+// the bin with no restore record.
 $requested_theme_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
 $id = is_scalar($requested_theme_id) ? (int) $requested_theme_id : 0;
-if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM files WHERE id = '" . $id . "'") < 1)) {
+if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM files WHERE (id = '" . $id . "')" . pg_design_files_bin_where()) < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 

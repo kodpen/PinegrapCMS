@@ -190,7 +190,8 @@ function ws_proposal_scopes($changes, $types)
  * e-mail under the Workspace's scopes alone. Nor the site's settings (kind
  * setting): only a person's own assistant proposes one, in their talk, and
  * no key or connection holds a door to the settings
- * (docs/memory/api/api-settings-no-endpoint.md). Read from the body as sent,
+ * (docs/memory/api/api-settings-no-endpoint.md). Nor a person's own status
+ * and quiet hours, which only that person sets. Read from the body as sent,
  * before any record is looked up; a change that is not an object or names
  * no known kind is left to ws_changes_input().
  *
@@ -203,7 +204,7 @@ function ws_proposal_closed_change($changes, $types)
     foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
-        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || ($type === 'setting'))) {
+        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours'), true))) {
             return $index;
         }
     }

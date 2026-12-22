@@ -20,7 +20,6 @@ description: Online Courses template 1.2.1 and 1.3.1 (fonts under its own look o
 - Sandbox, `design_preview.php?template=pinegrap-courses&page=<key>&look=<look>&palette=<palette>`, dark by `data-bs-theme` and `prefers-color-scheme`, reduced motion.
 - Pages: home, courses, course_web, instructors, pricing, about, faq, lesson_web_1, enrolment, contact, blog, and (with the preview's public-only filter lifted locally) learn_web, lesson_web_2, my_courses, library, my_assignments.
 - Each in royal, deep-teal, ocean × modern-soft, pill × light, dark at 1440 and 390 px, scanned with `pg_contrast.js`: no text under its minimum, no sideways scroll, no PHP warning, no page error.
-- The preview's course page shows the shop buy widget's sample three times (its loop sample); not changed here.
 
 ## Which tests cover it?
 - `test_courses_follow_the_theme` in `tests/design_template_courses_test.php`; the assembly test pins the version at 1.2.1 or later.
