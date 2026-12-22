@@ -17,7 +17,7 @@ description: My goals' bell line "goal_reached": once a span, the told mark the 
 - A line the person deleted from the bell no longer counts.
 
 ## What does the line keep?
-- The name in `title`, the figure in `order_total`, the target in `product_id`, the span key in `form_id`; the bell writes "Goal reached: {name}" over "{figure} of {target} · This month" and opens `welcome.php`; module System, glyph `bi-bullseye`.
+- The name in `title`, the figure in `order_total`, the target in `product_id`, the span key in `form_id`; the bell writes "Goal reached: {name}" over "{figure} of {target} · This month" (the span's own name once it has ended: `goal-bell-period.md`) and opens `welcome.php`; module System, glyph `bi-bullseye`.
 - The device push banner keeps the sentence `You reached your goal "{name}".` (`ui/bell-titles.md`).
 
 ## Does the push banner say which site?
