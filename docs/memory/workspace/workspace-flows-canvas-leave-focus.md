@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-canvas-leave-focus
-description: Flow canvas: an untouched blank canvas binned when left, one keepalive save as the page is left (state.leaveSent) and the box's focus after C › Add the arrow (#4318, #4319, PR #4322)
+description: Flow canvas: an untouched blank canvas binned when left, one keepalive save as the page is left (state.leaveSent), the focus after C, Publish and Delete (#4318, #4319, #17863)
 ---
 
 ## Why did leaving the page send the save twice?
@@ -18,5 +18,9 @@ description: Flow canvas: an untouched blank canvas binned when left, one keepal
 - `askConnect()` draws the arrow at once, but the box is redrawn while the `#ws-ask` dialog holds the page inert and its close gives the focus back to the removed box (#4319). The box is selected and focused once the dialog's `hidden` has come (and the answer), so Add and Cancel both end on the box.
 - `canvasKey()` resets `state.tap`: a click before C and one after the dialog, within 450 ms, are two clicks, not the double tap that opens the box's first field.
 
-## How was it checked?
-- `node tests/js/flows_canvas.js` (harness of PR #4316): 28 of 30 before, 30 of 30 after, from sources and with `--min`; `--motion` 28 of 30, the two fade-timing focus losses in `workspace-flows-canvas-harness.md`.
+## And after Publish or Delete?
+- The question (`#ws-ask`) keeps the page inert until it has faded. A server that answered sooner had `refocus()` run on an inert page, so the focus ended on nothing (#17863). `act()` and `binFlow()` now set `state.refocus` inside `whenDialogsClosed()`: the status after Publish, the list's search after Delete.
+- A new action that asks first and then moves the focus does the same.
+
+## How is it checked?
+- `node tests/js/flows_canvas.js` (`workspace-flows-canvas-harness.md`); the scenario "an answer that comes while its question still fades" runs with fades.

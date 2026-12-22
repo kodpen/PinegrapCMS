@@ -1565,6 +1565,27 @@ module.exports = [
     },
 
     {
+        name: 'an answer that comes while its question still fades: the focus goes to the status after Publish, to the list\'s search after Delete',
+        motion: true,
+        run: async (h) => {
+            await h.open('?flow=8');
+            await pick(h, 'task_1');
+            await h.key('ArrowRight');
+            await saveNumber(h, 1);
+            await h.click({ text: h.t('fl_publish'), within: BAR });
+            await h.answer(h.t('fl_publish_do', 3));
+            await h.waitFor('published', (harness, text) => harness.state().status === text, 3000, h.t('fl_status_live', 3));
+            await h.eventually('the status has the focus', (harness) => harness.focused() && (harness.focused().refocus === 'status'), 2000);
+
+            await h.click({ label: h.t('fl_more'), within: BAR });
+            await h.click({ text: h.t('fl_bin'), within: BAR });
+            await h.answer(h.t('fl_bin'));
+            await h.waitFor('the flow list shown', () => !!document.querySelector('#ws-root .wsf-nothing'), 3000);
+            await h.eventually('the list\'s search has the focus', (harness) => harness.focused() && (harness.focused().refocus === 'flows-search'), 2000);
+        }
+    },
+
+    {
         name: 'a flow the person may only run is drawn read-only: no palette, no moving, no removing',
         run: async (h) => {
             await h.open('?flow=9');

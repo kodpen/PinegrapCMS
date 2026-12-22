@@ -16854,10 +16854,15 @@
                 } else {
                     var view = { x: state.view.x, y: state.view.y, k: state.view.k };
 
-                    state.refocus = 'status';
                     show(data.flow);
                     state.view = view;
                     applyView();
+
+                    // Publish's question may still be fading over the page.
+                    whenDialogsClosed(function () {
+                        state.refocus = 'status';
+                        refocus();
+                    });
                 }
 
                 K.toast(done, 'success');
@@ -16914,10 +16919,14 @@
                 drawList();
                 K.toast(t('fl_binned'), 'success');
 
-                // The menu that deleted it is gone: the list's search, or
-                // "New flow", takes the focus.
-                state.refocus = 'flows-search new';
                 showNone();
+
+                // The menu that deleted it is gone: the list's search, or
+                // "New flow", takes the focus once the question has closed.
+                whenDialogsClosed(function () {
+                    state.refocus = 'flows-search new';
+                    refocus();
+                });
             }).catch(K.fail);
         });
     }
