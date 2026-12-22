@@ -116,6 +116,7 @@ if (!$_POST) {
         
         $liveform->assign_field_value('name', $row['name']);
         $liveform->assign_field_value('published', $row['published']);
+        $liveform->assign_field_value('published_was', ((string) $row['published'] === '1') ? '1' : '0');
         $liveform->assign_field_value('unpublish_days', $row['unpublish_days']);
         $liveform->assign_field_value('short_description', $row['short_description']);
         $liveform->assign_field_value('full_description', prepare_rich_text_editor_content_for_output($row['full_description']));
@@ -271,6 +272,7 @@ if (!$_POST) {
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'recurrence_number', 'value'=>$requested_recurrence_number)) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'number_of_remaining_spots_was')) . '
+        ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'published_was')) . '
         <div class="row">
             ' . pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
@@ -427,10 +429,15 @@ if (!$_POST) {
         // If the user has access to publish calendar events then allow
         // publish fields to be updated
         if (($user['role'] < 3) || ($user['publish_calendar_events'] == 'yes')) {
-            $sql_update_publish_columns =
-                "published = ?,
-                unpublish_days = ?,";
-            $publish_values = array((string) $liveform->get('published'), (string) $liveform->get('unpublish_days'));
+            $sql_update_publish_columns = "unpublish_days = ?,";
+            $publish_values = array((string) $liveform->get('unpublish_days'));
+
+            // A switch nobody moved here stays as it is stored now.
+            if (!pg_calendar_event_published_kept($liveform->get('published'), $liveform->get('published_was'))) {
+                $sql_update_publish_columns .= "
+                published = ?,";
+                $publish_values[] = (string) $liveform->get('published');
+            }
         }
         
         // update calendar event

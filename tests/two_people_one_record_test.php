@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 
 function test_two_people_contact_unsubscribed_meanwhile_stays_unsubscribed()
@@ -132,4 +133,17 @@ function test_two_people_offer_switched_off_meanwhile_stays_off()
 
 	pg_assert_contains("\$state['offer']['enabled_was'] = \$state['offer']['enabled'];", file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'the editor carries it');
 	pg_assert_contains("\$request['offer']['enabled_was']", file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php'), 'the save reads it');
+}
+
+function test_two_people_event_unpublished_meanwhile_stays_off_the_calendar()
+{
+	pg_assert_same(true, pg_calendar_event_published_kept('1', '1'), 'nobody moved it: published stays as stored');
+	pg_assert_same(true, pg_calendar_event_published_kept('', '0'), 'nobody moved it: unpublished');
+	pg_assert_same(false, pg_calendar_event_published_kept('1', '0'), 'published here');
+	pg_assert_same(false, pg_calendar_event_published_kept('', '1'), 'taken off here');
+	pg_assert_same(false, pg_calendar_event_published_kept('1', ''), 'a form without the field writes the switch');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	pg_assert_contains("'name'=>'published_was'", $screen, 'the form posts it');
+	pg_assert_contains("if (!pg_calendar_event_published_kept(\$liveform->get('published'), \$liveform->get('published_was')))", $screen, 'the save reads it');
 }

@@ -923,6 +923,24 @@ function pg_calendar_event_form_choices()
 }
 
 /**
+ * Whether a save of Edit Calendar Event leaves "Publish to Calendar Pages" as
+ * stored: nobody moved the switch on the screen, so an event taken off the
+ * calendars meanwhile (a colleague, the unpublish job) does not come back
+ * with a save of its text. A form without published_was writes the switch.
+ * Pure.
+ *
+ * @param mixed $posted  the posted published
+ * @param mixed $was     published_was, '1' or '0' (the switch on opening)
+ * @return bool
+ */
+function pg_calendar_event_published_kept($posted, $was)
+{
+    $was = (string) $was;
+
+    return ($was !== '') && (((string) $posted === '1') === ($was === '1'));
+}
+
+/**
  * What the edit screen does with an instance's Remaining Spots on save.
  * A reservation takes spots off relatively while the screen is open, so the
  * field is written only when the operator changed it, and only over the
