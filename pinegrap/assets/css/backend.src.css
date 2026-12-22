@@ -44117,6 +44117,7 @@ body.erp_aging .pg-report-table th[scope="row"] {
 }
 .pg-campaign-kinds {
   display: flex;
+  flex-wrap: wrap;
   margin-bottom: 4px;
 }
 .pg-campaign-kinds > .pg-seg-item {
