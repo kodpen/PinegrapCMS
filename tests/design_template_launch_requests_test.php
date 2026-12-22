@@ -200,7 +200,7 @@ function test_launch_request_forms()
 	pg_assert_same('{{folder:private}}', $ti['photos']['_cf']['upload_folder_id'], 'trade-in: photos kept private');
 
 	$sr = _test_lxr_controls($w['support_form']['tree']);
-	foreach (array('model', 'issue', 'order_number', 'description', 'documents',
+	foreach (array('model', 'issue', 'phone_order', 'description', 'documents',
 	               'first_name', 'last_name', 'email', 'phone', 'status', 'consent') as $name) {
 		pg_assert_true(isset($sr[$name]), "support form: $name");
 	}
@@ -292,4 +292,20 @@ function test_launch_support_by_email_page()
 	}
 	pg_assert_same(array('slide-up', 'fade', 'fade'), $fx, 'the steps rise in, the boxes fade in');
 	pg_assert_same(array('email-request', 'request-page'), $sections, 'its search sections');
+}
+
+// A record view reads its own order_number, the order a form was paid with,
+// before a form's field of that name: the number the customer typed was
+// stored and never shown on the request page or in the e-mails.
+function test_launch_requests_field_names_are_not_the_records_own()
+{
+	// The two a site offers once its database has the payment columns.
+	$own = array('order_number', 'paid');
+	foreach (get_standard_fields_for_view() as $field) $own[] = $field['value'];
+
+	foreach (_test_lxr_load()['requests']['widgets'] as $key => $widget) {
+		foreach (array_keys(_test_lxr_controls($widget['tree'])) as $name) {
+			pg_assert_true(!in_array($name, $own, true), $key . ': ' . $name);
+		}
+	}
 }
