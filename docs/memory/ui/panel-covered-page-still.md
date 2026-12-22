@@ -20,6 +20,6 @@ description: While the Settings window, a drawer or a dialog is open, <html> car
 - A first-run dialog open on load (the dashboard's purpose question on a new site) marks the page like any other.
 
 ## Why?
-- Owner (2026-12-21, `workflow/decisions-made-panel-26.md`): a page covered by a window stands still. Measured in his browser without graphics acceleration, the blurred Glass cards redrawn every frame by the dial's twinkle cost two thirds of the frames under the Settings window. Plan step FL1 of `plans/panel-fluent-drawing.md`.
+- Owner (2026-12-21, `workflow/decisions-made-panel-26.md`): a page covered by a window stands still. Measured in his browser without graphics acceleration, the blurred Glass cards redrawn every frame by the dial's twinkle cost two thirds of the frames under the Settings window.
 
 Related: docs/memory/ui/panel-frame-cost.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-status-card-look.md
