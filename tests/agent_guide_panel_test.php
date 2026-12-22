@@ -159,6 +159,22 @@ function test_agent_guide_panel_user_row_reads_the_rights()
 	pg_assert_true($user['manage_calendars']);
 }
 
+// A row that names no account or no role is nobody: read as a number, a
+// missing role would be 0, the administrator's.
+function test_agent_guide_panel_a_missing_role_is_no_administrator()
+{
+	pg_assert_same(null, pg_agent_guide_panel_user(array('id' => '7', 'role' => '2')), 'a row under other names');
+	pg_assert_same(null, pg_agent_guide_panel_user(array('user_id' => '7', 'user_role' => null)), 'no role stored');
+	pg_assert_same(null, pg_agent_guide_panel_user(array('user_role' => '0')), 'no id');
+
+	foreach (array(array(), array('id' => 7), array('id' => 7, 'role' => null), array('id' => 7, 'role' => '')) as $user) {
+		$gate = pg_panel_search_viewer_gates($user);
+
+		pg_assert_same(array(), array_filter($gate), 'no gate is open');
+		pg_assert_true(array_key_exists('content_review', $gate) && array_key_exists('design', $gate), 'every gate is named');
+	}
+}
+
 function test_agent_guide_panel_size_and_rules()
 {
 	$sizes = pg_agent_guide_sizes();

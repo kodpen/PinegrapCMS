@@ -121,7 +121,8 @@ function ws_talk_screens_from_panel($screens, $gate)
 /**
  * The screens a person may open, read once a request: the Workspace's
  * sections (sections) and the panel screens of the Ctrl+K list (panel),
- * each under their own gates.
+ * each under their own gates. The panel's are the ones the list offers the
+ * same person signed in: a disabled account, or one with no role, has none.
  *
  * @param array $viewer ws_viewer() of the reader
  * @return array sections, panel: relative address => label, english, icon, keys
@@ -142,8 +143,8 @@ function ws_talk_screens_of($viewer)
 
     $folder = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $sections = (!empty($viewer['member']) && function_exists('ws_nav_groups')) ? ws_talk_screens_from_nav(ws_nav_groups($viewer), $folder) : array();
-    $row = function_exists('pg_load_user_row') ? pg_load_user_row($id) : null;
-    $gate = is_array($row) ? pg_panel_search_viewer_gates(pg_agent_guide_panel_user($row)) : array();
+    $user = pg_agent_guide_panel_account($id);
+    $gate = ($user === null) ? array() : pg_panel_search_viewer_gates($user);
 
     $cache[$id] = array('sections' => $sections, 'panel' => ws_talk_screens_from_panel(pg_panel_search_screens(), $gate));
 
