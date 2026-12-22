@@ -423,9 +423,9 @@ function pg_notification_visible($notification, $rights)
 	}
 
 	// An order that did not get its automatic invoice: for whoever may use
-	// the ERP, who can issue it from the order screen.
+	// the ERP and open the order screen, where it is issued.
 	if ($action == 'erp_auto_invoice') {
-		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp'] && !empty($rights['manage_ecommerce']));
 	}
 
 	// A product sold at a loss: for whoever may use the ERP, as only they see
