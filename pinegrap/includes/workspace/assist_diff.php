@@ -369,6 +369,16 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
 
         $from = in_array($action, array('update', 'delete'), true) ? ws_assist_diff_text($type, $name, $field, $now) : '';
         $to = ($action === 'delete') ? '' : ws_assist_diff_text($type, $name, $field, $item['to'] ?? '');
+
+        // A checklist item by its words, which are not typed again here:
+        // they tell which item the number meant (change_moves.php).
+        $is_item = ws_change_is_item($type, $name);
+
+        if ($is_item) {
+            $from = '';
+            $to = ws_change_item_show($type, $item, 60000);
+        }
+
         $diff = ws_assist_diff_words($from, $to);
 
         $tabs[] = array(
@@ -376,7 +386,7 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
             'label'    => (string) $field[2],
             'diff'     => $diff,
             'count'    => max(1, (int) $diff['count']),
-            'editable' => ($action !== 'delete') && ws_assist_diff_editable($field),
+            'editable' => ($action !== 'delete') && !$is_item && ws_assist_diff_editable($field),
             'raw'      => is_array($item['to'] ?? null) ? '' : (string) ($item['to'] ?? ''),
             'long'     => ($field[0] === 'long'),
         );
@@ -578,7 +588,7 @@ function ws_assist_diff_edit_refusal($change, $entry, $name, $approvals)
         $listed = $listed || ((string) ($item['name'] ?? '') === (string) $name);
     }
 
-    if (!$field || !$listed || ((string) ($change['action'] ?? '') === 'delete') || !ws_assist_diff_editable($field)) {
+    if (!$field || !$listed || ((string) ($change['action'] ?? '') === 'delete') || ws_change_is_item($type, $name) || !ws_assist_diff_editable($field)) {
         return lang('This field cannot be edited here.');
     }
 

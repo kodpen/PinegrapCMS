@@ -7615,7 +7615,7 @@ function ws_api_change_field_present($type, $name, $field, $action, $item)
         'name'       => $name,
         'label'      => (string) $field[2],
         'from_shown' => $from ? ws_change_show($type, $name, $item['from'] ?? '') : null,
-        'to_shown'   => ($action === 'delete') ? null : ws_change_show($type, $name, $item['to'] ?? ''),
+        'to_shown'   => ($action === 'delete') ? null : ws_change_item_show($type, $item),
     );
 }
 

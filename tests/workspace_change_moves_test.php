@@ -76,3 +76,50 @@ function test_workspace_change_moves_wait()
 	pg_assert_same(array(), ws_change_waits_for('product', array('price')), 'any other kind waits for nothing');
 	pg_assert_contains('ws_change_waits_for($type, array_keys($change[\'fields\']))', pg_test_function_source('ws_ai_propose_change'), 'Pinegrap AI keeps the first');
 }
+
+// A tick keeps the words of its item and a column its task's status, so an
+// approval that comes late sees the list or the task moved on.
+function test_workspace_change_moves_late()
+{
+	$task = array('description' => "Trip\n- [ ] Book the hotel\n- [ ] Buy the tickets", 'status' => 'open', 'stage_id' => 0);
+	$tick = ws_change_item_kept('task', array('name' => 'item_checked', 'from' => null, 'to' => 1), $task);
+	$column = ws_change_item_kept('task', array('name' => 'column', 'from' => 0, 'to' => 7), $task);
+	$title = array('name' => 'title', 'from' => 'Trip', 'to' => 'Journey');
+
+	pg_assert_same('Buy the tickets', $tick['from'], 'the words stand beside the number');
+	pg_assert_same('open', $column['from_status']);
+	pg_assert_same($title, ws_change_item_kept('task', $title, $task), 'any other field is kept as it is');
+
+	pg_assert_false(ws_change_item_moved('task', $tick, $task), 'nothing moved');
+	pg_assert_false(ws_change_item_moved('task', $tick, array('description' => $task['description'] . "\n- [ ] Pack") + $task), 'an item added below');
+	pg_assert_true(ws_change_item_moved('task', $tick, array('description' => "- [ ] Pack\n" . $task['description']) + $task), 'an item added above');
+	pg_assert_true(ws_change_item_moved('task', $tick, array('description' => 'Trip') + $task), 'the list is gone');
+	pg_assert_false(ws_change_item_moved('task', $column, $task));
+	pg_assert_true(ws_change_item_moved('task', $column, array('status' => 'done') + $task), 'completed meanwhile, the stored column still 0');
+	pg_assert_false(ws_change_item_moved('task', array('name' => 'item_checked', 'from' => null, 'to' => 1), $task), 'a proposal kept without the words');
+
+	pg_assert_contains('ws_change_item_kept(', pg_test_function_source('ws_changes_input'));
+	pg_assert_contains('ws_change_item_moved(', pg_test_function_source('ws_change_apply_record_check'));
+}
+
+// The words are shown for the number, on the card, in the decision, over the
+// API and in an assistant's Compare drawer, where they are not typed again.
+function test_workspace_change_moves_item_words()
+{
+	$tick = array('name' => 'item_checked', 'from' => 'Buy the tickets <@user:5>', 'to' => 1);
+
+	pg_assert_same('Buy the tickets', ws_change_item_show('task', $tick), 'no mention is written');
+	pg_assert_same('1', ws_change_item_show('task', array('name' => 'item_checked', 'from' => null, 'to' => 1)));
+	pg_assert_same('Journey', ws_change_item_show('task', array('name' => 'title', 'from' => 'Trip', 'to' => 'Journey')));
+
+	$decision = ws_change_decision_text(ws_change_types(), 'task', 'update', array($tick), array('item_checked' => 1), array('title' => 'Trip'), 4, array('ok' => true));
+	pg_assert_contains('Buy the tickets', $decision['body']);
+
+	foreach (array('ws_changes_map', 'ws_api_change_field_present', 'ws_assist_diff_tabs') as $function) {
+		pg_assert_contains('ws_change_item_show(', pg_test_function_source($function), $function);
+	}
+
+	$tab = ws_assist_diff_tabs('task', 'update', array($tick), null)[0];
+	pg_assert_false($tab['editable']);
+	pg_assert_contains('is_item', pg_test_function_source('ws_assist_diff_edit_refusal'));
+}

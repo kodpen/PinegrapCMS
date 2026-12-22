@@ -3503,7 +3503,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 }
 
                 $list[] = empty($engines)
-                    ? array('name' => $name, 'from' => $from, 'to' => $to)
+                    ? ws_change_item_kept($type, array('name' => $name, 'from' => $from, 'to' => $to), $record)
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
@@ -4180,7 +4180,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $entry = array(
                 'label' => $field[2],
                 'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '') : '',
-                'to'    => ($action === 'delete') ? '' : ws_change_show($type, $name, $item['to'] ?? ''),
+                'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item),
                 'html'  => '',
             );
 
@@ -4484,6 +4484,12 @@ function ws_change_apply_record_check($viewer, $change)
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was);
 
+        // A tick's number names another item by now, or the task left the
+        // status it had: neither shows in the field's own value.
+        if (($action === 'update') && ws_change_item_moved($type, $item, $record)) {
+            $moved = true;
+        }
+
         // A record the change names (a product for a group, a parent group)
         // that is gone since.
         if (($field[0] === 'ids') && (ws_change_value($field, $item['to']) === null)) {
@@ -4777,7 +4783,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
         } elseif ($action === 'update') {
             $lines[] = ($field[3] === '')
-                ? $field[2] . ': “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”'
+                ? $field[2] . ': “' . ws_change_item_show($type, $item, 120) . '”'
                 : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
         } elseif ($action === 'delete') {
             if (!in_array($item['from'], array('', null, false, 0), true)) {
