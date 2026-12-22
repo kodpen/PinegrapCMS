@@ -238,6 +238,48 @@ function test_designer_ai_find_components_in()
 	pg_assert_same(2, count($all['components']), 'no words: all');
 }
 
+// İ, I, ı and i are one letter in the search, on both sides.
+function test_designer_ai_find_components_in_turkish_letters()
+{
+	$components = array(
+		array('id' => 3, 'name' => 'İletişim Kartı'),
+		array('id' => 4, 'name' => 'ÇALIŞMA SAATLERİ'),
+		array('id' => 5, 'name' => 'Price List'),
+	);
+	$blocks = array('info-card' => 'BİLGİ KARTI');
+	$library = array(array('id' => 9, 'name' => 'Fiyat Listesi', 'group' => 'IŞIKLI'));
+	$ids = function ($words) use ($blocks, $components, $library) {
+		return array_column(pg_design_ai_find_components_in($words, $blocks, $components, $library)['components'], 'component');
+	};
+
+	pg_assert_same(array(3), $ids('iletişim'), 'a name with İ');
+	pg_assert_same(array(3), $ids('İLETİŞİM KARTI'), 'words in capitals');
+	pg_assert_same(array(4), $ids('çalışma saatleri'), 'a name in capitals');
+	pg_assert_same(array(5), $ids('price list'), 'an English name');
+	pg_assert_same(array(5), $ids('PRICE LIST'), 'an English name, words in capitals');
+	pg_assert_same(array(), $ids('takvim'), 'another word finds nothing');
+
+	$out = pg_design_ai_find_components_in('bilgi kartı', $blocks, $components, $library);
+	pg_assert_same('info-card', $out['blocks'][0]['block'], 'a palette block');
+	$out = pg_design_ai_find_components_in('ışıklı', $blocks, $components, $library);
+	pg_assert_same(9, $out['library'][0]['library'], 'a My library entry by its group');
+}
+
+// An open field is named by its label in any case, Turkish letters too; the
+// label written exactly wins over one that only folds to the same word.
+function test_designer_ai_place_fields_turkish_labels()
+{
+	$open = function ($id, $label) {
+		return array('type' => 'semantic', '_id' => 'n_' . $id, 'props' => array('tag' => 'p', 'text' => 'x', '_open' => array(array('id' => $id, 'kind' => 'text', 'label' => $label))), 'children' => array());
+	};
+	$component = array('type' => 'root', '_id' => 'r', 'props' => array(), 'children' => array($open('fa', 'BAŞLIK'), $open('fb', 'İletişim'), $open('fc', 'Acı'), $open('fd', 'Aci')));
+
+	pg_assert_same(4, count(pg_co_open_fields($component)), 'the four fields are open');
+	$out = pg_design_ai_place_fields($component, array('başlık' => 'A', 'iletişim' => 'B', 'Aci' => 'C'));
+	pg_assert_same('', $out['error']);
+	pg_assert_same(array('fa' => 'A', 'fb' => 'B', 'fd' => 'C'), $out['values']);
+}
+
 function test_designer_ai_place_lines_and_tool_ops()
 {
 	$lines = pg_design_ai_place_present(array(array('kind' => 'block', 'id' => 'features-grid', 'name' => 'Feature cards')),
