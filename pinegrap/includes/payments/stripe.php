@@ -762,7 +762,8 @@ function pg_payment_stripe_request_options($secret_key, $method, $path, $params,
  * @param string $idempotency_key '' for none
  * @return array status (the HTTP status, 0 when Stripe was not reached),
  *               body (the decoded answer, null when it was not JSON),
- *               error (why Stripe was not reached)
+ *               error (why Stripe was not reached), unsent (true when it was
+ *               not reached and nothing had left the server)
  */
 function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key)
 {
@@ -774,7 +775,7 @@ function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempo
     if (($call['status'] === 0) && ($call['error'] !== '')) {
         $hint = ($call['errno'] !== 0) ? (string) pg_curl_tls_hint($call['errno']) : '';
 
-        return array('status' => 0, 'body' => null, 'error' => trim($call['error'] . ' ' . $hint));
+        return array('status' => 0, 'body' => null, 'error' => trim($call['error'] . ' ' . $hint), 'unsent' => ($call['request_size'] === 0));
     }
 
     $decoded = json_decode((string) $call['body'], true);
@@ -795,7 +796,7 @@ function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempo
  * @return array ok (bool: a 2xx answer with a body), status, body (array),
  *               message (Stripe's or the transport's words), code
  *               (error.decline_code or error.code; 'unreached' when Stripe
- *               did not answer)
+ *               did not answer), unsent (bool: the request never left)
  */
 function pg_payment_stripe_call($http, $settings, $method, $path, $params = array(), $idempotency_key = '')
 {
@@ -828,6 +829,67 @@ function pg_payment_stripe_call($http, $settings, $method, $path, $params = arra
         'body'    => $body,
         'message' => $message,
         'code'    => $code,
+        'unsent'  => ($status === 0) && !empty($response['unsent']),
+    );
+}
+
+/**
+ * Creates and confirms a PaymentIntent. A charge whose answer was lost (a
+ * timeout, a dropped connection, a server error) is sent once more under the
+ * same idempotency key: Stripe answers it with the first one's result, and
+ * charges only when the first one never arrived.
+ *
+ * @param callable $http
+ * @param array    $settings
+ * @param array    $params
+ * @param string   $idempotency_key
+ * @return array pg_payment_stripe_call()
+ */
+function pg_payment_stripe_charge_call($http, $settings, $params, $idempotency_key)
+{
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, $idempotency_key);
+
+    return pg_payment_stripe_charge_unclear($call)
+        ? pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, $idempotency_key)
+        : $call;
+}
+
+/**
+ * Whether a charge that did not succeed may still have taken the money: no
+ * answer to a request that left the server, a server error, a 2xx that
+ * cannot be read, or the same charge still running at Stripe. Pure.
+ *
+ * @param array $call pg_payment_stripe_call()
+ * @return bool
+ */
+function pg_payment_stripe_charge_unclear($call)
+{
+    if ($call['ok']) {
+        return false;
+    }
+
+    return (($call['status'] === 0) && !$call['unsent'])
+        || ($call['status'] >= 500)
+        || (($call['status'] >= 200) && ($call['status'] < 300))
+        || ($call['code'] === 'idempotency_key_in_use');
+}
+
+/**
+ * The answer for a charge nobody knows the result of: the visitor is asked
+ * not to pay again, and the log sends the staff to Stripe's own screen.
+ *
+ * @param array $order
+ * @param array $call pg_payment_stripe_call()
+ * @return array
+ */
+function pg_payment_stripe_charge_unanswered($order, $call)
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'),
+        'log'     => array(pg_log_lang(array('string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.', 'vars' => array('Stripe', (int) pg_payment_stripe_order_value($order, 'id'), ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'])))),
+        'raw'     => array('message' => $call['message'], 'code' => $call['code']),
     );
 }
 
@@ -1274,7 +1336,11 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     // A second post of the same token (a double click, a retried request) is
     // the same request to Stripe, which answers it with the first result
     // instead of charging again.
-    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, 'pg-pi-' . sha1($order_id . '|' . $token . '|' . $units));
+    $call = pg_payment_stripe_charge_call($http, $settings, $params, 'pg-pi-' . sha1($order_id . '|' . $token . '|' . $units));
+
+    if (pg_payment_stripe_charge_unclear($call)) {
+        return pg_payment_stripe_charge_unanswered($order, $call);
+    }
 
     if (!$call['ok']) {
         return pg_payment_stripe_refused($order, pg_payment_stripe_visitor_error($call['code'], $call['message']), $call['message'], $call['code']);
@@ -1348,7 +1414,11 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
 
     // A code is used once: the same code posted twice is the same request,
     // which Stripe answers with the first result.
-    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units));
+    $call = pg_payment_stripe_charge_call($http, $settings, $params, 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units));
+
+    if (pg_payment_stripe_charge_unclear($call)) {
+        return pg_payment_stripe_charge_unanswered($order, $call);
+    }
 
     if (!$call['ok']) {
         // A refusal of the payment itself (402) is BLIK's: the code is a

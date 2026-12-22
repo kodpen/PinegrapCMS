@@ -175,7 +175,7 @@ function test_payment_silent_stripe_unanswered_charge_does_not_ask_to_pay_again(
 	$lost = array('status' => 0, 'body' => null, 'error' => 'Operation timed out');
 	$blik = array('blik_code' => '123456', 'return_url' => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return');
 
-	foreach (array('lost twice' => array(array($lost), null, array()), 'still running' => array(array($lost, $still_running), null, array()), 'BLIK' => array(array($lost), $blik, array('currency' => 'pln', 'methods' => array('blik'), 'method_blik' => true))) as $label => $case) {
+	foreach (array('lost twice' => array(array($lost), null, array()), 'still running' => array(array($lost, $still_running), null, array()), 'BLIK' => array(array($lost), $blik, array('currency' => 'pln', 'methods' => array('blik' => true)))) as $label => $case) {
 		$answer = payment_silent_test_stripe_charge($case[0], $case[1], $case[2]);
 
 		pg_assert_false($answer['success'], $label);

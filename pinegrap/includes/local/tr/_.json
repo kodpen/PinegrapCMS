@@ -1322,6 +1322,7 @@
     "{var:1} did not accept the package: {var:2}": "{var:1} paketi onaylamadı: {var:2}",
     "{var:1} did not accept these keys ({var:2}).": "{var:1} bu anahtarları kabul etmedi ({var:2}).",
     "{var:1} did not answer in time.": "{var:1} zamanında yanıt vermedi.",
+    "{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}'s own screen before the customer pays again.": "{var:1}, #{var:2} numaralı siparişin ödemesine yanıt vermedi ({var:3}): para alınmış olabilir. Müşteri yeniden ödemeden önce ödemeyi {var:1} ekranında arayın.",
     "{var:1} did not answer.": "{var:1} yanıt vermedi.",
     "{var:1} did not answer: {var:2}": "{var:1} yanıt vermedi: {var:2}",
     "{var:1} did not arrive whole. Please choose it again.": "{var:1} tam olarak gelmedi. Lütfen yeniden seçin.",
