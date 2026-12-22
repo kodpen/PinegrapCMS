@@ -140,3 +140,13 @@ function test_workspace_forward_deleted_takes_its_copies()
 
 	pg_assert_contains('ws_forward_message_deleted((int) $message[\'id\'])', substr($source, (int) $start, 3000), 'a delete asks for it');
 }
+
+// A guest of a shared channel got an empty line for a forward without words:
+// its copies are the team's, so the line is left out as an agent's empty one.
+function test_workspace_forward_leaves_no_empty_line_for_a_guest()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+
+	pg_assert_contains('ws_forward_carried($kept)', $source, 'the page\'s forwards are read');
+	pg_assert_contains('if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === \'\')', $source, 'and one with nothing to read is left out');
+}
