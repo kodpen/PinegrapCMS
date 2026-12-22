@@ -1488,7 +1488,7 @@
 - site-kit-run.md: How a "Describe it" run adds its plan's site kit (SC3a): designer/site_kit, the kit named by the plan, the draft tabs framed in the run's header and footer, the last line's count
 - site-kit.md: The site kit (pg_site_kit()): the pages every whole site needs, cut out of hello-pinegrap as one template-format builder; parts, trees, starters, links
 - site-photos-limits.md: How many free photos a "Describe it" run asks a band and a page, what a gallery of six and a fifth picture band get, and when the last line names a page that keeps sample pictures (#17735)
-- site-photos-search.md: How a free photo search on Openverse is shortened when its words find too few (a "Describe it" run's bands, the assistants' find_photos), the limit of searches, and Openverse's keyless daily limit
+- site-photos-search.md: How a free photo search on Openverse is shortened when its words find too few (a "Describe it" run's bands, the assistants' find_photos), the limit of searches, and Openverse's keyless daily limit [decision: decisions-made-product-285.md]
 - site-photos.md: Pictures, buttons and free photos of a "Describe it" run (SC6a, #17166): what a drawn box asks, the carousel intro, alternating tones, Openverse photos kept in the "Photos" folder
 - site-plan-capabilities.md: Capabilities of a "Describe it" plan (SC5): the list from the templates, how a brief asks for one, their kit parts, the "What your brief asks for" rows, what cannot be made
 - site-plan-kit.md: The site kit a "Describe it" plan adds by rule (SC2): its parts, the "Pages the site needs to work" rows, who may open each, addresses unique with the site
