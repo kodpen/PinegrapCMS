@@ -28,7 +28,7 @@ description: Drafts of visual-designer pages (2026.4.7): the private Drafts fold
 - `tests/prototype_approval_hold_test.php` lists every direct write of `page.page_folder` and fails for a new one.
 
 ## What do copies and pickers do?
-- Copying a page (`duplicate_page_f.php`) or a design (`duplicate_style.php`) copies its `page_drafts` row.
+- A copy follows Move's rule: a draft only inside Drafts, no page pasted into it (`page-draft-copies.md`).
 - Folder pickers drop only the Drafts folder's own row, not its subtree: a page in a folder made inside it would otherwise open with no folder selected and be moved by the next save.
 
 Related: docs/memory/designer/designer-save-shortcut.md, docs/memory/designer/designer-home-screen.md
