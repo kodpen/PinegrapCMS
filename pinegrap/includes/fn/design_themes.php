@@ -1094,6 +1094,18 @@ function pg_design_look_tokens($key)
     return $out;
 }
 
+// The [data-bs-theme=dark] and [data-bs-theme=light] blocks of a built-in
+// look, in that order, as CSS; '' for a look without them.
+function _pg_design_look_mode_css($key)
+{
+    $css = (string)@file_get_contents(pg_design_theme_dir() . '/looks/' . $key . '.css');
+    $out = '';
+    foreach (array('dark', 'light') as $mode) {
+        if (preg_match('/^\[data-bs-theme=' . $mode . '\] \{[^{}<>]*\}/m', $css, $m)) $out .= "\n" . $m[0] . "\n";
+    }
+    return $out;
+}
+
 // The shadow presets of the look builder: for each, the small, normal and
 // large shadow, the card's shadow at rest and under the pointer, the card's
 // lift, and the button's shadow at rest and under the pointer.
@@ -1199,7 +1211,13 @@ function pg_design_custom_look_css($base, $controls, $name)
         if (strpbrk($v, '{};<>') !== false) continue;
         $css .= '    ' . $k . ': ' . $v . ";\n";
     }
-    return $css . "}\n";
+    $css .= "}\n";
+    // A look without a card border draws the card's edge on a dark page in a
+    // block of its own, and gives a light section its shadows back in the
+    // next. Both hold the look's shadows: with a line or a shadow chosen in
+    // the builder they would override that choice.
+    if (!isset($pick['border']) && !isset($pick['shadow'])) $css .= _pg_design_look_mode_css($base);
+    return $css;
 }
 
 // Writes a custom look or palette to the file manager as a design CSS file.

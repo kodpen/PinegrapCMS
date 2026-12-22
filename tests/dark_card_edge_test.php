@@ -6,7 +6,8 @@
  * (assets/css/themes/looks): a look whose cards have no border draws a thin
  * light ring in front of its card, list and menu shadows in dark mode, a
  * light section inside a dark page keeps the look's own shadows, and a
- * custom look or a design's variables start from those.
+ * custom look or a design's variables start from those. A custom look keeps
+ * the ring of its base look while its lines and shadows are the look's.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,7 +25,12 @@ require_once PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php';
 // has no such block. $where receives the block's place in the file.
 function dark_card_edge_test_block($key, $selector, &$where = null)
 {
-	$css = file_get_contents(pg_design_theme_dir() . '/looks/' . $key . '.css');
+	return dark_card_edge_test_css_block(file_get_contents(pg_design_theme_dir() . '/looks/' . $key . '.css'), $selector, $where);
+}
+
+// The same, out of a stylesheet.
+function dark_card_edge_test_css_block($css, $selector, &$where = null)
+{
 	$where = strpos($css, "\n" . $selector . " {\n");
 	if ($where === false) return array();
 	$block = substr($css, $where, strpos($css, "\n}", $where) - $where);
@@ -126,5 +132,47 @@ function test_dark_card_edge_no_borderless_look_is_left_out()
 		} else {
 			pg_assert_false($ringed, $key . ': a card with a border needs no ring');
 		}
+	}
+}
+
+function test_dark_card_edge_a_custom_look_keeps_the_ring_of_its_base()
+{
+	// Every control that leaves the lines and the shadows as in the look.
+	$controls = array('font_body' => 'serif', 'font_heading' => 'mono', 'heading_weight' => '800', 'radius' => 'round', 'button_shape' => 'square', 'button_case' => 'upper', 'density' => 'compact');
+	foreach (dark_card_edge_test_looks() as $key) {
+		foreach (array(array(), $controls, array('border' => '', 'shadow' => 'unknown')) as $picked) {
+			$css   = pg_design_custom_look_css($key, $picked, 'Ours');
+			$own   = dark_card_edge_test_css_block($css, ":root,\n[data-bs-theme]", $own_at);
+			$dark  = dark_card_edge_test_css_block($css, '[data-bs-theme=dark]', $dark_at);
+			$light = dark_card_edge_test_css_block($css, '[data-bs-theme=light]', $light_at);
+			pg_assert_same(dark_card_edge_test_block($key, '[data-bs-theme=dark]'), $dark, $key . ': the dark block of the base look');
+			pg_assert_same(dark_card_edge_test_block($key, '[data-bs-theme=light]'), $light, $key . ': the light block of the base look');
+			pg_assert_true($own_at < $dark_at && $dark_at < $light_at, $key . ': the light block stands last');
+			foreach ($light as $name => $value) {
+				pg_assert_same($own[$name], $value, $key . ': a light section has the ' . $name . ' of the light page');
+			}
+		}
+	}
+}
+
+function test_dark_card_edge_a_changed_line_or_shadow_stays_as_chosen()
+{
+	foreach (dark_card_edge_test_looks() as $key) {
+		foreach (array('border' => array('0', '1', '2'), 'shadow' => array('none', 'soft', 'hard')) as $control => $options) {
+			foreach ($options as $option) {
+				$css = pg_design_custom_look_css($key, array($control => $option), 'Ours');
+				pg_assert_same(1, substr_count($css, '{') - substr_count(strstr($css, "\n", true), '{'), $key . ': one block with ' . $control . ' ' . $option);
+				pg_assert_false(strpos($css, 'inset 0 0 0 1px var(--bs-border-color-translucent)') !== false, $key . ': no ring with ' . $control . ' ' . $option);
+			}
+		}
+	}
+}
+
+function test_dark_card_edge_a_custom_look_of_another_base_is_one_block()
+{
+	foreach (array_diff(array_keys(pg_design_looks()), dark_card_edge_test_looks()) as $key) {
+		$css = pg_design_custom_look_css($key, array(), 'Ours');
+		pg_assert_same(array(), dark_card_edge_test_css_block($css, '[data-bs-theme=dark]'), $key . ': no dark block');
+		pg_assert_same(array(), dark_card_edge_test_css_block($css, '[data-bs-theme=light]'), $key . ': no light block');
 	}
 }
