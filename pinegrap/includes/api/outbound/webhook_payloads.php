@@ -38,12 +38,15 @@ function api_webhook_event_payloads() {
 		'tracking_url'          => array('string', 'The carrier\'s tracking page, empty when not known.')
 	);
 
-	$parcel_sample = array(
-		'parcels'               => array(array('number' => '7350012345', 'carrier' => 'yurtici', 'carrier_name' => 'Yurtiçi Kargo', 'tracking_url' => 'https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code=7350012345', 'status' => 'in_transit', 'shipped_at' => '2026-11-17T09:30:00Z', 'delivered_at' => null)),
-		'tracking_numbers_text' => '7350012345',
-		'carrier_name'          => 'Yurtiçi Kargo',
-		'tracking_url'          => 'https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code=7350012345'
-	);
+	// A parcel just recorded, or one that arrived.
+	$parcel_sample = function ($status, $delivered) {
+		return array(
+			'parcels'               => array(array('number' => '7350012345', 'carrier' => 'yurtici', 'carrier_name' => 'Yurtiçi Kargo', 'tracking_url' => 'https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code=7350012345', 'status' => $status, 'shipped_at' => '2026-11-17T09:30:00Z', 'delivered_at' => $delivered)),
+			'tracking_numbers_text' => '7350012345',
+			'carrier_name'          => 'Yurtiçi Kargo',
+			'tracking_url'          => 'https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code=7350012345'
+		);
+	};
 
 	$return = $order + array(
 		'return_id'  => array('integer', 'The return (GET /returns/{id}).'),
@@ -66,7 +69,7 @@ function api_webhook_event_payloads() {
 		'usual_days'      => array('number?', 'The carrier\'s median calendar days to this province (to the whole country when the province has too few parcels), over the last 90 days; null when there is no figure.')
 	);
 
-	$shipment_problem_sample = $order_sample + array('order_type' => 'web', 'problem_id' => 55, 'shipment_id' => 931, 'number' => '7350012345', 'carrier' => 'yurtici',
+	$shipment_problem_sample = $order_sample + array('order_type' => 'online', 'problem_id' => 55, 'shipment_id' => 931, 'number' => '7350012345', 'carrier' => 'yurtici',
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
@@ -87,10 +90,10 @@ function api_webhook_event_payloads() {
 
 	$quote = array(
 		'id'          => array('integer', 'The cart quote (GET /cart-quotes/{id}).'),
-		'status'      => array('string', 'The stored status: open, ordered, expired or cancelled.'),
-		'state'       => array('string', 'The status as it stands now: an open quote past its last day is expired.'),
+		'status'      => array('string', 'The stored status: open, ordered or cancelled.'),
+		'state'       => array('string', 'The status as it stands now: open, ordered, cancelled or expired (an open quote past its last day).'),
 		'contact_id'  => array('integer', 'The contact the quote is for, 0 for nobody named.'),
-		'order_id'    => array('integer', 'The order the quote\'s cart became, 0 for none yet.'),
+		'order_id'    => array('integer', 'The cart the quote\'s lines went into, which becomes the order under the same id; 0 before the link is used.'),
 		'valid_until' => array('string?', 'The quote\'s last moment (UTC), null for no end.'),
 		'items'       => array('object[]', 'The quote\'s lines: product_id and quantity. The link itself is never sent.')
 	);
@@ -108,7 +111,7 @@ function api_webhook_event_payloads() {
 		'email'        => array('string', 'The e-mail address the customer gave.'),
 		'start_at'     => array('string', 'The start (UTC).'),
 		'end_at'       => array('string', 'The end (UTC).'),
-		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled, no_show or done.'),
+		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled or done.'),
 		'source'       => array('string', 'Where it was made, such as site or panel.'),
 		'service_name' => array('string', 'The service\'s name, empty when not known.'),
 		'staff_name'   => array('string', 'The staff member\'s name, empty when not known.')
@@ -152,8 +155,8 @@ function api_webhook_event_payloads() {
 		'id'              => array('integer', 'The subscription (GET /customers/{id}/subscriptions lists them).'),
 		'customer_id'     => array('integer?', 'The customer record of the subscription\'s account, null for none.'),
 		'product_id'      => array('integer', 'The product subscribed to.'),
-		'status'          => array('string', 'The status after the event: active, paused, cancelled or ended.'),
-		'previous_status' => array('string', 'The status before the event.'),
+		'status'          => array('string', 'The status after the event: active, past_due (a charge was refused or waits for the customer to confirm it), paused, cancelled or ended (the last retry failed or no outcome came; on subscription.renewed, the last of a fixed number of payments was made).'),
+		'previous_status' => array('string', 'The status before the event: active, past_due or paused.'),
 		'kind'            => array('string', 'What was written: renewed, renewal_failed, confirm_needed, status_paused, status_active or status_cancelled.'),
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
@@ -240,8 +243,8 @@ function api_webhook_event_payloads() {
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
-				'status'   => array('string', 'The status now: complete, exported or cancelled.'),
-				'previous' => array('string', 'The status before.')
+				'status'   => array('string', 'The status now: complete or exported (a cancellation is announced as order.cancelled).'),
+				'previous' => array('string', 'The status before: complete, exported or cancelled (the order was restored).')
 			),
 			'sample' => $order_sample + array('status' => 'exported', 'previous' => 'complete')
 		),
@@ -252,7 +255,7 @@ function api_webhook_event_payloads() {
 				'tracking_numbers' => array('string[]', 'The address\'s tracking numbers; from a marketplace import only the one announced.'),
 				'ship_date'        => array('string?', 'The ship date (YYYY-MM-DD), null when none was entered.')
 			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample('created', null)
 		),
 
 		'order.delivered' => array(
@@ -260,7 +263,7 @@ function api_webhook_event_payloads() {
 				'ship_to_id'    => array('integer', 'The shipping address that was delivered.'),
 				'delivery_date' => array('string', 'The day the goods arrived (YYYY-MM-DD).')
 			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample('delivered', '2026-11-19T11:20:00Z')
 		),
 
 		'order.packed' => array(
@@ -290,7 +293,7 @@ function api_webhook_event_payloads() {
 		'order.cancelled' => array(
 			'fields' => $order + array(
 				'reason'        => array('string', 'The reason given, empty for none.'),
-				'refund_status' => array('string', 'What happened to the payment: empty (nothing to refund), pending, refunded, failed or manual_required.')
+				'refund_status' => array('string', 'What happened to the payment: empty (nothing to refund), refunded, or manual_required (staff refund it by hand, also after the payment service refused).')
 			),
 			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded')
 		),
@@ -333,7 +336,7 @@ function api_webhook_event_payloads() {
 			'fields' => $quote + array(
 				'added' => array('integer', 'How many lines went into the cart.')
 			),
-			'sample' => $quote_sample('open', 0) + array('added' => 2)
+			'sample' => $quote_sample('open', 1042) + array('added' => 2)
 		),
 
 		'cart_quote.ordered' => array(
@@ -357,7 +360,7 @@ function api_webhook_event_payloads() {
 		'queue.no_show' => array('fields' => $queue, 'sample' => $queue_sample('no_show', '2026-11-20T07:20:00Z', '2026-11-20T07:24:00Z')),
 
 		'subscription.renewed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'active', 'renewed', 1043, '100319', '2026-12-17T08:00:00Z', 0)),
-		'subscription.failed'    => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'active', 'renewal_failed', null, '', '2026-11-18T08:00:00Z', 1)),
+		'subscription.failed'    => array('fields' => $subscription, 'sample' => $subscription_sample('past_due', 'active', 'renewal_failed', null, '', '2026-11-18T08:00:00Z', 1)),
 		'subscription.cancelled' => array('fields' => $subscription, 'sample' => $subscription_sample('cancelled', 'active', 'status_cancelled', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.paused'    => array('fields' => $subscription, 'sample' => $subscription_sample('paused', 'active', 'status_paused', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.resumed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'paused', 'status_active', null, '', '2026-12-17T08:00:00Z', 0)),
