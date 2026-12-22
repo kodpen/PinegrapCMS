@@ -368,6 +368,7 @@ function pg_site_log_list_source($user, $params)
         'select' => 'log_id, log_description, log_ip, log_user, log_timestamp',
         'search' => array('columns' => array('log_user', 'log_description', 'log_ip')),
         'levels' => pg_site_log_list_sort()['sort_levels'],
+        'created' => 'log_timestamp',
         'rows' => function ($records) {
             return array_map('pg_site_log_list_row', $records);
         },

@@ -194,6 +194,27 @@ function test_site_log_merged_export_of_picked_rows()
 	pg_assert_same(10, $page['total'], 'the twelve warnings of the search less the two left out');
 }
 
+// Every action of the panel writes a log line, the export itself too: the
+// rows logged after "Select all" were not selected.
+function test_site_log_merged_select_all_stops_at_its_moment()
+{
+	$entries = site_log_merged_test_entries();
+	$range = site_log_merged_test_range();
+	$as_of = gmmktime(10, 0, 3, 12, 5, 2026);
+	$selection = array('mode' => 'condition', 'search' => '', 'params' => array(), 'except' => array(), 'as_of' => $as_of);
+	$expected = array_filter($entries, function ($entry) use ($as_of) {
+		return ($entry['log_timestamp'] <= $as_of) && (pg_site_log_list_type(pg_site_log_error_text($entry)) === 'warn');
+	});
+	$scope = pg_list_view_export_scope(site_log_merged_test_source(), $selection, '');
+	$page = pg_site_log_merged_page($scope['source'], $scope['terms'], null, 100, $range, 'warn', $entries);
+	pg_assert_same(count($expected), $page['total'], 'an entry logged later is left out');
+
+	$plain = pg_site_log_list_source(array('id' => 1, 'role' => 0), array('start_time' => (string) $range['start'], 'stop_time' => (string) $range['stop']));
+	$where = pg_list_table_selection_where($plain, $selection);
+	pg_assert_contains('(log_timestamp <= ?)', $where['sql'], 'the plain list too');
+	pg_assert_same(array($as_of), $where['params']);
+}
+
 // One byte that is not UTF-8 (a query, a file name or a visitor's input in
 // another encoding) emptied the message on screen and the cursor after it.
 function test_site_log_merged_reads_a_text_that_is_not_utf8()

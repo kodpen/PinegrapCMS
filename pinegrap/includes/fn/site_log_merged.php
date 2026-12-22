@@ -369,6 +369,11 @@ function pg_site_log_merged_keeps(array $entry, $type, array $terms, $selection 
         if (in_array((int) $entry['log_id'], $selection[$picked ? 'ids' : 'except'], true) !== $picked) {
             return false;
         }
+
+        // "Select all" stands for the rows there were when it was pressed.
+        if (!$picked && ((int) $entry['log_timestamp'] > (int) $selection['as_of'])) {
+            return false;
+        }
     }
 
     if (($type !== '') && (pg_site_log_list_type($entry) !== $type)) {
