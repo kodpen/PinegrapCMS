@@ -63,7 +63,14 @@ $base = erp_base_currency();
 if ($ready && (($_GET['export'] ?? '') === 'xlsx')) {
     $rows = array();
 
-    foreach (erp_expenses_list($filters + array('limit' => 5000)) as $expense) {
+    // Every expense of the period, each let go once its row is written: a
+    // period of years is tens of thousands of them.
+    $expenses = erp_expenses_list($filters + array('limit' => 0));
+
+    foreach (array_keys($expenses) as $expense_key) {
+        $expense = $expenses[$expense_key];
+        unset($expenses[$expense_key]);
+
         $rows[] = array(
             (string) $expense['expense_date'],
             (string) $expense['category_name'],
