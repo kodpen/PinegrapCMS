@@ -15,7 +15,7 @@ module: sms_inbox
 
 ## How does Twilio's message arrive?
 - `sms_webhook.php?provider=twilio` (root, no session), set as the number's "A message comes in" webhook (HTTP POST). Shown read-only under "Address for customers' messages" on Twilio's page of Connections (`pg_sms_webhook_url()`).
-- `X-Twilio-Signature` checked with the auth token over the configured address and the sorted fields (`pg_sms_twilio_signature()`); the configured address is used, not the request's, so a proxy's scheme does not break it. Wrong: 401 and a WAF offence. The firewall leaves a signed post's text out of its scan (`waf/waf-signed-form.md`). 120 posts a minute an address (`sms_webhook` counter). Answered with an empty TwiML `<Response>`, so Twilio sends nothing back.
+- `X-Twilio-Signature` checked with the auth token over the configured address and the sorted fields (`pg_sms_twilio_signature()`); the configured address is used, not the request's, so a proxy's scheme does not break it. Wrong: 401 and a WAF offence. 120 posts a minute an address (`sms_webhook` counter). Answered with an empty TwiML `<Response>`, so Twilio sends nothing back.
 - In the WAF's machine endpoints (`waf_is_api_request()`, `waf_country_api_scripts()`).
 
 ## Where does it go?
