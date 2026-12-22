@@ -1131,9 +1131,10 @@ function pg_mail_query_has_tracking_code($query)
 /**
  * An HTML mail with ?t=<code> on every link to this site that has none yet,
  * so a visit from the mail is counted as the campaign's. A link to another
- * site, a mailto: link and one whose address is a mail-merge field (its
- * address is known only once the field is filled, and a code added now
- * would land behind its #fragment) are left as they are. Pure.
+ * site, a mailto: link, the mail's own #anchor and one whose address is a
+ * mail-merge field (its address is known only once the field is filled, and
+ * a code added now would land behind its #fragment) are left as they are.
+ * Pure.
  *
  * @param string $body
  * @param string $code     pg_mail_page_tracking_code()
@@ -1150,7 +1151,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
     foreach ($links[0] as $key => $link) {
         $url = str_replace(array("\r\n", "\n"), '', $links[2][$key]);
 
-        if (mb_substr($url, 0, 2) == '^^') {
+        if (mb_substr($url, 0, 2) == '^^' || mb_substr($url, 0, 1) == '#') {
             continue;
         }
 
@@ -1165,7 +1166,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             continue;
         }
 
-        $new_url = (!empty($parts['scheme']) ? $parts['scheme'] . '://' : '')
+        $new_url = (!empty($parts['scheme']) ? $parts['scheme'] . '://' : (!empty($parts['host']) ? '//' : ''))
             . (!empty($parts['host']) ? $parts['host'] : '')
             . (!empty($parts['path']) ? $parts['path'] : '')
             . '?' . (!empty($parts['query']) ? $parts['query'] . '&amp;' : '')
