@@ -240,3 +240,18 @@ function _test_pfcf_turkish()
 	}
 	return $words;
 }
+
+// The ferry's islands, town and ship have Turkish names on every page; its
+// news, its sample messages and the hint of the sailing field kept the
+// English ones.
+function test_ferry_place_names_are_turkish_everywhere()
+{
+	$left = array();
+	foreach (_test_pfcf_turkish() as $english => $turkish) {
+		if (preg_match('/Island Star|Gull Island|Cedar Island|Cedar Town|from Pine Bay/', $english)
+			&& preg_match('/Island Star|Gull Island|Cedar Island|Cedar Town|Pine Bay/', $turkish)) {
+			$left[] = $english;
+		}
+	}
+	pg_assert_same(array(), $left, 'no English place name left in the Turkish text');
+}
