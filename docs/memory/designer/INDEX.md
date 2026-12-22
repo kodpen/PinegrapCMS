@@ -331,10 +331,12 @@
 - design-template-comment-labels.md: Which comments labels the design templates set (singular nouns; `reply` on the forum topic and every conversation page, tested) and why not the verb key `Reply` (#3453, #4584).
 - design-template-construction-booking.md: Construction Firm 2.1.0 (TR27): a free site visit booked at a free time on book_online beside the quote request, features, sample site visits and hours
 - design-template-construction-pages.md: Construction template 2.0.0: home, projects and safety on the Construction blocks: the builders, each page's composition, motion, what left, the test
-- design-template-construction.md: Construction Firm template 2.1.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
+- design-template-construction-theme.md: Construction template 2.1.1: fonts and corners from the look, Inter 700 and 800, stage badges on the palette, card edges, dark theme marks; what stays square; what was opened
+- design-template-construction.md: Construction Firm template 2.1.1 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
 - design-template-contrast-planetarium-zoo.md: Planetarium to Zoo: User Styles keep palette text readable on dark grey and soft-tint sections in every palette; vet red and zoo green readable; store's User Styles
 - design-template-courses-blocks.md: The Online Courses template's course blocks (TR3): progress, lessons, Mark as done and My courses on its classroom, lesson and My Courses pages; Courses switched on; no course row made
 - design-template-courses-pages.md: Online Courses template 1.3.0 (courses-2): the home on the Classroom Hero, the course pages on the Syllabus block, motion on the signature pages, what stayed, the theme check, the test
+- design-template-courses-shop.md: Online Courses template 1.4.0: course cards, lines and buy boxes drawn by the shop, reviews with stars and questions, Favourites, gift cards, the monthly membership, what stays without the shop
 - design-template-courses-theme.md: Online Courses template 1.2.1 and 1.3.1 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
 - design-template-courses.md: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
 - design-template-coworking-calendar-renewal.md: Coworking 2.1.0 (TR28, #13496): the event calendar with a page per date, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
@@ -342,10 +344,13 @@
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
+- design-template-dealership-theme.md: Car Dealership template 2.2.2: its fonts only under its own look (corporate) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-dealership.md: Car Dealership template (pinegrap-dealership): vehicles as a collection with filters, test drive, trade-in and finance requests followed from the account, pdl- look, tests.
 - design-template-drivingschool-pages.md: Driving School home and sector pages on its block family since 1.1.0: the block behind each section, entrances, what was dropped
+- design-template-drivingschool-theme.md: Driving School template 1.1.5: fonts only under its own look (bold), no pill buttons or badges, licence plates in a sans under every look, aligned test day, card edges, neutral portraits
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
 - design-template-events-key.md: A template's `events` key (TF1): a sample calendar and events dated from the day of publishing, made by Publish only while the site has no upcoming calendar event
+- design-template-events-map-news.md: Events template 2.2.0: the venue map over the Venue Places list, programme news as a notification, sample calendar events, the passes as the shop's cards, its features
 - design-template-events-pages.md: Events template 2.0.0: home and programme on the Conference blocks: the builders, each page's composition, motion, what left, the test
 - design-template-events-refresh.md: Events template 2.1.0 (TR29): the Events Calendar and its event page, passes that give tickets with a code, the footer link, its features
 - design-template-events-theme.md: Events template 2.1.1: its fonts only under its own look (modern-soft) and with no look, no pill buttons or badges, tracks on the palette; what keeps a fixed colour
@@ -372,6 +377,7 @@
 - design-template-forum-motion.md: Community Forum & Docs 1.4.0: the home's popular tags strip on the News: Trending Topics structure, motion on the public lists, what stays still, the theme check, the test
 - design-template-forum-private-threads.md: Forum template 1.3.0: the conversation, guide-on-the-desk and report pages draw their messages and notes with two-sided Comments widgets instead of the fixed comments block [decision: here]
 - design-template-forum-replies.md: Forum template on the Comments widget (1.1.0, board list 1.2.0): seven comments widgets, why explicit trees, pages that keep the block, e-mails, page settings, older sites, quirks, checks
+- design-template-forum-theme.md: Community Forum template 1.4.1: Figtree only under its own look (minimal) and with no look, corners from the look, dark theme button edges, neutral portraits; what was opened
 - design-template-forum.md: Community Forum & Docs template (pinegrap-forum): what it ships, its three forms, the live rules, archives and feeds, replies on the Comments widget and their names, Turkish words.
 - design-template-gallery-calendar-reviews.md: Art Gallery template 1.1.0 (TR15): exhibitions calendar and event page, product reviews with stars, Favourites and its links, Google reviews on the home page, its features
 - design-template-gallery-home.md: Art Gallery template 1.2.0 (gallery-1): the home drawn on the Art Gallery blocks (private view invitation, hang), motion, what left the home, the theme check on a sandbox
@@ -391,6 +397,7 @@
 - design-template-homeservices.md: Home Services template (pinegrap-homeservices): services and team as collections, visit bookings and estimate requests, service areas, price guide, care plans in the shop, phs- look, tests.
 - design-template-hotel-gift-cards-map.md: Hotel template 2.1.0 (TR32): two gift card products, reviews with stars on a voucher's page, the Map of places over the Hotel Places list on the getting-here page, its features
 - design-template-hotel-pages.md: Hotel template 2.0.0: home, rooms and rates on the Hotel blocks: the builders, each page's composition, motion, what left, the test
+- design-template-hotel-theme.md: Hotel template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-hotel.md: Hotel template (pinegrap-hotel): rooms as a collection with rates, booking requests and event enquiries followed from the account, gift cards in the shop, the map, pht- look, tests.
 - design-template-install-gaps.md: What Publish of a design template sets up and leaves undone: features, booking samples, a site's pages ("-2" names, home page), what Delete takes, gaps open (queue, live chat) [decision: decisions-made-product-154.md, decisions-made-product-157.md]
 - design-template-launch-home.md: Launch template's home and features pages on the Product Launch blocks: builders, sections, motion, the colour picker's swatch classes, what left
@@ -449,6 +456,7 @@
 - design-template-phone-fit-planetarium-zoo.md: Templates Planetarium to Zoo on phones: the account bar row wraps (#9056), table wrappers hold hidden labels, lines that ran past 320 px; measuring overflow under mobile emulation
 - design-template-photo-gift-cards-reviews.md: Photography Studio template 2.1.0 (TR39): the gift vouchers as gift card products, star reviews on the product page, the footer's Gift Vouchers link, its features
 - design-template-photo-pages.md: Photography Studio template 2.0.0: home, how it works, packages and about on the Photo blocks: the builders, each page's composition, motion, what left, the test
+- design-template-photo-theme.md: Photography Studio template 2.1.1: fonts and corners from the look, the dark filmstrip, the step marks, the settings rule, card edges, dark theme lines; what keeps a fixed colour; what was opened
 - design-template-photo.md: Photography Studio template (pinegrap-photo): galleries collection, shoot booking requests, private proofing folders and selections, deposits and vouchers, pph- look, tests.
 - design-template-planetarium-refresh.md: Planetarium template 1.1.0 (TR40): Sky Calendar and event page, ticket and year-long membership products, product reviews with stars, Google reviews on the home, features
 - design-template-planetarium.md: Planetarium template (pinegrap-planetarium): dome shows and telescope nights as dated collections, school visit requests, tickets and memberships, planetarium- blocks, ppm- look, tests.
@@ -472,6 +480,7 @@
 - design-template-replace.md: Publish onto a site that has pages (TF4): when the sheet asks, what "Make this the site's design" does (Recycle Bin, names without -2, home page), "Install beside it" [decision: decisions-made-product-157.md]
 - design-template-restaurant-gift-cards-map.md: Restaurant template 1.1.0 (TR18): two gift card products, reviews with stars on a voucher's page, the Map of places over the Restaurant Places list on the getting-here page, its features
 - design-template-restaurant-pages.md: Restaurant template 2.0.0: home, tasting menus, chef's table and reservation on the Restaurant blocks, motion on the menu, events, wine and private dining; builders, limits, test
+- design-template-restaurant-theme.md: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, round hero plate, aligned wine prices, footer hours, card edges
 - design-template-restaurant.md: Restaurant template (pinegrap-restaurant): menu and events as collections, reservation requests, chef's table, private dining enquiries, gift cards and vouchers in the shop, the map, prt- look, tests.
 - design-template-salon-pages.md: Beauty Salon template 1.4.0 (salon-2): the home on the In Today Hero and Treatment Timeline, aftercare on the services page, motion on the signature pages, what stayed, the theme check, the test
 - design-template-salon-shop-map.md: Salon template 1.3.0 (TR1): gift cards sold with the shop on the services page, the Map of places block over the Salon Places list on the contact page, its features, why the walk-in queue is left out
@@ -493,6 +502,7 @@
 - design-template-social.md: Social Community template (pinegrap-social): member photo posts and profiles as collections, comments, tags, saved posts, reports and the live rule, psc- look, tests. [decision: decisions-made-product-24.md]
 - design-template-sportsclub-pages.md: Sports Club template 2.0.0: home, fixtures, results and teams on its palette blocks (match day, league table, squad by position), blocks.php, motion, tests
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
+- design-template-sportsclub-theme.md: Sports Club template 2.1.1: fonts only under its own look (bold), capitals kept in every look, no pill buttons or badges, shirt numbers readable on a dark page, card edges, neutral portraits
 - design-template-sportsclub.md: Sports Club template (pinegrap-sportsclub): teams as data, players, matches and events as collections, academy and trial requests, kit, tickets and memberships, psp- look, tests.
 - design-template-store-pages.md: Online Store template 1.4.0 (store-2): home on the Online Store family (campaign hero, Home & Living as a pinned look), shop category links, motion, what stays still, tests
 - design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews on the home page, the affiliate sign-up page and its links, why the programme stays off; 1.3.1 theme pass
@@ -501,6 +511,7 @@
 - design-template-text-contrast.md: Text colours and names in the hello-pinegrap and pinegrap-playground templates: no faded text, no primary text on grey sections, one owner name, Parola wording.
 - design-template-theatre-pages.md: Theatre 2.0.0 (theatre-2): home, season, a production's page, visit and hire on the Theatre blocks and Spaces to Hire; builders, data, motion, what the preview cannot draw, tests
 - design-template-theatre-refresh.md: Theatre template 1.1.0 (TR13): the Theatre Calendar and its event page, ticket products that give tickets, gift cards, gifts to the theatre, product reviews with stars, footer links, its features
+- design-template-theatre-theme.md: Theatre template 2.0.1: fonts only under its own look (luxe), no pill buttons or badges, rounded panels, card edges and seat plan readable on a dark page, neutral portraits
 - design-template-theatre.md: Theatre template (pinegrap-theatre): productions and performances as collections, hire, school group and youth place requests, tickets, friends, gift cards and gifts in the shop, pth- look, tests.
 - design-template-theme-colours.md: Design template files carry no fixed colour class (PR #8976): the test that fails on one, what each class became (primary band, dark band, ink buttons, light chips), its list
 - design-template-theme-suggestions.md: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes and two looks each, the table the template files copy [decision: decisions-made-product-156.md]
@@ -514,10 +525,11 @@
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
+- design-template-wedding-theme.md: Wedding template 2.1.1: fonts and corners from the look, the invitation card over the photo again, card edges, dark theme lines; what keeps a fixed colour; what was opened
 - design-template-wedding.md: Wedding template (pinegrap-wedding): packages, spaces, Real Weddings collection, enquiries from the account, venue visits by the booking widget, deposits and gift cards, pwd- look, tests.
 - design-template-widget-census.md: Census (2026-12-19) of the 56 shipped templates against the widget map: who places each feature's widget, who draws stand-ins by hand; the architect's rule on which are faults [decision: here]
 - design-template-widget-map-standard.md: Which system widget each standard template page carries (account, inbox, staff, blog, search, comments, e-mails, error, reviews, favourites): kind, page key, starter or own tree
-- design-template-widget-map-test.md: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the starting list (73 entries, 21 templates), the three allowed schedule blocks [decision: here]
+- design-template-widget-map-test.md: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list (60 entries, 73 at the start), the three allowed schedule blocks [decision: here]
 - design-template-widget-map.md: Which system widget or block carries each design template feature (shop, tickets, courses, booking, calendar, forms, map, push): kind, page key, place, how it takes the look [decision: here]
 - design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
 - design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
@@ -529,6 +541,7 @@
 - design-templates-rows.md: Rows a template or import makes on opening: origin markers, pagehide discard, 12-hour reuse read in one pass, page names freed on the first save, testing Publish inside them.
 - design-templates-standard-pages.md: What every design template carries: account, inbox, staff and blog pages under fixed keys, sample records, the support-center search sections, e-mail pages, settings keys checked against the renderer.
 - design-theme-dark-lines.md: Dark mode lines and text: a dark palette colour lifted to 3:1 for outlines, focus and range (#9057); the readable text shade for bg-body-tertiary; danger red as #ea868f (#9097) [decision: here]
+- design-theme-field-corner.md: The corner of a field taller than one line (text area, open list, input group beside one) in a look: at most a surface's, so Pill draws no oval; why :where() and min() in base.css
 - design-theme-look-and-palette.md: A visual design's look and colour palette (style.style_look / style_palette, 2026.4.5): values, the stylesheets and their load order on site, canvas and preview, tokens for new component styles. [decision: decisions-made-product-184.md, decisions-made-product-44.md]
 - design-theme-look-drawing.md: The small drawing of a look (_sdLookDrawing() in the editor, the Themes tab's head row): what it draws from the preview row, where it shows, its test
 - design-theme-new-palettes-drawing.md: The drawing of plan template-refresh's TF3: twelve palettes of four colours (primary, secondary, paper, accent) and three looks (Pill, Layered, Paper), with their values [decision: decisions-made-product-156.md]
