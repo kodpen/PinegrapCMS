@@ -279,6 +279,20 @@ function ws_digest_sheet_deviation($value, $before, $floor = 1)
 }
 
 /**
+ * Were figures kept through every day compared? The days before the first
+ * one kept (a young site, a shop just opened) are unknown, not zeros, and an
+ * average with them would put every day far above its usual. Pure.
+ *
+ * @param int[] $days  midnights
+ * @param int   $first the time of the first figure kept, 0 for none
+ * @return bool
+ */
+function ws_digest_sheet_days_kept($days, $first)
+{
+    return $days && ((int) $first > 0) && ((int) $first <= (int) min($days));
+}
+
+/**
  * A figure's row, only when it stands WS_DIGEST_SHEET_DEVIATION percent or
  * more from the usual day. Pure.
  *
@@ -743,7 +757,7 @@ function ws_digest_sheet_figures($asker, $now)
 
         if ($shop) {
             $orders = ws_digest_sheet_order_counts($days, $hours);
-            $row = ws_digest_sheet_figure_row('orders', $when, $orders[0], array_slice($orders, 1), $weekday);
+            $row = ($orders !== null) ? ws_digest_sheet_figure_row('orders', $when, $orders[0], array_slice($orders, 1), $weekday) : null;
 
             if ($row) {
                 $rows[] = $row;
@@ -768,7 +782,7 @@ function ws_digest_sheet_figures($asker, $now)
 
 /**
  * The new visitors of each day given, its first $hours hours, from the
- * hourly roll-up; null without it.
+ * hourly roll-up; null without it, or when it begins after the first day.
  *
  * @param int[] $days  midnights
  * @param int   $hours 1-24
@@ -777,6 +791,12 @@ function ws_digest_sheet_figures($asker, $now)
 function ws_digest_sheet_visits($days, $hours)
 {
     if (!pg_schema_has('visitor_stats_hourly')) {
+        return null;
+    }
+
+    $first = (string) db_value("SELECT MIN(stat_date) FROM visitor_stats_hourly");
+
+    if (!ws_digest_sheet_days_kept($days, ($first !== '') ? (int) strtotime($first) : 0)) {
         return null;
     }
 
@@ -800,14 +820,21 @@ function ws_digest_sheet_visits($days, $hours)
 }
 
 /**
- * The orders (not baskets) of each day given, its first $hours hours.
+ * The orders (not baskets) of each day given, its first $hours hours; null
+ * when the shop's first order came after the first day.
  *
  * @param int[] $days  midnights
  * @param int   $hours 1-24
- * @return int[] in the order of $days
+ * @return int[]|null in the order of $days
  */
 function ws_digest_sheet_order_counts($days, $hours)
 {
+    $first = (int) db_value("SELECT order_date FROM orders WHERE status != 'incomplete' AND order_date > 0 ORDER BY order_date ASC LIMIT 1");
+
+    if (!ws_digest_sheet_days_kept($days, $first)) {
+        return null;
+    }
+
     $sums = array();
 
     foreach (array_values($days) as $i => $day) {
