@@ -26,6 +26,6 @@ priority: 6
 - FD4 waits for the owner (poll message 5195): a flow copies a form's answers into a Data table.
 
 ## Close-out
-- By the architect: the censuses MC2, MC4 and MC5 add their steps here as they land. When every step has landed, what was decided moves to the areas' files and this file is deleted.
+- By the architect: MC2 and MC5 gave `plans/features-merged-2.md`; MC4 adds a third file. When every step has landed, what was decided moves to the areas' files and this file is deleted.
 
 Related: docs/memory/plans/merge-candidates-census.md, docs/memory/ui/search-boxes-merge-proposal.md
