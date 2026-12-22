@@ -72,6 +72,7 @@ $rental_products = array();
 foreach ($rental as $key => $r) {
     $rental_products[] = array(
         'sku'         => $shop_sku('SKI-RENT-', $key),
+        'image'       => $r['image'],
         'title'       => $rental_title($key),
         'description' => $r['includes'] . '.',
         'price'       => $rental_prices[$key],
@@ -318,13 +319,20 @@ $shop_reference = function ($price) use ($el, $span, $bind) {
     ));
 };
 
-// A product's card of a listing: an icon, its name (the link to its
-// page), its description, its price and Add to cart.
-$shop_card = function ($icon_name, $title, $text, $price, $lg = '3') use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_reference) {
+// A product's card of a listing: the group's icon or, with the canvas's
+// sample $picture, the product's own picture over the card (left out for a
+// product without one), then its name (the link to its page), its
+// description, its price and Add to cart.
+$shop_card = function ($icon_name, $title, $text, $price, $lg = '3', $picture = '') use ($el, $link, $image, $span, $col, $bind, $attr, $show_when, $icon_tile, $shop_button, $shop_reference) {
+    $frame = $picture === '' ? array() : array($el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+        $image($picture, $title, 'object-fit-cover', array(
+            '_attrs'    => array($attr('loading', 'lazy')),
+            '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+    ), $show_when('catalog_item_has_image')));
+    $tile = $icon_name === '' ? array() : array($icon_tile($icon_name, 'align-self-start mb-3'));
     return $col(array(
-        $el('article', 'card h-100 psk-lift', lang('Product Card'), array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($icon_name, 'align-self-start mb-3'),
+        $el('article', 'card h-100 overflow-hidden psk-lift', lang('Product Card'), array_merge($frame, array(
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array_merge($tile, array(
                 $el('h3', 'psk-display h5 mb-1 position-static', lang('Product Name'), array(
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
@@ -338,8 +346,8 @@ $shop_card = function ($icon_name, $title, $text, $price, $lg = '3') use ($el, $
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
-            )),
-        )),
+            ))),
+        ))),
     ), '6', $lg);
 };
 
@@ -403,7 +411,8 @@ $season_empty = lang('No season passes on sale online right now: ask at the tick
 $rental_empty = lang('No rental on sale online right now: come to the rental shop.');
 $season_card = $shop_card('bi-snow2', $season_passes['family']['title'],
     $season_passes['family']['who'] . '. ' . implode(' · ', $season_passes['family']['benefits']) . '.', $money($season_pass_prices['family']));
-$rental_item_card = $shop_card('bi-backpack2', $rental_title('ski_set'), $rental['ski_set']['includes'] . '.', $money($rental_prices['ski_set']));
+$rental_item_card = $shop_card('', $rental_title('ski_set'), $rental['ski_set']['includes'] . '.', $money($rental_prices['ski_set']), '3',
+    $photo('rental-ski-set', 1200, 900));
 
 $shop_widgets = array(
 
