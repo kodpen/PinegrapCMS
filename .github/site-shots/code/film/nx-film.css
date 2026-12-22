@@ -8,6 +8,7 @@
 #film .nx-fm-go b { font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
 #film .nx-fm-play:hover .nx-fm-go { background: #7f70ff; }
 #film .nx-fm-play:focus-visible { outline: 3px solid #a99fff; outline-offset: -6px; border-radius: 1.25rem; }
+#film .nx-fm.is-tall { aspect-ratio: 9 / 16; }
 #film .nx-fm video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #0b0d10; }
 @media (max-width: 575.98px) { #film .nx-fm { border-radius: .9rem; } #film .nx-fm-go { bottom: 5%; padding: .4rem .95rem .4rem .75rem; font-size: .9rem; } }
 @media (prefers-reduced-motion: reduce) { #film .nx-fm-go { transition: none; } }
