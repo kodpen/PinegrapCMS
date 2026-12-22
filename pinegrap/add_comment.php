@@ -150,7 +150,8 @@ if ($question_post) {
     $rating = 0;
 }
 
-$comment_label = get_comment_label(array('label' => $comments_label));
+// The questions form speaks of a question, as its widget does.
+$comment_label = get_comment_label(array('label' => $question_post ? lang('Question') : $comments_label));
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
