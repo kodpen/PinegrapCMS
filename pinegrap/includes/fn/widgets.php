@@ -5787,9 +5787,9 @@ function pg_sw_home_style_id()
 // draft) sent every visitor who clicked a product to the sign-in page, so it
 // is skipped; a guest or registration folder counts, as the visitor can get
 // in. A page in the Recycle Bin is left out for everyone: a Manager or above
-// may view its folder, but its address answers 410. Without a visitor (a scheduled job writing a feed or an e-mail) the
-// page must be open to anyone. array('page_id', 'page_name') or null; read
-// once per request.
+// may view its folder, but its address answers 410. Without a visitor (a
+// scheduled job writing a feed or an e-mail) the page must be open to anyone.
+// array('page_id', 'page_name') or null; read once per request.
 function pg_sw_auto_catalog_detail_page()
 {
     static $picked = false;
@@ -10482,7 +10482,8 @@ function _pg_sw_short_date($timestamp, $format)
 
 // The page a calendar widget's events link to: the configured one, else a
 // page carrying a calendar event widget, else the legacy calendar event view
-// page outside the Recycle Bin. '' when there is none — the rows then print without a link.
+// page outside the Recycle Bin. '' when there is none — the rows then print
+// without a link.
 function _pg_sw_calendar_event_page_url($cfg)
 {
     $page_id = isset($cfg['event_page_id']) ? (int)$cfg['event_page_id'] : 0;
