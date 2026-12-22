@@ -5141,3 +5141,37 @@ JS
 	pg_assert_same(null, $result['onBack'], 'no box goes on an arrow that leads back');
 	pg_assert_same(array('fl_run_pass 2 5', 'fl_run_pass 1 5', '', ''), $result['pass'], 'a returned box in a run: its pass of at most count + 1; none for a box not reached or not returned');
 }
+
+// A variable's number in the name's window is typed and shown the site's
+// way and kept as a machine number, so a value shown and saved again stays
+// the same; what is no number is told apart.
+function test_workspace_flows_canvas_variable_numbers()
+{
+	$result = ws_flows_canvas_test_node(array('siteDecimal', 'siteNumber', 'siteShown', 'variableShown', 'variableTyped'), <<<'JS'
+var FL = { decimal: ',' };
+var out = {};
+var kept = ['1.125', '-0.5', '1500', '0'];
+var typed = ['12,5', '1.500', '1.500,5', '-3', '0', 'many', '', '1234567890123456789'];
+function twice(value) { return variableTyped('number', variableShown('number', value)); }
+out.comma = typed.map(function (one) { return variableTyped('number', one); });
+out.commaTwice = kept.map(twice);
+out.shown = variableShown('number', '1.125');
+FL.decimal = '.';
+out.dot = ['12.5', '1,500', '1.500'].map(function (one) { return variableTyped('number', one); });
+out.dotTwice = kept.map(twice);
+out.text = [variableTyped('text', '1.500'), variableShown('text', '1.5')];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('12.5', '1500', '1500.5', '-3', '0', null, null, null), $result['comma']);
+	pg_assert_same(array('1.125', '-0.5', '1500', '0'), $result['commaTwice'], 'shown and typed again');
+	pg_assert_same('1,125', $result['shown']);
+	pg_assert_same(array('12.5', '1500', '1.5'), $result['dot']);
+	pg_assert_same(array('1.125', '-0.5', '1500', '0'), $result['dotTwice']);
+	pg_assert_same(array('1.500', '1.5'), $result['text'], 'a text stays as typed');
+}

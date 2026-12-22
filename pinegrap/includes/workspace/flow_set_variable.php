@@ -111,13 +111,22 @@ function ws_flow_set_variable_problems($config, $name, $variables)
 
 /**
  * A number a box's value gives: a plain decimal (1500.5), else one written
- * as the site writes numbers (1.500,50); null for no number. Pure.
+ * as the site writes numbers (1.500,50); null for no number. One typed in
+ * the box is read the site's way first (ws_flow_typed_number()): where a
+ * comma marks decimals 1.500 is fifteen hundred, while a run's 1.500 is a
+ * machine number. Pure but for the site's decimal mark.
  *
  * @param string $text
+ * @param bool   $typed written in the box, not filled in from the run
  * @return string|null ws_flow_variable_number()
  */
-function ws_flow_set_variable_number($text)
+function ws_flow_set_variable_number($text, $typed = false)
 {
+    // Its dots group thousands: taken out, so a long number keeps every digit.
+    if ($typed && ws_calc_decimal_comma() && (preg_match('/^[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+$/', trim((string) $text)) === 1)) {
+        $text = str_replace('.', '', (string) $text);
+    }
+
     $number = ws_flow_variable_number((string) $text);
 
     if ($number !== null) {
@@ -144,12 +153,14 @@ function ws_flow_set_variable_number($text)
 function ws_flow_set_variable_outcome($config, $kind, $now, $filled)
 {
     $name = $config['name'];
+    // Typed as it is, or filled in with a value of the run or a variable.
+    $typed = (strpos((string) ($config['value'] ?? ''), '{{') === false);
     $refused = function ($error) {
         return array('ok' => false, 'error' => $error, 'value' => '', 'amount' => '', 'text' => '');
     };
 
     if ($config['op'] === 'set') {
-        $value = ($kind === 'number') ? (($filled === '') ? '0' : ws_flow_set_variable_number($filled)) : ws_flow_variable_value($kind, $filled);
+        $value = ($kind === 'number') ? (($filled === '') ? '0' : ws_flow_set_variable_number($filled, $typed)) : ws_flow_variable_value($kind, $filled);
 
         if ($value === null) {
             return $refused(lang(array('string' => 'The variable {var:1} takes a number, not “{var:2}”.', 'vars' => array($name, $filled))));
@@ -163,7 +174,7 @@ function ws_flow_set_variable_outcome($config, $kind, $now, $filled)
         return $refused(lang(array('string' => 'The variable {var:1} is a text: only a number can be added to.', 'vars' => $name)));
     }
 
-    $amount = ws_flow_set_variable_number($filled);
+    $amount = ws_flow_set_variable_number($filled, $typed);
 
     if ($amount === null) {
         return $refused(lang(array('string' => 'The variable {var:1} takes a number, not “{var:2}”.', 'vars' => array($name, $filled))));

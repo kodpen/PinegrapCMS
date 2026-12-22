@@ -95,3 +95,33 @@ function test_workspace_flow_variables_hunt_formula_with_a_variable_is_read()
 	pg_assert_same(1, count($problems('{{var.sent}} * * 2')), 'a broken formula');
 	pg_assert_same(1, count($problems('{{var.sent}} * total')), 'a word nobody gave');
 }
+
+// A number typed in a Set a variable box, as a start value or as a
+// correction is read the way the site writes numbers, as a condition's typed
+// number is; a run's machine number keeps its value.
+function test_workspace_flow_variables_hunt_typed_numbers()
+{
+	flow_variables_hunt_test_marks(true, function () {
+		$after = function ($op, $value, $filled) {
+			return ws_flow_set_variable_outcome(array('name' => 'total', 'op' => $op, 'value' => $value), 'number', '1', $filled)['value'];
+		};
+
+		pg_assert_same('1500', $after('set', '1.500', '1.500'), 'typed, a dot groups thousands');
+		pg_assert_same('1501', $after('add', '1.500', '1.500'));
+		pg_assert_same('1500.5', $after('set', '1.500,50', '1.500,50'));
+		pg_assert_same('0.125', $after('set', '0.125', '0.125'));
+		pg_assert_same('123456789012345678', ws_flow_set_variable_number('123.456.789.012.345.678', true), 'no digit is lost');
+		pg_assert_same('1.5', $after('set', '{{trigger.amount}}', '1.500'), 'a value of the run is a machine number');
+		pg_assert_same('1.125', $after('set', '{{var.rate}}', '1.125'), 'and so is a variable');
+
+		pg_assert_same('12.5', ws_flow_variables_normalize(array(array('name' => 'rate', 'kind' => 'number', 'start' => '12,5')))[0]['start'], 'a start value');
+		pg_assert_same('1500.5', ws_flow_variable_value('number', '1.500,5'), 'a correction');
+		pg_assert_same('1.125', ws_flow_variable_value('number', '1.125'), 'a machine number sent by an application');
+		pg_assert_same(null, ws_flow_variable_value('number', 'many'));
+	});
+
+	flow_variables_hunt_test_marks(false, function () {
+		pg_assert_same('1.5', ws_flow_set_variable_number('1.500', true), 'where a dot marks decimals');
+		pg_assert_same('1500', ws_flow_variable_value('number', '1,500'));
+	});
+}

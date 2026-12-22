@@ -133,9 +133,9 @@ function ws_flow_variable_negated($number)
 
 /**
  * A value as a variable of a kind keeps it: a number as
- * ws_flow_variable_number(), a text on one line cut to
+ * ws_flow_variable_number(), else as the site writes it (12,5), a text on one line cut to
  * WS_FLOW_VARIABLE_TEXT characters; null for a value the kind does not take
- * or a kind the flow does not know. Pure.
+ * or a kind the flow does not know. Pure but for the site's decimal mark.
  *
  * @param string $kind
  * @param mixed  $value
@@ -144,7 +144,9 @@ function ws_flow_variable_negated($number)
 function ws_flow_variable_value($kind, $value)
 {
     if ($kind === 'number') {
-        return ws_flow_variable_number($value);
+        $number = ws_flow_variable_number($value);
+
+        return (($number === null) && is_string($value) && function_exists('ws_flow_set_variable_number')) ? ws_flow_set_variable_number($value) : $number;
     }
 
     if (($kind !== 'text') || !is_scalar($value) || is_bool($value)) {

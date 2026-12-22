@@ -13289,6 +13289,26 @@
         return ((state.flow && state.flow.variables) || []).filter(function (item) { return item.name === name; })[0] || null;
     }
 
+    // A variable's value as it is shown: a number with the site's decimal
+    // mark (siteShown()), a text as it is. Pure.
+    function variableShown(kind, value) {
+        return (kind === 'text') ? String(value) : siteShown(value);
+    }
+
+    // A variable's value as typed, kept as the server keeps it: a number
+    // read the site's way (siteNumber(): 1.500 is 1500 where a comma marks
+    // decimals) with up to 18 whole digits, null when it is none; a text
+    // as typed. Pure.
+    function variableTyped(kind, text) {
+        var number = (kind === 'text') ? null : siteNumber(text);
+
+        if (kind === 'text') {
+            return String(text);
+        }
+
+        return ((number !== null) && /^-?0*\d{1,18}(\.\d+)?$/.test(number)) ? number : null;
+    }
+
     // What a Set a variable box does, on the box: "count + 1", "city = …".
     function setVariableMeta(node) {
         var config = node.config || {};
@@ -13375,7 +13395,7 @@
 
             input.type = 'text';
             input.maxLength = 255;
-            input.value = stored.value;
+            input.value = variableShown(stored.kind, stored.value);
             body.appendChild(field(t('fl_var_value'), input, t('fl_var_correct_help')));
 
             K.ask(t('fl_var_correct', item.name), t('fl_var_correct_set'), false, body).then(function (yes) {
@@ -13383,7 +13403,10 @@
                     return;
                 }
 
-                K.api('ws_flow_variable_set', { flow_id: state.flow.id, name: item.name, value: input.value }).then(function (data) {
+                // What is no number goes as typed, for the server to refuse.
+                var typed = variableTyped(stored.kind, input.value);
+
+                K.api('ws_flow_variable_set', { flow_id: state.flow.id, name: item.name, value: (typed === null) ? input.value : typed }).then(function (data) {
                     state.flow.variables = data.variables || [];
                     announce(t('fl_var_corrected', item.name));
                     draw();
@@ -13408,8 +13431,8 @@
                 row.appendChild(K.icon((item.kind === 'text') ? 'bi-fonts' : 'bi-123'));
                 words.appendChild(el('div', 'text-truncate', item.name + ' · ' + t(VAR_KINDS[item.kind] || 'fl_var_number')));
                 words.appendChild(el('div', 'pg-text-meta fg-secondary text-truncate', same
-                    ? t('fl_var_now', stored.value === '' ? '—' : stored.value) + (stored.changed_at ? ' · ' + when(stored.changed_at * 1000) + (by ? ' · ' + by : '') : '')
-                    : t('fl_var_start_shown', (item.start === '') ? '—' : item.start)));
+                    ? t('fl_var_now', stored.value === '' ? '—' : variableShown(stored.kind, stored.value)) + (stored.changed_at ? ' · ' + when(stored.changed_at * 1000) + (by ? ' · ' + by : '') : '')
+                    : t('fl_var_start_shown', (item.start === '') ? '—' : variableShown(item.kind, item.start))));
                 words.title = words.textContent;
                 row.appendChild(words);
 
@@ -13472,7 +13495,11 @@
                         return;
                     }
 
-                    if (number && (value !== '') && !/^-?\d+(\.\d{1,6})?$/.test(value)) {
+                    if (number && (value !== '')) {
+                        value = variableTyped('number', value);
+                    }
+
+                    if (value === null) {
                         note.textContent = t('fl_var_start_number');
                         note.classList.add('fg-danger');
                         start.focus();
