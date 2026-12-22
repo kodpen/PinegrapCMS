@@ -978,7 +978,7 @@
     "Webhook ID": "ID du webhook",
     "Webhook Signing Secret": "Secret de signature du webhook",
     "Webhook address": "Adresse du webhook",
-    "Webhook delivery": "Envoi du webhook",
+    "Webhook delivery": "Livraison des webhooks",
     "Webhook event": "Événement webhook",
     "Webhook events": "Événements webhook",
     "Webhook registered. {var:1} now sends new orders to this site as they happen.": "Webhook enregistré. {var:1} envoie maintenant les nouvelles commandes à ce site dès leur arrivée.",
