@@ -3445,6 +3445,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => $lacks_ws);
     }
 
+    // The asker's own status and quiet hours, outside their own talk (ai_plan_kinds.php).
+    $elsewhere = function_exists('ws_ai_pk_place_refusal') ? ws_ai_pk_place_refusal($row, $type) : '';
+
+    if ($elsewhere !== '') {
+        return array('error' => $elsewhere);
+    }
+
     // A channel's file its application lacks the permission for (ai_file_kinds.php).
     $lacks_file = function_exists('ws_ai_wf_scope_refusal') ? ws_ai_wf_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
 
@@ -5978,7 +5985,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_mail_ai_offered($row, $asker) ? ws_mail_ai_read($asker, $state, (array) $args) : array('error' => 'E-mails cannot be read here.');
 
         case 'read_module':
-            return ws_ai_module_reads_read($row, $asker, (array) $args);
+            return ws_ai_pk_seen($state, ws_ai_module_reads_read($row, $asker, (array) $args));
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
@@ -7107,6 +7114,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 // run, a plan item, a memory entry, an e-mail answer (ws_change_types()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_plan_kinds.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
