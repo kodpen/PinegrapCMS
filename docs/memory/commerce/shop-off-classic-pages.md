@@ -21,6 +21,6 @@ module: shop_switch
 - The order receipt, the view order page and `payment_callback.php` (an order already placed), and a designed form with a fee (`form_payments.php` writes its own order). `order_invoice_print.php` and `cancel_order.php` refused with the shop off before this and still do.
 
 ## Why?
-- #17796, PR #PRNUM: with the shop off the Order Form page took a product into an order and Express Order offered "Purchase Now". `tests/shop_off_classic_pages_test.php`.
+- #17796, PR #17813: with the shop off the Order Form page took a product into an order and Express Order offered "Purchase Now". `tests/shop_off_classic_pages_test.php`.
 
 Related: docs/memory/designer/catalog-binding-disabled-no-output.md, docs/memory/commerce/payment-return-after-message.md
