@@ -14,12 +14,12 @@ module: list_view_export
 
 ## How does a row function give a cell a typed value?
 - `pg_list_cell_export($cell, $type, $value)` in `includes/fn/list_paging.php`, beside `pg_list_cell()`. Types: `number`, `money` (integer minor units, rounded with `round()`), `date` (`Y-m-d` or a Unix time), `datetime` (`Y-m-d H:i[:s]` or a Unix time), `text`.
-- A Unix time is read in the site's time zone (`date()`). `null` or `''` gives an empty cell. A value not of its type leaves the cell untyped: it is written as its shown text.
+- A Unix time is read in the site's time zone (`date()`). `null` or `''` gives an empty cell. A value not of its type, or a date before 1900 (Excel has no number for it), leaves the cell untyped: it is written as its shown text.
 - The value sits in the cell's `export` key; `pg_list_table_row_data()` sends only `html`, `class` and `attrs`, so it never reaches the browser (a test holds it).
 - `pg_list_table_check_cell()` sets its own: "Yes" (`lang('Yes')`) or empty.
 
 ## How is a cell written?
-- `pg_list_view_export_cell($cell, $column)`: money as a number of two decimals (125050 minor units is 1250.50) in format `#,##0.00`; a date as its serial; a date and time keeps its time format even at midnight.
+- `pg_list_view_export_cell($cell, $column)`: money as a number of two decimals (125050 minor units is 1250.50) in format `#,##0.00`; a date through `pg_xlsx_date_cell()`; a date and time keeps its time format even at midnight.
 - Everything else is the HTML's text through `pg_list_excel_text()`, an inline string: "00123" keeps its zero, "1.250,00" and "=1+1" stay text. No number or date is guessed from shown text.
 
 ## How is the file written?
