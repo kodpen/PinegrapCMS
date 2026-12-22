@@ -317,3 +317,17 @@ function test_erp_expense_repeats_hunt_missing_rate_is_said()
 	pg_assert_same('No exchange rate is recorded for USD on 2026-12-05. Run Update Exchange Rates; the expense is written on the next run.',
 		$run['row']['last_error'], 'the currency and the day are named');
 }
+
+// Neither supplier nor description is required of an expense: a repeat with
+// neither was a row without words on the expenses list, and its link, the
+// only way to stop it, could not be seen or pressed.
+function test_erp_expense_repeats_hunt_every_repeat_has_a_name()
+{
+	$repeat = array('supplier' => 'Landlord', 'description' => 'Shop rent', 'category_name' => 'Rent');
+
+	pg_assert_same('Landlord', erp_expense_recurring_label($repeat), 'the supplier first');
+	pg_assert_same('Shop rent', erp_expense_recurring_label(array('supplier' => '') + $repeat), 'then the words');
+	pg_assert_same('Rent', erp_expense_recurring_label(array('supplier' => '', 'description' => ' ') + $repeat), 'then the category');
+	pg_assert_same(lang('Expense'), erp_expense_recurring_label(array('supplier' => '', 'description' => '', 'category_name' => null)), 'never nothing');
+	pg_assert_contains('erp_expense_recurring_label($recurrence)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_expenses.php'), 'the list asks it');
+}

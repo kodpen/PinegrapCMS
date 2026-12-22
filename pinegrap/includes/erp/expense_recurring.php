@@ -258,6 +258,26 @@ function erp_expense_recurrences($active_only = true)
 }
 
 /**
+ * What a repeat is called on a list: its supplier, else its description,
+ * else its category. An expense needs neither of the first two.
+ *
+ * @param array $recurrence  From erp_expense_recurrences()
+ * @return string
+ */
+function erp_expense_recurring_label($recurrence)
+{
+    foreach (array('supplier', 'description', 'category_name') as $column) {
+        $words = trim((string) ($recurrence[$column] ?? ''));
+
+        if ($words !== '') {
+            return $words;
+        }
+    }
+
+    return lang('Expense');
+}
+
+/**
  * The id a repeat of an expense is started under (erp_start_lock()): the
  * first expense of its family when it has repeated before, so every expense
  * of one repeat shares the lock; else the expense itself.
