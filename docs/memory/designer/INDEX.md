@@ -864,6 +864,7 @@
 - designer-keyboard-focus.md: How Page Design Studio keeps the keyboard focus: over a redraw, in its windows and menus, on "?" and Enter, on a docked side panel; the focus ring value
 - designer-layer-names.md: Rules for node customName (layer names) in designer blocks: one name per role, contextual generic names, no embedded numbers, no empty names.
 - designer-lazy-dirty-checks.md: When the designer compares a page with its baseline (the 1.5 s poll, the tab strip, save) and how the answer for a page not open is kept (_pgDirtyMemo) (D4, PR #8091)
+- designer-leave-question.md: When Page Design Studio asks about unsaved changes on leaving: _pgLeaveAsks() and its start baseline, why isDirty() is not asked, what an untouched new design, template or link start counts as
 - designer-left-column-heads.md: Left column heads of the Page Design Studio (board F4): the palette tab holder as its head, rail icons under 230 px, the Overview in one row, Recently used as a label
 - designer-left-panel-hide.md: The Page Design Studio toolbar's menu button (#sd-left-toggle) opens and shuts the panel's main menu as the phone drawer at every width (#9712); the old left panel hide (sd-hide-left) is gone
 - designer-library-export-import.md: My library's Export and Import (ML4): the export file and its name, names kept beside, the import's report, the endpoints and the part
@@ -1342,6 +1343,7 @@
 - photo-gallery-classic-page.md: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
 - photo-gallery-hunt.md: Bug hunt of the Photo Gallery widget, the classic photo gallery page and the gallery part of Where used (2026-12-19, #16716): what was fixed, what read clean, what was left
 - photo-gallery-widget.md: Photo Gallery widget and classic page: folder setting, ?folder_id= and the Recycle Bin, photos and alt, tokens, flags, Where used, what is left out. [decision: decisions-made-widgets.md]
+- picture-place-kept.md: How a site picture without a width and height keeps its place before its file arrives (#17983): the pass on the finished page, its two rules and script, why no attributes, how it is measured
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)
