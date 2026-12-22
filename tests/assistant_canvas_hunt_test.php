@@ -77,3 +77,16 @@ function test_assistant_canvas_hunt_layer_by_name()
 	$new['name'] = 'Headline';
 	pg_assert_same('Headline', $run(array($new, array('op' => 'style', 'layer' => 'Headline', 'size' => 40)))['operations'][1]['layer'] ?? null, 'a layer the answer added keeps its name');
 }
+
+// The browser cuts a text at 200 UTF-16 units: an emoji at the cut leaves
+// half of itself, which JSON carries as a lone surrogate.
+function test_assistant_canvas_hunt_cut_emoji()
+{
+	$json = '{"size":{"w":800,"h":600},"scope":"canvas","layers":[{"id":"l1","kind":"text","name":"C:\\\\ud83d","box":[0,0,10,10],"text":"Yaz \ud83c\udf1e indirimi \ud83d","fill":""}]}';
+	$got = ws_talk_canvas_check($json);
+
+	pg_assert_true($got['ok'], 'half an emoji does not refuse the line');
+	pg_assert_same("Yaz \u{1F31E} indirimi", $got['outline']['layers'][0]['text'] ?? null, 'the half gone, a whole one kept');
+	pg_assert_same('C:\\ud83d', $got['outline']['layers'][0]['name'] ?? null, 'a typed backslash is no escape');
+	pg_assert_false(ws_talk_canvas_check('{"size":')['ok'], 'broken JSON is still refused');
+}
