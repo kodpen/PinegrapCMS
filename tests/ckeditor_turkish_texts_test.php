@@ -109,7 +109,7 @@ function test_ckeditor_turkish_leaves_no_english_text()
 function test_ckeditor_timestamp_follows_the_language_files()
 {
 	$stamp = pg_ckeditor_timestamp();
-	$newest = max((int) filemtime(PG_FUNCTIONS_DIR . '/assets/lib/ckeditor_4_20/lang/en.js'), (int) filemtime(PG_FUNCTIONS_DIR . '/assets/lib/ckeditor_4_20/lang/tr.js'));
+	$newest = max(array_map('filemtime', glob(PG_FUNCTIONS_DIR . '/assets/lib/ckeditor_4_20/lang/*.js')));
 
 	pg_assert_same(strtoupper(base_convert((string) $newest, 10, 36)), $stamp);
 	pg_assert_true(preg_match('/^[0-9A-Z]+$/', $stamp) === 1, 'letters and digits only');

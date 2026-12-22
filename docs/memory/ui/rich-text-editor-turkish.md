@@ -15,6 +15,6 @@ module: editor
 - `tests/ckeditor_turkish_texts_test.php` fails on any text tr.js still shares with en.js outside the list above.
 
 ## Why does the page set CKEDITOR.timestamp?
-- CKEditor adds `?t=<stamp>` to every file it loads after `ckeditor.js` (language file, skin, plugin dialogs), and the bundle's stamp is fixed at build time, so a browser kept the old `tr.js`. `get_wysiwyg_editor_code()` sets `CKEDITOR.timestamp` to `pg_ckeditor_timestamp()`: the newer modification time of `en.js` and `tr.js` in base 36.
+- CKEditor adds `?t=<stamp>` to every file it loads after `ckeditor.js` (language file, skin, plugin dialogs), and the bundle's stamp is fixed at build time, so a browser kept the old `tr.js`. `get_wysiwyg_editor_code()` sets `CKEDITOR.timestamp` to `pg_ckeditor_timestamp()`: the newest modification time of the files in `lang/`, in base 36.
 
 Related: [[rich-text-editor-names]].
