@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a theme in the Recycle Bin on Edit Theme and in the All Themes
- * list: it cannot be made the live theme, and a live one may be switched off.
+ * list: it cannot be made the live theme, a live one may be switched off, and
+ * Download File saves it under its own name.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,4 +49,11 @@ function test_theme_save_list_and_screen_ask_it()
 	pg_assert_contains('pg_theme_file_bin_activations(', $list, 'the list offers no switch for it');
 	pg_assert_contains('pg_theme_file_bin_activations(', $screen, 'the screen offers no switch for it');
 	pg_assert_contains('h(pg_theme_file_binned_activation_text())', $screen, 'the screen says why');
+}
+
+function test_binned_theme_downloads_under_its_own_name()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
+
+	pg_assert_contains('($theme_binned ? \' download="\' . h($shown_name) . \'"\'', $screen, 'the saved file carries the shown name');
 }

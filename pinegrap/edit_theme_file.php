@@ -138,7 +138,9 @@ if (!$_POST) {
         } else {
             $output_edit_theme_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.location=\'' . h(escape_javascript(PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . urlencode($_GET['id']) . '&send_to=' . urlencode(get_request_uri()) . '&from=edit_theme_file')) . '\'"><i class="bi bi-filetype-css me-2" aria-hidden="true"></i>' . lang('Edit CSS') . '</button>';
             $output_export_button = '';
-            $output_download_file_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.open(\'' . h(escape_javascript(PATH . encode_url_path($file_name))) . '\')"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Download File') . '</button>';
+            // One in the Recycle Bin is saved under its own name, as Export
+            // names it; its address carries the parked one.
+            $output_download_file_button = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(PATH . encode_url_path($file_name)) . '"' . ($theme_binned ? ' download="' . h($shown_name) . '"' : ' target="_blank"') . '><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Download File') . '</a>';
         }
 
         // The editors open no design file in the Recycle Bin.
