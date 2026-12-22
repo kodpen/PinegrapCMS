@@ -250,19 +250,36 @@ function ws_roadmap_template_steps($template_id)
 }
 
 /**
- * The team's templates as a team member reads them, the latest first.
+ * The condition of the list's read: all of the team's, or one maker's own.
+ * Pure.
+ *
+ * @param int  $user_id
+ * @param bool $own
+ * @return string
+ */
+function ws_roadmap_templates_list_sql($user_id, $own)
+{
+    return $own ? ' WHERE t.user_id = ' . (int) $user_id : '';
+}
+
+/**
+ * The team's templates as a team member reads them, the latest first: the
+ * latest WS_ROADMAP_TEMPLATE_LIST_ROWS, or every one of the reader's own
+ * ("In place of" on the roadmap).
  *
  * @param array $viewer
+ * @param bool  $own    the reader's own alone
  * @return array[] id, title, steps (count), maker (name), mine, can_delete
  */
-function ws_roadmap_templates_list($viewer)
+function ws_roadmap_templates_list($viewer, $own = false)
 {
     if (empty($viewer['member']) || !ws_roadmap_templates_ready()) {
         return array();
     }
 
     $rows = (array) db_items("SELECT t.*, (SELECT COUNT(*) FROM ws_roadmap_template_steps s WHERE s.template_id = t.id) AS step_count
-        FROM ws_roadmap_templates t ORDER BY t.updated_at DESC, t.id DESC LIMIT " . WS_ROADMAP_TEMPLATE_LIST_ROWS);
+        FROM ws_roadmap_templates t" . ws_roadmap_templates_list_sql((int) $viewer['id'], $own) . "
+        ORDER BY t.updated_at DESC, t.id DESC LIMIT " . ($own ? WS_ROADMAP_TEMPLATE_MAX : WS_ROADMAP_TEMPLATE_LIST_ROWS));
     $people = ws_people(array_map(function ($row) { return (int) $row['user_id']; }, $rows));
     $out = array();
 

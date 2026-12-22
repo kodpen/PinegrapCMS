@@ -189,3 +189,21 @@ function test_workspace_roadmap_templates_stay_apart_from_plans()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 	pg_assert_same(0, preg_match('/ws_roadmap_template/', $api), 'not in the API');
 }
+
+// "In place of" offers every template the maker has: the team's latest 100
+// left an older one of theirs out, and with only older ones the button made
+// a second template without asking.
+function test_workspace_roadmap_template_chooser_reads_the_makers_own()
+{
+	pg_assert_same('', ws_roadmap_templates_list_sql(7, false));
+	pg_assert_same(' WHERE t.user_id = 7', ws_roadmap_templates_list_sql(7, true));
+	pg_assert_true(WS_ROADMAP_TEMPLATE_MAX > WS_ROADMAP_TEMPLATE_LIST_ROWS, 'a maker keeps more than the card lists');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_roadmap.js');
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	pg_assert_contains('$own ? WS_ROADMAP_TEMPLATE_MAX : WS_ROADMAP_TEMPLATE_LIST_ROWS', $module, 'as many as a maker keeps');
+	pg_assert_contains("h.api('ws_roadmap_templates', { mine: 1 })", $script);
+	pg_assert_contains("ws_roadmap_templates_list(\$viewer, !empty(\$request['mine']))", $actions);
+}

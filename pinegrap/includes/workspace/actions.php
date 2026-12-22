@@ -6682,7 +6682,7 @@ function ws_handle_action($action, $request)
 
         // The team's roadmap templates (roadmap_templates.php).
         case 'ws_roadmap_templates':
-            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer)));
+            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer, !empty($request['mine']))));
 
         case 'ws_roadmap_template_save':
             $result = ws_roadmap_template_save($viewer, (int) ($request['plan_id'] ?? 0), (int) ($request['template_id'] ?? 0));

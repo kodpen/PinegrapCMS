@@ -138,7 +138,7 @@
         keep.appendChild(document.createTextNode(s('template_save')));
         keep.addEventListener('click', function () {
             keep.disabled = true;
-            h.api('ws_roadmap_templates', {}).then(function (result) {
+            h.api('ws_roadmap_templates', { mine: 1 }).then(function (result) {
                 var mine = (result.templates || []).filter(function (one) { return one.mine; });
 
                 // Shut until the template is saved: a second press meanwhile
