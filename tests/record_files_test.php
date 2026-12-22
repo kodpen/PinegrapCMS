@@ -1021,6 +1021,5 @@ function test_record_files_own_call_sites()
 	$deny    = strpos($source, '// If the visitor does not have access to the attachment, then deal with that.');
 	pg_assert_true($check !== false && $private !== false && $refusal !== false && $last !== false && $deny !== false);
 	pg_assert_true($check < $private && $private < $refusal && $refusal < $last && $last < $deny);
-	pg_assert_same(1, substr_count($source, 'pg_record_file_own_access('));
-	pg_assert_contains('pg_record_file_own_access($file_id, (int) USER_ID)', $source);
+	pg_assert_same(1, substr_count($source, 'return pg_record_file_own_access($file_id, (int) USER_ID);'));
 }

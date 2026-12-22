@@ -21,6 +21,10 @@
  * who is not signed in, so that og:image and the enclosure (seo.php,
  * get_page.php) leave out an upload such a visitor cannot open.
  *
+ * The user who sent a record opens the files sent with it also where nobody
+ * else does, out of a private upload folder included
+ * (pg_record_file_own_access()).
+ *
  * Loaded by get_file.php on the path where it would otherwise refuse the
  * file, and by pg_file_open_to_everyone() of includes/fn/seo.php;
  * tests/record_files_test.php loads it for the tests. get_file.php never
@@ -90,6 +94,26 @@ function pg_record_file_widget_public($cfg)
     if ($access !== '' && $access !== 'public') return false;
     if (isset($cfg['regionType']) && $cfg['regionType'] === 'form_item_view') return true;
     return empty($cfg['viewer_filter']);
+}
+
+/**
+ * Whether a form widget shows a record to the user who sent it: its access
+ * setting is one that lets the submitter in
+ * (pg_sw_submitted_form_visible()), and a list filtered by the viewer counts
+ * submitters among them, as it does unless that is switched off. An access
+ * setting not known here shows it to nobody.
+ *
+ * @param mixed $cfg the widget's system_region_config
+ * @return bool
+ */
+function pg_record_file_widget_own($cfg)
+{
+    if (!is_array($cfg)) return false;
+    $access = isset($cfg['access_control']) ? $cfg['access_control'] : 'public';
+    if (!in_array($access, array('', 'public', 'submitter_only', 'logged_in'), true)) return false;
+    if (isset($cfg['regionType']) && $cfg['regionType'] === 'form_item_view') return true;
+    if (empty($cfg['viewer_filter'])) return true;
+    return !isset($cfg['viewer_filter_submitter']) || !empty($cfg['viewer_filter_submitter']);
 }
 
 /**
@@ -544,12 +568,16 @@ function pg_record_file_merge_filters($list_cfg, $view_cfg)
  *   pages                          the pages carrying the widget, each
  *                                  array('binned', 'draft', 'viewable')
  *   filters                        'pass', 'fail' or 'closed' for the record
+ *   own                            the visitor is the user who sent the
+ *                                  record (pg_record_file_own_access())
  *
  * It does: a record view or a list of that form, public
  * (pg_record_file_widget_public()), whose tree prints the field (the media
  * field counts as printed by every view of the record), on at least one page
  * that is neither in the recycle bin nor among the drafts and that the
- * visitor may view, and whose filters the record passes.
+ * visitor may view, and whose filters the record passes. For the visitor's
+ * own record the widget need not be public, only show it to its sender
+ * (pg_record_file_widget_own()); the rest holds as for everybody.
  *
  * @param array $facts
  * @return bool
@@ -564,7 +592,7 @@ function pg_record_file_view_grants($facts)
     if (!pg_record_file_widget_form_matches($cfg,
             isset($facts['form_page_id']) ? $facts['form_page_id'] : 0,
             isset($facts['form_page_name']) ? $facts['form_page_name'] : '')) return false;
-    if (!pg_record_file_widget_public($cfg)) return false;
+    if (!(empty($facts['own']) ? pg_record_file_widget_public($cfg) : pg_record_file_widget_own($cfg))) return false;
     if (empty($facts['media']) && !pg_record_file_widget_binds($cfg, isset($facts['tree']) ? $facts['tree'] : null,
             isset($facts['identifiers']) ? $facts['identifiers'] : array(), !empty($facts['listed']))) return false;
     if (!isset($facts['filters']) || $facts['filters'] !== 'pass') return false;
@@ -913,17 +941,22 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
  * @param int    $form_id             the record (forms.id)
  * @param string $field_name          the field holding the file
  * @param bool   $anonymous           for a visitor who is not signed in
+ * @param bool   $own                 for the user who sent the record: the
+ *                                    widgets that show it to its sender
+ *                                    count, and the field has to be printed,
+ *                                    the RSS media field too
  * @return bool
  */
-function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false)
+function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false)
 {
     static $cache = array();
     $custom_form_page_id = (int)$custom_form_page_id;
     $form_id             = (int)$form_id;
     $field_name          = (string)$field_name;
     $anonymous           = (bool)$anonymous;
+    $own                 = (bool)$own && !$anonymous;
     if ($custom_form_page_id <= 0 || $form_id <= 0 || $field_name === '') return false;
-    $key = ($anonymous ? 'a' : 'v') . '|' . $custom_form_page_id . '|' . $form_id . '|' . $field_name;
+    $key = ($anonymous ? 'a' : ($own ? 'o' : 'v')) . '|' . $custom_form_page_id . '|' . $form_id . '|' . $field_name;
     if (isset($cache[$key])) return $cache[$key];
     $cache[$key] = false;
 
@@ -946,9 +979,10 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
     // The form's RSS media field: every view of the record counts as
     // printing it.
     $media = isset($form[0]['rss_field']) && (string)$form[0]['rss_field'] === 'media';
+    if ($own) $media = false;
 
-    // The widgets of this form that show its records to everyone, and the
-    // detail pages its lists name.
+    // The widgets of this form that show its records to everyone (or this
+    // record to its sender), and the detail pages its lists name.
     $likes = array();
     foreach (array_keys(pg_record_file_widget_types()) as $type) {
         $likes[] = "system_region_config LIKE '%\"regionType\":\"" . $type . "\"%'";
@@ -962,7 +996,7 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
         $cfg = json_decode((string)$widget['system_region_config'], true);
         if (!is_array($cfg) || !pg_record_file_widget_form_matches($cfg, $custom_form_page_id, $form_page_name)) continue;
         if (!empty($cfg['detail_page_id']) && is_scalar($cfg['detail_page_id'])) $known[] = (int)$cfg['detail_page_id'];
-        if (!pg_record_file_widget_public($cfg)) continue;
+        if (!($own ? pg_record_file_widget_own($cfg) : pg_record_file_widget_public($cfg))) continue;
         $candidates[(int)$widget['id']] = array(
             'cfg'            => $cfg,
             'tree'           => '',
@@ -971,6 +1005,7 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
             'identifiers'    => $identifiers,
             'listed'         => $listed,
             'media'          => $media,
+            'own'            => $own,
             'pages'          => array(),
             'filters'        => 'fail',
         );
@@ -1019,6 +1054,77 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
             if (pg_record_file_view_grants($facts)) {
                 return $cache[$key] = true;
             }
+        }
+    }
+    return false;
+}
+
+/**
+ * The records a file opens for to one user, of the rows holding it: those
+ * the user sent, by user id (a record sent without signing in names no user,
+ * whatever e-mail address it holds), in a field not kept for office use, of
+ * a form whose page is neither in the recycle bin nor among the drafts.
+ *
+ * @param array $rows    each id, user_id, custom_form_page_id, folder_id
+ *                       (the form page's, null when it is gone), field_name,
+ *                       office_use_only
+ * @param int   $user_id
+ * @param array $closed  pg_record_file_closed_folders()
+ * @return array the rows that remain
+ */
+function pg_record_file_own_records($rows, $user_id, $closed)
+{
+    $user_id = (int)$user_id;
+    $out     = array();
+    if ($user_id <= 0) return $out;
+    foreach ($rows as $row) {
+        if ((int)$row['user_id'] !== $user_id) continue;
+        if ((int)$row['id'] <= 0 || (int)$row['custom_form_page_id'] <= 0 || (string)$row['field_name'] === '') continue;
+        if ((string)$row['office_use_only'] !== '0' || $row['folder_id'] === null) continue;
+        $folder = (int)$row['folder_id'];
+        if (in_array($folder, $closed['binned'], true) || ($closed['draft'] > 0 && $folder === $closed['draft'])) continue;
+        $out[] = $row;
+    }
+    return $out;
+}
+
+/**
+ * Whether a signed-in user may open a file because they sent it: it is an
+ * attachment of a record they submitted (pg_record_file_own_records()), and
+ * a widget showing that record to its sender prints the field on a page they
+ * may view (pg_record_file_designed_access()). get_file.php asks where it
+ * would refuse the file, so it answers also for a private upload folder the
+ * user has no access to. The answer is kept for the request.
+ *
+ * @param int $file_id files.id
+ * @param int $user_id the signed-in user, 0 for none
+ * @return bool
+ */
+function pg_record_file_own_access($file_id, $user_id)
+{
+    static $cache = array();
+    $file_id = (int)$file_id;
+    $user_id = (int)$user_id;
+    if ($file_id <= 0 || $user_id <= 0) return false;
+    $key = $file_id . '|' . $user_id;
+    if (isset($cache[$key])) return $cache[$key];
+    $cache[$key] = false;
+
+    $rows = pg_record_file_rows(
+        "SELECT forms.id, forms.user_id, forms.page_id AS custom_form_page_id, page.page_folder AS folder_id,
+                form_fields.name AS field_name, form_fields.office_use_only
+         FROM form_data
+         INNER JOIN files ON form_data.file_id = files.id
+         INNER JOIN forms ON form_data.form_id = forms.id
+         INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+         LEFT JOIN page ON forms.page_id = page.page_id
+         WHERE form_data.file_id = '" . $file_id . "'
+           AND files.attachment = '1'
+           AND forms.user_id = '" . $user_id . "'");
+    if (!$rows) return false;
+    foreach (pg_record_file_own_records($rows, $user_id, pg_record_file_closed_folders()) as $row) {
+        if (pg_record_file_designed_access($row['custom_form_page_id'], $row['id'], $row['field_name'], false, true)) {
+            return $cache[$key] = true;
         }
     }
     return false;
