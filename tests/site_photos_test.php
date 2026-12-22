@@ -20,9 +20,9 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php';
 
 /**
- * A request asks at most four bands, three photos a band and six in all;
- * a band with no words asks none; only ids that look like Openverse's are
- * skipped.
+ * A request asks at most four bands, three photos a band and six in all,
+ * each band one before any gets a second; a band with no words asks none;
+ * only ids that look like Openverse's are skipped.
  */
 function test_site_photos_input()
 {
@@ -40,9 +40,11 @@ function test_site_photos_input()
 	pg_assert_same(array(
 		array('q' => 'olive grove', 'n' => 3),
 		array('q' => '', 'n' => 0),
-		array('q' => 'farm', 'n' => 3),
-		array('q' => 'shop', 'n' => 0),
-	), $in['asks'], 'four bands at most, three a band, six in all, none without words');
+		array('q' => 'farm', 'n' => 2),
+		array('q' => 'shop', 'n' => 1),
+	), $in['asks'], 'four bands at most, three a band, six in all, none without words; every band gets one');
+	pg_assert_same(array(1, 1, 2), array_column(pg_site_photos_input(array('asks' => array(array('q' => 'a', 'n' => 1), array('q' => 'b', 'n' => 1), array('q' => 'c', 'n' => 2))))['asks'], 'n'), 'what fits is left as asked');
+	pg_assert_same(array(0, 0), array_column(pg_site_photos_input(array('asks' => array(array('q' => 'a', 'n' => 0), array('q' => 'b', 'n' => -2))))['asks'], 'n'), 'a band that asks none gets none');
 	pg_assert_same(array('0af3c9d2-1111-2222-3333-444455556666', 'abcdef12'), $in['skip'], 'only id-like skips, folded');
 	pg_assert_same(array('asks' => array(), 'skip' => array()), pg_site_photos_input(array('asks' => 'x', 'skip' => 'y')), 'not lists');
 	pg_assert_same(array('q' => '', 'n' => 0), pg_site_photos_input(array('asks' => array('olive')))['asks'][0], 'a band that is not an object');

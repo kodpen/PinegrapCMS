@@ -39,13 +39,12 @@ define('PG_SITE_PHOTOS_PER_MINUTE', 12);
  *
  * @param array $request asks: [{q, n}], skip: Openverse ids already used
  *                       on the run's other pages
- * @return array asks [{q, n}] (n 1 to PG_SITE_PHOTOS_BAND, PG_SITE_PHOTOS_PAGE
- *               in all; a band past them asks for none), skip (ids)
+ * @return array asks [{q, n}] (n up to PG_SITE_PHOTOS_BAND, PG_SITE_PHOTOS_PAGE
+ *               in all, shared so that no band that asked gets none), skip (ids)
  */
 function pg_site_photos_input($request)
 {
     $asks = array();
-    $room = PG_SITE_PHOTOS_PAGE;
 
     foreach ((isset($request['asks']) && is_array($request['asks'])) ? $request['asks'] : array() as $ask) {
         if (count($asks) >= PG_SITE_PHOTOS_BANDS) {
@@ -54,9 +53,17 @@ function pg_site_photos_input($request)
 
         $q = is_array($ask) ? pg_site_photos_words($ask['q'] ?? '') : '';
         $n = (is_array($ask) && isset($ask['n']) && is_numeric($ask['n'])) ? max(0, min(PG_SITE_PHOTOS_BAND, (int) $ask['n'])) : 0;
-        $n = min($n, $room);
         $asks[] = array('q' => $q, 'n' => ($q === '') ? 0 : $n);
-        $room -= ($q === '') ? 0 : $n;
+    }
+
+    // Past the page's most, the last bands give up photos first, but each
+    // keeps one: a band with none would show sample pictures.
+    $over = array_sum(array_column($asks, 'n')) - PG_SITE_PHOTOS_PAGE;
+
+    for ($i = count($asks) - 1; ($i >= 0) && ($over > 0); $i--) {
+        $give = min($over, max(0, $asks[$i]['n'] - 1));
+        $asks[$i]['n'] -= $give;
+        $over -= $give;
     }
 
     $skip = array();
