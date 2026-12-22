@@ -5305,37 +5305,59 @@ const StyleDesigner = (function () {
         _cfNotifySeeded[p.key] = true;
     }
 
-    // The placement that opens a custom form widget's settings: the
-    // shared_ref of `sid` on the page tree, else inside another shared
-    // component (a form placed in a header).
-    function _cfRefOf(sid) {
-        var hit = null;
-        var walk = function (n) {
-            if (hit || !n) return;
-            if (n.type === 'shared_ref') {
-                if (parseInt(n.props && n.props.sharedId, 10) === sid) hit = n;
-                return;
-            }
-            if (Array.isArray(n.children)) n.children.forEach(walk);
-        };
-        walk(tree);
-        if (!hit) Object.keys(_sharedCache).forEach(function (k) {
-            if (!hit && parseInt(k, 10) !== sid && _sharedCache[k] && _sharedCache[k].tree) walk(_sharedCache[k].tree);
-        });
-        return hit;
+    // ── The widget switch ──
+    // Under the identity row of an element inside a system widget's layout:
+    // two buttons, the element (its own options) and its widget. The
+    // widget's side selects the placement, so its sections show as when the
+    // widget's outer box is selected; the element is remembered by id and
+    // the left button goes back to it. The rules are the pure module
+    // assets/js/pg_widget_switch.js (window.PGWidgetSwitch).
+
+    // The remembered part (PGWidgetSwitch.keep()), or null.
+    var _sdWs = null;
+    // For one draw of the Options panel: the tab and the scroll it opens
+    // at, instead of what the kind of element would keep.
+    var _sdWsStart = null;
+
+    function _sdWsNode(id, root) { return root ? findNodeById(id, root) : null; }
+
+    // The remembered part's node while the widget's side is shown, else
+    // null; the memory ends here once it no longer counts (another element
+    // selected, the part or the widget deleted, another page opened).
+    function _sdWidgetSwitchPart() {
+        if (!_sdWs) return null;
+        var c = _sharedCache[_sdWs.sid];
+        var part = _sdWsNode(_sdWs.part, c && c.tree);
+        var place = _findNodeAnywhereById(_sdWs.place);
+        if (!PGWidgetSwitch.holds(_sdWs, { page: _activeKey, selected: selectedNode, several: selectedNodes.length > 1,
+                                           part: part, place: place && place.node })) {
+            _sdWs = null;
+            return null;
+        }
+        return part;
     }
 
-    // Select a widget's placement so the panel shows its settings, open the
-    // section that holds the element `anchorId` if it was collapsed, and
-    // bring it into view.
-    function _sdOpenWidgetSection(sid, anchorId) {
-        var ref = _cfRefOf(parseInt(sid, 10) || 0);
-        if (!ref) return;
-        selectedNode  = ref;
+    // Shows the options of the widget `part` lies in and remembers `part`,
+    // with the tab and the scroll its panel is left at. A widget with a
+    // section of its own to open on (PGWidgetSwitch.section()) opens there.
+    function _sdWidgetSwitchOpen(part) {
+        var sid = PGWidgetSwitch.widgetOf(part, _sharedCache);
+        var place = sid ? _sdPlacementOnPage(sid) : null;
+        if (!place) return;
+        var panel = document.getElementById('sd-properties');
+        var shown = selectedNode === part && selectedNodes.length < 2;
+        // The content level's read-only panel has no way back, so nothing
+        // is remembered there.
+        _sdWs = (_sdIsContentLevel() && !_sdCanEditNode(place)) ? null
+            : PGWidgetSwitch.keep(sid, _activeKey, part, place, shown ? { tab: _sdOptTab, top: panel ? panel.scrollTop : 0 } : null);
+        selectedNode  = place;
         selectedNodes = [];
-        if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(ref);
+        if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(place);
         _sdRcolShow('options');
+        _sdWsStart = { tab: 'content', top: 0 };
         _sdSelectRender();
+        var anchorId = PGWidgetSwitch.section(_swKindOf(_cfCfgOf(sid) || {}));
+        if (!anchorId) return;
         setTimeout(function () {
             var anchor = document.getElementById(anchorId);
             if (!anchor && _sdSectOpenFor(anchorId)) anchor = document.getElementById(anchorId);
@@ -5347,34 +5369,87 @@ const StyleDesigner = (function () {
         }, 0);
     }
 
-    // The Custom Form Settings section of a custom form widget.
-    function _cfOpenFormSettings(sid) {
-        _sdOpenWidgetSection(sid, 'sd-sw-cf-source');
+    // Selects the remembered part again, on the tab and at the scroll its
+    // panel was left.
+    function _sdWidgetSwitchBack() {
+        var part = _sdWidgetSwitchPart();
+        if (!part) return;
+        var at = _sdWs;
+        _sdWs = null;
+        selectedNode  = part;
+        selectedNodes = [];
+        if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(part);
+        _sdWsStart = { tab: at.tab, top: at.top };
+        _sdSelectRender();
+        // Sections filled after the paint can make the panel taller.
+        requestAnimationFrame(function () {
+            var panel = document.getElementById('sd-properties');
+            if (panel && selectedNode === part && _sdOptTab === at.tab) panel.scrollTop = at.top;
+        });
     }
 
-    // The "Comment settings" bar on top of the panel of any node inside a
-    // comments widget: a click on the canvas lands on a part of the comment
-    // card or the form, never on the widget, whose panel holds the page's
-    // comment settings. While comments are off for the page it says so: the
-    // widget then draws nothing on the site.
-    function _sdCommentsSettingsShortcut(node) {
-        var w = _sdCommentsWidgetOf(node);
-        if (!w) return '';
-        return '<div class="sd-prop-row" style="margin:0 12px 6px;padding:0">' +
-            '<button type="button" class="btn btn-sm btn-outline theme-primary w-100" id="sd-cmt-open-settings" data-sw-id="' + w.sid + '">' +
-                '<i class="bi bi-chat-square-text me-1"></i>' + esc(_sdT('Comment settings')) +
-            '</button>' +
-            (_getCmtVal('pg_comments') !== '1' ? _sdCommentsOffWarn() : '') +
-        '</div>';
+    // The row for the panel of `node`; '' for an element of no system
+    // widget and where the open page does not show the widget.
+    function _sdWidgetSwitchRow(node) {
+        var part = _sdWidgetSwitchPart();
+        var sid = part ? _sdWs.sid : PGWidgetSwitch.widgetOf(node, _sharedCache);
+        if (!sid || (!part && !_sdPlacementOnPage(sid))) return '';
+        var cached = _sharedCache[sid];
+        var btn = function (side, icon, name, on) {
+            return '<button type="button" class="pg-seg-item" data-sd-ws="' + side + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(name) + '">' +
+                '<span class="bi ' + icon + '" aria-hidden="true"></span><span class="pg-seg-label">' + esc(name) + '</span></button>';
+        };
+        return '<div class="sd-ws"><div class="pg-seg" role="group" aria-label="' + esc(_sdT('Options of the part or of its widget')) + '">' +
+            btn('part', _sdIdIcon(part || node), getNodeLabel(part || node), !part) +
+            btn('widget', 'bi-cpu', (cached && cached.name) || _sdT('System widget'), !!part) +
+        '</div></div>';
+    }
+
+    function _sdWidgetSwitchBind(head, node) {
+        head.querySelectorAll('[data-sd-ws]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                if (b.getAttribute('aria-pressed') === 'true') return;
+                if (b.getAttribute('data-sd-ws') === 'widget') _sdWidgetSwitchOpen(node);
+                else _sdWidgetSwitchBack();
+            });
+        });
+    }
+
+    // The keyboard stays on the switch over a redraw of the panel: whether
+    // it is there now, and back onto the pressed button.
+    function _sdWidgetSwitchFocused() {
+        var a = document.activeElement;
+        return !!(a && a.closest && a.closest('#sd-props-head [data-sd-ws]'));
+    }
+    function _sdWidgetSwitchFocus() {
+        var b = document.querySelector('#sd-props-head [data-sd-ws][aria-pressed="true"]');
+        if (b) b.focus({ preventScroll: true });
+    }
+
+    // On the canvas the remembered part keeps a dashed outline.
+    function _sdWidgetSwitchMark() {
+        if (!canvasDoc || !canvasDoc.body) return;
+        var part = _sdWidgetSwitchPart();
+        var el = part ? _findCanvasEl(part) : null;
+        canvasDoc.querySelectorAll('.sd-ws-part').forEach(function (x) { if (x !== el) x.classList.remove('sd-ws-part'); });
+        if (el) el.classList.add('sd-ws-part');
+    }
+    // ── end of the widget switch ──
+
+    // On top of the panel of a node inside a comments widget while the
+    // page's comments are off: the widget then draws nothing on the site.
+    function _sdCommentsOffNote(node) {
+        if (!_sdCommentsWidgetOf(node) || _getCmtVal('pg_comments') === '1') return '';
+        return '<div class="sd-prop-row sd-ws-note">' + _sdCommentsOffWarn() + '</div>';
     }
 
     // The warning shown while the page's comments are off, under the
-    // "Comments" switch of the widget's settings and on the "Comment
-    // settings" bar of a node inside it, with a button that turns them on
+    // "Comments" switch of the widget's settings and on top of the panel of
+    // a node inside it, with a button that turns them on
     // (bound in bindPropEvents(), [data-sd-cmt-on]).
     function _sdCommentsOffWarn() {
-        return '<div style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45">' +
-                '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
+        return '<div class="sd-ws-warn">' +
+                '<span class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></span>' +
                 esc(_sdT('Comments are off for this page: the widget draws nothing until they are on.')) +
             '</div>' +
             '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-1" data-sd-cmt-on="1">' +
@@ -5413,27 +5488,16 @@ const StyleDesigner = (function () {
         sdToast(esc(_sdT('Comments are now on for this page, so the widget shows them; the setting is saved with the page.')), 'success', 7000);
     }
 
-    // The "Form settings" bar on top of the panel of any node inside a
-    // custom form widget: on the canvas a click lands on a control or a
-    // wrapper inside the form, never on the widget, and the form's own
-    // settings (notification, auto-reply) were reachable only from the page
-    // tree.
-    function _cfSettingsShortcut(node) {
+    // On top of the panel of a node inside a custom form widget whose form
+    // tells nobody about a sending.
+    function _cfSilentNote(node) {
         if (!node || node.type === 'shared_ref') return '';
         var w = _cfWidgetOf(node);
-        if (!w) return '';
-        var silent = w.owns && _cfSettingsSilent(_cfPageSettings());
-        return '<div class="sd-prop-row" style="margin-bottom:6px">' +
-            '<button type="button" class="btn btn-sm btn-outline theme-primary w-100" id="sd-cf-open-settings" data-sw-id="' + w.sid + '">' +
-                '<i class="bi bi-ui-checks me-1"></i>' + esc(_sdT('Form settings')) +
-            '</button>' +
-            (silent
-                ? '<div style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45">' +
-                      '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
-                      esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
-                  '</div>'
-                : '') +
-        '</div>';
+        if (!w || !w.owns || !_cfSettingsSilent(_cfPageSettings())) return '';
+        return '<div class="sd-prop-row sd-ws-note"><div class="sd-ws-warn">' +
+            '<span class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></span>' +
+            esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
+        '</div></div>';
     }
 
     // If `node` lives inside a cached shared component tree, returns that sid.
@@ -8951,6 +9015,9 @@ const StyleDesigner = (function () {
         _sdPartFrameRule([':hover', '.sd-part-sel.sd-part-sel'], 'outline:1px solid rgba(var(--sd-part),.6) !important; outline-offset:-1px !important;'),
         _sdPartFrameRule(['.sd-part-hov.sd-part-hov:hover'], 'outline:1.5px solid rgb(var(--sd-part)) !important; outline-offset:-1.5px !important;'),
         _sdPartFrameRule(['.sd-selected.sd-selected'], 'outline:2px solid rgb(var(--sd-part)) !important; outline-offset:-2px !important;'),
+        // The part whose widget's options are shown (_sdWidgetSwitchMark()).
+        '.sd-ws-part.sd-ws-part { outline:1px dashed rgba(13,110,253,.9) !important; outline-offset:-1px !important; }',
+        _sdPartBoxless(' > .sd-wrap.sd-ws-part > :not(.sd-tb)', 'outline:1px dashed rgba(13,110,253,.9) !important; outline-offset:-1px !important;'),
         // The name tag: "Header · Shared", the kind lighter. Shown on the
         // innermost part under the pointer and on a chosen one, in the
         // part's colour; the grip only while chosen. The tree root inside
@@ -13306,6 +13373,7 @@ const StyleDesigner = (function () {
             if (want.indexOf(p) === -1) p.classList.remove('sd-part-sel');
         });
         want.forEach(function (p) { if (!p.classList.contains('sd-part-sel')) p.classList.add('sd-part-sel'); });
+        _sdWidgetSwitchMark();
     }
 
     // Where a wrapper's toolbar goes, from its box's top and bottom and the
@@ -17929,7 +17997,7 @@ const StyleDesigner = (function () {
                 cfSetBtn.className = 'bi bi-ui-checks';
                 cfSetBtn.title = _sdT('Form settings');
                 cfSetBtn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
-                cfSetBtn.addEventListener('click', function (e) { e.stopPropagation(); _cfOpenFormSettings(_cfTbW.sid); });
+                cfSetBtn.addEventListener('click', function (e) { e.stopPropagation(); _sdWidgetSwitchOpen(node); });
                 tbBtns.appendChild(cfSetBtn);
             }
             // Inside a comments widget: the page's comment settings, which
@@ -17941,7 +18009,7 @@ const StyleDesigner = (function () {
                 cmtSetBtn.className = 'bi bi-chat-square-text';
                 cmtSetBtn.title = _sdT('Comment settings');
                 cmtSetBtn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
-                cmtSetBtn.addEventListener('click', function (e) { e.stopPropagation(); _sdOpenWidgetSection(_cmtTbW.sid, 'sd-cmt-settings'); });
+                cmtSetBtn.addEventListener('click', function (e) { e.stopPropagation(); _sdWidgetSwitchOpen(node); });
                 tbBtns.appendChild(cmtSetBtn);
             }
             // Notes — opens a floating notes popup anchored to this node
@@ -40663,9 +40731,12 @@ const StyleDesigner = (function () {
         var inner = _sdInnerSel();
         var innerRow = inner ? _sdTextInnerTreeRow(list, inner) : null;
         if (inner && !innerRow) return false;
-        list.querySelectorAll('li.active, li.sd-multi-selected').forEach(function (x) {
-            x.classList.remove('active', 'sd-multi-selected');
+        list.querySelectorAll('li.active, li.sd-multi-selected, li.sd-tree-ws').forEach(function (x) {
+            x.classList.remove('active', 'sd-multi-selected', 'sd-tree-ws');
         });
+        var wsPart = _sdWidgetSwitchPart();
+        var wsRow = wsPart ? _sdTreeRowOf(list, wsPart) : null;
+        if (wsRow) wsRow.classList.add('sd-tree-ws');
         var bodyRow = list.querySelector(':scope > .sd-tree-body-row');
         if (bodyRow) bodyRow.classList.toggle('sd-tree-selected', !!(selectedNode && selectedNode.type === 'root'));
         var act = innerRow || ((selectedNode && selectedNode !== tree) ? _sdTreeRowOf(list, selectedNode) : null);
@@ -40939,6 +41010,8 @@ const StyleDesigner = (function () {
         // active one.
         if (selectedNode === node && !_sdInnerSel()) li.classList.add('active');
         if (selectedNodes.indexOf(node) !== -1) li.classList.add('sd-multi-selected');
+        // The part whose widget's options are shown.
+        if (_sdWs && _sdWs.part === node._id && _sdWidgetSwitchPart() === node) li.classList.add('sd-tree-ws');
         // Keys on a focused row (_sdTreeRowKeydown()): the selected row is the tab stop.
         li.tabIndex = (selectedNode === node) ? 0 : -1;
         if (_sdTreeCut && _sdTreeCut.indexOf(node) !== -1) li.classList.add('sd-tree-cut');
@@ -43738,10 +43811,10 @@ const StyleDesigner = (function () {
         var head = document.getElementById('sd-props-head');
         if (!head) return;
         head.hidden = !node;
-        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
+        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
         if (!node) { _sdSim = null; return; }
         if (_sdSim) _sdSimHead(head);
-        if (!mc) _sdIdentityBind(head, node);
+        if (!mc) { _sdIdentityBind(head, node); _sdWidgetSwitchBind(head, node); }
         _sdStyleBrushPut(head);
         var strip = head.querySelector('.sd-otabs');
         if (!strip) return;
@@ -43796,6 +43869,9 @@ const StyleDesigner = (function () {
         // and put back once everything is written (_sdMeasureFlush()).
         var _keepScroll = (_kind && _kind === _sdPanelLastKind) ? (_sdMeasureBatch ? _sdMeasureBatch.propsTop : panel.scrollTop) : 0;
         _sdOptTab = _sdOptTabKeep(_kind, _sdPanelLastKind, _sdOptTab);
+        // The widget switch says where its panel opens.
+        if (_sdWsStart) { _sdOptTab = _sdWsStart.tab; _keepScroll = _sdWsStart.top; _sdWsStart = null; }
+        var _wsFocus = _sdWidgetSwitchFocused();
         _sdPanelLastKind = '';
         _sdPanelLazy = {};
         _sdOptHeld = {};
@@ -44014,7 +44090,7 @@ const StyleDesigner = (function () {
         _sdSectBuild = null;
         _sdPanelLazy = _build.lazy || {};
         var _plan = _sdOptPlan([
-            { key: 'shortcut', html: _cfSettingsShortcut(selectedNode) + _sdCommentsSettingsShortcut(selectedNode) + _sdPartSettingsBox(selectedNode) },
+            { key: 'shortcut', html: _cfSilentNote(selectedNode) + _sdCommentsOffNote(selectedNode) + _sdPartSettingsBox(selectedNode) },
             { key: 'own', html: _own.own },
             { key: 'context', html: ctxHtml },
             { key: 'element', html: _keyed.rest }
@@ -44035,10 +44111,6 @@ const StyleDesigner = (function () {
         _sdHideBootstrapControls(panel);
         bindPropEvents();
         _sdPartSettingsBind(selectedNode);
-        var _cfOpenBtn = document.getElementById('sd-cf-open-settings');
-        if (_cfOpenBtn) _cfOpenBtn.addEventListener('click', function () { _cfOpenFormSettings(this.dataset.swId); });
-        var _cmtOpenBtn = document.getElementById('sd-cmt-open-settings');
-        if (_cmtOpenBtn) _cmtOpenBtn.addEventListener('click', function () { _sdOpenWidgetSection(this.dataset.swId, 'sd-cmt-settings'); });
         _sdIlBind(selectedNode);
         _sdFxBind(selectedNode);
         _sdSpBoxBind([selectedNode]);
@@ -44059,6 +44131,7 @@ const StyleDesigner = (function () {
         Object.keys(_sdOptHeld).forEach(function (t) { _counts[t] = _sdOptHeldCount(_sdOptHeld[t]); });
         _sdTrLoad(selectedNode);
         _sdPropsHead(selectedNode, _shown, _counts);
+        if (_wsFocus) _sdWidgetSwitchFocus();
         _sdCoAfter(panel, selectedNode);
         _sdQuickDraw(panel, [selectedNode]);
         _sdReviewAfter(_counts);
@@ -61537,26 +61610,7 @@ const StyleDesigner = (function () {
     // insert never lands in another page's header. Null when the page does
     // not show `sid`.
     function _sdPlacementOnPage(sid) {
-        var direct = null, nested = null, seen = {};
-        (function walk(n, inShared) {
-            if (!n || direct) return;
-            if (n.type === 'shared_ref') {
-                var s = parseInt(n.props && n.props.sharedId, 10) || 0;
-                if (s === sid) {
-                    if (!inShared) direct = n;
-                    else if (!nested) nested = n;
-                    return;
-                }
-                var c = _sharedCache[s];
-                if (s && !seen[s] && c && c.tree) {
-                    seen[s] = true;
-                    walk(c.tree, true);
-                }
-                return;
-            }
-            if (Array.isArray(n.children)) n.children.forEach(function (k) { walk(k, inShared); });
-        })(tree, false);
-        return direct || nested;
+        return PGWidgetSwitch.placement(tree, sid, _sharedCache);
     }
 
     /* =====================================================================
