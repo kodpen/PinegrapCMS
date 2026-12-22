@@ -25,6 +25,42 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 /**
+ * The status a save of a record's form leaves it with: Save and Save for
+ * Later keep the stored one, only Complete and Incomplete move it. The two
+ * saves wrote the status the form was opened with, so a record somebody else
+ * had taken back or completed meanwhile changed again under a save of its
+ * fields, and completing it sent its e-mails a second time. A post that
+ * names no button completes the record, as before. Pure.
+ *
+ * @param string $button  the pressed button's field name, '' for none
+ * @param mixed  $stored  forms.complete now
+ * @return int 1 complete, 0 incomplete
+ */
+function pg_submitted_form_edit_status($button, $stored)
+{
+    if (($button === 'save_button') || ($button === 'save_for_later_button')) {
+        return empty($stored) ? 0 : 1;
+    }
+
+    return ($button === 'incomplete_button') ? 0 : 1;
+}
+
+/**
+ * Turns an incomplete record complete and says whether this request did it.
+ * What a completed record sends goes out only on true: two people completing
+ * one record at the same moment both read it as incomplete.
+ *
+ * @param int $id forms.id
+ * @return bool
+ */
+function pg_submitted_form_take_complete($id)
+{
+    db("UPDATE forms SET complete = '1' WHERE id = '" . (int) $id . "' AND complete = '0'");
+
+    return mysqli_affected_rows(db::$con) > 0;
+}
+
+/**
  * The fields a new record of a custom form is written for, in form order.
  * Information fields hold no answer and are left out.
  *

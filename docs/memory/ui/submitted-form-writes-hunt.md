@@ -23,3 +23,7 @@ module: submitted_form_writes
 - The Time field's "Format:" hint is right-aligned under a box narrower than its column.
 
 Tests: `tests/submitted_form_writes_hunt_test.php`.
+
+## What happens when two people have one record open?
+- Save and Save for Later keep the stored status; only Complete and Incomplete move it (`pg_submitted_form_edit_status()`). They wrote the status the form was opened with: a record taken back meanwhile was completed again and its e-mails and campaigns went out twice.
+- What a completed record sends follows `pg_submitted_form_take_complete()`, one conditional UPDATE only one request wins: the screen, the list's Status and the designer's Publish. Test: `tests/submitted_form_two_people_test.php`.
