@@ -1916,15 +1916,18 @@ function pg_comments_save_warning_text($code, $page_name, $widgets)
  * takes comments, its name and, for a saved page, its id. Reads the
  * components the page reaches only when it places any, and asks whether a
  * saved page is a comment e-mail page (pg_comments_is_email_page()) only
- * once a comments widget is found.
+ * once a comments widget is found. $email_page says it is one before the
+ * pages that name it are linked to it.
  *
  * @param mixed  $tree
  * @param mixed  $comments_on
  * @param string $page_name
  * @param mixed  $page_id     0 for a page not saved yet
+ * @param bool   $email_page  a page saved with it names it as its comment
+ *                            e-mail page
  * @return string[]
  */
-function pg_comments_save_warnings($tree, $comments_on, $page_name, $page_id = 0)
+function pg_comments_save_warnings($tree, $comments_on, $page_name, $page_id = 0, $email_page = false)
 {
     $census = pg_comments_tree_census($tree);
 
@@ -1934,7 +1937,7 @@ function pg_comments_save_warnings($tree, $comments_on, $page_name, $page_id = 0
 
     $facts = pg_comments_page_census_facts($census, pg_comments_component_census(array_keys($census['refs'])))
         + array('comments_on' => (bool) $comments_on);
-    $facts['email_page'] = ($facts['widgets'] > 0) && pg_comments_is_email_page($page_id);
+    $facts['email_page'] = ($facts['widgets'] > 0) && ($email_page || pg_comments_is_email_page($page_id));
     $out = array();
 
     foreach (pg_comments_save_warning_codes($facts) as $code) {

@@ -1448,8 +1448,45 @@ function test_comments_widget_designer_census_wiring()
 	pg_assert_true(($refs !== false) && ($widgets !== false) && ($email !== false) && ($refs < $widgets) && ($widgets < $email), 'the e-mail page is asked about only once a widget is found');
 
 	$save = comments_widget_designer_test_php_body('pg_designer_save_page');
-	pg_assert_contains('pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id)', $save, 'the save passes the page');
+	pg_assert_contains('pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id, !empty($page[\'comments_email_page\']))', $save, 'the save passes the page and its mark');
 	pg_assert_false(strpos($save, 'pg_comments_is_email_page('), 'and does not ask for every page itself');
+	pg_assert_contains('$email_page || pg_comments_is_email_page($page_id)', $warnings, 'a marked page is an e-mail page before it is saved');
+	pg_assert_contains('pg_designer_mark_comment_email_pages(', comments_widget_designer_test_php_body('pg_design_template_first_save_names'), 'the first Publish of a template marks its pages');
+	pg_assert_contains('pg_designer_mark_comment_email_pages(', comments_widget_designer_test_php_body('pg_design_template_install'), 'and so does installing one');
+}
+
+// On the first save of a design the pages that name an e-mail page are not
+// linked to it yet: the set itself says which of its pages is one.
+function test_comments_widget_designer_marks_the_set_s_email_page()
+{
+	if (!comments_widget_designer_test_has(array('pg_designer_mark_comment_email_pages'))) {
+		return;
+	}
+
+	$marked = function ($pages) {
+		$out = array();
+		foreach (pg_designer_mark_comment_email_pages($pages) as $i => $page) {
+			if (is_array($page) && !empty($page['comments_email_page'])) $out[] = $i;
+		}
+		return $out;
+	};
+
+	$pages = array(
+		array('key' => 'p1', 'page_id' => 0, 'pg_comments' => 1, 'pg_comments_email_page' => 'tab:p3'),
+		array('key' => 'p2', 'page_id' => 0, 'pg_comments' => 0, 'pg_comments_email_page' => 0),
+		array('key' => 'p3', 'page_id' => 0, 'pg_comments' => 0),
+		array('key' => 'p33', 'page_id' => 0, 'pg_comments' => 0, 'pg_comments_email_page' => ''),
+	);
+	pg_assert_same(array(2), $marked($pages), 'the page another names by its tab, and no other');
+
+	$pages[0]['pg_comments_email_page'] = '41';
+	$pages[1]['page_id'] = 41;
+	pg_assert_same(array(1), $marked($pages), 'a page named by its id');
+
+	$pages[0]['pg_comments_email_page'] = 'tab:closed';
+	$pages[2]['comments_email_page'] = 1;
+	pg_assert_same(array(), $marked($pages), 'a tab that is not there names nobody, and a posted mark is dropped');
+	pg_assert_same(array('x', array('key' => '')), pg_designer_mark_comment_email_pages(array('x', array('key' => ''))), 'odd rows stay as they are');
 }
 
 // The design's comments widget, the placement and the block the conversion

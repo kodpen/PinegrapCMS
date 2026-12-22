@@ -94,6 +94,30 @@ function test_design_template_open_save_relink_follows_new_addresses()
 	pg_assert_same(4, $out['children'][2]['props']['n']);
 }
 
+function test_design_template_open_save_relink_follows_an_address_below_the_page()
+{
+	$map = array('/magaza-2' => '/magaza');
+	$cases = array(
+		'/magaza-2/Taki' => '/magaza/Taki',
+		'/magaza-2/' => '/magaza/',
+		'/magaza-2/Taki/Kolye?sort=price#list' => '/magaza/Taki/Kolye?sort=price#list',
+		'<a href="/magaza-2/Taki">x</a> <a href=\'/magaza-2/Ev\'>y</a>' => '<a href="/magaza/Taki">x</a> <a href=\'/magaza/Ev\'>y</a>',
+		'{"html":"<a href=\"/magaza-2/Taki\">x</a>"}' => '{"html":"<a href=\"/magaza/Taki\">x</a>"}',
+		// Another page, a file and another site keep their addresses.
+		'/magaza-20/Taki' => '/magaza-20/Taki',
+		'/magaza-2-x/Taki' => '/magaza-2-x/Taki',
+		'/magaza-2.jpg' => '/magaza-2.jpg',
+		'/files/magaza-2/Taki' => '/files/magaza-2/Taki',
+		'https://example.com/magaza-2/Taki' => 'https://example.com/magaza-2/Taki',
+		'//example.com/magaza-2/Taki' => '//example.com/magaza-2/Taki',
+		'see /magaza-2/Taki page' => 'see /magaza-2/Taki page',
+	);
+
+	foreach ($cases as $from => $to) {
+		pg_assert_same($to, pg_design_template_relink($from, $map), $from);
+	}
+}
+
 function test_design_template_open_save_relink_json_text()
 {
 	$map = array('/anasayfa-4' => '/anasayfa-6');

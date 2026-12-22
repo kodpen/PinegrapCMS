@@ -4004,11 +4004,13 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // sits in another component, one on a page with comments off (the
     // switch read as the save writes it). A page that is another page's
     // comment e-mail page gets only the two-widgets warning; the saved
-    // page's id lets the warnings ask that once a widget is found.
+    // page's id lets the warnings ask that once a widget is found, and a
+    // page saved with the pages that name it is marked
+    // (pg_designer_mark_comment_email_pages()).
     if ($vt['ok'] && function_exists('pg_comments_save_warnings')) {
         $cw_tree = json_decode(!empty($vt['cleaned_json']) ? $vt['cleaned_json'] : $tree_raw, true);
         $cw_on   = array_key_exists('pg_comments', $page) && in_array($page['pg_comments'], array(1, '1', true), true);
-        foreach (pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id) as $w) $warnings[] = $w;
+        foreach (pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id, !empty($page['comments_email_page'])) as $w) $warnings[] = $w;
     }
 
     // The page's own JSON-LD has to be something a search engine can read.
@@ -7681,7 +7683,10 @@ function get_style_designer_regions_as_json()
         $data['menu_sequence_regions'][]   = $row['name'];
     }
 
-    $result = mysqli_query(db::$con, "SELECT page_name, page_folder, page_style FROM page WHERE page_type = 'search results' ORDER BY page_name ASC") or output_error(lang('Query failed.'));
+    // The pages of these lists; one in the Recycle Bin is not offered.
+    $not_binned = pg_designer_not_binned_sql('page_folder');
+
+    $result = mysqli_query(db::$con, "SELECT page_name, page_folder, page_style FROM page WHERE (page_type = 'search results')" . $not_binned . " ORDER BY page_name ASC") or output_error(lang('Query failed.'));
     $tag_cloud_pages = array();
     while ($row = mysqli_fetch_assoc($result)) {
         $data['tag_cloud_regions'][] = $row['page_name'];
@@ -7711,11 +7716,12 @@ function get_style_designer_regions_as_json()
         $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
     }
 
-    $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE
+    $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE (
             (page_type = 'folder view') OR (page_type = 'photo gallery') OR (page_type = 'custom form') OR
             (page_type = 'form list view') OR (page_type = 'form view directory') OR (page_type = 'calendar view') OR
             (page_type = 'catalog') OR (page_type = 'express order') OR (page_type = 'order form') OR
             (page_type = 'shopping cart') OR (page_type = 'search results')
+        )" . $not_binned . "
         ORDER BY page_name ASC") or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) { $data['system_region_pages'][] = $row['name']; }
 
@@ -9237,8 +9243,9 @@ function pg_design_template_free_page_names($names, $is_taken)
  *
  * $value is a tree, a setting or JSON text; every string in it is read. An
  * old address is replaced where it is a whole value or a quoted attribute
- * value, and may carry a query or a fragment ("/iletisim-4?x", "#form");
- * "/iletisim-40" and an address in running text stay as they are.
+ * value, and may carry a query, a fragment or an address below the page
+ * ("/iletisim-4?x", "#form", "/magaza-2/Taki"); "/iletisim-40" and an
+ * address in running text stay as they are.
  *
  * @param mixed $value
  * @param array $map old address => new address
@@ -9256,7 +9263,7 @@ function pg_design_template_relink($value, $map)
         $old = (string)$old;
         if ($old === '' || strpos($value, $old) === false) continue;
         $value = preg_replace(
-            '/(?<=^|["\'])' . preg_quote($old, '/') . '(?=$|["\'?#\\\\])/u',
+            '/(?<=^|["\'])' . preg_quote($old, '/') . '(?=$|["\'?#\/\\\\])/u',
             str_replace(array('\\', '$'), array('\\\\', '\\$'), (string)$new),
             $value);
     }
@@ -10560,10 +10567,40 @@ function pg_design_template_prepare_from($tpl, $user)
 }
 
 /**
+ * The pages of one save, those another page of it names as its comment
+ * e-mail page marked with 'comments_email_page' for pg_designer_save_page():
+ * on the first save that page is named by its tab ('tab:<key>') and no
+ * stored row names it yet. A mark already there is dropped. Pure.
+ *
+ * @param array $pages
+ * @return array
+ */
+function pg_designer_mark_comment_email_pages($pages)
+{
+    $named = array();
+    foreach ($pages as $p) {
+        $value = (is_array($p) && isset($p['pg_comments_email_page']) && is_scalar($p['pg_comments_email_page']))
+            ? (string)$p['pg_comments_email_page'] : '';
+        if ($value !== '' && $value !== '0') $named[$value] = true;
+    }
+    foreach ($pages as $i => $p) {
+        if (!is_array($p)) continue;
+        unset($pages[$i]['comments_email_page']);
+        $key = isset($p['key']) ? (string)$p['key'] : '';
+        $id  = isset($p['page_id']) ? (int)$p['page_id'] : 0;
+        if (($key !== '' && isset($named['tab:' . $key])) || ($id > 0 && isset($named[(string)$id]))) {
+            $pages[$i]['comments_email_page'] = 1;
+        }
+    }
+    return $pages;
+}
+
+/**
  * The first save of a design opened from a template: the page names chosen
  * when it opened that the site has taken since move on to the next free
  * ones (pg_design_template_free_page_names()), and every link of the saved
- * pages to such a page follows (pg_design_template_relink()).
+ * pages to such a page follows (pg_design_template_relink()). Its comment
+ * e-mail page is marked (pg_designer_mark_comment_email_pages()).
  *
  * Only pages saved for the first time (no page_id) are renamed. $pages is
  * the save's page list, returned changed; 'map' (old address => new) goes
@@ -10574,7 +10611,7 @@ function pg_design_template_prepare_from($tpl, $user)
  */
 function pg_design_template_first_save_names($pages)
 {
-    $pages = is_array($pages) ? $pages : array();
+    $pages = pg_designer_mark_comment_email_pages(is_array($pages) ? $pages : array());
     $names = array();
     foreach ($pages as $i => $p) {
         if (!is_array($p) || !empty($p['page_id']) || !empty($p['unchanged'])) continue;
@@ -10947,6 +10984,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
             'tree_json'                => pg_designer_tree_encode($tree),
         );
     }
+    $pages = pg_designer_mark_comment_email_pages($pages);
 
     $errors = array();
     $warnings = array();
