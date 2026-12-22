@@ -125,3 +125,34 @@ function test_workspace_board_card_order_a_reading_waits_for_the_card_in_hand()
 	pg_assert_contains('released(self);', board_card_order_js('putBack'), 'or the keyboard gives it up');
 	pg_assert_contains('released(self);', board_card_order_js('cardKey'), 'or puts it down where it stood');
 }
+
+function test_workspace_board_card_order_a_second_drop_before_the_first_answer()
+{
+	// The cards the script held kept the old order until the answer came, so
+	// a card dragged back at once counted as never moved and was not saved.
+	$place = board_card_order_js('place');
+
+	pg_assert_contains('putIn(self, item, to, after, before);', $place, 'the script holds the new order at once');
+	pg_assert_contains('self.writes = self.writes.then(write)', $place, 'the drops are saved one after the other, in the order they were made');
+	pg_assert_contains('if (--self.writing === 0) {', $place, 'the board is read again after the last of them');
+	pg_assert_contains('++self.serial;', $place, 'a reading asked before the drop is not drawn over it');
+	pg_assert_contains('board.writing', board_card_order_js('stamp'), 'a live change waits for the save');
+}
+
+function test_workspace_board_card_order_a_failed_save_puts_the_card_back()
+{
+	// With the connection gone the board could not be read again either: the
+	// card stayed where it was dropped, as if it had been saved.
+	pg_assert_contains('asRead(self);', board_card_order_js('place'), 'the order last read stands again');
+	pg_assert_contains('self.readItems', board_card_order_js('take'));
+}
+
+function test_workspace_board_card_order_the_board_stays_where_it_was_scrolled()
+{
+	// Moved up in the third column on a phone, the board jumped back to the
+	// first one with the reading after it.
+	$draw = board_card_order_js('draw');
+
+	pg_assert_contains('self.colsNode.scrollLeft', $draw);
+	pg_assert_contains('cols.scrollLeft = scrolled;', $draw);
+}

@@ -114,10 +114,10 @@ function test_workspace_board_place_api_position()
 function test_workspace_board_place_wiring()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
-	$place = substr($js, strpos($js, 'function place(self, item, fromIndex, toIndex, after, before)'), 900);
+	$place = substr($js, strpos($js, 'function place(self, item, fromIndex, toIndex, after, before)'), 2000);
 
 	pg_assert_contains("k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before })", $place, 'one save writes the column and the place');
-	pg_assert_contains("k.fail(error);\n            reload();", $place, 'a refusal reads the board again, the card back where it was');
+	pg_assert_contains("asRead(self);\n            }\n\n            written();", $place, 'a refusal puts the card back where it was and reads the board again');
 	pg_assert_contains("return !!(self.data && self.data.can_place) && (!self.source || !!self.source.place);", $js, 'a source places cards only where it can write the place');
 	pg_assert_contains("t('cb_move_up')", $js, 'a phone moves a card with its menu');
 
