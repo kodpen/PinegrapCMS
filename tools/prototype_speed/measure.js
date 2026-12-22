@@ -26,7 +26,7 @@
  *            decodes), parse, other (ms), from a Chromium trace
  *
  * Usage:  node tools/prototype_speed/measure.js --out=<dir> [--base=http://127.0.0.1:8000]
- *         [--sizes=20,50,100] [--seconds=5] [--user=admin] [--password=sandbox-admin]
+ *         [--sizes=20,50,100] [--seconds=5] [--user=admin@example.test] [--password=sandbox-admin]
  *         The designs are found by name ("Prototype speed <size>"); run
  *         fill.php first. The output folder must be outside the repository.
  *
@@ -39,6 +39,7 @@
 'use strict';
 
 const { chromium } = require('playwright');
+const { signIn, SANDBOX_USER, SANDBOX_PASSWORD } = require('../screenshots/sign_in.js');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -46,7 +47,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 
 function options() {
-    const out = { base: 'http://127.0.0.1:8000', sizes: [20, 50, 100], seconds: 5, user: 'admin', password: 'sandbox-admin', out: '' };
+    const out = { base: 'http://127.0.0.1:8000', sizes: [20, 50, 100], seconds: 5, user: SANDBOX_USER, password: SANDBOX_PASSWORD, out: '' };
     for (const arg of process.argv.slice(2)) {
         const m = /^--([a-z]+)=(.*)$/.exec(arg);
         if (!m) continue;
@@ -65,14 +66,6 @@ function designs(sizes) {
     const output = execFileSync('php', [path.join(__dirname, 'fill.php')].concat(sizes.map(String)), { encoding: 'utf8' });
     const lines = output.trim().split('\n');
     return JSON.parse(lines[lines.length - 1]);
-}
-
-async function signIn(page, o) {
-    await page.goto(o.base + '/pinegrap/', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[name="email"]', o.user);
-    await page.fill('input[name="password"]', o.password);
-    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('input[type="submit"]')]);
-    if (await page.$('input[name="password"]')) throw new Error('Sign-in failed for ' + o.user);
 }
 
 // In every document before its scripts: the frame recorder, the long-task
@@ -290,7 +283,7 @@ async function measure(browser, o, size, styleId) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(String(e.message || e)));
-    await signIn(page, o);
+    await signIn(page, o.base, o.user, o.password);
     await page.goto(o.base + '/pinegrap/edit_system_style.php?id=' + styleId, { waitUntil: 'load' });
     await page.waitForSelector('#sd-vb-proto', { state: 'visible', timeout: 60000 });
     await page.waitForTimeout(1500);

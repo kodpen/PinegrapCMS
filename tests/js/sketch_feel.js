@@ -19,6 +19,7 @@
 'use strict';
 
 const { chromium } = require('playwright');
+const { signIn } = require('../../tools/screenshots/sign_in.js');
 
 const opt = { mode: 'perf', theme: 'dark', cpu: 4, shots: '', base: 'http://127.0.0.1:8000' };
 process.argv.slice(2).forEach(a => {
@@ -273,10 +274,7 @@ async function keysTouch(page) {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(opt.base + '/pinegrap/', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[name="email"]', 'admin');
-    await page.fill('input[name="password"]', 'sandbox-admin');
-    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('input[type="submit"]')]);
+    await signIn(page, opt.base);
     await page.goto(opt.base + '/pinegrap/add_system_style.php', { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.click('#sd-vb-proto');
