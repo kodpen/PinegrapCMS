@@ -277,7 +277,10 @@
 - decisions-made-product-276.md: Decisions made, product part 276 (2026-12-21): Pinegrap AI reads a person's own plans only with that person's own permission and only in their own talk with the assistant
 - decisions-made-product-277.md: Decisions made, product part 277 (2026-12-22): French and Spanish are the next panel languages after German
 - decisions-made-product-278.md: Decisions made, product part 278 (2026-12-22): an order follows its ERP invoice back to awaiting payment when the receipt that paid it is cancelled; Payment Received can be taken back by hand
+- decisions-made-product-279.md: Decisions made, product part 279 (2026-12-22): the panel's Ctrl+K box on the Workspace's search window; a flow copies a form's answers into a Data table and the copy follows the submission's end
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
+- decisions-made-product-280.md: Decisions made, product part 280 (2026-12-22): what an ERP clerk without the contacts right sees of a contact: the linked one in full, the linking search and an unlinked one by name and company only
+- decisions-made-product-281.md: Decisions made, product part 281 (2026-12-22, architect): contact import and consent, membership days on a cancel, a flow's e-mail to a marketplace buyer, the live theme's file, a member's own upload
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
@@ -558,6 +561,7 @@
 - held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in the functions the architect named for it (includes/fn/content_proposals.php, #10188) [decision: here]
 - held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender()) [decision: here]
 - held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077) [decision: here]
+- held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22 [decision: here]
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
 - human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel [decision: here]
 - human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording [decision: here]
