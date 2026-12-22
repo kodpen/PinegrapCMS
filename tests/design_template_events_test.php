@@ -357,6 +357,47 @@ function test_events_registration_page_thread_and_emails()
 	}
 }
 
+// The "Most chosen" mark of the pass cards: one element of the card under
+// the listing's featured flag, so the mark is on the featured product's card
+// only, wherever it stands and whichever product is featured. It stands in
+// the icon's line, so the lines of the other cards stay where they are.
+function test_events_most_chosen_mark_follows_the_featured_pass()
+{
+	$d = _test_events_load();
+	$featured = array();
+	foreach ($d['tickets']['catalog']['groups']['tickets']['products'] as $p) {
+		if (!empty($p['featured'])) $featured[] = $p['sku'];
+	}
+	pg_assert_same(array('EVENTS-PASS-FULL'), $featured, 'one pass is featured in the sample shop');
+
+	$marks = array();
+	$loop = null;
+	$walk = function ($node, $parent) use (&$walk, &$marks, &$loop) {
+		if (($node['type'] ?? '') === 'loop_area' && $loop === null) $loop = $node;
+		if (($node['props']['text'] ?? '') === lang('Most chosen')) $marks[] = array($node, $parent);
+		foreach ($node['children'] ?? array() as $child) $walk($child, $node);
+	};
+	$walk($d['tickets']['widgets']['ticket_passes']['tree'], array());
+	pg_assert_same(1, count($marks), 'one mark in the card');
+	if (!$marks) return;
+	pg_assert_same('catalog_item_is_featured', $marks[0][0]['props']['_bindings']['eo_visible_if'] ?? '', 'shown by the flag');
+	pg_assert_same(2, count($marks[0][1]['children']), 'the mark shares the icon\'s line');
+
+	$cards = _pg_catalog_card_templates($loop['children']);
+	$plain = array('is_bundle' => false, 'has_bundle_saving' => false);
+	foreach (array('1' => true, '0' => false) as $value => $shown) {
+		$html = _pg_catalog_card_for($cards, false, $plain, pg_catalog_row_flags(array('__featured' => (string)$value)));
+		pg_assert_same($shown, strpos($html, lang('Most chosen')) !== false, "featured $value");
+		pg_assert_contains('bi-ticket-perforated', $html, "featured $value: the icon stays");
+	}
+
+	// Every panel language has the words.
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		$words = json_decode((string)file_get_contents(PG_FUNCTIONS_DIR . "/includes/local/$code/m.json"), true);
+		pg_assert_true(!empty($words['Most chosen'] ?? ''), "$code: Most chosen");
+	}
+}
+
 function test_events_tickets_catalog_and_shop_pages()
 {
 	$d = _test_events_load();
