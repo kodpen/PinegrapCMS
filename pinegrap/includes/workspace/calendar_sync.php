@@ -78,6 +78,9 @@ define('WS_CALSYNC_PURPOSE', 'calendar_sync');
 /** The most pages of changes one run reads back. */
 define('WS_CALSYNC_READ_PAGES', 10);
 
+/** How many events a page of Outlook's changes is asked to hold; left to itself Graph gives a few. */
+define('WS_CALSYNC_GRAPH_PAGE', 100);
+
 /**
  * What is kept in place of a written event's hash when the service refused
  * the event itself (ws_calsync_event_refused()). No body has this hash.
@@ -269,7 +272,7 @@ function ws_calsync_plan($bodies, $written, $limit)
  * @param array $state as unsealed
  * @return array provider, connection_id, calendar_id, written (id => hash),
  *               remote (id => provider's id), synced_at, error, left,
- *               read_token (Google syncToken or Graph deltaLink), read_started,
+ *               read_token (Google syncToken, Graph deltaLink or next page), read_started,
  *               plans (the switch), plans_calendar_id, plans_written (id => hash)
  */
 function ws_calsync_state_clean($state)
@@ -676,6 +679,29 @@ function ws_calsync_error($result)
 }
 
 /**
+ * The headers of one call. Pure.
+ *
+ * @param string $provider
+ * @param string $method
+ * @param bool   $body     whether the call carries one
+ * @return string[]
+ */
+function ws_calsync_call_headers($provider, $method, $body)
+{
+    $headers = array('Accept: application/json');
+
+    if ($body) {
+        $headers[] = 'Content-Type: application/json';
+    }
+
+    if (($provider === 'microsoft') && ($method === 'GET')) {
+        $headers[] = 'Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE;
+    }
+
+    return $headers;
+}
+
+/**
  * One call to the provider's calendar API.
  *
  * @param string     $provider
@@ -687,11 +713,16 @@ function ws_calsync_error($result)
  */
 function ws_calsync_call($provider, $connection_id, $method, $path, $body = null)
 {
-    $options = array('headers' => array('Accept: application/json'), 'timeout' => 30);
+    // A page of events is longer than the 1 MB pg_connect_api() keeps of an
+    // answer by itself, and one cut short cannot be read.
+    $options = array(
+        'headers'  => ws_calsync_call_headers($provider, $method, $body !== null),
+        'timeout'  => 30,
+        'max_body' => 8 * 1024 * 1024,
+    );
 
     if ($body !== null) {
         $options['body'] = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $options['headers'][] = 'Content-Type: application/json';
     }
 
     if ($provider === 'microsoft') {
@@ -803,6 +834,25 @@ function ws_calsync_read_google($state, $connection_id, $timezone)
 }
 
 /**
+ * Where a page of Graph's changes leads: the page after it, and what the
+ * next run starts from, which is that page too until the last one gives the
+ * delta link. A link from elsewhere is never followed. Pure.
+ *
+ * @param array $data the page
+ * @return array next ('' for the last page), token
+ */
+function ws_calsync_graph_links($data)
+{
+    $own = function ($link) {
+        return (is_string($link) && (strpos($link, 'https://graph.microsoft.com/') === 0)) ? $link : '';
+    };
+
+    $next = $own($data['@odata.nextLink'] ?? '');
+
+    return array('next' => $next, 'token' => ($next !== '') ? $next : $own($data['@odata.deltaLink'] ?? ''));
+}
+
+/**
  * @param array  $state
  * @param int    $connection_id
  * @param string $since
@@ -839,20 +889,15 @@ function ws_calsync_read_graph($state, $connection_id, $since, $until, $timezone
                 : ws_calsync_graph_when($event['start'] ?? null, !empty($event['isAllDay']), $timezone);
         }
 
-        $next = (string) ($done['data']['@odata.nextLink'] ?? '');
+        // Out of pages for this run, the next one goes on from here.
+        $links = ws_calsync_graph_links($done['data']);
+        $answer['token'] = $links['token'];
 
-        if ($next !== '') {
-            $link = $next;
-            continue;
+        if ($links['next'] === '') {
+            break;
         }
 
-        $answer['token'] = (string) ($done['data']['@odata.deltaLink'] ?? '');
-        break;
-    }
-
-    // A link from elsewhere is never followed.
-    if (strpos($answer['token'], 'https://graph.microsoft.com/') !== 0) {
-        $answer['token'] = '';
+        $link = $links['next'];
     }
 
     $answer['ok'] = true;
@@ -1707,7 +1752,7 @@ function ws_calsync_sync_now($user_id)
         $wanted = ws_calsync_bodies($viewer, $provider, $since, $until, $timezone);
 
         // What the person moved in the calendar comes in before anything is
-        // written over it. A refused or skipped move is forgotten as written,
+        // written over it. A refused or skipped move is marked,
         // so the event is written back as the task stands.
         $read = ws_calsync_read($state, $account['id'], $since, $until, $timezone);
         $moved = 0;
@@ -1735,7 +1780,7 @@ function ws_calsync_sync_now($user_id)
                 pg_booking_calendar_refused($user_id, $wanted['bookings'][$id]);
             }
 
-            // Deleted there, the booking still stands: forgotten as written,
+            // Deleted there, the booking still stands: marked to be written back,
             // so the same run writes its event again (Google's PUT brings a
             // cancelled event back, Graph's 404 makes it anew).
             foreach (ws_calsync_deleted($read['changes'], $state['written'], $booked) as $id) {

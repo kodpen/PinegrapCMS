@@ -414,3 +414,20 @@ function test_workspace_calendar_sync_pending_write_back_is_still_known()
 	pg_assert_same(array(), ws_calsync_deleted(array('ida' => null), $written, array('ida' => 7)), 'nor is a delete of it told twice');
 	pg_assert_same('h', $written['idb'], 'the others are untouched');
 }
+
+// Outlook gives a few events a page unless asked for more: a calendar longer
+// than one run reads goes on from its next page in the run after.
+function test_workspace_calendar_sync_graph_reads_on_from_the_next_page()
+{
+	$next = 'https://graph.microsoft.com/v1.0/me/calendars/c/calendarView/delta?$skiptoken=p2';
+	$delta = 'https://graph.microsoft.com/v1.0/me/calendars/c/calendarView/delta?$deltatoken=d1';
+
+	pg_assert_same(array('next' => $next, 'token' => $next), ws_calsync_graph_links(array('@odata.nextLink' => $next)), 'more pages: read on, and kept in case the run ends here');
+	pg_assert_same(array('next' => '', 'token' => $delta), ws_calsync_graph_links(array('@odata.deltaLink' => $delta)), 'the last page: what changes from now on');
+	pg_assert_same(array('next' => '', 'token' => ''), ws_calsync_graph_links(array('@odata.nextLink' => 'https://elsewhere.example/x', '@odata.deltaLink' => 'https://elsewhere.example/y')), 'a link from elsewhere is never followed');
+	pg_assert_same(array('next' => '', 'token' => ''), ws_calsync_graph_links(array()), 'no link');
+
+	pg_assert_true(in_array('Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE, ws_calsync_call_headers('microsoft', 'GET', false), true), 'a read asks for longer pages');
+	pg_assert_false(in_array('Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE, ws_calsync_call_headers('microsoft', 'PATCH', true), true), 'a write does not');
+	pg_assert_same(array('Accept: application/json', 'Content-Type: application/json'), ws_calsync_call_headers('google', 'PUT', true), 'Google\'s calls as before');
+}
