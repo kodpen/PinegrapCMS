@@ -15,6 +15,6 @@ description: Panel search box (Ctrl+K) results: the relevance score, Turkish I f
 ## How does a caller ask for some kinds of record only?
 - `types` in the `backend_search` request, a list of the kinds in `pg_panel_search_types()`: `pg_panel_search_of_types()` keeps those before the page of 20 is cut, so other kinds never fill it and `has_more` counts only them. Left out, every kind is meant (the Ctrl+K box).
 - A kind the search does not know is left out; a list of unknown kinds alone, or a value that is no list, finds nothing. Each kind's query and access rule run as before, so `types` only takes results away; the `actions` list is not affected.
-- A field that can take only some kinds must send `types`, never filter the answer itself. Pinned by `tests/panel_search_types_test.php` (#17647, PR #PRNUM).
+- A field that can take only some kinds must send `types`, never filter the answer itself. Pinned by `tests/panel_search_types_test.php` (#17647, PR #17852).
 
 Related: docs/memory/ui/command-palette.md

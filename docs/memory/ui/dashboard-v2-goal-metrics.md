@@ -21,6 +21,6 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 
 ## How is the record picked?
 - The goal form shows "Only for" under What it counts when the metric narrows: a search field asking `backend_search` (the panel search, its own access rules) for the metric's kind alone (`types`: `form`, `product_group` or `page`; `command-palette-ranking.md`); a pick shows its name with "Count everything" to undo it. Left empty, the goal counts everything.
-- The card used to filter the first 20 results of every kind itself, so 20 better matches of other kinds made it say nothing was found (#17647, PR #PRNUM). Another metric picked, or the query cut below two letters, drops the answer of a search still out; before, its records were offered under the new metric. Tests: `tests/dashboard_v2_personal_hunt_test.php`.
+- The card used to filter the first 20 results of every kind itself, so 20 better matches of other kinds made it say nothing was found (#17647, PR #17852). Another metric picked, or the query cut below two letters, drops the answer of a search still out; before, its records were offered under the new metric. Tests: `tests/dashboard_v2_personal_hunt_test.php`.
 
 Related: docs/memory/ui/dashboard-v2-goals-card.md, docs/memory/ui/dashboard-v2-goal-drawer.md
