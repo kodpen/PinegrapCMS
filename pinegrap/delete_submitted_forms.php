@@ -40,7 +40,7 @@ $list_tab_state = pg_list_tab_state('view_submitted_forms', pg_list_tab_posted($
 if ($list_tab_state !== null) {
     $_SESSION['software']['forms']['view_submitted_forms'] = $list_tab_state;
 } elseif (empty($_POST['rows_count'])) {
-    $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was deleted. Check the list and try again.'));
+    $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php');
     exit;
 }

@@ -390,7 +390,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // Only the forms the page showed are deleted, never the ones of a
     // filter picked elsewhere.
     if ($list_tab_state === null) {
-        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was deleted. Check the list and try again.'));
+        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php');
         exit;
     }

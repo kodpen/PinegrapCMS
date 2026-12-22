@@ -101,3 +101,16 @@ function test_list_tab_forms_list_sends_its_key()
 	pg_assert_contains('pg_list_tab_posted(', $delete);
 	pg_assert_true(strpos($delete, 'pg_list_tab_posted(') < strpos($delete, 'pg_submitted_form_list_selected_ids($user'), 'before the selection is read');
 }
+
+// The Contacts list deletes, merges, exports and selects by its page's filters.
+function test_list_tab_contacts_list_sends_its_key()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+
+	pg_assert_same(3, substr_count($screen, 'pg_list_tab_field($list_tab)'), 'Export with Delete All and Merge, the chooser, the advanced filters');
+	pg_assert_contains("pg_list_tab_state('view_contacts', \$_REQUEST['list_tab'] ?? '')", $screen);
+	pg_assert_same(2, substr_count($screen, 'if ($list_tab_state === null) {'), 'Delete All and Merge refuse unknown filters');
+	pg_assert_contains("array('filter' => $" . "filter, 'list_tab' => $" . "list_tab))) . '\" />", $screen, 'the selection names them');
+	pg_assert_true(strpos($edit, 'pg_list_tab_posted(') < strpos($edit, 'pg_contact_list_selected_ids($user'), 'before the selection is read');
+}
