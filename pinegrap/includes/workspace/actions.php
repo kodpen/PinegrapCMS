@@ -6524,6 +6524,8 @@ function ws_handle_action($action, $request)
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
                 // The "Label" of Filter: one of the team's labels, or -1 for none.
                 'label'          => (int) ($request['label'] ?? 0),
+                // As many as a channel's Board reads, the most a list gives.
+                'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,
             );
 
             // "Everything" is the board holder's view.

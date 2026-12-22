@@ -46,3 +46,10 @@ function test_workspace_my_tasks_views_hunt_label_is_read_with_the_list()
 	pg_assert_true(strpos($case, 'ws_tasks_for_label(') === false, 'not picked out of the rows read');
 	pg_assert_contains('ws_tasks_view_counts($viewer, $filters, ', $case, 'the counts read the same filters');
 }
+
+// The list stopped at 200 tasks without a word while the view's count said
+// more: the furthest due and every undated task were missing.
+function test_workspace_my_tasks_views_hunt_list_reads_as_many_as_a_board()
+{
+	pg_assert_contains("'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,", workspace_my_tasks_views_hunt_test_ws_tasks());
+}
