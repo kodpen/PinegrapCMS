@@ -22,7 +22,7 @@ module: order_completion
 ## What was left?
 - An ended access on a subfolder hides a running one on its parent (`pg_folder_private_access()`): issue #17808.
 - An order without an account gives no folder access and tells nobody: issue #17809, needs a decision.
-- A cancelled or refunded order keeps its membership days: issue #17812, needs a decision. The contact group and the start page stay too.
+- A cancelled or refunded order keeps the product's contact group and the start page. Its membership days are taken back since #17812: `order-cancel-membership-days.md`.
 - An ended profile ends the membership of its own contact only, not of others with the member id.
 - What is taken back is read from the product as it is now: days or a folder changed after the sale change what a refund takes (no grants table, #7204).
 
