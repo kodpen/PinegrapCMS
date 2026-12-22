@@ -143,6 +143,20 @@ function ws_approval_guests_clean($given, $max = WS_APPROVAL_MAX_GUESTS)
 }
 
 /**
+ * The names of the people asked whose link could not be handed over to be
+ * e-mailed: the request stands, but they know nothing of it. Pure.
+ *
+ * @param array[] $asked name, sent
+ * @return string[]
+ */
+function ws_approval_guests_unsent($asked)
+{
+    return array_values(array_map('strval', array_column(array_filter((array) $asked, function ($guest) {
+        return empty($guest['sent']);
+    }), 'name')));
+}
+
+/**
  * Until when a link given now opens: the request's deadline, or
  * WS_APPROVAL_GUEST_DAYS from now without one; never longer than
  * WS_APPROVAL_GUEST_LONGEST. Pure.
@@ -450,7 +464,12 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
         return array('ok' => false, 'error' => lang('They have already answered.'));
     }
 
-    ws_approval_guest_mail($approval, $guest, ws_approval_guest_url($token), $expires);
+    if (!ws_approval_guest_mail($approval, $guest, ws_approval_guest_url($token), $expires)) {
+        ws_message_touch($approval['message_id']);
+
+        return array('ok' => false, 'error' => lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => (string) $guest['email'])));
+    }
+
     ws_message_touch($approval['message_id']);
 
     log_activity(lang(array('string' => 'a new workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], (string) $guest['email'], (string) $approval['title']))));
@@ -743,7 +762,8 @@ function ws_task_approvals_detail($viewer, $task)
  * @param array $viewer
  * @param array $task
  * @param array $data title, text, guests (list of [name, email]), closes_at
- * @return array ok, error, field, approval_id
+ * @return array ok, error, field, approval_id, unsent (the names no link
+ *               went to)
  */
 function ws_task_approval_create($viewer, $task, $data)
 {
@@ -769,7 +789,7 @@ function ws_task_approval_create($viewer, $task, $data)
         'task_id'   => (int) $task['id'],
     ));
 
-    return array('ok' => $result['ok'], 'error' => $result['error'], 'field' => $result['field'], 'approval_id' => (int) $result['approval_id']);
+    return array('ok' => $result['ok'], 'error' => $result['error'], 'field' => $result['field'], 'approval_id' => (int) $result['approval_id'], 'unsent' => (array) ($result['unsent'] ?? array()));
 }
 
 /**
@@ -832,6 +852,7 @@ function ws_approval_guests_js_strings()
         'tap_help'          => lang('The customer gets a link by e-mail and approves or rejects without an account. The answer is written onto this task as a note and the request appears in the channel of the task.'),
         'tap_send'          => lang('Send'),
         'tap_sent'          => lang('The approval request was sent.'),
+        'tap_unsent'        => ws_js_template('The request is in the channel, but the link could not be e-mailed to {var:1}. Check the site\'s e-mail settings, then send the link again.', 1),
         'tap_open'          => lang('Open in the channel'),
     );
 }

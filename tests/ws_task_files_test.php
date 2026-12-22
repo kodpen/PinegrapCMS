@@ -163,3 +163,53 @@ function test_ws_task_files_kept_line_names_the_tasks_that_keep_the_file()
 	pg_assert_same('A task keeps this file.', ws_task_files_kept_line(array(), 2), 'only tasks the deleter may not see: unnamed');
 	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 1), 'a task the deleter may not see is not named');
 }
+
+// Several files tagged at once, each on a line of its own; one tagged
+// already is not tagged twice.
+function test_ws_task_files_tagged_many()
+{
+	pg_assert_same("Hi\n<#file:3>\n<#file:4>", ws_task_files_tagged("Hi\n", array(3, '4', 0, 3)), 'every new file on its own line, once');
+	pg_assert_same('<#file:3>', ws_task_files_tagged('', array(3)), 'an empty description starts with the tag');
+	pg_assert_same("A <#file:3>\n<#file:5>", ws_task_files_tagged('A <#file:3>', array(3, 5)), 'a file tagged already stays where it is');
+	pg_assert_same('Hi', ws_task_files_tagged('Hi', array()), 'nothing to add');
+}
+
+// A description with no room left for a file's tag: refused before the file
+// is posted, since a tag cut at the 8000th character adds nothing.
+function test_ws_task_files_room()
+{
+	pg_assert_true(ws_task_files_fit(str_repeat('ş', 7900), 1), 'room for one more');
+	pg_assert_true(ws_task_files_fit(str_repeat('a', 7981), 1), 'the last tag that fits');
+	pg_assert_false(ws_task_files_fit(str_repeat('a', 7982), 1), 'one character too many');
+	pg_assert_false(ws_task_files_fit(str_repeat('a', 7980), 2), 'the files of a drop sent before it are counted');
+	pg_assert_true(ws_task_files_fit('', 1), 'an empty description');
+}
+
+// Both doors a task's file comes through ask first, and the save refuses a
+// tag that would be cut.
+function test_ws_task_files_room_is_asked_before_the_file_is_kept()
+{
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$attach = substr($actions, (int) strpos($actions, "case 'ws_attach':"), 1200);
+	$library = substr($actions, (int) strpos($actions, "case 'ws_library_attach':"), 1200);
+	$save = substr($actions, (int) strpos($actions, "case 'ws_task_save':"), 1800);
+
+	pg_assert_true(strpos($attach, 'ws_task_file_send_refusal($viewer, $request)') !== false, 'an upload');
+	pg_assert_true(strpos($library, 'ws_task_file_send_refusal($viewer, $request)') !== false, 'a pick from the file manager');
+	pg_assert_true(strpos($save, "mb_strlen(\$fields['description']) > 8000") !== false, 'the save');
+	pg_assert_same(1, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js'), "apiUpload('ws_attach', { task_id: task.id"), 'the task page names the task');
+	pg_assert_same(1, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js'), "apiUpload('ws_attach', { task_id: taskId"), 'the card names it');
+	pg_assert_same(1, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js'), "api('ws_library_attach', { task_id: task.id"), 'the file manager\'s pick names it');
+}
+
+// A file whose tag was taken out of the description leaves the task's
+// records, unless a note tags it; records of another kind stay.
+function test_ws_task_refs_without_files()
+{
+	$refs = array('<#file:1>', '<#file:12>', '<#order:1>');
+
+	pg_assert_same(array('<#file:12>', '<#order:1>'), ws_task_refs_without_files($refs, array(1), array()), 'the file goes');
+	pg_assert_same($refs, ws_task_refs_without_files($refs, array(1), array('see <#file:1>')), 'a note tags it: it stays');
+	pg_assert_same(array('<#file:12>', '<#order:1>'), ws_task_refs_without_files($refs, array('1'), array('see <#file:12>')), 'another file\'s note does not hold it');
+	pg_assert_same($refs, ws_task_refs_without_files($refs, array(), array()), 'nothing taken out');
+}

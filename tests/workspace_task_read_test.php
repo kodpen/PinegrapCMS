@@ -261,7 +261,7 @@ function test_workspace_task_read_late_answer_draws_nothing()
 {
 	$parts = '';
 
-	foreach (array('redraw', 'busy', 'saveValue') as $name) {
+	foreach (array('redraw', 'filesOut', 'withLateFiles', 'busy', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -829,6 +829,7 @@ function test_workspace_task_read_refused_cover_draws_nothing_elsewhere()
 
 	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
 var drawn = [];
+var window = { PGWsTaskCover: { choice: function () { return {}; } } };
 function redraw(ctx, task) { drawn.push(task.id); }
 h.api = function () { return Promise.reject(new Error("refused")); };
 var drawer = { task: { id: 5 }, changed: function () {} };
@@ -931,4 +932,69 @@ console.log(JSON.stringify({ repeat: hosted("repeat"), remind: hosted("remind") 
 	pg_assert_same('', $result['repeat']['select'], 'the repeat box opens on how it repeats');
 	pg_assert_same('', $result['remind']['number'], 'the reminder box opens on its number');
 	pg_assert_same(null, $result['remind']['time'], 'not on the due time');
+}
+
+// A file on its way while the page is closed, another task is opened or
+// words are being written: it is posted in the channel already, so it is
+// tagged on its task all the same; the page is drawn again only when it
+// still shows the task and nobody writes on it.
+function test_workspace_task_read_upload_ends_elsewhere()
+{
+	$parts = workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing') . workspace_task_read_test_function('lateFile') . workspace_task_read_test_function('withLateFiles');
+
+	pg_assert_true(strpos($parts, 'function uploadFile(') !== false, 'uploadFile() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node('
+var tagged = [], drawn = [], toasts = [], changed = 0;
+var window = { PGWsTaskCover: { tag: function (h, id, ids) { tagged.push([id, ids]); return Promise.resolve(true); } } };
+function refresh(ctx) { drawn.push(ctx.task.id); ctx.drawer.changed(); }
+function redraw(ctx) { drawn.push(ctx.task.id); }
+var h = {
+	t: function (key, a) { return key + (a !== undefined ? "(" + a + ")" : ""); }, boot: function () { return {}; }, toast: function (text) { toasts.push(text); }, fail: function () {},
+	uploadCard: function () { return { remove: function () {}, progress: function () {} }; },
+	apiUpload: function () { return { done: Promise.resolve({ file_id: 11 }) }; }
+};
+function run(id, shown, writes) {
+	var drawer = { task: shown ? { id: shown } : null, refs: [], node: { querySelector: function () { return writes ? {} : null; } }, changed: function () { changed++; } };
+	uploadFile({ h: h, task: { id: id, number: "T-" + id, channel: { id: 1 } }, drawer: drawer }, { name: "a.pdf", size: 1 });
+	return drawer;
+}
+' . $parts . '
+run(5, 5, false); run(6, 9, false); run(7, 0, false);
+var kept = run(8, 8, true);
+setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: drawn, toasts: toasts, changed: changed, refs: kept.refs.map(function (ref) { return ref.token; }),
+	saved: withLateFiles("My words", kept.lateFiles), there: withLateFiles("A <#file:11>", kept.lateFiles), held: kept.task.description })); }, 20);');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(5, array(11)), array(6, array(11)), array(7, array(11)), array(8, array(11))), $result['tagged'], 'every file sent is tagged on its task');
+	pg_assert_same(array(5), $result['drawn'], 'only the page still showing its task is drawn again');
+	pg_assert_same(array('cv_file_added(T-6)', 'cv_file_added(T-7)', 'cv_file_added(T-8)'), $result['toasts'], 'elsewhere, and while something is written, a toast says it');
+	pg_assert_same(4, $result['changed'], 'the lists behind follow');
+	pg_assert_same(array('<#file:11>'), $result['refs'], 'the form\'s records hold the file');
+	pg_assert_same(array("My words\n<#file:11>", 'A <#file:11>', '<#file:11>'), array($result['saved'], $result['there'], $result['held']), 'the words saved next carry its tag once, and so does the task Cancel goes back to');
+}
+
+// A file's tag taken out of the description takes the file off "Files": the
+// form's own list of records held it, and a file has no other way off.
+function test_workspace_task_read_description_lets_a_file_go()
+{
+	$parts = workspace_task_read_test_function('filesOut');
+
+	pg_assert_true($parts !== '', 'filesOut() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($parts . '
+var old = "Text <#file:1> <#file:12> <#order:3>";
+console.log(JSON.stringify([filesOut(old, "Text <#file:12>"), filesOut(old, old), filesOut("", "<#file:1>"), filesOut(old, "")]));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(1), array(), array(), array(1, 12)), $result, 'the files taken out, records of another kind never');
+	pg_assert_true(strpos(workspace_task_read_test_function('saveValue'), 'data.files_out = filesOut(task.description, data.description)') !== false, 'the page names them with the save');
 }
