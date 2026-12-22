@@ -9,15 +9,17 @@
  * and mail.php in the same scope; returns array('pages' => ...,
  * 'widgets' => ..., 'catalog' => ...).
  *
- * The buy page always stands: every model with its sizes and prices, the
- * colours, what each order comes with and the accessories, and the ways on
- * without the shop (the launch list, a trade-in quote, a question). With
- * the shop it also places the phones on sale, each with Add to cart; the
- * accessories page, the shop pages and the receipt need the shop.
+ * The buy page always stands: every model with its storage sizes and
+ * colours, what each order comes with, and the ways on without the shop
+ * (the launch list, a trade-in quote, a question). With the shop each
+ * model's sizes and the accessories are on sale there, each with its price
+ * and Add to cart; the accessories page, the shop pages and the receipt
+ * need the shop.
  *
- * The prices are $phone_prices and the accessories' own (parts.php): the
- * cards write them with $money(), the products are made from the same
- * figures, so the page and the cart show one amount.
+ * The products are made at $phone_prices and the accessories' own prices
+ * (parts.php). Every price a page shows is a listing's, the model cards'
+ * and the tables' "From" prices too, so the page and the cart show one
+ * amount after a price is changed or an offer starts.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,18 +35,20 @@ $shop_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Phones and Accessories groups under the site's top group, each product
-// found again by its SKU. A phone is one product per model and storage
-// size (ORBIT-<MODEL>-<GB>); the colour is not a variant: every colour
-// costs the same and the description names them.
+// Phones and Accessories groups under the site's top group and a group for
+// each model under Phones, each product found again by its SKU. A phone is
+// one product per model and storage size (ORBIT-<MODEL>-<GB>) in its
+// model's group, which the model's listings read; the colour is not a
+// variant: every colour costs the same and the description names them.
 $colour_names = array();
 foreach ($colours as $c) $colour_names[] = $c['name'];
 $colour_line = sprintf(lang('Comes in %s, all at the same price; we confirm your colour by e-mail before the phone ships.'), implode(', ', $colour_names));
 
-$phone_products = array();
+$phone_groups = array();
 foreach ($models as $key => $m) {
+    $products = array();
     foreach ($m['storage'] as $gb) {
-        $phone_products[] = array(
+        $products[] = array(
             'sku'         => $phone_sku($key, $gb),
             'title'       => sprintf(lang('%1$s, %2$s'), $m['name'], $storage_sizes[$gb]),
             'description' => $m['text'] . ' ' . $colour_line,
@@ -53,6 +57,13 @@ foreach ($models as $key => $m) {
             'keywords'    => lang('phone, smartphone, Orbit'),
         );
     }
+    $phone_groups['phone_' . $key] = array(
+        'parent'      => 'phones',
+        'title'       => $m['name'],
+        'description' => $m['text'],
+        'sort_order'  => count($phone_groups) + 1,
+        'products'    => $products,
+    );
 }
 $accessory_products = array();
 foreach ($accessories as $a) {
@@ -71,37 +82,34 @@ $catalog = array(
         lang('30 days to return, two years of warranty.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
-    'groups'  => array(
+    'groups'  => array_merge(array(
         'phones' => array(
             'parent'      => 'root',
             'title'       => lang('Phones'),
             'description' => lang('Every Orbit model in every storage size.'),
-            'products'    => $phone_products,
+            'products'    => array(),
         ),
+    ), $phone_groups, array(
         'accessories' => array(
             'parent'      => 'root',
             'title'       => lang('Accessories'),
             'description' => lang('Cases, chargers and earbuds made for Orbit.'),
             'products'    => $accessory_products,
         ),
-    ),
+    )),
 );
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
 // A model on the buy page, at its own anchor (#buy-<model>, where the model
-// cards lead): its render, its line, a price for each storage size, the
-// colours, and the ways on that stand without the shop.
-$buy_model = function ($key) use ($el, $heading, $para, $link, $image, $span, $icon, $container, $row, $col, $attr,
-                                  $models, $storage_sizes, $phone_prices, $money, $render, $swatches, $searchable) {
+// cards lead): its render, its line, its storage sizes on sale (the shop's
+// listing, left out without the shop), the colours, and the ways on that
+// stand without the shop.
+$buy_model = function ($key) use ($el, $heading, $para, $link, $image, $span, $icon, $container, $row, $col, $attr, $widget,
+                                  $models, $storage_sizes, $render, $swatches, $searchable) {
     $m = $models[$key];
     $sizes = array();
-    foreach ($m['storage'] as $gb) {
-        $sizes[] = $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $storage_sizes[$gb], array(
-            $span($storage_sizes[$gb], 'fw-semibold', lang('Storage')),
-            $span($money($phone_prices[$key][$gb]), 'plx-price', lang('Price')),
-        ));
-    }
+    foreach ($m['storage'] as $gb) $sizes[] = $storage_sizes[$gb];
     $title = array();
     if ($m['featured']) $title[] = $span(lang('Most chosen'), 'badge text-bg-primary mb-2', lang('Badge'));
     $title[] = $heading('h2', $m['name'], 'h3 fw-semibold mb-1');
@@ -116,13 +124,16 @@ $buy_model = function ($key) use ($el, $heading, $para, $link, $image, $span, $i
                     )),
                 ), '', '6'),
                 $col(array_merge($title, array(
-                    $para($m['text'], 'text-body-secondary mb-4'),
-                    $el('h3', 'h6 fw-semibold mb-2', lang('Storage'), array(), array('text' => lang('Choose your storage'))),
-                    $el('ul', 'list-unstyled mb-4', lang('Prices'), $sizes),
+                    $para($m['text'], 'text-body-secondary mb-2'),
+                    $el('p', 'small mb-4', lang('Storage'), array(
+                        $span(lang('Storage') . ': ', 'text-body-secondary', lang('Label')),
+                        $span(implode(' · ', $sizes), 'fw-semibold', lang('Text')),
+                    )),
+                    $widget('buy_' . $key),
                     $el('h3', 'h6 fw-semibold mb-3', lang('Colours'), array(), array('text' => lang('Every colour, the same price'))),
                     $swatches('d-flex flex-wrap gap-4 mb-4'),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('Get a trade-in quote'), '{{page:tradein}}?model=' . $key, 'btn btn-primary px-4'),
+                        $link(lang('Get a trade-in quote'), '{{page:tradein}}?model=' . $key, 'btn btn-outline-secondary px-4'),
                         $el('a', 'btn btn-outline-secondary px-4 d-inline-flex align-items-center gap-2', lang('Link'), array(
                             $icon('bi-bell'),
                             $span(lang('Hear first'), '', lang('Link Text')),
@@ -141,7 +152,7 @@ foreach (array_keys($models) as $key) $buy_models[] = $buy_model($key);
 $promise_cols = array();
 foreach ($buy_promises as $p) {
     $promise_cols[] = $col(array(
-        $el('div', 'd-flex gap-3', $p['title'], array(
+        $el('div', 'd-flex align-items-start gap-3', $p['title'], array(
             $icon_tile($p['icon']),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $p['title'], 'h6 fw-semibold mb-1'),
@@ -149,22 +160,6 @@ foreach ($buy_promises as $p) {
             )),
         )),
     ), '6', '3');
-}
-
-// The accessories, as cards with their price: the buy page's section the
-// footer links to (#accessories), standing without the shop.
-$accessory_cards = array();
-foreach ($accessories as $key => $a) {
-    $accessory_cards[] = $col(array(
-        $el('article', 'card h-100 shadow-sm rounded-4 plx-lift', $a['title'], array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon($a['icon'], 'fs-2 text-primary d-block mb-3'),
-                $heading('h3', $a['title'], 'h6 fw-semibold mb-2'),
-                $para($a['text'], 'small text-body-secondary mb-3'),
-                $para($money($a['price']), 'fw-semibold mt-auto mb-0 plx-price'),
-            )),
-        )),
-    ), '6', '4');
 }
 
 $shop_pages[] = array(
@@ -183,8 +178,6 @@ $shop_pages[] = array(
             ), array('_attrs' => array($attr('aria-label', lang('On this page'))))),
         )),
         $el('div', '', lang('Models'), $buy_models),
-        // The phones on sale in the shop; left out on a site without it.
-        $widget('buy_phones'),
         $el('section', 'py-5 bg-body-tertiary', lang('With Every Order'), array(
             $container(array(
                 $section_header(lang('With every order'), lang('What comes with your Orbit')),
@@ -194,7 +187,9 @@ $shop_pages[] = array(
         $el('section', 'py-5', lang('Accessories'), array(
             $container(array(
                 $section_header(lang('Made for Orbit'), lang('Accessories'), lang('Compare Models'), '{{page:compare}}'),
-                $row($accessory_cards, '4'),
+                $para(lang('Cases, chargers, a charging stand, earbuds and screen glass made for Orbit.'), 'text-body-secondary mb-4'),
+                // The accessories on sale; left out on a site without the shop.
+                $widget('accessory_catalog'),
             )),
         ), $searchable('accessories', lang('case, charger, earbuds, screen protector, accessories'))),
         $el('section', 'pb-5', lang('Not Ready Yet'), array(
@@ -233,7 +228,7 @@ $shop_pages[] = array(
 
 // The shop's own pages: a product's page, the cart, the checkout and the
 // order.
-$shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
+$shop_page = function ($key, $name, $title, $widget_key, $more = array()) use ($page, $widget) {
     return array(
         'key'      => $key,
         'requires' => 'ecommerce',
@@ -243,14 +238,39 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'search'   => false,
         'sitemap'  => false,
         'noindex'  => true,
-        'tree'     => $page(array($widget($widget_key)), false),
+        'tree'     => $page(array_merge(array($widget($widget_key)), $more), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// Under the product, the reviews and the questions of the product the
+// address names. Only a customer who bought it reviews it, with stars
+// (includes/fn/reviews.php); anyone signed in may ask.
+$product_thread = function ($name, $id, $widget_key) use ($el, $container, $row, $col, $widget) {
+    return $el('section', 'py-5 border-top', $name, array(
+        $container(array($row(array($col(array($widget($widget_key)), '', '8')), '', 'center'))),
+    ), array('id' => $id));
+};
+$shop_pages[] = array_merge(
+    $shop_page('product', lang('product-detail'), lang('Product'), 'product_detail', array(
+        $product_thread(lang('Reviews'), 'reviews', 'product_reviews'),
+        $product_thread(lang('Questions'), 'questions', 'product_questions'),
+    )),
+    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.'),
+          'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                              'notify_email' => '{{site_email}}')));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
-$shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
+// Under the order, the parcel lookup, for a customer who ordered without an
+// account.
+$shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view', array(
+    $el('section', 'pb-5', lang('Track Your Shipment'), array(
+        $container(array(
+            $el('a', 'btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4', lang('Link'), array(
+                $icon('bi-truck'),
+                $span(lang('Track Your Shipment'), '', lang('Link Text')),
+            ), array('href' => $track_url)),
+        )),
+    )),
+));
 
 // The order receipt, sent to the billing address when an order is placed.
 $shop_pages[] = array_merge($mail_settings, array(
@@ -270,31 +290,65 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product card of the listings: its icon, its name (the link to its
-// page), its price and Add to cart.
-$shop_product_card = function ($icon_name, $sample_name, $sample_price) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button) {
-    return $col(array(
-        $el('div', 'card h-100 shadow-sm rounded-4', lang('Product Card'), array(
-            $el('div', 'card-body d-flex align-items-center gap-3 p-4', lang('Card Body'), array(
-                $icon_tile($icon_name),
-                $el('div', 'flex-grow-1', lang('Words'), array(
-                    $el('h3', 'h6 fw-semibold mb-1 position-static', lang('Product Name'), array(
-                        $link($sample_name, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                            array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
-                    )),
-                    $span($sample_price, 'fw-semibold text-primary plx-price', lang('Price'), $bind('__price_formatted')),
-                )),
-                $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
-                    array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
+// A product's price, and under it the reference price the shop's rule names
+// (the lowest price of the last days while an offer lowers the price, or
+// the regular price); the line is left out for a product without one.
+// $before and $after are the words around the price.
+$shop_price = function ($sample, $class, $before = '', $after = '') use ($el, $span, $bind) {
+    $line = array();
+    if ($before !== '') $line[] = $span($before, '', lang('Text'));
+    $line[] = $span($sample, '', lang('Price'), $bind('__price_formatted'));
+    if ($after !== '') $line[] = $span($after, '', lang('Text'));
+    return $el('div', '', lang('Price'), array(
+        $el('div', $class, lang('Price'), $line),
+        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span($sample, '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
+};
+$shop_add = $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
+    array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart')));
+
+// An accessory's card: its name (the link to its page), its line, its price
+// and Add to cart.
+$accessory_card = $col(array(
+    $el('div', 'card h-100 shadow-sm rounded-4 plx-lift', lang('Product Card'), array(
+        $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+            $icon_tile('bi-bag', 'align-self-start mb-3'),
+            $el('h3', 'h6 fw-semibold mb-2 position-static', lang('Product Name'), array(
+                $link($accessories['case']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                    array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+            )),
+            $el('div', 'plx-card-text small text-body-secondary mb-3', lang('Description'), array(),
+                array('text' => $accessories['case']['text'], '_bindings' => array('text' => '__description'))),
+            $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto', lang('Price and Button'), array(
+                $shop_price($money($accessories['case']['price']), 'fw-semibold plx-price'),
+                $shop_add,
             )),
         )),
-    ), '6', '4');
+    )),
+), '6', '4');
+
+// A storage size on sale, one line of its model's list: the phone's name
+// (the link to its page, with its reviews and questions), its price and Add
+// to cart.
+$size_line = function ($key) use ($el, $link, $models, $storage_sizes, $phone_prices, $money, $shop_price, $shop_add) {
+    $gb = $models[$key]['storage'][0];
+    return $el('div', 'd-flex flex-wrap align-items-center justify-content-between column-gap-3 row-gap-2 py-3 border-top', lang('Storage'), array(
+        $link(sprintf(lang('%1$s, %2$s'), $models[$key]['name'], $storage_sizes[$gb]), '#', 'fw-semibold link-body-emphasis', array(),
+            array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+        $el('div', 'd-flex align-items-center gap-3 ms-auto', lang('Price and Button'), array(
+            $shop_price($money($phone_prices[$key][$gb]), 'text-end fw-semibold plx-price'),
+            $shop_add,
+        )),
+    ));
 };
 
 // A listing of one group of the catalog, every product on one page. The
 // notice after an add links this shop's cart.
-$shop_listing = function ($group, $empty) {
-    return array(
+$shop_listing = function ($group, $empty, $more = array()) {
+    return array_merge(array(
         'regionType'               => 'catalog_listing',
         'product_group_id'         => '{{product_group:' . $group . '}}',
         'group_navigation'         => 'none',
@@ -305,7 +359,7 @@ $shop_listing = function ($group, $empty) {
         'add_to_cart_stay_on_page' => true,
         'add_to_cart_next_page_id' => '{{tab:cart}}',
         'empty_message'            => $empty,
-    );
+    ), $more);
 };
 
 // A line of the receipt's totals, shown while its flag holds.
@@ -318,35 +372,49 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 
 $sample_phone = sprintf(lang('%1$s, %2$s'), $models['one']['name'], $storage_sizes['256']);
 
-$shop_widgets = array(
-
-    // The phones on sale: the Phones group's products, each model in each
-    // storage size, with Add to cart.
-    'buy_phones' => array(
+$shop_widgets = array();
+foreach ($models as $key => $m) {
+    // The model's sizes on sale, on the buy page.
+    $shop_widgets['buy_' . $key] = array(
         'page'     => 'buy',
         'requires' => 'ecommerce',
         'slug'     => lang('catalog'),
-        'config'   => $shop_listing('phones', lang('No phones on sale right now.')),
+        'config'   => $shop_listing('phone_' . $key, lang('No phones on sale right now.')),
         'tree'     => $widget_root(array(
-            $el('section', 'py-5 border-bottom', lang('Order Online'), array(
-                $container(array(
-                    $section_header(lang('Order online'), lang('Choose your Orbit'), lang('Accessories'), '{{page:accessories}}'),
-                    $row(array($loop(array($shop_product_card('bi-phone', $sample_phone, $money($phone_prices['one']['256']))))), '4'),
-                    $para($colour_line, 'small text-body-secondary mt-4 mb-0'),
-                )),
-            ), array('id' => 'buy-online')),
+            $el('div', 'mb-4', lang('Prices'), array(
+                $el('h3', 'h6 fw-semibold mb-3', lang('Title'), array(), array('text' => lang('Choose your storage'))),
+                $el('div', 'border-bottom', lang('Products'), array($loop(array($size_line($key))))),
+                $para(lang('We confirm your colour by e-mail before the phone ships.'), 'small text-body-secondary mt-2 mb-0'),
+            )),
         )),
-    ),
+    );
+    // The model's "From" price wherever a page names it: its cheapest size.
+    // Placed on several pages; it names the page it leads to. A blank empty
+    // message, so with no size on sale the box goes and no sentence stands
+    // in the middle of a card or a table's head.
+    $from = explode('%s', lang('From %s')) + array('', '');
+    $shop_widgets['price_' . $key] = array(
+        'page'     => 'buy',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => $shop_listing('phone_' . $key, ' ', array('items_per_page' => 1, 'max_results' => 1, 'order_by_field' => 'price')),
+        'tree'     => $widget_root(array(
+            $el('div', 'pg-hide-if-empty', lang('Price'), array(
+                $loop(array($shop_price($money($phone_prices[$key][$m['storage'][0]]), '', $from[0], $from[1]))),
+            )),
+        )),
+    );
+}
 
-    // The accessories on sale, on their page.
+$shop_widgets += array(
+
+    // The accessories on sale, on their page and on the buy page.
     'accessory_catalog' => array(
         'page'     => 'accessories',
         'requires' => 'ecommerce',
         'slug'     => lang('catalog'),
         'config'   => $shop_listing('accessories', lang('No accessories on sale right now.')),
-        'tree'     => $widget_root(array(
-            $row(array($loop(array($shop_product_card('bi-bag', $accessories['case']['title'], $money($accessories['case']['price']))))), '4'),
-        )),
+        'tree'     => $widget_root(array($row(array($loop(array($accessory_card))), '4'))),
     ),
 
     // The way to the cart, beside the login region; left out without the
@@ -374,6 +442,67 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // The product's reviews: newest first, never pinned, a reply under the
+    // review it answers.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Reviews'),
+            'empty'     => lang('No reviews yet. Be the first to review this product.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
+    ),
+    // The product's questions (includes/fn/product_questions.php): a second
+    // Comments widget that shows only questions, answered by the staff.
+    'product_questions' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('questions'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'shows'      => 'questions',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Questions and answers'),
+            'empty'     => lang('No questions yet. Ask the first one about this product.'),
+            'heading'   => lang('Ask a question'),
+            'label'     => lang('Your question'),
+            'sign_in'   => lang('Sign in to ask a question.'),
+            'submit'    => lang('Send question'),
+            'watch_box' => lang('Notify me when a new question is asked.'),
+            'follow'    => lang('Notify me of new questions'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new questions'),
+            'reopen'    => lang('Allow new questions'),
+            'reply'     => true,
+            'watch'     => false,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

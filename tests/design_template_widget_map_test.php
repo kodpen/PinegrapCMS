@@ -64,12 +64,6 @@ function _test_dtwm_known()
 		'pinegrap-gym|home|product_price'                  => 'a catalog product\'s price written by hand',
 		'pinegrap-gym|plans|product_cards'                 => 'catalog products drawn as hand-built cards',
 		'pinegrap-gym|plans|product_price'                 => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|buy|product_cards'                => 'hand-built cards repeat the listing on the same page',
-		'pinegrap-launch|buy|product_price'                => 'prices repeat the listing on the same page',
-		'pinegrap-launch|camera|product_price'             => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|compare|product_price'            => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|home|product_price'               => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|specs|product_price'              => 'a catalog product\'s price written by hand',
 		'pinegrap-magazine|subscribe|product_cards'        => 'hand-built cards repeat the listing on the same page',
 		'pinegrap-market|categories|product_cards'         => 'catalog products drawn as hand-built cards',
 		'pinegrap-market|categories|product_price'         => 'a catalog product\'s price written by hand',
@@ -109,7 +103,7 @@ function _test_dtwm_known()
 // How many entries the list held when the test came in.
 function _test_dtwm_known_start()
 {
-	return 73;
+	return 67;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no

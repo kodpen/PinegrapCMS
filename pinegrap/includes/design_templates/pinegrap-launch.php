@@ -26,8 +26,8 @@
  * scope, in that order, and uses the variables the files before it set.
  *
  * Opening the template gives the site the Phones and Accessories groups of
- * the catalog, one product per model and storage size and one per
- * accessory ('catalog', from shop.php), and the launch list's contact
+ * the catalog, a group for each model under Phones, one product per model
+ * and storage size and one per accessory ('catalog', from shop.php), and the launch list's contact
  * group ('contact_groups'), both made once and found again by their names
  * the next time (_pg_tpl_catalog(), _pg_tpl_contact_groups()). The shop
  * pages need the shop ('requires' on each page); the buy page is always
@@ -158,6 +158,8 @@ $launch_css = implode("\n", array(
     // of one width, so the prices of a list line up.
     '.plx-figure{font-family:var(--pg-font-heading);letter-spacing:-.03em;font-variant-numeric:tabular-nums}',
     '.plx-price{font-variant-numeric:tabular-nums}',
+    // A product's description in a card: its last paragraph adds no gap.
+    '.plx-card-text>:last-child{margin-bottom:0}',
     // The launch band: a glow of the palette's two colours from its corners.
     '.plx-glow{background-color:var(--bs-body-bg)}',
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.plx-glow{background-image:radial-gradient(circle at 0% 100%,color-mix(in srgb,var(--bs-primary) 24%,var(--bs-body-bg)) 0%,transparent 45%),radial-gradient(circle at 100% 0%,color-mix(in srgb,var(--bs-secondary) 18%,var(--bs-body-bg)) 0%,transparent 45%)}}',
