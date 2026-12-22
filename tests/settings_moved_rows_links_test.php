@@ -43,6 +43,7 @@ function test_settings_moved_rows_texts_name_the_row()
 		'includes/erp/account_form.php',
 		'includes/erp/notify.php',
 		'includes/erp/order_flow.php',
+		'includes/fn/erp_notice_texts.php',
 	);
 
 	foreach ($files as $file) {
@@ -56,7 +57,7 @@ function test_settings_moved_rows_texts_name_the_row()
 		'edit_erp_invoice.php' => array('Reminders and notices'),
 		'includes/erp/account_form.php' => array('Reminders and notices', 'Web orders'),
 		'includes/erp/notify.php' => array('Reminders and notices'),
-		'includes/erp/order_flow.php' => array('Sales'),
+		'includes/fn/erp_notice_texts.php' => array('Sales'),
 		'view_order.php' => array('Sales'),
 	);
 

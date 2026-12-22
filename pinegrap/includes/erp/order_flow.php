@@ -25,6 +25,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /**
  * Which e-document an invoice becomes, in the words the operator uses.
  *
@@ -213,13 +215,13 @@ function erp_order_flow_state($order_id)
     } elseif (!$complete) {
         $step['state'] = 'later';
         $step['disabled_action'] = 'invoice';
-        $step['reason'] = $cancelled
-            ? lang('A cancelled order is not invoiced.')
-            : lang('The order has not been completed yet (the checkout did not finish); it can be invoiced once it is.');
+        $step['reason_key'] = erp_notice_key($cancelled ? 'order_cancelled' : 'order_unfinished');
+        $step['reason'] = erp_notice_text($step['reason_key']);
     } elseif (!$billable) {
         $step['state'] = 'blocked';
         $step['disabled_action'] = 'invoice';
-        $step['reason'] = lang('No walk-in sales account is named in Site Settings › Accounting › Sales, so this sale cannot be invoiced unless a customer is picked.');
+        $step['reason_key'] = erp_notice_key('no_walk_in_account');
+        $step['reason'] = erp_notice_text($step['reason_key']);
     } else {
         $step['action'] = 'invoice';
         $step['reason'] = lang('The invoice takes its figures from the order, with a number from the sales series.');
@@ -234,16 +236,17 @@ function erp_order_flow_state($order_id)
             $gaps = erp_edoc_account_missing($buyer);
             if (!empty($gaps['fields'])) {
                 $card = erp_order_flow_buyer_card($buyer, $order_id);
-                $vars = array($gaps['label'], erp_edoc_fix_summary($gaps['fields']));
+                $vars = array($gaps['label'], array_keys($gaps['fields']));
                 $step['state'] = 'blocked';
                 $step['action'] = '';
                 $step['disabled_action'] = 'invoice';
 
+                $step['reason_key'] = erp_notice_key(($card['card'] === 'new_account') ? 'new_account_fields' : 'account_fields', $vars);
+                $step['reason'] = erp_notice_text($step['reason_key']);
+
                 if ($card['card'] === 'new_account') {
-                    $step['reason'] = lang(array('string' => '{var:1} will not take the invoice until these are on the account card: {var:2}. The customer has no account yet; the invoice would open it from the contact card and the order\'s billing address.', 'vars' => $vars));
                     $step['links'][] = array('label' => lang('Open an Account'), 'url' => $card['url']);
                 } else {
-                    $step['reason'] = lang(array('string' => '{var:1} will not take the invoice until these are on the account card: {var:2}.', 'vars' => $vars));
                     $step['links'][] = array('label' => lang('Complete the account card'), 'url' => $card['url']);
                 }
             }
@@ -946,7 +949,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
     $state = erp_order_flow_state($order_id);
 
     if ($state === null) {
-        return array('success' => false, 'messages' => array(), 'error' => lang('Order not found.'));
+        return array('success' => false, 'messages' => array(), 'error' => lang('Order not found.'), 'error_key' => erp_notice_key('order_missing'));
     }
 
     // Only what the screen offered: a stale page cannot run a step that has
@@ -959,7 +962,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
     }
 
     if (!$offered) {
-        return array('success' => false, 'messages' => array(), 'error' => lang('This step is not available for the order any more; the screen has been refreshed.'));
+        return array('success' => false, 'messages' => array(), 'error' => lang('This step is not available for the order any more; the screen has been refreshed.'), 'error_key' => erp_notice_key('step_gone'));
     }
 
     $invoice_id = is_array($state['invoice']) ? (int) $state['invoice']['id'] : 0;
@@ -968,7 +971,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
         case 'invoice':
             $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id));
             if (!$result['success']) {
-                return array('success' => false, 'messages' => array(), 'error' => $result['error']);
+                return array('success' => false, 'messages' => array(), 'error' => $result['error'], 'error_key' => (string) ($result['error_key'] ?? ''));
             }
             log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was created', 'vars' => $result['full_number'])));
             $messages = array(lang(array('string' => 'Invoice {var:1} created.', 'vars' => $result['full_number'])));

@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /**
  * The lock date, or '' when nothing is locked. Read once per request;
  * erp_lock_set() hands it the date it has just saved.
@@ -76,13 +78,7 @@ function erp_lock_refusal($date)
         return '';
     }
 
-    return lang(array(
-        'string' => 'The books are locked up to {var:1}, so nothing dated {var:2} can be issued, cancelled or paid. Date it after the lock, or ask whoever keeps the books to move the lock.',
-        'vars' => array(
-            prepare_form_data_for_output(erp_lock_date(), 'date', false),
-            prepare_form_data_for_output((string) $date, 'date', false),
-        ),
-    ));
+    return erp_notice_text(erp_notice_key('books_locked', array(erp_lock_date(), (string) $date)));
 }
 
 /**

@@ -19,7 +19,6 @@ description: Bug hunt of the ERP credit limit, bell notices and an order's profi
 - The Profit card, the order list, Profitability and the API answer one figure.
 
 ## What was left?
-- The bell's stored words keep the language they were written in: "Walk-in sale", the channel name "Web store", the reason an order was not invoiced (issue #17661).
 - An invoice typed in the ERP does not count the account's on-account orders that wait for their invoice; the checkout does (`erp-credit-limit-and-on-account.md`).
 
 Related: docs/memory/erp/erp-alerts.md, docs/memory/erp/erp-profitability-hunt.md
