@@ -13559,6 +13559,11 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // Once, like the steps above; a restore grants it again.
     pg_order_folder_access_cancelled($order);
 
+    // ── Take back the membership days the order's lines sold ───────────
+    // The same rule; a membership with no end is left alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+    pg_order_membership_take_back($order_id);
+
     // ── Void the order's event tickets ─────────────────────────────────
     // One conditional UPDATE; a restore makes them valid again.
     pg_event_tickets_order_cancelled($order_id);
@@ -14159,6 +14164,10 @@ function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal =
 
     // The folder access the cancellation took back.
     pg_order_folder_access_restored($cancelled_order);
+
+    // And the membership days.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+    pg_order_membership_give_again($order_id);
 
     // The event tickets the cancellation voided; the units whose ticket
     // comes back are the ones whose places are taken again.
