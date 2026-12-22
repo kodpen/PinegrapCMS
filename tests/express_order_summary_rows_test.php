@@ -103,7 +103,7 @@ function test_express_order_summary_live_rows()
 
 // Runs the page script over a page that holds the summary's figures and
 // returns what each shows after the steps; null without Node.
-function express_order_summary_test_run($totals, $steps, $surcharge_units = 0)
+function express_order_summary_test_run($totals, $steps, $surcharge_units = 0, $rate = 0)
 {
 	$out = array();
 	$code = 1;
@@ -143,6 +143,7 @@ form.dispatchEvent = function (e) { events.push(e.detail); };
 form.parentNode = form;
 function CustomEvent(t, o) { this.type = t; this.detail = o.detail; }
 var document = { getElementById: function () { return form; }, querySelector: function (s) { return all(s)[0] || null; }, querySelectorAll: all, addEventListener: function () {} };
+var software_money_format = ' . ($rate > 0 ? '{ symbol: "", suffix: "", rate: ' . $rate . ' }' : 'null') . ';
 var window = {};
 function setTimeout(f) { f(); return 1; }
 function clearTimeout() {}
@@ -295,6 +296,40 @@ function test_express_order_summary_address_after_pick()
 		array('250.00', '-10.00', '0.00', '10.00', '-40.00', '210.00', '210.00'),
 		array($show['subtotal'], $show['discount'], $show['tax'], $show['shipping'], $show['gift-card'], $show['total'], $show['posted'])
 	);
+}
+
+// A converted figure is rounded as the server rounds it.
+function test_express_order_summary_converted_rounding()
+{
+	$show = express_order_summary_test_run(express_order_summary_test_totals(array('total' => 29995)), 'pick(0.55);', 0, 0.9);
+	if ($show === null) return;
+	pg_assert_same(array('0.50', '270.45'), array($show['shipping'], $show['total']));
+}
+
+// The chosen plan is put back on the same total; another total forgets the
+// plans and asks for them again.
+function test_express_order_summary_instalment_listener()
+{
+	$out = array();
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) return;
+	$script = 'var handler, lastBin = "123456", asked = 0, fee = { style: { display: "" } }, total = { textContent: "", setAttribute: function () {} };
+var document = { addEventListener: function (t, f) { handler = f; } }, window = {};
+var form = { __pgEoBaseCents: 10000, parentNode: { querySelector: function (s) { return s === ".pg-eo-total-formatted" ? total : (s === ".pg-eo-installment-fee-row" ? fee : null); } },
+	querySelector: function (s) { return s === "[data-pg-eo-installments]" ? block : (s === "#card_number" ? {} : null); } };
+var block = { __pgEoInstData: { installments: [{ number: 3, total: "110.00", increase: "10.00" }] }, closest: function () { return form; }, querySelector: function () { return { value: "3" }; } };
+function fetchInst() { asked++; }
+' . _eo_installment_sync_js() . '
+var seen = [];
+handler({ target: form, detail: 10000 }); seen.push(total.textContent, asked);
+handler({ target: form, detail: 12000 }); seen.push(asked, lastBin, form.__pgEoBaseCents, fee.style.display);
+console.log(JSON.stringify(seen));';
+	$file = tempnam(sys_get_temp_dir(), 'pgeoinst');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(array('110.00', 0, 1, '', 0, 'none'), json_decode(implode("\n", $out), true), implode("\n", $out));
 }
 
 // Instalment plans asked for the old total are told of the new one.

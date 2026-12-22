@@ -5130,8 +5130,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     // The figures of the summary: each stands in the page as often as the
     // design placed it (_eo_mark_summary_figures()).
+    // Rounded half up as pg_visitor_money() does: toFixed() alone turned the
+    // 269.955 of a converted 299.95 into 269.95 beside the server's 269.96.
     function visitorMoney(cents) {
-        return formatCost(cents / 100 * moneyRate());
+        return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
     }
     function drawFigure(name, text) {
         document.querySelectorAll('.pg-eo-' + name + '-formatted').forEach(function (el) { el.textContent = text; });
