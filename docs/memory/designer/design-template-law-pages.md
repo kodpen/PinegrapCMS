@@ -23,6 +23,9 @@ description: Law Firm template 1.3.0 (law-2): its home and signature pages on th
 ## What does the online booking sell?
 - The sample services of `pinegrap-law.php` (`booking`) are the ones the pages speak of: "First consultation", 30 minutes, free (1.3.3; it was "Initial consultation", 60 minutes for $150, beside a home page, a fees page and an FAQ that promise 30 minutes free), and "Document review", 30 minutes. Test: `test_law_online_booking_keeps_the_free_first_consultation`.
 
+## Which words do the careers and the statuses use? (1.3.4)
+- "Apply now", "Apply for a Job", "Job Application(s)", "Position applied for"; statuses start with "Request received" and "Application received". The shared Apply, Application, Position and Received are the panel's: a Turkish site read "Uygula", "Uygulama", "Konum", "Alınan". Test: `test_law_careers_use_job_words`.
+
 ## Which test covers it?
 - `test_law_pages_on_the_law_blocks` in `tests/design_template_law_assembly_test.php`; `test_law_data_hangs_together` asks each result for its `length`.
 

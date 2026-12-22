@@ -983,7 +983,7 @@ $staff_bar = function () use ($el, $link, $span) {
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_consultations', lang('All Consultations')),
-                $item('staff_applications', lang('Applications')),
+                $item('staff_applications', lang('Job Applications')),
                 $item('blog_new', lang('New Insight')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
                 $item('place_entry', lang('Add an Office')),

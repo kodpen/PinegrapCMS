@@ -135,7 +135,7 @@ $account_pages[] = array(
             $container(array(
                 $section_header(lang('Staff'), lang('Shortcuts')),
                 $row(array(
-                    $staff_shortcut('bi-person-workspace', lang('Applications'), lang('Every application from the careers page, with its CV. Answer below each one.'), '{{page:staff_applications}}'),
+                    $staff_shortcut('bi-person-workspace', lang('Job Applications'), lang('Every application from the careers page, with its CV. Answer below each one.'), '{{page:staff_applications}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Insight'), lang('Write a post; it appears under Insights as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory clients see.'), '{{page:staff_entry}}'),
