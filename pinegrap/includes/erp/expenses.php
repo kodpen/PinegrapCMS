@@ -626,9 +626,25 @@ function erp_expense($id)
 }
 
 /**
+ * The LIMIT of erp_expenses_list(): 1000 rows unless the caller names
+ * another number, 5000 at most. A limit of 0 reads the whole period, for a
+ * workbook. Pure.
+ *
+ * @param array $filters  limit
+ * @return string
+ */
+function erp_expenses_limit_sql($filters)
+{
+    $limit = (int) ($filters['limit'] ?? 1000);
+
+    return ($limit === 0) ? '' : (' LIMIT ' . max(1, min(5000, $limit)));
+}
+
+/**
  * The expenses of a period, newest first.
  *
  * @param array $filters  from, to (Y-m-d), category_id, status, query, limit
+ *                        (erp_expenses_limit_sql())
  * @return array
  */
 function erp_expenses_list($filters = array())
@@ -638,15 +654,13 @@ function erp_expenses_list($filters = array())
     }
 
     $where = erp_expenses_where($filters);
-    $limit = max(1, min(5000, (int) ($filters['limit'] ?? 1000)));
 
     return (array) db_items("SELECT e.*, c.name AS category_name, c.code AS category_code, t.name AS till_name
         FROM erp_expenses e
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         LEFT JOIN erp_cash_accounts t ON t.id = e.cash_account_id
         WHERE " . $where . "
-        ORDER BY e.expense_date DESC, e.id DESC
-        LIMIT " . $limit);
+        ORDER BY e.expense_date DESC, e.id DESC" . erp_expenses_limit_sql($filters));
 }
 
 /**

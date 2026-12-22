@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for ERP lists longer than the screen draws: the cheques and notes
- * list keeps the newest closed ones and says when it is cut.
+ * list keeps the newest closed ones and says when it is cut, and the
+ * expenses workbook holds every expense of the period.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once PG_FUNCTIONS_DIR . '/includes/erp/cheques.php';
+require_once PG_FUNCTIONS_DIR . '/includes/erp/expenses.php';
 
 // The open ones come first, soonest due first. A closed one is read for its
 // recent past: with the oldest first, a cut list lost every closed cheque of
@@ -41,4 +43,15 @@ function test_erp_cheques_list_says_when_it_is_cut()
 	pg_assert_contains("'limit' => \$list_limit + 1", $source, 'one more is asked for');
 	pg_assert_contains('erp_cheque_count(', $source, 'the matching ones are counted');
 	pg_assert_contains("' . \$output_cut_note . '", $source, 'the line stands under the list');
+}
+
+function test_erp_expenses_workbook_holds_every_expense()
+{
+	pg_assert_same(' LIMIT 1000', erp_expenses_limit_sql(array()), 'a screen that names no limit');
+	pg_assert_same(' LIMIT 1001', erp_expenses_limit_sql(array('limit' => 1001)), 'the list screen');
+	pg_assert_same(' LIMIT 5000', erp_expenses_limit_sql(array('limit' => 9000)), 'a screen never draws more');
+	pg_assert_same('', erp_expenses_limit_sql(array('limit' => 0)), 'the whole period');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_expenses.php');
+	pg_assert_contains("erp_expenses_list(\$filters + array('limit' => 0));", $source, 'the workbook asks for the whole period');
 }
