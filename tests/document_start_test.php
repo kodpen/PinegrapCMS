@@ -427,3 +427,28 @@ function test_document_rows_head_grows() {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_document_rows.js');
 	pg_assert_contains('<div class="pg-doc-head h-auto pb-4">', $source, 'the head grows with its lines');
 }
+
+// The paragraphs of one card or answer stay on lines of their own.
+function test_document_start_page_lines_apart()
+{
+	$result = document_start_test_node('var o = {make: make, node: n, src: function () { return ""; }};'
+		. 'out = [{id: "a", kind: "cards", heading: "Rooms", items: [{title: "Single", text: "One bed.\nA < B."}]}, {id: "b", kind: "questions", heading: "FAQ", items: [{question: "Parking?", answer: "Yes.\nIt is free."}]}]'
+		. '.map(function (r) { return texts({children: P.build([r], o)}, []); });');
+
+	if ($result !== null) {
+		pg_assert_same(array(array('Rooms', 'Single', 'One bed.<br>A &lt; B.'), array('FAQ', 'Parking?', 'Yes.<br>It is free.')), $result, 'a line each');
+	}
+}
+
+// A quotation without a name has no line for one (Bootstrap puts a dash
+// before it).
+function test_document_start_page_quote_without_a_name()
+{
+	$result = document_start_test_node('var o = {make: make, node: n, src: function () { return ""; }};'
+		. 'function lines(q) { var all = 0; (function go(x) { if (x.props && x.props.tag === "figcaption") all++; (x.children || []).forEach(go); })({children: P.build([{id: "a", kind: "testimonial", heading: "Guests", items: [q]}], o)}); return all; }'
+		. 'out = [lines({quote: "Lovely.", name: "", role: ""}), lines({quote: "Lovely.", name: "Ann", role: ""}), lines({quote: "Lovely.", name: "", role: "Guest"})];');
+
+	if ($result !== null) {
+		pg_assert_same(array(0, 1, 1), $result, 'no name, no line');
+	}
+}

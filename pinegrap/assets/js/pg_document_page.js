@@ -77,7 +77,8 @@
     function put(node, kind, text) {
         var n = contentOf(node, kind);
         if (n && text) {
-            n.props.text = escapeText(text);
+            // The paragraphs of one card or answer come apart by line breaks.
+            n.props.text = kind === 'paragraph' ? escapeText(text).replace(/\n/g, '<br>') : escapeText(text);
             n._filled = true;
         }
         return n;
@@ -213,10 +214,10 @@
         switch (row.kind) {
             case 'testimonial':
                 return plain(row, node, wrap(row.items.map(function (q) {
+                    var who = [q.name, q.role].filter(Boolean).join(', ');
                     return node('semantic', {tag: 'figure', cssClass: 'text-center mb-5'}, [
-                        node('semantic', {tag: 'blockquote', cssClass: 'blockquote'}, [node('content', {contentType: 'paragraph', text: escapeText(q.quote), cssClass: 'fs-4'})]),
-                        node('semantic', {tag: 'figcaption', cssClass: 'blockquote-footer mt-2'}, [node('content', {contentType: 'span', text: escapeText(q.name + (q.role ? ', ' + q.role : '')), cssClass: ''})])
-                    ]);
+                        node('semantic', {tag: 'blockquote', cssClass: 'blockquote'}, [node('content', {contentType: 'paragraph', text: escapeText(q.quote), cssClass: 'fs-4'})])
+                    ].concat(who ? [node('semantic', {tag: 'figcaption', cssClass: 'blockquote-footer mt-2'}, [node('content', {contentType: 'span', text: escapeText(who), cssClass: ''})])] : []));
                 })), 'Testimonial');
             case 'table':
             case 'prices':

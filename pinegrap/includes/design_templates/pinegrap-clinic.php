@@ -1121,7 +1121,7 @@ foreach ($doctors as $key => $d) {
 // What patients say.
 $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     return $col(array(
-        $el('figure', 'h-100 p-4 rounded-4 border bg-body mb-0', lang('Testimonial'), array(
+        $el('figure', 'h-100 p-4 rounded-4 border bg-body mb-0', lang('Patient testimonial'), array(
             $stars(),
             $el('blockquote', 'mb-3', lang('Quote'), array($para($quote, 'mb-0'))),
             $el('figcaption', 'small', lang('Author'), array(
