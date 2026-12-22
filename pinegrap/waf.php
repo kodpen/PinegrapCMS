@@ -2827,7 +2827,14 @@ function waf_scan_value($name, $value, array &$result)
                 continue;
             }
 
-            $result['score'] += $rule['score'];
+            // An ambiguous rule corroborates another one, never itself: its
+            // score counts once a request. A search word is read again in the
+            // request line and the referrer, and a site's cookies repeat
+            // their format, so one weak signal added up to a refusal.
+            if (($rule['score'] > WAF_THRESHOLD_HIGH) || !in_array($rule['id'], array_column($result['hits'], 'id'), true)) {
+                $result['score'] += $rule['score'];
+            }
+
             $result['hits'][] = array(
                 'id'      => $rule['id'],
                 'cat'     => $rule['cat'],

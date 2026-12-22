@@ -146,3 +146,31 @@ function test_waf_rule_matching_command_words_in_a_sentence()
 		waf_rule_matching_test_refused($value);
 	}
 }
+
+// A rule that is ambiguous alone counts once a request: the word a visitor
+// searched for stands in the parameter, the address and the referrer, and a
+// site's cookies share a format.
+function test_waf_rule_matching_a_weak_rule_counts_once()
+{
+	$address = 'https://example.com/search?q=' . rawurlencode('dog behaviour: barking');
+
+	$requests = array(
+		array('get' => array('q' => 'dog behaviour: barking'), 'uri' => '/search?q=' . rawurlencode('dog behaviour: barking'), 'referer' => $address),
+		array('get' => array('q' => 'window.location'), 'uri' => '/search?q=window.location'),
+		array('cookie' => array('theme' => '{"color":"#fff"}', 'chat' => '{"color":"#000"}', 'bar' => '{"bg":"#eee"}')),
+	);
+
+	foreach ($requests as $request) {
+		$result = waf_rule_matching_test_scan($request);
+		pg_assert_true($result['score'] > 0 && $result['score'] <= WAF_THRESHOLD_HIGH, waf_rule_matching_test_note(json_encode($request), $result));
+		pg_assert_true(count($result['hits']) > 1, 'every place is still reported');
+	}
+
+	// Two different weak signals still confirm each other, and a conclusive
+	// rule counts wherever it is met.
+	$result = waf_rule_matching_test_scan(array('get' => array('x' => 'eval(base64_decode(y))')));
+	pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note('two weak rules', $result));
+
+	$result = waf_rule_matching_test_scan(array('post' => array('a' => '<script>', 'b' => '<script>')));
+	pg_assert_same(20, $result['score'], 'a conclusive rule in two fields');
+}
