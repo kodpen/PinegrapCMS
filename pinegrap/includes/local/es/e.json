@@ -3298,5 +3298,10 @@
     "expired": "caducado",
     "explore": "explorar",
     "export": "exportación",
-    "export, markdown, attachments": "exportación, markdown, archivos adjuntos"
+    "export, markdown, attachments": "exportación, markdown, archivos adjuntos",
+    "exported the {var:1} list to Excel ({var:2} rows)": "exportó la lista {var:1} a Excel ({var:2} filas)",
+    "extra cost, variation, change, fixed price": "costo adicional, variación, cambio, precio fijo",
+    "extra person, child, dog, pet, car, firewood, included": "persona adicional, niño, perro, mascota, vehículo, leña, incluido",
+    "extra test, add, package": "análisis adicional, añadir, paquete",
+    "extras": "extras"
 }
