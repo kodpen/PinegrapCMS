@@ -223,9 +223,10 @@ function ws_wtable_import_date($text)
 }
 
 /**
- * A tick as written in a file: yes, no, true, false, evet, hayır, doğru,
- * yanlış, x, ✓,
- * and 1 or 0 when $digits is set. Null when it is none of them.
+ * A tick as written in a file: yes or no in any panel language
+ * (pg_yes_no_words()), true or false as a spreadsheet writes them in those
+ * languages, x, ✓, and 1 or 0 when $digits is set. Null when it is none of
+ * them.
  *
  * @param string $text
  * @param bool   $digits
@@ -233,10 +234,12 @@ function ws_wtable_import_date($text)
  */
 function ws_wtable_import_checkbox($text, $digits = true)
 {
-    // DOĞRU and YANLIŞ are what Turkish Excel writes for TRUE and FALSE;
+    // DOĞRU and YANLIŞ are what Turkish Excel writes for TRUE and FALSE,
+    // WAHR, VERDADERO and VRAI the German, Spanish and French ones;
     // mb_strtolower() makes YANLIŞ "yanliş" (I lowers to a dotted i).
-    $words = array('yes' => true, 'no' => false, 'true' => true, 'false' => false, 'evet' => true, 'hayır' => false, 'hayir' => false,
-        'doğru' => true, 'yanlış' => false, 'yanliş' => false, 'x' => true, '✓' => true, '✔' => true);
+    $words = pg_yes_no_words() + array('true' => true, 'false' => false, 'doğru' => true, 'yanlış' => false, 'yanliş' => false,
+        'wahr' => true, 'falsch' => false, 'verdadero' => true, 'falso' => false, 'vrai' => true, 'faux' => false,
+        'x' => true, '✓' => true, '✔' => true);
     $key = mb_strtolower(trim((string) $text));
 
     if (isset($words[$key])) {

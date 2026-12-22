@@ -647,7 +647,9 @@ function ws_wtable_screen_date_text($value, $date_format, $time_format)
     $timed = (strlen($value) > 10);
     $moment = DateTime::createFromFormat($timed ? '!Y-m-d H:i' : '!Y-m-d', $value, new DateTimeZone('UTC'));
 
-    if (!$moment) {
+    // A day or an hour that is none rolls over to another (30 February to
+    // 2 March): it stays as stored.
+    if (!$moment || ($moment->format($timed ? 'Y-m-d H:i' : 'Y-m-d') !== $value)) {
         return $value;
     }
 
@@ -846,12 +848,15 @@ function ws_wtable_export_list_text($items)
 
 /**
  * A table as the Excel download's heading and rows: one heading per column
- * (a money column's currency after its name, unless another column is called
- * just that), then every row in the table's order. Pure.
+ * (the currency of a money column, or of money a lookup or rollup shows,
+ * after its name, unless another column is called just that), then every row
+ * in the table's order. Pure.
  *
  * @param array $columns column id => column (ws_wtable_columns())
  * @param array $rows    ws_wtable_rows()
- * @param array $people  user id => brief (name), for person cells
+ * @param array $people  user id => brief (name), for person cells, with the
+ *                       linked rows' texts (ws_wtable_people_with_links())
+ *                       and the columns lookups show (ws_wtable_people_with_lookups())
  * @return array headings (string[]), rows (lists of values)
  */
 function ws_wtable_export_sheet($columns, $rows, $people = array())
@@ -864,18 +869,27 @@ function ws_wtable_export_sheet($columns, $rows, $people = array())
     }
 
     foreach ($columns as $column) {
-        $currency = (string) ($column['options']['currency'] ?? '');
-        $heading = (string) $column['name'] . ((($column['type'] === 'money') && ($currency !== '')) ? ' (' . $currency . ')' : '');
+        $shown = ws_wtable_joined_type($column['type']) ? ws_wtable_lookup_target_of($column, $people) : $column;
+        $currency = (string) ($shown['options']['currency'] ?? '');
+        $heading = (string) $column['name'] . (((($shown['type'] ?? '') === 'money') && ($currency !== '')) ? ' (' . $currency . ')' : '');
         $headings[] = isset($names[mb_strtolower($heading)]) ? (string) $column['name'] : $heading;
     }
 
     $lines = array();
+    $linked = (array) ($people[WS_WTABLE_LINKS_KEY] ?? array());
 
     foreach ($rows as $row) {
         $line = array();
         $errors = (array) ($row['formula_errors'] ?? array());
 
         foreach ($columns as $column_id => $column) {
+            // An unticked linked box and no linked row both leave a lookup's
+            // cell out: only the first is a No.
+            if (($column['type'] === 'lookup') && !isset($linked[(int) ($row['cells'][(string) ws_wtable_lookup_parts($column)[0]] ?? 0)])) {
+                $line[] = '';
+                continue;
+            }
+
             $line[] = ws_wtable_export_cell($column, $row['cells'][$column_id] ?? null, $people, isset($errors[$column_id]) ? (string) $errors[$column_id] : null);
         }
 
