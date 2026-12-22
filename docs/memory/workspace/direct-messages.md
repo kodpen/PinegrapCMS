@@ -14,7 +14,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 
 ## What are the gates?
 - `ws_can_read_channel()`: membership, `ws_direct_on()`, no application but the own API session (`api/api-workspace-directs.md`); no inspection.
-- `ws_can_post_channel()`: also not archived and the other person still of the team, else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
+- `ws_can_post_channel()`: also not archived and the other person still of the team and not disabled (`ws_direct_reachable()`; `ws_rights()` alone still calls a disabled account a member), else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
 - These gates live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
 - Actions: `ws_direct_action_classes()` classes each action as `message`, `item` or `manage`; only `message` answers, the rest say "A direct message takes messages only.", an action not classed too. Checked in `ws_action_channel()` by `ws_action_current()`, and before the switch of `ws_handle_action()` for item/manage actions naming a direct message by `channel_id` or `message_id` (`ws_direct_request_refusal()`).
 - `message`: send, edit/delete one's own, react, forward, files and groups, file edits, the files list, saved replies, notify choice, search, sync, calls, person card. Pins, highlights, checklist ticks and new documents are refused.

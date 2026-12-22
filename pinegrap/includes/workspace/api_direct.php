@@ -340,7 +340,7 @@ function ws_api_directs_open($params)
         api_fail(403, 'forbidden', lang('Direct messages are not switched on.'));
     }
 
-    if (!ws_direct_can_pair($viewer, ws_rights_for_id($user_id))) {
+    if (!ws_direct_can_pair($viewer, ws_rights_for_id($user_id)) || !ws_direct_reachable($user_id)) {
         api_fail_validation(lang('You cannot write to this person.'), 'user_id');
     }
 
