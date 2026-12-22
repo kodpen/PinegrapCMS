@@ -210,3 +210,33 @@ function test_the_four_footers_contact_lines_hold_no_block()
 		pg_assert_same(array(), $inside, "$name: no block element inside a paragraph");
 	}
 }
+
+// The page that asks for a booking and the page of one booking request had
+// one Turkish address, so Publish numbered the second ("-2"). No two pages
+// of these templates share a name in Turkish.
+function test_the_four_templates_page_names_differ_in_turkish()
+{
+	$words = _test_pfcf_turkish();
+	foreach (array('pinegrap-pharmacy', 'pinegrap-ferry', 'pinegrap-coworking', 'pinegrap-florist') as $name) {
+		$seen = array();
+		foreach (_tpl_threads_tpl($name)['pages'] as $page) {
+			$slug = isset($words[$page['name']]) ? $words[$page['name']] : $page['name'];
+			$seen[$slug][] = $page['key'];
+		}
+		$twice = array_filter($seen, function ($keys) { return count($keys) > 1; });
+		pg_assert_same(array(), $twice, "$name: each page has its own Turkish address");
+	}
+}
+
+// The Turkish language files as one list.
+function _test_pfcf_turkish()
+{
+	static $words = null;
+	if ($words === null) {
+		$words = array();
+		foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+			$words += (array) json_decode((string) file_get_contents($file), true);
+		}
+	}
+	return $words;
+}
