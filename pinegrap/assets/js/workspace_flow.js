@@ -17866,29 +17866,50 @@
             state.runs = list = { flow: flow.id, items: [], next: null, loading: false, error: '' };
         }
 
+        loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {}), more, function () {
+            return (state.runs === list) && (state.panel === 'runs') && !state.run && (!state.selected || state.outline);
+        });
+    }
+
+    // A page of runs read into its list, the flow's (loadRuns()) or a
+    // count's (loadCountRuns()); more: the page after those listed. shown()
+    // says whether the side panel still shows this very list: the answer of
+    // one replaced, closed or covered by a box's settings meanwhile draws nothing, says nothing and
+    // leaves the focus alone.
+    function loadRunList(list, query, more, shown) {
+        if (list.loading) {
+            return;
+        }
+
         list.loading = true;
         list.error = '';
+        list.more = !!more;
 
-        K.api('ws_flow_runs_list', Object.assign({ flow_id: flow.id, before_id: more ? (list.next || 0) : 0 }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {})).then(function (data) {
+        K.api('ws_flow_runs_list', Object.assign({ before_id: more ? (list.next || 0) : 0 }, query)).then(function (data) {
             var runs = data.runs || [];
 
             list.items = more ? list.items.concat(runs) : runs;
             list.next = data.next || null;
+            list.read = true;
 
             // The older page's first run takes the focus from the button
             // that brought it, which may be gone.
-            if (more && runs.length) {
+            if (more && runs.length && shown()) {
                 state.refocus = 'run-' + runs[0].id;
             }
         }).catch(function (error) {
-            // Kept for the side panel, which says it in place of "has not
-            // run yet" while nothing is listed (runsSide()).
+            // Kept for the side panel, which says it with a way to load
+            // again (sideRunList()).
             list.error = (error && error.message) || t('error_generic');
-            K.fail(error);
+
+            if (shown()) {
+                state.refocus = more ? 'runs-retry' : state.refocus;
+                K.fail(error);
+            }
         }).then(function () {
             list.loading = false;
 
-            if ((state.runs === list) && (state.panel === 'runs') && !state.run) {
+            if (shown()) {
                 keepFocus(function () { drawSettings(true); });
             }
         });
@@ -17957,27 +17978,59 @@
             ui.side.appendChild(runsFilterLine(list));
         }
 
-        // A load that failed is not "has not run yet": the reason, and a
-        // way to load the list again. The redraw shows "Loading…" at once,
-        // which loadRuns() itself does not draw.
-        if (!list.items.length && list.error && !list.loading) {
-            var failed = el('p', 'small fg-danger', t('fl_runs_failed') + ' ' + list.error);
+        var more = sideRunList(list, head, {
+            none: t('fl_runs_none'),
+            more: 'pg-button pg-button-ghost pg-button-sm',
+            load: loadRuns,
+            row: function (run, item) {
+                var top = el('span', 'wsf-run-item-top');
+
+                top.appendChild(runBadge(RUN_STATES, run.status));
+                top.appendChild(el('span', 'fw-semibold', t('fl_run_name', run.id)));
+                top.appendChild(el('span', 'ms-auto small fg-secondary', t('fl_run_version', run.version)));
+                item.appendChild(top);
+                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
+                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
+                item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
+            }
+        });
+
+        if (more) {
+            ui.side.appendChild(more);
+        }
+    }
+
+    // A list of runs under its title (head) in the side panel, each opening
+    // its run. own is what the list has of its own: none, its words for no
+    // run; row(run, item), which fills a run's button; load(more), which
+    // reads a page; more, the look of its "more" button. That button is given
+    // back for the caller to place, null when there is no older page.
+    function sideRunList(list, head, own) {
+        // A load that failed is not "none": the reason, and a way to do the
+        // same load again. The redraw shows "Loading…" at once, which the
+        // load itself does not draw.
+        var failure = function () {
+            var line = el('p', 'small fg-danger', t('fl_runs_failed') + ' ' + list.error);
             var retry = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-1', t('fl_retry'), '');
 
             retry.setAttribute('data-refocus', 'runs-retry');
             retry.addEventListener('click', function () {
-                loadRuns(false);
-                state.refocus = 'runs-title';
+                own.load(list.more);
+                state.refocus = head.getAttribute('data-refocus');
                 drawSettings();
             });
-            failed.appendChild(retry);
-            ui.side.appendChild(failed);
-            return;
-        }
+            line.appendChild(retry);
+            ui.side.appendChild(line);
+        };
 
         if (!list.items.length) {
-            ui.side.appendChild(el('p', 'small fg-secondary', list.loading ? t('loading') : t('fl_runs_none')));
-            return;
+            if (list.error) {
+                failure();
+            } else {
+                ui.side.appendChild(el('p', 'small fg-secondary', (list.loading || !list.read) ? t('loading') : own.none));
+            }
+
+            return null;
         }
 
         var rows = el('ul', 'list-unstyled mb-3 wsf-run-list');
@@ -17986,18 +18039,11 @@
 
         list.items.forEach(function (run) {
             var item = el('button', 'wsf-run-item');
-            var top = el('span', 'wsf-run-item-top');
 
             item.type = 'button';
             item.disabled = !!state.opening[run.id];
             item.setAttribute('data-refocus', 'run-' + run.id);
-            top.appendChild(runBadge(RUN_STATES, run.status));
-            top.appendChild(el('span', 'fw-semibold', t('fl_run_name', run.id)));
-            top.appendChild(el('span', 'ms-auto small fg-secondary', t('fl_run_version', run.version)));
-            item.appendChild(top);
-            item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
-            item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
-            item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
+            own.row(run, item);
             item.addEventListener('click', function () {
                 openRun(run.id);
             });
@@ -18006,23 +18052,31 @@
 
         ui.side.appendChild(rows);
 
-        if (list.next) {
-            var more = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_runs_more'), 'bi-chevron-down');
-
-            more.setAttribute('data-refocus', 'runs-more');
-            more.disabled = list.loading;
-            more.addEventListener('click', function () {
-                more.disabled = true;
-                loadRuns(true);
-            });
-            ui.side.appendChild(more);
+        if (list.error) {
+            failure();
         }
+
+        // Where the older page failed, its Try again stands for the button.
+        if (!list.next || (list.error && list.more)) {
+            return null;
+        }
+
+        var more = K.lookButton(own.more, t('fl_runs_more'), 'bi-chevron-down');
+
+        more.setAttribute('data-refocus', 'runs-more');
+        more.disabled = list.loading;
+        more.addEventListener('click', function () {
+            more.disabled = true;
+            own.load(true);
+        });
+
+        return more;
     }
 
     // A run from the list, read with its boxes, then shown: only while it is
     // still the one asked for last and the list is still open. Its button
     // is disabled while the request runs, drawn so again if the list is
-    // redrawn meanwhile (runsSide()).
+    // redrawn meanwhile (sideRunList()).
     function openRun(id) {
         var seq = ++state.openSeq;
         var busy = function (on) {
@@ -19430,30 +19484,12 @@
         var chosen = counts && counts.chosen;
         var list = counts && counts.list;
 
-        if (!chosen || !list || list.loading) {
+        if (!chosen || !list) {
             return;
         }
 
-        list.loading = true;
-        list.error = '';
-
-        K.api('ws_flow_runs_list', { flow_id: counts.flow, before_id: more ? (list.next || 0) : 0, node: chosen.node, state: chosen.state, days: chosen.days }).then(function (data) {
-            var runs = data.runs || [];
-
-            list.items = more ? list.items.concat(runs) : runs;
-            list.next = data.next || null;
-
-            if (more && runs.length) {
-                state.refocus = 'run-' + runs[0].id;
-            }
-        }).catch(function (error) {
-            list.error = (error && error.message) || t('error_generic');
-        }).then(function () {
-            list.loading = false;
-
-            if ((state.counts === counts) && (counts.list === list) && (state.panel === 'counts') && !state.run) {
-                keepFocus(function () { drawSettings(true); });
-            }
+        loadRunList(list, { flow_id: counts.flow, node: chosen.node, state: chosen.state, days: chosen.days }, more, function () {
+            return (state.counts === counts) && (counts.list === list) && countShown();
         });
     }
 
@@ -19498,62 +19534,31 @@
             ui.side.appendChild(el('p', 'small fg-secondary mb-2', t('fl_counts_days_n', chosen.days)));
         }
 
-        if (!list.items.length) {
-            var line = el('p', 'small ' + (list.error ? 'fg-danger' : 'fg-secondary'), list.error || (list.loading ? t('loading') : t('fl_counts_none')));
+        var more = sideRunList(list, head, {
+            none: t('fl_counts_none'),
+            more: 'pg-button pg-button-quiet pg-button-sm',
+            load: loadCountRuns,
+            row: function (run, item) {
+                var row = el('span', 'wsf-run-item-top');
+                var said = countRunLine(run);
 
-            if (list.error && !list.loading) {
-                var retry = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-1', t('fl_retry'));
+                row.appendChild(el('span', 'fw-semibold text-truncate', run.about || t('fl_run_name', run.id)));
+                row.appendChild(K.icon('bi-chevron-right', 'ms-auto fg-secondary'));
+                item.appendChild(row);
 
-                retry.setAttribute('data-refocus', 'counts-retry');
-                retry.addEventListener('click', function () {
-                    state.refocus = 'counts-title';
-                    loadCountRuns(false);
-                    drawSettings();
-                });
-                line.appendChild(retry);
+                if (said) {
+                    item.appendChild(el('span', 'wsf-run-item-line', said));
+                }
             }
+        });
 
-            ui.side.appendChild(line);
+        if (!list.items.length) {
             return;
         }
 
-        var rows = el('ul', 'list-unstyled mb-3 wsf-run-list');
-
-        rows.setAttribute('aria-labelledby', head.id);
-        list.items.forEach(function (run) {
-            var item = el('button', 'wsf-run-item');
-            var row = el('span', 'wsf-run-item-top');
-            var said = countRunLine(run);
-
-            item.type = 'button';
-            item.disabled = !!state.opening[run.id];
-            item.setAttribute('data-refocus', 'run-' + run.id);
-            row.appendChild(el('span', 'fw-semibold text-truncate', run.about || t('fl_run_name', run.id)));
-            row.appendChild(K.icon('bi-chevron-right', 'ms-auto fg-secondary'));
-            item.appendChild(row);
-
-            if (said) {
-                item.appendChild(el('span', 'wsf-run-item-line', said));
-            }
-
-            item.addEventListener('click', function () {
-                openRun(run.id);
-            });
-            rows.appendChild(el('li')).appendChild(item);
-        });
-        ui.side.appendChild(rows);
-
         var foot = el('div', 'd-flex flex-wrap align-items-center gap-2');
 
-        if (list.next) {
-            var more = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_runs_more'), 'bi-chevron-down');
-
-            more.setAttribute('data-refocus', 'counts-more');
-            more.disabled = list.loading;
-            more.addEventListener('click', function () {
-                more.disabled = true;
-                loadCountRuns(true);
-            });
+        if (more) {
             foot.appendChild(more);
         }
 
