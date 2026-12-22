@@ -2570,12 +2570,29 @@ function waf_rules()
 
         // ── Remote code execution ────────────────────────────────────────
         // A command in lower case after a separator: a shell has no CAT, ID
-        // or CP ("; CP 28013" is a postcode). cat and ping are also words,
-        // so they need a shell argument (an option, a path, a file name, a
-        // variable, a quote, a redirection, an address, an IP or a file the
-        // probes read): "; ping atarsaniz" and "| cat ve kopek" go on in words.
+        // or CP ("; CP 28013" is a postcode). Some commands are also words,
+        // and after a semicolon or a bar, which prose uses too, they need
+        // what only a shell gives them:
+        // - cat, ping: an option, a path, a file name, a variable, a quote, a
+        //   redirection, an address, an IP or a file the probes read ("; ping
+        //   atarsaniz" and "| cat ve kopek" go on in words);
+        // - python, perl, ruby, bash, curl, dig: an option, a path, a script or
+        //   host name, a variable or a redirection ("PHP | python | ruby" is a
+        //   list of skills, "elmas; ruby; safir" of stones); reading what a
+        //   download or an echo hands them counts by itself;
+        // - id: the end of the command, an option or an account ("; id 99812"
+        //   is an order number);
+        // - rm, cp: anything but a number ("; cp 28013 madrid", "; rm 204").
         array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10,
-              're'  => '/(?:;|\||&&|\$\(|`|%0[aA])\s*(?:(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)(?:\s|$|[;|&`)])|(?:cat|ping)\s+(?:[\-+\/~.$\'"<>|&`*]|\d+\.\d+|[a-z]+:\/\/|[\w\-]*[.\/][\w\-.\/]*|(?:passwd|shadow|hosts|group|flag\w*|index\w*|config\w*|id_rsa|\*)\b))/'),
+              're'  => '/(?:&&|\$\(|`|%0[aA])\s*(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*(?:\s|$|[;|&`)])'
+                     . '|(?:;|\|)\s*(?:'
+                     . '(?:ls|pwd|whoami|uname|wget|nc|netcat|sh|chmod|chown|mv|nslookup)(?:\s|$|[;|&`)])'
+                     . '|id(?:\s*(?:$|[;|&`)<>])|[ \t]*[\r\n]|\s+(?:\d?[<>]|#(?!\s?\d)|-[a-zA-Z]|\$|(?:root|www-data|apache|nginx|nobody|mysql)\b))'
+                     . '|(?:rm|cp)(?:\s++(?!\d+(?:[\s.,]|$))|$|[;|&`)])'
+                     . '|(?:python|perl|ruby|bash|curl|dig)[\d.]*\s+(?:--?[a-zA-Z]|[\'"]?(?:[a-z]+:\/\/|~?\/[\w.]|\.{1,2}\/|\d+\.\d+\.\d|[a-z_][\w\-\/]*\.[a-z][\w.\-\/]*|localhost\b)|\$[\w({]|<{2,}|[<>+@]\s*[\w\/(&])'
+                     . ')'
+                     . '|(?:;|\||&&|\$\(|`|%0[aA])\s*(?:cat|ping)\s+(?:[\-+\/~.$\'"<>|&`*]|\d+\.\d+|[a-z]+:\/\/|[\w\-]*[.\/][\w\-.\/]*|(?:passwd|shadow|hosts|group|flag\w*|index\w*|config\w*|id_rsa|\*)\b)'
+                     . '|\b(?:curl|wget|fetch|echo|printf|cat|base64)\s[^|;]{1,300}\|\s*(?:python|perl|ruby|bash)[\d.]*(?:\s|$|[;|&`)])/'),
         // Split by certainty: these names are never ordinary prose when
         // called with code: a quote, a variable, a backtick, a cast, another
         // call, or a bare name straight after the bracket (system(id)).
