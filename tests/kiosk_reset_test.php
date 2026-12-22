@@ -15,13 +15,6 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-if (!defined('PATH')) {
-	define('PATH', '/');
-}
-if (!defined('SOFTWARE_DIRECTORY')) {
-	define('SOFTWARE_DIRECTORY', 'pinegrap');
-}
-
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php')) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php';
 }
@@ -100,8 +93,8 @@ function test_kiosk_start_url_names_only_the_settings_that_differ()
 {
 	$defaults = array('url' => '', 'inactivity_time' => 30, 'dialog_message' => 'Go on?');
 
-	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', pg_kiosk_start_url(array('enabled' => true, 'inactivity_time' => '30', 'dialog_message' => 'Go on?'), $defaults), 'defaults');
-	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php?url=%2Fblog&inactivity_time=90', pg_kiosk_start_url(array('url' => '/blog', 'activity' => true, 'inactivity_time' => '90', 'dialog_message' => 'Go on?'), $defaults), 'the others');
+	pg_assert_same('/pinegrap/kiosk.php', pg_kiosk_start_url('/pinegrap/kiosk.php', array('enabled' => true, 'inactivity_time' => '30', 'dialog_message' => 'Go on?'), $defaults), 'defaults');
+	pg_assert_same('/pinegrap/kiosk.php?url=%2Fblog&inactivity_time=90', pg_kiosk_start_url('/pinegrap/kiosk.php', array('url' => '/blog', 'activity' => true, 'inactivity_time' => '90', 'dialog_message' => 'Go on?'), $defaults), 'the others');
 }
 
 function test_kiosk_reset_is_not_held_up_by_an_unsaved_text_question()

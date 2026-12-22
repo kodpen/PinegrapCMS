@@ -1218,7 +1218,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
             $output_kiosk_javascript .= pg_kiosk_leave_script() . pg_kiosk_keep_alive_script(
                 PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
-                pg_kiosk_start_url($_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], pg_kiosk_defaults()),
                 (int) ini_get('session.gc_maxlifetime')
             );
         }

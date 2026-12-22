@@ -125,11 +125,12 @@ function pg_kiosk_defaults()
  * The address that starts the same kiosk again: only the settings that differ
  * from the defaults are in it. Pure.
  *
+ * @param string $kiosk_url the address of kiosk.php
  * @param array $settings $_SESSION['software']['kiosk']
  * @param array $defaults pg_kiosk_defaults()
  * @return string
  */
-function pg_kiosk_start_url($settings, $defaults)
+function pg_kiosk_start_url($kiosk_url, $settings, $defaults)
 {
     $parameters = array();
 
@@ -142,7 +143,7 @@ function pg_kiosk_start_url($settings, $defaults)
     }
 
     return build_url(array(
-        'url' => PATH . SOFTWARE_DIRECTORY . '/kiosk.php',
+        'url' => $kiosk_url,
         'parameters' => $parameters));
 }
 

@@ -166,7 +166,7 @@ switch ($_GET['action'] ?? '') {
         }
 
         // Remember the address that starts this kiosk again before we clear session.
-        $init_url = pg_kiosk_start_url($_SESSION['software']['kiosk'], $defaults);
+        $init_url = pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], $defaults);
 
         // The kiosk is shared, so the next customer starts without what this
         // one left in the browser beside the session.
