@@ -282,6 +282,8 @@ function ws_change_reader_name($viewer, $type, $id)
         case 'campaign':
         case 'contact_group':
         case 'event_location':
+        case 'glossary_term':
+        case 'group_members':
             $record = ws_change_allowed($viewer, $type, $id) ? ws_change_record($type, $id) : null;
             break;
     }

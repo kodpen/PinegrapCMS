@@ -36,13 +36,15 @@ function translations_hunt_test_body($file, $name)
 function test_translations_api_glossary_save_refuses_a_repeat()
 {
 	$body = translations_hunt_test_body('includes/translate/api.php', 'translate_api_glossary_save');
-	$check = strpos($body, 'pg_tr_glossary_duplicate(');
+	$check = strpos($body, 'pg_tr_glossary_repeat(');
+	$repeat = translations_hunt_test_body('includes/translate/glossary.php', 'pg_tr_glossary_repeat');
 	$rehearsal = strpos($body, 'api_dry_run_stop(');
 
 	pg_assert_true($check !== false, 'the save looks for a repeat as the screen does');
 	pg_assert_true(strpos($body, "'duplicate_term'") !== false, 'a repeat is refused with duplicate_term');
 	pg_assert_true(($check !== false) && ($check < $rehearsal), 'a rehearsal makes the check too');
-	pg_assert_true(strpos($body, "language IN ('', '") !== false, 'a term for one language is held against the every-language ones');
+	pg_assert_true(strpos($repeat, 'pg_tr_glossary_duplicate(') !== false, 'compared as the screen compares');
+	pg_assert_true(strpos($repeat, "language IN ('', '") !== false, 'a term for one language is held against the every-language ones');
 }
 
 // The Suspicious tile carries the class countState() moves.
