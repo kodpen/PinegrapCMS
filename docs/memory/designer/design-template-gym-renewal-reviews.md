@@ -6,6 +6,7 @@ module: designer
 
 ## What did 1.2.0 add?
 - Catalog (`members.php`): after the three plans, `GYM-UNLIMITED-MONTHLY` "Unlimited, Renewed Monthly": Unlimited's prices, `'recurring' => array('period' => 'Monthly')`, `membership_days` 31 (a long month leaves no gap day between two charges), not shipped. It sits in the Memberships group, so Buy a Membership lists it with the plans.
+- The catalog's `details` are one text for every product (the plans, the renewed plan, the gift cards), so each line names what it is about.
 - Buy a Membership's How It Works: a "Rather not buy every month?" box (`#gy-monthly-renewal`, a search section).
 - Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`, no `email_page`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, `requires` ecommerce) in a `py-5 border-top` section `#gy-reviews` under `product_detail`, fading in (`$fx`), as Marketplace 1.1.0 ([[design-template-market-reviews-favourites]]).
 - My Account: "My Subscriptions" and the `subscriptions` section (pause, resume, cancel forms of [[account-subscription-credit-open-blocks]]) above My Orders, both under `has_subscriptions`.
