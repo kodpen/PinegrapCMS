@@ -393,13 +393,18 @@ function ws_library_send($viewer, $channel, $file_id, $body = '', $options = arr
  * The channels a file may be sent to from the file manager: the ones this
  * person may write in, as the sidebar orders them.
  *
- * @param array $viewer
+ * @param array        $viewer
+ * @param array[]|null $briefs ws_channels_for(), read when not given
  * @return array[] id, name, icon, badge (ws_channel_icon_badge()), hex
  */
-function ws_library_channels($viewer)
+function ws_library_channels($viewer, $briefs = null)
 {
-    return ws_library_postable(ws_channels_for($viewer), function ($id) use ($viewer) {
-        return ws_can_post_channel($viewer, ws_channel($id));
+    $briefs = is_array($briefs) ? $briefs : ws_channels_for($viewer);
+    $channels = ws_channels_by_ids(array_column($briefs, 'id'));
+    ws_channels_can_read_ahead($viewer, $channels);
+
+    return ws_library_postable($briefs, function ($id) use ($viewer, $channels) {
+        return ws_can_post_channel($viewer, $channels[$id] ?? null);
     });
 }
 

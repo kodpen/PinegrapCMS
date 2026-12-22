@@ -10217,6 +10217,11 @@ function pg_design_template_prepare_from($tpl, $user)
         }
     };
     foreach ($tpl_pages as $p) $collect_shared($p['tree']);
+    // One placed on a page of the caller's own ('stood', the list a
+    // "Describe it" plan page takes from a capability) is made too.
+    foreach ($tpl_shared as $skey => $sdef) {
+        if (!empty($sdef['stood'])) $collect_shared(array('type' => 'shared_ref', 'props' => array('templateShared' => (string)$skey)));
+    }
     foreach ($tpl_widgets as $w) {
         if (isset($w['tree']) && is_array($w['tree'])) $collect_shared($w['tree']);
     }
@@ -10230,7 +10235,7 @@ function pg_design_template_prepare_from($tpl, $user)
         if (!$row) return array('ok' => false, 'error' => lang('The template\'s shared components could not be created.'));
         $shared[$skey] = $row;
         $row_trees['s:' . $skey] = $stree;
-        $shared_out[$skey] = array('id' => (int)$row['id'], 'name' => $row['name'], 'tree' => $stree);
+        $shared_out[$skey] = array('key' => (string)$skey, 'id' => (int)$row['id'], 'name' => $row['name'], 'tree' => $stree);
     }
 
     // Second pass, once every row exists: a widget or shared component

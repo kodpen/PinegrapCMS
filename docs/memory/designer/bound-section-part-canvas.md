@@ -25,6 +25,9 @@ description: A widget part the server fills, on the canvas: no text typed into i
 ## What name does the Data view part show?
 - "Data view (filled from the chosen Data table)", from `_sectionLabels` in the canvas draw: `_getSystemWidgetRegionType()` returns `form_list_view` for a Data widget, so `_sdSectionOptions()` is not reached.
 
+## Where are the widget's options while the part is selected?
+- One click away, by the widget switch under the identity row ([[widget-switch-in-options]]).
+
 ## Where is it tested?
 - `tests/designer_section_part_test.php` (both predicates under Node, the hooks); `tests/designer_delete_widget_ask_test.php` (`_sdWidgetDeleteCase()` under Node, the delete hooks).
 

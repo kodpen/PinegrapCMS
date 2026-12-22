@@ -27,7 +27,6 @@ function workspace_task_bin_census_allowed()
 	return array(
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
-		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count beside the "Deleted tasks" view counts the bin itself',
 		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',
 		'includes/fn/ws_task_bin.php::ws_task_bin_mine_sql'              => 'which channels have a task in the bin, for the reads of the bin',
 		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count on "Deleted tasks" counts the bin itself',

@@ -305,6 +305,53 @@
         return !!(window.matchMedia && window.matchMedia(DH.PHONE_QUERY).matches);
     }
 
+    // The roles of a control that is set where it stands.
+    var SET_IN_PLACE = ['switch', 'checkbox', 'radio', 'menuitemcheckbox', 'menuitemradio', 'option'];
+
+    /**
+     * Whether a node is a field that takes the keys pressed in it.
+     */
+    DH.isField = function (node) {
+        return !!node && (['INPUT', 'SELECT', 'TEXTAREA'].indexOf(node.tagName) !== -1 || !!node.isContentEditable);
+    };
+
+    /**
+     * Whether a press on `target`, in the box `root` that holds the slot
+     * while it stands in the phone's menu, closes that menu. A button or a link that
+     * acts does (the canvas's Versions, a row of Import's own menu). What
+     * works inside the menu does not: a field, a switch, a button that opens
+     * its own popover there (it carries aria-expanded), anything in such a
+     * popover that is a dialog (the Filter box), a control that is off.
+     */
+    DH.slotCloses = function (target, root) {
+        var control = null;
+
+        for (var node = target; node && node !== root; node = node.parentNode) {
+            var role = node.getAttribute('role');
+
+            if (role === 'dialog') {
+                return false;
+            }
+
+            if (control) {
+                continue;
+            }
+
+            if (DH.isField(node) || node.tagName === 'LABEL') {
+                return false;
+            }
+
+            if (node.tagName === 'BUTTON' || (node.tagName === 'A' && node.getAttribute('href') !== null) || role === 'button' || role === 'menuitem') {
+                control = node;
+            }
+        }
+
+        return !!control && !control.disabled
+            && control.getAttribute('aria-disabled') !== 'true'
+            && control.getAttribute('aria-expanded') === null
+            && SET_IN_PLACE.indexOf(control.getAttribute('role')) === -1;
+    };
+
     /**
      * Builds a head. Options (each part is drawn only when given):
      *   kind     {icon, tone, label}    the tile; tone is a .pg-tone-* name
@@ -585,6 +632,39 @@
             return item;
         }
 
+        // A slot control that acts closes the menu as a row does, before its
+        // own handler runs and with the focus on "⋯": what it opens then
+        // finds the menu gone and has a visible button to come back to.
+        function onSlotPress(event) {
+            if (!DH.slotCloses(event.target, event.currentTarget)) {
+                return;
+            }
+
+            var held = menuNode.contains(window.document.activeElement);
+
+            api.closeMenu();
+
+            if (held) {
+                moreButton.focus({ preventScroll: true });
+            }
+        }
+
+        // A window that gives the focus back to the slot control it was
+        // opened from (the canvas's Data and Languages) meets it hidden with
+        // the slot on a phone, and the focus was lost: "⋯" takes it there.
+        function handFocusOn(control) {
+            if (control.pgDocHeadFocus) {
+                return;
+            }
+
+            control.pgDocHeadFocus = true;
+            control.focus = function (how) {
+                var hidden = slot.contains(control) && !slot.getClientRects().length;
+
+                window.HTMLElement.prototype.focus.call(hidden ? moreButton : control, how);
+            };
+        }
+
         function onOutside(event) {
             if (moreWrap && !moreWrap.contains(event.target)) {
                 api.closeMenu();
@@ -595,6 +675,15 @@
             var items = Array.prototype.slice.call(menuNode.querySelectorAll('.pg-doc-head-menu-item:not(:disabled)'));
             var at = items.indexOf(window.document.activeElement);
             var onRow = !!(event.target && event.target.closest && event.target.closest('.pg-doc-head-menu-item'));
+            var inSlot = !!(slot && o.slot.contains(event.target));
+
+            // Escape in an open popover of the slot (Import's menu, the
+            // Filter box) closes that one, by its window's own handler; the
+            // next Escape is the menu's. A field keeps its arrows.
+            if ((inSlot && event.key === 'Escape' && o.slot.querySelector('[aria-expanded="true"]'))
+                || (inSlot && event.key !== 'Escape' && event.key !== 'Tab' && DH.isField(event.target))) {
+                return;
+            }
 
             // A key on a row is the menu's alone: the window behind would
             // take Delete or an arrow as its own (the canvas removed or
@@ -645,6 +734,10 @@
                 var redo = menuNode.querySelector('[data-row="redo"]');
 
                 holder.appendChild(o.slot);
+                holder.addEventListener('click', onSlotPress, true);
+                Array.prototype.forEach.call(holder.querySelectorAll('button, a[href]'), function (control) {
+                    handFocusOn(control);
+                });
                 menuNode.insertBefore(holder, redo ? redo.nextSibling : menuNode.firstChild);
             }
 

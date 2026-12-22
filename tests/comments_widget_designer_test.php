@@ -155,9 +155,8 @@ function test_comments_widget_designer_panel_wiring()
 	pg_assert_contains('_sdCommentsDisplaySect(', $ref, 'and the display options');
 
 	$props = comments_widget_designer_test_js_function($js, 'renderProperties');
-	pg_assert_contains('_sdCommentsSettingsShortcut(', $props, 'the shortcut is offered on inner nodes');
-	pg_assert_contains("'sd-cmt-settings'", $props, 'and opens the settings section');
-	pg_assert_contains("_sdOpenWidgetSection(sid, 'sd-sw-cf-source')", comments_widget_designer_test_js_function($js, '_cfOpenFormSettings'), 'the form shortcut shares the opener');
+	pg_assert_contains('_sdCommentsOffNote(', $props, 'the warning is drawn on inner nodes');
+	pg_assert_contains('_sdWidgetSwitchRow(', comments_widget_designer_test_js_function($js, '_sdPropsHead'), 'and the widget switch leads to the settings');
 
 	pg_assert_contains('_sdLivePreviewSchedule()', comments_widget_designer_test_js_function($js, '_setCmtVal'), 'a changed setting refreshes the live preview');
 	pg_assert_contains('_sdCommentSettingsChanged(', comments_widget_designer_test_js_function($js, 'bindPropEvents'), 'and redraws the canvas');
@@ -2679,7 +2678,7 @@ function test_comments_widget_designer_place_wiring()
 	}
 	pg_assert_same(2, substr_count($js, "_sdInsertAt(spot, n);\n                        selectedNode = n;") + substr_count($js, "_sdInsertAt(spot, n);\n                    selectedNode = n;"), 'both palette lists place an existing widget with a double click');
 	pg_assert_true(preg_match_all('/_sdInsertAt\(spot, n\);[\s\S]{0,500}?_sdCommentsOnForPlaced\(n\);/', $js) >= 2, 'and both ask');
-	pg_assert_contains('_sdCommentsOffWarn()', comments_widget_designer_test_js_function($js, '_sdCommentsSettingsShortcut'), 'the bar on a node inside the widget warns with the button');
+	pg_assert_contains('_sdCommentsOffWarn()', comments_widget_designer_test_js_function($js, '_sdCommentsOffNote'), 'the panel of a node inside the widget warns with the button');
 	pg_assert_contains('_sdCommentsOffWarn()', comments_widget_designer_test_js_function($js, '_sdCommentSettingsSect'), 'and so does the settings section');
 	pg_assert_contains('data-sd-cmt-on', comments_widget_designer_test_js_function($js, '_sdCommentsOffWarn'), 'the warning has the button');
 	pg_assert_true(strpos($js, "querySelectorAll('#sd-properties [data-sd-cmt-on]')") !== false, 'the button is bound');
