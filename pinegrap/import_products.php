@@ -233,7 +233,17 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($import_path);
+    $handle = pg_csv_open($import_path, $open_error);
+
+    if (!$handle) {
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+
+        if ($import_temp_path != '') { unlink($import_temp_path); }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+        exit();
+    }
+
     // An uploaded .csv file is read with the separator of its header line
     // (Excel in Turkish writes ';'); a converted spreadsheet is written with
     // commas.
