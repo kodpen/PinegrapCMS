@@ -269,3 +269,19 @@ function test_ws_ai_store_refund_is_shown_in_its_orders_currency()
 	pg_assert_contains(' · TRY', ws_ai_store_return_label(5, array('order_number' => '1002', 'charged_currency' => ''), true, 'TRY'), 'the base named beside the others');
 	pg_assert_same(lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array(5, '77'))), ws_ai_store_return_label(5, array('order_id' => 77), false, 'TRY'), 'one currency: not named');
 }
+
+// A return moved with what its screen moves it with: the return code of the
+// carrier named on an approval goes with it, and an empty carrier on a
+// parcel sent back does not clear the approval's.
+function test_ws_ai_store_return_options()
+{
+	$suggested = array('carrier' => 'ups', 'carrier_code' => 'UPS-1');
+	$codes = array('ups' => 'UPS-1', 'dhl' => 'DHL-7');
+
+	pg_assert_same(array('note' => 'Pack it well', 'carrier' => 'ups', 'carrier_code' => 'UPS-1'), ws_ai_store_return_options('approved', array('status' => 'approved', 'note' => 'Pack it well'), $suggested, $codes), 'no carrier: the screen\'s suggestion');
+	pg_assert_same(array('carrier' => 'dhl', 'carrier_code' => 'DHL-7'), ws_ai_store_return_options('approved', array('carrier' => 'dhl'), $suggested, $codes), 'a carrier named: its code');
+	pg_assert_same('', ws_ai_store_return_options('approved', array('carrier' => 'fedex'), $suggested, $codes)['carrier_code'], 'never another carrier\'s code');
+	pg_assert_same(array('tracking_number' => 'T1'), ws_ai_store_return_options('shipped', array('carrier' => '', 'tracking_number' => 'T1'), array(), array()), 'an empty carrier keeps the approval\'s');
+	pg_assert_same(array('carrier' => 'dhl'), ws_ai_store_return_options('shipped', array('carrier' => 'dhl'), array(), array()));
+	pg_assert_contains('ws_ai_store_return_options(', pg_test_function_source('ws_change_write_return'), 'the writer moves it with these');
+}

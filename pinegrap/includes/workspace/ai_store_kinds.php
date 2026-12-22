@@ -520,6 +520,46 @@ function ws_ai_store_cart_quote_refusal($action, $record, $values, $now)
 }
 
 /**
+ * What a return's move is made with, as its screen and POST /returns/{id}
+ * make it: an approval without a carrier takes the one the screen suggests,
+ * and one that names a carrier takes that carrier's latest return code, or
+ * the customer's mail would name a carrier and no code to send with; an
+ * empty carrier on a parcel sent back keeps the approval's. Pure.
+ *
+ * @param string $to
+ * @param array  $values
+ * @param array  $suggested pg_return_suggested_approval()
+ * @param array  $codes     carrier => code (pg_return_approval_codes())
+ * @return array note, carrier, carrier_code, tracking_number: those the move takes
+ */
+function ws_ai_store_return_options($to, $values, $suggested, $codes)
+{
+    $options = array();
+
+    foreach (array('note', 'carrier', 'tracking_number') as $name) {
+        if (isset($values[$name])) {
+            $options[$name] = (string) $values[$name];
+        }
+    }
+
+    if (($to !== 'approved') && isset($options['carrier']) && (trim($options['carrier']) === '')) {
+        unset($options['carrier']);
+    }
+
+    if ($to === 'approved') {
+        if (isset($options['carrier'])) {
+            $options['carrier'] = pg_return_carrier($options['carrier']);
+            $options['carrier_code'] = (string) ($codes[$options['carrier']] ?? '');
+        } else {
+            $options['carrier'] = (string) ($suggested['carrier'] ?? '');
+            $options['carrier_code'] = (string) ($suggested['carrier_code'] ?? '');
+        }
+    }
+
+    return $options;
+}
+
+/**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
  * mail) or pg_return_refund() (the payment service or a recorded refund,
@@ -561,19 +601,9 @@ function ws_change_write_return($viewer, $action, $record, $values)
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
-
-    foreach (array('note', 'carrier', 'tracking_number') as $name) {
-        if (isset($values[$name])) {
-            $options[$name] = (string) $values[$name];
-        }
-    }
-
-    // An approval sent without a carrier takes the one its screen suggests.
-    if (($to === 'approved') && !isset($options['carrier'])) {
-        $suggested = pg_return_suggested_approval($record);
-        $options['carrier'] = (string) ($suggested['carrier'] ?? '');
-        $options['carrier_code'] = (string) ($suggested['carrier_code'] ?? '');
-    }
+    $options += ws_ai_store_return_options($to, $values,
+        ($to === 'approved') ? pg_return_suggested_approval($record) : array(),
+        ($to === 'approved') ? pg_return_approval_codes(pg_return_previous_approvals($id)) : array());
 
     $done = pg_return_staff_move($id, $to, $options, (int) $viewer['id']);
 
