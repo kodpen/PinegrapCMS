@@ -1311,7 +1311,7 @@ function pg_explorer_write_base64($data, $destination)
 
         $chunk = base64_decode(substr($data, $offset, $chunk_size), true);
 
-        if (($chunk === false) || (fwrite($handle, $chunk) === false)) {
+        if (($chunk === false) || !pg_stream_write_all($handle, $chunk)) {
             fclose($handle);
             @unlink($destination);
             return false;
@@ -1321,7 +1321,10 @@ function pg_explorer_write_base64($data, $destination)
         $offset  = $offset + $chunk_size;
     }
 
-    fclose($handle);
+    if (!@fclose($handle)) {
+        @unlink($destination);
+        return false;
+    }
 
     return $written;
 }

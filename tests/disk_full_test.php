@@ -96,3 +96,19 @@ function test_disk_full_server_rules_are_kept()
 
 	pg_test_full_disk_clean($folder);
 }
+
+// A File Manager upload whose last piece did not fit is refused and removed.
+// It was stored cut off, with a record and a success message.
+function test_disk_full_upload_is_not_stored_cut_off()
+{
+	require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	$folder = pg_test_full_disk_folder();
+	$code = 'require PG_FUNCTIONS_DIR . "/view_folder_and_files_f.php"; $data = "data:text/plain;base64," . base64_encode(str_repeat("x", 20000));'
+		. ' echo json_encode(pg_explorer_write_base64($data, $argv[1]));';
+	$answer = pg_test_full_disk_run($code, array($folder . '/cut.txt'));
+
+	pg_assert_true(($answer === null) || ($answer === false), 'refused: ' . var_export($answer, true));
+	pg_assert_same(3, pg_explorer_write_base64('data:text/plain;base64,YWJj', $folder . '/whole.txt'), 'one that fits');
+	pg_assert_same(array('whole.txt' => 3), pg_test_full_disk_clean($folder), 'only the whole file is there');
+}
