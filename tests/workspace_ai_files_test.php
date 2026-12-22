@@ -208,3 +208,16 @@ function test_workspace_ai_file_cut_by_the_reader_is_cut()
 	$whole = ws_ai_file_text_answer(array('name' => 'list.csv', 'truncated_by_reader' => false), 'office', "1\ta\tb");
 	pg_assert_same(false, $whole['cut']);
 }
+
+// A locked PDF, or a file that is none, sent as a document is refused by the
+// model's service with the whole request: it is said in words instead.
+function test_workspace_ai_file_pdf_refusal()
+{
+	pg_assert_same('', ws_ai_file_pdf_refusal("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"));
+	pg_assert_same('', ws_ai_file_pdf_refusal("\r\n%PDF-1.7\n<< /EncryptMetadata false >>\n(About /Encryption)"), 'a word is no lock');
+	pg_assert_contains('locked', ws_ai_file_pdf_refusal("%PDF-1.4\ntrailer\n<< /Root 1 0 R /Encrypt 9 0 R >>\n%%EOF"));
+	pg_assert_contains('locked', ws_ai_file_pdf_refusal("%PDF-1.4\ntrailer\n<</Encrypt<</Filter/Standard>>/Root 1 0 R>>"));
+	pg_assert_contains('not a PDF', ws_ai_file_pdf_refusal('<html>Sign in</html>'));
+
+	pg_assert_contains('ws_ai_file_pdf_refusal(', pg_test_function_source('ws_ai_file_tool_run'));
+}

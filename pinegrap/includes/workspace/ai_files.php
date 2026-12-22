@@ -277,6 +277,30 @@ function ws_ai_file_pdf_part($message_id, $name)
 }
 
 /**
+ * Why a PDF's bytes are not sent as a document: it is locked (encrypted,
+ * with or without a password to open it), or no PDF at all. The model's
+ * service refuses the whole request for one. Pure.
+ *
+ * @param string $bytes
+ * @return string what the model is told, '' when it may be sent
+ */
+function ws_ai_file_pdf_refusal($bytes)
+{
+    $bytes = (string) $bytes;
+
+    if (strpos(substr($bytes, 0, 1024), '%PDF-') === false) {
+        return 'The file is named .pdf but is not a PDF, so it cannot be read here. Say so in your answer.';
+    }
+
+    // The trailer's key: a reference to the lock, or the lock itself.
+    if (preg_match('~/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)~', $bytes)) {
+        return 'The PDF is locked (encrypted), so it cannot be read here. Say so in your answer, and ask for a copy without the lock.';
+    }
+
+    return '';
+}
+
+/**
  * The bytes of a message's PDF, null when it is deleted, gone or past the
  * limit.
  *
@@ -547,6 +571,12 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
 
         if ($size > WS_AI_FILE_PDF_MAX) {
             return $answer + array('error' => 'The PDF is larger than ' . round(WS_AI_FILE_PDF_MAX / 1048576) . ' MB and cannot be read here. Say so in your answer.');
+        }
+
+        $refused = ws_ai_file_pdf_refusal((string) @file_get_contents($path));
+
+        if ($refused !== '') {
+            return $answer + array('error' => $refused);
         }
 
         if (!in_array($id, $shown, true)) {
