@@ -41,7 +41,7 @@ foreach ($courses as $c) $course_titles[] = $c['title'];
 $enrol_choices = array_merge($course_titles, array($membership['title'], lang('Training for a team')));
 $payments = array(lang('Invoice to my company'), lang('Bank transfer'), lang('Not sure yet'));
 $enrolment_statuses = array(lang('Requested'), lang('Enrolled'), lang('Waitlisted'), lang('Declined'));
-$assignment_statuses = array(lang('Submitted'), lang('Needs revision'), lang('Passed'));
+$assignment_statuses = array(lang('Sent'), lang('Needs revision'), lang('Passed'));
 $first_course = reset($courses);
 
 // A detail of a record's card: the label, then the value. $value is either
@@ -486,7 +486,7 @@ $record_card = function ($eyebrow, $details) use ($el, $para, $heading, $span, $
                     $para($eyebrow, 'small text-uppercase fw-semibold text-primary mb-1'),
                     $heading('h1', $first_course['title'], 'h3 fw-bold mb-0', $bind('course')),
                 )),
-                $span(lang('Submitted'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                $span(lang('Sent'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
             )),
             $el('dl', 'row small mb-0', lang('Details'), $details),
         )),
@@ -546,7 +546,7 @@ $assignment_row = function ($staff) use ($record_row, $row_detail, $staff_title,
         $row_detail('bi-chat-left-text', lang('Feedback'), '0', 'number_of_comments'),
     );
     $title = $staff ? $staff_title() : $span($first_course['title'], 'fw-semibold', lang('Course'), $bind('course'));
-    return $record_row($title, lang('Submitted'), $details);
+    return $record_row($title, lang('Sent'), $details);
 };
 
 $study_widgets = array(
@@ -637,7 +637,7 @@ $study_widgets = array(
                 lang('Or attach it: PDF, ZIP, a picture, a spreadsheet or a document.')),
             $field('pco-task-notes', lang('A note to the instructor'), $textarea('pco-task-notes', 'notes', 4, false), 'mb-3',
                 lang('What you tried, where you got stuck, what you would like feedback on.')),
-            $field('pco-task-status', lang('Status'), $select('pco-task-status', 'status', '', $assignment_statuses, false, lang('Submitted'), array('office_use_only' => true))),
+            $field('pco-task-status', lang('Status'), $select('pco-task-status', 'status', '', $assignment_statuses, false, lang('Sent'), array('office_use_only' => true))),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
                 $submit(lang('Send project'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('Feedback usually comes within three working days.'), 'small text-body-secondary mb-0'),

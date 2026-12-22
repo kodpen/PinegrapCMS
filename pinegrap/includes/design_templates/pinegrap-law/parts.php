@@ -194,7 +194,7 @@ $lawyers = array(
 // The firm in four figures (the home and about pages).
 $figures = array(
     array('value' => '20+', 'label' => lang('Years of practice')),
-    array('value' => '1,200+', 'label' => lang('Matters closed')),
+    array('value' => lang('1,200') . '+', 'label' => lang('Matters closed')),
     array('value' => '5', 'label' => lang('Lawyers')),
     array('value' => '5', 'label' => lang('Working languages')),
 );
@@ -983,7 +983,7 @@ $staff_bar = function () use ($el, $link, $span) {
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_consultations', lang('All Consultations')),
-                $item('staff_applications', lang('Applications')),
+                $item('staff_applications', lang('Job Applications')),
                 $item('blog_new', lang('New Insight')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
                 $item('place_entry', lang('Add an Office')),

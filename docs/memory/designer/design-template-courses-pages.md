@@ -24,4 +24,10 @@ description: Online Courses template 1.3.0 (courses-2): the home on the Classroo
 ## Which test covers it?
 - `test_courses_pages_on_the_courses_blocks` (`tests/design_template_courses_test.php`); the assembly test pins 1.3.0 and that every `pg-courses-` class's rule ships.
 
+## Which words do the question button and the assignment status use? (1.4.1)
+- "Send question" and "Sent": the shared Ask ("İste") and Submitted ("Gönderilme", a column of dates) are the panel's. Test: `test_courses_question_button_and_status_words`.
+
+## How wide are the figures? (1.4.2)
+- `$figure_row($class, $md)`: four in a row on the home page, two by two (`$md` 6) on About, where the row has half the page and "12,000+" ran out of a quarter of it. Test: `test_courses_about_figures_stand_two_by_two`.
+
 Related: docs/memory/designer/design-template-courses.md, docs/memory/designer/designer-blocks-courses.md, docs/memory/designer/design-template-courses-theme.md

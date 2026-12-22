@@ -62,6 +62,18 @@ function test_law_template_offered()
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter contact group');
 }
 
+// The first consultation booked online is the one every page offers: thirty
+// minutes, free of charge.
+function test_law_online_booking_keeps_the_free_first_consultation()
+{
+	$services = array();
+	foreach (pg_design_template_booking(_test_law_tpl())['services'] as $service) $services[$service['name']] = $service;
+	$first = lang('First consultation');
+	pg_assert_true(isset($services[$first]), 'the first consultation goes by the name the pages use');
+	pg_assert_same(30, $services[$first]['minutes'], 'thirty minutes, as on the home and fees pages');
+	pg_assert_same(0, $services[$first]['price'], 'free, as on the home and fees pages');
+}
+
 function test_law_template_pages_and_widgets()
 {
 	$tpl = _test_law_tpl();

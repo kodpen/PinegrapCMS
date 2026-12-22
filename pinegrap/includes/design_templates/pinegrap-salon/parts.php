@@ -166,6 +166,14 @@ $services = array(
     'bridal'   => array('category' => 'makeup', 'title' => lang('Bridal Make-up'), 'duration' => lang('90 minutes'), 'price' => lang('From $180'),
         'text' => lang('A trial before the day and the finished look on the morning itself.')),
 );
+// What the treatments booked online cost, in the site's base currency: the
+// price list above writes the figure of the page's language, a booking is
+// charged in the shop's currency. The same amounts as the list's.
+$online_prices = array(
+    'cut'    => array('USD' => 45, 'TRY' => 1400),
+    'colour' => array('USD' => 90, 'TRY' => 2900),
+    'mani'   => array('USD' => 35, 'TRY' => 1100),
+);
 
 // The team, in the order the pages list them, with the categories they work
 // in and the days they are in the salon: never a Monday, when it is closed.
