@@ -931,7 +931,7 @@
         side = this.layoutSide();
         b = d.box;
         nb = M.resizeBox({ x: b.x, y: b.y, w: b.w, h: b.h, rot: 0 }, d.h, p[0], p[1], false, 4 / this.view.k);
-        inner = M.layoutInner(d.start, gid, side);
+        inner = M.layoutInner(d.start, gid, side, b);
         sx = nb.w / Math.max(1e-9, b.w);
         sy = nb.h / Math.max(1e-9, b.h);
         list = M.layoutLay(d.start, gid, {}, side, { x: nb.x + (inner.x - b.x) * sx, y: nb.y + (inner.y - b.y) * sy, w: inner.w * sx, h: inner.h * sy });
