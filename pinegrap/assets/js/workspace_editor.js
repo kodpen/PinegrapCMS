@@ -6481,7 +6481,8 @@
         // The chosen insert: the "/word" typed goes, then the tool acts as
         // its button does. A list or quote is one step of the box's undo
         // with the word's removal, so one Ctrl+Z brings the "/word" back;
-        // the highlight waits for the next letters; a card's window opens
+        // the highlight waits for the next letters; the link opens its tip,
+        // which asks for the words and the address; a card's window opens
         // and puts the card in where the word was.
         slashPick: function () {
             var self = this;
@@ -6518,6 +6519,9 @@
                     toggleList(self.node, spec.list);
                     return true;
                 });
+            } else if (spec.mark === 'link') {
+                self.change(remove);
+                self.format('link');
             } else if (spec.mark) {
                 self.change(remove);
                 applyMark(self.node, spec.mark);
@@ -6623,7 +6627,7 @@
     // What "/" offers in a note's box (options.slashInserts), in order: the
     // box's own tools, which do the insert. Headings and the rule have their
     // own buttons on the note's row and keys typed at a line's start.
-    var SLASH = ['bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'codeblock', 'highlight'];
+    var SLASH = ['bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'link', 'codeblock', 'highlight'];
 
     // A word in plain and in Turkish lower case: "İşaretle" and "işa" meet
     // only in Turkish, "Italic" and "ita" only in plain.

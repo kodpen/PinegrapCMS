@@ -96,6 +96,10 @@
                 row.danger = true;
             }
 
+            if (item.shut) {
+                row.shut = item.shut;
+            }
+
             if (item.key && !menu[item.key]) {
                 menu[item.key] = row;
             } else {

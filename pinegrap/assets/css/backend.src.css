@@ -29053,6 +29053,11 @@ body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
   font-size: .86rem;
   border-radius: var(--ws-radius-xs);
 }
+/* An entry that cannot be used now but keeps the focus and its hint. */
+.ws-ctx .ws-ctx-item[aria-disabled="true"],
+.pg-doc-head-menu-item[aria-disabled="true"] {
+  opacity: .5;
+}
 .ws-ctx .ws-ctx-item:hover,
 .ws-ctx .ws-ctx-item:focus {
   background: rgba(var(--ws-accent-rgb, 94, 53, 177), .12);
@@ -32595,7 +32600,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   outline-offset: -2px;
   box-shadow: none;
 }
-.ws-table-window .office-sheet th.office-selected {
+/* The chosen cell of a grid holds the focus, and a cell chosen with the
+   mouse is no :focus-visible one: the frame outranks the Workspace's rule
+   that clears the shadow of whatever was clicked. */
+.ws-table-window .office-sheet [data-column].office-selected,
+.office-view .office-sheet[role="grid"] td.office-selected:not(.office-in-range, .office-found, .office-found-current) {
   box-shadow: inset 0 0 0 2px var(--pg-primary-ink);
 }
 .ws-table-window .office-sheet th.office-editing {

@@ -268,8 +268,10 @@
                 return;
             }
 
+            // A locked note is shared with nobody: it goes in, unseen by the
+            // group until it is unlocked.
             if (to && to.shared) {
-                said.push(kit.t('notes_group_into_shared', to.name));
+                said.push(kit.t(note.locked ? 'notes_group_into_shared_shut' : 'notes_group_into_shared', to.name));
             }
 
             if (left && left.shared) {
