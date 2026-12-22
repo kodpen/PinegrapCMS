@@ -18,6 +18,9 @@
 
 include('init.php');
 
+// Nothing is sold while the shop is switched off.
+pg_shop_off_refuse();
+
 validate_token_field();
 require_cookies();
 initialize_order();
