@@ -1117,3 +1117,36 @@ JS
 	pg_assert_same(array('build', 'write', 'kit', true, 'kit'), $out['log'], 'the refusal is said, then asked again');
 	pg_assert_true($out['line'], 'the second answer counts');
 }
+
+/**
+ * Stop while the banner is drawn or the free photos are searched: "Go on"
+ * takes the picture still on its way and fills the page's sample pictures
+ * before it writes the texts, asking for neither a second time.
+ */
+function test_site_run_photos_go_on_after_a_stop()
+{
+	$out = site_run_test_held(<<<'JS'
+host.banner = held('banner');
+host.photos = held('photos');
+part.start(host, plan());
+later([
+	function () { part.stop(); hold.banner({ status: 'success', banner: { url: '/banner.png', alt: 'grove', width: 1600, height: 900 } }); },
+	function () { goOn(); },
+	function () { part.stop(); hold.photos({ status: 'success', photos: [[{ id: 'p1', url: '/p1.jpg' }]] }); },
+	function () { goOn(); },
+	function () {
+		console.log(JSON.stringify({ log: log, srcs: tree.children[0].children.map(function (n) { return n.props.src; }), mark: tree.children[0].props._sketchPhoto === undefined, line: line().indexOf('Pinegrap AI drew the banner') !== -1 }));
+	}
+]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('build', 'banner', 'photos', 'write'), $out['log'], 'one banner, one search, then the texts');
+	pg_assert_same(array('/banner.png', '/p1.jpg'), $out['srcs'], 'the page has the banner and the photo, no sample');
+	pg_assert_true($out['mark'], 'the band\'s photo words are taken away');
+	pg_assert_true($out['line'], 'the last line says the banner was drawn');
+}

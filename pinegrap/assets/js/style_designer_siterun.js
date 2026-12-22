@@ -775,9 +775,11 @@ StyleDesigner.definePart('siterun', function (K) {
             var tree = (p && ai.treeOf) ? ai.treeOf(p) : null;
             var spots = (tree && typeof host.photos === 'function') ? photoSpots(tree) : [];
             if (!spots.length) { write(); return; }
-            var drawn = null;
+            // The banner drawn before a Stop during the photos.
+            var drawn = (run.banner && c.it === run.list[0]) ? run.banner.picture || null : null;
             var done = function (res) {
                 if (!mine()) return;
+                answered('photos');
                 var found = res && res.status === 'success' ? res.photos : null;
                 var got = photoFill(spots, drawn ? bannerMerge(found, drawn, spots.length) : found);
                 photoFp(tree, spots, ai.fp);
@@ -794,7 +796,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 if (drawn) bannerTrim(ask);
                 var any = ask.asks.some(function (a) { return a.n > 0; });
                 if (!any) { done({ status: 'success', photos: [] }); return; }
-                host.photos(ask).then(done, function () { done(null); });
+                askOnce('photos', function () { return host.photos(ask); }).then(done, function () { done(null); });
             };
             // The home page's intro band (the run's first page, its first
             // marked band) has a banner drawn on the Artifact Canvas when
@@ -806,11 +808,12 @@ StyleDesigner.definePart('siterun', function (K) {
             draw();
             var landed = function (res) {
                 if (!mine()) return;
+                answered('banner');
                 drawn = bannerOf(res);
-                run.banner = drawn ? { drawn: true, why: '' } : { drawn: false, why: String((res && res.message) || '') };
+                run.banner = drawn ? { drawn: true, why: '', picture: drawn } : { drawn: false, why: String((res && res.message) || '') };
                 find();
             };
-            host.banner(bannerAsk(intro, run.plan.brief)).then(landed, function () { landed(null); });
+            askOnce('banner', function () { return host.banner(bannerAsk(intro, run.plan.brief)); }).then(landed, function () { landed(null); });
         };
         var build = function () {
             run.step = 'build';
@@ -846,7 +849,9 @@ StyleDesigner.definePart('siterun', function (K) {
                 photos();
             }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
         };
-        if (run.step === 'write') { write(); return; }
+        // A page stopped before its pictures came still has its bands' photo
+        // words: they are found first. A page without them is written.
+        if (run.step === 'write') { photos(); return; }
         if (run.step === 'build') { build(); return; }
         host.part('sketchai').then(function (api) { return api.draw(host.ai(), c.frame, words(c.it.plan, run.plan.brief, labels())); }).then(function (r) {
             if (!settle(r, _sdT('The sketch could not be drawn. Nothing was changed.'))) return;
