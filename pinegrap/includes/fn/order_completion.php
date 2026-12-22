@@ -2466,7 +2466,8 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
 /**
  * The lines of the user's orders, not cancelled or incomplete, that grant
  * this folder, oldest sale first, each with the units its refunded returns
- * left (pg_order_folder_access_bought_until()).
+ * left (pg_order_folder_access_bought_until()). A line whose recurring
+ * profile ended and took its access back gives nothing any more.
  *
  * @param int $user_id
  * @param int $folder
@@ -2490,7 +2491,11 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             AND (orders.id <> '" . (int) $except_order_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND (products.grant_private_access = '1')
-            AND (products.private_folder = '" . (int) $folder . "')" . pg_order_item_active_sql() . "
+            AND (products.private_folder = '" . (int) $folder . "')
+            AND NOT ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
     $bought = array();
@@ -2566,6 +2571,45 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
     }
 
     return $changed;
+}
+
+/**
+ * Takes a folder back from the buyer of a recurring profile that ended: the
+ * row keeps no rights, unless the buyer's other orders still give the folder
+ * (pg_order_folder_access_left()), which then ends with them. Edit rights
+ * are left alone.
+ *
+ * @param int $user_id
+ * @param int $folder
+ * @param int $order_id the profile's order
+ * @return bool true when the access was taken or shortened
+ */
+function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
+{
+    $user_id = (int) $user_id;
+    $folder = (int) $folder;
+    $where = "(aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')";
+    $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
+
+    if (!is_array($row)) {
+        return false;
+    }
+
+    $plan = pg_order_folder_access_left(
+        array('action' => 'delete', 'expiration_date' => ''),
+        (string) $row['expiration_date'],
+        pg_order_folder_access_bought_until(pg_order_folder_access_bought_lines($user_id, $folder, $order_id)),
+        date('Y-m-d'));
+
+    if ($plan['action'] === 'keep') {
+        return false;
+    }
+
+    db("UPDATE aclfolder
+        SET " . (($plan['action'] === 'update') ? "expiration_date = '" . e($plan['expiration_date']) . "'" : "aclfolder_rights = '0'") . "
+        WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')");
+
+    return mysqli_affected_rows(db::$con) > 0;
 }
 
 /**

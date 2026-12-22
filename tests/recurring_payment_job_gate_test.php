@@ -85,6 +85,8 @@ function test_recurring_payment_job_asks_only_for_profile_ids()
 function test_recurring_payment_job_counts_only_revoked_rows()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 
-	pg_assert_same(1, preg_match("/aclfolder_rights = '1'\)\";\s*\\\$result = db_q\(.*?\n\s*if \(mysqli_affected_rows\(db::\\\$con\) > 0\) \{\s*\\\$number_of_revoked_private_access\+\+;/s", $source), 'counted only when a row changed');
+	pg_assert_same(1, preg_match('/if \(pg_order_folder_access_profile_ended\([^\n]*\)\) \{\s*\$number_of_revoked_private_access\+\+;/', $source), 'counted only when the function says so');
+	pg_assert_same(1, preg_match("/AND \(aclfolder_rights = '1'\)\"\);\s*return mysqli_affected_rows\(db::\\\$con\) > 0;/", $completion), 'which is when a row changed');
 }

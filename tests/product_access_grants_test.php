@@ -89,3 +89,18 @@ function test_product_access_renewal_never_shortens_another_contact()
 	pg_assert_same(array('sql' => ' OR 1 = 1', 'params' => array()), pg_order_membership_others_sql('0000-00-00'), 'a lifetime renewal reaches everyone');
 	pg_assert_contains('WHERE member_id = ? AND (id = ?" . $others[\'sql\'] . ")"', pg_test_access_grants_function('pg_order_complete_line_membership'));
 }
+
+// A recurring profile that ended took the folder from its buyer though
+// another order they paid for still opened it.
+function test_product_access_ended_profile_leaves_what_other_orders_give()
+{
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$ended = pg_test_access_grants_function('pg_order_folder_access_profile_ended');
+	$bought = pg_test_access_grants_function('pg_order_folder_access_bought_lines');
+
+	pg_assert_contains("if (pg_order_folder_access_profile_ended(\$recurring_profile['user_id'], \$recurring_profile['private_folder'], \$recurring_profile['order_id'])) {", $job);
+	pg_assert_contains('orders.id as order_id,', $job);
+	pg_assert_contains('pg_order_folder_access_bought_lines($user_id, $folder, $order_id)', $ended);
+	pg_assert_contains('pg_order_folder_access_left(', $ended);
+	pg_assert_contains("(order_items.recurring_profile_enabled = '0')", $bought, 'an earlier profile that ended gives nothing any more');
+}
