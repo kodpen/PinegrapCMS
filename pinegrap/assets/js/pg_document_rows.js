@@ -542,7 +542,9 @@
             if (rows.length <= 1 && !rows.some(function (r) { return r.heading; })) {
                 notes += alertHtml('primary', t.noHeadings, t.noHeadingsText);
             }
-            box.innerHTML = notes + '<div class="pg-doc-head"><strong>' + esc(kept === rows.length ? fill(t.sections, [rows.length]) : fill(t.sectionsOf, [kept, rows.length])) + '</strong>'
+            // The panel's stylesheet gives another part's .pg-doc-head a fixed
+            // height; this one wraps on a phone, so it grows with its lines.
+            box.innerHTML = notes + '<div class="pg-doc-head h-auto pb-4"><strong>' + esc(kept === rows.length ? fill(t.sections, [rows.length]) : fill(t.sectionsOf, [kept, rows.length])) + '</strong>'
                 + '<span class="pg-text-meta">' + esc(a.name ? fill(t.from, [a.name, wordCount]) : fill(t.fromPaste, [wordCount])) + '</span>'
                 + (proposals ? '<span class="pg-pill pg-doc-pill-ai">' + esc(fill(ts.proposals, [proposals])) + '</span>'
                     : (unsure ? '<span class="pg-pill pg-tone-amber">' + esc(fill(t.toCheck, [unsure])) + '</span>' : ''))
