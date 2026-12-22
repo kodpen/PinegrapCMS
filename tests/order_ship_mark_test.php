@@ -5,7 +5,7 @@
  * Tests for includes/fn/order_ship_mark.php: whether the shipping e-mail is
  * sent (the profile rule of create_auto_email_campaigns(), a profile turned
  * into a flow), the line under "Mark as shipped", when an address is offered
- * the mark, the typed numbers and the request it sends. The write goes
+ * the mark and the request it sends. The write goes
  * through update_order() and is pinned in the screens' source.
  *
  * @author      Erdal Güral (Kodpen)
@@ -83,21 +83,6 @@ function test_order_ship_mark_offered()
 	pg_assert_false(pg_order_ship_mark_offered('complete', 1, false, array()));
 }
 
-function test_order_ship_mark_numbers()
-{
-	pg_assert_same(array(), pg_order_ship_mark_numbers(''));
-	pg_assert_same(array('AB123', '998877'), pg_order_ship_mark_numbers(' AB123 , ,998877,'));
-}
-
-// A number typed twice (or again in other case, which the table's unique key
-// reads as the same parcel) is sent once: the shipped event and the text
-// message listed it twice.
-function test_order_ship_mark_numbers_once()
-{
-	pg_assert_same(array('AB123', '998877'), pg_order_ship_mark_numbers('AB123,998877,AB123,ab123'));
-	pg_assert_same(array('İSTANBUL1'), pg_order_ship_mark_numbers('İSTANBUL1,İSTANBUL1'));
-}
-
 // A parcel whose customer was told: a number that is not only a carrier
 // label's (a label is bought silently, so its address may still be marked and
 // its customer told). Rows without a source (before the column) count.
@@ -109,19 +94,6 @@ function test_order_ship_mark_told()
 	pg_assert_true(pg_order_ship_mark_told(array(array('number' => '1Z999', 'source' => 'carrier'), array('number' => 'AB1', 'source' => 'panel'))));
 	pg_assert_true(pg_order_ship_mark_told(array(array('number' => 'AB1', 'source' => 'csv'))));
 	pg_assert_true(pg_order_ship_mark_told(array(array('number' => 'AB1'))));
-}
-
-// The carrier chosen on the card for a number already on it goes with the
-// mark, as Save sends it; a new number takes the automatic carrier.
-function test_order_ship_mark_entries()
-{
-	pg_assert_same(array(), pg_order_ship_mark_entries(array(), array('ab1' => 'ups')));
-	pg_assert_same(
-		array(array('number' => 'AB1', 'carrier' => 'ups'), 'NEW9'),
-		pg_order_ship_mark_entries(array('AB1', 'NEW9'), array('ab1' => 'ups')));
-	pg_assert_same(
-		array(array('number' => 'ÇK1', 'carrier' => '')),
-		pg_order_ship_mark_entries(array('ÇK1'), array('çk1' => '')));
 }
 
 // What the bulk action sends, plus the typed numbers; no list without any,
@@ -153,7 +125,7 @@ function test_order_ship_mark_screens()
 	pg_assert_contains('pg_order_ship_mark_read($order_id, $ship_to_id)', $order);
 	pg_assert_contains("update_order(array('order' => array('id' => \$order_id, 'recipients' => array(\$ship_mark_request))))", $order);
 	pg_assert_contains('<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>', $order);
-	pg_assert_contains('pg_order_ship_mark_entries(', $order);
+	pg_assert_contains('pg_order_opened_tracking_request($_POST, $ship_to_id,', $order);
 
 	// The mark is offered by the address's own told parcels, so marking one
 	// address (or a label bought for it) leaves the others offered.

@@ -4301,6 +4301,18 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(pg_credit_refund_rate_error(), 'credit_rate');
     }
 
+    // The screen offered its amount from the refunded total it showed. An
+    // amount of 0 gives nothing back, so it only marks the return.
+    $moved_error = ($amount > 0)
+        ? pg_order_refund_moved_error($options['refunded_was'] ?? null, array('refunded_amount' => $plan['refunded']) + $plan['order'])
+        : '';
+
+    if ($moved_error !== '') {
+        $release();
+
+        return $fail($moved_error, 'changed');
+    }
+
     if (($amount < 0) || (($method !== 'manual') && ($amount === 0))) {
         $release();
 
