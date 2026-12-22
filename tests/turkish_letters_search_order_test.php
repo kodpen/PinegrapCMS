@@ -153,3 +153,24 @@ function test_turkish_letters_visitor_report_groups()
 
 	pg_assert_same(false, strpos(turkish_letters_test_source('view_visitor_report.php'), 'mb_strtolower(trim('));
 }
+
+function test_turkish_letters_catalog_order()
+{
+	$items = array();
+
+	foreach (array('Zarf', 'Çanta', 'İğne', 'Bardak', 'Şapka', 'Dolap') as $name) {
+		$items[] = array('name' => $name, 'sort_order' => '0');
+	}
+
+	$items[] = array('name' => 'Zil', 'sort_order' => '-1');
+	$items[] = array('name' => 'Ayna', 'sort_order' => '10');
+	$items[] = array('name' => 'Yay', 'sort_order' => '2');
+
+	if (class_exists('Collator')) {
+		pg_assert_same(array('Zil', 'Bardak', 'Çanta', 'Dolap', 'İğne', 'Şapka', 'Zarf', 'Yay', 'Ayna'), array_column(pg_catalog_browse_sort($items), 'name'));
+	}
+
+	pg_assert_same(array('1', '2'), array_column(pg_catalog_browse_sort(array(array('id' => '1', 'name' => 'A'), array('id' => '2', 'name' => 'A'))), 'id'), 'equal names keep their order');
+	pg_assert_same(array(), pg_catalog_browse_sort(array()));
+	pg_assert_same(false, strpos(turkish_letters_test_source('get_catalog.php'), 'array_multisort'));
+}
