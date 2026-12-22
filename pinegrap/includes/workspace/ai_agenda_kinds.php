@@ -148,7 +148,7 @@ function ws_ai_agenda_load()
 /**
  * A start given as the site's local date and time, as a unix instant (the
  * agenda's slots are instants; the site's zone is PHP's default zone). 0
- * when it is no time. Pure but for the zone.
+ * when it is no time, or one the clocks skip that day. Pure but for the zone.
  *
  * @param string $value Y-m-d H:i:s
  * @return int
@@ -162,7 +162,11 @@ function ws_ai_agenda_start($value)
     }
 
     try {
-        return (new DateTime($value, new DateTimeZone(date_default_timezone_get())))->getTimestamp();
+        $start = new DateTime($value, new DateTimeZone(date_default_timezone_get()));
+
+        // PHP moves a time the clocks skip in spring to the hour after it:
+        // the booking would stand at another time than the card showed.
+        return ($start->format('Y-m-d H:i') === substr($value, 0, 16)) ? $start->getTimestamp() : 0;
     } catch (Exception $exception) {
         return 0;
     }

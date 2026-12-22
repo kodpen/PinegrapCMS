@@ -111,6 +111,12 @@ function test_ws_ai_agenda_start()
 		pg_assert_same(gmmktime(7, 30, 0, 3, 2, 2027), ws_ai_agenda_start('2027-03-02 10:30:00'), 'Istanbul is UTC+3');
 		pg_assert_same(0, ws_ai_agenda_start('tomorrow'), 'no time');
 		pg_assert_same(0, ws_ai_agenda_start(''), 'empty');
+
+		// Berlin's clocks go from 02:00 to 03:00 on 28 March 2027.
+		date_default_timezone_set('Europe/Berlin');
+		pg_assert_same(0, ws_ai_agenda_start('2027-03-28 02:30:00'), 'an hour the clocks skip is no time, not the hour after it');
+		pg_assert_same(gmmktime(1, 30, 0, 3, 28, 2027), ws_ai_agenda_start('2027-03-28 03:30:00'), 'the hour after it stays');
+		pg_assert_same(0, ws_ai_agenda_start('2027-02-30 10:00:00'), 'a day the month lacks');
 	} finally {
 		date_default_timezone_set($zone);
 	}
