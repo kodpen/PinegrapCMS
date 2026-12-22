@@ -25928,8 +25928,8 @@ button.ws-tf-pick[aria-expanded="true"] {
   columns: var(--ws-flow-col);
   column-gap: 1rem;
 }
-.ws-task-grid > .ws-empty,
-.ws-task-grid > .ws-empty-screen {
+.ws-task-grid > .ws-empty-screen,
+.ws-task-grid > .ws-empty {
   column-span: all;
 }
 .ws-task-grid > .ws-list-row {
