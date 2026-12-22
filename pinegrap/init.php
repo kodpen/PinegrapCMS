@@ -256,6 +256,11 @@ $result = is_array($row) ? true : mysqli_query(db::$con, $query);
 // since PHP 8.1 it was not even reached: the query threw first (see
 // mysqli_report above) and the screen was a blank 500.
 if ($result === false) {
+    // Lost half way: the site is busy, and the message below would be wrong.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
     // The interface language is normally read from the row this query was
     // supposed to return, so without this the one screen an operator sees when
     // the database is empty is the one screen that speaks English at them.

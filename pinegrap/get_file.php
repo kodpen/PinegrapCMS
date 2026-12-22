@@ -1883,6 +1883,11 @@ function get_file_text($string)
 
 function output_error($error_message, $response_code = 0) {
 
+    // Lost half way: the site is busy, and the message below would be wrong.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
     // If there is a response code, then output header for that.
     if ($response_code) {
 

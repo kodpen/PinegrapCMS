@@ -1083,6 +1083,11 @@ function router_get_request_url()
 
 function router_output_error($error_message) {
 
+    // Lost half way: the site is busy, and the message below would be wrong.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
     // Every page printed here is a site that cannot serve the request (no
     // configuration, no database, no config table, a failed query), so it
     // goes out as a 500: an uptime monitor or a load balancer reading the

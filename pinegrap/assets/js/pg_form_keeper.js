@@ -116,7 +116,14 @@
         return (page.user > 0) && (answer.user === page.user) ? 'renew' : 'other';
     }
 
-    var rules = { HOLD_MS: HOLD_MS, counts: counts, read: read, snapshot: snapshot, decide: decide };
+    // The answer in a response of session_state.php. A 503 comes from a site
+    // whose database is away (includes/db_guard.php) and says nothing about
+    // the sign-in, whatever its body holds: null, as with no connection.
+    function heard(response) {
+        return (response.status === 503) ? Promise.resolve(null) : response.json();
+    }
+
+    var rules = { HOLD_MS: HOLD_MS, counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = rules;
@@ -319,10 +326,10 @@
             }, ASK_MS);
 
             root.fetch(stateUrl, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } }).then(function (response) {
-                return response.json();
+                return heard(response);
             }).then(function (answer) {
                 root.clearTimeout(timer);
-                resolve(answer || undefined);
+                resolve(answer);
             }, function (error) {
                 root.clearTimeout(timer);
                 // An answer that is not JSON came from a server that is there.
