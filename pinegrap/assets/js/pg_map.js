@@ -169,7 +169,68 @@
         return state;
     }
 
-    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed };
+    // The folder of Leaflet's marker pictures, beside its stylesheet.
+    function pictureFolder(style) {
+        return String(style || '').replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'images/';
+    }
+
+    // Gives the page's loadLibrary(map, done): Leaflet's stylesheet and
+    // script, asked for once however many maps the page has. done is called
+    // when the script has run and the stylesheet has loaded or failed: a map
+    // drawn before its stylesheet lays its tiles out wrong. The marker
+    // pictures' folder is told to Leaflet, which would otherwise read it
+    // from the stylesheet, once, and keep a wrong answer when the
+    // stylesheet is missing. A Leaflet the page brought itself is used as
+    // it is.
+    function libraryLoader(win) {
+        var waiting = null;
+        var left = 2;
+
+        function arrived() {
+            left--;
+
+            if (left > 0) {
+                return;
+            }
+
+            var callbacks = waiting;
+            waiting = null;
+            callbacks.forEach(function (callback) {
+                callback();
+            });
+        }
+
+        return function (map, done) {
+            if (waiting) {
+                waiting.push(done);
+                return;
+            }
+
+            if (win.L && win.L.map) {
+                done();
+                return;
+            }
+
+            waiting = [done];
+
+            var style = win.document.createElement('link');
+            style.rel = 'stylesheet';
+            style.onload = arrived;
+            style.onerror = arrived;
+            style.href = map.style;
+            win.document.head.appendChild(style);
+
+            var script = win.document.createElement('script');
+            script.onload = function () {
+                win.L.Icon.Default.imagePath = pictureFolder(map.style);
+                arrived();
+            };
+            script.src = map.script;
+            win.document.head.appendChild(script);
+        };
+    }
+
+    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
@@ -261,37 +322,7 @@
 
     // ── The map ─────────────────────────────────────────────────────────
 
-    var library = null;
-
-    // Leaflet's stylesheet and script, once for the page; calls back when
-    // the script has run.
-    function loadLibrary(map, done) {
-        if (root.L && root.L.map) {
-            done();
-            return;
-        }
-
-        if (!library) {
-            library = [];
-
-            var style = root.document.createElement('link');
-            style.rel = 'stylesheet';
-            style.href = map.style;
-            root.document.head.appendChild(style);
-
-            var script = root.document.createElement('script');
-            script.src = map.script;
-            script.onload = function () {
-                library.forEach(function (callback) {
-                    callback();
-                });
-                library = [];
-            };
-            root.document.head.appendChild(script);
-        }
-
-        library.push(done);
-    }
+    var loadLibrary = libraryLoader(root);
 
     // The map in the picture's place, a marker per place with coordinates.
     function mountMap(view, map) {
