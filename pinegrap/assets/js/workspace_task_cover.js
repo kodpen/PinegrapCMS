@@ -315,9 +315,10 @@
 
     // One file sent as the drawer's "Add a file" sends it: to the task's
     // channel with the task's tag for words. Resolves to the new file's id,
-    // 0 when none came back; started() is handed the request (to abort it).
-    function attach(h, current, taskId, file, onProgress, started) {
-        var request = h.apiUpload('ws_attach', { channel_id: current.channel.id, name: file.name, body: '<#task:' + taskId + '>' }, file, file.name, onProgress);
+    // 0 when none came back; before: the files of the same drop sent already;
+    // started() is handed the request (to abort it).
+    function attach(h, current, taskId, file, before, onProgress, started) {
+        var request = h.apiUpload('ws_attach', { task_id: taskId, task_files: before, channel_id: current.channel.id, name: file.name, body: '<#task:' + taskId + '>' }, file, file.name, onProgress);
 
         if (started) {
             started(request);
@@ -459,7 +460,7 @@
         });
 
         addAndCover(h, task, full, card, function (current) {
-            return attach(h, current, task.id, file, function (loaded, total) {
+            return attach(h, current, task.id, file, 0, function (loaded, total) {
                 card.progress(loaded, total);
             }, function (started) {
                 request = started;
@@ -494,7 +495,7 @@
             }
 
             addAndCover(h, task, full, null, function (current) {
-                return h.api('ws_library_attach', { channel_id: current.channel.id, file_id: file.id, body: '<#task:' + task.id + '>' }).then(function (data) {
+                return h.api('ws_library_attach', { task_id: task.id, channel_id: current.channel.id, file_id: file.id, body: '<#task:' + task.id + '>' }).then(function (data) {
                     return (data && data.file_id) || 0;
                 });
             }, changed);
@@ -546,7 +547,7 @@
             // posted in the channel already and must be tagged on the task.
             return list.reduce(function (chain, file) {
                 return chain.then(function () {
-                    return attach(h, current, task.id, file, function (loaded) {
+                    return attach(h, current, task.id, file, ids.length, function (loaded) {
                         view.progress(sent + loaded, total);
                     }).then(function (fileId) {
                         sent += file.size || 0;

@@ -743,6 +743,47 @@ function ws_task_files_tagged($description, $file_ids)
 }
 
 /**
+ * Whether the tags of so many more files fit into a task's description (at
+ * most 8000 characters), measured with the longest id a tag can carry. Pure.
+ *
+ * @param string $description
+ * @param int    $count
+ * @return bool
+ */
+function ws_task_files_fit($description, $count)
+{
+    return mb_strlen((string) $description) + (max(1, (int) $count) * mb_strlen("\n<#file:2147483647>")) <= 8000;
+}
+
+/**
+ * Why a file sent for a task (task_id beside ws_attach or ws_library_attach,
+ * task_files: the files of the same drop sent before it) could not be added
+ * to it: asked before the file is posted in the channel.
+ *
+ * @param array $viewer
+ * @param array $request
+ * @return string '' when it may be, or when it is sent for no task
+ */
+function ws_task_file_send_refusal($viewer, $request)
+{
+    if ((int) ($request['task_id'] ?? 0) <= 0) {
+        return '';
+    }
+
+    $task = ws_task((int) $request['task_id']);
+
+    if (!$task || !ws_can_see_task($viewer, $task)) {
+        return lang('That task could not be found.');
+    }
+
+    if (!ws_can_edit_task($viewer, $task)) {
+        return lang('You cannot change this task.');
+    }
+
+    return ws_task_files_fit($task['description'], (int) ($request['task_files'] ?? 0) + 1) ? '' : lang('The description is full: the file\'s tag does not fit.');
+}
+
+/**
  * A file of the site the person may open, read to be posted again: its name
  * and bytes. A file in the Recycle Bin is not one.
  *

@@ -4318,6 +4318,14 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
+            // Sent for a task: refused before it is posted when the task
+            // could not take its tag (ws_task_files.php).
+            $task_refusal = ws_task_file_send_refusal($viewer, $request);
+
+            if ($task_refusal !== '') {
+                return ws_action_error($task_refusal);
+            }
+
             // The message it answers (a voice reply): one the API's upload
             // would take (ws_message_parent_check()). Any other - deleted or
             // cleared away while the recording ran - is left out and the
@@ -4419,6 +4427,14 @@ function ws_handle_action($action, $request)
 
             if (!is_array($channel)) {
                 return ws_action_error($channel);
+            }
+
+            // Sent for a task: refused before it is posted when the task
+            // could not take its tag (ws_task_files.php).
+            $task_refusal = ws_task_file_send_refusal($viewer, $request);
+
+            if ($task_refusal !== '') {
+                return ws_action_error($task_refusal);
             }
 
             // group: the message of a file sent before it in the same send,
@@ -6022,6 +6038,10 @@ function ws_handle_action($action, $request)
             // while the files were on their way stay.
             if ($current && isset($request['add_files'])) {
                 $fields = array('description' => ws_task_files_tagged($current['description'], $request['add_files']));
+
+                if (mb_strlen($fields['description']) > 8000) {
+                    return ws_action_error(lang('The description is full: the file\'s tag does not fit.'), 'description');
+                }
             }
 
             // The repeat is checked before anything is written, and set once

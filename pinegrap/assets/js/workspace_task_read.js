@@ -2248,7 +2248,7 @@
             }
         });
 
-        request = h.apiUpload('ws_attach', { channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
+        request = h.apiUpload('ws_attach', { task_id: task.id, channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
             card.progress(loaded, total);
         });
         request.done.then(function (data) {
