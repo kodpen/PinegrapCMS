@@ -722,6 +722,27 @@ function ws_task_file_tagged($description, $file_id)
 }
 
 /**
+ * A task's description with the tags of several new files at its end, each
+ * on a line of its own; a file it tags already is not tagged again. Pure.
+ *
+ * @param string $description
+ * @param int[]  $file_ids
+ * @return string
+ */
+function ws_task_files_tagged($description, $file_ids)
+{
+    $text = (string) $description;
+
+    foreach (array_unique(array_map('intval', (array) $file_ids)) as $file_id) {
+        if (($file_id > 0) && (strpos($text, '<#file:' . $file_id . '>') === false)) {
+            $text = ws_task_file_tagged($text, $file_id);
+        }
+    }
+
+    return $text;
+}
+
+/**
  * A file of the site the person may open, read to be posted again: its name
  * and bytes. A file in the Recycle Bin is not one.
  *

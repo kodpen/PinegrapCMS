@@ -352,7 +352,7 @@ function test_workspace_task_cover_drop_one_refused()
 		. "  apiUpload: function (action, data, file) { return { done: (file.name === 'bad.exe') ? Promise.reject(new Error('refused')) : Promise.resolve({ file_id: 11 }) }; },\n"
 		. "  api: function (action, data) {\n"
 		. "    if (action === 'ws_task_get') { return Promise.resolve({ task: { id: 3, channel: { id: 1 }, description: 'Hi', files: [], cover: null, cover_file_id: 0 } }); }\n"
-		. "    saved.push(data.description); return Promise.resolve({});\n"
+		. "    saved.push(data); return Promise.resolve({});\n"
 		. "  },\n"
 		. "  toast: function (text) { toasts.push(text); }, fail: function (error) { fails.push(error.message); } };\n"
 		. "var view = { start: function () {}, progress: function () {}, end: function () {} };\n"
@@ -365,7 +365,23 @@ function test_workspace_task_cover_drop_one_refused()
 		return;
 	}
 
-	pg_assert_same(array("Hi\n<#file:11>"), $out['saved'], 'the file sent before the refused one is tagged on the task');
+	pg_assert_same(array(array('task_id' => 3, 'add_files' => array(11), 'force' => 0)), $out['saved'], 'the file sent before the refused one is tagged on the task');
 	pg_assert_same(array('cv_file_added(G-3)'), $out['toasts'], 'the toast names the file added');
 	pg_assert_same(array('bad.exe: refused'), $out['fails'], 'the refusal is said with the file\'s name');
+}
+
+// The description may be changed by somebody else while a file is on its
+// way: the save names only the new files, and the store puts their tags at
+// the end of the description as it stands then.
+function test_workspace_task_cover_adds_files_by_id()
+{
+	$cover = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$upload = substr($read, (int) strpos($read, 'function uploadFile('), 3000);
+
+	pg_assert_true(strpos($cover, 'current.description') === false, 'no description read before the upload is sent back');
+	pg_assert_true(strpos($upload, 'task.description') === false, 'the task page sends none either');
+	pg_assert_true(strpos($upload, 'PGWsTaskCover.tag(') !== false, 'the task page tags as the card does');
+	pg_assert_true(strpos($actions, "ws_task_files_tagged(\$current['description'], \$request['add_files'])") !== false, 'ws_task_save tags the description as it is stored');
 }

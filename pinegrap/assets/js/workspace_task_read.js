@@ -561,12 +561,6 @@
         var task = ctx.task;
         var data = ctx.drawer.values();
 
-        // A value the page sets itself (a file added under "Files" joins the
-        // description) rides along with the form's.
-        Object.keys(ctx.patch || {}).forEach(function (name) {
-            data[name] = ctx.patch[name];
-        });
-
         if (data.title === '') {
             redraw(ctx, task, { why: { key: key, text: h.t('title_required') }, focus: key });
             return;
@@ -2228,7 +2222,8 @@
     }
 
     // Sent as the channel's writing box sends a file, with the task's tag for
-    // words; then tagged at the end of the description and the task saved.
+    // words; then tagged at the end of the description as it is stored by
+    // then (workspace_task_cover.js).
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2253,11 +2248,18 @@
             card.remove();
 
             if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
-                return;
+                return null;
             }
 
-            ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
-            saveValue(ctx, 'files');
+            return window.PGWsTaskCover.tag(h, task.id, [data.file_id]).then(function (saved) {
+                if (saved) {
+                    refresh(ctx, { saved: true, focus: 'files' });
+                }
+            }).catch(function (error) {
+                if (stillShown(ctx.drawer, task.id)) {
+                    redraw(ctx, ctx.task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'files' });
+                }
+            });
         }).catch(function (error) {
             card.remove();
 

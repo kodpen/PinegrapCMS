@@ -6017,6 +6017,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
+            // Files just posted for the task: their tags go at the end of the
+            // description as it is stored now, so words somebody changed
+            // while the files were on their way stay.
+            if ($current && isset($request['add_files'])) {
+                $fields = array('description' => ws_task_files_tagged($current['description'], $request['add_files']));
+            }
+
             // The repeat is checked before anything is written, and set once
             // the task is saved (ws_recurrence_save()).
             $recurrence = (array_key_exists('recurrence', $request) && function_exists('ws_recurrence_validate'))

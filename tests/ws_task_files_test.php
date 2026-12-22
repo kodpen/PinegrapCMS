@@ -163,3 +163,13 @@ function test_ws_task_files_kept_line_names_the_tasks_that_keep_the_file()
 	pg_assert_same('A task keeps this file.', ws_task_files_kept_line(array(), 2), 'only tasks the deleter may not see: unnamed');
 	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 1), 'a task the deleter may not see is not named');
 }
+
+// Several files tagged at once, each on a line of its own; one tagged
+// already is not tagged twice.
+function test_ws_task_files_tagged_many()
+{
+	pg_assert_same("Hi\n<#file:3>\n<#file:4>", ws_task_files_tagged("Hi\n", array(3, '4', 0, 3)), 'every new file on its own line, once');
+	pg_assert_same('<#file:3>', ws_task_files_tagged('', array(3)), 'an empty description starts with the tag');
+	pg_assert_same("A <#file:3>\n<#file:5>", ws_task_files_tagged('A <#file:3>', array(3, 5)), 'a file tagged already stays where it is');
+	pg_assert_same('Hi', ws_task_files_tagged('Hi', array()), 'nothing to add');
+}

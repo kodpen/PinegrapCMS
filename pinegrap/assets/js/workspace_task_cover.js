@@ -23,6 +23,9 @@
  *     toast's "Undo" puts back the choice the task held (ws_task_cover with
  *     restore). dropTakes(), dropCard() and dragPicture() say which drags
  *     and cards take one.
+ *   PGWsTaskCover.tag(h, taskId, ids)
+ *     Tags files just posted at the end of the task's description; resolves
+ *     to whether it was saved. The task page's "Add" uses it too.
  *   PGWsTaskCover.floatBox(h, anchor, className, label)
  *     The floating box both open: under the card, over it when there is no
  *     room; a sheet from the bottom edge under 768 px. Esc and a press
@@ -325,13 +328,6 @@
         });
     }
 
-    // The description with the new files' tags at its end.
-    function withTags(description, ids) {
-        var text = String(description || '').replace(/\s+$/, '');
-
-        return text + (text ? '\n' : '') + ids.map(function (id) { return '<#file:' + id + '>'; }).join('\n');
-    }
-
     function coversHidden() {
         return document.documentElement.classList.contains('ws-covers-off');
     }
@@ -361,10 +357,11 @@
         input.click();
     }
 
-    // Saves the description with the new file's tag, asking first when the
-    // save meets somebody away, as the drawer asks.
-    function tagFile(h, taskId, description, force) {
-        return h.api('ws_task_save', { task_id: taskId, description: description, force: force ? 1 : 0 }).then(function (result) {
+    // Tags the new files at the end of the task's description, as it is
+    // stored by then (ws_task_files_tagged()), asking first when the save
+    // meets somebody away, as the drawer asks.
+    function tagFiles(h, taskId, ids, force) {
+        return h.api('ws_task_save', { task_id: taskId, add_files: ids, force: force ? 1 : 0 }).then(function (result) {
             if (!result.needs_confirm) {
                 return true;
             }
@@ -375,7 +372,7 @@
             }
 
             return h.ask(h.t('save_despite'), h.t('save_anyway'), true, h.warningList(result.check)).then(function (yes) {
-                return yes ? tagFile(h, taskId, description, true) : false;
+                return yes ? tagFiles(h, taskId, ids, true) : false;
             });
         });
     }
@@ -413,7 +410,7 @@
                     return null;
                 }
 
-                return tagFile(h, task.id, withTags(current.description, [fileId]), false).then(function (saved) {
+                return tagFiles(h, task.id, [fileId], false).then(function (saved) {
                     return saved ? fileId : null;
                 });
             });
@@ -574,7 +571,7 @@
                     return null;
                 }
 
-                return tagFile(h, task.id, withTags(current.description, ids), false).then(function (saved) {
+                return tagFiles(h, task.id, ids, false).then(function (saved) {
                     return saved ? { cover: coverId, count: ids.length } : null;
                 });
             });
@@ -781,6 +778,7 @@
         dropPlan: dropPlan,
         undoValue: undoValue,
         drop: drop,
+        tag: function (h, taskId, ids) { return tagFiles(h, taskId, ids, false); },
         open: openCover,
         floatBox: floatBox,
         close: function () { close(true); }
