@@ -480,7 +480,8 @@
             }
         }
 
-        // The title sent is cleared only if nothing new was typed meanwhile.
+        // A title saved from the drawer is cleared only if nothing new was
+        // typed meanwhile.
         function done(title) {
             if (input.value.trim() === title) {
                 input.value = '';
@@ -489,29 +490,60 @@
             refuse('');
         }
 
+        // A title not saved comes back to the field, unless the next one is
+        // already there. True when it stands in the field.
+        function giveBack(title) {
+            if (!input.value.trim()) {
+                input.value = title;
+            }
+
+            return input.value.trim() === title;
+        }
+
+        // The field is free for the next title while this one is saved. A
+        // second Enter meanwhile holds that next title still (readOnly) and
+        // saves it once this one is.
         function save(title) {
             busy = true;
             node.setAttribute('aria-busy', 'true');
+            input.value = '';
+            refuse('');
 
             h.api('ws_task_save', { title: title, assignees: [h.boot().me.id] }).then(function (result) {
-                busy = false;
-                node.removeAttribute('aria-busy');
+                var next = free();
 
                 // A clash with the reader's own leave or load: the drawer
                 // shows it and asks, as it does for New task.
                 if (result.needs_confirm) {
+                    giveBack(title);
                     opts.openDrawer(title, function () { done(title); });
                     return;
                 }
 
-                done(title);
                 h.toast(h.t('task_created'), 'success');
                 opts.onAdded(result.task_id);
+
+                if (next) {
+                    save(next);
+                }
             }).catch(function (error) {
-                busy = false;
-                node.removeAttribute('aria-busy');
-                refuse((error && error.message) ? error.message : h.t('error_generic'));
+                var message = (error && error.message) ? error.message : h.t('error_generic');
+
+                free();
+                refuse(giveBack(title) ? message : h.t('mt_add_lost', title, message));
             });
+        }
+
+        // The save was answered: the field takes words again. Gives the
+        // title an Enter left waiting meanwhile, '' for none.
+        function free() {
+            var next = input.readOnly ? input.value.trim() : '';
+
+            busy = false;
+            input.readOnly = false;
+            node.removeAttribute('aria-busy');
+
+            return next;
         }
 
         input.addEventListener('input', function () {
@@ -530,15 +562,17 @@
             if (event.key === 'Enter') {
                 event.preventDefault();
 
-                if (title && !busy) {
+                if (title && busy) {
+                    input.readOnly = true;
+                } else if (title) {
                     save(title);
                 }
 
                 return;
             }
 
-            // Not while an Enter is saving it: the drawer would make the
-            // same task a second time.
+            // Not while an Enter is saving a title: the drawer would open
+            // over its answer.
             if ((event.key === 'Tab') && title && !busy && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
                 event.preventDefault();
                 opts.openDrawer(title, function () { done(title); });
