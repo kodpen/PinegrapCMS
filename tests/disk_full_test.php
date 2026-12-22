@@ -125,3 +125,24 @@ function test_disk_full_file_window_save_keeps_the_file()
 	pg_assert_contains('@rename($new_path, $old_path);', $block, 'the old name comes back');
 	pg_assert_true(strpos($block, '@rename($new_path, $old_path);') < strpos($block, "'status' => 'error'"), 'before the answer');
 }
+
+// Bytes kept under a new name (a Workspace attachment, a profile photo, an
+// incoming mail) are written whole or leave nothing: a cut-off file holds the
+// name, and every later upload of a file with that name was refused.
+function test_disk_full_new_files_are_whole_or_absent()
+{
+	$folder = pg_test_full_disk_folder();
+	$answer = pg_test_full_disk_run('echo json_encode(pg_file_write_whole($argv[1], str_repeat("x", 20000)));', array($folder . '/report.pdf'));
+	pg_assert_true(($answer === null) || ($answer === false), 'refused');
+	pg_assert_same(array(), pg_test_full_disk_clean($folder), 'nothing is left');
+
+	$writers = array(
+		'includes/workspace/files.php' => '!pg_file_write_whole($stored_path, $binary)',
+		'includes/fn/contacts.php'     => '!pg_file_write_whole($path, $binary)',
+		'includes/workspace/mail.php'  => 'pg_file_write_whole($path, (string) $raw) ? $relative',
+	);
+
+	foreach ($writers as $file => $call) {
+		pg_assert_true(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file);
+	}
+}
