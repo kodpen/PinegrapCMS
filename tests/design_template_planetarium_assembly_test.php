@@ -55,7 +55,7 @@ function test_planetarium_assembly_template_offered()
 	pg_assert_same(145, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the tickets\' and memberships\' catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'the staff area stays private');
 	pg_assert_same('minimal', $tpl['look']);
@@ -134,7 +134,8 @@ function test_planetarium_assembly_template_pages_and_widgets()
 	}
 }
 
-// No page but the shop's own links a shop page, and no shared part.
+// No page but the shop's own links a shop page, and of the shared parts
+// only the footer: the gifts, while the shop is on.
 function test_planetarium_assembly_shop_links()
 {
 	$tpl = _test_ppm_asm_tpl();
@@ -147,8 +148,10 @@ function test_planetarium_assembly_shop_links()
 		}
 	}
 	foreach ($tpl['shared'] as $key => $s) {
+		$json = json_encode($s['tree']);
+		if ($key === 'footer' && defined('ECOMMERCE') && ECOMMERCE) $json = str_replace('{{page:buy_tickets}}#plm-shop-gifts', '', $json);
 		foreach (_test_planetarium_shop_keys() as $page_key) {
-			pg_assert_true(strpos(json_encode($s['tree']), '{{page:' . $page_key . '}}') === false, $key . ': no link to ' . $page_key);
+			pg_assert_true(strpos($json, '{{page:' . $page_key . '}}') === false, $key . ': no link to ' . $page_key);
 		}
 	}
 }

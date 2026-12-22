@@ -115,7 +115,7 @@ function test_bakery_public_links_name_template_pages()
 // none.
 function test_bakery_public_home_widgets()
 {
-	pg_assert_same(array(), _test_bkp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('bakery_places'), array_keys(_test_bkp_load()['part']['widgets']), 'the map is its only widget');
 	$widgets = array();
 	foreach (_test_bkp_pages() as $key => $p) {
 		$nodes = array();
@@ -124,28 +124,34 @@ function test_bakery_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_classes', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	$kinds = array_keys(_test_bkp_load()['categories']);
+	$counter = array();
+	$bakes = array();
+	foreach ($kinds as $kind) {
+		$counter[] = 'counter_' . $kind;
+		$bakes[] = 'bakes_' . $kind;
+	}
+	pg_assert_same(array(
+		'home'  => array_merge($counter, array('home_classes', 'google_reviews', 'home_posts')),
+		'bakes' => $bakes,
+		'cakes' => array('whole_cakes'),
+		'visit' => array('bakery_places'),
+	), $widgets, 'the shop\'s listings on the home, the daily bake and the cakes page, the map on the visit page');
 }
 
-// The daily bake lists every bake once, in its kind's section; the anchors
-// the home links are the sections'.
-function test_bakery_public_daily_bake_lists_every_bake()
+// The daily bake has a section per kind, whose words and anchor stand
+// without the shop and whose listing the shop fills; the anchors the home
+// links are the sections'.
+function test_bakery_public_daily_bake_has_a_section_per_kind()
 {
 	$d = _test_bkp_load();
 	$pages = _test_bkp_pages();
 	$nodes = array();
 	_test_bkp_nodes($pages['bakes']['tree'], $nodes);
-	$names = array();
 	$ids = array();
 	foreach ($nodes as $n) {
-		if (($n['props']['_label'] ?? '') === lang('Bake Name')) $names[] = $n['props']['text'];
 		if (isset($n['props']['id'])) $ids[$n['props']['id']] = true;
 	}
-	$all = array();
-	foreach ($d['bakes'] as $b) $all[] = $b['name'];
-	sort($all);
-	sort($names);
-	pg_assert_same($all, $names, 'every bake once');
 	foreach (array_keys($d['categories']) as $key) pg_assert_true(isset($ids['bky-cat-' . $key]), "a section for $key");
 	foreach (array('home', 'about') as $page) {
 		preg_match_all('/\{\{page:bakes\}\}#([a-z0-9-]+)/', json_encode($pages[$page]['tree']), $m);
@@ -229,4 +235,25 @@ function test_bakery_public_turkish_words()
 	foreach (array('Classes', 'Class', 'Testimonials') as $k) {
 		pg_assert_false(strpos($src, "lang('" . $k . "')") !== false, "the pages do not use lang('$k')");
 	}
+}
+
+// The visit page's map reads the bakery's places, each with its position,
+// its hours and the way there; the footer's address opens it.
+function test_bakery_public_visit_page_maps_the_places()
+{
+	$part = _test_bkp_load()['part'];
+	$c = $part['widgets']['bakery_places']['config'];
+	pg_assert_same('form_list_view', $c['regionType']);
+	$places = _test_bk_load()['bakery']['places'];
+	pg_assert_true(count($places) >= 2, 'the bakery and its market stall');
+	foreach ($places as $n => $p) {
+		pg_assert_true(abs((float)$p['latitude']) > 0 && abs((float)$p['latitude']) <= 90, "place $n: latitude");
+		pg_assert_true(abs((float)$p['longitude']) > 0 && abs((float)$p['longitude']) <= 180, "place $n: longitude");
+	}
+	$nodes = array();
+	_test_bkp_nodes(_test_bkp_pages()['visit']['tree'], $nodes);
+	$ids = array();
+	foreach ($nodes as $n) if (isset($n['props']['id'])) $ids[] = $n['props']['id'];
+	pg_assert_true(in_array('bky-places-map', $ids, true), 'the map\'s anchor');
+	pg_assert_contains(json_encode('{{page:visit}}#bky-places-map'), json_encode(_test_bk_load()['footer']), 'the footer\'s address opens the map');
 }

@@ -107,8 +107,10 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer, on the night ground: the planetarium in a sentence, how to
 // reach it and its profiles, the dome shows by audience, the sky's pages,
 // the ways to plan a visit and the planetarium's pages; at the bottom the
-// year, the site's name and the dome in a line.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $planetarium, $audience_titles, $query, $attr) {
+// year, the site's name and the dome in a line. The gifts are linked only
+// while the shop is on.
+$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$footer = function () use ($shop_on, $el, $para, $link, $icon, $span, $heading, $planetarium, $audience_titles, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -134,7 +136,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $planetari
                     ), array('href' => '{{page:home}}')),
                     $para($planetarium['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($planetarium['address'], '{{page:visit}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($planetarium['address'], '{{page:visit}}#plm-places-map', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($planetarium['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $planetarium['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($planetarium['email'], 'mailto:' . $planetarium['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($planetarium['hours'], '', lang('Text')), lang('Opening Hours')),
@@ -161,13 +163,14 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $planetari
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Visit Links'), array(
                     $heading('h2', lang('Plan Your Visit'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Visit'), '{{page:visit}}', $plain),
                         $link(lang('Tickets'), '{{page:tickets}}', $plain),
                         $link(lang('Memberships'), '{{page:memberships}}', $plain),
+                    ), $shop_on ? array($link(lang('Give to the Observatory'), '{{page:buy_tickets}}#plm-shop-gifts', $plain)) : array(), array(
                         $link(lang('School Visits'), '{{page:visit_request}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Planetarium'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -379,34 +382,6 @@ $telescope_card = function ($n) use ($el, $heading, $para, $col, $icon_tile, $te
             $heading('h3', $t['title'], 'ppm-display h5 mb-1'),
             $para($t['kind'], 'ppm-eyebrow small text-uppercase fw-semibold text-primary mb-2'),
             $para($t['summary'], 'small text-body-secondary mb-0'),
-        )),
-    ), '', '4');
-};
-
-// A ticket (the tickets page): who it is for and the price. It does not
-// link the shop: the tickets page stands without it.
-$ticket_card = function ($key) use ($el, $heading, $para, $span, $col, $icon, $tickets, $ticket_prices, $money) {
-    $t = $tickets[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Ticket Card'), array(
-            $icon($key === 'night' ? 'bi-moon-stars' : 'bi-ticket-perforated', 'fs-3 text-primary mb-2'),
-            $heading('h3', $t['title'], 'ppm-display h5 mb-1'),
-            $para($t['who'], 'small text-body-secondary mb-3'),
-            $span($money($ticket_prices[$key]), 'ppm-price d-block h4 fw-bold text-primary mt-auto mb-0', lang('Price')),
-        )),
-    ), '6', '3');
-};
-
-// A membership (the memberships page): who it is for, the price a year and
-// what it gives.
-$membership_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list, $memberships, $membership_price_text) {
-    $m = $memberships[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Membership Card'), array(
-            $heading('h3', $m['title'], 'ppm-display h5 mb-1'),
-            $para($m['who'], 'small text-body-secondary mb-3'),
-            $span($membership_price_text($key), 'ppm-price d-block h4 fw-bold text-primary mb-3', lang('Price')),
-            $check_list($m['benefits'], 'list-unstyled small mb-0'),
         )),
     ), '', '4');
 };
@@ -720,6 +695,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('night_new', lang('New Telescope Night')),
                 $item('blog_new', lang('New Article')),
                 $item('inbox', lang('Inbox')),
+                $item('place_entry', lang('Add a Place')),
                 $item('staff_directory', lang('Staff Directory')),
             ), array('smartActive' => true)),
         )),

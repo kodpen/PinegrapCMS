@@ -30,11 +30,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_widget_map.php');
 function _test_dtwm_known()
 {
 	return array(
-		'pinegrap-bakery|bakes|product_cards'              => 'catalog products drawn as hand-built cards',
-		'pinegrap-bakery|bakes|product_price'              => 'a catalog product\'s price written by hand',
-		'pinegrap-bakery|cakes|product_price'              => 'a catalog product\'s price written by hand',
-		'pinegrap-bakery|home|product_cards'               => 'catalog products drawn as hand-built cards',
-		'pinegrap-bakery|home|product_price'               => 'a catalog product\'s price written by hand',
 		'pinegrap-bookshop|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_price'             => 'a catalog product\'s price written by hand',
@@ -47,12 +42,6 @@ function _test_dtwm_known()
 		'pinegrap-florist|subscriptions|product_price'     => 'a catalog product\'s price written by hand',
 		'pinegrap-museum|support|product_price'            => 'ticket and membership prices written by hand',
 		'pinegrap-museum|visit|product_price'              => 'ticket and membership prices written by hand',
-		'pinegrap-planetarium|memberships|product_cards'   => 'catalog products drawn as hand-built cards',
-		'pinegrap-planetarium|memberships|product_price'   => 'a catalog product\'s price written by hand',
-		'pinegrap-planetarium|tickets|product_cards'       => 'catalog products drawn as hand-built cards',
-		'pinegrap-planetarium|tickets|product_price'       => 'a catalog product\'s price written by hand',
-		'pinegrap-podcast|support|product_cards'           => 'hand-built cards repeat the listing on the same page',
-		'pinegrap-podcast|support|product_price'           => 'prices repeat the listing on the same page',
 		'pinegrap-store|home|product_cards'                => 'catalog products drawn as hand-built cards',
 		'pinegrap-store|home|product_price'                => 'a catalog product\'s price written by hand',
 		'pinegrap-theatre|home|product_price'              => 'ticket and Friends prices written by hand',
@@ -66,7 +55,7 @@ function _test_dtwm_known()
 // ones of the templates that left it since.
 function _test_dtwm_known_start()
 {
-	return 47;
+	return 36;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no

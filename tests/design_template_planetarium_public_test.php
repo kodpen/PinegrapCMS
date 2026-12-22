@@ -34,8 +34,8 @@ function _test_plp_load()
 	include $dir . '/parts.php';
 	include $dir . '/cards.php';
 	$public_part = include $dir . '/pages_public.php';
-	$out = array('part' => $public_part, 'money' => $money, 'ticket_prices' => $ticket_prices, 'membership_price_text' => $membership_price_text,
-		'memberships' => $memberships, 'audience_titles' => $audience_titles, 'grade_titles' => $grade_titles, 'visit_choices' => $visit_choices);
+	$out = array('part' => $public_part, 'money' => $money, 'ticket_prices' => $ticket_prices, 'membership_prices' => $membership_prices,
+		'audience_titles' => $audience_titles, 'grade_titles' => $grade_titles, 'visit_choices' => $visit_choices);
 	return $out;
 }
 
@@ -114,14 +114,19 @@ function test_planetarium_public_links_name_template_pages()
 
 function test_planetarium_public_home_widgets()
 {
-	pg_assert_same(array('google_reviews'), array_keys(_test_plp_load()['part']['widgets']), 'only the home\'s Google reviews of its own');
+	pg_assert_same(array('planetarium_places', 'google_reviews'), array_keys(_test_plp_load()['part']['widgets']), 'the map\'s places and the home\'s Google reviews of its own');
 	$widgets = array();
 	foreach (_test_plp_pages() as $key => $p) {
 		foreach (_test_plp_nodes($p['tree']) as $n) {
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_shows', 'home_nights', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array(
+		'home'        => array('home_shows', 'home_nights', 'google_reviews', 'home_posts'),
+		'visit'       => array('planetarium_places'),
+		'tickets'     => array('ticket_prices'),
+		'memberships' => array('membership_levels'),
+	), $widgets, 'the widgets of the public pages');
 }
 
 // The home opens on tonight's sky on the night ground (the telescope
@@ -196,9 +201,12 @@ function test_planetarium_public_places_the_palette_blocks()
 		}
 	}
 	$rules = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_planetarium.js'));
-	preg_match_all('/\bpg-[a-z0-9-]+/', json_encode($pages), $m);
+	// The map of places on the visit page is the Locations family's block;
+	// its data attributes are the map script's.
+	$map_block = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_locations.js');
+	preg_match_all('/(?<!data-)\bpg-[a-z0-9-]+/', json_encode($pages), $m);
 	foreach (array('pg-sky-orb', 'pg-sky-time', 'pg-sky-wane') as $class) pg_assert_true(in_array($class, $m[0], true), "$class is used");
-	foreach (array_unique($m[0]) as $class) pg_assert_true(isset($rules['rules'][$class]), "$class is a rule of the Planetarium family");
+	foreach (array_unique($m[0]) as $class) pg_assert_true(isset($rules['rules'][$class]) || (strpos($class, 'pg-map-') === 0 && strpos($map_block, "'" . $class) !== false), "$class is a rule of the Planetarium family or a class of the map block");
 	$fx = array();
 	foreach ($pages as $key => $p) {
 		foreach (_test_plp_nodes($p['tree']) as $n) {
@@ -212,15 +220,18 @@ function test_planetarium_public_places_the_palette_blocks()
 	pg_assert_same(array('fade', 'parallax', 'slide-up'), array_keys($fx), 'rise, fade and the sky photo\'s drift');
 }
 
-// The tickets and memberships pages say the prices of the one table.
-function test_planetarium_public_prices_are_the_tables()
+// The tickets and memberships pages leave every price to the shop's
+// listing: a price written on the page would stay when the product's
+// changes.
+function test_planetarium_public_pages_write_no_price()
 {
 	$d = _test_plp_load();
-	$pages = _test_plp_pages();
-	$tickets = json_encode($pages['tickets']['tree'], JSON_UNESCAPED_UNICODE);
-	foreach ($d['ticket_prices'] as $key => $prices) pg_assert_contains(json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE), $tickets, "ticket $key: its price");
-	$memberships = json_encode($pages['memberships']['tree'], JSON_UNESCAPED_UNICODE);
-	foreach (array_keys($d['memberships']) as $key) pg_assert_contains(json_encode($d['membership_price_text']($key), JSON_UNESCAPED_UNICODE), $memberships, "membership $key: its price");
+	foreach (array('tickets' => 'ticket_prices', 'memberships' => 'membership_prices') as $page => $table) {
+		$tree = json_encode(_test_plp_pages()[$page]['tree'], JSON_UNESCAPED_UNICODE);
+		foreach ($d[$table] as $key => $prices) {
+			pg_assert_false(strpos($tree, trim(json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE), '"')) !== false, "$page: no price of $key on the page");
+		}
+	}
 }
 
 // Filter and form links use the lists' own answers; the visit page links
@@ -279,6 +290,8 @@ function test_planetarium_public_heading_levels()
 function test_planetarium_public_no_fixed_dates()
 {
 	$json = rawurldecode(json_encode(_test_plp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+	// An SVG picture's namespace is an address, not a date.
+	$json = str_replace('http://www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

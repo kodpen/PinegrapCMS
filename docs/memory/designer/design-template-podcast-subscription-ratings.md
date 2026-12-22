@@ -11,7 +11,7 @@ description: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a 
 - My Account (`account.php`): "My Subscriptions" heading and the `subscriptions` section under `has_subscriptions`, before My Orders, as in the gym.
 - Footer, For Listeners: "Support Monthly" → `{{page:support}}#pd-monthly`; the section stands without the shop, so the link is never dead.
 - Episode page (`episodes.php`): `comments` gets `rating` → true. The podcast's `$comment_thread` already draws the star input under `rating_on` and each comment's stars under `comment_has_rating`. Section label "Ratings and Comments", heading "Rate this episode".
-- `features`: `commerce`, `forms`. Version 2.0.3 → 2.1.0, a fifth highlight.
+- Version 2.0.3 → 2.1.0, a fifth highlight.
 
 ## Why stars on the episodes, not product reviews?
 - A listener rates what they hear. The tiers are support, not goods to review. `comments_rating` works on any page's comments (`pg_comments_settings()` reads it from the page row), so the episode record page needs no product.
@@ -21,7 +21,7 @@ description: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a 
 - A real monthly charge needs a payment service with store-run renewals (iyzico, Stripe; [[commerce/subscriptions]]).
 
 ## Which tests cover it?
-- `design_template_podcast_supporters_test.php`: the group, SKU, prices, `recurring`, 31 days, the `buy_monthly` box placed between the tiers and the gift, `#pd-monthly` searchable and fading.
+- `design_template_podcast_supporters_test.php`: the group, SKU, prices, `recurring`, 31 days, the `buy_monthly` box between the tiers and the gift, `#pd-monthly` searchable and fading.
 - `…_collections_test.php`: episode `rating`, star input and stars in the thread. `…_account_test.php`: the subscriptions section. `…_test.php`: the footer link. `…_assembly_test.php`: version, features, five highlights.
 
 Related: docs/memory/designer/design-template-podcast.md, docs/memory/designer/design-template-features.md

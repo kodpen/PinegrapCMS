@@ -3,11 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Podcast Network", its supporters and its shop: the
- * support page (the tiers, what supporters get, a year given as a gift),
+ * support page (the tiers, what supporters get, a year given as a gift, a
+ * gift of any amount),
  * the supporters' area (its home and a page for each bonus episode of
  * $bonus_episodes) in the supporters folder, and with the shop the catalog
- * (a group for each tier and one for the gift), the buy boxes on the
- * support page, the product, cart, checkout and order pages and the order
+ * (a group for the three tiers and one each for the tier renewed monthly,
+ * the gift and the one-off gift), the support page's tier listing and buy
+ * boxes, the product, cart, checkout and order pages and the order
  * receipt e-mail. Included after parts.php and mail.php in the same scope;
  * returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
@@ -26,8 +28,13 @@
  * buyer's own membership, so the network opens the recipient's year by
  * hand from the order.
  *
- * Without the shop the support page still stands: its buy boxes are left
- * out and the page links the contact page; no tree outside the shop's own
+ * The one-off gift is a donation product: the giver types the amount in
+ * the cart, and no membership opens.
+ *
+ * The support page writes no price: each comes from the catalog with its
+ * widget, so a price or an offer changed in the shop shows there. Without
+ * the shop the page still stands: the widgets are left out and the page
+ * links the contact page; no tree outside the shop's own
  * pages links a shop page.
  *
  * @author      Erdal Güral (Kodpen)
@@ -44,36 +51,38 @@ $supporter_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Supporters group under the site's top group, a group for each tier and
-// one for the gift under it, each with its product found again by its SKU,
-// so each buy box lists that one product.
+// Supporters group under the site's top group, and under it a group with
+// the three tiers, which the support page lists, and a group of one product
+// each for the buy boxes. A product is found again by its SKU.
 $su_groups = array(
     'supporters' => array(
         'parent'      => 'root',
         'title'       => lang('Supporters'),
-        'description' => lang('Monthly support for the network, with bonus episodes for supporters, a tier renewed monthly, and a year of support as a gift.'),
+        'description' => lang('Monthly support for the network, with bonus episodes for supporters, a tier renewed monthly, a year of support as a gift and gifts of any amount.'),
         'products'    => array(),
     ),
 );
 $su_n = 0;
+$su_tier_products = array();
 foreach ($tiers as $su_key => $t) {
-    $su_groups['support_' . $su_key] = array(
-        'parent'      => 'supporters',
-        'title'       => $t['title'],
-        'description' => $t['text'],
-        'sort_order'  => ++$su_n,
-        'products'    => array(array(
-            'sku'             => $t['sku'],
-            'title'           => $t['title'],
-            'description'     => $t['text'] . ' ' . implode(' · ', $t['perks']),
-            'price'           => $t['price'],
-            'shippable'       => false,
-            'membership_days' => $membership_days,
-            'featured'        => $su_key === 'friend',
-            'keywords'        => lang('support the podcast, supporter, membership, bonus episodes'),
-        )),
+    $su_tier_products[] = array(
+        'sku'             => $t['sku'],
+        'title'           => $t['title'],
+        'description'     => $t['text'] . ' ' . implode(' · ', $t['perks']),
+        'price'           => $t['price'],
+        'shippable'       => false,
+        'membership_days' => $membership_days,
+        'featured'        => $su_key === 'friend',
+        'keywords'        => lang('support the podcast, supporter, membership, bonus episodes'),
     );
 }
+$su_groups['support_tiers'] = array(
+    'parent'      => 'supporters',
+    'title'       => lang('Supporter Tiers'),
+    'description' => lang('Listener, Friend of the Network and Patron, each for a month at a time.'),
+    'sort_order'  => ++$su_n,
+    'products'    => $su_tier_products,
+);
 // The Friend tier renewed monthly, in a group of its own so that its buy
 // box lists that one product.
 $su_groups['support_monthly'] = array(
@@ -110,12 +119,29 @@ foreach ($gift_memberships as $su_key => $g) {
         )),
     );
 }
+$su_groups['support_once'] = array(
+    'parent'      => 'supporters',
+    'title'       => $one_off_gift['title'],
+    'description' => $one_off_gift['text'],
+    'sort_order'  => ++$su_n,
+    'products'    => array(array(
+        'sku'         => $one_off_gift['sku'],
+        'title'       => $one_off_gift['title'],
+        'description' => $one_off_gift['text'],
+        'price'       => $one_off_gift['price'],
+        'shippable'   => false,
+        'donation'    => true,
+        'featured'    => false,
+        'keywords'    => lang('donation, donate, one-off gift, tip, support the podcast'),
+    )),
+);
 $catalog = array(
     'folder'  => 'pinegrap_podcast_catalog',
     // The Details tab of every product's page.
     'details' => array(
         lang('Your support starts as soon as the order is paid; sign in with the address you paid with to hear the bonus episodes.'),
         lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes, or choose the tier renewed monthly. A gift is opened for the person you name within one working day.'),
+        lang('A one-off gift opens no membership: type the amount you give in the cart; the suggested amount is only a start.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $su_groups,
@@ -130,20 +156,10 @@ $su_steps = array(
     $step(3, lang('Listen to the bonus episodes'), lang('Sign in with the address you paid with and the supporters\' area opens.')),
 );
 
-// A tier card's buy box (with the shop) over the way to write to us,
-// which stands without the shop too.
-$su_tier_cards = array();
-foreach (array_keys($tiers) as $su_key) {
-    $su_tier_cards[] = $tier_card($su_key, $el('div', 'mt-auto', lang('Buy Box'), array(
-        $widget('buy_' . $su_key),
-        $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm'),
-    )));
-}
-
 // The Friend tier renewed monthly: what it is, its price and its buy box,
 // beside how it is paused or cancelled. It fades in as it scrolls into
-// view; without the shop the buy box is left out and the contact link
-// stays.
+// view; without the shop the price and the button are left out and the
+// contact link stays.
 $su_monthly_box = $el('div', 'p-4 p-lg-5 rounded-4 border', lang('Renewed Monthly'), array(
     $row(array(
         $col(array(
@@ -157,17 +173,13 @@ $su_monthly_box = $el('div', 'p-4 p-lg-5 rounded-4 border', lang('Renewed Monthl
             ), 'list-unstyled small mb-0'),
         ), '', '8'),
         $col(array(
-            $el('p', 'mb-3', lang('Price'), array(
-                $span($money($monthly_support['price']), 'ppd-price display-6 fw-bold', lang('Value')),
-                $span(lang('a month'), 'small ms-1', lang('Label')),
-            )),
             $widget('buy_monthly'),
             $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
         ), '', '4', '', '12', 'text-lg-end'),
     ), '4', '', 'align-items-center'),
 ));
 
-// The gift: what it is, its price, and its buy box.
+// The gift: what it is, and its buy box with the price.
 $su_gift = $gift_memberships['gift'];
 $su_gift_box = $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Gift'), array(
     $row(array(
@@ -178,12 +190,24 @@ $su_gift_box = $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Gift')
             $para(lang('Pay for it here and tell us in the order\'s notes who it is for: we open their year and write to them within one working day.'), 'small mb-0'),
         ), '', '8'),
         $col(array(
-            $el('p', 'mb-3', lang('Price'), array(
-                $span($money($su_gift['price']), 'ppd-price display-6 fw-bold', lang('Value')),
-                $span(lang('a year'), 'small ms-1', lang('Label')),
-            )),
             $widget('buy_gift'),
             $link(lang('Ask about a gift'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
+        ), '', '4', '', '12', 'text-lg-end'),
+    ), '4', '', 'align-items-center'),
+));
+
+// The one-off gift: for whoever would rather not join a tier.
+$su_once_box = $el('div', 'p-4 p-lg-5 rounded-4 border', lang('One-Off Gift'), array(
+    $row(array(
+        $col(array(
+            $icon_tile($one_off_gift['icon'], 'mb-3'),
+            $heading('h2', lang('Give once'), 'ppd-display h3 mb-2'),
+            $para($one_off_gift['text'], 'mb-2'),
+            $para(lang('Type the amount you give in the cart. Every gift, large or small, goes to the recordings.'), 'small mb-0'),
+        ), '', '8'),
+        $col(array(
+            $widget('buy_once'),
+            $link(lang('Give another way'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
         ), '', '4', '', '12', 'text-lg-end'),
     ), '4', '', 'align-items-center'),
 ));
@@ -200,7 +224,11 @@ $supporter_pages[] = array(
         $el('section', 'py-5', lang('Tiers'), array(
             $container(array(
                 $section_header(lang('Supporters'), lang('Choose how you support')),
-                $row($su_tier_cards, '4'),
+                $para(lang('Listener keeps the microphones on, Friend adds the bonus episodes, and Patron takes a seat at the live recording.'), 'lead text-body-secondary mb-4'),
+                $widget('buy_tiers'),
+                $el('p', 'text-center mt-3 mb-0', lang('Questions'), array(
+                    $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link'),
+                )),
             )),
         ), $searchable('pd-tiers', lang('support, supporter, membership, tier, price, monthly, bonus episodes'))),
         $fx($el('section', 'pb-5', lang('Renewed Monthly'), array(
@@ -229,6 +257,9 @@ $supporter_pages[] = array(
         $el('section', 'py-5', lang('Gift'), array(
             $container(array($su_gift_box)),
         ), $searchable('pd-gift', lang('gift, present, a year of support'))),
+        $fx($el('section', 'pb-5', lang('One-Off Gift'), array(
+            $container(array($su_once_box)),
+        ), $searchable('pd-once', lang('donate, donation, one-off, once, tip, any amount'))), $fade_in),
         $el('section', 'pb-5', lang('FAQ'), array(
             $container(array(
                 $row(array(
@@ -410,9 +441,23 @@ $su_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A buy box: the one product of a group, as its button; the cart opens
-// after the add. Left out on a site without the shop.
-$su_buy_box = function ($group_key, $label) use ($widget_root, $loop, $el, $su_button) {
+// A product's price with what it is for ("a month") and, under it, the
+// price before an offer or the lowest of the last 30 days while the product
+// is on one; both words are empty otherwise and that line goes.
+$su_price = function ($prices, $label) use ($el, $span, $bind, $money) {
+    return $el('div', 'mb-3', lang('Price'), array(
+        $span($money($prices), 'ppd-price display-6 fw-bold', lang('Value'), $bind('__price_formatted')),
+        $span($label, 'small ms-1', lang('Label')),
+        $el('div', 'pg-hide-if-empty small text-body-secondary text-wrap', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span($money($prices), '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
+};
+
+// A listing of a group's products on the support page; the cart opens
+// after an add. Left out on a site without the shop.
+$su_listing = function ($group_key, $limit, $empty, $children) use ($widget_root) {
     return array(
         'page'     => 'support',
         'requires' => 'ecommerce',
@@ -421,23 +466,28 @@ $su_buy_box = function ($group_key, $label) use ($widget_root, $loop, $el, $su_b
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group_key . '}}',
             'group_navigation'         => 'none',
-            'items_per_page'           => 1,
-            'max_results'              => 1,
+            'items_per_page'           => $limit,
+            'max_results'              => $limit,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',
             'detail_page_id'           => '{{tab:product}}',
             'add_to_cart_stay_on_page' => false,
             'add_to_cart_next_page_id' => '{{tab:cart}}',
-            'empty_message'            => '',
+            'empty_message'            => $empty,
         ),
-        'tree'     => $widget_root(array(
-            $loop(array(
-                $el('div', 'd-grid mb-2', lang('Buy Button'), array(
-                    $su_button($label, 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
-                )),
+        'tree'     => $widget_root($children),
+    );
+};
+// A buy box: the one product of a group, as its price over its button.
+$su_buy_box = function ($group_key, $label, $price) use ($su_listing, $loop, $el, $su_button) {
+    return $su_listing($group_key, 1, '', array($loop(array(
+        $el('div', 'mb-2', lang('Buy Box'), array(
+            $price,
+            $el('div', 'd-grid', lang('Buy Button'), array(
+                $su_button($label, 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
             )),
         )),
-    );
+    ))));
 };
 
 // A line of the receipt's totals, shown while its flag holds.
@@ -450,11 +500,31 @@ $su_total_row = function ($name, $label, $token, $sample, $flag = '', $class = '
 $su_sample_price = $money($tiers['friend']['price']);
 
 $supporter_widgets = array();
-foreach (array_keys($tiers) as $su_key) {
-    $supporter_widgets['buy_' . $su_key] = $su_buy_box('support_' . $su_key, lang('Become a supporter'));
-}
-$supporter_widgets['buy_monthly'] = $su_buy_box('support_monthly', lang('Support monthly'));
-$supporter_widgets['buy_gift'] = $su_buy_box('support_gift', lang('Give a year'));
+// The tiers: a card for each product of the tiers' group, with its name
+// (the link to its page), what it gives, its price a month and its button.
+$su_tier = $tiers['friend'];
+$supporter_widgets['buy_tiers'] = $su_listing('support_tiers', 12, lang('Support cannot be bought online right now: write to us and we will find a way.'), array(
+    $row(array($loop(array(
+        $col(array(
+            $el('article', 'card h-100 border-0 shadow-sm rounded-4 p-4 text-center ppd-lift position-relative', lang('Tier Card'), array(
+                $icon_tile('bi-headphones', 'align-self-center mb-3'),
+                $el('h3', 'ppd-display h4 mb-3 position-static', lang('Title'), array(
+                    $link($su_tier['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                )),
+                $el('div', 'text-body-secondary mb-3', lang('Description'), array(),
+                    array_merge(array('text' => $su_tier['text'] . ' ' . implode(' · ', $su_tier['perks'])), $bind('__description'))),
+                $el('div', 'mt-auto', lang('Buy Line'), array(
+                    $su_price($su_tier['price'], lang('a month')),
+                    $su_button(lang('Become a supporter'), 'primary', 'position-relative z-2', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
+                )),
+            )),
+        ), '', '4'),
+    ))), '4', 'center'),
+));
+$supporter_widgets['buy_monthly'] = $su_buy_box('support_monthly', lang('Support monthly'), $su_price($monthly_support['price'], lang('a month')));
+$supporter_widgets['buy_gift'] = $su_buy_box('support_gift', lang('Give a year'), $su_price($su_gift['price'], lang('a year')));
+$supporter_widgets['buy_once'] = $su_buy_box('support_once', lang('Give once'), $su_price($one_off_gift['price'], lang('suggested')));
 
 $supporter_widgets += array(
 

@@ -40,9 +40,13 @@ function _test_plshop_load()
 	$shop = include $dir . '/shop.php';
 	$pages = array();
 	foreach ($shop['pages'] as $p) $pages[$p['key']] = $p;
+	$public_part = include $dir . '/pages_public.php';
+	$public = array();
+	foreach ($public_part['pages'] as $p) $public[$p['key']] = $p;
 	$out = array('shop' => $shop, 'pages' => $pages, 'before' => $before, 'after' => $data(),
 		'tickets' => $tickets, 'ticket_prices' => $ticket_prices,
-		'memberships' => $memberships, 'membership_prices' => $membership_prices, 'money' => $money);
+		'memberships' => $memberships, 'membership_prices' => $membership_prices, 'money' => $money,
+		'gifts' => $observatory_gifts, 'public' => $public);
 	return $out;
 }
 
@@ -52,11 +56,12 @@ function test_planetarium_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_planetarium_catalog', $catalog['folder']);
-	pg_assert_same(3, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('tickets', 'memberships'), array_keys($catalog['groups']), 'two groups');
+	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	pg_assert_same(array('tickets', 'memberships', 'observatory_gifts'), array_keys($catalog['groups']), 'three groups');
 	$want = array(
 		'tickets'     => array('PLM-TICKET-', $d['tickets'], $d['ticket_prices']),
 		'memberships' => array('PLM-MEMBER-', $d['memberships'], $d['membership_prices']),
+		'observatory_gifts' => array('PLM-GIFT-', $d['gifts'], array_map(function ($gift) { return $gift['price']; }, $d['gifts'])),
 	);
 	$skus = array();
 	foreach ($want as $g => list($prefix, $items, $prices)) {
@@ -68,11 +73,12 @@ function test_planetarium_shop_catalog_follows_the_data()
 		$got = array();
 		$featured = 0;
 		foreach ($group['products'] as $p) {
-			pg_assert_true((bool)preg_match('/^PLM-(TICKET|MEMBER)-[A-Z0-9-]+$/', $p['sku']), $p['sku'] . ': a SKU of letters, digits and hyphens');
+			pg_assert_true((bool)preg_match('/^PLM-(TICKET|MEMBER|GIFT)-[A-Z0-9-]+$/', $p['sku']), $p['sku'] . ': a SKU of letters, digits and hyphens');
 			pg_assert_false(isset($skus[$p['sku']]), $p['sku'] . ': no SKU twice');
 			$skus[$p['sku']] = true;
 			$got[$p['sku']] = $p['price'];
 			pg_assert_true($p['title'] !== '' && $p['description'] !== '' && $p['keywords'] !== '', $p['sku'] . ': title, description and keywords');
+			pg_assert_same($g === 'observatory_gifts', !empty($p['donation']), $p['sku'] . ': the giver types the amount of a gift only');
 			pg_assert_same(false, $p['shippable'], $p['sku'] . ': nothing is shipped');
 			if (!empty($p['featured'])) $featured++;
 		}
@@ -104,7 +110,7 @@ function test_planetarium_shop_widgets_point_at_each_other()
 {
 	$d = _test_plshop_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('ticket_prices', 'membership_levels', 'ticket_catalog', 'membership_catalog', 'gift_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -112,14 +118,18 @@ function test_planetarium_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		if ($def['page'] === 'tickets' || $def['page'] === 'memberships') pg_assert_contains('"templateWidget":"' . $wk . '"', json_encode($d['public'][$def['page']]['tree']), "widget $wk sits on its page");
+		elseif ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
 	pg_assert_same(count($w) - 1, count($slugs), 'every other slug is its own');
 	$listings = array(
+		'ticket_prices'      => array('tickets', $d['ticket_prices']['dome_adult']),
+		'membership_levels'  => array('memberships', $d['membership_prices']['family']),
 		'ticket_catalog'     => array('tickets', $d['ticket_prices']['dome_adult']),
 		'membership_catalog' => array('memberships', $d['membership_prices']['family']),
+		'gift_catalog'       => array('observatory_gifts', $d['gifts']['open_night']['price']),
 	);
 	foreach ($listings as $wk => list($group, $price)) {
 		$c = $w[$wk]['config'];
@@ -128,7 +138,7 @@ function test_planetarium_shop_widgets_point_at_each_other()
 		pg_assert_same('{{tab:product}}', $c['detail_page_id']);
 		pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id'], 'the notice names this shop\'s cart');
 		$tree = json_encode($w[$wk]['tree']);
-		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
+		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"', '"__description"', '"__reference_price"', '"__reference_label"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
 		pg_assert_contains(json_encode(call_user_func($d['money'], $price)), $tree, "$wk: the sample card's price");
 	}
 	pg_assert_same('{{tab:buy_tickets}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the buy tickets page');

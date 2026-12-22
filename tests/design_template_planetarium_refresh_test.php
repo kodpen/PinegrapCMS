@@ -23,9 +23,33 @@ require_once(__DIR__ . '/helpers/template_threads.php');
 function test_planetarium_refresh_features_and_version()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-planetarium');
-	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars and Tickets');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars, Tickets and Maps');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
-	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version is raised');
+}
+
+// The visit page's map reads the places the staff add with a form; the
+// block's own styles come with the template.
+function test_planetarium_refresh_visit_page_carries_a_map_of_places()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-planetarium');
+	$tree = json_encode(_tpl_threads_page($tpl, 'visit')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $tree, "the map carries $mark");
+	}
+	pg_assert_contains('"templateWidget":"planetarium_places"', $tree, 'the places list under the map');
+	$list = $tpl['widgets']['planetarium_places']['config'];
+	pg_assert_same(array('form_list_view', '{{tab:place_entry}}'), array($list['regionType'], $list['custom_form_page_id']), 'the list reads the places');
+	$entry = _tpl_threads_page($tpl, 'place_entry');
+	pg_assert_same('private', $entry['folder'], 'only the staff add a place');
+	$records = $entry['form']['sample_records'];
+	pg_assert_same(2, count($records), 'two sample places');
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach ($records as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), "{$r['name']} is on the map");
+		foreach (array_keys($r) as $field) pg_assert_contains('"' . $field . '"', $form, "the form asks $field");
+	}
+	pg_assert_contains('.pg-map-', (string)$tpl['assets']['css'], 'the map\'s styles');
 }
 
 // The calendar page places the month view, whose events open on the event

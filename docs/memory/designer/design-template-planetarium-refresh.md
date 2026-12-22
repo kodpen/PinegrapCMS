@@ -9,14 +9,14 @@ module: designer
 - `shop.php`: ticket products carry `'gives_tickets' => true`; membership products `'membership_days' => 365`, so a paid order renews the buyer's membership for a year (`_pg_tpl_product_access()`); the Details line says so.
 - Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email`; widget `product_reviews` under `product_detail` in a fading `#plm-reviews` section, layout from `$comment_thread`.
 - `pages_public.php`: widget `google_reviews` on the home between the moon strip and the News, its whole section under `has_reviews`, the cards rising on view.
-- `features`: forms, commerce, calendars, tickets ([[design-template-features]]). Version 1.0.3 → 1.1.0, a fifth highlight.
+- Version 1.0.3 → 1.1.0, a fifth highlight.
+- The calendar's sample events come from the template's `events` key ([[design-template-events-key]]).
 
 ## When does a ticket product give a ticket?
 - `_pg_tpl_ticket_columns()` (TR13, #13464) writes `products.gives_tickets = 1` when the column exists; a paid ticket then carries its code while Tickets is on.
 - A planetarium ticket has no date. A dated ticket comes from a calendar event's reservation while Tickets is on.
 
 ## What is not built?
-- No sample calendar or event: a template has no key for them, so the calendar shows its empty text until the staff add events under Calendars. Named in the PR (#13503) under "Needs from the designer".
 - The header keeps its eight links; the calendar is linked from the footer and the nights page.
 
 ## Which tests cover it?
