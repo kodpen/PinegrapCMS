@@ -58,7 +58,7 @@ function test_theatre_assembly_template_offered()
 	pg_assert_same('bi-ticket-perforated', $tpl['icon']);
 	pg_assert_same(107, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(array('tickets', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
+	pg_assert_same(array('tickets', 'seats', 'concessions', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
 	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);
@@ -173,7 +173,7 @@ function _test_th_asm_threads()
 	return array(
 		'post_comments' => array('page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true,
 			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false)),
-		'production_comments' => array('page' => 'production', 'view' => 'production_performances', 'reply' => true, 'watch' => true,
+		'production_comments' => array('page' => 'production', 'view' => 'production_seats', 'reply' => true, 'watch' => true,
 			'options' => array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false)),
 		'hire_messages' => array('page' => 'hire_view', 'view' => 'hire_detail') + $request,
 		'school_group_messages' => array('page' => 'school_group_view', 'view' => 'school_group_detail') + $request,
@@ -396,10 +396,10 @@ function test_theatre_assembly_visit_map()
 function test_theatre_assembly_sample_events_and_reference_price()
 {
 	$tpl = _test_th_asm_tpl();
-	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'the version is raised');
 	pg_assert_same(array(), pg_design_template_events_problems($tpl));
 	pg_assert_same(4, count(pg_design_template_events($tpl)['items']));
-	foreach (array('ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog') as $key) {
+	foreach (array('ticket_catalog', 'gift_card_catalog', 'gift_catalog', 'friends_catalog', 'home_seats', 'production_seats', 'visit_seats', 'visit_concessions', 'support_friends') as $key) {
 		$json = json_encode($tpl['widgets'][$key]['tree']);
 		pg_assert_contains('"__reference_label"', $json, "$key: the reference price's label");
 		pg_assert_contains('"__reference_price"', $json, "$key: the reference price");

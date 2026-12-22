@@ -10,10 +10,10 @@
  *
  * Every figure comes from parts.php ($theatre, $box_office_hours, $tickets,
  * $tiers, $genres, $access_types, $facilities, $getting_there, $people,
- * $figures, $testimonials) and every price from its price tables through
- * $money(), so the visit and support pages show the figure the shop will
- * charge. No page here links a shop page: tickets and friends are sold on
- * the shop's own pages, and these pages stand on a site without the shop.
+ * $figures, $testimonials). No price is written here: the seat plan, the
+ * concessions and the friends tiers place listings of shop.php, which read
+ * it from the product. No page here links a shop page and each stands on a
+ * site without the shop, where the bands and tiers are named with no price.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -97,8 +97,9 @@ $genre_cols = array();
 foreach (array_keys($genres) as $key) $genre_cols[] = $genre_card($key);
 $access_cols = array();
 foreach (array_keys($access_types) as $key) $access_cols[] = $access_card($key);
-// The bands the seat plan does not draw: a price for who you are, not where
-// you sit.
+// The bands the seat plan does not draw, for who you are, not where you
+// sit; these and the tiers' cards stand in for the shop's listings on a
+// site without it.
 $concession_cols = array();
 foreach (array('concession', 'young') as $key) $concession_cols[] = $ticket_card($key);
 $tier_cols = array();
@@ -187,7 +188,7 @@ $public_pages[] = array(
 
         $th_cast(),
 
-        $th_seats('th-home-seats', lang('tickets, prices, seats, stalls, circle, balcony, access'), 'py-5 bg-body-tertiary'),
+        $th_seats('home_seats', 'th-home-seats', lang('tickets, prices, seats, stalls, circle, balcony, access'), 'py-5 bg-body-tertiary'),
 
         // Off the stage: the youth theatre and schools, and the spaces to
         // hire, side by side, coming in one after the other.
@@ -307,15 +308,16 @@ $public_pages[] = array(
             )),
         ), $searchable('th-box-office', lang('box office, opening times, phone, address, location, map, doors'))),
 
-        // Theatre (Seat Plan): the three levels' bands, then the
-        // concessions as cards.
-        $th_seats('th-tickets', lang('tickets, prices, seats, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
+        // Theatre (Seat Plan): the three levels, then the concessions as
+        // cards, their prices from the shop.
+        $th_seats('visit_seats', 'th-tickets', lang('tickets, prices, seats, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
         $el('section', 'pb-5 bg-body-tertiary', lang('Concessions'), array(
-            $container(array(
-                $rise($row($concession_cols, '4')),
+            $container(array_merge(array($widget('visit_concessions')), $shop_on ? array() : array($rise($row($concession_cols, '4'))), array(
                 $para(implode('. ', $stage_lines) . '.', 'small text-body-secondary mt-4 mb-2'),
-                $para(lang('Prices are for most performances; first nights and some visiting companies may differ. Book at the box office, on the phone or ask for a performance\'s date below.'), 'mb-0'),
-            )),
+                $para($shop_on
+                    ? lang('Prices are for most performances; first nights and some visiting companies may differ. Book at the box office, on the phone or ask for a performance\'s date below.')
+                    : lang('Ask for the prices and book at the box office or on the phone.'), 'mb-0'),
+            ))),
         ), $searchable('th-concessions', lang('discount, concession, students, under 26, over 65, job seekers'))),
 
         $el('section', 'py-5', lang('Access Performances'), array(
@@ -357,12 +359,13 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Support Us'), lang('The theatre is a charity: friends, donors and volunteers keep its doors open to everyone.')),
         $el('section', 'py-5', lang('Friends'), array(
-            $container(array(
+            $container(array_merge(array(
                 $section_header(lang('Friends of the theatre'), lang('Become a friend')),
                 $para(lang('Book before tickets go on sale, pay no booking fees and get closer to the work, while your fee helps the theatre.'), 'lead text-body-secondary mb-4'),
-                $row($tier_cols, '4'),
+                $widget('support_friends'),
+            ), $shop_on ? array() : array($row($tier_cols, '4')), array(
                 $para(lang('Join at the box office on your next visit, or write to us and we will send you the form.'), 'mt-4 mb-0'),
-            )),
+            ))),
         ), $searchable('th-friends', lang('friends, membership, member, patron, priority booking, annual'))),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Other Ways to Help'), array(

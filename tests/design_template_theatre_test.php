@@ -84,7 +84,6 @@ function _test_th_load()
 		'figures'         => $figures,
 		'testimonials'    => $testimonials,
 		'details_text'    => $details_text,
-		'price_texts'     => array($ticket_price_text('stalls'), $tier_price_text('friend')),
 		'words'           => $words,
 		'lists'           => array(
 			'production_statuses'     => $production_statuses,
@@ -176,7 +175,6 @@ function test_theatre_data_hangs_together()
 		pg_assert_true(trim($t['title']) !== '' && trim($t['who']) !== '', "tier $key: title and who");
 		pg_assert_same(4, count($t['benefits']), "tier $key: four benefits");
 	}
-	foreach ($d['price_texts'] as $text) pg_assert_true((bool)preg_match('/[0-9]/', $text), 'a price is written with its figure');
 	pg_assert_same(2, count($d['stages']), 'two stages');
 	pg_assert_same(6, count($d['genres']), 'six genres');
 	pg_assert_same(6, count($d['productions']), 'six sample productions');
