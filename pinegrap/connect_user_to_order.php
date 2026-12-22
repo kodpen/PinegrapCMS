@@ -19,6 +19,8 @@
 // Used directly after a user logs in, in order to connect user to order, so we have someone to
 // email for abandon cart emails.
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
 function connect_user_to_order() {
 
     // If there is no order in session, or user is not logged in, or user is ghosting, then we don't
@@ -40,8 +42,7 @@ function connect_user_to_order() {
         return;
     }
 
-    // If the order already has a user or contact, then we don't want to change that.
-    if ($order['user_id'] or $order['contact_id']) {
+    if (!pg_order_joins_at_sign_in($order)) {
         return;
     }
 
@@ -62,6 +63,6 @@ function connect_user_to_order() {
         "UPDATE orders
         SET
             user_id = '" . e($user['id']) . "',
-            contact_id = '" . e($user['contact_id']) . "'
+            contact_id = '" . (int) $user['contact_id'] . "'
         WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
 }

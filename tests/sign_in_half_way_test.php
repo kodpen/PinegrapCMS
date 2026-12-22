@@ -78,3 +78,19 @@ function test_half_way_guest_and_same_account_keep_the_session()
 	}
 	$_SESSION = array();
 }
+
+// ── The guest's cart at the sign-in ────────────────────────────────────
+
+function test_half_way_cart_past_billing_joins_the_account()
+{
+	// The billing step gives a guest's order a contact. The sign-in then
+	// left the order as it was: not in the account's order history, and lost
+	// with the session.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
+	pg_assert_true(pg_order_joins_at_sign_in(array('user_id' => '0', 'contact_id' => '0')), 'a cart before the billing step');
+	pg_assert_true(pg_order_joins_at_sign_in(array('user_id' => '0', 'contact_id' => '7')), 'a cart past it');
+	pg_assert_true(!pg_order_joins_at_sign_in(array('user_id' => '5', 'contact_id' => '7')), 'never an order that has an account');
+	pg_assert_true(!pg_order_joins_at_sign_in(null), 'nor one that is gone');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/connect_user_to_order.php'), 'if (!pg_order_joins_at_sign_in($order)) {') !== false, 'every sign-in path asks it');
+}
