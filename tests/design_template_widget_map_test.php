@@ -53,7 +53,6 @@ function _test_dtwm_known()
 		'pinegrap-market|home|product_price'               => 'a catalog product\'s price written by hand',
 		'pinegrap-museum|support|product_price'            => 'ticket and membership prices written by hand',
 		'pinegrap-museum|visit|product_price'              => 'ticket and membership prices written by hand',
-		'pinegrap-photo|packages|product_price'            => 'shoot deposits written by hand in the price table',
 		'pinegrap-planetarium|memberships|product_cards'   => 'catalog products drawn as hand-built cards',
 		'pinegrap-planetarium|memberships|product_price'   => 'a catalog product\'s price written by hand',
 		'pinegrap-planetarium|tickets|product_cards'       => 'catalog products drawn as hand-built cards',
@@ -74,10 +73,10 @@ function _test_dtwm_known()
 }
 
 // The most entries the list may hold: 73 when the test came in, less the
-// ones of the templates that left it (Online Courses 11, Events 2).
+// ones of the templates that left it since.
 function _test_dtwm_known_start()
 {
-	return 54;
+	return 53;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no

@@ -135,6 +135,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the Wedding Journal; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory customers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Put the estate, a shuttle stop or a hotel for the guests on the contact page\'s map.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -242,6 +243,21 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The contact page's map (its place list): the coordinates come from the
+// two number fields, the rest from the fields' names (name, address, hours,
+// phone). The sample places are written in when the form is made, so the
+// map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the contact page. Give its latitude and longitude to mark it on the map too.'), 'place_form',
+    array(
+        'form_name'            => lang('Wedding Map Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page now.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $map_places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -570,6 +586,30 @@ $account_widgets = array(
                 $col(array($field('wd-staff-phone', lang('Phone'), $input('wd-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('wd-staff-bio', lang('A few words'), $textarea('wd-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the contact page's map: its name, address, hours and phone
+    // as the map's cards show them, its latitude and longitude for the
+    // marker, and the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('wd-place-name', lang('Name'), $input('wd-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('wd-place-phone', lang('Phone'), $input('wd-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('wd-place-address', lang('Address'), $input('wd-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('wd-place-hours', lang('Opening Hours'), $input('wd-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('wd-place-lat', lang('Latitude'), $input('wd-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('wd-place-lng', lang('Longitude'), $input('wd-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('wd-place-way', lang('How to get here'), $textarea('wd-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

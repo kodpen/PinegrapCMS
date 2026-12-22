@@ -53,7 +53,9 @@ function test_photo_shop_catalog_follows_the_data()
 	$d = _test_phs_load();
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the samples as they are');
 	$groups = $d['shop']['catalog']['groups'];
-	pg_assert_same(array('sessions'), array_keys($groups), 'one group');
+	pg_assert_same(array('sessions', 'deposits'), array_keys($groups), 'the shop\'s group and the deposits\' own');
+	pg_assert_same('sessions', $groups['deposits']['parent'], 'inside the shop\'s group');
+	pg_assert_same(array_slice($groups['sessions']['products'], 0, count($d['packages'])), $groups['deposits']['products'], 'the same deposit products');
 	pg_assert_same('root', $groups['sessions']['parent'], 'under the site\'s top group');
 	$want = array();
 	foreach ($d['packages'] as $key => $p) $want['PHOTO-DEPOSIT-' . strtoupper($key)] = $d['deposits'][$key];
@@ -102,7 +104,7 @@ function test_photo_shop_widgets_point_at_each_other()
 		foreach ($m[1] as $k) $placed[$k] = $p['key'];
 	}
 	foreach ($w as $wk => $def) {
-		if ($def['page'] === '') continue;
+		if ($def['page'] === '' || $wk === 'deposit_list') continue;
 		pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 	}
 	pg_assert_true(isset($w['cart_link']), 'the account bar\'s cart link');
@@ -163,6 +165,26 @@ function test_photo_shop_turkish_words()
 		if (preg_match('/\b[Dd]eposits?\b/', $key)) pg_assert_true(mb_stripos($tr, 'kapora', 0, 'UTF-8') !== false, "'$key' says kapora");
 		if (preg_match('/\b[Ss]hoots?\b/', $key)) pg_assert_true(mb_stripos($tr, 'çekim', 0, 'UTF-8') !== false, "'$key' says çekim");
 		if (preg_match('/\b[Pp]ackages?\b/', $key)) pg_assert_true(mb_stripos($tr, 'paket', 0, 'UTF-8') !== false, "'$key' says paket");
+	}
+}
+
+// The packages page lists the deposits from the shop: a line per product
+// with its price and the reference price line, the name opening the
+// product, no Add to cart. The shop's own cards carry the line too.
+function test_photo_shop_deposits_are_listed()
+{
+	$d = _test_phs_load();
+	$w = $d['shop']['widgets']['deposit_list'];
+	pg_assert_same('packages', $w['page']);
+	pg_assert_same('catalog_listing', $w['config']['regionType']);
+	pg_assert_same('{{product_group:deposits}}', $w['config']['product_group_id']);
+	pg_assert_same('{{tab:product}}', $w['config']['detail_page_id']);
+	pg_assert_false(strpos(json_encode($w['tree']), 'catalog_add_to_cart') !== false, 'a deposit is paid after the date is confirmed');
+	foreach (array('deposit_list', 'session_catalog') as $key) {
+		$json = json_encode($d['shop']['widgets'][$key]['tree']);
+		foreach (array('__detail_url', '__price_formatted', '__reference_label', '__reference_price') as $token) {
+			pg_assert_same(1, substr_count($json, '"' . $token . '"'), $key . ' shows ' . $token);
+		}
 	}
 }
 

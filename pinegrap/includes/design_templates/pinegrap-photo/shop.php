@@ -90,6 +90,14 @@ $catalog = array(
             'description' => lang('Shoot deposits for each package and gift vouchers, sent by e-mail.'),
             'products'    => $session_products,
         ),
+        // The deposits alone, for the packages page: the same products,
+        // found again by their SKU.
+        'deposits' => array(
+            'parent'      => 'sessions',
+            'title'       => lang('Shoot Deposits'),
+            'description' => lang('The deposit that holds the date of each package\'s shoot.'),
+            'products'    => array_slice($session_products, 0, count($packages)),
+        ),
     ),
 );
 
@@ -197,9 +205,21 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
+// A product's price, and under it the reference price line a reduced price
+// asks for; without one the line is left out.
+$shop_price = function ($sample, $class, $align = '') use ($el, $span, $bind, $money) {
+    return $el('div', trim('pph-price ' . $align), lang('Price'), array(
+        $span($money($sample), 'd-block fw-semibold ' . $class, lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span($money($sample), 'pg-field-value', lang('Value'), $bind('__reference_price')),
+        )),
+    ));
+};
+
 // A product's card of the listing: an icon, its name (the link to its
 // page), its price and Add to cart.
-$session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $gift_vouchers, $money) {
+$session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_price, $gift_vouchers) {
     $v = $gift_vouchers[$sample_key];
     return $col(array(
         $el('article', 'card h-100 shadow-sm rounded-4 pph-lift', lang('Product Card'), array(
@@ -210,7 +230,7 @@ $session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $ico
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($v['price']), 'pph-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $shop_price($v['price'], 'fs-5'),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -250,6 +270,39 @@ $shop_widgets = array(
         ),
         'tree'     => $widget_root(array(
             $row(array($loop(array($session_card('gift150')))), '4'),
+        )),
+    ),
+
+    // The deposits on the packages page: a line per package with the price
+    // the shop charges, its name opening the product. No Add to cart: a
+    // deposit is paid once the studio confirms the date.
+    'deposit_list' => array(
+        'page'     => 'packages',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => array(
+            'regionType'         => 'catalog_listing',
+            'product_group_id'   => '{{product_group:deposits}}',
+            'group_navigation'   => 'none',
+            'items_per_page'     => 24,
+            'order_by_field'     => 'sort_order',
+            'order_by_direction' => 'ASC',
+            'detail_page_id'     => '{{tab:product}}',
+            'empty_message'      => lang('No deposits are listed right now.'),
+        ),
+        'tree'     => $widget_root(array(
+            $heading('h3', lang('The deposit of each package'), 'pph-display h4 mt-5 mb-3'),
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'card h-100', lang('Deposit Card'), array(
+                        $el('div', 'card-body d-flex align-items-center justify-content-between gap-3', lang('Card Body'), array(
+                            $link(sprintf(lang('Shoot Deposit: %s'), $packages['mini']['title']), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                                array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                            $shop_price($package_deposits['mini'], '', 'text-end flex-shrink-0'),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '3'),
         )),
     ),
 
