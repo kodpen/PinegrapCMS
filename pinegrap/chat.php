@@ -2975,7 +2975,7 @@ function pg_chat_handle_site_action($action, $request)
     }
 
     if ($action != 'site_chat_bootstrap' && !pg_chat_site_token_ok($request)) {
-        return array('status' => 'error', 'message' => lang('Invalid token.'));
+        return array('status' => 'error', 'message' => pg_session_refusal_message($_COOKIE));
     }
 
     $conversation_id = isset($request['conversation_id']) ? (int) $request['conversation_id'] : 0;
