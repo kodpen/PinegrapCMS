@@ -129,3 +129,20 @@ function test_workspace_slow_line_lost_answer_is_said_in_words()
 	pg_assert_contains("t('error_no_answer')", workspace_agent_card_js_test_function('noAnswer'));
 	pg_assert_contains("'error_no_answer'        => lang('The site did not answer. Check the connection and try again.')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'));
 }
+
+function test_workspace_slow_line_table_cell_knows_its_own_save()
+{
+	pg_assert_contains('function ownChange(kind, before, now, stored, sent) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_wtable_grid.js'));
+
+	$seen = workspace_slow_line_test_node('globalThis.window = {}; var G = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_wtable_grid.js') . ');
+console.log(JSON.stringify([
+	G.ownChange("text", 4, 5, "Ada", "Ada"),
+	G.ownChange("text", 4, 5, "Bora", "Ada"),
+	G.ownChange("text", 4, 6, "Ada", "Ada"),
+	G.ownChange("text", 4, 5, null, "")
+]));');
+
+	if ($seen !== null) {
+		pg_assert_same(array(true, false, false, false), $seen, 'one change since, with the value sent');
+	}
+}
