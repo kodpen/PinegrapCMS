@@ -718,7 +718,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its code) is required.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
         ), 'required' => array('type')),

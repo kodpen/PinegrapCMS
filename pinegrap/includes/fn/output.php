@@ -3681,7 +3681,7 @@ function pg_account_menu($user, $options = array())
     if (!empty($person['contact_file_id']) && !empty($person['file_name'])) {
         $picture = pg_file_stamped_address(PATH, $person['file_name'], $person['file_timestamp'] ?? 0);
     } elseif (!empty($person['contact_image'])) {
-        $picture = (string) $person['contact_image'];
+        $picture = pg_contact_image_address($person['contact_image']);
     }
 
     $has_photo = ($picture !== '');

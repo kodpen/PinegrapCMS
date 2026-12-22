@@ -43,9 +43,9 @@
 - coordinator-todo-list.md: Coordinator's to-do list (2026-10-27): one item per worker PR in the list shown in its own window, added when the draft is on GitHub, struck through once the PR is merged
 - coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27) [decision: here]
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
-- coordinator-workers.md: How many workers a coordinator keeps: 12 working (since 2026-12-21; 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
+- coordinator-workers.md: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
 - coordinator.md: Coordinator session: one per account, keeps its worker sessions on free plan steps, looks at them every 30 minutes, writes no code, merges nothing; questions go to the architect [decision: decisions-made-workspace-14.md]
-- coordinators-running.md: Who gives out work: every running coordinator keeps 12 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
+- coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: System Info behind a switch, public test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets on screen, TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
 - decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
@@ -603,7 +603,7 @@
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - problem-report-reader-rule.md: Who reads a problem report, what a session does with a report's fault or a handed-over batch (bug issue or plan steps), never naming a site, Hostname or installation id
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
-- queue-limit.md: The queue limit: no new task while more than 40 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
+- queue-limit.md: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08) [decision: here]

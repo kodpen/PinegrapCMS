@@ -132,6 +132,7 @@
 - code-field-keyboard-exit.md: Leaving a code field from the keyboard: Tab indents, Ctrl+M (Mac Shift+Alt+M) switches Tab to moving focus, the hint line under an editable field and its aria-describedby
 - combobox-native-size.md: Why the posted select behind a pg_fields.js combobox is pinned to 1px with !important, and the inline width:100% it overrides (#5558)
 - command-palette-chips.md: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate), how typed text matches their keys, Enter, fast typing and reopening the box
+- command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
 - command-palette-hunt.md: Bug hunt of the panel search box (Ctrl+K), PR #17100: the four faults fixed, what read clean, what was left
 - command-palette-ranking.md: Panel search box (Ctrl+K) results: the relevance score, Turkish I folding, a fixed per-type cap read best first and the full tie-break that keep Load More pages disjoint
 - command-palette-records.md: Panel search box (Ctrl+K) record results: which records a viewer gets, the Turkish match of each type, the result picture's address, what a failed request shows
@@ -195,6 +196,7 @@
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
+- contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, ERP Linked Contact card, order view, header, chat, Workspace, account widget
 - contact-shared-form.md: The contact create and edit screens share includes/forms/contact_form.php: what it holds, what stays in the screens
 - contact-user-list-view-kept.md: Contacts and Users lists keep their view (filter) through Export, Delete All, Merge, Advanced Filters, Create and Import
 - contact-user-role-groups.md: A User (role 3) keeps every contact in one of their groups on the contact card, the list's groups cell and Organize Selected; a rule-filled group of theirs counts
@@ -328,7 +330,7 @@
 - designer-regions-hunt.md: Bug hunt of the Designer Regions screens (Create, Edit, Duplicate Designer Region, the All Designer Regions list): what was fixed, what read clean, what was left
 - detail-screen-values.md: Read-only values on details screens (Visit Details, submitted forms) as text not headings, escaped once, long links wrapping; Visit Details' wide layout; ERP quarter option wording
 - details-panel-rule.md: The one structure rule of a list's details panel ("Detaylar"): name, buttons with their names, pictures, lines without hairlines, SEO last; empty and dash-only values left out [decision: decisions-made-product-144.md, decisions-made-product-185.md]
-- dialog-escape-asked-again.md: Escape on a panel window is taken by pg_ui.js escapeKey(), so a second Escape never closes it past its question; a dialog the browser closed itself still gives hidden
+- dialog-escape-asked-again.md: Escape on a panel window is taken by pg_ui.js escapeKey() and asks each time; one the browser closed still gives hidden; Cancel in the file chooser never closes it
 - dialog-focus-on-open.md: Dialogs and drawers take focus when shown (pg_ui.js focusShown()): [autofocus], else the first field, else the dialog; never a button; pgConfirm() focuses Cancel when danger [decision: decisions-made-product-149.md]
 - dialog-hide-while-showing.md: pgUI.hide() on a Bootstrap 6 dialog or drawer still showing waits for 'shown' and hides then; one asked while hiding settles on 'hidden' (#14425, File Manager name window, #14399)
 - dialog-result-after-close.md: A Bootstrap 6 dialog or drawer hands its result to the page only once closed; the writing box's + menu windows put in nothing before that (#4196); the caret after a card [decision: here]
@@ -553,7 +555,7 @@
 - image-editor-image-panel.md: The Artifact Canvas's Image panel is the picture pick of a frame and a start box, opened wherever the editor has a side panel and never a rail item; why no screen reached it [decision: here]
 - image-editor-import.md: Import in the Artifact Canvas's top bar (E31): from this computer or Files, a picture as a picture layer, an SVG as one svg layer with unique ids, Break apart, svg layers painted on a save's canvas [decision: decisions-made-panel-22.md]
 - image-editor-keyframes.md: The Animate tool's keyframes (AN9): anim.keys and M.keyAt() composed in M.motionAt(), the Path tab, dragging a layer at the playhead, diamonds on the tracks, the path on the stage
-- image-editor-keys.md: The Artifact Canvas's keys: shortcuts, Escape on keydown, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
+- image-editor-keys.md: The Artifact Canvas's keys: shortcuts, Escape on keydown, Cancel in the file chooser, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
@@ -743,6 +745,9 @@
 - liveform-field-names.md: Liveform field names and pagers: aria-label, file id, required import pickers, new-password on outside secret boxes, the Set Password username field, ERP fields
 - liveform-notices-trap.md: Pitfalls: notices and warnings stay in the session until remove_form(), screens must print them, and a request run twice stacks the same notice.
 - loading-curtain.md: Panel transitions (pg_preloader_markup()): arrival curtain after 120 ms and held screens, the leaving bar after 150 ms until pagehide, what never shows it, the download cookie [decision: decisions-made-product-21.md]
+- log-screens-merge-census-proposal.md: Census MC2, the proposal: which parts the log screens (Site Log, Performance Log, Firewall Log, Sends, Flow runs) should share, whose way wins, what stays apart, sizes, what needs the owner's word
+- log-screens-merge-census-twice.md: Census MC2, the comparison: what the Site Log, Performance Log, Firewall Log, Sends and Flow runs build twice, what differs for a recorded reason, what differs with no reason found
+- log-screens-merge-census.md: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sends (the mail queue), Automatic sends, Flow runs: who opens each, filter, period, sort, export, row buttons, failed states
 - login-region-shared-form.md: The login region create and edit screens share includes/forms/login_region_form.php: the columns, the Summary, the save bar, the default, what stays in the screens
 - login-regions-hunt.md: Bug hunt of the login regions screens, the login region on a page, signin.php and Login as User: what was looked at and read clean
 - look-check.md: tools/check_look.php (#8905): off-recipe CSS sizes, weights, colours, old btn btn- / nav-tabs panel markup and old Workspace fields may only fall against its baseline; what it skips, --update
@@ -960,6 +965,7 @@
 - panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens [decision: decisions-made-workspace-48.md]
 - panel-small-select-arrow.md: A small select (select.form-control.form-control-sm) keeps its longest option clear of the arrow: 1.75rem end padding, the arrow 0.5rem in
 - panel-spacing-tokens.md: B10 spacing (#5356): cards on Bootstrap 6's card padding with the header in line, menu rows inset with rounded corners, on Bootstrap 6's --bs-spacer-N scale
+- panel-stale-token-callers.md: Which api.php requests of the panel's scripts renew a stale form token by themselves (pg_token_ajax, window.pgPanelToken) and which do not; how a new request joins (#17615)
 - panel-stepper-and-product-names.md: Accessible names of number steppers, catalog landmarks, the Modify Selected (Products) value boxes and the product screen fields, and the tests that pin them
 - panel-tab-rows.md: Panel tab rows say which tab is open (role=tab + aria-selected, named tabpanel) and move with the arrow keys; a hidden Bootstrap tab is also disabled
 - panel-text-size.md: Panel text in rem so it follows the browser's text size: the screens and dashboard cards converted, the boxes that grow with their text, what stays px on purpose
@@ -971,7 +977,7 @@
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
 - password-strength-js.md: pg_password_strength.js, the panel copy of validate_password_strength() and the Bootstrap 6 Strength meter it drives (#1698, #2211, installer #2274): scoring on and off, where it shows, tests [decision: decisions-made-panel-3.md]
 - performance-log-hunt.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
-- performance-log-query-count.md: Cost of opening the Performance Log (view_performance_log.php): 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the two keys that would cut it
+- performance-log-query-count.md: Cost of opening the Performance Log: 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the hour-first key (11.0.341), its warm cost and the cure
 - performance-log-screen.md: Performance Log screen (view_performance_log.php): who may clear it, the period select, the search box's character cap, the slowest requests table's labels and dates [decision: decisions-made-product-21.md, decisions-made-schema-79.md]
 - pg-checkbox-edge.md: The look's tick box .pg-checkbox draws its empty edge as a border, not an inset shadow, so the Workspace's focus rules (box-shadow: none) never leave a focused empty box undrawn (#16121)
 - pg-chips.md: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208): the box drawn after the hidden input, silent fill, change back into the input, the translated Remove label, init timing
@@ -1205,6 +1211,7 @@
 - site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only, the year selects holding the range; what was read clean
 - site-log-merged-batches.md: Site Log (view_log.php) with Show Error Logs on: read in batches instead of a 52 MB page (#17464), the driver's page source, order, type filter, search, Excel export, figures before and after
 - site-log-paging.md: The Site Log (view_log.php) on the list table driver, read in batches: what the search finds, who a row without a user is, the language log lines are written in
+- site-log-performance-log-hunt.md: Bug hunt of the Site Log and the Performance Log after their rewrites for fewer queries (2026-12-22): six faults fixed, how each showed, what read clean, what was left
 - site-menus-hunt.md: Bug hunt of site menus (2026-12-13, #15326): menu and item screens, the classic menu and the Menu widget on the site; three faults fixed, one issue, what read clean, what was left
 - site-native-date-inputs.md: Native date, datetime-local and time inputs on site pages get the date-and-time control by type, ISO kept; the server reads the ISO they post (S4a)
 - site-page-toolbar-hunt.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
@@ -1309,6 +1316,7 @@
 - visitors-speed-section.md: Page Speed section of the Visitors overview (speed.php, #6475): period, device and order filters, p75 tiles, slowest pages, trend, old-screen redirect, perf card tile
 - voice-text-keyboard.md: Convert to text under a voice message from the keyboard (pg_voice_text.js): where focus goes while it works, after success and after a failure; the progress meter's name
 - waf-log-paging.md: The firewall log's events (view_waf_log.php) on the list table driver, sorted and searched on the server; period, category and search filters stay in the address and drive the summary
+- waf-log-unread.md: Firewall Log (view_waf_log.php): a read the database failed or cut off shows a notice and dashes, never zeros, an empty period or an all-clear
 - whole-number-input-mask.md: Panel boxes of whole-number columns take Inputmask's integer alias, never decimal, so a Turkish 1.000 is a thousand; the auto dialog boxes take none
 - workspace-avatar-faces.md: A face from avatar() in the Workspace scripts keeps Bootstrap's .avatar (classList.add, never className =) and is sized by --bs-avatar-size; why a check-in answer's photo once covered the channel
 - workspace-screen-bar-calendars-board-timeline.md: The one-line bar and empty screens of Work Calendar, My calendar, Planning Board and Decision Timeline: barSteps(), pressed segments, Clashes count, inline filters

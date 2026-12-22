@@ -403,6 +403,21 @@ function _pg_st_product_head($title_class)
     );
 }
 
+// The price and, under it, the reference price the shop's rule names (the
+// lowest price of the last days, or the regular price): its label and amount
+// are empty for a product without one, and the line then leaves no gap. The
+// space below is the box's, so it is the same with the line and without it.
+function _pg_st_product_price($class)
+{
+    return _pg_st_el('div', 'mb-3', lang('Price'), array(
+        _pg_st_text('p', $class, lang('Price'), lang('Price'), array('text' => '__price_formatted')),
+        _pg_st_el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+            _pg_st_value('span', 'me-1', lang('Label'), lang('Lowest price of the last 30 days'), '__reference_label'),
+            _pg_st_value('span', '', lang('Price'), lang('Price'), '__reference_price'),
+        )),
+    ));
+}
+
 // What the visitor buys with: the stock note, the variant pickers, the
 // recipient, quantity with Add to Cart and the favourite heart, and the
 // back-in-stock form, the pickers and forms as the default layout draws them.
@@ -456,7 +471,7 @@ function _pg_st_catalog_item_view()
             _pg_st_el('div', 'col-12 col-lg-7', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
             _pg_st_el('div', 'col-12 col-lg-5', lang('Buying'), array_merge(
                 _pg_st_product_head('h2 mb-2'),
-                array(_pg_st_text('p', 'fs-3 fw-bold mb-3', lang('Price'), lang('Price'), array('text' => '__price_formatted'))),
+                array(_pg_st_product_price('fs-3 fw-bold mb-0')),
                 _pg_st_product_buy()
             )),
         ))),
@@ -479,7 +494,7 @@ function _pg_st_catalog_item_view()
                     _pg_st_el('div', 'mb-4', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
                 ),
                 _pg_st_product_head('h3 mb-2'),
-                array(_pg_st_text('p', 'fs-4 fw-bold mb-3', lang('Price'), lang('Price'), array('text' => '__price_formatted'))),
+                array(_pg_st_product_price('fs-4 fw-bold mb-0')),
                 _pg_st_product_buy(),
                 array(
                     _pg_st_el('div', 'mt-4 border-top', lang('More about the product'), array(

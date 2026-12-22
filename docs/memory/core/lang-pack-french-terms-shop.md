@@ -12,7 +12,7 @@ description: The French word for data and settings, the Workspace, the shop, inv
 - Server=Serveur; Database=Base de données; Browser=Navigateur; Software=Logiciel; Update=Mise à jour; Upgrade=Mise à niveau; Firewall=Pare-feu; Secure Mode=Mode sécurisé; Encryption=Chiffrement (not Cryptage); Connection=Connexion; Search engine=Moteur de recherche; Application=Application (a person’s: Candidature)
 
 ## Which words for the Workspace and messages?
-- Workspace=Espace de travail; Channel=Canal; Thread=Fil; Inbox=Boîte de réception; Mailbox=Boîte mail; E-mail=E-mail (not Courriel, Mail); Phone=Téléphone; Task=Tâche; Job=Tâche (work for hire: Mission; employment: Poste); General job=Tâche générale; Flow=Scénario (not Flux); Automation=Automatisation; Agent=Agent; Assistant=Assistant
+- Workspace=Espace de travail; Channel=Canal; Thread=Fil; Inbox=Boîte de réception; Mailbox=Boîte mail; E-mail=E-mail (not Courriel, Mail); Phone=Téléphone; Task=Tâche; Job=Tâche (work for hire: Mission; employment: Poste); General job=Tâche générale; Flow=Scénario (not Flux), its box=Bloc (not Case); Automation=Automatisation; Agent=Agent; Assistant=Assistant
 - Project=Projet; Calendar=Calendrier; Event=Événement; Booking, Reservation=Réservation; Appointment=Rendez-vous; Time slot=Créneau; Shift=Créneau de travail; Room=Salle (hotel: Chambre); Request, Enquiry=Demande; Answer, Reply=Réponse; Proposal=Proposition; Campaign=Campagne; Meeting=Réunion
 
 ## Which words for the shop?

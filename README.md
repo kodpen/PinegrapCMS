@@ -91,7 +91,7 @@ Open to the AI apps and services you already use.
 * **Multilingual sites:** pages, the store, forms, e-mails and the texts inside pictures served in other languages under a prefix such as `/en/`, a Translations screen with several translation engines, and automatic language redirection.
 * **Sign-in, security and privacy:** sign in with Google, Microsoft or Apple, two-step sign-in and passkeys, roles, a built-in web application firewall with bot control, rate limits, country restriction and security headers, signed software updates, and personal data export and erasure for GDPR requests.
 * **Operations:** a Visitors overview with real-user page speed, an SEO score, a nightly accessibility report (WCAG 2.2), a built-in page cache, redirects with a 404 log, operations alerts, System Status with one-click repairs, scheduled backups with remote copies and a backup before every update, and a maintenance mode.
-* **Control panel:** English, Turkish and German, installable as an app, a dashboard each person arranges, and a "?" button on every screen that opens its documentation on pinegrap.com.
+* **Control panel:** English, Turkish, German, Spanish and French, installable as an app, a dashboard each person arranges, and a "?" button on every screen that opens its documentation on pinegrap.com.
 
 ### Proudly monolithic
 

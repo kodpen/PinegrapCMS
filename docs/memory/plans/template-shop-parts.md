@@ -25,7 +25,7 @@ priority: 6
 - SP1 (S) The listing card's flag for a featured product, beside `catalog_item_has_image` in `widgets_catalog.php`, with its designer twin, the canvas sample and `check_bindings.php`; a test.
 - SP2 (S) The `catalog` key makes a bundle: a product names its contents by SKU and quantity and its pricing, through `includes/fn/bundles.php`; found again by SKU, only what is missing is made; a test.
 - SP3 (S) The product page widget's starter layouts place the reference line under the price, as the listing's cards do. Opened on a sandbox with a compare-at price and with none, 1440 and 390 px.
-- SP4 (M) after SP1, SP2 and #17419: Events' featured pass gets its "Most chosen" mark back; Online Courses gets its course bundle.
+- SP4 (S) after SP1, SP2 and #17419: Events' featured pass gets its "Most chosen" mark back. Online Courses gets no course bundle: a bundle refuses contents that open a private folder (`commerce/product-bundles-hunt.md`), and a product that only looks like one is not made; a place drawn for it is removed.
 - SP5 (M) after SP3, #17513 and #17512: Launch's product page shows the reference line; Launch's accessory cards and Ski Resort's rental cards get a picture per product.
 - SP6 (M) after SP2, the same file: a template names a sample ad region with its house ads and a sample walk-in queue place. Both are made where the template's other data is made, found again by name and then left alone; the queue place is made closed. Placeholders give the ad widget its region and `queue.php?place=` its number. The closed place's page is opened on a sandbox.
 - SP7 (S) Two options, unset draws as before (`designer/designer-options-new-row.md`): the catalog listing's "Pagination" off; the Recent comments count also takes 3, 4 and 6.

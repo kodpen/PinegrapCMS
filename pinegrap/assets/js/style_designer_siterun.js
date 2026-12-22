@@ -667,7 +667,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var more = capsMenu(plan).concat((plan.there || []).filter(function (t) { return t.index < 0; }).map(function (t) { return { name: t.name, address: t.address }; }));
         m.header = m.header.concat(more);
         m.footer = m.footer.concat(more);
-        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, unchecked: false, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -707,6 +707,19 @@ StyleDesigner.definePart('siterun', function (K) {
             };
         }
         return b;
+    }
+
+    // A request that cannot be called back, asked once: after a Stop its
+    // answer still comes (and its work is done), so "Go on" takes that
+    // answer instead of asking again. The run forgets it (`answered()`)
+    // once the answer is taken, so a refused one can be asked again.
+    function askOnce(name, ask) {
+        if (!run.asked[name]) run.asked[name] = ask();
+        return run.asked[name];
+    }
+
+    function answered(name) {
+        delete run.asked[name];
     }
 
     function current() {
@@ -762,9 +775,11 @@ StyleDesigner.definePart('siterun', function (K) {
             var tree = (p && ai.treeOf) ? ai.treeOf(p) : null;
             var spots = (tree && typeof host.photos === 'function') ? photoSpots(tree) : [];
             if (!spots.length) { write(); return; }
-            var drawn = null;
+            // The banner drawn before a Stop during the photos.
+            var drawn = (run.banner && c.it === run.list[0]) ? run.banner.picture || null : null;
             var done = function (res) {
                 if (!mine()) return;
+                answered('photos');
                 var found = res && res.status === 'success' ? res.photos : null;
                 var got = photoFill(spots, drawn ? bannerMerge(found, drawn, spots.length) : found);
                 photoFp(tree, spots, ai.fp);
@@ -781,7 +796,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 if (drawn) bannerTrim(ask);
                 var any = ask.asks.some(function (a) { return a.n > 0; });
                 if (!any) { done({ status: 'success', photos: [] }); return; }
-                host.photos(ask).then(done, function () { done(null); });
+                askOnce('photos', function () { return host.photos(ask); }).then(done, function () { done(null); });
             };
             // The home page's intro band (the run's first page, its first
             // marked band) has a banner drawn on the Artifact Canvas when
@@ -793,11 +808,12 @@ StyleDesigner.definePart('siterun', function (K) {
             draw();
             var landed = function (res) {
                 if (!mine()) return;
+                answered('banner');
                 drawn = bannerOf(res);
-                run.banner = drawn ? { drawn: true, why: '' } : { drawn: false, why: String((res && res.message) || '') };
+                run.banner = drawn ? { drawn: true, why: '', picture: drawn } : { drawn: false, why: String((res && res.message) || '') };
                 find();
             };
-            host.banner(bannerAsk(intro, run.plan.brief)).then(landed, function () { landed(null); });
+            askOnce('banner', function () { return host.banner(bannerAsk(intro, run.plan.brief)); }).then(landed, function () { landed(null); });
         };
         var build = function () {
             run.step = 'build';
@@ -833,7 +849,9 @@ StyleDesigner.definePart('siterun', function (K) {
                 photos();
             }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
         };
-        if (run.step === 'write') { write(); return; }
+        // A page stopped before its pictures came still has its bands' photo
+        // words: they are found first. A page without them is written.
+        if (run.step === 'write') { photos(); return; }
         if (run.step === 'build') { build(); return; }
         host.part('sketchai').then(function (api) { return api.draw(host.ai(), c.frame, words(c.it.plan, run.plan.brief, labels())); }).then(function (r) {
             if (!settle(r, _sdT('The sketch could not be drawn. Nothing was changed.'))) return;
@@ -857,8 +875,9 @@ StyleDesigner.definePart('siterun', function (K) {
         // makes none of them again.
         var had = run.tabs.filter(function (p) { return K.pages.indexOf(p) !== -1; });
         if (had.length) plan = Object.assign({}, plan, { kit: Object.assign({}, plan.kit, { tabs: tabRows(had, K._pgTreeOf, K.sharedCache) }) });
-        host.kit(plan, run.shared).then(function (r) {
+        askOnce('kit', function () { return host.kit(plan, run.shared); }).then(function (r) {
             if (!run || run.end || run.tok !== tok) return;
+            answered('kit');
             if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
             run.kitKeys = Array.isArray(r.keys) ? r.keys.slice() : [];
             run.caps = capsMade(run.plan, run.kitKeys);
@@ -866,7 +885,9 @@ StyleDesigner.definePart('siterun', function (K) {
             run.later = Array.isArray(r.later) ? r.later.slice() : [];
             review();
         }, function () {
-            if (run && !run.end && run.tok === tok) finish('rose', _sdT('The pages the site needs could not be added.'), true);
+            if (!run || run.end || run.tok !== tok) return;
+            answered('kit');
+            finish('rose', _sdT('The pages the site needs could not be added.'), true);
         });
     }
 
@@ -875,7 +896,8 @@ StyleDesigner.definePart('siterun', function (K) {
     // address, then every made page (the plan's and the kit's) goes
     // through the Publish check (host.review()), which fixes a missing H1;
     // what is left is named on the last line. A failed check leaves the
-    // pages as they are and the site is ready all the same.
+    // pages as they are and the site is ready all the same; the last line
+    // says that the pages were not checked.
     function review() {
         if (typeof host.review !== 'function' || run.left) { finish('teal', '', false); return; }
         var tok = ++run.tok;
@@ -909,6 +931,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var keys = made.map(function (m) { return m.tab.key; }).concat(run.kitKeys);
         var done = function (rows) {
             if (!run || run.end || run.tok !== tok) return;
+            run.unchecked = keys.length > 0 && !(Array.isArray(rows) && rows.length);
             run.left = (Array.isArray(rows) ? rows : []).map(function (r) {
                 var l = left(r.found, r.fixed > 0);
                 // A plan page goes by the name the run's line gave it.
@@ -993,7 +1016,7 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!run || run.end) return;
         if (run.step === 'build' || run.step === 'banner' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
         // Stop during the check: the site is ready, unchecked.
-        if (run.step === 'check') { run.tok++; run.left = []; finish('teal', '', false); return; }
+        if (run.step === 'check') { run.tok++; run.left = []; run.unchecked = true; finish('teal', '', false); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
     }
 
@@ -1056,10 +1079,13 @@ StyleDesigner.definePart('siterun', function (K) {
             if (missed) forms += ' ' + missed;
             var checked = reviewLine(run.left, run.loose);
             if (checked) forms += ' ' + checked;
+            if (run.unchecked) forms += ' ' + _sdT('The pages were not checked: run the Publish check before you publish.');
             if (run.later.length) forms += ' ' + _sdT('Legal pages left for later: {var:1}.', run.later.join(', '));
             return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
-        var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
+        // Stopped or refused after the last plan page: none waits.
+        var all = made >= total || run.i >= total;
+        var kept = (all ? (made === 1 ? _sdT('1 page is made.') : _sdT('{var:1} pages are made.', made)) : made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
         return { title: run.end.why, line: kept };
     }

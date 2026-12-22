@@ -84,8 +84,11 @@
         return n;
     }
 
+    // A starter's sample words: a content node, a button, or a link element
+    // with its words in its own `text` (a card's "Learn more").
     function sample(c) {
         return !c._filled && c.props && ((c.type === 'content' && SAMPLE[c.props.contentType])
+            || (c.type === 'semantic' && c.props.tag === 'a' && c.props.text)
             || (c.type === 'component' && c.props.componentType === 'btn'));
     }
 

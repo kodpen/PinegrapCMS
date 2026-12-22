@@ -14,7 +14,7 @@ module: carrier_labels
 ## How is it written?
 - `pg_shipment_label_open()` after the `shipment_labels` INSERT calls `pg_shipment_label_profit()` (`includes/fn/shipment_labels.php`), which loads `includes/erp/order_profit.php` only while `ERP_ENABLED`, and `erp_order_profit_label_record()` writes one `erp_order_costs` row: kind `shipping`, source `label`, `source_ref` `label:<shipment_labels.id>` (`erp_order_profit_label_ref()`), then `erp_order_profit_mark()`.
 - Every label of an order is its own row, a return label too; they add up. Any label row replaces the order's shipping rate row (NP1's rule: a recorded row replaces the rate of its kind).
-- Amount: `erp_order_profit_label_amount()`: the decimal at two places with `erp_decimal_units()` and `round()`; another currency than `BASE_CURRENCY_CODE` (the unit of `orders.total`) is converted with `erp_to_base()` at `pg_currency_rate()` of the label's day. No rate recorded: no row, the shipping rate stays.
+- Amount: `erp_order_profit_label_amount()`: the decimal at two places with `erp_decimal_units()` and `round()`; another currency than the order's (its charged one, else the base) is converted with `erp_to_base()` at the label's day's rate (`erp_order_profit_day_rate()`). No rate recorded: no row, the shipping rate stays.
 
 ## What happens on a cancel?
 - `pg_shipment_label_cancel()` after marking the row cancelled calls `pg_shipment_label_profit()` with no price: `erp_order_profit_label_forget()` deletes that label's row and marks the order; the rate comes back when no label row is left.

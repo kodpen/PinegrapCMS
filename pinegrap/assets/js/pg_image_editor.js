@@ -169,6 +169,12 @@
             }
         });
 
+        // A site page's theme gives its inputs a display that outranks the
+        // hidden attribute: a file input kept out of sight says it inline.
+        if (attrs && attrs.hidden && (attrs.type === 'file')) {
+            n.style.display = 'none';
+        }
+
         (children || []).forEach(function (c) {
             if (c) {
                 n.appendChild((typeof c === 'string') ? document.createTextNode(c) : c);
@@ -1104,8 +1110,14 @@
         // Escape is handled on keydown (onKey), whose prevented default
         // sends no cancel; this catches the other close requests (a back
         // gesture). The browser may refuse to hold a second cancel without a
-        // click between, so a close the editor did not make reopens it.
+        // click between, so a close the editor did not make reopens it. A
+        // file input's cancel (Cancel in the computer's file chooser) bubbles
+        // up here from inside the dialog and is no close request.
         this.dialog.addEventListener('cancel', function (e) {
+            if (e.target !== self.dialog) {
+                return;
+            }
+
             e.preventDefault();
             self.onEscape();
         });

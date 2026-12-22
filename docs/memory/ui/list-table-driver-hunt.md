@@ -18,6 +18,6 @@ module: list_table
 - Selection: a whole-list selection resolves by the condition the browser sends with the list's own WHERE (rights); the bulk endpoints read the condition's params, not the page's.
 
 ## What was left?
-- A LONGTEXT sort: MySQL orders by its first `max_sort_length` bytes (1,024) while the keyset compares the whole value; two descriptions sharing their first 1,024 bytes may repeat or skip a row. Not met in practice.
+- A LONGTEXT sort: MySQL orders by its first `max_sort_length` bytes (1,024) while the keyset compares the whole value, so rows that begin alike are skipped or repeated at a batch edge. It was met in the Site Log's description; a list that sorts by a long text gives a shortened expression, as `LEFT(log_description, 120)` there.
 - A BIGINT id above 2^53: the cursor's id is bound as text and MySQL compares it as a double. No table is near it.
 - The search box restored by the browser on Back: the driver starts with an empty search, so the box may show words the list does not apply. Not tried on a sandbox.

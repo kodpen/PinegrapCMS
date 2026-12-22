@@ -805,7 +805,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         pg_announce('form.submitted', array(
             'id'             => (int) $created['id'],
             'form_id'        => $form_id,
-            'form_name'      => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : (string) $form['page_name'],
+            'form_name'      => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : pg_row_own_name((string) $form['page_name'], $form_id),
             'reference_code' => $created['reference_code'],
             'contact_id'     => null,
         ));

@@ -78,6 +78,55 @@ function test_api_reports_window_counts_whole_days_across_a_clock_change()
 	pg_assert_same(31, $window['days'], 'every day of March');
 }
 
+// Without from the window is thirty days whatever the clock did in between:
+// 29 times 86400 seconds back from the end of a day lands on another day once
+// a clock change lies between.
+function test_api_reports_window_defaults_to_thirty_days_across_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+
+	date_default_timezone_set('Europe/Berlin');
+
+	$autumn = api_visitors_window(array('to' => strtotime('2026-11-10 23:59:59')), 400);
+	$spring = api_visitors_window(array('to' => strtotime('2026-04-10 00:30:00')), 400);
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same('2026-10-12', $autumn['first'], 'twenty-nine days before, clocks set back');
+	pg_assert_same(30, $autumn['days'], 'thirty days in autumn');
+	pg_assert_same('2026-03-12', $spring['first'], 'twenty-nine days before, clocks set forward');
+	pg_assert_same(30, $spring['days'], 'thirty days in spring');
+}
+
+// Every page marked as home is counted on one row, the root's, which carries
+// the id of the first of them: asked for another home page, that row answers
+// under the page asked for, with its own score.
+function test_api_reports_pages_of_a_second_home_page()
+{
+	$rows = array(
+		''         => array('key' => '', 'page_id' => 3, 'record_id' => null, 'visits' => 40, 'score' => 81),
+		'?r=abc'   => array('key' => '?r=abc', 'page_id' => 0, 'record_id' => 5, 'visits' => 2, 'score' => null),
+		'about-us' => array('key' => 'about-us', 'page_id' => 12, 'record_id' => null, 'visits' => 6, 'score' => 70),
+	);
+	$homes = array(
+		array('page_id' => '3', 'page_home' => 'yes', 'seo_score' => '81', 'scored' => true),
+		array('page_id' => '9', 'page_home' => 'yes', 'seo_score' => '64', 'scored' => true),
+	);
+
+	$second = api_reports_pages_of($rows, 9, $homes);
+
+	pg_assert_same(array(''), array_keys($second), 'the root\'s row');
+	pg_assert_same(9, $second['']['page_id'], 'under the page asked for');
+	pg_assert_same(64, $second['']['score'], 'with its own score');
+	pg_assert_same(40, $second['']['visits']);
+
+	$first = api_reports_pages_of($rows, 3, $homes);
+	pg_assert_same(array(3, 81), array($first['']['page_id'], $first['']['score']), 'the first home page');
+
+	pg_assert_same(array('about-us'), array_keys(api_reports_pages_of($rows, 12, $homes)), 'another page');
+	pg_assert_same(array(), api_reports_pages_of($rows, 44, $homes), 'a page without figures');
+}
+
 function test_api_reports_channel_needs_a_flag_to_call_a_visit_paid()
 {
 	$dimensions = api_visitors_dimensions();

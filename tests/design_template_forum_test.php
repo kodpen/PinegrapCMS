@@ -894,7 +894,7 @@ function test_forum_template_loads()
 	pg_assert_same(array('pinegrap-forum'), array_keys($orders, 90, true), 'order 90 is the forum\'s alone');
 	pg_assert_same(array('pinegrap-forum'), array_keys($themes, 'minimal/aurora', true), 'no other template suggests minimal with aurora');
 	pg_assert_true(isset(pg_design_templates()['pinegrap-forum']), 'the template is listed');
-	pg_assert_same(58, count($tpl['pages']), '58 pages');
+	pg_assert_same(60, count($tpl['pages']), '60 pages');
 
 	// The folders: the template's root and its three folders, the private
 	// one for the moderators.
@@ -926,7 +926,9 @@ function test_forum_placeholders_resolve()
 	foreach ($m as $x) {
 		pg_assert_true(isset($tpl['folders'][$x[1]]), '{{folder:' . $x[1] . '}} names a folder');
 	}
-	pg_assert_same(0, preg_match('/\{\{contact_group:/', $json), 'no contact group is named: the template makes none');
+	preg_match_all('/\{\{contact_group:([a-z0-9_-]+)\}\}/', $json, $m);
+	pg_assert_same(array('newsletter'), array_values(array_unique($m[1])), 'one contact group is named');
+	pg_assert_same(array('newsletter'), array_keys($tpl['contact_groups']), 'and the template makes it');
 	preg_match_all('/"templateWidget":"([^"]+)"/', $json, $m);
 	foreach ($m[1] as $key) {
 		pg_assert_true(isset($tpl['widgets'][$key]), 'widget ' . $key . ' exists');
@@ -1225,9 +1227,13 @@ function test_forum_author_fields()
 	pg_assert_same(array('first_name', 'last_name', 'email', 'topic', 'message'), array_keys($contact), 'the contact fields');
 	pg_assert_same('email_address', $contact['email']['contact_field'], 'the e-mail is the contact\'s');
 
+	$news = _test_forum_controls('newsletter_form');
+	pg_assert_same(array('email', 'consent'), array_keys($news), 'the newsletter\'s fields');
+	pg_assert_same('email_address', $news['email']['contact_field'], 'the address becomes a contact');
+
 	// Every label names a control of its form, and every hint the control
 	// it describes.
-	foreach (array('topic_form', 'doc_form', 'report_form', 'contact_form', 'staff_form', 'blog_form') as $form) {
+	foreach (array('topic_form', 'doc_form', 'report_form', 'contact_form', 'newsletter_form', 'staff_form', 'blog_form') as $form) {
 		$tree = _test_forum_tpl()['widgets'][$form]['tree'];
 		$ids = array();
 		foreach (_test_forum_nodes($tree) as $n) {
@@ -1398,7 +1404,7 @@ function test_forum_forms_carry_captcha()
 			}
 		}
 	}
-	pg_assert_same(4, $forms, 'four forms on the open pages');
+	pg_assert_same(5, $forms, 'five forms on the open pages');
 }
 
 // -- 6. one vocabulary -------------------------------------------------------
@@ -1951,8 +1957,8 @@ function test_forum_email_pages()
 	$keys = array_keys(pg_design_template_email_pages($tpl));
 	sort($keys);
 	$want = array('email_account_welcome', 'email_doc_message', 'email_doc_new', 'email_doc_received', 'email_message_received', 'email_new_message',
-		'email_password_reset', 'email_reply', 'email_report_new', 'email_report_received', 'email_topic_new');
-	pg_assert_same($want, $keys, 'the eleven e-mail pages');
+		'email_newsletter_welcome', 'email_password_reset', 'email_reply', 'email_report_new', 'email_report_received', 'email_topic_new');
+	pg_assert_same($want, $keys, 'the twelve e-mail pages');
 	foreach ($want as $key) {
 		pg_assert_same('private', $pages[$key]['folder'], $key . ' folder');
 		pg_assert_same(false, $pages[$key]['search'], $key . ' search');
@@ -2006,6 +2012,32 @@ function test_forum_email_pages()
 	foreach (array('new_topic', 'doc_new', 'report', 'contact') as $key) {
 		pg_assert_same('{{site_email}}', $form($key, 'notify_email'), $key . ' notifies the site address');
 	}
+}
+
+// The newsletter: its page owns the form, whose addresses join the group
+// the template makes; the device's notifications are asked for under it,
+// and Publish switches on what the two need.
+function test_forum_newsletter_and_push()
+{
+	$tpl = _test_forum_tpl();
+	$pages = _test_forum_pages();
+	$page = isset($pages['newsletter']) ? $pages['newsletter'] : array('form' => array(), 'tree' => array(), 'folder' => '');
+	pg_assert_same('public', $page['folder'], 'the newsletter page is public');
+	pg_assert_same('{{contact_group:newsletter}}', isset($page['form']['contact_group_id']) ? $page['form']['contact_group_id'] : null, 'its form fills the group');
+	pg_assert_same('{{tab:email_newsletter_welcome}}', isset($page['form']['confirm_page_id']) ? $page['form']['confirm_page_id'] : null, 'a new subscriber is welcomed');
+	pg_assert_same(true, isset($tpl['contact_groups']['newsletter']['subscription']) ? $tpl['contact_groups']['newsletter']['subscription'] : null, 'a group people leave by themselves');
+
+	$tree = json_encode($page['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $mark) {
+		pg_assert_same(1, substr_count($tree, '"name":"' . $mark . '"'), $mark . ' once');
+	}
+	pg_assert_true(strpos($tree, '"newsletter_form"') < strpos($tree, '"data-pg-push"'), 'after the form');
+	pg_assert_contains('"id":"notifications"', $tree, 'the footer\'s anchor');
+	$footer = json_encode($tpl['shared']['footer']['tree'], JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"{{page:newsletter}}"', $footer, 'the footer leads to the newsletter');
+	pg_assert_contains('"{{page:newsletter}}#notifications"', $footer, 'and to the notifications');
+
+	pg_assert_same(array('forms', 'site_push'), isset($tpl['features']) ? $tpl['features'] : null, 'what Publish switches on');
 }
 
 // -- 14. private fields -------------------------------------------------------
@@ -2930,8 +2962,8 @@ function test_forum_preview_html()
 	$tpl = pg_design_templates()['pinegrap-forum'];
 	$preview = array_keys(pg_design_template_preview_pages($tpl));
 	sort($preview);
-	$want = array('about', 'accessibility', 'blog', 'board', 'contact', 'docs', 'docs_section', 'faq', 'forum', 'guidelines', 'home', 'privacy',
-		'search', 'terms', 'unanswered');
+	$want = array('about', 'accessibility', 'blog', 'board', 'contact', 'docs', 'docs_section', 'faq', 'forum', 'guidelines', 'home', 'newsletter',
+		'privacy', 'search', 'terms', 'unanswered');
 	pg_assert_same($want, $preview, 'the preview pages');
 
 	foreach ($want as $key) {
@@ -2961,7 +2993,7 @@ function test_forum_preview_html()
 	// page with a widget the editor builds.
 	pg_assert_contains(h(lang('Latest replies')), $html, 'home has its latest replies');
 	pg_assert_contains('pf-compact', $html, 'drawn as a short list');
-	pg_assert_same(11, count(pg_design_template_email_pages($tpl)), 'the eleven e-mails stay in the preview');
+	pg_assert_same(12, count(pg_design_template_email_pages($tpl)), 'the twelve e-mails stay in the preview');
 	pg_assert_contains(h(lang('View or Reply')), pg_design_template_preview_html('pinegrap-forum', 'email_reply'), 'the reply e-mail shows its comment card');
 	pg_assert_contains(h(lang('View or Reply')), pg_design_template_preview_html('pinegrap-forum', 'email_doc_message'), 'so does the guide message e-mail');
 	$kinds = pg_design_template_starter_kinds($tpl, true);
@@ -3247,7 +3279,7 @@ function test_forum_email_var_fallbacks()
 		pg_assert_same('light', _test_forum_attrs($frame)['data-bs-theme'] ?? null, $key . ': the frame is light');
 		$frames++;
 	}
-	pg_assert_same(11, $frames, 'every e-mail page is checked');
+	pg_assert_same(12, $frames, 'every e-mail page is checked');
 
 	// A report's post reaches the moderators as text: it is what a member typed.
 	foreach (_test_forum_all_trees() as $name => $tree) {

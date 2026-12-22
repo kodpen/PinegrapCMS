@@ -26,7 +26,9 @@ function api_visitors_window($params, $max_days) {
 
 	$to = isset($params['to']) ? (int)$params['to'] : time();
 
-	$from = isset($params['from']) ? (int)$params['from'] : ($to - (29 * 86400));
+	// Counted in calendar days from noon: a clock change in between makes 29
+	// times 86400 seconds land on the day before or after.
+	$from = isset($params['from']) ? (int)$params['from'] : strtotime(date('Y-m-d', $to) . ' 12:00:00 -29 days');
 
 	if ($from > $to) {
 
@@ -575,7 +577,7 @@ function api_reports_pages($params) {
 
 	$answer = pg_visitor_pages($window['first'], $window['last'], $linked);
 
-	$all = ($page_id > 0) ? api_reports_pages_of($answer['rows'], $page_id) : $answer['rows'];
+	$all = ($page_id > 0) ? api_reports_pages_of($answer['rows'], $page_id, pg_visitor_pages_records(array())) : $answer['rows'];
 
 	$rows = array();
 
@@ -604,12 +606,29 @@ function api_reports_pages($params) {
 }
 
 // The rows of GET /reports/pages a page_id names: the page's own address,
-// its record addresses not included. Pure.
-function api_reports_pages_of($rows, $page_id) {
+// its record addresses not included. Every page marked as home is counted on
+// the root's one row, which carries the id and score of the first of them:
+// asked for another home page, that row takes the id and score of the page
+// asked for. $homes is pg_visitor_pages_records() of the home pages. Pure.
+function api_reports_pages_of($rows, $page_id, $homes = array()) {
+
+	$rows = (array)$rows;
+
+	foreach ((array)$homes as $home) {
+
+		if (((int)$home['page_id'] === (int)$page_id) && ((string)$home['page_home'] === 'yes') && isset($rows[''])) {
+
+			$rows['']['page_id'] = (int)$page_id;
+
+			$rows['']['score'] = !empty($home['scored']) ? (int)$home['seo_score'] : null;
+
+		}
+
+	}
 
 	$out = array();
 
-	foreach ((array)$rows as $key => $row) {
+	foreach ($rows as $key => $row) {
 
 		if (((int)($row['page_id'] ?? 0) === (int)$page_id) && empty($row['record_id'])) {
 

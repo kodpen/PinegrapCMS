@@ -6,7 +6,7 @@ module: site_log_list
 
 ## Why was the Site Log slow, and what changed?
 - The screen printed every row of the range (six months kept, issue #2054). Since TD6 (#6386) the list is on the list table driver (`ui/list-table-driver.md`): `pg_site_log_list_source()` (gate role <= 2) prints the first 100 rows, the next come from `list_table_rows`. The old `site_log_list_rows` action is gone.
-- Columns, rows, sort and description cell live in `includes/fn/site_log_list.php`; column keys are the `pg_list_state('view_log')` sort codes. The range is the source's `params_out` `start_time` / `stop_time`, whole numbers only (`pg_site_log_list_range()`).
+- Columns, rows, sort and description cell live in `includes/fn/site_log_list.php`; column keys are the `pg_list_state('view_log')` sort codes. The range is the source's `params_out` `start_time` / `stop_time`, whole numbers only (`pg_site_log_list_range()`). The description sorts by its first 120 letters: `ui/site-log-performance-log-hunt.md`.
 - The "N records" badge counts the range (the first batch's total).
 
 ## How does the list with "Show Error Logs" on work?

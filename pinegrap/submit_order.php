@@ -72,7 +72,7 @@ function submit_order($type) {
             SELECT id FROM ship_tos
             WHERE
                 (order_id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "')
-                AND (complete = '0')
+                AND (complete = '0')" . pg_ship_to_active_sql() . "
             ORDER BY id LIMIT 1");
 
         // If there is an incomplete recipient, show error.
@@ -1107,7 +1107,7 @@ function submit_order($type) {
                 if ($erp_on_account_requested) {
                     $erp_on_account_refusal = ($recurring_transaction == TRUE)
                         ? lang('The selected payment method is not available.')
-                        : pg_erp_open_account_refusal($total);
+                        : pg_erp_open_account_refusal($total, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
                     if ($erp_on_account_refusal === '') {
                         $erp_on_account = true;

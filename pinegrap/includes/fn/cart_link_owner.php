@@ -41,21 +41,25 @@ function pg_cart_link_owner($order, $logged_in, $ghosting, $user_id, $contact_id
 }
 
 // Moves an incomplete order opened through its link to the current visitor.
+// Answers whether the order was already the signed-in visitor's own: false for
+// a guest, who cannot be told from the person who built the cart.
 function pg_cart_link_take_over($order_id)
 {
     $order_id = (int) $order_id;
 
     if ($order_id <= 0) {
-        return;
+        return false;
     }
 
     $order = db_item("SELECT user_id, contact_id FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
     if (!$order) {
-        return;
+        return false;
     }
 
     $logged_in = defined('USER_LOGGED_IN') && USER_LOGGED_IN;
+
+    $own = $logged_in && defined('USER_ID') && ((int) USER_ID > 0) && ((int) $order['user_id'] === (int) USER_ID);
 
     $owner = pg_cart_link_owner(
         $order,
@@ -66,10 +70,12 @@ function pg_cart_link_take_over($order_id)
     );
 
     if ($owner === null) {
-        return;
+        return $own;
     }
 
     db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array($owner['user_id'], $owner['contact_id'], $order_id));
+
+    return $own;
 }
 
 // The order columns an opened link resets, column => value: the billing
@@ -99,6 +105,9 @@ function pg_cart_link_reset_columns($vat_ready = null)
         'billing_complete'         => '0',
         'opt_in'                   => '1',
         'referral_source_code'     => '',
+        'custom_field_1'           => '',
+        'custom_field_2'           => '',
+        'po_number'                => '',
         'tax_exempt'               => '0',
     );
 
@@ -118,8 +127,11 @@ function pg_cart_link_reset_columns($vat_ready = null)
 // Clears the billing details of an incomplete order opened through its link
 // (pg_cart_link_reset_columns()) and the answers to the custom billing form
 // (form_data rows with no recipient and no line), which the billing page
-// would otherwise prefill for the opener.
-function pg_cart_link_reset_billing($order_id)
+// would otherwise prefill for the opener. The applied gift cards and store
+// credit are the builder's money and come off as well, unless $own_cart says
+// that the opener is the account the cart already belonged to
+// (pg_cart_link_take_over()). A completed order keeps the rows that paid it.
+function pg_cart_link_reset_billing($order_id, $own_cart = false)
 {
     $order_id = (int) $order_id;
 
@@ -147,6 +159,15 @@ function pg_cart_link_reset_billing($order_id)
             AND order_item_id = 0
             AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
         array($order_id, $order_id));
+
+    if (!$own_cart) {
+        db_q(
+            "DELETE FROM applied_gift_cards
+            WHERE
+                order_id = ?
+                AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
+            array($order_id, $order_id));
+    }
 }
 
 // The order columns the visit that opened the link writes, pure: its campaign

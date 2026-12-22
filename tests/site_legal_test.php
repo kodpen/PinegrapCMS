@@ -111,6 +111,48 @@ function test_site_legal_rows_not_needed()
 	pg_assert_same(array('none'), array_values(array_unique(array_column($rows, 'status'))));
 }
 
+// A page is recognised by what its name says as a whole: a word of an item
+// inside another word, or beside words of a shop or a blog, is no legal page.
+function test_site_legal_names_recognised()
+{
+	$is = function ($name) {
+		$hit = array();
+		foreach (pg_site_legal_rows(array('data' => true, 'shop' => true), _site_legal_site(array(5 => $name))) as $r) {
+			if ($r['page'] || $r['suggest']) {
+				$hit[] = $r['key'] . ($r['suggest'] ? '?' : '');
+			}
+		}
+		return implode(' ', $hit);
+	};
+
+	foreach (array(
+		'best-sellers', 'bestsellers', 'seller-login', 'cok-satici-urunler', 'returning-customers', 'my-returns', 'tax-returns',
+		'cookie-recipes', 'chocolate-cookies', 'cookies-and-cream', 'aydinlatma-urunleri', 'bahce-aydinlatma', 'iadeli-taahhutlu-posta', 'affiliate-terms',
+	) as $name) {
+		pg_assert_same('', $is($name), $name);
+	}
+
+	foreach (array(
+		'privacy-policy' => 'privacy', 'PrivacyPolicy' => 'privacy', 'gizlilik-politikasi' => 'privacy', 'gizlilik-ve-cerez-politikasi' => 'privacy cookies', 'privacy-and-cookies' => 'privacy cookies',
+		'cookie-policy' => 'cookies', 'cookiepolicy' => 'cookies', 'cerez-politikasi' => 'cookies', 'cerezler' => 'cookies?', 'cookies' => 'cookies?',
+		'returns' => 'returns', 'return-policy' => 'returns', 'refund_policy' => 'returns', 'shipping-returns' => 'returns', 'iade-ve-degisim' => 'returns', 'iade-kosullari' => 'returns', 'cayma-hakki' => 'returns', 'right-of-withdrawal' => 'returns',
+		'seller-information' => 'seller', 'satici-bilgileri' => 'seller', 'kunye' => 'seller', 'imprint' => 'seller', 'company-info' => 'seller',
+		'accessibility' => 'accessibility', 'erisilebilirlik-beyani' => 'accessibility',
+		'kvkk-aydinlatma-metni' => 'kvkk?', 'aydinlatma-metni' => 'kvkk?', 'personal-data-notice' => 'kvkk?',
+		'terms-of-sale' => 'terms?', 'terms' => 'terms?', 'satis-kosullari' => 'terms?', 'mesafeli-satis-sozlesmesi' => 'terms?',
+	) as $name => $keys) {
+		pg_assert_same($keys, $is($name), $name);
+	}
+
+	// The item's own address in the panel's language, as the run names it.
+	foreach (pg_site_legal_names() as $key => $name) {
+		if ($key !== 'documents') {
+			pg_assert_true(strpos($is(pg_site_plan_address($name)), $key) !== false, $name);
+			pg_assert_true(strpos($is(pg_site_plan_address($name) . '-2'), $key) !== false, $name . ' (2)');
+		}
+	}
+}
+
 // The answer carries the rows and the site's pages for the picker.
 function test_site_legal_answer()
 {

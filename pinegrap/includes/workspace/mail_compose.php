@@ -302,7 +302,7 @@ function ws_mail_send_file_reach($viewer, $file_id, $reached = null)
         $channel = ws_channel((int) $message['channel_id']);
 
         if ($channel && ws_can_read_channel($viewer, $channel) && (($reached === null) || call_user_func($reached, $channel))) {
-            $name = ((string) $message['file_name'] !== '') ? (string) $message['file_name'] : (string) $stored['name'];
+            $name = ((string) $message['file_name'] !== '') ? (string) $message['file_name'] : pg_row_own_name((string) $stored['name'], $file_id);
 
             return array('ok' => true, 'file' => array('id' => $file_id, 'name' => $name, 'size' => (int) $stored['size']));
         }

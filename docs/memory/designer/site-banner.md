@@ -9,7 +9,7 @@ module: site_banner
 - Drawn: the banner is that band's first picture; the band asks one free photo less (a carousel's other slides still get free photos). Only the first page asks, once a run.
 - Refused or failed: the band asks all its free photos as before (`designer/site-photos.md`) and the run goes on.
 - The last line says what happened: "Pinegrap AI drew the banner of the home page on the Artifact Canvas; it is in the Photos folder." or "The banner of the home page was not drawn on the Artifact Canvas: <reason>".
-- Stop during the banner stops as during the photos; "Go on" goes to the texts.
+- Stop during the banner stops as during the photos; "Go on" waits for the drawing under way (never a second one) and places it, also when the Stop came during the photos after it.
 
 ## Who may have it drawn?
 - `pg_site_banner_refusal()` (`includes/fn/site_banner.php`): Pinegrap AI set up with its application's permissions (`pg_ai_write_problem()`: `ws_ai_missing()` and the daily drafts allowance on), the asker's "May use assistants" (`ws_user_may_use_assistants()`), Pinegrap AI not on hold (`pg_ai_state()`), the file versions table and a server that draws a canvas (`pg_image_draw_can()['svg']`). Any refusal answers `off: true` with the reason.

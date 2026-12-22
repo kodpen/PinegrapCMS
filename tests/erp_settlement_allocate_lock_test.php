@@ -7,7 +7,7 @@
  * of the invoice and the unallocated amount of the receipt were read without
  * a lock, before the transaction, so two allocations that each fit alone
  * both passed and together over-allocated the invoice or the receipt. The
- * receipt's ledger row and the invoice are now locked inside the
+ * receipt's ledger row and the invoice are locked inside the
  * transaction and both amounts read again before anything is written. Run
  * in a PHP process of its own with a fake db layer.
  *
@@ -62,6 +62,13 @@ function erp_to_base($amount, $rate) { return $amount; }
 function erp_invoice_returned_total($invoice_id) { return 0; }
 function erp_db_error() { return ''; }
 
+function erp_lock_rows($table, array $ids)
+{
+	$GLOBALS['locked'] = $GLOBALS['in_tx'];
+	$GLOBALS['locks'][] = array('erp_cash_accounts' => 'cash account', 'erp_invoices' => 'invoice', 'erp_accounts' => 'account')[$table];
+	return true;
+}
+
 function erp_tx_begin() { $GLOBALS['in_tx'] = true; return true; }
 function erp_tx_commit() { $GLOBALS['in_tx'] = false; return true; }
 function erp_tx_rollback() { $GLOBALS['in_tx'] = false; $GLOBALS['rolled_back'] = true; return true; }
@@ -115,6 +122,9 @@ function db_value($sql)
 
 	if (strpos($sql, 'SELECT amount FROM erp_account_transactions') !== false) {
 		return 10000;
+	}
+	if (strpos($sql, 'SELECT cash_account_id FROM erp_cash_transactions') !== false) {
+		return 2;
 	}
 	if (strpos($sql, "doc_type = 'cancel'") !== false) {
 		return ($fresh && ($GLOBALS['other_side'] === 'cancel')) ? 90 : 0;
@@ -216,9 +226,8 @@ function test_erp_settlement_allocate_lock_cancelled_receipt()
 	pg_assert_true($run['rolled_back'], 'the transaction is rolled back');
 }
 
-// The till row, then the receipt's ledger row, then the invoice: the order
-// erp_post_receipt() writes them in and erp_receipt_cancel() locks the
-// till row in, so two requests never hold one each.
+// The till, its movement, the invoice, the account, then the receipt's ledger
+// row: the one order of erp_lock_rows(), so two requests never hold one each.
 function test_erp_settlement_allocate_lock_order()
 {
 	$run = erp_settlement_allocate_lock_test_run('invoice');
@@ -228,6 +237,5 @@ function test_erp_settlement_allocate_lock_order()
 		return;
 	}
 
-	pg_assert_same('till', $run['locks'][0] ?? '', 'the till row is locked first');
-	pg_assert_same(array('receipt', 'invoice'), array_values(array_slice(array_unique($run['locks']), 1)));
+	pg_assert_same(array('cash account', 'till', 'invoice', 'account', 'receipt'), array_values(array_unique($run['locks'])));
 }

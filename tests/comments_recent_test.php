@@ -170,11 +170,11 @@ function test_comments_recent_options()
 	pg_assert_same('oldest', pg_comments_recent_options(array('recent_order' => 'oldest'))['order'], 'oldest first');
 	pg_assert_same('newest', pg_comments_recent_options(array('recent_order' => 'OLDEST'))['order'], 'an unknown order reads newest');
 
-	foreach (array(5, 10, 20, 50) as $n) {
+	foreach (array(3, 4, 5, 6, 10, 20, 50) as $n) {
 		pg_assert_same($n, pg_comments_recent_options(array('recent_limit' => (string) $n))['limit'], 'limit ' . $n . ' as text');
 		pg_assert_same($n, pg_comments_recent_options(array('recent_limit' => $n))['limit'], 'limit ' . $n);
 	}
-	foreach (array('7', 0, '0', 100, '-5', '5.0', true, array(5), '') as $bad) {
+	foreach (array('7', '2', 1, 0, '0', 100, '-5', '5.0', true, array(5), '') as $bad) {
 		pg_assert_same(5, pg_comments_recent_options(array('recent_limit' => $bad))['limit'], 'a limit outside the list reads 5: ' . json_encode($bad));
 	}
 

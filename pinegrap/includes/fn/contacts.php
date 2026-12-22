@@ -2411,3 +2411,128 @@ function pg_contact_group_delete($id)
 
     return pg_contact_group_release_references($id);
 }
+
+/**
+ * What a members change of a contact group actually does: the contacts not
+ * yet in the group are put in, the ones in it are taken out, and anything
+ * else is already as asked. Pure.
+ *
+ * @param int[] $add
+ * @param int[] $remove
+ * @param int[] $members of the two lists, the ones in the group now
+ * @return array add, remove
+ */
+function pg_contact_group_member_changes($add, $remove, $members)
+{
+    return array(
+        'add'    => array_values(array_diff($add, $members)),
+        'remove' => array_values(array_intersect($remove, $members)),
+    );
+}
+
+/**
+ * The opt_in value a members change writes (1 or 0), or null when it writes
+ * none. The choice is the group's own e-mail, so a group without
+ * subscription has none to record; and it is written only for the contacts
+ * put in, so a change that only takes out ignores it. Pure.
+ *
+ * @param mixed $opt_in       the choice given, null for none
+ * @param int   $subscription contact_groups.email_subscription
+ * @param int[] $add
+ * @return int|null
+ */
+function pg_contact_group_opt_in_choice($opt_in, $subscription, $add)
+{
+    if (($opt_in === null) || ((int) $subscription !== 1) || empty($add)) {
+        return null;
+    }
+
+    return $opt_in ? 1 : 0;
+}
+
+/**
+ * Whether contacts may be put into a group and taken out of it, for the Site
+ * API (POST /contact-groups/{id}/members) and a change proposed in the
+ * Workspace. Contacts to put in have to exist; below the manager role only a
+ * contact the person already reaches through one of their groups counts as
+ * existing, as on the contact screen, so none is pulled into reach this way.
+ * Whether the person reaches the group, and that it is filled by hand, is
+ * the caller's check.
+ *
+ * @param array $user   id, role
+ * @param int   $id     the group
+ * @param int[] $add    distinct contact ids
+ * @param int[] $remove
+ * @return array error ('' when they may), field, changes (pg_contact_group_member_changes())
+ */
+function pg_contact_group_members_check($user, $id, $add, $remove)
+{
+    $refuse = function ($error, $field = null) {
+        return array('error' => $error, 'field' => $field, 'changes' => array('add' => array(), 'remove' => array()));
+    };
+
+    if (empty($add) && empty($remove)) {
+        return $refuse(lang('Send the contact ids to add, to remove, or both.'));
+    }
+
+    if (array_intersect($add, $remove)) {
+        return $refuse(lang('A contact cannot be added to and removed from a group in the same call.'), 'remove');
+    }
+
+    if (!empty($add)) {
+        $reach = ((int) $user['role'] < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) $user['id'], 'contacts.id');
+        $missing = array_diff($add, array_map('intval', (array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(',', array_map('intval', $add)) . ")" . $reach)));
+
+        if (!empty($missing)) {
+            return $refuse(lang(array('string' => 'There is no contact with the id {var:1}.', 'vars' => array(reset($missing)))), 'add');
+        }
+    }
+
+    $members = array_map('intval', (array) db_values("SELECT DISTINCT contact_id FROM contacts_contact_groups_xref
+        WHERE contact_group_id = '" . (int) $id . "' AND contact_id IN (" . implode(',', array_map('intval', array_merge($add, $remove))) . ")"));
+
+    return array('error' => '', 'field' => null, 'changes' => pg_contact_group_member_changes($add, $remove, $members));
+}
+
+/**
+ * Writes a members change, with the choice for the group's e-mail, and
+ * announces who actually moved. Taking a contact out keeps its opt-in row,
+ * as the contact screen does.
+ *
+ * @param array    $group   the contact_groups row: id, name
+ * @param array    $changes add, remove (pg_contact_group_member_changes())
+ * @param int[]    $add     the contacts the choice is written for
+ * @param int|null $opt_in  pg_contact_group_opt_in_choice()
+ * @return bool false when a query failed
+ */
+function pg_contact_group_members_write($group, $changes, $add, $opt_in)
+{
+    $id = (int) $group['id'];
+    $rows = function ($ids, $more = '') use ($id) {
+        return implode(', ', array_map(function ($contact_id) use ($id, $more) {
+            return "('" . (int) $contact_id . "', '" . $id . "'" . $more . ")";
+        }, $ids));
+    };
+    $list = function ($ids) {
+        return implode(',', array_map('intval', $ids));
+    };
+
+    if (!empty($changes['add'])
+        && (db_q("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES " . $rows($changes['add'])) === false)) {
+        return false;
+    }
+
+    if (!empty($changes['remove'])
+        && (db_q("DELETE FROM contacts_contact_groups_xref WHERE contact_group_id = ? AND contact_id IN (" . $list($changes['remove']) . ")", array($id)) === false)) {
+        return false;
+    }
+
+    if (($opt_in !== null) && ((db_q("DELETE FROM opt_in WHERE contact_group_id = ? AND contact_id IN (" . $list($add) . ")", array($id)) === false)
+        || (db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES " . $rows($add, ", '" . (int) $opt_in . "'")) === false))) {
+        return false;
+    }
+
+    pg_announce_contact_group_members($id, $changes['add'], $changes['remove'], $group['name']);
+
+    return true;
+}

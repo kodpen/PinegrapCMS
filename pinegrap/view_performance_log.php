@@ -234,10 +234,21 @@ $groups_result = mysqli_query(db::$con, $groups_query, MYSQLI_USE_RESULT);
 
 // Each table is ordered by its sort, then by its own default key, then by
 // page and area, so the 25 rows kept never change between two loads.
-$report = pg_perf_report($groups_result ? $groups_result : array(), $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
+$report = pg_perf_report_read($groups_result, function () {
+    return mysqli_errno(db::$con);
+}, $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
 
 if ($groups_result) {
     mysqli_free_result($groups_result);
+}
+
+// A slow server can end the read before its last row. The cards and tables
+// then show a dash under a notice: a zero or a part of the sums would read as
+// the period's.
+$unread = ($report === null);
+
+if ($unread) {
+    $report = pg_perf_report(array(), $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
 }
 
 $summary = $report['summary'];
@@ -269,6 +280,11 @@ $recent_slow_query =
     LIMIT 50";
 
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
+
+// One notice for both reads, so it is worked out after the second.
+$unread_notice = ($unread || !$recent_slow_result)
+    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
+    : '';
 
 // ---- Render helpers --------------------------------------------------------
 
@@ -362,7 +378,7 @@ if ($report['slowest']) {
             </tr>';
     }
 } else {
-    $slowest_rows = '<tr><td colspan="' . ($has_query_stats ? 10 : 8) . '" class="text-center fg-secondary py-7">' . lang('No data yet for the selected period.') . '</td></tr>';
+    $slowest_rows = '<tr><td colspan="' . ($has_query_stats ? 10 : 8) . '" class="text-center fg-secondary py-7">' . ($unread ? '&mdash;' : lang('No data yet for the selected period.')) . '</td></tr>';
 }
 
 // ---- Build memory-hungry pages table --------------------------------------
@@ -381,7 +397,7 @@ if ($report['memory']) {
             </tr>';
     }
 } else {
-    $memory_rows = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . lang('No data yet for the selected period.') . '</td></tr>';
+    $memory_rows = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . ($unread ? '&mdash;' : lang('No data yet for the selected period.')) . '</td></tr>';
 }
 
 // ---- Build recent slow requests table -------------------------------------
@@ -416,7 +432,7 @@ if ($recent_slow_result && mysqli_num_rows($recent_slow_result) > 0) {
             </tr>';
     }
 } else {
-    $recent_rows = '<tr><td colspan="' . ($has_query_log ? 9 : 8) . '" class="text-center fg-secondary py-7">' . lang('No slow requests were recorded in this period.') . '</td></tr>';
+    $recent_rows = '<tr><td colspan="' . ($has_query_log ? 9 : 8) . '" class="text-center fg-secondary py-7">' . (!$recent_slow_result ? '&mdash;' : lang('No slow requests were recorded in this period.')) . '</td></tr>';
 }
 
 // ---- Sortable column headers ----------------------------------------------
@@ -503,7 +519,7 @@ echo '
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $unread_notice . '
 
             <!-- Clear-all confirm modal: TRUNCATE the perf_log table.
                  Posts back to this page with submit_clear=1 + the standard
@@ -541,7 +557,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Total Requests') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number($total, 0) . '</div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number($total, 0)) . '</div>
                         </div>
                     </div>
                 </div>
@@ -549,12 +565,12 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average Duration') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_duration']), 0) . ' <small>ms</small></div>
-                            <div class="small fg-secondary">' . lang(array(
+                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number(round((float) $summary['avg_duration']), 0) . ' <small>ms</small>') . '</div>
+                            <div class="small fg-secondary">' . ($unread ? '' : lang(array(
                                 'string' => '{var:1} slow request{suffix:1}',
                                 'vars'   => pg_format_number($slow_total, 0),
                                 'suffix' => ($slow_total == 1 ? '' : 's'),
-                            )) . ' · ' . lang('max') . ': ' . pg_format_number((int) $summary['max_duration'], 0) . ' ms</div>
+                            )) . ' · ' . lang('max') . ': ' . pg_format_number((int) $summary['max_duration'], 0) . ' ms') . '</div>
                         </div>
                     </div>
                 </div>
@@ -562,8 +578,8 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average Peak Memory') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pmon_format_kb($summary['avg_memory']) . '</div>
-                            <div class="small fg-secondary">' . lang('Peak') . ': ' . pmon_format_kb($summary['max_memory']) . '</div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pmon_format_kb($summary['avg_memory'])) . '</div>
+                            <div class="small fg-secondary">' . ($unread ? '' : lang('Peak') . ': ' . pmon_format_kb($summary['max_memory'])) . '</div>
                         </div>
                     </div>
                 </div>
@@ -571,7 +587,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average CPU Time') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_cpu']), 0) . ' <small>ms</small></div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . ($unread ? '&mdash;' : pg_format_number(round((float) $summary['avg_cpu']), 0) . ' <small>ms</small>') . '</div>
                             <div class="small fg-secondary">' . lang('User + system') . '</div>
                         </div>
                     </div>

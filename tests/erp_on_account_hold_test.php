@@ -51,6 +51,7 @@ function e($value) { return addslashes((string) $value); }
 function escape($value) { return addslashes((string) $value); }
 function erp_money_out($kurus) { return (string) $kurus; }
 function waf_table_has_column($table, $column) { return true; }
+function pg_order_base_sql($expr) { return $expr; }
 
 function db_value($sql)
 {

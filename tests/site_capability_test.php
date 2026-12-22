@@ -305,7 +305,7 @@ function test_site_capability_switches_have_their_block()
 		$tpl = _tpl_threads_tpl($item['template']);
 		$out = pg_site_capability_template($cap, $tpl, true, array('home'));
 		$json = json_encode(array($out['pages'], $out['widgets']));
-		foreach (array('maps' => '"data-pg-map"', 'site_push' => '"data-pg-push"') as $name => $mark) {
+		foreach (array('maps' => '"data-pg-map"', 'site_push' => '"data-pg-push"', 'ads' => '"ad_region"') as $name => $mark) {
 			$wanted = isset($tpl['features']) && in_array($name, $tpl['features'], true) && strpos($json, $mark) !== false;
 			pg_assert_same($wanted, in_array($name, $out['features'], true), "$cap: $name only with its block");
 		}
@@ -321,6 +321,20 @@ function test_site_capability_switches_have_their_block()
 	}
 	$out = pg_site_capability_template('events', $tpl, false);
 	pg_assert_same(array('forms', 'calendars', 'maps'), $out['features'], 'the map with its page, still no notifications');
+
+	// A site that adds only a forum gets neither the notifications of the
+	// template's newsletter page nor an ad zone of its home page; a page of
+	// the capability that places the ad widget brings the ads.
+	$tpl = _tpl_threads_tpl('pinegrap-forum');
+	pg_assert_true(in_array('site_push', $tpl['features'], true), 'the template asks for notifications');
+	$tpl['features'][] = 'ads';
+	$zone = array('config' => array('regionType' => 'ad_region', 'ad_region_name' => 'forum_home'), 'tree' => 'starter', 'slug' => 'ads');
+	$tpl['widgets']['ad_zone'] = array('page' => 'home') + $zone;
+	$out = pg_site_capability_template('forum', $tpl, false, array('home'));
+	pg_assert_same(array('forms'), $out['features'], 'a forum alone switches on its forms only');
+	$tpl['widgets']['ad_zone'] = array('page' => 'forum') + $zone;
+	$out = pg_site_capability_template('forum', $tpl, false, array('home'));
+	pg_assert_same(array('forms', 'ads'), $out['features'], 'the ads with the page that places them');
 }
 
 // The courses capability makes neither the courses' own pages nor their
@@ -441,4 +455,84 @@ function test_site_capability_booking_services_name_no_trade()
 	pg_assert_same(array(), pg_design_template_booking_problems($made), 'the shape Publish reads');
 	$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array(), 'pages' => array()), array('capability:booking'), false, '_tpl_threads_tpl');
 	pg_assert_same($made['booking'], $setup['booking'], 'the Publish sheet lists the same');
+}
+
+// Every text and field name of a cut capability: page and widget strings
+// but classes, styles and node types.
+function _site_cap_strings($value, $name = '')
+{
+	if (is_string($value)) {
+		return in_array($name, array('cssClass', 'type', 'tag', 'html', '_fx'), true) ? array() : array($value);
+	}
+	$out = array();
+	foreach (is_array($value) ? $value : array() as $k => $v) {
+		$out = array_merge($out, _site_cap_strings($v, is_string($k) ? $k : $name));
+	}
+	return $out;
+}
+
+// The booking pages, their form and their e-mails speak for every trade:
+// no word of the salon they are cut from is left in them.
+function test_site_capability_booking_words_name_no_trade()
+{
+	$salon = _tpl_threads_tpl('pinegrap-salon');
+	$made = pg_site_capability_template('booking', $salon, true, array('home'));
+	$strings = _site_cap_strings(array($made['pages'], $made['widgets'], $made['booking']));
+	$salon_words = '/salon|stylist|treatment|colou?rist|colour|\bhair|lash|patch test|\bnail|manicure|pedicure|make-up|bridal|facial|lookbook|blow-dry|balayage|allergy/i';
+	pg_assert_same(array(), array_values(array_unique(preg_grep($salon_words, $strings))), 'no salon word');
+	foreach (_site_cap_strings($salon['widgets']['appointment_form']['tree']) as $s) {
+		if (strpos($s, ' · ') !== false) {
+			pg_assert_false(in_array($s, $strings, true), $s . ' of the salon\'s team is no choice');
+		}
+	}
+	foreach (array('Requested service', 'Staff member', 'staff_member') as $s) {
+		pg_assert_true(in_array($s, $strings, true), $s . ' is said');
+	}
+	pg_assert_true(in_array('Please let us know 24 hours ahead if you cannot come.', $strings, true), 'the note every trade needs stays');
+}
+
+// The form's answers: the three sample services, and staff members no one
+// is named after; the first answer of each list stays as the salon has it.
+function test_site_capability_booking_form_answers()
+{
+	$made = pg_site_capability_template('booking', _tpl_threads_tpl('pinegrap-salon'), true);
+	$lists = array();
+	$walk = function ($node) use (&$walk, &$lists) {
+		$props = isset($node['props']) ? $node['props'] : array();
+		if (isset($props['tag']) && $props['tag'] === 'select') {
+			$attrs = array_column($props['_attrs'], 'value', 'name');
+			foreach ($node['children'] as $o) {
+				$value = array_column($o['props']['_attrs'], 'value', 'name');
+				$lists[$attrs['name']][$value['value']] = $o['props']['text'];
+			}
+		}
+		foreach (isset($node['children']) ? $node['children'] : array() as $child) $walk($child);
+	};
+	$walk($made['widgets']['appointment_form']['tree']);
+	$names = array_column(pg_site_capability_booking()['services'], 'name');
+	pg_assert_same(array('' => 'Choose a service…') + array_combine($names, $names), $lists['service']);
+	pg_assert_same(array('No preference' => 'No preference', 'Staff member 1' => 'Staff member 1', 'Staff member 2' => 'Staff member 2'), $lists['staff_member']);
+	pg_assert_same(5, count($lists['preferred_time']), 'the other lists are as they were');
+}
+
+// A salon text that changes leaves its line of the word list behind: every
+// line still names a string of the pages the capability is cut from.
+function test_site_capability_booking_words_are_the_salons()
+{
+	$salon = _tpl_threads_tpl('pinegrap-salon');
+	$items = pg_site_capability_items();
+	$from = array();
+	foreach ($salon['pages'] as $p) {
+		if (in_array($p['key'], $items['booking']['pages'], true)) $from = array_merge($from, _site_cap_strings($p));
+	}
+	foreach ($salon['widgets'] as $w) {
+		if (in_array($w['page'], $items['booking']['pages'], true)) $from = array_merge($from, _site_cap_strings($w));
+	}
+	$words = pg_site_capability_words('booking');
+	pg_assert_true(count($words) > 0);
+	foreach (array_keys($words) as $text) {
+		pg_assert_true(in_array($text, $from, true), 'the salon still says: ' . $text);
+	}
+	pg_assert_same(array(), pg_site_capability_words('forum'), 'other capabilities keep their template\'s words');
+	pg_assert_true(in_array('Stylist', _site_cap_strings($salon), true), 'the salon template keeps its own');
 }

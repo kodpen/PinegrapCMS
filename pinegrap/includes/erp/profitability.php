@@ -682,7 +682,7 @@ function erp_profitability_settings_save($post, $user_id)
 
 /**
  * The period's profit by product and channel, read from the order profit
- * rows of the orders placed in it.
+ * rows of the orders placed in it, in the base currency.
  *
  * @param string $from     Y-m-d
  * @param string $to       Y-m-d
@@ -699,7 +699,7 @@ function erp_profitability_report($from, $to, $channel = '')
             erp_order_profit.state,
             erp_order_profit.revenue, erp_order_profit.cost_product, erp_order_profit.cost_payment,
             erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping, erp_order_profit.cost_other,
-            erp_order_profit.net
+            erp_order_profit.net" . pg_order_card_rate_select_sql('profit_order') . "
         " . erp_profitability_profit_from($start, $end, $channel) . "
         ORDER BY erp_order_profit.order_date ASC, erp_order_profit.order_id ASC
         LIMIT " . (ERP_PROFITABILITY_MAX_ORDERS + 1));
@@ -716,6 +716,7 @@ function erp_profitability_report($from, $to, $channel = '')
     foreach (array_chunk($profits, ERP_PROFITABILITY_CHUNK) as $chunk) {
         $ids = array();
         $dates = array();
+        $orders = array_column($chunk, null, 'order_id');
 
         foreach ($chunk as $profit) {
             $ids[] = (int) $profit['order_id'];
@@ -748,13 +749,13 @@ function erp_profitability_report($from, $to, $channel = '')
 
         foreach ((array) db_items("SELECT order_id, source_ref, amount FROM erp_order_costs
             WHERE order_id IN (" . implode(',', $ids) . ") AND kind = 'product' AND source_ref LIKE 'item:%'") as $cost) {
-            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = (int) $cost['amount'];
+            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = pg_order_base_amount((int) $cost['amount'], $orders[(int) $cost['order_id']]);
         }
 
         foreach ($chunk as $profit) {
             $order_id = (int) $profit['order_id'];
 
-            foreach (erp_profitability_split($profit, $lines[$order_id] ?? array(), $item_costs[$order_id] ?? array()) as $row) {
+            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id] ?? array(), $item_costs[$order_id] ?? array()) as $row) {
                 $rows[] = $row;
             }
         }

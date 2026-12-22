@@ -121,7 +121,7 @@ function ws_digest_sheet_task_rows($tasks, $now)
 
         $time = (string) ($task['due_time'] ?? '');
         $time = preg_match('/^\d{2}:\d{2}/', $time) ? substr($time, 0, 5) : '';
-        $title = trim((string) ($task['title'] ?? ''));
+        $title = ws_digest_sheet_name($task['title'] ?? '');
         $tag = '<#task:' . (int) $task['id'] . '>';
         $named = 'Task' . (($title !== '') ? ' "' . $title . '"' : '');
 
@@ -171,7 +171,7 @@ function ws_digest_sheet_form_rows($forms, $now)
             continue;
         }
 
-        $name = trim((string) ($form['name'] ?? ''));
+        $name = ws_digest_sheet_name($form['name'] ?? '');
 
         $rows[] = ws_digest_sheet_row('waiting', 'tasks', sprintf(
             'Form%s: %d %s unread for over a day; the oldest has waited %s.',
@@ -182,7 +182,9 @@ function ws_digest_sheet_form_rows($forms, $now)
         ), ((int) ($form['oldest_id'] ?? 0) > 0) ? '<#form:' . (int) $form['oldest_id'] . '>' : '');
     }
 
-    return $rows;
+    return ws_digest_sheet_named($rows, function ($more) {
+        return ws_digest_sheet_row('waiting', 'tasks', $more . ' more ' . (($more === 1) ? 'form holds' : 'forms hold') . ' submissions unread for over a day.');
+    });
 }
 
 /**
@@ -221,7 +223,7 @@ function ws_digest_sheet_stock_rows($products)
             continue;
         }
 
-        $name = trim((string) ($product['name'] ?? ''));
+        $name = ws_digest_sheet_name($product['name'] ?? '');
         $left = max(1, (int) floor($days));
         $found[] = array('days' => $days, 'row' => ws_digest_sheet_row('ahead', 'stock', sprintf(
             'Product%s: %d left, which lasts about %d %s at the last %d days\' pace (%d sold).',
@@ -264,10 +266,10 @@ function ws_digest_sheet_offer_rows($offers, $now)
         }
 
         $coupon = !empty($offer['require_code']);
-        $name = trim((string) ($coupon ? ($offer['code'] ?? '') : ($offer['description'] ?? '')));
+        $name = ws_digest_sheet_name($coupon ? ($offer['code'] ?? '') : ($offer['description'] ?? ''));
 
         if ($name === '') {
-            $name = trim((string) ($offer['code'] ?? ''));
+            $name = ws_digest_sheet_name($offer['code'] ?? '');
         }
 
         $found[] = array('sort' => (string) $offer['end_date'] . sprintf('%010d', (int) $offer['id']), 'row' => ws_digest_sheet_row('ahead', 'stock',

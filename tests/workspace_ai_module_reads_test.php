@@ -95,7 +95,7 @@ function test_workspace_ai_module_reads_named_offered_handled()
 	}
 
 	foreach (array('erp', 'calendars', 'translations', 'forms', 'campaigns') as $key) {
-		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
+		pg_assert_same(($key === 'campaigns') ? 'PP4f' : 'PP4', $families[$key]['step'], $key . ': its writes are what is left');
 	}
 
 	foreach ($families as $key => $family) {

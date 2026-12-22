@@ -1801,6 +1801,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
         : array_flip(array_map('intval', (array) db_values("SELECT DISTINCT checklist_message_id FROM ws_tasks WHERE checklist_message_id IN (" . implode(',', $ids) . ")")));
 
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $rows));
+    $forwards = function_exists('ws_forwards_ready') && ws_forwards_ready() ? ws_forward_carried($kept) : array();
 
     // Readers' highlights made for everyone, drawn read only; a "For me"
     // one is its maker's alone (highlights.php).
@@ -2012,8 +2013,9 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             );
         }
 
-        // An agent's line with nothing a guest reads is left out.
-        if ($agent && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['task'] === null) && ($message['page'] === null)) {
+        // An agent's line with nothing a guest reads is left out, and so is a
+        // forward without words: its copies are the team's (forward.php).
+        if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['approval'] === null) && ($message['task'] === null) && ($message['page'] === null)) {
             continue;
         }
 

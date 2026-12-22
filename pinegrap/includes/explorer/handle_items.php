@@ -762,6 +762,35 @@ function pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder)
     return '';
 }
 
+// Why a page may not be copied into a folder (Paste, Duplicate, a folder's
+// copy), '' when it may: the move's own rule, since a copy of a draft outside
+// the Drafts folder is on the site as a moved one would be. A copy made in
+// its original's folder stays what the original is, so a draft copied among
+// the drafts is a draft. Pure.
+function pg_explorer_copy_page_refusal($page_folder, $target_id, $draft_folder)
+{
+    if ((int) $page_folder === (int) $target_id) {
+        return '';
+    }
+
+    return pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder);
+}
+
+// The words of a move's or a copy's refusal, '' for none; $name is the
+// page's name as the person knows it.
+function pg_explorer_page_refusal_message($refusal, $name)
+{
+    if ($refusal === 'draft') {
+        return lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array($name)));
+    }
+
+    if ($refusal === 'into_drafts') {
+        return lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array($name)));
+    }
+
+    return '';
+}
+
 // Why a folder may not be moved, '' when it may: the root folder has no
 // parent to leave, and the Recycle Bin stays where Restore and the bin's
 // screens look for it. A folder inside the bin is dragged out of it. Pure.
@@ -871,13 +900,8 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 $refusal = pg_explorer_move_page_refusal($page['page_folder'], $target_id, pg_page_draft_folder_id(false));
 
-                if ($refusal === 'draft') {
-                    $errors[] = lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array(pg_explorer_own_name($page['page_name'], $item_id))));
-                    break;
-                }
-
-                if ($refusal === 'into_drafts') {
-                    $errors[] = lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array(pg_explorer_own_name($page['page_name'], $item_id))));
+                if ($refusal !== '') {
+                    $errors[] = pg_explorer_page_refusal_message($refusal, pg_explorer_own_name($page['page_name'], $item_id));
                     break;
                 }
 

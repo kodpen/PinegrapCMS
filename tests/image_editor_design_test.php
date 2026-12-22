@@ -230,6 +230,102 @@ function test_image_editor_design_redraw()
 	pg_assert_same(null, pg_image_editor_design_redraw('not a picture', 'png', array('crop' => $none, 'flip_h' => true, 'flip_v' => false)), 'bytes no picture: null');
 }
 
+// An APP1 Exif segment whose first IFD holds one SHORT: the orientation, or
+// the type given instead of SHORT (7 is a type an orientation never has).
+function image_editor_design_exif($orientation, $type = 3)
+{
+	$exif = "Exif\x00\x00II" . pack('vVv', 42, 8, 1) . pack('vvVvv', 0x0112, $type, 1, $orientation, 0) . pack('V', 0);
+
+	return "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif;
+}
+
+// An RGB colour profile's bytes as far as the engine reads them, not sRGB.
+function image_editor_design_profile()
+{
+	return str_pad(str_repeat("\x00", 12) . 'mntrRGB XYZ ' . str_repeat("\x00", 12) . 'acsp', 200, "\x00");
+}
+
+// The picture of image_editor_design_png() as a JPEG with these segments
+// straight after its start; '' without GD.
+function image_editor_design_jpeg($w, $h, $segments)
+{
+	$png = image_editor_design_png($w, $h);
+
+	if ($png === '') {
+		return '';
+	}
+
+	$image = imagecreatefromstring($png);
+	ob_start();
+	imagejpeg($image, null, 95);
+	$jpeg = (string) ob_get_clean();
+	pg_image_destroy($image);
+
+	return substr($jpeg, 0, 2) . $segments . substr($jpeg, 2);
+}
+
+// What a function reading a file answers for these bytes.
+function image_editor_design_of_file($function, $bytes)
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_iedesign_');
+	file_put_contents($path, $bytes);
+	$answer = $function($path);
+	@unlink($path);
+
+	return $answer;
+}
+
+// The file's drawing turns a phone photo (a:xfrm rot) and expects the stored
+// pixels: an uncropped JPEG loses its Exif orientation and nothing else.
+function test_image_editor_design_phone_photo_keeps_stored_pixels()
+{
+	$icc = image_editor_design_profile();
+	$profile = "\xFF\xE2" . pack('n', 16 + strlen($icc)) . "ICC_PROFILE\x00\x01\x01" . $icc;
+	$plain = image_editor_design_jpeg(120, 80, $profile);
+
+	if ($plain === '') {
+		pg_assert_true(true, 'no GD here');
+		return;
+	}
+
+	$none = array('l' => 0.0, 't' => 0.0, 'r' => 0.0, 'b' => 0.0);
+	$take = function ($jpeg, $crop, $flip_h = false) use ($none) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_iedesign_');
+		$zip = new ZipArchive();
+		$zip->open($path, ZipArchive::OVERWRITE);
+		$zip->addFromString('ppt/media/image1.jpeg', $jpeg);
+		$zip->close();
+		$zip->open($path);
+		$taken = pg_image_editor_design_picture_bytes($zip, array('part' => 'ppt/media/image1.jpeg', 'crop' => $crop + $none, 'flip_h' => $flip_h, 'flip_v' => false));
+		$zip->close();
+		@unlink($path);
+
+		return $taken;
+	};
+
+	if (!class_exists('ZipArchive')) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	foreach (range(2, 8) as $orientation) {
+		pg_assert_true($take(image_editor_design_jpeg(120, 80, image_editor_design_exif($orientation) . $profile), array()) === array($plain, 'jpg'), 'orientation ' . $orientation . ': the photo without its tag, not compressed again');
+	}
+
+	$upright = image_editor_design_jpeg(120, 80, image_editor_design_exif(1) . $profile);
+	pg_assert_true($take($upright, array()) === array($upright, 'jpg'), 'a photo that is not turned is handed on as it is');
+	pg_assert_true($take($plain, array()) === array($plain, 'jpg'), 'so is one without Exif');
+	pg_assert_true($take(image_editor_design_jpeg(120, 80, image_editor_design_exif(6, 7) . $profile), array()) === array($plain, 'jpg'), 'an Exif block that cannot be read is left out: how it is shown is not known');
+
+	$turned = image_editor_design_jpeg(120, 80, image_editor_design_exif(6) . $profile);
+
+	foreach (array('cut' => $take($turned, array('l' => 0.5)), 'flipped' => $take($turned, array(), true)) as $label => $taken) {
+		pg_assert_same(1, image_editor_design_of_file('pg_image_jpeg_orientation', $taken[0]), $label . ': no tag');
+		pg_assert_same(array(($label === 'cut') ? 60 : 120, 80), array_slice(getimagesizefromstring($taken[0]), 0, 2), $label . ': the stored way up');
+		pg_assert_true(image_editor_design_of_file('pg_image_icc_profile', $taken[0]) === $icc, $label . ': its colour profile');
+	}
+}
+
 // The document's picture layers pointed at their files; one whose picture
 // could not be kept is left out.
 function test_image_editor_design_point()

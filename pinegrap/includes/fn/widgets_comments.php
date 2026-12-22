@@ -5371,9 +5371,9 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
 /**
  * The address of the "Sign in" link for a visitor who must sign in to
  * comment, bringing them back to #software_add_comment: the legacy
- * registration entrance page when the site has one, else the designed
- * sign-in page of the page's design (pg_sw_sign_in_url()), else the
- * registration_entrance.php screen.
+ * registration entrance page when the site has one outside the Recycle
+ * Bin, else the designed sign-in page of the page's design
+ * (pg_sw_sign_in_url()), else the registration_entrance.php screen.
  *
  * $back, when given, is where the sign-in leads back to in place of the
  * form (a comment, for the like control).
@@ -5385,10 +5385,10 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
 function pg_comments_widget_login_url($page_id, $back = null)
 {
     $back = is_string($back) ? $back : (string) get_request_uri() . '#software_add_comment';
-    $entrance = (int) db_value("SELECT page_id FROM page WHERE page_type = 'registration entrance' LIMIT 1");
+    $entrance = pg_page_type_live_row('registration entrance');
 
-    if ($entrance > 0) {
-        return OUTPUT_PATH . encode_url_path((string) get_page_name($entrance)) . '?send_to=' . urlencode($back);
+    if ($entrance !== null) {
+        return OUTPUT_PATH . encode_url_path((string) get_page_name((int) $entrance['page_id'])) . '?send_to=' . urlencode($back);
     }
 
     $fallback = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back);

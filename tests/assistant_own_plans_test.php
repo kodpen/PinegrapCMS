@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 
 function assistant_own_plans_test_source($file)
 {
@@ -142,6 +143,86 @@ function test_assistant_own_plans_stay_out_of_channels()
 	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => array('x'))), 'a malformed kind');
 }
 
+// A later line of the same conversation is told the answer that named a
+// plan: its request is kept in as the one that read it, until New
+// conversation.
+function test_assistant_own_plans_later_lines_are_kept_in_too()
+{
+	$requests = array(
+		array('id' => 1, 'message_id' => 5),
+		array('id' => 2, 'message_id' => 8),
+		array('id' => 3, 'message_id' => 11),
+	);
+	$read = function ($request_id) {
+		return ($request_id >= 2) ? array('own_plans_read' => 1) : array();
+	};
+
+	pg_assert_same(8, ws_ai_own_plans_first($requests, $read), 'the line whose request read a plan first, answered or not');
+	pg_assert_same(0, ws_ai_own_plans_first($requests, function () {
+		return array('own_plans' => 1);
+	}), 'the switch on, no plan read');
+	pg_assert_same(0, ws_ai_own_plans_first(array(), $read), 'a new conversation');
+
+	$source = assistant_own_plans_test_source('includes/workspace/ai_own_plans.php');
+	$keep = substr($source, strpos($source, 'function ws_ai_own_plans_keep('), 1600);
+	$run = substr($source, strpos($source, 'function ws_ai_own_plans_tool_run('), 4200);
+
+	pg_assert_contains('ws_ai_own_plans_since(', $keep, 'a line sent after a plan was read');
+	pg_assert_contains('ws_ai_own_plans_mark_read(', $run, 'a line waiting while a plan is read');
+}
+
+// A task's note is written at once, with no card the person approves.
+function test_assistant_own_plans_stay_out_of_a_task_note()
+{
+	$read = array('own_plans_read' => 1);
+
+	pg_assert_contains('task_note', ws_ai_own_plans_kept_in($read, 'add_task_note', array('task_id' => 3, 'text' => 'Dentist at ten')), 'told how it may be proposed');
+	pg_assert_same('', ws_ai_own_plans_kept_in(array('own_plans' => 1), 'add_task_note', array('task_id' => 3, 'text' => 'x')), 'no plan read');
+	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => 'task_note')), 'on a card the person approves');
+}
+
+// A daily plan has more times on a quarter than its line tells: it says so,
+// and one read by its id tells the times that come.
+function test_assistant_own_plans_times_left_out_are_said()
+{
+	$plan = array('id' => 4, 'title' => 'Run', 'note' => '', 'all_day' => false, 'start' => '2026-10-01', 'end' => '2026-10-01', 'start_time' => '07:00', 'end_time' => '07:30', 'repeat' => 'daily', 'repeat_every' => 1, 'repeat_until' => '');
+	$times = array_fill(0, 91, array('start' => '2026-12-23', 'start_time' => '07:00'));
+	$line = ws_ai_own_plans_line($plan, $times, false);
+
+	pg_assert_same(31, count($line['times']));
+	pg_assert_same(60, $line['more_times'] ?? null, 'the times the line does not hold');
+	pg_assert_false(isset(ws_ai_own_plans_line($plan, array_slice($times, 0, 31), false)['more_times']), 'all of them told');
+
+	$row = array('id' => 4, 'starts_at' => strtotime('2026-10-01 07:00'), 'ends_at' => strtotime('2026-10-01 07:30'), 'all_day' => 0, 'repeat_frequency' => 'yearly', 'repeat_interval' => 1, 'repeat_until' => 0);
+	list($days, $coming) = ws_ai_own_plans_coming($row, array(), strtotime('2026-12-22 15:00'));
+	pg_assert_same('2026-12-22 to 2027-12-22', $days);
+	pg_assert_same(array('2027-10-01'), array_column($coming, 'start'), 'the next one, a year away');
+	pg_assert_same(array(), ws_ai_own_plans_coming($row, array('2027-10-01'), strtotime('2026-12-22 15:00'))[1], 'one taken out stays out');
+	pg_assert_same(array('', array()), ws_ai_own_plans_coming(array('repeat_frequency' => '') + $row, array(), time()), 'a plan that does not repeat');
+}
+
+// The tool's answer is cut at 12,000 characters: the plans that fit are
+// told whole and the rest counted, never one cut in its middle.
+function test_assistant_own_plans_list_fits_the_answer()
+{
+	$lines = array();
+
+	for ($i = 1; $i <= 40; $i++) {
+		$lines[] = array('id' => $i, 'title' => 'Plan "' . $i . '"', 'note' => str_repeat("\"a\"\n", 60));
+	}
+
+	$kept = ws_ai_own_plans_fit($lines);
+	pg_assert_true((count($kept) > 5) && (count($kept) < 40), 'some of them');
+	pg_assert_same(array_slice($lines, 0, count($kept)), $kept, 'the first ones, whole');
+
+	$message = ws_ai_tool_message('c1', array('note' => str_repeat('n', 250), 'days' => '2026-12-22 to 2027-03-22', 'more' => '33 more: read fewer days.',
+		'plans' => pg_ai_data_block('my_plans', (string) json_encode($kept, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))));
+	pg_assert_false(strpos($message['content'], '[cut]') !== false, 'the answer holds them');
+
+	pg_assert_same(WS_AI_OWN_PLANS_MAX, count(ws_ai_own_plans_fit(array_fill(0, 70, array('id' => 1)))), 'never more than the most');
+	pg_assert_same(1, count(ws_ai_own_plans_fit(array(array('note' => str_repeat('x', 20000))))), 'the first one always');
+}
+
 // "Remember": a channel reading the talk gets no answer from the first
 // one given after a plan was read on; the person's own lines stay.
 function test_assistant_own_plans_left_out_of_a_channel_read()
@@ -186,6 +267,116 @@ function test_assistant_own_plans_script()
 	pg_assert_contains('assistant_talk_plans', $script);
 	pg_assert_contains('BroadcastChannel("pg_assistant_plans")', $script);
 
+	// A holder drawn again, with another assistant's talk too, lets go of the
+	// talk before it: its switch puts no pill into the new one.
+	$talk = assistant_own_plans_test_source('assets/js/pg_assistant_talk.js');
+	pg_assert_true((strpos($talk, 'pgAssistantPlans.detach(holder)') !== false)
+		&& (strpos($talk, 'pgAssistantPlans.detach(holder)') < strpos($talk, 'pgAssistantContext.attach(')), 'before the Context row is looked for');
+
 	// "Think deeply" is kept in both senders; so is this.
 	pg_assert_same(2, substr_count(assistant_own_plans_test_source('includes/fn/assistant_panel.php'), 'ws_ai_own_plans_keep('), 'a line and a file sent');
+}
+
+// The script run on a holder of its own: Pinegrap AI's talk, then Claude's in
+// the same holder, then the switch turned on in another tab.
+function test_assistant_own_plans_pill_stays_out_of_the_next_talk()
+{
+	$node = function_exists('exec') ? 0 : 1;
+	$version = array();
+
+	if ($node === 0) {
+		@exec('node --version 2>&1', $version, $node);
+	}
+
+	$file = ($node === 0) ? @tempnam(sys_get_temp_dir(), 'pgassplans') : false;
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, <<<'JS'
+function Node(tag) {
+	this.tagName = String(tag || "").toUpperCase();
+	this.className = "";
+	this.children = [];
+	this.parentNode = null;
+	this.isConnected = true;
+	this.classList = {toggle: function () {}, add: function () {}, remove: function () {}};
+}
+Node.prototype = {
+	setAttribute: function () {},
+	addEventListener: function () {},
+	appendChild: function (node) { return this.insertBefore(node, null); },
+	insertBefore: function (node, before) {
+		var at = before ? this.children.indexOf(before) : -1;
+		node.parentNode = this;
+		this.children.splice((at < 0) ? this.children.length : at, 0, node);
+		return node;
+	},
+	remove: function () {
+		if (this.parentNode) {
+			this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+			this.parentNode = null;
+		}
+	},
+	querySelector: function (selector) {
+		var name = selector.split(" ")[0].replace(".", "");
+		if (selector.indexOf(" ") > 0) {
+			return null;
+		}
+		for (var i = 0; i < this.children.length; i++) {
+			var child = this.children[i];
+			var found = (child.className.split(" ").indexOf(name) >= 0) ? child : child.querySelector(selector);
+			if (found) {
+				return found;
+			}
+		}
+		return null;
+	}
+};
+Object.defineProperty(Node.prototype, "firstElementChild", {get: function () { return this.children[0] || null; }});
+Object.defineProperty(Node.prototype, "firstChild", {get: function () { return this.children[0] || null; }});
+var tab = null;
+var document = {createElement: function (tag) { return new Node(tag); }};
+var window = {BroadcastChannel: true};
+function BroadcastChannel() { tab = this; }
+
+JS
+	. assistant_own_plans_test_source('assets/js/pg_assistant_plans.js') . <<<'JS'
+
+var plans = function (on) { return {on: on, label: "l", help: "h", reading: "r", stop: "s"}; };
+var pill = function (holder) { return !!holder.querySelector(".pg-assistant-reading-plans"); };
+var row = function (holder) { return !!holder.querySelector(".pg-assistant-context"); };
+var out = [];
+
+// The panel's column: its Context row is its own.
+var column = new Node("div");
+var context = new Node("div");
+context.className = "pg-assistant-context";
+column.appendChild(context);
+window.pgAssistantPlans.attach({holder: column, plans: plans(false), send: function () {}});
+tab.onmessage({data: {on: true}});
+out.push(pill(column));
+window.pgAssistantPlans.detach(column);
+out.push(pill(column));
+tab.onmessage({data: {on: false}});
+tab.onmessage({data: {on: true}});
+out.push(pill(column), row(column));
+
+// A holder with no Context row: the one made for the pill goes too.
+var canvas = new Node("div");
+window.pgAssistantPlans.attach({holder: canvas, plans: plans(true), send: function () {}});
+out.push(pill(canvas), row(canvas));
+window.pgAssistantPlans.detach(canvas);
+out.push(pill(canvas), row(canvas));
+console.log(JSON.stringify(out));
+JS
+	);
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(true, false, false, true, true, true, false, false), json_decode(end($out), true));
 }

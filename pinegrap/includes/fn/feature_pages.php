@@ -307,7 +307,7 @@ function pg_feature_pages_template($tpl, $keys, $frame)
         $widgets[$wkey] = $w;
     }
     $out = $tpl;
-    unset($out['catalog'], $out['contact_groups'], $out['assets']);
+    unset($out['catalog'], $out['contact_groups'], $out['ad_regions'], $out['queue_places'], $out['assets']);
     $out['pages']   = $pages;
     $out['widgets'] = $widgets;
     $out['shared']  = array();

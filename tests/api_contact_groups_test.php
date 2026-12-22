@@ -145,12 +145,12 @@ function test_api_contact_groups_ids_are_positive_and_distinct()
 
 function test_api_contact_groups_members_change_counts_only_what_changes()
 {
-	$changes = api_contact_group_member_changes(array(1, 2, 3), array(7, 8), array(2, 7));
+	$changes = pg_contact_group_member_changes(array(1, 2, 3), array(7, 8), array(2, 7));
 
 	pg_assert_same(array(1, 3), $changes['add'], 'a member already there is not added again');
 	pg_assert_same(array(7), $changes['remove'], 'a contact not in the group is not removed');
 
-	$changes = api_contact_group_member_changes(array(), array(4), array());
+	$changes = pg_contact_group_member_changes(array(), array(4), array());
 
 	pg_assert_same(array(), $changes['add']);
 	pg_assert_same(array(), $changes['remove'], 'removing a non-member is not an error and changes nothing');
@@ -160,12 +160,12 @@ function test_api_contact_groups_members_change_counts_only_what_changes()
 // ignores it, so no query is built over an empty id list.
 function test_api_contact_groups_opt_in_is_recorded_only_with_contacts_to_add()
 {
-	pg_assert_same(1, api_contact_group_opt_in_choice(array('opt_in' => true), 1, array(5)), 'opt in');
-	pg_assert_same(0, api_contact_group_opt_in_choice(array('opt_in' => false), 1, array(5)), 'opt out');
-	pg_assert_same(null, api_contact_group_opt_in_choice(array(), 1, array(5)), 'not sent');
-	pg_assert_same(null, api_contact_group_opt_in_choice(array('opt_in' => true), 0, array(5)), 'group without subscription');
-	pg_assert_same(null, api_contact_group_opt_in_choice(array('opt_in' => true), 1, array()), 'remove only');
-	pg_assert_same(null, api_contact_group_opt_in_choice(array('opt_in' => false), 1, array()), 'remove only, opt out');
+	pg_assert_same(1, pg_contact_group_opt_in_choice(true, 1, array(5)), 'opt in');
+	pg_assert_same(0, pg_contact_group_opt_in_choice(false, 1, array(5)), 'opt out');
+	pg_assert_same(null, pg_contact_group_opt_in_choice(null, 1, array(5)), 'not sent');
+	pg_assert_same(null, pg_contact_group_opt_in_choice(true, 0, array(5)), 'group without subscription');
+	pg_assert_same(null, pg_contact_group_opt_in_choice(true, 1, array()), 'remove only');
+	pg_assert_same(null, pg_contact_group_opt_in_choice(false, 1, array()), 'remove only, opt out');
 }
 
 // A group filled by rules says so, with the moment its last pass finished; a

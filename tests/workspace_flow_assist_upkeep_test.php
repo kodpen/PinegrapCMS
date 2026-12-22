@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_flow_assist_upkeep_kinds()
 {
@@ -179,4 +180,59 @@ function test_workspace_flow_assist_upkeep_reply_effects()
 	pg_assert_same(array('cancel_scheduled', 'fediverse'), ws_assist_up_reply_effects(array('__watcher_page' => 0, '__submitter_page' => 0) + $comment, 'insert', 4, 8));
 	pg_assert_same(array(), ws_assist_up_reply_effects($comment, 'remove', 4, 8), 'an undo mails nobody');
 	pg_assert_same(array(), ws_assist_up_reply_effects($comment, 'none', 4, 8));
+}
+
+// A page that went to the Recycle Bin after the change was proposed: the card
+// and the drawer give the address it had, never the parked one.
+function test_workspace_flow_assist_upkeep_binned_page_own_name()
+{
+	$sources = '';
+
+	foreach (array('ws_assist_up_thread_name', 'ws_assist_up_page_name', 'ws_assist_up_type_label', 'ws_assist_up_change_label', 'ws_assist_up_diff_tabs') as $function) {
+		$sources .= function_exists($function) ? pg_test_function_source($function) . "\n" : '';
+	}
+
+	$file = (string) @tempnam(sys_get_temp_dir(), 'pgupbin');
+	$script = "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
+		. "require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');\n"
+		. <<<'PHP'
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_row_own_name($name, $id) { $own = pg_recycle_parked_original($name, $id); return ($own !== '') ? $own : (string) $name; }
+function ws_assist_up_load() {}
+function ws_assist_diff_words($from, $to) { return $to; }
+function db_item($sql) { return array('page_id' => 12, 'item_type' => '', 'item_id' => 0); }
+function db_value($sql)
+{
+	if (strpos($sql, 'FROM page ') === false) {
+		return 37;
+	}
+
+	return (strpos($sql, "'12'") !== false) ? 'pgbin_12_about' : 'team';
+}
+
+PHP
+		. $sources
+		. <<<'PHP'
+$redirect = function ($page) { return array(array('name' => 'page', 'from' => 0, 'to' => $page)); };
+$row = array('record_id' => 7, 'assist_job_id' => 3, 'status' => 'pending', 'action' => 'update');
+
+echo json_encode(array(
+	'thread'  => ws_assist_up_change_label($row + array('record_type' => 'comment', 'fields' => '[]')),
+	'card'    => ws_assist_up_change_label($row + array('record_type' => 'redirect', 'fields' => json_encode($redirect(12)))),
+	'live'    => ws_assist_up_change_label($row + array('record_type' => 'redirect', 'fields' => json_encode($redirect(13)))),
+	'drawer'  => ws_assist_up_diff_tabs('redirect', $redirect(12), array('path' => 'old'))[0]['diff'],
+	'removed' => ws_assist_up_diff_tabs('redirect', $redirect(0), array('path' => 'old'))[0]['diff'],
+));
+PHP;
+
+	file_put_contents($file, $script);
+	$answer = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1'), true);
+	@unlink($file);
+
+	pg_assert_true(is_array($answer), 'the functions ran');
+	pg_assert_same('Comment · about', $answer['thread'], 'a comment\'s page');
+	pg_assert_contains(' → /about · ', $answer['card'], 'the redirect\'s card');
+	pg_assert_contains(' → /team · ', $answer['live'], 'a page of the site');
+	pg_assert_same('/old → /about', $answer['drawer'], 'the drawer');
+	pg_assert_same('/old → ', $answer['removed'], 'no target');
 }

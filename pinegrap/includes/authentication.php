@@ -497,7 +497,9 @@ function pg_auth_push_bound()
 
 // Load one user row with the contacts join and the exact aliases the
 // initialize_user() of both includers work with, keyed by user id. The shape
-// lives in one place so the two sides can never drift apart.
+// lives in one place so the two sides can never drift apart. The
+// user_manage_* rights are the stored 'yes' or 'no', not booleans: compare
+// them with 'yes', or read the row through ws_viewer().
 function pg_load_user_row($user_id)
 {
     // The ERP columns are named only when they exist. Between new files landing
@@ -542,6 +544,10 @@ function pg_load_user_row($user_id)
             user.user_manage_forms AS manage_forms,
 
             user.user_manage_contacts AS manage_contacts,
+
+            user.user_manage_calendars AS manage_calendars,
+
+            user.user_manage_emails AS manage_emails,
 
             user.timezone,
 

@@ -14,5 +14,5 @@ module: update
 ## What did it do before #7703?
 - Green "The software is up to date." whenever the stamp was non-zero and the flag 0: a site whose update server was unreachable for months, or one with checks turned off years ago, kept the full score while a release waited.
 
-## What happens after an upgrade or a channel change?
-- Both reset the stamp to 0 (`includes/migrations/runner.php`, `maintenance.save.php`), so the tile says "Not checked" until the next request runs the check, which then records its answer.
+## What happens after an upgrade, a rollback or a channel change?
+- Each resets the stamp to 0 (`includes/migrations/runner.php`, `pg_update_rollback()`, `maintenance.save.php`), so the tile says "Not checked" until the next request runs the check, which then records its answer.

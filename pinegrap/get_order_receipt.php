@@ -1487,15 +1487,8 @@ function get_order_receipt_content($properties) {
         
         // if there was a payment method, then prepare to output payment information
         if ($payment_method != '') {
-            // if the payment method is offline and there is an offline payment label in the session, then update payment method name,
-            // so that the customer sees the same payment method name on the order receipt as he/she did on the order preview or express order screen
-            if (($payment_method == 'Offline Payment') && (isset($_SESSION['ecommerce']['offline_payment_label']) == TRUE)) {
-                $output_payment_method = h($_SESSION['ecommerce']['offline_payment_label']);
-                
-            // else use the default payment method name
-            } else {
-                $output_payment_method = h(pg_payment_method_label($payment_method));
-            }
+            // The customer sees the name the checkout offered the method under.
+            $output_payment_method = h(pg_order_payment_name_of($order_id, $payment_method));
             
             $output_credit_debit_card_information = '';
             
@@ -2364,19 +2357,8 @@ function get_order_receipt_content($properties) {
 
         if ($payment_method) {
 
-            // if the payment method is offline and there is an offline payment
-            // label in the session, then update payment method name, so that
-            // the customer sees the same payment method name on the order receipt
-            // as he/she did on the order preview or express order screen.
-            if (
-                ($payment_method == 'Offline Payment')
-                and isset($_SESSION['ecommerce']['offline_payment_label'])
-            ) {
-                $payment_method_label = $_SESSION['ecommerce']['offline_payment_label'];
-
-            } else {
-                $payment_method_label = pg_payment_method_label($payment_method);
-            }
+            // The customer sees the name the checkout offered the method under.
+            $payment_method_label = pg_order_payment_name_of($order_id, $payment_method);
 
             if ($payment_method == 'Credit/Debit Card') {
 

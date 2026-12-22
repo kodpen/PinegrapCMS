@@ -13,6 +13,7 @@ description: Why a file the ERP module keeps (erp_doc_type set, no folder) is re
 - The visual designer's `designer_file` read, save and delete (`includes/panel/designer.php`) name a file by its stored name and ask `pg_panel_designer_file_erp_refused()`: a designer without the ERP right read an issued invoice there, and could overwrite or delete it (file manager permissions bug hunt).
 - Since PR #517 the editor's save refuses too: a replace wrote over the picture the row named, a copy landed in folder 0; refused with the shared sentence "ERP documents are read-only in the file manager.". Test: `tests/files_erp_readonly_test.php`.
 - The Workspace does not reach these rows: `ws_file_edit_target()` works on the channel folder's copies only.
+- The External API's `DELETE /files/{id}` refuses them with 403 (PR #17596): it moved an issued invoice's PDF to the Recycle Bin, where emptying the bin destroyed it. The other file routes read public folders only and never see them.
 
 ## What does a new file-writing endpoint do?
 - Read the row first, then `pg_files_include_erp_document(array($row['id']))` before the folder right, and refuse with the same sentence (JSON endpoints answer in JSON, status 403). A new `explorer_*` type that takes a file id goes into `pg_explorer_file_id_actions()` and the allowlist (docs/memory/core/explorer-subaction-registration.md).

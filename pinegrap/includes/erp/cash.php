@@ -104,6 +104,11 @@ function erp_cash_post($movement)
         ? (int) $movement['amount_base']
         : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
 
+    // The till before its movement, as erp_account_post() locks the account.
+    if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))) {
+        return false;
+    }
+
     $ok = erp_query("INSERT INTO erp_cash_transactions
             (cash_account_id, doc_date, direction, amount, currency, exchange_rate,
              exchange_rate_date, exchange_rate_source, amount_base, account_id, doc_type, doc_id,
@@ -141,6 +146,8 @@ function erp_cash_post($movement)
  * a till is opened once with what is in the drawer, and that is a property of
  * the till rather than something that happened to it.
  *
+ * The index is named for the reason erp_account_refresh_balance() names one.
+ *
  * @param int $cash_account_id
  * @return bool
  */
@@ -155,7 +162,7 @@ function erp_cash_refresh_balance($cash_account_id)
     return (erp_query("UPDATE erp_cash_accounts SET
             balance = opening_balance + COALESCE((
                 SELECT SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END)
-                FROM erp_cash_transactions WHERE cash_account_id = '" . $cash_account_id . "'), 0),
+                FROM erp_cash_transactions FORCE INDEX (idx_book) WHERE cash_account_id = '" . $cash_account_id . "'), 0),
             updated_at = '" . time() . "'
         WHERE id = '" . $cash_account_id . "'") !== false);
 }
@@ -756,6 +763,15 @@ function erp_post_receipt($data)
         return $fail(lang('Could not start a database transaction.'));
     }
 
+    // The till, then the invoice, before the account (erp_lock_rows()): a
+    // return or a cancel holds the invoice while it waits for the account.
+    if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
+        || !erp_lock_rows('erp_invoices', array((int) ($data['invoice_id'] ?? 0)))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The receipt was not saved.') . ' ' . $error);
+    }
+
     // Asked again under the till's row lock: another payment may have taken
     // the money since erp_post_receipt_check() read the balance.
     if (!$is_collection && empty($data['allow_below_zero'])
@@ -982,6 +998,14 @@ function erp_post_transfer($data)
         return $fail(lang('Could not start a database transaction.'));
     }
 
+    // Both tills at once: two transfers in opposite directions would each
+    // hold one and wait for the other.
+    if (!erp_lock_rows('erp_cash_accounts', array($from_id, $to_id))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The transfer was not saved.') . ' ' . $error);
+    }
+
     // A cash till pays only what it holds, read under its row lock; the
     // cheque module's own transfers skip this (erp_post_receipt_check()).
     if (empty($data['allow_below_zero'])
@@ -1162,8 +1186,14 @@ function erp_receipt_cancel_check($cash_id, $reason)
 function erp_txn_unsettle_all($ledger_id, $created_by = 0)
 {
     $reopened = array();
+    $settlements = erp_txn_settlements((int) $ledger_id);
 
-    foreach (erp_txn_settlements((int) $ledger_id) as $settlement) {
+    // Every invoice before the first exchange difference locks the account.
+    if (!erp_lock_rows('erp_invoices', array_column($settlements, 'invoice_id'))) {
+        return false;
+    }
+
+    foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 
         if (erp_query("DELETE FROM erp_settlements WHERE id = '" . (int) $settlement['id'] . "'") === false) {
@@ -1225,23 +1255,43 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         ? lang(array('string' => 'Cancellation of payment #{var:1} dated {var:2}: {var:3}', 'vars' => $vars))
         : lang(array('string' => 'Cancellation of receipt #{var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
 
+    // Read before the transaction, so that what it reads under the locks
+    // below is what the requests it waited for have committed.
+    $invoice_ids = array_column(erp_txn_settlements($ledger_id), 'invoice_id');
+
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));
+    }
+
+    // The till before its movement (erp_lock_rows()): a receipt being saved
+    // holds the till while its balance reads this row.
+    if (!erp_lock_rows('erp_cash_accounts', array((int) $receipt['cash_account_id']))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // Asked again under the receipt's row lock: the check above ran before
     // the transaction, so two presses (two tabs, a resent form, two API
     // calls) both passed it and each posted a reversal pair, moving the till
-    // and the account back twice. The second waits here for the first to
-    // commit, and the locking read sees the reversal it wrote.
+    // and the account back twice. The second waits for the first to commit,
+    // and the first plain read of the transaction sees the reversal it
+    // wrote. That read takes no lock: one that finds no row locks the gap,
+    // and two cancels in different tills would each wait for the other's.
     db_item("SELECT id FROM erp_cash_transactions WHERE id = '" . $cash_id . "' LIMIT 1 FOR UPDATE");
 
     if (is_array(db_item("SELECT id FROM erp_cash_transactions
-        WHERE doc_type = 'cancel' AND doc_id = '" . $cash_id . "' LIMIT 1 FOR UPDATE"))) {
+        WHERE doc_type = 'cancel' AND doc_id = '" . $cash_id . "' LIMIT 1"))) {
         erp_tx_rollback();
         return $fail(((string) $receipt['direction'] === 'out')
             ? lang('That payment has already been cancelled.')
             : lang('That receipt has already been cancelled.'));
+    }
+
+    if (!erp_lock_rows('erp_invoices', $invoice_ids)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // The allocations first: the invoices they closed have to ask for their

@@ -343,3 +343,62 @@ function test_prototype_approval_hold_no_folder_writer_is_missing()
 	pg_assert_contains('pg_explorer_move_page_refusal(', prototype_approval_hold_test_body('includes/explorer/handle_items.php', 'pg_explorer_handle_move'), 'the explorer keeps a draft a draft');
 	pg_assert_contains('pg_page_form_folder_write(', prototype_approval_hold_test_source('edit_page.php'), 'page properties keep a draft a draft');
 }
+
+// Every INSERT of a page row, by file and function: a page made in a folder
+// of the site out of a draft is published past the hold as well. The two
+// that copy a stored page say what keeps a draft's copy a draft.
+function prototype_approval_hold_test_page_inserts()
+{
+	return array(
+		'duplicate_page_f.php duplicate_page' => 'pg_explorer_copy_page_refusal()',
+		'duplicate_style.php ' => 'the copy stays in its original\'s folder',
+		'designer.php pg_designer_save_page' => 'the save decides the draft state',
+		'add_page.php ' => 'a new page, no copy',
+		'import_design.php ' => 'a page read from another site',
+		'import_zip.php ' => 'a page read from an archive',
+		'migration.php ' => 'a page read from an old site',
+	);
+}
+
+function test_prototype_approval_hold_no_page_insert_is_missing()
+{
+	$known = prototype_approval_hold_test_page_inserts();
+	$dir = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	$seen = array();
+
+	foreach ($dir as $file) {
+		$path = (string) $file;
+
+		if (substr($path, -4) !== '.php' || strpos($path, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR) !== false) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($path);
+
+		if (!preg_match_all('/INSERT\s+(?:IGNORE\s+)?INTO\s+`?page`?\s*\(/i', $source, $m, PREG_OFFSET_CAPTURE)) {
+			continue;
+		}
+
+		foreach ($m[0] as $hit) {
+			$name = basename($path) . ' ';
+			$key = isset($known[$name]) ? $name : $name . prototype_approval_hold_test_function_at($source, $hit[1]);
+			$seen[$key] = true;
+			pg_assert_true(isset($known[$key]), 'a page row is made in ' . $key . ' without a check that keeps a draft a draft');
+		}
+	}
+
+	foreach (array_keys($known) as $key) {
+		pg_assert_true(isset($seen[$key]), $key . ' still makes a page row');
+	}
+
+	// The copy refuses a draft leaving the Drafts folder for every caller.
+	$copy = prototype_approval_hold_test_source('duplicate_page_f.php');
+	$check = strpos($copy, 'pg_explorer_copy_page_refusal(');
+	pg_assert_true(($check !== false) && ($check < strpos($copy, 'INSERT INTO page (')), 'the copy keeps a draft a draft');
+
+	// A paste refuses both ways before the copy, after the rights.
+	$paste = prototype_approval_hold_test_body('includes/explorer/handle_files.php', 'pg_explorer_handle_paste');
+	$check = strpos($paste, 'pg_explorer_copy_page_refusal(');
+	pg_assert_true(($check !== false) && ($check < strpos($paste, 'duplicate_page(array(')), 'the paste asks before the copy');
+	pg_assert_true(strpos($paste, 'pg_explorer_can_copy_pages(') < $check, 'a page the person may not copy is refused by its right');
+}

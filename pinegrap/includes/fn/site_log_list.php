@@ -157,6 +157,13 @@ function pg_site_log_list_description($text, $is_error, $key)
  * The list's columns. The keys are the sort codes pg_site_log_list_sort()
  * keeps, so the sort menu and the headings name the same sort.
  *
+ * The description is ordered by its first letters. MySQL sorts a long text
+ * by its first max_sort_length bytes (1,024 unless set) but compares it whole
+ * in the condition of the next batch, so among messages that begin alike
+ * further than that a batch edge lost rows and showed others twice. 120
+ * letters stay under it at eight bytes a letter; what ties keeps the logged
+ * order.
+ *
  * @return array key => spec, as pg_list_table_columns() takes them
  */
 function pg_site_log_list_columns()
@@ -165,7 +172,7 @@ function pg_site_log_list_columns()
         'time' => array('heading' => lang('Time'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'log_timestamp'),
         'type' => array('heading' => lang('Type'), 'width' => '8rem', 'kind' => 'badge'),
         'user' => array('heading' => lang('User'), 'width' => '12rem', 'sort' => 'log_user'),
-        'description' => array('heading' => lang('Description'), 'sort' => 'log_description'),
+        'description' => array('heading' => lang('Description'), 'sort' => 'LEFT(log_description, 120)'),
         'ip_address' => array('heading' => lang('IP Address'), 'width' => '10rem', 'sort' => 'log_ip'),
     );
 }
@@ -361,6 +368,7 @@ function pg_site_log_list_source($user, $params)
         'select' => 'log_id, log_description, log_ip, log_user, log_timestamp',
         'search' => array('columns' => array('log_user', 'log_description', 'log_ip')),
         'levels' => pg_site_log_list_sort()['sort_levels'],
+        'created' => 'log_timestamp',
         'rows' => function ($records) {
             return array_map('pg_site_log_list_row', $records);
         },

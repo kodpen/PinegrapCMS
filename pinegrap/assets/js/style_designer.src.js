@@ -9225,6 +9225,11 @@ const StyleDesigner = (function () {
         // A faded wrapper already says it; its children are not faded twice.
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off { opacity:1; filter:none; }',
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off > .sd-chip-row > .sd-chip-off { display:none; }',
+        // A pagination's items sit in wrappers without a box (display:contents),
+        // which opacity does not reach: the item itself is faded.
+        '.pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }',
+        '.pagination > .sd-wrap.sd-binding-off.sd-selected > ' + _SD_FX_EL + ' { opacity:.75; filter:none; }',
+        '.sd-wrap.sd-binding-off .pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:1; filter:none; }',
         // The chip row (_sdChipRow()): a value condition, a form field's
         // "Shown when" and a switched-off feature, in the flow at the top of
         // the wrapper. It wraps, and a chip that does not fit ends in "…"
@@ -15889,6 +15894,9 @@ const StyleDesigner = (function () {
     // system widget; every other regionType returns false.
     function _sdCatalogBindingDisabled(node, cfg) {
         if (!node || !cfg) return false;
+        var pagingOff = cfg.regionType === 'catalog_listing' && !_swCatalogPagingOn(cfg);
+        // The designed page links carry no binding.
+        if (pagingOff && node.type === 'loop_area' && node.props && node.props.source === 'paging.pages') return true;
         var b = (node.props && node.props._bindings) || null;
         if (!b) return false;
         // Product page: the Checkout Options table while no payment method
@@ -15914,7 +15922,17 @@ const StyleDesigner = (function () {
             if (action === 'open_filters' || action === 'clear_filters') return true;
             if (section === 'filters_offcanvas' || section === 'attribute_filters') return true;
         }
+        if (pagingOff) {
+            if (['has_prev_page', 'has_next_page', 'has_more_pages'].indexOf(b.eo_visible_if || '') !== -1) return true;
+            if (b.href === '__prev_page_url' || b.href === '__next_page_url') return true;
+        }
         return false;
+    }
+
+    // Whether a catalog listing is paged (pg_catalog_paging_on()): on
+    // unless its "Pagination" setting was switched off.
+    function _swCatalogPagingOn(cfg) {
+        return !(cfg && [false, 0, '0'].indexOf(cfg.pagination) !== -1);
     }
 
     // Mirror of the member widget renderers (widgets.php, _render_system_widget_
@@ -17003,6 +17021,8 @@ const StyleDesigner = (function () {
         var loopEl = inner.querySelector('.sd-loop-area');
         if (!loop || !Array.isArray(loop.children) || !loop.children.length || !loopEl) return;
         var samples = (kind === 'comments_recent') ? _sdCommentsRecentSamples(cfg, thread) : _sdCommentSamples(cfg, thread);
+        // The card and its samples are no more than the list shows.
+        if (kind === 'comments_recent' && parseInt(cfg.recent_limit, 10) === 3) samples = samples.slice(0, 2);
         samples.forEach(function (sample) {
             _sdCommentSample = sample;
             try {
@@ -17664,7 +17684,7 @@ const StyleDesigner = (function () {
         if (_sysWidgetRenderCfg && _sdCatalogBindingDisabled(node, _sysWidgetRenderCfg)) {
             wrapper.classList.add('sd-binding-off');
             wrapper.setAttribute('data-sd-binding-off', '1');
-            wrapper.setAttribute('data-sd-off-reason', (node.props._bindings.section === 'payment_methods')
+            wrapper.setAttribute('data-sd-off-reason', (node.props._bindings && node.props._bindings.section === 'payment_methods')
                 ? _sdT('Off — no payment method is switched on in the store settings')
                 : _sdT('Off — turn it on in the settings panel'));
         }
@@ -45116,7 +45136,7 @@ const StyleDesigner = (function () {
         var show = word('recent_show', ['published', 'mine', 'pending'], 'published');
         var order = word('recent_order', ['newest', 'oldest'], 'newest');
         var limit = (typeof cfg.recent_limit === 'number' || /^\d+$/.test(String(cfg.recent_limit))) ? String(parseInt(cfg.recent_limit, 10)) : '';
-        if (['5', '10', '20', '50'].indexOf(limit) === -1) limit = '5';
+        if (['3', '4', '5', '6', '10', '20', '50'].indexOf(limit) === -1) limit = '5';
         var choice = function (key, opts, current) {
             return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="choice" data-sw-cfg-choices="' +
                 opts.map(function (o) { return o[0]; }).join(',') + '">' +
@@ -45216,7 +45236,7 @@ const StyleDesigner = (function () {
             ((show !== 'published')
                 ? row(_sdT('Comment order'), choice('recent_order', [['newest', _sdT('Newest first')], ['oldest', _sdT('Oldest first')]], order))
                 : '') +
-            row(_sdT('Number of comments'), choice('recent_limit', [['5', '5'], ['10', '10'], ['20', '20'], ['50', '50']], limit))
+            row(_sdT('Number of comments'), choice('recent_limit', [['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['10', '10'], ['20', '20'], ['50', '50']], limit))
         );
     }
 
@@ -46171,6 +46191,14 @@ const StyleDesigner = (function () {
                         '<input type="number" class="form-control form-control-sm" id="sd-sw-max-results" data-sw-id="' + sid + '" min="1" value="' + _maxResVal + '" placeholder="' + esc(_sdT('Unlimited')) + '">' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Leave it empty for no limit. Paging happens within this ceiling.')) + '</div>'
                     ) +
+                    // The catalog listing's page links (pg_catalog_paging_on()).
+                    (_isCatalogListing ? row(_sdT('Pagination'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="pagination" data-sw-cfg-kind="bool"' + (_swCatalogPagingOn(_cfg) ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Switched off, only the first page of products is listed, without page links.')) + '</div>'
+                    ) : '') +
                     // Offset and the list's own page parameter
                     // (pg_sw_list_offset(), pg_sw_list_page_param()).
                     ((_isFormListView || _isCatalogListing) ? row(_sdT('Skip the first records'),
@@ -57460,6 +57488,7 @@ const StyleDesigner = (function () {
             ['catalog_item_has_image',             _sdT('Row: the product or group has a picture')],
             ['catalog_item_has_short_description', _sdT('Row: the product or group has a short description')],
             ['catalog_item_has_price',             _sdT('Row: the product or group has a price')],
+            ['catalog_item_is_featured',           _sdT('Row: the product or group is featured')],
             // Outside the card only (the listing's surround).
             ['has_items',      _sdT('A group or product is listed')],
             ['no_items',       _sdT('No group or product is listed')],

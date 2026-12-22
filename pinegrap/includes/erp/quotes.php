@@ -688,7 +688,7 @@ function erp_quote_document_source($quote)
     return array(
         'invoice' => $row,
         'items' => erp_quote_lines($quote),
-        'signature' => function_exists('erp_signature_document_block') ? erp_signature_document_block('quote', (int) $quote['id'], erp_signature_document_hash_quote($quote)) : array(),
+        'signature' => function_exists('erp_signature_document_block') ? erp_signature_document_block('quote', (int) $quote['id'], $quote) : array(),
         'title' => lang('QUOTE'),
         'label' => array(
             'invoice_no' => lang('Quote No'),

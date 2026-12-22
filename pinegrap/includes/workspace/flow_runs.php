@@ -1845,7 +1845,7 @@ function ws_flow_runs_list($viewer, $flow, $filters = array(), $keep = null)
  *
  * @param array         $viewer
  * @param array         $flows   flow id => ws_flows row (ws_flows_list())
- * @param array         $filters status (open, or a run status), before_id, limit
+ * @param array         $filters status (open, or a run status), finished_since (Unix time), before_id, limit
  * @param callable|null $keep    a further test a run must pass to be listed
  * @return array rows (each with access), next (the id to read on from, null on the last page)
  */
@@ -1857,7 +1857,8 @@ function ws_flow_runs_across($viewer, $flows, $filters = array(), $keep = null)
         return array('rows' => array(), 'next' => null);
     }
 
-    $where = array_merge(array("flow_id IN (" . implode(',', $ids) . ")"), ws_flow_runs_status_where((string) ($filters['status'] ?? '')));
+    $where = array_merge(array("flow_id IN (" . implode(',', $ids) . ")"), ws_flow_runs_status_where((string) ($filters['status'] ?? '')),
+        ws_flow_runs_finished_where((int) ($filters['finished_since'] ?? 0)));
 
     return ws_flow_runs_scan($where, $filters, function ($run) use ($viewer, $flows, $keep) {
         $flow = $flows[(int) $run['flow_id']] ?? null;
@@ -1881,6 +1882,19 @@ function ws_flow_runs_status_where($status)
     }
 
     return isset(ws_flow_run_statuses()[$status]) ? array("status = '" . e($status) . "'") : array();
+}
+
+/**
+ * The WHERE parts of runs that ended at or after a time. updated_at is
+ * written with finished_at, never before it, and is what idx_status holds.
+ * Pure.
+ *
+ * @param int $since 0 for every run
+ * @return string[]
+ */
+function ws_flow_runs_finished_where($since)
+{
+    return ((int) $since > 0) ? array("updated_at >= '" . (int) $since . "'", "finished_at >= '" . (int) $since . "'") : array();
 }
 
 /**

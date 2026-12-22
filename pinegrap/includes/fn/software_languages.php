@@ -37,6 +37,8 @@ function pg_software_language_codes()
 // pg_date_pattern()). 'date_of' is the word a language puts between the day,
 // the month's full name and the year in that order ("1 de diciembre de
 // 2026", pg_date_of_word()); a language without one leaves it out.
+// 'date_bare' marks a language that writes no comma in that order ("mardi 1
+// décembre 2026", pg_date_bare()).
 function pg_software_language_catalog()
 {
     return array(
@@ -44,6 +46,7 @@ function pg_software_language_catalog()
         'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
         'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
         'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_of' => 'de'),
+        'fr' => array('name' => 'Français', 'dir' => 'ltr', 'first_day' => 1, 'date_bare' => true),
     );
 }
 
@@ -148,10 +151,10 @@ function pg_software_language_without_database($enforcement, $default, $accept_l
 
 // The first day of language $code's week for a date picker, as date('w')
 // counts it: 1 Monday, 0 Sunday, 6 Saturday. The shipped list's first_day;
-// a site language outside it ('fr', 'pt-BR', a front-end page's language)
+// a site language outside it ('it', 'pt-BR', a front-end page's language)
 // follows the country its region names, or the country the language is
 // mostly written in, by the Unicode CLDR week data: before, every one of
-// them started on Sunday, a French or Spanish visitor's calendar included.
+// them started on Sunday, an Italian or Dutch visitor's calendar included.
 function pg_software_language_first_day($code)
 {
     $catalog = pg_software_language_catalog();

@@ -1,6 +1,6 @@
 ---
 name: workflow-table-import-values
-description: What a file's values become in a workflow table import: Windows-1254 and UTF-16 CSVs, codes and 16-digit figures kept as text, Turkish ticks, money range, a written no on a keyed import
+description: What a file's values become in a workflow table import: Windows-1254 and UTF-16 CSVs, codes and long figures as text, Turkish ticks, money range, a written no, the CSV formula guard
 ---
 
 ## Which encoding is a CSV read in?
@@ -25,5 +25,11 @@ description: What a file's values become in a workflow table import: Windows-125
 - `ws_wtable_import_filled()`: every cell with a value, and an unticked box whose field the file wrote (`no`, `hayır`, `0`); an empty field fills nothing. A keyed import (`workflow-table-key-column.md`) lays these over the matched row, so `Done=no` unticks Done; a row holding only a written no is no empty row. The dry run counts the same way.
 - Symptom before PR #10370: the box stayed ticked while the report counted the row as changed.
 
+## Does a downloaded table come back the same?
+- Yes: `ws_wtable_import_file_table()` runs `pg_csv_formula_unguard()` (`core/csv-formula-guard.md`) on every cell and heading, so text, headings (matched to columns) and text keys read as stored.
+- For a workbook too, as Import Products does: a guarded CSV saved as .xlsx keeps the apostrophe. A note's table has no guard and is read as written.
+- A text typed as `'+1` loses its apostrophe on import, as in every importer; `'tis` and `''+1` keep theirs.
+- Symptom before the fix (#17663): a phone came back as `'+90 532…`, the heading `'-Note` matched no column, a keyed row was added again.
+
 ## Tests
-- `tests/workspace_wtable_import_test.php`: `_file_table`, `_guess`, `_filled`; `tests/workspace_wtable_import_values_test.php`: UTF-16, large figures, Turkish ticks, money range.
+- `tests/workspace_wtable_import_test.php`: `_file_table`, `_guess`, `_filled`; `tests/workspace_wtable_import_values_test.php`: UTF-16, large figures, Turkish ticks, money range, a download read back (CSV and .xlsx).

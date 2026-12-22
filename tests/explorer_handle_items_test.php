@@ -118,6 +118,32 @@ function test_explorer_move_page_refusal()
 	pg_assert_true(strpos($body, 'pg_explorer_move_page_refusal(') < strpos($body, 'UPDATE page SET'), 'the page is checked before it is written');
 }
 
+// A copy asks the move's own check: a draft is not copied out of the Drafts
+// folder and no page is copied into it. A copy made beside its original
+// stays what the original is, a draft among the drafts included.
+function test_explorer_copy_page_refusal()
+{
+	pg_assert_same('draft', pg_explorer_copy_page_refusal(9, 6, 9), 'a draft is not copied onto the site');
+	pg_assert_same('into_drafts', pg_explorer_copy_page_refusal(3, 9, 9), 'a live page is not copied into the drafts');
+	pg_assert_same('', pg_explorer_copy_page_refusal(9, 9, 9), 'a draft beside its original stays a draft');
+	pg_assert_same('', pg_explorer_copy_page_refusal('9', '9', '9'), 'ids as strings');
+	pg_assert_same('', pg_explorer_copy_page_refusal(3, 6, 9), 'a live page is copied');
+	pg_assert_same('', pg_explorer_copy_page_refusal(3, 3, 9), 'a live page beside its original');
+	pg_assert_same('', pg_explorer_copy_page_refusal(3, 6, 0), 'no Drafts folder');
+
+	pg_assert_contains('pg_explorer_move_page_refusal(', explorer_handle_items_test_body('pg_explorer_copy_page_refusal'), 'the rule is the move\'s');
+}
+
+// Move, Paste and Duplicate say it in the same words.
+function test_explorer_page_refusal_message()
+{
+	pg_assert_same(lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array('spring'))), pg_explorer_page_refusal_message('draft', 'spring'), 'a draft');
+	pg_assert_same(lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array('spring'))), pg_explorer_page_refusal_message('into_drafts', 'spring'), 'into the drafts');
+	pg_assert_same('', pg_explorer_page_refusal_message('', 'spring'), 'allowed');
+
+	pg_assert_contains('pg_explorer_page_refusal_message(', explorer_handle_items_test_body('pg_explorer_handle_move'), 'the move uses it');
+}
+
 function explorer_handle_items_test_body($name)
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
