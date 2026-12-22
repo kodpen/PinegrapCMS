@@ -248,7 +248,7 @@
         var R = o.reader;
         var box = o.box;
         var foot = o.foot;
-        var st = {text: '', file: null, answer: null, paragraphs: null, rows: null, open: '', dirty: false, busy: false, warned: false,
+        var st = {text: '', file: null, answer: null, paragraphs: null, rows: null, open: '', dirty: false, busy: false, warned: false, asked: 0,
             props: {}, sorting: false, sortEnd: '', sortMsg: '', sortOff: !o.sort};
         var ts = t.sort || {};
         var live = document.createElement('div');
@@ -335,13 +335,18 @@
             syncRead();
         }
 
+        // Another file, or none: the answer of the one being read is dropped.
         function pick(file) {
+            st.asked++;
+            st.busy = false;
             st.file = file;
             st.warned = false;
             drawForm();
         }
 
         function unpick() {
+            st.asked++;
+            st.busy = false;
             st.file = null;
             drawForm();
         }
@@ -400,7 +405,11 @@
             var b = foot.querySelector('.pg-doc-read');
             b.textContent = t.reading;
             syncRead();
+            var asked = ++st.asked;
             o.readFile(st.file).then(function (answer) {
+                if (asked !== st.asked) {
+                    return;
+                }
                 st.busy = false;
                 if (!answer || answer.status !== 'success') {
                     drawForm(alertHtml('danger', (answer && answer.title) || t.network, (answer && answer.message) || ''));
@@ -408,6 +417,9 @@
                 }
                 show(answer);
             }, function () {
+                if (asked !== st.asked) {
+                    return;
+                }
                 st.busy = false;
                 drawForm(alertHtml('danger', t.network, ''));
             });

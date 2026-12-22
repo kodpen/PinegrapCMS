@@ -191,3 +191,36 @@ JS
 		pg_assert_same(array(false, 'Sort it for me', 2, true, -1), $out, 'the button is free, asks again, and the old answer is not taken for the new one');
 	}
 }
+
+// A file taken away or changed for another while it is read: its late answer
+// is not shown, and the form is free at once.
+function test_document_rows_late_file_answer()
+{
+	$out = document_rows_dom_run(<<<'JS'
+var answers = [], doc = function (name) { return {status: 'success', name: name, text: 'Words of ' + name, pictures: [], pictures_lost: 0}; };
+start({readFile: function () { return new Promise(function (r, no) { answers.push([r, no]); }); }});
+var drop = function (name) { area.fire('drop', {dataTransfer: {files: [file(name)]}}); }, out = [];
+drop('a.txt');
+press(foot.querySelector('.pg-doc-read'));
+press(button('Remove'));
+answers[0][0](doc('a.txt'));
+await rest();
+out.push(!!box.querySelector('textarea'));
+drop('b.txt');
+press(foot.querySelector('.pg-doc-read'));
+drop('c.txt');
+out.push(foot.querySelector('.pg-doc-read').disabled);
+press(foot.querySelector('.pg-doc-read'));
+answers[1][1]();
+await rest();
+out.push(said('.alert').length);
+answers[2] && answers[2][0](doc('c.txt'));
+await rest();
+return out.concat(said('.pg-doc-words'));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(true, false, 0, 'Words of c.txt'), $out, 'only the file asked for last is shown');
+	}
+}
