@@ -754,3 +754,30 @@ function test_mcp_prompts_say_how_tools_run_on_the_compact_address()
 		pg_assert_same(pg_mcp_prompt_rules_text(), substr($full, -strlen(pg_mcp_prompt_rules_text())), $name . ': on the full address too');
 	}
 }
+
+// A resource's description names every section its route answers, or a model
+// reads it for less than it holds.
+function test_mcp_resources_descriptions_name_what_the_route_answers()
+{
+	$kinds = pg_mcp_resource_kinds();
+	$words = array(
+		'channel_customer' => array('cart_quotes' => 'open sales quotes and cart quotes'),
+		'record_refs'      => array('messages' => 'messages', 'tasks' => 'tasks', 'channels' => 'channels tied to a contact', 'notes' => 'notes', 'rows' => 'rows of tables'),
+	);
+
+	pg_assert_true(array_key_exists('cart_quotes', ws_api_channel_customer_schema()), 'the customer answers cart quotes');
+
+	foreach (ws_api_routes() as $route) {
+		if ($route['id'] === 'workspace.refs.get') {
+			pg_assert_same(array(), array_diff(array_keys($route['returns']), array_keys($words['record_refs'])), 'every list of the refs answer is checked here');
+		}
+	}
+
+	foreach ($words as $key => $sections) {
+		foreach ($sections as $section => $said) {
+			pg_assert_contains($said, $kinds[$key]['description'], $key . ': ' . $section);
+		}
+	}
+
+	pg_assert_contains('needs tasks:read', $kinds['record_refs']['description'], 'tasks are empty without it');
+}

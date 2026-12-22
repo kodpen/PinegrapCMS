@@ -62,7 +62,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.channels.customer',
 			'name'         => 'workspace_channel_customer',
 			'title'        => 'Channel customer',
-			'description'  => 'Who a Workspace channel\'s customer is - the contact, user or current account chosen for the channel - and where they stand: how many orders they placed and the latest five, each current account tied to them with its balance, their open sales quotes and the latest forms their contact submitted. A section is null where the person holds no right to it or the key not the scope for it, or where it holds nothing; customer is null for a channel about nobody. id is the channel\'s id; only channels the person may read.'
+			'description'  => 'Who a Workspace channel\'s customer is - the contact, user or current account chosen for the channel - and where they stand: how many orders they placed and the latest five, each current account tied to them with its balance, their open sales quotes and cart quotes, and the latest forms their contact submitted. A section is null where the person holds no right to it or the key not the scope for it, or where it holds nothing; customer is null for a channel about nobody. id is the channel\'s id; only channels the person may read.'
 		),
 
 		'record_refs' => array(
@@ -70,7 +70,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.refs.get',
 			'name'         => 'workspace_record_refs',
 			'title'        => 'Where a record was talked about',
-			'description'  => 'The messages and tasks that point at one record, in the channels the person may read. type is order, product, product_group, offer, cart_quote, contact, user_account, erp_account, invoice, waybill, receipt, edoc, erp_quote, form, calendar_event, booking, file or page; id is the record\'s id.'
+			'description'  => 'The messages and tasks that point at one record, in the channels the person may read, the channels tied to a contact, and the notes and rows of tables that name the record, where the person may read them. The list of tasks needs tasks:read and is empty without it. type is order, product, product_group, offer, cart_quote, contact, user_account, erp_account, invoice, waybill, receipt, edoc, erp_quote, form, calendar_event, booking, file or page; id is the record\'s id.'
 		),
 
 		'form_fields' => array(
