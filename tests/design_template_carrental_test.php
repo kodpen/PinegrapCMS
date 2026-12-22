@@ -412,7 +412,9 @@ function test_carrental_turkish_figures_and_booking_words()
 		pg_assert_true(strpos($parts, "'value' => lang('$en')") !== false, "$en is translated");
 		pg_assert_same($tr, $map[$en] ?? '', "$en in Turkish");
 	}
-	preg_match_all("/\\blang\\('([^'\\\\]*not be found[^'\\\\]*|[^'\\\\]*not found)'\\)/", file_get_contents($dir . 'bookings.php'), $m);
-	pg_assert_true(count($m[1]) > 0, 'the missing texts are read');
-	foreach (array_unique($m[1]) as $key) pg_assert_false(strpos($map[$key] ?? '', 'Randevu') !== false, "'$key' reads '" . ($map[$key] ?? '') . "'");
+	// A car is booked ("rezervasyon"), not given an appointment.
+	foreach (glob($dir . '*.php') as $file) {
+		preg_match_all("/\\blang\\('([^'\\\\]*\\bbooking[^'\\\\]*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $key) pg_assert_false(stripos($map[$key] ?? '', 'randevu') !== false, "'$key' reads '" . ($map[$key] ?? '') . "'");
+	}
 }

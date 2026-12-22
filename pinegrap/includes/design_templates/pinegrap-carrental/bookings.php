@@ -91,7 +91,7 @@ $booking_pages[] = array(
         'notify_subject'       => lang('New booking request: ^^car_class^^'),
         'notify_page_id'       => '{{tab:email_booking_new}}',
         'confirm_email'        => 1,
-        'confirm_subject'      => lang('We received your booking request'),
+        'confirm_subject'      => lang('We received your car booking request'),
         'confirm_page_id'      => '{{tab:email_booking_received}}',
     ),
     'tree'             => $page(array(
@@ -589,7 +589,7 @@ $booking_widgets = array(
     // The e-mail pages' widgets: drawn for the submission just sent.
     'email_booking_admin' => $detail_widget('email_booking_new', lang('Booking request not found'), 'public') + array(
         'tree' => $widget_root(array(
-            $mail_heading(lang('A new booking request')),
+            $mail_heading(lang('A new car booking request')),
             $mail_para(lang('It came from the booking form. Answer under the request on its page with the price of the rental and the car you hold, and set the status; what you write there reaches the renter by e-mail.')),
             $mail_booking(),
             $mail_renter(),
@@ -599,7 +599,7 @@ $booking_widgets = array(
     ),
     'email_booking_client' => $detail_widget('email_booking_received', lang('Booking request not found'), 'public') + array(
         'tree' => $widget_root(array(
-            $mail_heading(lang('We received your booking request')),
+            $mail_heading(lang('We received your car booking request')),
             $mail_greeting(),
             $mail_para(lang('Thank you. The desk looks at your dates and answers within a few hours with the price of the rental and the car held for you, on the request\'s page and by e-mail. Nothing is paid now.')),
             $mail_booking(),
