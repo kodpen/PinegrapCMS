@@ -18,6 +18,7 @@ module: design_themes
 ## Where is each part of the colours?
 - Dark mode's outlines, focus ring and readable text shade, danger text: [[design-theme-dark-lines]].
 - Dark mode's subtle backgrounds (alert, soft band, table row) and the texts on them: [[design-theme-dark-subtle]].
+- Light mode's links and coloured text on their own soft band or alert: [[design-theme-light-soft-band]].
 - Dark mode's filled parts (button, badge, checkbox, page number): [[design-theme-dark-filled-parts]].
 - A colour too pale for a white page: [[design-theme-pale-colours]]. The optional paper and accent: [[design-theme-paper-accent]].
 

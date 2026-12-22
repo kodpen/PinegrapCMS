@@ -19,6 +19,9 @@
  * nothing changes without them:
  *   --pg-primary-line / --pg-secondary-line  the colour as a line (+ -rgb)
  *   --pg-check-mark, -radio-, -dash-, -switch-   the marks of a checked control
+ * A palette whose readable shade is hard to read on the colour's own soft
+ * background sets a darker one for it, in light mode:
+ *   --pg-primary-on-subtle-rgb / --pg-secondary-on-subtle-rgb
  * A palette of four colours sets two more groups:
  *   --pg-paper                                the page; Bootstrap's body colour
  *                                             stays white for cards and fields
@@ -135,24 +138,74 @@
     box-shadow: inset 0 0 0 1px var(--pg-secondary-edge);
 }
 
+/* Text inside a soft band. The colour as text is made for the page; a palette
+   whose shade falls short on the colour's own soft background gives a darker one
+   for a band and an alert of that colour, in light mode only. The -soft- pair is
+   that shade by colour mode, the -band- values what the text inside takes. */
+:root,
+[data-bs-theme=light] {
+    --pg-primary-soft-rgb: var(--pg-primary-on-subtle-rgb);
+    --pg-secondary-soft-rgb: var(--pg-secondary-on-subtle-rgb);
+}
+
+[data-bs-theme=dark] {
+    --pg-primary-soft-rgb: initial;
+    --pg-secondary-soft-rgb: initial;
+}
+
+/* A part with a background of its own, and a dark section, inside a band: the
+   text on it takes its usual shade back. */
+:where([data-bs-theme=dark], .card, .list-group-item, .accordion-item, .dropdown-menu, .modal-content, .offcanvas, .toast, .popover, .table, .alert, [class*="bg-"]):where(:not(.bg-transparent)) {
+    --pg-primary-band-rgb: initial;
+    --pg-primary-band: initial;
+    --pg-secondary-band-rgb: initial;
+}
+
+:where(.bg-primary-subtle, .alert-primary:not([class*="bg-"])) {
+    --pg-primary-band-rgb: var(--pg-primary-soft-rgb);
+    --pg-primary-band: rgb(var(--pg-primary-soft-rgb));
+}
+
+:where(.bg-secondary-subtle, .alert-secondary:not([class*="bg-"])) {
+    --pg-secondary-band-rgb: var(--pg-secondary-soft-rgb);
+}
+
+/* A plain link, a link button and a nav link are the primary as text. Outside a
+   band these are Bootstrap's own values; the hover shades read on the band. */
+a {
+    color: rgba(var(--pg-primary-band-rgb, var(--bs-link-color-rgb)), var(--bs-link-opacity, 1));
+}
+
+a:where(:hover) {
+    color: rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1));
+}
+
+.btn-link {
+    --bs-btn-color: var(--pg-primary-band, var(--bs-link-color));
+}
+
+.nav:where(:not(.navbar-nav)) {
+    --bs-nav-link-color: var(--pg-primary-band, var(--bs-link-color));
+}
+
 /* The colour as text: a palette colour too light (or, in dark mode, too
    dark) to read on the page is written in its readable shade. */
 .text-primary {
-    color: RGBA(var(--pg-primary-fg-rgb, var(--bs-primary-rgb)), var(--bs-text-opacity, 1)) !important;
+    color: RGBA(var(--pg-primary-band-rgb, var(--pg-primary-fg-rgb, var(--bs-primary-rgb))), var(--bs-text-opacity, 1)) !important;
 }
 
 .text-secondary {
-    color: RGBA(var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb)), var(--bs-text-opacity, 1)) !important;
+    color: RGBA(var(--pg-secondary-band-rgb, var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb))), var(--bs-text-opacity, 1)) !important;
 }
 
 .link-primary {
-    color: RGBA(var(--pg-primary-fg-rgb, var(--bs-primary-rgb)), var(--bs-link-opacity, 1)) !important;
-    text-decoration-color: RGBA(var(--pg-primary-fg-rgb, var(--bs-primary-rgb)), var(--bs-link-underline-opacity, 1)) !important;
+    color: RGBA(var(--pg-primary-band-rgb, var(--pg-primary-fg-rgb, var(--bs-primary-rgb))), var(--bs-link-opacity, 1)) !important;
+    text-decoration-color: RGBA(var(--pg-primary-band-rgb, var(--pg-primary-fg-rgb, var(--bs-primary-rgb))), var(--bs-link-underline-opacity, 1)) !important;
 }
 
 .link-secondary {
-    color: RGBA(var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb)), var(--bs-link-opacity, 1)) !important;
-    text-decoration-color: RGBA(var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb)), var(--bs-link-underline-opacity, 1)) !important;
+    color: RGBA(var(--pg-secondary-band-rgb, var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb))), var(--bs-link-opacity, 1)) !important;
+    text-decoration-color: RGBA(var(--pg-secondary-band-rgb, var(--pg-secondary-fg-rgb, var(--bs-secondary-rgb))), var(--bs-link-underline-opacity, 1)) !important;
 }
 
 .link-primary:hover,

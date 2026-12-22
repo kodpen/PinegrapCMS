@@ -12,6 +12,7 @@
     --pg-primary-hover: #6931c9;
     --pg-primary-hover-rgb: 99, 46, 190;
     --pg-primary-active: #632ebe;
+    --pg-primary-on-subtle-rgb: 118, 55, 225;
     --pg-primary-line: #7c3aed;
     --pg-primary-line-rgb: 124, 58, 237;
     --bs-link-color: #7c3aed;
@@ -31,6 +32,7 @@
     --pg-secondary-hover: #a2144f;
     --pg-secondary-hover-rgb: 152, 19, 74;
     --pg-secondary-active: #98134a;
+    --pg-secondary-on-subtle-rgb: 181, 23, 88;
     --pg-secondary-line: #be185d;
     --pg-secondary-line-rgb: 190, 24, 93;
 }
