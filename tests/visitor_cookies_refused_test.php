@@ -60,3 +60,58 @@ function test_visitor_cookies_refused_data_rows()
 	$kept = pg_data_rows_token_refused(array('pg_ret' => '1'), 0);
 	pg_assert_same('The page has been open too long. Reload it and try again.', $kept['body']['message']);
 }
+
+function visitor_cookies_refused_node($script)
+{
+	$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+	if ($node === '') {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgvc');
+	file_put_contents($file, $script);
+	$out = (string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+
+	return trim($out);
+}
+
+// A document whose browser keeps cookies or drops them. navigator.cookieEnabled
+// stays true either way, as it does in Chromium with every cookie blocked.
+function visitor_cookies_refused_jar()
+{
+	return 'Object.defineProperty(globalThis, "navigator", { value: { cookieEnabled: true }, configurable: true });
+		function jar(doc, keeps) {
+			var kept = {};
+			Object.defineProperty(doc, "cookie", {
+				get: function () { return Object.keys(kept).map(function (k) { return k + "=" + kept[k]; }).join("; "); },
+				set: function (c) {
+					var p = c.split(";")[0].split("=");
+					if (!keeps()) return;
+					if (/max-age=0/i.test(c)) delete kept[p[0]]; else kept[p[0]] = p[1];
+				}
+			});
+			return doc;
+		}
+		';
+}
+
+function test_visitor_cookies_refused_hearts_stay_hidden()
+{
+	$path = json_encode(dirname(__DIR__) . '/pinegrap/assets/js/pg_wishlist.js');
+	$out = visitor_cookies_refused_node(visitor_cookies_refused_jar() . 'var W = require(' . $path . ');
+		function run(enabled) {
+			var asked = 0;
+			var heart = { getAttribute: function () { return "5"; }, setAttribute: function () {} };
+			var doc = jar({ querySelectorAll: function () { return [heart]; }, addEventListener: function () {}, getElementById: function () { return null; } }, function () { return enabled; });
+			var win = { addEventListener: function () {}, navigator: navigator };
+			W.create({ document: doc, window: win, config: { url: "/w.php" }, fetch: function () { asked++; return Promise.reject(new Error("x")); } }).start();
+			return asked + doc.cookie;
+		}
+		console.log(run(false) + " " + run(true));');
+
+	if ($out !== null) {
+		pg_assert_same('0 1', $out, 'state requests with cookies refused, then kept');
+	}
+}
