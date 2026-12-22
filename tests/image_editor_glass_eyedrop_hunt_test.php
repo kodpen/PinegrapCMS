@@ -138,3 +138,28 @@ function test_image_editor_glass_moves_over_its_backdrop()
 	pg_assert_same(array('0.25', '1'), array($r['shown'], $r['back']), 'fading in with the fill');
 	pg_assert_same(array('', '1 1'), array($r['behind'], $r['own']), 'only the layer is drawn on');
 }
+
+// The eyedropper reads the stage as it is now: a change draws it again, and
+// nothing is taken from the old picture meanwhile.
+function test_image_editor_eyedropper_follows_a_change()
+{
+	$r = image_editor_glass_eyedrop_node(
+		'var e = fake([box("a")]), done = [], got = [], tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };' . "\n"
+		. 'Node.prototype.getContext = function () { var c = this; return { clearRect: function () {}, drawImage: function () {}, getImageData: function () { return { data: c.pixel }; } }; };' . "\n"
+		. 'e.stage = make("div"); e.view = { k: 1, x: 0, y: 0 }; e.tool = "select"; e.layerGroups = {}; e.renderPanel = e.render = function () {}; e.toDoc = function (x, y) { return [x, y]; }; e.viewRect = function () { return { x: 0, y: 0, w: 100, h: 100 }; };' . "\n"
+		. 'e.renderFrame = function () { return new Promise(function (ok) { done.push(function (rgb) { ok({ width: 100, height: 100, pixel: rgb.concat(255), getContext: Node.prototype.getContext }); }); }); };' . "\n"
+		. 'var look = function () { Editor.views[Editor.views.length - 1].call(e); }, press = function () { if (e.eyedrop) { e.eyedrop.down({ button: 0, clientX: 5, clientY: 5, preventDefault: function () {}, stopPropagation: function () {} }); } return got.length; };' . "\n"
+		. '(async function () { var r = {}; e.eyedropOwn(function (c) { got.push(c); }); done[0]([0, 0, 255]); await tick(); look(); r.once = done.length;' . "\n"
+		. ' e.layerGroups = {}; look(); r.again = done.length; r.early = press(); e.layerGroups = {}; look(); r.queued = done.length; if (done[1]) { done[1]([1, 1, 1]); } await tick(); r.stale = press(); r.last = done.length; if (done[2]) { done[2]([171, 205, 239]); } await tick(); press(); r.got = got;' . "\n"
+		. ' out(r); }());'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(1, $r['once'], 'a redraw with nothing new draws no more');
+	pg_assert_same(array(2, 0), array($r['again'], $r['early']), 'a change draws it again, no colour from the old one');
+	pg_assert_same(array(2, 0, 3), array($r['queued'], $r['stale'], $r['last']), 'a change meanwhile draws once more after it');
+	pg_assert_same(array('#abcdef'), $r['got'], 'the colour now on the stage');
+}

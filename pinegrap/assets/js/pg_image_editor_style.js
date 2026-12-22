@@ -209,22 +209,13 @@
         this.eyedropOwn(pick);
     };
 
-    // The stage drawn at its view size; the ring follows the pointer and a
-    // press takes the colour there.
+    // The ring follows the pointer over the stage drawn once
+    // (eyedropDraw()), and a press takes the colour there.
     Editor.prototype.eyedropOwn = function (pick) {
-        var self = this, vr = this.viewRect(), k = this.view.k, doc = null;
-        var w = Math.max(1, Math.round(vr.w * k)), h = Math.max(1, Math.round(vr.h * k)), f = Math.min(1, DROP_MAX / Math.max(w, h));
+        var self = this;
         var lens = el('canvas', { class: 'pgie-droplens', width: String(RING_PIXELS * RING_ZOOM), height: String(RING_PIXELS * RING_ZOOM) });
         var ring = el('div', { class: 'pgie-dropring', 'aria-hidden': 'true', hidden: 'hidden' }, [lens]);
-        var d = { pick: pick, ring: ring, lens: lens, canvas: null, box: vr, k: 0, color: '' };
-
-        w = Math.max(1, Math.round(w * f));
-        h = Math.max(1, Math.round(h * f));
-        d.k = w / vr.w;
-
-        if (M.sceneCount(this.doc) > 1) {
-            doc = M.sceneView(this.doc, Math.max(0, M.sceneIndex(this.doc)));
-        }
+        var d = { pick: pick, ring: ring, lens: lens, canvas: null, box: null, k: 0, color: '' };
 
         this.eyedrop = d;
         this.stage.appendChild(ring);
@@ -252,15 +243,69 @@
         this.stage.addEventListener('pointerdown', d.down, true);
         this.stage.addEventListener('pointerleave', d.leave, true);
 
-        this.renderFrame(this.motionNow ? this.motionNow() : null, w, h, null, doc).then(function (canvas) {
-            if (self.eyedrop === d) {
-                d.canvas = canvas;
+        this.eyedropDraw();
+    };
+
+    // The stage as it is now, drawn at its view size for the eyedropper to
+    // read. One drawing at a time: a change meanwhile draws once more after
+    // it, and until then no colour is taken from the old picture.
+    Editor.prototype.eyedropDraw = function () {
+        var self = this, d = this.eyedrop, vr = this.viewRect(), k = this.view.k, doc = null;
+        var w = Math.max(1, Math.round(vr.w * k)), h = Math.max(1, Math.round(vr.h * k)), f = Math.min(1, DROP_MAX / Math.max(w, h));
+
+        d.canvas = null;
+        d.color = '';
+        d.drawn = this.layerGroups;
+        d.time = this.motionNow ? this.motionNow() : null;
+
+        if (d.busy) {
+            d.again = true;
+            return;
+        }
+
+        w = Math.max(1, Math.round(w * f));
+        h = Math.max(1, Math.round(h * f));
+
+        if (M.sceneCount(this.doc) > 1) {
+            doc = M.sceneView(this.doc, Math.max(0, M.sceneIndex(this.doc)));
+        }
+
+        d.busy = true;
+        d.again = false;
+        this.renderFrame(d.time, w, h, null, doc).then(function (canvas) {
+            d.busy = false;
+
+            if (self.eyedrop !== d) {
+                return;
             }
+
+            if (d.again) {
+                self.eyedropDraw();
+                return;
+            }
+
+            d.box = vr;
+            d.k = w / vr.w;
+            d.canvas = canvas;
         }, function () {
             if (self.eyedrop === d) {
                 self.eyedropStop();
             }
         });
+    };
+
+    // After a redraw of the stage: layers drawn anew (layerGroups is a new
+    // list then) or another moment of the animation are drawn again for it.
+    Editor.prototype.eyedropFollow = function () {
+        var d = this.eyedrop;
+
+        if (!d) {
+            return;
+        }
+
+        if ((d.drawn !== this.layerGroups) || (d.time !== (this.motionNow ? this.motionNow() : null))) {
+            this.eyedropDraw();
+        }
     };
 
     // The ring at the page's point x, y: the pixels around it enlarged, its
@@ -343,6 +388,7 @@
 
     // A redraw sets the tool's hint again: the eyedropper's stays.
     Editor.views.push(function () {
+        this.eyedropFollow();
         this.eyedropHint();
     });
 }(window.PgImageEditor.parts));
