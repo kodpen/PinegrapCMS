@@ -11190,9 +11190,17 @@ function update_recurring_commissions()
 {
     // if it is currently at least 24 hours after the last check, then complete check
     if (time() >= (LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP + 86400)) {
-        // update the config table to remember that the check has been completed today
-        $query = "UPDATE config SET last_recurring_commission_check_timestamp = UNIX_TIMESTAMP()";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        // Claim the day before writing: of the requests that read the same last
+        // check, only the one whose UPDATE changed the row goes on, or a period
+        // would get a commission from each. A run that stops half way loses no
+        // period: the next check looks at every period from the first again.
+        db_q("UPDATE config SET last_recurring_commission_check_timestamp = UNIX_TIMESTAMP()
+            WHERE last_recurring_commission_check_timestamp = ?", array((string) LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP)) or output_error(lang('Query failed.'));
+
+        if (mysqli_affected_rows(db::$con) < 1) {
+            return;
+        }
+
         // Enabled profiles started today or before; a store-run
         // subscription's profile follows its paid renewals instead.
         $query = "SELECT id, affiliate_code, order_id, amount, start_date, period, number_of_commissions
