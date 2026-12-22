@@ -4200,7 +4200,10 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
  * @param array $options amount (minor units), method (driver, manual or credit),
  *                       reference (of a manual refund), log_user (the name
  *                       the activity log lines carry; '' is the signed-in
- *                       person, as on the panel)
+ *                       person, as on the panel), refunded_was (the
+ *                       order's refunded amount the screen showed: the
+ *                       refund is refused when it moved; left out, nothing
+ *                       is compared)
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
