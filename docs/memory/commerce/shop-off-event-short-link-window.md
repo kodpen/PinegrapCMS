@@ -17,4 +17,4 @@ module: shop_switch
 ## Why?
 - #18015, #18016: both offered the shop's choices although the shop was off. `tests/shop_off_event_short_link_test.php`.
 
-Related: docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/short-link-shared-form.md
+Related: docs/memory/commerce/shop-off-form-choices.md, docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/short-link-shared-form.md
