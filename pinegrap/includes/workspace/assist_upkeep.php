@@ -1063,7 +1063,8 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 
 /**
  * ws_assist_up_type_label() for a stored change of an assistant's job, its
- * thread, address and count read; '' for any other.
+ * thread, address and count read; the kind of a store record changed, so its
+ * card names the record; '' for any other.
  *
  * @param array $row ws_ai_changes
  * @return string
@@ -1071,6 +1072,11 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 function ws_assist_up_change_label($row)
 {
     $type = (string) $row['record_type'];
+    $store = function_exists('ws_ai_store_card_type') ? ws_ai_store_card_type($type, (string) ($row['action'] ?? 'update')) : '';
+
+    if ($store !== '') {
+        return $store;
+    }
 
     if (((int) ($row['assist_job_id'] ?? 0) <= 0) || !in_array($type, array('comment', 'redirect', 'page'), true)) {
         return '';
@@ -1099,7 +1105,8 @@ function ws_assist_up_change_label($row)
 }
 
 /**
- * The name of a comment or a logged address, for the drawer's title.
+ * The name of a comment, a logged address or a store record
+ * (ws_ai_store_record_label()), for the drawer's and the card's title.
  *
  * @param string $type
  * @param int    $id
@@ -1111,7 +1118,11 @@ function ws_assist_up_record_label($type, $id)
         return ws_assist_up_comment_title((string) db_value("SELECT message FROM comments WHERE id = '" . (int) $id . "'"));
     }
 
-    return ($type === 'redirect') ? '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'") : '';
+    if ($type === 'redirect') {
+        return '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'");
+    }
+
+    return function_exists('ws_ai_store_record_label') ? ws_ai_store_record_label($type, $id) : '';
 }
 
 /**

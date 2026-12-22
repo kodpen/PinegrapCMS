@@ -738,21 +738,143 @@ function ws_ai_store_record_of($type, $row)
 
 /**
  * A value of this file's kinds as a card and the decision show it, where the
- * stored form does not read: no option changed as a dash. Null for the rest
+ * stored form does not read: no option changed as a dash, a refund that may
+ * be in another currency than the base. Null for the rest
  * (ws_change_show()).
  *
- * @param string $type
- * @param string $name
- * @param mixed  $value
+ * @param string    $type
+ * @param string    $name
+ * @param mixed     $value
+ * @param bool|null $foreign null reads ws_ai_store_returns_foreign()
  * @return string|null
  */
-function ws_ai_store_show($type, $name, $value)
+function ws_ai_store_show($type, $name, $value, $foreign = null)
 {
     if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
         return '—';
     }
 
+    // The value alone does not say whose order it is: bare, with the
+    // currency beside the return's name, where the currencies differ.
+    if (($type === 'return') && ($name === 'amount') && (($foreign === null) ? ws_ai_store_returns_foreign() : $foreign)) {
+        return pg_format_number(((int) $value) / 100, 2);
+    }
+
     return null;
+}
+
+/**
+ * The kind a card is headed by for a change to a record of this file's
+ * kinds, so the card names the record too (ws_ai_store_record_label()): none
+ * of them has a tag, and "Tax rate 18 to 20" alone does not say of which
+ * zone. '' for a new record and for any other kind.
+ *
+ * @param string $type
+ * @param string $action
+ * @return string
+ */
+function ws_ai_store_card_type($type, $action)
+{
+    if (($action === 'create') || !isset(ws_ai_store_scopes()[(string) $type])) {
+        return '';
+    }
+
+    return (string) (ws_change_types()[$type]['label'] ?? '');
+}
+
+/**
+ * The name of a record of this file's kinds as a card gives it: its name, a
+ * return by its number and order, a gift card and a cart quote by their
+ * number (a gift card's code is money). '' for any other kind.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_ai_store_record_label($type, $id)
+{
+    if (!isset(ws_ai_store_scopes()[(string) $type]) || ((int) $id <= 0)) {
+        return '';
+    }
+
+    if ($type === 'return') {
+        $foreign = ws_ai_store_returns_foreign();
+
+        $row = db_item("SELECT orders.order_number, order_returns.order_id" . ($foreign ? ", orders.charged_currency" : "") . "
+            FROM order_returns LEFT JOIN orders ON orders.id = order_returns.order_id
+            WHERE order_returns.id = '" . (int) $id . "'");
+
+        return ws_ai_store_return_label((int) $id, (array) $row, $foreign, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    }
+
+    $kind = ws_change_types()[$type] ?? array();
+    $row = empty($kind['names']) ? array() : db_item("SELECT " . implode(', ', $kind['names']) . " FROM " . $kind['table'] . " WHERE id = '" . (int) $id . "'");
+
+    return ws_ai_store_name_of($kind, (int) $id, (array) $row);
+}
+
+/**
+ * A record by the first of its kind's name columns that is filled, as
+ * ws_change_record_name() names it, else by its number. Pure.
+ *
+ * @param array $kind one of ws_ai_store_kinds()
+ * @param int   $id
+ * @param array $row
+ * @return string
+ */
+function ws_ai_store_name_of($kind, $id, $row)
+{
+    foreach ((array) ($kind['names'] ?? array()) as $column) {
+        $name = trim(strip_tags((string) ($row[$column] ?? '')));
+
+        if ($name !== '') {
+            return mb_substr($name, 0, 120);
+        }
+    }
+
+    return '#' . (int) $id;
+}
+
+/**
+ * A return as its card names it. Where returns are of orders in several
+ * currencies, with its order's: the amounts on the card are bare then
+ * (ws_ai_store_show()). Pure but for lang().
+ *
+ * @param int    $id
+ * @param array  $row     order_number, order_id, charged_currency
+ * @param bool   $foreign ws_ai_store_returns_foreign()
+ * @param string $base    BASE_CURRENCY_CODE
+ * @return string
+ */
+function ws_ai_store_return_label($id, $row, $foreign, $base)
+{
+    $number = trim((string) ($row['order_number'] ?? ''));
+    $label = lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $id, ($number !== '') ? $number : (string) (int) ($row['order_id'] ?? 0))));
+    $currency = $foreign ? pg_order_amount_currency((array) $row, $base) : '';
+
+    return $label . (($currency !== '') ? ' · ' . $currency : '');
+}
+
+/**
+ * Whether a return is of an order charged in another currency than the
+ * base: such a refund goes back in the order's currency
+ * (pg_return_money_text()), so its amount never stands under the base
+ * currency's symbol. Read once a request.
+ *
+ * @return bool
+ */
+function ws_ai_store_returns_foreign()
+{
+    static $foreign = null;
+
+    if ($foreign === null) {
+        $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+        $foreign = pg_order_charged_ready() && ((int) db_value("SELECT COUNT(*) FROM order_returns
+            INNER JOIN orders ON orders.id = order_returns.order_id
+            WHERE orders.charged_currency <> '' AND orders.charged_currency <> '" . e($base) . "'") > 0);
+    }
+
+    return $foreign;
 }
 
 /**
