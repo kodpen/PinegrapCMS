@@ -753,26 +753,172 @@ function erp_audit_account_sentence_keys()
 }
 
 /**
- * Those sentences as one language writes them.
+ * The log lines that carry the address something was e-mailed to, and what
+ * they name beside it: a document by its number, an account by its title.
+ *
+ * @return array  English sentence => array('type', 'name' and 'address': the
+ *                numbers of their {var:N})
+ */
+function erp_audit_mail_sentence_keys()
+{
+    return array(
+        'erp reconciliation letter for account ({var:1}) was e-mailed to {var:2}' => array('type' => 'account', 'name' => 1, 'address' => 2),
+        'erp invoice {var:1} was e-mailed to {var:2}' => array('type' => 'invoice', 'name' => 1, 'address' => 2),
+        'ERP invoice {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'invoice', 'name' => 1, 'address' => 2),
+        'erp quote {var:1} was e-mailed to {var:2}' => array('type' => 'quote', 'name' => 1, 'address' => 2),
+        'ERP quote {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'quote', 'name' => 1, 'address' => 2),
+        'erp purchase order {var:1} was e-mailed to {var:2}' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
+        'ERP purchase order {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
+    );
+}
+
+/**
+ * The log lines that name an account by its id beside its title: whose they
+ * are is certain, whatever title the account had that day.
+ *
+ * @return array  English sentence => array('id', 'title': the numbers of
+ *                their {var:N})
+ */
+function erp_audit_numbered_account_sentence_keys()
+{
+    return array(
+        'ERP account #{var:1} ({var:2}) was opened through the API.' => array('id' => 1, 'title' => 2),
+        'ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.' => array('id' => 1, 'title' => 2),
+    );
+}
+
+/**
+ * The sentences that name an account (erp_audit_account_sentence_keys()) as
+ * one language writes them.
  *
  * @param string $language
  * @return array  sentence => number of the title's {var:N}
  */
 function erp_audit_account_sentences($language)
 {
+    return erp_audit_sentences(erp_audit_account_sentence_keys(), $language);
+}
+
+/**
+ * Log sentences as one language writes them.
+ *
+ * @param array  $keys      English sentence => what is known of it
+ * @param string $language
+ * @return array  sentence => the same
+ */
+function erp_audit_sentences(array $keys, $language)
+{
     $sentences = array();
 
-    foreach (erp_audit_account_sentence_keys() as $key => $place) {
+    foreach ($keys as $key => $known) {
         $text = lang(array('string' => $key, 'language' => (string) $language, 'if_known' => true));
 
         if (is_string($text) && ($text !== '')) {
-            $sentences[$text] = $place;
+            $sentences[$text] = $known;
         } elseif ($language === 'en') {
-            $sentences[$key] = $place;
+            $sentences[$key] = $known;
         }
     }
 
     return $sentences;
+}
+
+/**
+ * What a log line holds in the places of a sentence. Pure.
+ *
+ * @param string $line
+ * @param string $sentence  with its {var:N}
+ * @param array  $shapes    N => the pattern of its value, without groups of
+ *                          its own; any text when not given
+ * @return array  N => array(value, its offset in bytes); empty when the line
+ *                is not this sentence
+ */
+function erp_audit_erase_line_values($line, $sentence, array $shapes)
+{
+    $pattern = '';
+    $places = array();
+
+    foreach (preg_split('/\{var:(\d+)\}/', (string) $sentence, -1, PREG_SPLIT_DELIM_CAPTURE) as $index => $part) {
+        if ($index % 2) {
+            $places[] = (int) $part;
+            $pattern .= '(' . ($shapes[(int) $part] ?? '.*') . ')';
+        } else {
+            $pattern .= preg_quote($part, '/');
+        }
+    }
+
+    // The API adds the application's name to the sentence.
+    if (!preg_match('/^' . $pattern . '(?: \(.*\))?$/su', (string) $line, $match, PREG_OFFSET_CAPTURE)) {
+        return array();
+    }
+
+    $values = array();
+
+    foreach ($places as $index => $place) {
+        $values[$place] = $match[$index + 1];
+    }
+
+    return $values;
+}
+
+/**
+ * A log line with the addresses something was e-mailed to replaced, when
+ * what it names is one of the given: every address of the line, as in the
+ * record of a document's own e-mails. Pure.
+ *
+ * @param string   $line
+ * @param array    $names      type => the titles or numbers of that type
+ * @param callable $token      what an address becomes
+ * @param array    $sentences  erp_audit_mail_sentence_keys() in a language
+ * @return string
+ */
+function erp_audit_erase_mail_sentence($line, array $names, $token, array $sentences)
+{
+    // The name is read as short as it can be: a sentence may put a comma
+    // between it and the first address, as there is between two addresses.
+    $address = '[^\s,]+@[^\s,]+';
+
+    foreach ($sentences as $sentence => $place) {
+        $values = erp_audit_erase_line_values($line, $sentence, array(
+            $place['name'] => '.*?',
+            $place['address'] => $address . '(?:, ' . $address . ')*',
+        ));
+
+        if (!$values || !in_array($values[$place['name']][0], $names[$place['type']] ?? array(), true)) {
+            continue;
+        }
+
+        list($addresses, $offset) = $values[$place['address']];
+        $tokens = array_map(function ($one) use ($token) {
+            return (string) call_user_func($token, $one);
+        }, explode(', ', $addresses));
+
+        return substr_replace((string) $line, implode(', ', $tokens), $offset, strlen($addresses));
+    }
+
+    return (string) $line;
+}
+
+/**
+ * The title a log line gives one of these accounts beside its id. Pure.
+ *
+ * @param string $line
+ * @param int[]  $account_ids
+ * @param array  $sentences    erp_audit_numbered_account_sentence_keys() in a
+ *                             language
+ * @return array  title, its offset in bytes; empty when the line names none
+ */
+function erp_audit_erase_numbered_title($line, array $account_ids, array $sentences)
+{
+    foreach ($sentences as $sentence => $place) {
+        $values = erp_audit_erase_line_values($line, $sentence, array($place['id'] => '\d+'));
+
+        if ($values && in_array((int) $values[$place['id']][0], $account_ids, true)) {
+            return $values[$place['title']];
+        }
+    }
+
+    return array();
 }
 
 /**
@@ -817,13 +963,20 @@ function erp_audit_erase_account_sentence($line, array $titles, $name, array $se
 /**
  * The lines an erasure changes for a person's current accounts, and how:
  * the event lines of the accounts and of their documents, and the log lines
- * that name an account by the title it has, or had when it was opened.
- * Read before the accounts lose their titles.
+ * that name an account by a title it has or had, or carry the address its
+ * letter or document was e-mailed to. Read before the accounts lose their
+ * titles.
+ *
+ * The titles it had are those its own rows carry: the one it was opened
+ * with, and those the API logged a change under beside the account's id. A
+ * change on the screen is logged under the new title alone, with no id, so
+ * a title only the screen gave it is not known here.
  *
  * A log line holds no record id. In a request that also announced an event
  * of the accounts, every whole title is replaced; in any other request only
  * a sentence that names an account is taken. Where another account has the
- * same title, a line that could be its own is left.
+ * same title, or another account's document the same number, a line that
+ * could be its own is left.
  *
  * @param int[]    $account_ids
  * @param array    $fields  see erp_audit_erase_event_row()
@@ -880,6 +1033,11 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         }
     }
 
+    // The lines that name the accounts by id, and the titles they carry.
+    $numbered = erp_audit_erase_numbered_lines($account_ids, $name);
+    $titles = array_merge($titles, $numbered['titles']);
+    $lines = $numbered['lines'];
+
     $titles = array_values(array_diff(array_unique(array_filter(array_map('strval', $titles), 'strlen')), array((string) $name)));
 
     // The titles no other account bears.
@@ -889,6 +1047,13 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         if ((int) db_value("SELECT COUNT(*) FROM erp_accounts WHERE title = '" . escape($title) . "' AND id NOT IN (" . $in . ")") === 0) {
             $only[] = $title;
         }
+    }
+
+    // The lines with the address a letter or a document was e-mailed to.
+    $lines += erp_audit_erase_mail_lines($account_ids, $only, $token);
+
+    foreach ($lines as $id => $line) {
+        $changes[$id] = array('description' => $line);
     }
 
     // The log lines of the requests that announced something of the accounts.
@@ -909,7 +1074,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         }
 
         $request_id = (string) $row['request_id'];
-        $line = erp_audit_erase_title_in_line($row['description'], isset($shared[$request_id]) ? $only : $titles, $name);
+        $line = erp_audit_erase_title_in_line($lines[(int) $row['id']] ?? $row['description'], isset($shared[$request_id]) ? $only : $titles, $name);
         $line = erp_audit_erase_signer_in_line($line, $signers[$request_id] ?? array(), $name);
 
         if ($line !== (string) $row['description']) {
@@ -931,8 +1096,34 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
     $rows = (array) db_items("SELECT id, description FROM erp_audit_log WHERE event = 'log' AND (" . implode(' OR ', $likes) . ")"
         . ($requests ? " AND request_id NOT IN (" . implode(', ', $requests) . ")" : ''));
 
-    // A line is in the language the software spoke when it was written: a
-    // language is read only while a line is left to recognise.
+    foreach ($rows as $index => $row) {
+        $rows[$index]['description'] = $lines[(int) $row['id']] ?? $row['description'];
+    }
+
+    $named = erp_audit_erase_read_lines($rows, erp_audit_account_sentence_keys(), function ($line, $sentences) use ($only, $name) {
+        return erp_audit_erase_account_sentence($line, $only, $name, $sentences);
+    });
+
+    foreach ($named as $id => $line) {
+        $changes[$id] = array('description' => $line);
+    }
+
+    return $changes;
+}
+
+/**
+ * Log lines rewritten by the sentence each is. A line is in the language the
+ * software spoke when it was written: a language is read only while a line
+ * is left to recognise.
+ *
+ * @param array[]  $rows    id, description
+ * @param array    $keys    English sentence => what is known of it
+ * @param callable $change  (line, the sentences in a language) => new line
+ * @return string[]  line id => new line, the changed ones only
+ */
+function erp_audit_erase_read_lines(array $rows, array $keys, $change)
+{
+    $lines = array();
     $languages = $rows
         ? array_unique(array_merge(array((string) lang(array('info' => true)), 'en'), erp_audit_languages()))
         : array();
@@ -942,19 +1133,118 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
             break;
         }
 
-        $sentences = erp_audit_account_sentences($language);
+        $sentences = erp_audit_sentences($keys, $language);
 
         foreach ($rows as $index => $row) {
-            $line = erp_audit_erase_account_sentence($row['description'], $only, $name, $sentences);
+            $line = call_user_func($change, (string) $row['description'], $sentences);
 
             if ($line !== (string) $row['description']) {
-                $changes[(int) $row['id']] = array('description' => $line);
+                $lines[(int) $row['id']] = $line;
                 unset($rows[$index]);
             }
         }
     }
 
-    return $changes;
+    return $lines;
+}
+
+/**
+ * The log lines that name the accounts by id, without their titles, and the
+ * titles they carried.
+ *
+ * @param int[]  $account_ids
+ * @param string $name
+ * @return array  lines: line id => new line; titles: string[]
+ */
+function erp_audit_erase_numbered_lines(array $account_ids, $name)
+{
+    $titles = array();
+    // Every language writes the id apart from other digits.
+    $ids = implode('|', array_map('intval', $account_ids));
+
+    $lines = erp_audit_erase_read_lines(
+        (array) db_items("SELECT id, description FROM erp_audit_log WHERE event = 'log' AND description LIKE '%API%' AND description REGEXP '(^|[^0-9])(" . $ids . ")([^0-9]|$)'"),
+        erp_audit_numbered_account_sentence_keys(),
+        function ($line, $sentences) use ($account_ids, $name, &$titles) {
+            $title = erp_audit_erase_numbered_title($line, $account_ids, $sentences);
+
+            if (!$title) {
+                return $line;
+            }
+
+            $titles[] = (string) $title[0];
+
+            return substr_replace($line, (string) $name, $title[1], strlen($title[0]));
+        }
+    );
+
+    return array('lines' => $lines, 'titles' => $titles);
+}
+
+/**
+ * The log lines with the address the accounts' letters and documents were
+ * e-mailed to, without the address. A document is found by its number, which
+ * must be no other account's.
+ *
+ * @param int[]    $account_ids
+ * @param string[] $titles       the titles no other account bears
+ * @param callable $token        see erp_audit_erase_event_row()
+ * @return string[]  line id => new line
+ */
+function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token)
+{
+    $in = implode(', ', array_map('intval', $account_ids));
+    $names = array('account' => $titles);
+    $searched = array();
+
+    foreach ($titles as $title) {
+        $searched[] = '(' . $title . ')';
+    }
+
+    // A purchase invoice carries the supplier's own number and is never
+    // e-mailed.
+    foreach (array(
+        'invoice' => array('erp_invoices', " AND direction = 'sales'"),
+        'quote' => array('erp_quotes', ''),
+        'purchase_order' => array('erp_purchase_orders', ''),
+    ) as $type => $source) {
+        if (!pg_schema_has($source[0], 'account_id')) {
+            continue;
+        }
+
+        $numbers = array_values(array_unique(array_filter(array_map('strval', (array) db_values("SELECT full_number FROM " . $source[0] . " WHERE account_id IN (" . $in . ")" . $source[1])), 'strlen')));
+        $others = array();
+
+        foreach (array_chunk($numbers, 200) as $chunk) {
+            $others = array_merge($others, (array) db_values("SELECT full_number FROM " . $source[0] . " WHERE full_number IN ('" . implode("', '", array_map('escape', $chunk)) . "') AND COALESCE(account_id, 0) NOT IN (" . $in . ")" . $source[1]));
+        }
+
+        $others = array_map('mb_strtolower', array_map('strval', $others));
+        $names[$type] = array_values(array_filter($numbers, function ($number) use ($others) {
+            return !in_array(mb_strtolower($number), $others, true);
+        }));
+        $searched = array_merge($searched, $names[$type]);
+    }
+
+    $lines = array();
+
+    foreach (array_chunk($searched, 200) as $chunk) {
+        $likes = array();
+
+        foreach ($chunk as $text) {
+            $likes[] = "description LIKE '%" . escape(addcslashes($text, '%_\\')) . "%'";
+        }
+
+        $lines += erp_audit_erase_read_lines(
+            (array) db_items("SELECT id, description FROM erp_audit_log WHERE event = 'log' AND description LIKE '%@%' AND (" . implode(' OR ', $likes) . ")"),
+            erp_audit_mail_sentence_keys(),
+            function ($line, $sentences) use ($names, $token) {
+                return erp_audit_erase_mail_sentence($line, $names, $token, $sentences);
+            }
+        );
+    }
+
+    return $lines;
 }
 
 /**

@@ -180,7 +180,7 @@ function test_erp_audit_erase_addresses_of_the_account()
 	$add(1, 'erp reconciliation letter for account (Defne Örnek) was e-mailed to defne@example.com');
 	$add(2, 'erp cari (Defne Örnek) mutabakat mektubu defne@example.com adresine e-postayla gönderildi');
 	$add(3, 'erp invoice FTR-1 was e-mailed to defne@example.com, muhasebe@example.net');
-	$add(4, 'erp faturası FTR-1, defne@example.com adresine e-postalandı');
+	$add(4, 'erp faturası FTR-1, defne@example.com, muhasebe@example.net adresine e-postalandı');
 	$add(5, 'ERP invoice FTR-1 was e-mailed to defne@example.com through the API. (API: Depo, k1)');
 	$add(6, 'erp quote TKL-1 was e-mailed to defne@example.com');
 	$add(7, 'ERP quote TKL-1 was e-mailed to defne@example.com through the API. (API: Depo, k1)');
@@ -196,7 +196,7 @@ function test_erp_audit_erase_addresses_of_the_account()
 		1 => 'erp reconciliation letter for account (Deleted customer) was e-mailed to token:defne@example.com',
 		2 => 'erp cari (Deleted customer) mutabakat mektubu token:defne@example.com adresine e-postayla gönderildi',
 		3 => 'erp invoice FTR-1 was e-mailed to token:defne@example.com, token:muhasebe@example.net',
-		4 => 'erp faturası FTR-1, token:defne@example.com adresine e-postalandı',
+		4 => 'erp faturası FTR-1, token:defne@example.com, token:muhasebe@example.net adresine e-postalandı',
 		5 => 'ERP invoice FTR-1 was e-mailed to token:defne@example.com through the API. (API: Depo, k1)',
 		6 => 'erp quote TKL-1 was e-mailed to token:defne@example.com',
 		7 => 'ERP quote TKL-1 was e-mailed to token:defne@example.com through the API. (API: Depo, k1)',
@@ -272,17 +272,11 @@ function test_erp_audit_sentences_with_an_address_are_complete()
 			continue;
 		}
 
-		$source = (string) file_get_contents($file);
-		preg_match_all("/(?:log_activity|erp_api_log)\\((?:pg_log_)?(?:lang\\()?array\\(\\s*'string' => '([^'\\n]*)'/u", str_replace('log_activity(lang(', 'log_activity(', str_replace('erp_api_log(lang(', 'erp_api_log(', str_replace('pg_log_lang(', '', $source))), $matches);
-
-		foreach ($matches[1] as $sentence) {
-			if (preg_match('/e-mailed to \{var:\d\}/', $sentence)) {
-				$mails[$sentence] = true;
-			}
-			if (preg_match('/account #\{var:\d\} \(\{var:\d\}\)/', $sentence)) {
-				$numbered[$sentence] = true;
-			}
-		}
+		// A notice on the screen says the address alone, without the record.
+		preg_match_all("/'([^'\\n]*e-mailed to \\{var:2\\}[^'\\n]*)'/u", (string) file_get_contents($file), $matches);
+		$mails += array_flip($matches[1]);
+		preg_match_all("/'([^'\\n]*account #\\{var:\\d\\} \\(\\{var:\\d\\}\\)[^'\\n]*)'/u", (string) file_get_contents($file), $matches);
+		$numbered += array_flip($matches[1]);
 	}
 
 	$known = array_keys(erp_audit_mail_sentence_keys());

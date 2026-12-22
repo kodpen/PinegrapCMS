@@ -929,9 +929,10 @@ function pg_privacy_erase_tables()
         // The ERP audit trail's lines of the person's current account: the
         // name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
         // Before the accounts, whose old title finds the log lines.
-        // The address a line was written from stays, so the summary names
+        // So do the addresses its letters and documents were e-mailed to.
+        // The IP address a line was written from stays, so the summary names
         // less than the inventory holds.
-        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
+        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact'), 'fields' => array(
             'label' => '{name}',
         )),
         'erp_accounts' => array('find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1268,6 +1269,23 @@ function pg_privacy_erase_section_words($key, array $spec, array $inventory, arr
     }
 
     return implode(', ', $words);
+}
+
+/**
+ * What the erasure cannot tell is the person's in the accounting, for the
+ * reader of its summary to look at: said whenever an account of theirs, or a
+ * line of its trail, is among the kept records.
+ *
+ * @param array $tables  the summary's sections (pg_privacy_erase())
+ * @return string plain text, '' without an account
+ */
+function pg_privacy_erase_left_note(array $tables)
+{
+    if (!isset($tables['erp_accounts']) && !isset($tables['erp_audit_log'])) {
+        return '';
+    }
+
+    return lang('Notes written by hand in the accounting, and ERP audit trail lines that may belong to another account with the same title, are not cleaned; check them yourself.');
 }
 
 /**
@@ -3123,7 +3141,7 @@ function _pg_privacy_erase_erp_audit_changes(array $scope, $name)
 
 /**
  * The ERP audit trail is rewritten line by line: each keeps who did what,
- * when and for how much, without the person's name.
+ * when and for how much, without the person's name and e-mail address.
  */
 function _pg_privacy_erase_apply_erp_audit_log($where, array $fields, array $scope, $name)
 {
