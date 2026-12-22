@@ -100,3 +100,17 @@ function test_turn_of_the_year_flow_note_day()
 		pg_assert_same(array('31 Dec 2026', '1 Jan', '', ''), $read);
 	}
 }
+
+function test_turn_of_the_year_chat_times()
+{
+	$source = turn_of_the_year_js('chat_backend.src.js');
+	pg_assert_same(1, preg_match('/\n    function zoneParts\(.*?\n    \}\n.*?\n    function formatTime\(.*?\n    \}\n/s', $source, $match));
+
+	$read = turn_of_the_year_node(turn_of_the_year_clock() . "var config = { clock: { zone: 'UTC', date_order: 'day_month' } };\n" . ($match[0] ?? '') . "\n"
+		. "var last = RealDate.UTC(2026, 11, 30, 14, 5) / 1000, now = RealDate.UTC(2027, 0, 1, 9, 0) / 1000;\nvar out = [formatTime(last), formatTime(now), formatTime(last, true)];\n"
+		. "config.clock.date_order = 'month_day'; out.push(formatTime(last), formatTime(now));\nconsole.log(JSON.stringify(out));");
+
+	if ($read !== null) {
+		pg_assert_same(array('30.12.2026 14:05', '01.01 09:00', '14:05', '12/30/2026 14:05', '01/01 09:00'), $read);
+	}
+}
