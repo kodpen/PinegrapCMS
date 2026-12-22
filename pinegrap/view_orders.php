@@ -488,12 +488,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         }
     }
 
-    // if multi currency is enabled
-    if (ECOMMERCE_MULTICURRENCY === true) {
-        $multi_currency_column_name = '"currency_code",';
-    } else {
-        $multi_currency_column_name = '';
-    }
+    // The currency the amounts of each order are in.
+    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
+    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
 
     // prepare first row of orders.csv data
     $order_data =
@@ -626,12 +623,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $opt_in = 'no';
         }
 
-        // if multi currency is enabled
-        if (ECOMMERCE_MULTICURRENCY === true) {
-            $currency_code = '"' . pg_csv_formula_guard($order['currency_code']) . '",';
-        } else {
-            $currency_code = '';
-        }
+        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
         
         $ip_address = $order['ip_address'];
         
@@ -1157,7 +1149,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             orders.utm_term,
             orders.utm_content,
             orders.affiliate_code,
-            orders.currency_code,
+            " . (pg_order_charged_ready() ? "orders.charged_currency," : "") . "
             orders.http_referer,
             INET_NTOA(ip_address) as ip_address,
             contacts.member_id
@@ -1316,12 +1308,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
          $orders[$row['order_id']]['ship_tos'][$row['ship_to_id']]['shipping_tracking_numbers'][$row['id']] = $row;
     }
 
-    // if multi currency is enabled
-    if (ECOMMERCE_MULTICURRENCY === true) {
-        $multi_currency_column_name = '"currency_code",';
-    } else {
-        $multi_currency_column_name = '';
-    }
+    // The currency the amounts of each order are in.
+    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
+    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
 
     // Initialize array that will be used for storing custom field names for custom billing form data.
     $custom_billing_field_names = array();
@@ -1630,12 +1619,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $opt_in = 'no';
         }
 
-        // if multi currency is enabled
-        if (ECOMMERCE_MULTICURRENCY === true) {
-            $currency_code = '"' . pg_csv_formula_guard($order['currency_code']) . '",';
-        } else {
-            $currency_code = '';
-        }
+        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
         
         $ip_address = $order['ip_address'];
         

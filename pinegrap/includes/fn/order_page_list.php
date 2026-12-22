@@ -301,3 +301,19 @@ function pg_order_page_list_filter(array $state, $user)
 
     return $filter;
 }
+
+/**
+ * Whether an export of the orders carries the currency_code column: always
+ * with several currencies on, else only when an order is in another currency
+ * (a market's), as its amounts would read as base money.
+ */
+function pg_order_page_list_export_currency_on(array $orders, $base, $multicurrency)
+{
+    return $multicurrency || !pg_order_list_one_currency($orders, $base);
+}
+
+/** The currency_code cell of an export: the currency the order's amounts are in. */
+function pg_order_page_list_export_currency_cell(array $order, $base, $column_on)
+{
+    return $column_on ? '"' . pg_csv_formula_guard(pg_order_amount_currency($order, $base)) . '",' : '';
+}

@@ -110,3 +110,25 @@ function test_order_page_list_screen_reads_the_shared_filters()
 	pg_assert_same(1, substr_count($source, '= pg_order_page_list_filter('), 'one reading for the figures, the list and the exports');
 	pg_assert_same(0, preg_match('/LIKE \'/', $source), 'no filter written on the screen itself');
 }
+
+// The exports name the currency the amounts are in, never the one the visitor
+// was shown (orders.currency_code).
+function test_order_page_list_export_currency()
+{
+	$base = array('currency_code' => 'EUR', 'charged_currency' => '');
+	$market = array('currency_code' => '', 'charged_currency' => 'EUR');
+
+	pg_assert_same('"USD",', pg_order_page_list_export_currency_cell($base, 'USD', true), 'a dollar order of a visitor who looked in euro');
+	pg_assert_same('"EUR",', pg_order_page_list_export_currency_cell($market, 'USD', true), 'a market\'s order in euro');
+	pg_assert_same('', pg_order_page_list_export_currency_cell($market, 'USD', false), 'nothing without the column');
+
+	pg_assert_same(true, pg_order_page_list_export_currency_on(array($base), 'USD', true), 'several currencies on: always a column');
+	pg_assert_same(true, pg_order_page_list_export_currency_on(array($base, $market), 'USD', false), 'off, with an order in another currency');
+	pg_assert_same(false, pg_order_page_list_export_currency_on(array($base), 'USD', false), 'off and all in the base currency: the file stays as it is');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	pg_assert_same(2, substr_count($source, '= pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true)'), 'both exports ask for the column');
+	pg_assert_same(2, substr_count($source, '= pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column)'), 'both write the amounts\' currency');
+	pg_assert_same(false, strpos($source, "\$order['currency_code']"), 'the shown currency is not exported');
+	pg_assert_same(1, preg_match('/orders\.affiliate_code,\s*" \. \(pg_order_charged_ready\(\) \? "orders\.charged_currency,"/', $source), 'the single file reads it');
+}
