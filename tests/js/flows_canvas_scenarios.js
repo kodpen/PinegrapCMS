@@ -1932,5 +1932,116 @@ module.exports = [
             await h.until('the blank flow binned', () => h.store.callsOf('ws_flow_bin').length === 1, 3000);
             h.same('the new one', String(h.store.callsOf('ws_flow_bin')[0].data.flow_id), id);
         }
+    },
+
+    {
+        name: 'the List view\'s open form follows a change: arms added and removed, a choice pressed, fields shown and hidden, the focus, the caret, the typed letters, a fold and the scroll kept',
+        width: 390,
+        height: 844,
+        touch: true,
+        run: async (h) => {
+            const flow = h.store.flows.get(7);
+            const node = (id, kind, x, config) => ({ id: id, kind: kind, label: '', x: x, y: 0, config: config });
+
+            flow.draft = {
+                v: 1,
+                nodes: [
+                    node('manual_1', 'manual', 0, { subject: '' }),
+                    node('split_1', 'split', 320, { arms: [{ name: 'A', share: 50 }, { name: 'B', share: 50 }] }),
+                    node('set_variable_1', 'set_variable', 640, { name: '', op: 'add', value: '1' }),
+                    node('delay_1', 'delay', 960, { mode: 'for', amount: 1, unit: 'days', time: '', at: '', passed: 'go' }),
+                    node('email_1', 'email', 1280, { recipient: 'typed', to: 'team@example.com', subject: 'Hello', body: 'Hello' }),
+                    node('end_1', 'end', 1600, {})
+                ],
+                edges: [
+                    { from: 'manual_1', to: 'split_1', on: 'next' }, { from: 'split_1', to: 'set_variable_1', on: 'arm_1' },
+                    { from: 'set_variable_1', to: 'delay_1', on: 'done' }, { from: 'delay_1', to: 'email_1', on: 'done' }, { from: 'email_1', to: 'end_1', on: 'done' }
+                ],
+                notes: []
+            };
+            await h.open();
+
+            const item = (id) => OUTLINE + ' .wsf-outline-item[data-node="' + id + '"]';
+            const openBox = async (id) => {
+                await h.page((harness, css) => document.querySelector(css).click(), item(id) + ' .wsf-outline-toggle');
+                await h.waitFor(id + ' is open', (harness, css) => !!document.querySelector(css), 3000, item(id) + ' > .wsf-form');
+            };
+            // A control pressed as the keyboard does: focused, then clicked.
+            const press = (css) => h.page((harness, at) => {
+                const control = document.querySelector(at);
+
+                control.focus();
+                control.click();
+            }, css);
+            const count = (css) => h.page((harness, at) => document.querySelectorAll(at).length, css);
+            const focus = () => h.page((harness) => (harness.focused() || {}).refocus || '');
+            const names = item('split_1') + ' [data-refocus^="split-arm-split_1-"]';
+
+            await openBox('split_1');
+            await press('[data-refocus="split-arm-add-split_1"]');
+            h.same('a new arm has its row', await count(names), 3);
+            h.same('its name has the focus', await focus(), 'split-arm-split_1-2');
+            await h.page((harness, css) => {
+                const rows = document.querySelectorAll(css);
+
+                rows[rows.length - 1].parentNode.querySelector('button').focus();
+                rows[rows.length - 1].parentNode.querySelector('button').click();
+            }, names);
+            h.same('the arm removed goes', await count(names), 2);
+            h.same('Add an arm has the focus', await focus(), 'split-arm-add-split_1');
+
+            await openBox('set_variable_1');
+            await press('[data-refocus="var-op-set_variable_1-set"]');
+            h.same('the choice pressed is shown pressed', await h.page(() => ['set', 'add'].map((op) => document.querySelector('[data-refocus="var-op-set_variable_1-' + op + '"]').getAttribute('aria-pressed'))), ['true', 'false']);
+            h.same('and keeps the focus', await focus(), 'var-op-set_variable_1-set');
+
+            // A select without a name of its own: the focus comes back by its label.
+            await openBox('delay_1');
+
+            const fields = await count(item('delay_1') + ' > .wsf-form .pg-field-label');
+            const kept = await h.page((harness, css) => {
+                const mode = Array.prototype.filter.call(document.querySelectorAll(css + ' select'), (one) => one.querySelector('option[value="until"]'))[0];
+                mode.focus({ preventScroll: true });
+                document.querySelector(css).scrollIntoView();
+
+                const before = document.querySelector(css).getBoundingClientRect().top;
+
+                mode.value = 'until';
+                mode.dispatchEvent(new Event('change', { bubbles: true }));
+
+                const now = document.activeElement;
+
+                return {
+                    moved: Math.round(document.querySelector(css).getBoundingClientRect().top - before),
+                    drawn: !document.contains(mode),
+                    focus: (now.tagName === 'SELECT') && !!now.querySelector('option[value="until"]') && now.value
+                };
+            }, item('delay_1'));
+
+            h.same('drawn again: the same select focused, nothing scrolled', kept, { moved: 0, drawn: true, focus: 'until' });
+            h.ok('the fields of the choice shown', (await count(item('delay_1') + ' > .wsf-form .pg-field-label')) > fields);
+
+            // A list that changes the form while a person types in another field.
+            await openBox('email_1');
+
+            const typed = await h.page((harness, css) => {
+                const title = Array.prototype.filter.call(document.querySelectorAll(css + ' input[type="text"]'), (one) => one.getAttribute('data-refocus') === 'title-email_1')[0];
+                const way = Array.prototype.filter.call(document.querySelectorAll(css + ' select'), (one) => one.querySelector('option[value="record_person"]'))[0];
+
+                document.querySelector(css + ' details').open = true;
+                title.focus();
+                title.value = 'Thank them';
+                title.setSelectionRange(2, 5);
+                way.value = 'record_person';
+                way.dispatchEvent(new Event('change', { bubbles: true }));
+
+                const now = document.activeElement;
+
+                return [document.contains(title), now.getAttribute('data-refocus'), now.value, now.selectionStart, now.selectionEnd, document.querySelector(css + ' details').open];
+            }, item('email_1'));
+
+            h.same('the field typed in keeps its focus, its letters and its caret, the open fold stays open', typed, [false, 'title-email_1', 'Thank them', 2, 5, true]);
+            h.ok('no sideways scroll', await h.page(() => document.documentElement.scrollWidth <= window.innerWidth));
+        }
     }
 ];
