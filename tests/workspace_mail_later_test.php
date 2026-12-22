@@ -68,7 +68,7 @@ function test_workspace_mail_later_step_is_called_once_under_a_label_of_its_own(
 
 	pg_assert_same(count($labels[1]), count(array_unique($labels[1])), 'every label of the call list is used once');
 
-	$step = substr($source, (int) strpos($source, 'function upgrade_2026_11_0_ws_mail_send_later'));
+	$step = strstr((string) strstr($source, 'function upgrade_2026_11_0_ws_mail_send_later'), "\n}\n", true);
 	pg_assert_contains("install_add_column('ws_mail_items', 'send_at', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step, 'the column as the owner approved it');
 	pg_assert_contains("install_add_index('ws_mail_items', 'idx_later', \"INDEX idx_later (send_state, send_at)\");", $step, 'and its index');
 	pg_assert_true(strpos($step, 'db(') === false, 'only the runner helpers');
