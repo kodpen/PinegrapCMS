@@ -11,7 +11,9 @@
  *                              forms and products lists, the Site Log, the
  *                              audit trail, the firewall log, the commission
  *                              lists and the mail queue
- *                              (pg_list_table_definitions())
+ *                              (pg_list_table_definitions()); with 'ids',
+ *                              only the cells of the lazy columns named in
+ *                              'shown', for rows already on screen
  *   list_table_sort            keeps the sort of a list the driver prints
  *                              whole (browser mode), set by a heading click
  *   list_table_export          "Export this view to Excel": a server list's
@@ -115,6 +117,27 @@ function pg_panel_list_table_rows($request, $action)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
+    $source = pg_list_table_show($source, $request['shown'] ?? array());
+
+    // A column shown after its rows were drawn: their cells of it alone.
+    if (isset($request['ids'])) {
+        $ids = pg_list_table_ids($request['ids'], pg_list_table_lazy_max());
+
+        if ($ids === null) {
+            http_response_code(400);
+            respond(array('status' => 'error', 'message' => lang('Invalid action.')));
+        }
+
+        $answer = pg_list_table_lazy_answer($source, $ids);
+
+        if ($answer === false) {
+            http_response_code(500);
+            respond(array('status' => 'error', 'message' => lang('Query failed.')));
+        }
+
+        return $answer;
+    }
+
     $source = pg_list_table_apply_sort($source, $request['sort'] ?? '');
     pg_list_table_keep_sort($source);
 
@@ -185,7 +208,7 @@ function pg_panel_list_table_export($request, $action)
     }
 
     // The sort is applied, not kept: the export changes nothing on the screen.
-    $source = pg_list_table_apply_sort($source, $asked['sort']);
+    $source = pg_list_table_show(pg_list_table_apply_sort($source, $asked['sort']), $asked['columns']);
     $scope = pg_list_view_export_scope($source, $asked['selection'], $asked['search']);
     $batch = pg_list_view_export_batch();
     $max = pg_list_view_export_max_rows();

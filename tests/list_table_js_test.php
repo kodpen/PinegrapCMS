@@ -272,6 +272,35 @@ JS
 	pg_assert_same(true, $result['condition'], 'the whole condition, exceptions or not');
 }
 
+function test_list_table_js_lazy_columns()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var a = [{ key: 'name' }, { key: 'a1', lazy: true, hidden: true }, { key: 'a2', lazy: true, hidden: true }, { key: 'date' }];
+var b = [{ key: 'name' }, { key: 'b1', lazy: true, hidden: true }, { key: 'date' }];
+var out = {}, s = T.prefsClean(null);
+out.first = T.lazyShown(T.columnsView(a, s));
+s = T.columnsToggle(a, s, 'a2');
+out.shown = T.lazyShown(T.columnsView(a, s));
+s = T.columnsMove(a, s, 'a2', -1);
+s = T.columnsMove(b, s, 'date', -1);
+out.other = T.columnsView(b, s).map(function (c) { return c.key; });
+out.back = T.columnsView(a, s).map(function (c) { return c.key; });
+out.still = T.lazyShown(T.columnsView(a, s));
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $result['first'], 'hidden at first: nothing is asked for');
+	pg_assert_same(array('a2'), $result['shown']);
+	pg_assert_same(array('name', 'date', 'b1'), $result['other']);
+	pg_assert_same(array('name', 'a2', 'a1', 'date'), $result['back'], 'moving a column of one form keeps the order of another form\'s answers');
+	pg_assert_same(array('a2'), $result['still']);
+}
+
 function test_list_table_js_column_preferences()
 {
 	$result = list_table_js_test_node(<<<'JS'

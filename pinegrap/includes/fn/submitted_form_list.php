@@ -1447,6 +1447,11 @@ function pg_submitted_form_list_source($user, $params)
         $columns = pg_submitted_form_list_vote_columns($columns);
     }
 
+    // Narrowed to one form, its answers are columns too, hidden until the
+    // viewer shows one and read only then (pg_submitted_form_answer_cells()).
+    $answers = pg_submitted_form_answer_fields(pg_submitted_form_list_one_form($state, pg_submitted_form_list_groups($filter_forms['forms'])));
+    $columns = pg_submitted_form_answer_columns($columns, $answers);
+
     // Narrowed to forms whose records are audited (content forms and forms
     // the site map lists), each record's own SEO score
     // (includes/fn/seo_record.php) beside the form's name, as the Pages
@@ -1498,6 +1503,9 @@ function pg_submitted_form_list_source($user, $params)
             $rows = pg_submitted_form_list_rows($user, $records, $quick_edit);
 
             return $kb_votes ? pg_submitted_form_list_vote_cells($rows) : $rows;
+        },
+        'lazy' => function ($ids, $keys) use ($answers) {
+            return pg_submitted_form_answer_cells(array_intersect_key($answers, array_flip($keys)), $ids);
         },
         // The status and the form editor change in place, written by the
         // list's own screen as the submitted form screen writes them.
@@ -1750,7 +1758,8 @@ function pg_submitted_form_export_columns()
  *
  * @param int|string|array $page_id the custom form's page, or the pages of
  *                                 a form name (pg_submitted_form_export_merge())
- * @return array list of array('id' => string, 'name' => string, 'ids' => string[])
+ * @return array list of array('id' => string, 'name' => string, 'ids' =>
+ *               string[], 'label' => string, 'type' => string)
  */
 function pg_submitted_form_export_fields($page_id)
 {
@@ -1762,7 +1771,7 @@ function pg_submitted_form_export_fields($page_id)
 
     $rows = array();
     $result = db_q(
-        "SELECT id, page_id, name
+        "SELECT id, page_id, name, label, type
         FROM form_fields
         WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
@@ -1782,9 +1791,10 @@ function pg_submitted_form_export_fields($page_id)
  * name, so a record of any page fills it. Pure.
  *
  * @param string[] $page_ids the pages, in the list's order
- * @param array    $rows     form_fields rows (id, page_id, name) in each
- *                           form's order
- * @return array list of array('id' => the first field's id, 'name', 'ids')
+ * @param array    $rows     form_fields rows (id, page_id, name, label,
+ *                           type) in each form's order
+ * @return array list of array('id' => the first field's id, 'name', 'ids',
+ *               'label' and 'type' of the first field)
  */
 function pg_submitted_form_export_merge($page_ids, $rows)
 {
@@ -1801,7 +1811,7 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 
             if (!isset($index[$name])) {
                 $index[$name] = count($fields);
-                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array());
+                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''));
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
@@ -1840,6 +1850,192 @@ function pg_submitted_form_export_row($fields, $values)
     }
 
     return $cells;
+}
+
+/**
+ * The pages whose answers the list offers as columns: the list narrowed to
+ * one page, to the pages of one form name or to the Page filter's pick;
+ * none for every form or for several forms. Pure.
+ *
+ * @param array $state  the list's session filters
+ * @param array $groups pg_submitted_form_list_groups()'s answer
+ * @return string[]
+ */
+function pg_submitted_form_list_one_form($state, $groups)
+{
+    $pages = (array) pg_submitted_form_list_reply_forms($state);
+
+    if (count($pages) < 2) {
+        return $pages;
+    }
+
+    foreach ($groups as $group) {
+        if (!array_diff($pages, $group['page_ids'])) {
+            return $pages;
+        }
+    }
+
+    return array();
+}
+
+/**
+ * The answers the list offers as columns: the field columns of the export
+ * (pg_submitted_form_export_fields(): no upload, no information block), so
+ * the list never offers one the export leaves out.
+ *
+ * @param string[] $page_ids pg_submitted_form_list_one_form()'s answer
+ * @return array column key => field of pg_submitted_form_export_fields()
+ */
+function pg_submitted_form_answer_fields($page_ids)
+{
+    $fields = array();
+
+    foreach ($page_ids ? pg_submitted_form_export_fields($page_ids) : array() as $field) {
+        $fields['answer_' . $field['id']] = $field;
+    }
+
+    return $fields;
+}
+
+/**
+ * The list's columns with the answers right before Action, each headed by
+ * its field's label. A heading the list has already (another field's label,
+ * or "Status") is followed by the field's name. Pure.
+ *
+ * @param array $columns the list's column specs
+ * @param array $fields  pg_submitted_form_answer_fields()
+ * @return array
+ */
+function pg_submitted_form_answer_columns($columns, $fields)
+{
+    if (!$fields) {
+        return $columns;
+    }
+
+    $used = array();
+    $headings = array();
+
+    foreach ($columns as $column) {
+        $used[] = mb_strtolower($column['heading'], 'UTF-8');
+    }
+
+    foreach ($fields as $key => $field) {
+        $headings[$key] = pg_submitted_form_list_field_label($field['label'], $field['name'], 40)['text'];
+        $used[] = mb_strtolower($headings[$key], 'UTF-8');
+    }
+
+    $used = array_count_values($used);
+    $answers = array();
+
+    foreach ($fields as $key => $field) {
+        $twin = ($used[mb_strtolower($headings[$key], 'UTF-8')] > 1) && ($headings[$key] !== $field['name']);
+        $answers[$key] = array(
+            'heading' => $headings[$key] . ($twin ? ' (' . $field['name'] . ')' : ''),
+            'width' => ($field['type'] === 'text area') ? '16rem' : '12rem',
+            'lazy' => true,
+        );
+    }
+
+    $actions = array_intersect_key($columns, array('actions' => true));
+
+    return array_diff_key($columns, $actions) + $answers + $actions;
+}
+
+/**
+ * The answer cells of a batch of submissions, read with one query.
+ *
+ * @param array $fields column key => field (pg_submitted_form_answer_fields()),
+ *                      the shown columns
+ * @param array $ids    submissions of the list, read with its folder rule
+ * @return array|false id => column key => pg_list_cell(); false when the
+ *                     query failed
+ */
+function pg_submitted_form_answer_cells($fields, $ids)
+{
+    $field_ids = $fields ? array_merge(...array_values(array_column($fields, 'ids'))) : array();
+
+    if (!$field_ids || !$ids) {
+        return array();
+    }
+
+    $result = db_q(
+        'SELECT form_id, form_field_id, data, type
+        FROM form_data
+        WHERE (form_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . '))
+            AND (form_field_id IN (' . implode(', ', array_fill(0, count($field_ids), '?')) . '))
+        ORDER BY id',
+        array_map('strval', array_merge(array_values($ids), $field_ids)));
+
+    if (!$result) {
+        return false;
+    }
+
+    $stored = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $stored[(int) $row['form_id']][(string) $row['form_field_id']][] = $row;
+    }
+
+    $cells = array();
+
+    foreach ($stored as $id => $values) {
+        foreach ($fields as $key => $field) {
+            $cells[$id][$key] = pg_submitted_form_answer_cell($field, $values);
+        }
+    }
+
+    return $cells;
+}
+
+/**
+ * One answer as a cell of the list: its stored values as the export joins
+ * them (pg_submitted_form_export_row()), a date and a time in the site's
+ * format, a rich text answer as its words. The cell holds the first 500
+ * characters; "Export this view to Excel" writes the whole answer, a single
+ * date as a date.
+ *
+ * @param array $field  a field of pg_submitted_form_export_fields()
+ * @param array $values field id => list of form_data rows (data, type)
+ * @return array pg_list_cell()
+ */
+function pg_submitted_form_answer_cell($field, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+
+    $shapes = array(
+        'date' => '/^\d{4}-\d{2}-\d{2}$/',
+        'date and time' => '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/',
+        'time' => '/^\d{2}:\d{2}(:\d{2})?$/',
+    );
+    $shown = array();
+
+    foreach ($values as $id => $rows) {
+        foreach ($rows as $row) {
+            $data = (string) $row['data'];
+
+            if ($row['type'] === 'html') {
+                $data = pg_list_view_export_text($data);
+            } elseif (isset($shapes[$field['type']]) && preg_match($shapes[$field['type']], $data)) {
+                $data = (string) prepare_form_data_for_output($data, $field['type'], false);
+            }
+
+            $shown[(string) $id][] = $data;
+        }
+    }
+
+    $text = trim(pg_submitted_form_export_row(array($field), $shown)[0]);
+    $cell = pg_list_cell_export(
+        pg_list_cell(h((mb_strlen($text, 'UTF-8') > 500) ? rtrim(mb_substr($text, 0, 499, 'UTF-8')) . '…' : $text)),
+        'text', $text);
+
+    if (in_array($field['type'], array('date', 'date and time'), true)) {
+        $dates = pg_submitted_form_export_row(array($field), array_map(function ($rows) {
+            return array_column($rows, 'data');
+        }, $values))[0];
+        $cell = pg_list_cell_export($cell, ($field['type'] === 'date') ? 'date' : 'datetime', $dates);
+    }
+
+    return $cell;
 }
 
 /**
