@@ -213,3 +213,145 @@ function pg_sw_attr_dropped_when_empty()
     return array('required', 'multiple', 'checked', 'selected', 'disabled', 'readonly',
                  'maxlength', 'minlength', 'min', 'max', 'step', 'size', 'rows', 'cols');
 }
+
+// ── The name of a quantity box ──────────────────────────────────────────
+//
+// A number box bound to `quantity` or `cart_qty` prints with no name of its
+// own, and a screen reader says only its number. The name is written on the
+// widget's finished output, where every label of the layout can be seen, so
+// a saved layout needs no change and a name the layout gives is kept.
+
+// The attributes of a start tag, names in lower case, values decoded.
+function pg_sw_tag_attributes($tag)
+{
+    $out = array();
+    if (!preg_match_all('~\s([^\s=>"\'/]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?~', (string)$tag, $m, PREG_SET_ORDER)) return $out;
+    foreach ($m as $a) {
+        $name = strtolower($a[1]);
+        if (isset($out[$name])) continue;
+        $value = isset($a[4]) ? $a[4] : (isset($a[3]) && $a[3] !== '' ? $a[3] : (isset($a[2]) ? $a[2] : ''));
+        $out[$name] = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+    return $out;
+}
+
+// Whether markup $html says anything to a screen reader: words, or a
+// picture's alternative text or an aria-label inside it.
+function pg_sw_markup_says($html)
+{
+    $html = preg_replace('~<!--.*?-->~s', '', (string)$html);
+    if (preg_match('~\s(?:alt|aria-label)\s*=\s*(?:"\s*[^"\s]|\'\s*[^\'\s])~i', $html)) return true;
+    return preg_match('/[^\s\x{00A0}]/u', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')) === 1;
+}
+
+/**
+ * The visible inputs of $html that have no name: no label (by for or around
+ * it), aria-label, aria-labelledby or title that says anything. Scripts and
+ * comments are not read.
+ *
+ * @param string $html
+ * @param string $name_re  pattern the input's name attribute must match
+ * @return array of array(offset, tag, name attribute), in page order
+ */
+function pg_sw_unnamed_inputs($html, $name_re)
+{
+    $html = (string)$html;
+    if (stripos($html, '<input') === false) return array();
+    $re = '~<!--.*?-->|<(script|style|textarea)\b.*?</\1\s*>|</label\s*>|<(?:label|input)\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>~is';
+    if (!preg_match_all($re, $html, $m, PREG_OFFSET_CAPTURE)) return array();
+
+    $inputs = array();
+    $for = array();
+    $open = null;      // the label being read: array(for, content offset, its inputs)
+    foreach ($m[0] as $hit) {
+        list($tag, $at) = $hit;
+        if (strncasecmp($tag, '<label', 6) === 0) {
+            $attrs = pg_sw_tag_attributes($tag);
+            $open = array(isset($attrs['for']) ? $attrs['for'] : '', $at + strlen($tag), array());
+        } elseif (strncasecmp($tag, '</label', 7) === 0) {
+            if ($open !== null && pg_sw_markup_says(substr($html, $open[1], $at - $open[1]))) {
+                if ($open[0] !== '') {
+                    $for[$open[0]] = true;
+                } else {
+                    // A label without for names the first control in it.
+                    foreach (array_slice($open[2], 0, 1) as $i) $inputs[$i]['named'] = true;
+                }
+            }
+            $open = null;
+        } elseif (strncasecmp($tag, '<input', 6) === 0) {
+            $attrs = pg_sw_tag_attributes($tag);
+            if (strtolower(isset($attrs['type']) ? $attrs['type'] : '') === 'hidden') continue;
+            $named = false;
+            foreach (array('aria-label', 'aria-labelledby', 'title') as $a) {
+                if (isset($attrs[$a]) && pg_sw_markup_says(h($attrs[$a]))) $named = true;
+            }
+            $inputs[] = array('at' => $at, 'tag' => $tag, 'attrs' => $attrs, 'named' => $named);
+            if ($open !== null) $open[2][] = count($inputs) - 1;
+        }
+    }
+
+    $out = array();
+    foreach ($inputs as $input) {
+        $name = isset($input['attrs']['name']) ? $input['attrs']['name'] : '';
+        $type = strtolower(isset($input['attrs']['type']) ? $input['attrs']['type'] : 'text');
+        if ($input['named'] || !in_array($type, array('number', 'text', 'tel'), true) || !preg_match($name_re, $name)) continue;
+        if (isset($input['attrs']['id']) && isset($for[$input['attrs']['id']])) continue;
+        $out[] = array($input['at'], $input['tag'], $name);
+    }
+    return $out;
+}
+
+/**
+ * Names every quantity box of $html that has no name. The box's name in the
+ * form matches $name_re; the pattern's first group, when it has one, is the
+ * row's id, looked up in the map $products gives for all the ids found.
+ * "Quantity" alone where no product is known.
+ *
+ * @param string        $html      a widget's finished output
+ * @param string        $name_re
+ * @param callable|null $products  ids => array(id => product name)
+ * @return string
+ */
+function pg_sw_name_quantity_boxes($html, $name_re, $products = null)
+{
+    $boxes = pg_sw_unnamed_inputs($html, $name_re);
+    if (!$boxes) return $html;
+    $ids = array();
+    foreach ($boxes as $i => $box) {
+        $ids[$i] = (preg_match($name_re, $box[2], $m) && isset($m[1])) ? (int)$m[1] : 0;
+    }
+    $wanted = array_values(array_unique(array_filter($ids)));
+    $names = ($products !== null && $wanted) ? call_user_func($products, $wanted) : array();
+    // From the last box to the first, so the offsets before it stay right.
+    foreach (array_reverse($boxes, true) as $i => $box) {
+        $product = isset($names[$ids[$i]]) ? trim((string)$names[$ids[$i]]) : '';
+        $label = ($product !== '') ? lang(array('string' => 'Quantity of {var:1}', 'vars' => array($product))) : lang('Quantity');
+        $tag = preg_replace('~\saria-label(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'))?(?=[\s/>])~i', '', $box[1]);
+        $tag = substr($tag, 0, 6) . ' aria-label="' . h($label) . '"' . substr($tag, 6);
+        $html = substr_replace($html, $tag, $box[0], strlen($box[1]));
+    }
+    return $html;
+}
+
+// The names the cart shows for order lines $ids, by line id: the product's
+// short description, else its name, else the name stored with the line.
+function pg_sw_order_line_names($ids)
+{
+    $out = array();
+    $ids = implode(',', array_map('intval', $ids));
+    if ($ids === '') return $out;
+    $rows = db_items(
+        "SELECT order_items.id, order_items.product_name, products.name, products.short_description
+         FROM order_items
+         LEFT JOIN products ON products.id = order_items.product_id
+         WHERE order_items.id IN ($ids)"
+    );
+    foreach ($rows as $r) {
+        foreach (array('short_description', 'name', 'product_name') as $k) {
+            if (trim((string)$r[$k]) === '') continue;
+            $out[(int)$r['id']] = (string)$r[$k];
+            break;
+        }
+    }
+    return $out;
+}
