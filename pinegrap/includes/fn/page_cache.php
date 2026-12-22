@@ -2015,7 +2015,7 @@ function pg_page_cache_panel_sub_actions()
         'designer' => array(
             'key' => 'sub_action',
             'dirty' => array('form_adopt', 'page_detach', 'page_delete', 'import_paste', 'design_publish',
-                'design_rename', 'design_delete', 'template_setup', 'theme_save', 'theme_look_save', 'theme_palette_save',
+                'design_rename', 'design_delete', 'template_setup', 'site_legal_setup', 'theme_save', 'theme_look_save', 'theme_palette_save',
                 'collection_pages', 'cleanup_remove', 'record_new_create', 'ai_set_apply', 'ai_set_revert', 'ai_apply_page'),
             'clean' => array('presence', 'leave', 'lock_release', 'note_save', 'notes_fetch', 'form_fields',
                 'design_targets', 'selectable_pages', 'page_load', 'import_fragment', 'seo_check',
@@ -2122,8 +2122,8 @@ function pg_page_cache_announce_dirties($event)
 /**
  * Whether a Workspace proposal the Workspace applied (ws_change_write())
  * changed what pages show: a page, a file, a product, a product group or a
- * variant set, an offer (prices), a form record, a calendar event, and the
- * assistants' writes: a comment published, hidden or answered, a form's
+ * variant set, a product attribute, an offer (prices), a form record, a
+ * calendar, its event or an event location, and the assistants' writes: a comment published, hidden or answered, a form's
  * page (taken back to the bin), a draft published, a page's text, a
  * translation, a menu item, a short link (a stored 404 under its name). A
  * new page or record (a draft), a new product (not on sale), a folder,
@@ -2145,7 +2145,7 @@ function pg_page_cache_ws_change_dirties($type, $done)
         return false;
     }
 
-    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
+    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
         'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link'), true);
 }
 

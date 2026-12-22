@@ -15,7 +15,7 @@ description: Which writes make every page the file cache keeps old (PR #1402): t
 - `tests/page_cache_test.php` reads every top-level `case` of those handlers and fails while one is in neither list: a new sub-action is sorted on purpose.
 - `mcp.php`: every tool call is a POST. The send hook of `pg_mcp_route_run()` (behind tool calls, resource reads and prompts) asks `pg_page_cache_mcp_dirties()`: the route's method writes, not a dry run, answer 2xx. Most API resources (products, menus, forms, files) announce nothing or call `pg_announce()` without its listeners, so the listener alone would miss them.
 - `pg_announce()` of `page.*`, `product.*`, `product_group.*`, `file.*` (`pg_page_cache_announce_dirties()`): reaches the Workspace and any other announcer.
-- `ws_change_write()`, a Workspace proposal applied: `pg_page_cache_ws_change_dirties()` for page, file, product, product group, variant set, offer, form record, calendar event and the assistants' comment, form page, publish, page text and translation writes that answered ok. Not drafts, new products, review dates, redirects. Every `ws_change_write_*` in `includes/workspace/` must be sorted (the test reads them all).
+- `ws_change_write()`, a Workspace proposal applied: `pg_page_cache_ws_change_dirties()` lists the kinds pages show. Not drafts, new products, review dates, redirects, bookings, campaigns, commissions. Every `ws_change_write_*` in `includes/workspace/` must be sorted (the test reads them all).
 - `submit_order.php` when a product sells out; not on every stock decrement, which would empty the cache with each sale.
 
 ## What waits for the TTL?
