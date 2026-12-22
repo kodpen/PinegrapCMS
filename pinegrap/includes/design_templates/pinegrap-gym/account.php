@@ -136,6 +136,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for Training Notes; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory members see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on Getting Here: a door, a car park, a meeting point for runs.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -196,7 +197,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: Training Notes and the staff directory.
+// The staff's forms: Training Notes, the staff directory and the places of
+// the map.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -243,6 +245,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the Getting Here page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Gym Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the Getting Here page.'),
+        'confirmation_page_id' => '{{tab:location}}',
+        'sample_records'       => $places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -560,6 +572,29 @@ $account_widgets = array(
             $field('gy-post-cover', lang('Cover Image'), pg_cf_with_role($file('gy-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('gy-post-content', lang('Content'), $textarea('gy-post-content', 'content', 14)),
             $submit(lang('Publish'), 'btn btn-primary px-4'),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the Getting Here page's map; the coordinates put its marker
+    // on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('gy-place-name', lang('Name'), $input('gy-place-name', 'text', 'name', 'off'), '')), '6'),
+                $col(array($field('gy-place-phone', lang('Phone'), $input('gy-place-phone', 'tel', 'phone', 'off', false), '')), '6'),
+                $col(array($field('gy-place-address', lang('Address'), $input('gy-place-address', 'text', 'address', 'off'), ''))),
+                $col(array($field('gy-place-hours', lang('Hours'), $input('gy-place-hours', 'text', 'hours', 'off', false), ''))),
+                $col(array($field('gy-place-lat', lang('Latitude'), $input('gy-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))), '')), '6'),
+                $col(array($field('gy-place-lng', lang('Longitude'), $input('gy-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))), '')), '6'),
+            ), '3', '', 'mb-3'),
+            $field('gy-place-way', lang('How to get there'), $textarea('gy-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

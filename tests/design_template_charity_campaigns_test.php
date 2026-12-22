@@ -64,7 +64,10 @@ function test_charity_campaigns_pages_and_widgets()
 {
 	$d = _test_charity_campaigns_load();
 	pg_assert_same(array('campaigns', 'campaign', 'campaign_new'), array_keys($d['pages']));
-	pg_assert_same(array('campaign_form', 'campaigns_list', 'home_campaigns', 'campaign_detail', 'campaign_updates'), array_keys($d['part']['widgets']));
+	$widgets = array_keys($d['part']['widgets']);
+	$work = array_filter($widgets, function ($key) { return strpos($key, 'work_') === 0; });
+	pg_assert_same(5, count($work), 'a list per cause for our work');
+	pg_assert_same(array('campaign_form', 'campaigns_list', 'home_campaigns', 'campaign_detail', 'campaign_updates'), array_values(array_diff($widgets, $work)));
 	foreach ($d['pages'] as $key => $p) pg_assert_false(isset($p['requires']), "$key stands without the shop");
 	foreach ($d['part']['widgets'] as $key => $w) pg_assert_false(isset($w['requires']), "widget $key stands without the shop");
 	pg_assert_same('private', $d['pages']['campaign_new']['folder'], 'only the staff add campaigns');
