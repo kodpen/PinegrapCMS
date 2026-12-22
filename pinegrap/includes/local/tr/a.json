@@ -7067,6 +7067,7 @@
     "An HTML page or a project": "Bir HTML sayfası ya da bir proje",
     "An HTML page or a project archive; its pages become tabs.": "Bir HTML sayfası ya da proje arşivi; sayfaları sekme olur.",
     "An HTML project (pages plus their CSS, JavaScript, images and fonts) becomes a design: every HTML file a page, the files under Import / project name. The editor opens on it when the import is done.": "Bir HTML projesi (sayfalar ve CSS, JavaScript, görsel, yazı tipi dosyaları) tasarıma dönüşür: her HTML dosyası bir sayfa, dosyalar Import / proje adı altında. İçe aktarma bitince editör onunla açılır.",
+    "An Hour Behind the Scenes": "Sahne Arkasında Bir Saat",
     "An SMS answer can be sent for {var:1} days {var:2} h more.": "SMS ile yanıt {var:1} gün {var:2} saat daha gönderilebilir.",
     "An SMS answer can be sent for {var:1} h {var:2} min more.": "SMS ile yanıt {var:1} saat {var:2} dakika daha gönderilebilir.",
     "An SMS answer can be sent for {var:1} min more.": "SMS ile yanıt {var:1} dakika daha gönderilebilir.",

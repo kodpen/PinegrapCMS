@@ -462,7 +462,7 @@ $map_places = array(
 $calendar_events = array(
     array('name' => lang('Meet the Company'), 'day' => 6, 'start' => '18:00', 'minutes' => 45,
         'description' => lang('The actors and the director talk about the play before the curtain goes up. Bring your questions.')),
-    array('name' => lang('Backstage Tour'), 'day' => 11, 'start' => '11:00', 'minutes' => 60,
+    array('name' => lang('An Hour Behind the Scenes'), 'day' => 11, 'start' => '11:00', 'minutes' => 60,
         'description' => lang('Under the stage, up to the lights and through the wardrobe, with one of our stage managers.')),
     array('name' => lang('New Play Reading'), 'day' => 17, 'start' => '19:00', 'minutes' => 120,
         'description' => lang('A play nobody has seen yet, read aloud by our company in the Studio, with a drink afterwards.')),

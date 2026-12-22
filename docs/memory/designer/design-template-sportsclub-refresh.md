@@ -11,11 +11,11 @@ description: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club 
 - Ratings: the `product` page's comments take `rating` (label Review, signed in, published at once, the club told by e-mail, no e-mail page); `product_reviews` (newest first, threaded, one answer, 10 a page, `requires` ecommerce) sits under the product in a `#reviews` section that fades in. Drawn with the template's own `$comment_thread`.
 
 ## What does Publish set up?
-- `features`: forms, commerce, calendars, tickets.
+- `features`: forms, commerce, calendars, tickets, and maps and site_push since 2.2.0.
 - `booking`: "Trial training session" 90 min and "Youth taster session" 60 min, both free; the publisher's hours Monday to Thursday 17:00 to 21:30, Friday 17:00 to 20:30, Saturday 09:00 to 12:00, near the teams' training nights.
 
-## What is still missing?
-- The calendar opens empty: a template has no key for sample calendars or events, so the staff add them under Calendars (named under "Needs from the designer" in #13502, as theatre's TR13 did).
+## What came later?
+- 2.2.0 added sample events, the map, Favourites and match-day notifications: [[design-template-sportsclub-map-favourites]].
 - Turkish: "trial" reads "seçme" (the registrations test checks it), so the booking page is "Seçme Antrenmanı Ayırtın".
 
 Related: docs/memory/designer/design-template-sportsclub.md, docs/memory/designer/design-template-booking.md, docs/memory/designer/design-template-features.md
