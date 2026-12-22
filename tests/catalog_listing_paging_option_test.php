@@ -109,6 +109,8 @@ function test_catalog_paging_designer_twins()
 	pg_assert_contains("['catalog_item_is_featured',", $js, 'the flag is offered');
 	pg_assert_contains('data-sw-cfg="pagination" data-sw-cfg-kind="bool"\' + (_swCatalogPagingOn(_cfg)', $js, 'the switch');
 
+	pg_assert_contains("'.pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }'", $js, 'an item in a wrapper without a box fades itself');
+
 	$out = array();
 	$code = 1;
 	@exec('node --version 2>&1', $out, $code);

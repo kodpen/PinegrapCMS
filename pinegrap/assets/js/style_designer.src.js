@@ -9225,6 +9225,11 @@ const StyleDesigner = (function () {
         // A faded wrapper already says it; its children are not faded twice.
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off { opacity:1; filter:none; }',
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off > .sd-chip-row > .sd-chip-off { display:none; }',
+        // A pagination's items sit in wrappers without a box (display:contents),
+        // which opacity does not reach: the item itself is faded.
+        '.pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }',
+        '.pagination > .sd-wrap.sd-binding-off.sd-selected > ' + _SD_FX_EL + ' { opacity:.75; filter:none; }',
+        '.sd-wrap.sd-binding-off .pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:1; filter:none; }',
         // The chip row (_sdChipRow()): a value condition, a form field's
         // "Shown when" and a switched-off feature, in the flow at the top of
         // the wrapper. It wraps, and a chip that does not fit ends in "…"
