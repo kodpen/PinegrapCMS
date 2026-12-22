@@ -171,8 +171,27 @@
 
     var TOKEN = /<([@#])([a-z_]+):([0-9]{1,10})>/g;
 
-    function chipNode(token, shown, iconName) {
+    // The names of the tags the boxes of this page were given, token → name:
+    // a card (a checklist, a table) keeps its text as markup, and its summary
+    // and its window name the tags in it from here.
+    var tagNames = {};
+
+    // A tag's words: its name behind the sigil, the tag itself when nothing
+    // named it. A message pointed at reads as the channel draws it ("Message
+    // #5"), without a sigil in front.
+    function tagWords(token, shown) {
         var sigil = token.charAt(1);
+
+        if (shown && shown !== token) {
+            tagNames[token] = shown;
+        } else {
+            shown = tagNames[token] || '';
+        }
+
+        return ((token.slice(2, 10) === 'message:') && shown) || ((String(shown || '').charAt(0) === sigil) ? shown : sigil + (shown || token));
+    }
+
+    function chipNode(token, shown, iconName) {
         var type = token.slice(2, token.indexOf(':'));
         var chip = el('span', 'ws-chip ws-rich-chip ws-chip-' + type);
 
@@ -183,9 +202,7 @@
             chip.appendChild(icon(iconName));
         }
 
-        // A message pointed at reads as the channel draws it ("Message #5"),
-        // without a sigil in front.
-        chip.appendChild(document.createTextNode(((type === 'message') && shown) || ((String(shown || '').charAt(0) === sigil) ? shown : sigil + (shown || token))));
+        chip.appendChild(document.createTextNode(tagWords(token, shown)));
 
         return chip;
     }
@@ -1519,6 +1536,8 @@
     function markupNodes(blocks, labels, removeLabel) {
         var fragment = document.createDocumentFragment();
 
+        Object.keys(labels || {}).forEach(function (token) { tagWords(token, labels[token]); });
+
         blocks.forEach(function (block, index) {
             if (block.kind === 'text') {
                 inlineNodes(block.markup, labels, fragment);
@@ -1945,7 +1964,9 @@
         words.appendChild(el('b', '', summary.label));
 
         if (summary.preview) {
-            words.appendChild(el('span', '', summary.preview));
+            words.appendChild(el('span', '', summary.preview.replace(TOKEN, function (token) {
+                return tagNames[token] ? tagWords(token, '') : token;
+            })));
         }
 
         card.appendChild(words);

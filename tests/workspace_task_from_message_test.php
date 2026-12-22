@@ -173,3 +173,28 @@ function test_workspace_task_from_message_words_are_no_tag()
 	pg_assert_same(array('markup' => '- [x] pack', 'labels' => array()), $read[1]);
 	pg_assert_same('', $read[2]['markup']);
 }
+
+// A checklist or a table is a card that keeps its text as markup: its
+// summary names the tags from the names the box was given.
+function test_workspace_task_from_message_card_summary_names_tags()
+{
+	$words = workspace_editor_lists_test_function('tagWords');
+	pg_assert_true($words !== '', 'tagWords() is found');
+	pg_assert_contains('summary.preview.replace(TOKEN', workspace_editor_lists_test_function('blockNode'));
+	pg_assert_contains('tagWords(token, labels[token])', workspace_editor_lists_test_function('markupNodes'));
+	pg_assert_contains('tagWords(token, shown)', workspace_editor_lists_test_function('chipNode'));
+
+	$answer = workspace_task_from_message_test_node("var tagNames = {};\n" . $words . "\nconsole.log(JSON.stringify([\n"
+		. "  tagWords('<#order:5>', '<#order:5>'), tagWords('<#order:5>', 'Order #15'), tagWords('<#order:5>', '<#order:5>'),\n"
+		. "  tagWords('<@user:7>', '@Ada'), tagWords('<@user:7>', ''), tagWords('<#message:3>', 'Message #3')]));\n");
+
+	if ($answer !== null) {
+		pg_assert_same(array('#<#order:5>', '#Order #15', '#Order #15', '@Ada', '@Ada', 'Message #3'), $answer);
+	}
+}
+
+// A message that is one record's card is titled by the record alone.
+function test_workspace_task_from_message_title_leaves_card_details_out()
+{
+	pg_assert_contains('.ws-tag-card-status, .ws-tag-card-meta', workspace_task_from_message_test_method('written'));
+}
