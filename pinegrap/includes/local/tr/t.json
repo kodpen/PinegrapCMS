@@ -8251,6 +8251,7 @@
     "The row at the bottom of the table, such as the one added last.": "Tablonun en altındaki satır, örneğin en son eklenen.",
     "The row could not be saved.": "Satır kaydedilemedi.",
     "The row could not be written in the table “{var:1}”.": "Satır “{var:1}” tablosuna yazılamadı.",
+    "The row has nothing that names a contact, so it was not imported.": "Satırda bir kişiyi belirten hiçbir şey yok, bu yüzden içe aktarılmadı.",
     "The row is a photo (1 or empty)": "Satır bir fotoğraf (1 veya boş)",
     "The row is an album (1 or empty)": "Satır bir albüm (1 veya boş)",
     "The row names nobody.": "Satır kimseyi belirtmiyor.",

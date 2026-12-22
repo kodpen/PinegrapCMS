@@ -95,3 +95,25 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
 
     return array('value' => '0.00', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is not a commission rate from 0 to 100, so it was left empty.', 'vars' => array($heading, $text))));
 }
+
+/**
+ * Whether the row would make a contact with nothing in it: no value in any
+ * column the import knows, a permission, a date or a commission rate alone
+ * not counting. Asked after a refused address was emptied.
+ *
+ * @param array $row          the cells by file column
+ * @param array $column_names file column index => contacts column
+ * @return bool
+ */
+function pg_contact_import_row_empty($row, $column_names)
+{
+    $flags = pg_import_contact_yes_no_columns() + array('expiration_date' => true, 'affiliate_commission_rate' => true);
+
+    foreach ($column_names as $key => $column) {
+        if (!isset($flags[$column]) && (trim((string) ($row[$key] ?? '')) !== '')) {
+            return false;
+        }
+    }
+
+    return true;
+}

@@ -133,3 +133,28 @@ function test_import_contacts_takes_only_a_commission_rate_from_0_to_100()
 	pg_assert_same(pg_import_contact_value('first_name', ' Ada ', 50, 'Ad'), pg_contact_import_value('first_name', ' Ada ', 50, 'Ad'), 'every other cell is read as before');
 	pg_assert_contains('$read = pg_contact_import_value($column,', import_contacts_hunt_source(), 'the screen uses it');
 }
+
+// A total line, a note beside the table, or a row whose only value was a
+// refused address became a contact with nothing in it.
+function test_import_contacts_makes_no_empty_contact()
+{
+	pg_assert_true(function_exists('pg_contact_import_row_empty'), 'a row is asked before it is stored');
+
+	if (!function_exists('pg_contact_import_row_empty')) {
+		return;
+	}
+
+	$columns = array(0 => 'email_address', 1 => 'first_name', 3 => 'opt_in', 4 => 'expiration_date', 5 => 'affiliate_commission_rate');
+
+	pg_assert_true(pg_contact_import_row_empty(array('', '', 'Total: 1'), $columns), 'only a column the import does not know');
+	pg_assert_true(pg_contact_import_row_empty(array('', ' ', '', '1', '0000-00-00', '0.00'), $columns), 'a permission, a date or a rate names nobody');
+	pg_assert_false(pg_contact_import_row_empty(array('a@example.com'), $columns), 'an address is a contact');
+	pg_assert_false(pg_contact_import_row_empty(array('', 'Ada', '', '1'), $columns), 'a name is a contact');
+	pg_assert_false(pg_contact_import_row_empty(array('0' => '', 1 => '0'), $columns), 'a 0 is a value');
+
+	$source = import_contacts_hunt_source();
+	$asked = strpos($source, 'if (pg_contact_import_row_empty($row, $column_names)) {');
+	pg_assert_true($asked !== false, 'the screen asks');
+	pg_assert_true($asked > strpos($source, "\$row[\$email_address_key] = \$email_address['value'];"), 'after a refused address is emptied');
+	pg_assert_true($asked < strpos($source, "switch (\$_POST['import_mode'])"), 'before the row is stored');
+}
