@@ -2497,6 +2497,28 @@ function pg_optimize_refusal($file, $erp, $binned)
 }
 
 /**
+ * Whether Resize has nothing to do: the picture is optimized and its longer
+ * edge is within the trigger, the engine's own test
+ * (pg_process_image_file()'s resize_trigger). Encoding it again would only
+ * cost another generation of compression. A size that could not be read
+ * leaves the answer to the engine. Pure.
+ *
+ * @param mixed $optimized files.optimized
+ * @param int   $width     pixels, as the file on the disk has them
+ * @param int   $height
+ * @param int   $trigger   the longest edge that is left as it is
+ * @return bool
+ */
+function pg_optimize_resize_done($optimized, $width, $height, $trigger)
+{
+    if (!$optimized || ((int) $width < 1) || ((int) $height < 1)) {
+        return false;
+    }
+
+    return max((int) $width, (int) $height) <= max(1, (int) $trigger);
+}
+
+/**
  * The answer for a picture the image optimizer left alone, by the reason
  * pg_process_image_file() gave. Each reason is a different thing to do
  * about it, so each gets its own sentence; one catch-all sentence sends

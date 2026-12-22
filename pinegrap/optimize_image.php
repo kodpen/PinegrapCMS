@@ -111,6 +111,24 @@ function optimize_image($file_id, $mode = 'optimize', $limits = array()) {
     $max_dimension = isset($limits['max_dimension']) ? (int) $limits['max_dimension'] : (int) $settings['file_max_dimension'];
     $resize_trigger = isset($limits['resize_trigger']) ? (int) $limits['resize_trigger'] : (int) $settings['file_resize_trigger'];
 
+    if ($resize) {
+        $edges = is_file($file['path']) ? @getimagesize($file['path']) : false;
+
+        if (is_array($edges) && pg_optimize_resize_done($file['optimized'], $edges[0], $edges[1], $resize_trigger)) {
+            return array(
+                'status' => 'success',
+                'message' => lang(array(
+                    'string' => '{var:1} is already as small as we can make it.',
+                    'vars'   => $file['name'])),
+                'bytes_before' => (int) $file['size'],
+                'bytes_after' => (int) $file['size'],
+                'width' => (int) $edges[0],
+                'height' => (int) $edges[1],
+                'resized' => false,
+                'changed' => false);
+        }
+    }
+
     $report = pg_process_image_file($file['path'], $resize
         ? array(
             'max_dimension'  => $max_dimension,
