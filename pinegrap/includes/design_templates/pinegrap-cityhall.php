@@ -233,7 +233,7 @@ return array(
     'events'      => array(
         'calendar' => lang('City Calendar'),
         'items'    => array(
-            array('name' => lang('Council session'), 'day' => 6, 'start' => '18:00', 'minutes' => 150,
+            array('name' => lang('Council session'), 'day' => 6, 'start' => '14:00', 'minutes' => 150,
                 'description' => lang('Open to the public in the council chamber. The agenda is published as a notice a week before.')),
             array('name' => lang('Concert in the City Hall foyer'), 'day' => 10, 'start' => '19:30', 'minutes' => 90,
                 'description' => lang('An hour of chamber music by the students of the city conservatory, free of charge.')),
