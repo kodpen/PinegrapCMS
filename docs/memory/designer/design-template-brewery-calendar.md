@@ -8,10 +8,10 @@ description: Craft Brewery template 2.1.0 (TR23): the calendar page of tastings 
 - `calendar_event` (public, out of the sitemap) with the `calendar_event` widget (`calendar_event_view`). Both widgets keep the editor's layout (`'tree' => 'starter'`); the page wraps each in a node with `$fade_in`, and the tasting box rises.
 - Links: the events page ("See the month in the calendar") and the footer's Visit Us list ("Calendar", after Events).
 - Home: after the guests' reviews, a `div` named "Google Reviews" holding only the `google_reviews` widget (in `pages_public.php`, its only widget). Its tree is the brewery's own: the `$section_header` look with the rating in `pbw-display`, review cards as the testimonial figures (`rounded-4`, `pbw-quote`), the time linking the review, Google's attribution, all under `has_reviews` ([[google-reviews-widget]]).
-- `features`: `forms`, `calendars` ([[design-template-features]]). Not `commerce`: the template stands without the shop.
+- `features`: [[design-template-brewery-club-tickets]].
 
 ## Where do the calendar's events come from?
-- From Calendars, where the brewery adds its tastings and events. The installer makes no calendar event, so a new site shows an empty month with the empty message until one is added.
+- From Calendars, where the brewery adds its tastings and events. Publish makes four sample ones on a site with none to come ([[design-template-brewery-club-tickets]]).
 - The taproom events (`events`, `event`, the Taproom Events collection) stay as they were: the calendar does not read them.
 
 ## What happens to sites made from an older version?

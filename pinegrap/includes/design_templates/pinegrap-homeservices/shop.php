@@ -16,7 +16,9 @@
  * from the same figures the page writes with $money(), so the page and the
  * cart show one amount. A care plan is a set of visits booked later and a
  * gift card is sent by e-mail, so the products are not shippable and the
- * checkout asks for no delivery address.
+ * checkout asks for no delivery address. A plan with 'renews' is a
+ * recurring product: the card is charged again each period until the
+ * customer cancels it under My Account.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,7 +38,7 @@ $shop_pages = array();
 // by its SKU, in the order of $care_plans.
 $plan_products = array();
 foreach ($care_plans as $key => $p) {
-    $plan_products[] = array(
+    $product = array(
         'sku'         => $p['sku'],
         'title'       => $p['title'],
         'description' => $p['text'],
@@ -45,6 +47,8 @@ foreach ($care_plans as $key => $p) {
         'featured'    => $key === 'home_care',
         'keywords'    => lang('care plan, maintenance, home, gift card, service'),
     );
+    if (isset($p['renews'])) $product['recurring'] = array('period' => $p['renews']);
+    $plan_products[] = $product;
 }
 $sample_plan_title = $plan_products[0]['title'];
 $catalog = array(
@@ -52,6 +56,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('A care plan runs for a year from the order; book each of its visits on the days that suit you.'),
+        lang('A plan renewed yearly is charged again each year until you cancel it under My Account.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code, and is valid for a year.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
@@ -92,6 +97,13 @@ $shop_pages[] = array(
                     $col(array(
                         $section_header(lang('How it works'), lang('A plan, then the visits')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $plan_steps),
+                        $el('div', 'd-flex gap-3 p-4 rounded-3 bg-body border mt-4', lang('Yearly Renewal'), array(
+                            $icon('bi-arrow-repeat', 'fs-4 text-primary'),
+                            $el('div', '', lang('Text'), array(
+                                $heading('h3', lang('Rather not think about it each year?'), 'phs-display h6 mb-1'),
+                                $para(lang('Choose Home Care Plan, Renewed Yearly: your card is charged once a year and the plan carries on until you cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                            )),
+                        ), $searchable('hs-yearly-renewal', lang('subscription, auto-renew, yearly payment, cancel'))),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 rounded-3 bg-body border', lang('Box'), array(
@@ -150,7 +162,8 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 
 // A plan's card of the listing: a house with a tick (the same for every
 // product the listing repeats it for), its name (the link to its page),
-// its price and Add to cart.
+// what it covers, its price with the reference price a sale must show, and
+// Add to cart.
 $plan_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $money) {
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-3 phs-lift', lang('Product Card'), array(
@@ -160,8 +173,15 @@ $plan_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                     $link($v['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $v['description']), $bind('__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($v['price']), 'phs-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($money($v['price']), 'phs-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($money($v['price']), '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),

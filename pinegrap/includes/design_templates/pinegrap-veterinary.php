@@ -7,12 +7,12 @@
  * and what owners say; the services with a page per service, the pets
  * (dogs, cats, rabbits and small pets, birds), the emergency and
  * out-of-hours page, the new clients' first visit, the pet health plans,
- * the practice, the questions and getting here; the vets with a page each
+ * the practice, the questions and getting here with a map; the vets with a page each
  * and online booking of a free time; an appointment request and a health
  * plan sign-up request the owner follows from their account, with the
- * status and the reception's answers; the health plans and a few pet care
- * products in the shop when the shop is on, each product with its
- * reviews and stars; a contact page whose messages become conversations,
+ * status and the reception's answers; the health plans, charged monthly or
+ * paid by the year, and a few pet care products when the shop is on, each
+ * product with its reviews and stars, and the visitor's favourites; a contact page whose messages become conversations,
  * Pet Care Articles (the blog, filtered by the pet) with its post page, a
  * newsletter, the sign-in and account pages, a staff area (the new vet form, the appointment and health plan requests, the
  * blog and staff directory forms), a help centre that searches the whole
@@ -32,9 +32,10 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the practice sends the newsletter to it by
- * hand. With the shop on it also gets the Health Plans and Pet Care groups
- * and their products ('catalog', _pg_tpl_catalog()); only the shop pages
- * need the shop, and the shared parts never link them.
+ * hand. With the shop on it also gets the Health Plans, Monthly Health Plans
+ * and Pet Care groups and their products ('catalog', _pg_tpl_catalog()).
+ * Without the shop its pages and listings are left out, and the footer and
+ * the account menu leave out their links.
  *
  * A vet is a record of the Vets form, a collection: the staff add one on
  * the new vet page and the list shows it at once. An appointment request
@@ -211,11 +212,12 @@ $veterinary_css = implode("\n", array(
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     // Switched on at the first Publish where they are off: the forms the
-    // requests, the vets and the contact page are, and the shop the plans,
-    // the pet care products and their reviews are sold in.
-    'features'    => array('forms', 'commerce'),
+    // requests, the vets and the contact page are, the shop the plans, the
+    // pet care products and their reviews are sold in, and the map on the
+    // getting here page.
+    'features'    => array('forms', 'commerce', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -237,7 +239,7 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 125,
     'icon'        => 'bi-heart-pulse',
-    'description' => lang('A small-animal veterinary practice: the services with a page each, the pets it treats, emergencies and out-of-hours care, the vets, pet health plans, appointment and health plan requests the owner follows from their account, online booking of a free time, health plans and pet care products with the shop on, Pet Care Articles, a newsletter, an inbox, a staff area and a help centre that searches the whole site.'),
+    'description' => lang('A small-animal veterinary practice: the services with a page each, the pets it treats, emergencies and out-of-hours care, the vets, pet health plans, appointment and health plan requests the owner follows from their account, online booking of a free time, health plans paid by the month or the year and pet care products with the shop on, a map of the practice, Pet Care Articles, a newsletter, an inbox, a staff area and a help centre that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -253,8 +255,8 @@ return array(
     'highlights'  => array(
         lang('The services with a page each and their prices, the pets the practice treats, and the vets with a page each the staff add from a form.'),
         lang('Appointment requests and health plan sign-ups with their own page, status and the reception\'s answers, and online booking of a free time.'),
-        lang('An emergency page with the out-of-hours line on every page, a first visit guide for new clients and the pet health plans.'),
-        lang('Health plans and pet care products with the shop on, each product with its owners\' reviews and stars, Pet Care Articles by pet, a newsletter, an inbox, a staff area and a help centre.'),
+        lang('An emergency page with the out-of-hours line on every page, a first visit guide for new clients and a map of the practice.'),
+        lang('Health plans that renew every month or are paid by the year and pet care products with the shop on, each product with its owners\' reviews and stars, Pet Care Articles by pet, a newsletter, an inbox, a staff area and a help centre.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -302,7 +304,7 @@ return array(
     // emergency page, each from its block family, then its pvt- rules in
     // the same User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('veterinary-hero', 'veterinary-passport', 'veterinary-ages', 'clinic-care'), $veterinary_css),
+        'css'   => pg_design_template_user_styles(array('veterinary-hero', 'veterinary-passport', 'veterinary-ages', 'clinic-care', 'locations-map'), $veterinary_css),
         'fonts' => json_encode($veterinary_fonts),
     ),
 );

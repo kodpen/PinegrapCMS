@@ -141,6 +141,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-person-video3', lang('Job Applications'), lang('Every application with its showreel and CV. Answer below each one.'), '{{page:staff_applications}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a story; it appears in the Journal as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the studio page: an entrance, a loading dock, a car park.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory clients see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
@@ -248,6 +249,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the studio page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Studio Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the studio page.'),
+        'confirmation_page_id' => '{{tab:studio}}',
+        'sample_records'       => $studio['places'],
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -599,6 +610,29 @@ $account_widgets = array(
             ), '3'),
             $field('fm-staff-bio', lang('A few words'), $textarea('fm-staff-bio', 'bio', 3, false)),
             $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the studio page's map; the coordinates put its marker
+    // on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('fm-place-name', lang('Name'), $input('fm-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('fm-place-phone', lang('Phone'), $input('fm-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('fm-place-address', lang('Address'), $input('fm-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('fm-place-hours', lang('Hours'), $input('fm-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('fm-place-lat', lang('Latitude'), $input('fm-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('fm-place-lng', lang('Longitude'), $input('fm-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('fm-place-way', lang('How to get here'), $textarea('fm-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

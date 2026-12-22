@@ -39,8 +39,6 @@ function _test_vt_load()
 	foreach (array_keys($vets) as $key) $vet_cards[$key] = $vet_card($key);
 	$vet_day_trees = array();
 	foreach (array_keys($vets) as $key) $vet_day_trees[$key] = $vet_days($key);
-	$plan_cards = array();
-	foreach (array_keys($plans) as $key) $plan_cards[$key] = $plan_card($key);
 	$testimonial_cards = array();
 	foreach (array_keys($testimonials) as $n) $testimonial_cards[] = $testimonial_card($n);
 	$out = array(
@@ -77,7 +75,6 @@ function _test_vt_load()
 		'species_cards'     => $species_cards,
 		'vet_cards'         => $vet_cards,
 		'vet_day_trees'     => $vet_day_trees,
-		'plan_cards'        => $plan_cards,
 		'testimonial_cards' => $testimonial_cards,
 		'header'            => $header(),
 		'footer'            => $footer(),
@@ -103,7 +100,7 @@ function _test_vt_trees()
 	$d = _test_vt_load();
 	return array_merge(array($d['header'], $d['footer']), $d['shared'], array_values($d['service_cards']),
 		array_values($d['species_cards']), array_values($d['vet_cards']), array_values($d['vet_day_trees']),
-		array_values($d['plan_cards']), $d['testimonial_cards']);
+		$d['testimonial_cards']);
 }
 
 // The page keys the finished template carries (the plan's pages); a link
@@ -121,7 +118,7 @@ function _test_vt_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 		'email_account_welcome', 'email_password_reset',
 	), $services, _test_vt_shop_keys());
 }
@@ -129,7 +126,7 @@ function _test_vt_page_keys()
 // The pages that exist only with the shop.
 function _test_vt_shop_keys()
 {
-	return array('shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('shop', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order');
 }
 
 function test_veterinary_data_hangs_together()
@@ -239,8 +236,10 @@ function test_veterinary_page_links_name_template_pages()
 function test_veterinary_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_vt_trees());
+	// The favourites are linked only while the shop is on.
+	$shop = defined('ECOMMERCE') && ECOMMERCE;
 	foreach (_test_vt_shop_keys() as $key) {
-		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
+		pg_assert_same($shop && $key === 'favourites', strpos($json, '{{page:' . $key . '}}') !== false, "shared parts link to $key only when it exists");
 	}
 	$d = _test_vt_load();
 	pg_assert_contains('{{page:appointment}}', json_encode($d['header']), 'the header asks for an appointment');
@@ -353,11 +352,6 @@ function test_veterinary_links_choose_in_the_request_forms()
 		pg_assert_true(in_array($q[0]['species'], $l['pet_choices'], true), "pet $key: a Pet answer");
 		$q = _test_vt_query_links($card, 'vets');
 		pg_assert_same($d['species'][$key]['title'], $q[0]['species'], "pet $key: filters the vet list");
-	}
-	foreach ($d['plan_cards'] as $key => $card) {
-		$q = _test_vt_query_links($card, 'plan_join');
-		pg_assert_same(1, count($q), "plan $key: one sign-up link");
-		pg_assert_true(in_array($q[0]['plan'], $l['plan_choices'], true), "plan $key: the link names a Plan answer");
 	}
 }
 

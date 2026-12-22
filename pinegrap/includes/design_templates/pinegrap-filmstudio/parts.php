@@ -157,6 +157,16 @@ $studio = array(
     'email'   => 'studio@example.com',
     'hours'   => lang('Monday to Friday, 9:00 to 19:00'),
     'note'    => lang('An independent production company: we write, shoot, edit, grade and mix in house'),
+    // The first records of the Studio Places collection, on the studio
+    // page's map.
+    'places' => array(
+        array('name' => lang('Studio reception'), 'address' => lang('Harbour Warehouses, Unit 7'),
+            'hours' => lang('Monday to Friday, 9:00 to 19:00'), 'phone' => '+90 555 000 00 00', 'latitude' => '41.0265', 'longitude' => '28.9780',
+            'getting_here' => lang('The door with the red lamp on the quay side; ring once and reception lets you in.')),
+        array('name' => lang('Loading dock'), 'address' => lang('Harbour Warehouses, Unit 7, rear gate'),
+            'hours' => lang('On shoot days, from the call time'), 'phone' => '+90 555 000 00 00', 'latitude' => '41.0268', 'longitude' => '28.9786',
+            'getting_here' => lang('Vans and equipment come in by the rear gate; call ten minutes before you arrive.')),
+    ),
 );
 
 // The services. Each has its own page (service_<key>); the enquiry opens
@@ -1185,6 +1195,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('job_new', lang('New Crew Call')),
                 $item('staff_applications', lang('Job Applications')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

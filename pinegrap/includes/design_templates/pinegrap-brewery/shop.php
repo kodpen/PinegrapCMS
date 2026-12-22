@@ -3,25 +3,27 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Craft Brewery", its shop and the Beer Club: the catalog
- * (the Beer Packs, Glassware and Merch, Gift Cards and Beer Club groups, a
- * product for each item of $packs, $gift_cards and $club_terms), the shop
- * page, the product, cart, checkout and order pages, the order receipt
+ * (the Beer Packs, Glassware and Merch, Gift Cards, Tasting Tickets and
+ * Beer Club groups, a product for each item of $packs, $gift_cards,
+ * $tasting_tickets and $club_terms), the shop page, the product, cart, checkout and order pages, the order receipt
  * e-mail, the Beer Club page with its terms, and the members' area in the
  * club folder (the members' home and the club releases). Included after
  * parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * record pages never link them, so a site without the shop has none of
- * them and no dead link.
+ * Every page and widget here needs the shop: the record pages never link
+ * them and the footer links the parcel's page only while the shop is on, so
+ * a site without the shop has none of them and no dead link.
  *
  * Beer, glassware and merch are posted, so their products are shippable
  * and the checkout asks for a delivery address. A gift card is sent by
- * e-mail and is not shippable. A Beer Club term renews the buyer's
+ * e-mail and is not shippable. A tasting ticket gives a ticket with its code
+ * per place ('gives_tickets', while Tickets is on under Site Settings,
+ * Features), used on any evening the taproom is open. A Beer Club term renews the buyer's
  * membership by its days once its order is paid (membership_days) and is
  * not shipped; the members' pages sit in the club folder, whose access is
- * the membership. A term is bought again to renew: nothing is charged by
- * itself. The prices are parts.php's own: the cards write them with
+ * the membership. One term is charged again every quarter until the member
+ * cancels it under My Account; the others are bought again to renew. The prices are parts.php's own: the cards write them with
  * $money(), the products are made from the same figures, so the page and
  * the cart show one amount.
  *
@@ -44,7 +46,7 @@ $beer_packs = array_diff_key($packs, array_flip($merch_keys));
 $merch_items = array_intersect_key($packs, array_flip($merch_keys));
 
 // ── The catalog ─────────────────────────────────────────────────────────
-// Made once when the template is first opened (_pg_tpl_catalog()): four
+// Made once when the template is first opened (_pg_tpl_catalog()): five
 // groups under the site's top group, each product found again by its SKU.
 $shop_products = function ($items, $more, $featured, $keywords) {
     $out = array();
@@ -67,6 +69,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Beer and glassware are posted within three working days; a gift card is sent by e-mail within one working day, with its code.'),
+        lang('A tasting ticket comes by e-mail with its own code: show it at the bar on any evening the taproom is open.'),
         lang('A Beer Club term starts as soon as the order is paid and opens the members\' area when you sign in with the address you bought it with.'),
         $brewery['adults'],
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
@@ -93,11 +96,21 @@ $catalog = array(
             'products'    => $shop_products($gift_cards, function ($p) { return array('shippable' => false); }, array(),
                 lang('gift card, gift, present, voucher')),
         ),
+        'tastings'   => array(
+            'parent'      => 'root',
+            'title'       => lang('Tasting Tickets'),
+            'description' => lang('A place at a tasting in the taproom, on the evening you choose.'),
+            'products'    => $shop_products($tasting_tickets, function ($p) { return array('shippable' => false, 'gives_tickets' => true); }, array('flight'),
+                lang('tasting ticket, beer tasting, tasting flight, food pairing, taproom')),
+        ),
         'club'       => array(
             'parent'      => 'root',
             'title'       => lang('Beer Club'),
             'description' => lang('A mixed case every month, the first taste of every new beer and the members\' area.'),
-            'products'    => $shop_products($club_terms, function ($p) { return array('shippable' => false, 'membership_days' => $p['days']); },
+            'products'    => $shop_products($club_terms, function ($p) {
+                    return array_merge(array('shippable' => false, 'membership_days' => $p['days']),
+                        isset($p['recurring']) ? array('recurring' => array('period' => $p['recurring'])) : array());
+                },
                 array('year'), lang('beer club, beer subscription, monthly case, membership')),
         ),
     ),
@@ -112,15 +125,15 @@ $shop_steps = array(
     $step(3, lang('We post it'), lang('Canned the week you order and posted within three working days, packed by the brewers.')),
 );
 
-// The shop: the beer packs, the glassware and merch, and the gift cards,
-// each a listing of its group, then how ordering works and the club.
+// The shop: the beer packs, the glassware and merch, the gift cards and the
+// tasting tickets, each a listing of its group, then how ordering works and the club.
 $shop_pages[] = array(
     'key'              => 'shop',
     'requires'         => 'ecommerce',
     'name'             => lang('shop'),
     'folder'           => 'public',
     'title'            => lang('Brewery Shop'),
-    'meta_description' => lang('Order our beer online: mixed cases, six-packs, cases of a single beer, the taproom glass, the crane T-shirt and gift cards.'),
+    'meta_description' => lang('Order our beer online: mixed cases, six-packs, cases of a single beer, the taproom glass, the crane T-shirt, gift cards and tasting tickets.'),
     'tree'             => $page(array(
         $page_header(lang('Brewery Shop'), lang('Our beer at your door, canned the week you order. Fill a case, pick a glass or send a gift card.')),
         $el('section', 'py-5', lang('Beer Packs'), array(
@@ -145,7 +158,14 @@ $shop_pages[] = array(
                 $widget('gift_card_catalog'),
             )),
         ), $searchable('bw-shop-gift-cards', lang('gift card, gift, present, voucher'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Tasting Tickets'), array(
+            $container(array(
+                $section_header(lang('In the taproom'), lang('Tasting tickets')),
+                $para(lang('Pay for your place now and come on any evening the taproom is open; the ticket\'s code is checked at the bar.'), 'lead text-body-secondary mb-4'),
+                $widget('tasting_catalog'),
+            )),
+        ), $searchable('bw-shop-tastings', lang('tasting ticket, beer tasting, tasting flight, food pairing'))),
+        $el('section', 'py-5', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
@@ -153,7 +173,7 @@ $shop_pages[] = array(
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $shop_steps),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Beer Club'), array(
+                        $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Beer Club'), array(
                             $para(lang('Every month, a new case'), 'pbw-eyebrow text-uppercase fw-semibold text-primary mb-1'),
                             $heading('h3', lang('Join the Beer Club'), 'pbw-display h4 mb-3'),
                             $check_list($club_perks, 'list-unstyled small mb-4'),
@@ -198,7 +218,7 @@ $shop_pages[] = array(
             $container(array(
                 $section_header(lang('Join for a term'), lang('Choose your term')),
                 $widget('club_catalog'),
-                $para(lang('A term is bought once: buy it again before it ends to keep your cases coming. Nothing is charged by itself.'), 'small text-body-secondary mt-4 mb-0'),
+                $para(lang('The term renewed every three months is charged again until you cancel it under My Account. The other terms are bought once: buy yours again before it ends to keep your cases coming.'), 'small text-body-secondary mt-4 mb-0'),
             )),
         ), $searchable('bw-club-terms', lang('price, join, three months, six months, twelve months, renew'))),
         $el('section', 'py-5', lang('Members\' Area'), array(
@@ -291,7 +311,7 @@ $shop_pages[] = array(
                 $el('div', 'p-4 rounded-4 bg-primary-subtle d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3', lang('Renewal'), array(
                     $el('div', '', lang('Text'), array(
                         $heading('h2', lang('Keep your cases coming'), 'pbw-display h5 mb-1'),
-                        $para(lang('A term runs for its months. Buy it again before it ends and your next case comes without a gap.'), 'small mb-0'),
+                        $para(lang('A term bought once runs for its months: buy it again before it ends and your next case comes without a gap. A renewed term goes on until you cancel it under My Account.'), 'small mb-0'),
                     )),
                     $link(lang('See the club terms'), '{{page:club}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
@@ -362,7 +382,8 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 };
 
 // A product's card of the listings: its icon, its name (the link to its
-// page), its price and Add to cart. $p is the sample.
+// page), its price, the lowest price of the last 30 days while it is on
+// offer, and Add to cart. $p is the sample.
 $shop_card = function ($p, $icon_name) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $money) {
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 pbw-lift', lang('Product Card'), array(
@@ -372,8 +393,14 @@ $shop_card = function ($p, $icon_name) use ($el, $link, $span, $col, $bind, $ico
                     $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($p['price']), 'pbw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $span($money($p['price']), 'pbw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($money($p['price']), '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -425,6 +452,9 @@ $shop_widgets = array(
 
     'gift_card_catalog' => $shop_listing('shop', 'gift_cards', $shop_card($gift_cards['gift25'], $gift_cards['gift25']['icon']),
         lang('No gift cards on sale right now.')),
+
+    'tasting_catalog'   => $shop_listing('shop', 'tastings', $shop_card($tasting_tickets['flight'], $tasting_tickets['flight']['icon']),
+        lang('No tasting tickets on sale right now. Ask in the taproom for the next tasting.')),
 
     'club_catalog'      => $shop_listing('club', 'club', $shop_card($club_terms['half'], 'bi-box2-heart'),
         lang('No Beer Club terms on sale right now. Ask in the taproom how to join.')),
@@ -534,7 +564,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Beer and glassware are posted within three working days. A gift card comes by e-mail within one working day, with its code. A Beer Club term starts once the payment is confirmed: your first case is posted in the first week of the month, and the members\' area opens when you sign in with this address.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Beer and glassware are posted within three working days. A gift card comes by e-mail within one working day, with its code. A tasting ticket\'s code comes in its own e-mail: show it at the bar. A Beer Club term starts once the payment is confirmed: your first case is posted in the first week of the month, and the members\' area opens when you sign in with this address.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_para($brewery['adults'], 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
             $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),

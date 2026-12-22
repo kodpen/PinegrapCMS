@@ -43,8 +43,6 @@ function _test_dtlt_known()
 		'pinegrap-theatre|gift_card_catalog|Two seats in the stalls for'                 => $card,
 		'pinegrap-theatre|gift_catalog|A gift towards the free and'                      => $card,
 		'pinegrap-theatre|ticket_catalog|Every seat on the ground floor'                 => $card,
-		'pinegrap-veterinary|care_catalog|A soft finger brush, a long'                   => $card,
-		'pinegrap-veterinary|plan_catalog|Two wellness exams, the yearly booster'        => $card,
 	);
 }
 

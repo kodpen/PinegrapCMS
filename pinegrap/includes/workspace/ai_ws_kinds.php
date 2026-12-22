@@ -42,7 +42,8 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    ) + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array());
+    ) + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array())
+        + (function_exists('ws_ai_pk_scopes') ? ws_ai_pk_scopes() : array());
 }
 
 /**
@@ -149,20 +150,21 @@ function ws_ai_wk_kinds()
             'tag'      => '',
             'scope'    => $scopes['plan_item']['scopes'][0],
             'table'    => 'ws_events',
-            'actions'  => array('create'),
+            // Changed and deleted in ai_plan_kinds.php.
+            'actions'  => array('create', 'update', 'delete'),
             'required' => array('start_date'),
             'names'    => array('title'),
             'fields'   => array(
                 'kind'       => array('enum', array_keys(ws_event_kinds()), lang('Kind'), 'kind'),
                 'title'      => array('text', 255, lang('Title'), 'title'),
                 'note'       => array('long', 500, lang('Note'), 'note'),
-                'start_date' => array('date', 0, lang('Start date'), ''),
-                'end_date'   => array('date', 0, lang('End date'), ''),
+                'start_date' => array('date', 0, lang('Start date'), '__start_date'),
+                'end_date'   => array('date', 0, lang('End date'), '__end_date'),
                 'all_day'    => array('bool', 0, lang('All day'), 'all_day'),
-                'start_time' => array('text', 5, lang('Start time'), ''),
-                'end_time'   => array('text', 5, lang('End time'), ''),
+                'start_time' => array('text', 5, lang('Start time'), '__start_time'),
+                'end_time'   => array('text', 5, lang('End time'), '__end_time'),
             ),
-            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, for the person who applies it. start_time and end_time are HH:MM when not all_day; leave and holidays are whole days',
+            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, a new one for the person who applies it. start_time and end_time are HH:MM when not all_day; leave and holidays are whole days. update and delete take the id read_module plan_items gave, never a search: its people, customer and video call stay as they are, and a start moved without an end keeps its length. Only its maker, whoever manages the workspace settings or its department\'s lead changes one. delete is asked every time',
         );
     }
 
@@ -212,6 +214,11 @@ function ws_ai_wk_kinds()
     // Notes and note groups (ai_note_kinds.php).
     if (function_exists('ws_ai_nk_kinds')) {
         $kinds += ws_ai_nk_kinds();
+    }
+
+    // The asker's own status and quiet hours (ai_plan_kinds.php).
+    if (function_exists('ws_ai_pk_kinds')) {
+        $kinds += ws_ai_pk_kinds();
     }
 
     return $kinds;
@@ -384,7 +391,8 @@ function ws_ai_wk_plan_data($values)
 
 /**
  * What ws_change_record() adds to a record of these kinds: a table row's
- * cells by column name and its label, whether a flow is switched on.
+ * cells by column name and its label, whether a flow is switched on, a plan
+ * item's days, times and people.
  *
  * @param string $type
  * @param array  $row  as read from the kind's table
@@ -401,6 +409,10 @@ function ws_ai_wk_record_of($type, $row)
 
     if ($type === 'flow_state') {
         $row['__live'] = ((string) $row['status'] === 'live') ? 1 : 0;
+    }
+
+    if ($type === 'plan_item') {
+        $row = ws_ai_pk_record_of($row);
     }
 
     return $row;
@@ -467,6 +479,10 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
             return $checked['ok'] ? '' : (string) $checked['error'];
 
         case 'plan_item':
+            if ($action !== 'create') {
+                return ws_ai_pk_check($viewer, $type, $action, $record, $values);
+            }
+
             $data = ws_ai_wk_plan_data($values);
 
             if (isset($data['error'])) {
@@ -583,12 +599,17 @@ function ws_change_write_flow_state($viewer, $action, $record, $values)
 }
 
 /**
- * A plan item about the person who applies it.
+ * A plan item made, about the person who applies it; one changed or
+ * deleted is written in ai_plan_kinds.php.
  *
  * @return array ok, error, id (the item)
  */
 function ws_change_write_plan_item($viewer, $action, $record, $values)
 {
+    if ($action !== 'create') {
+        return ws_ai_pk_plan_write($viewer, $action, $record, $values);
+    }
+
     $data = ws_ai_wk_plan_data($values);
 
     if (isset($data['error'])) {

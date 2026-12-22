@@ -4,7 +4,7 @@ description: Film Studio template 2.0.0: home, services and project page on the 
 ---
 
 ## Which builders draw the blocks?
-- Version 2.0.0 (`filmstudio-1` #8689 family, then its pages, #8739): the home, the services page and the `project_detail` widget place the Film Studio blocks ([[designer-blocks-filmstudio]]) and the general `timeline-horizontal`; their rules ship through `pg_design_template_user_styles(array('filmstudio-reel', 'filmstudio-credits', 'filmstudio-formats', 'timeline-horizontal'), $filmstudio_css)`.
+- Version 2.0.0 (`filmstudio-1` #8689 family, then its pages, #8739): the home, the services page and the `project_detail` widget place the Film Studio blocks ([[designer-blocks-filmstudio]]) and the general `timeline-horizontal`; their rules ship through `pg_design_template_user_styles(array('filmstudio-reel', 'filmstudio-credits', 'filmstudio-formats', 'timeline-horizontal', 'locations-map'), $filmstudio_css)`.
 - `parts.php`: `$fx($node, $effect)`, `$rise($node, $stagger = 90)` (slide-up on view, 700 ms), `$fade_in($node, $delay = 0)` (fade on view, 800 ms). `$showreel($seed, $title, $frame)` takes the frame's class: the home passes `ratio ratio-16x9` inside `pg-filmstudio-screen`.
 - `pages_public.php`: `$home_reel` (Showreel Hero), `$home_featured` (Title Card and Credits, Night Drive), `$home_timeline` (Timeline: Horizontal over `$process`), `$format_card()` and `$services_formats` (Cuts for Every Screen).
 

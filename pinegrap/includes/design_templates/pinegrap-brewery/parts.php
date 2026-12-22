@@ -153,6 +153,16 @@ $brewery = array(
     'email'    => 'hello@example.com',
     'tours'    => 'tours@example.com',
     'adults'   => lang('Our beers are for adults of legal drinking age. Please drink responsibly.'),
+    // The first records of the Taproom Places collection, on the taproom
+    // page's map.
+    'places' => array(
+        array('name' => lang('The taproom'), 'address' => lang('Harbour Street 12, Old Harbour'),
+            'hours' => lang('Wednesday to Sunday; closed Monday and Tuesday'), 'phone' => '+90 212 555 01 99', 'latitude' => '41.0231', 'longitude' => '28.9742',
+            'getting_here' => lang('At the end of the harbour wall: follow the smell of malt to the brick building with the crane.')),
+        array('name' => lang('Old Harbour ferry pier'), 'address' => lang('Quay Square, Old Harbour'),
+            'hours' => '', 'phone' => '', 'latitude' => '41.0219', 'longitude' => '28.9759',
+            'getting_here' => lang('A short walk: keep the water on your right along the harbour wall until you see the crane.')),
+    ),
 );
 
 // The beer styles, the beers' filter. Each answer's value is its own
@@ -318,11 +328,17 @@ $gift_cards = array(
         'price' => array('USD' => 50, 'EUR' => 50, 'GBP' => 50, 'TRY' => 2000)),
 );
 // The Beer Club's terms (with the shop): each renews the buyer's
-// membership for its days, which opens the members' area. A term is
-// bought again to renew; nothing is charged by itself.
+// membership for its days, which opens the members' area. The three-month
+// term is also sold as one charged again every quarter until the member
+// cancels it ('recurring'); its days cover the longest quarter, so the
+// membership has no gap between two payments. The other terms are bought
+// again to renew.
 $club_terms = array(
     'quarter' => array('sku' => 'BREWERY-CLUB-3', 'days' => 90, 'title' => lang('Beer Club, Three Months'),
         'text'  => lang('A mixed case every month for three months, and the club\'s perks in the taproom.'),
+        'price' => array('USD' => 99, 'EUR' => 92, 'GBP' => 80, 'TRY' => 3300)),
+    'quarter_renewed' => array('sku' => 'BREWERY-CLUB-3-RENEWED', 'days' => 92, 'recurring' => 'Quarterly', 'title' => lang('Beer Club, Renewed Every Three Months'),
+        'text'  => lang('A mixed case every month and the club\'s perks, charged every three months until you cancel it under My Account.'),
         'price' => array('USD' => 99, 'EUR' => 92, 'GBP' => 80, 'TRY' => 3300)),
     'half' => array('sku' => 'BREWERY-CLUB-6', 'days' => 182, 'title' => lang('Beer Club, Six Months'),
         'text'  => lang('Six monthly cases, a club glass and the club\'s perks in the taproom.'),
@@ -330,6 +346,16 @@ $club_terms = array(
     'year' => array('sku' => 'BREWERY-CLUB-12', 'days' => 365, 'title' => lang('Beer Club, Twelve Months'),
         'text'  => lang('Twelve monthly cases, a club glass, a T-shirt and a free brewery tour for two.'),
         'price' => array('USD' => 359, 'EUR' => 333, 'GBP' => 289, 'TRY' => 11900)),
+);
+// The tasting tickets the shop sells: each place gives a ticket with its own
+// code while Tickets is on.
+$tasting_tickets = array(
+    'flight' => array('sku' => 'BREWERY-TASTING-FLIGHT', 'icon' => 'bi-ticket-perforated', 'title' => lang('Tasting Ticket: Guided Flight'),
+        'text'  => lang('Five small glasses poured and explained by a brewer, on any evening the taproom is open. One ticket is one place.'),
+        'price' => array('USD' => 18, 'EUR' => 16, 'GBP' => 14, 'TRY' => 600)),
+    'pairing' => array('sku' => 'BREWERY-TASTING-PAIRING', 'icon' => 'bi-egg-fried', 'title' => lang('Tasting Ticket: Beer and Food Pairing'),
+        'text'  => lang('Five beers with a small plate for each from the taproom kitchen, on any evening the taproom is open. One ticket is one place.'),
+        'price' => array('USD' => 34, 'EUR' => 31, 'GBP' => 27, 'TRY' => 1150)),
 );
 // What a club member gets (the club page and the home).
 $club_perks = array(
@@ -591,7 +617,11 @@ $social_links = function ($class = 'd-flex flex-wrap gap-3') use ($el, $icon, $a
 // phone and the e-mail, the opening hours, the beers by style, the
 // taproom's pages and the brewery's pages; at the bottom the year, the
 // site's name and the words on drinking responsibly.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $styles, $brewery, $hours, $query, $attr, $social_links) {
+// The parcel's page is listed only while the shop, which posts the beer, is
+// on.
+$shop_on   = defined('ECOMMERCE') && ECOMMERCE;
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($shop_on, $track_url, $el, $para, $link, $icon, $span, $heading, $styles, $brewery, $hours, $query, $attr, $social_links) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -641,7 +671,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $styles, $
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-3', lang('Footer Links'), array(
                     $heading('h2', lang('Visit Us'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Taproom'), '{{page:taproom}}', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
                         $link(lang('Calendar'), '{{page:calendar}}', $plain),
@@ -652,7 +682,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $styles, $
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ), $shop_on ? array($link(lang('Track Your Shipment'), $track_url, $plain)) : array())),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
@@ -1063,6 +1093,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('event_new', lang('New Event')),
                 $item('staff_bookings', lang('Tour Bookings')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

@@ -38,7 +38,7 @@ function _test_bws_load()
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
 	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'catalog' => $part['catalog'],
-		'packs' => $packs, 'gift_cards' => $gift_cards, 'club_terms' => $club_terms, 'club_perks' => $club_perks, 'brewery' => $brewery);
+		'packs' => $packs, 'gift_cards' => $gift_cards, 'tasting_tickets' => $tasting_tickets, 'club_terms' => $club_terms, 'club_perks' => $club_perks, 'brewery' => $brewery);
 	return $out;
 }
 
@@ -86,19 +86,20 @@ function test_brewery_shop_pages_and_widgets()
 	pg_assert_same('{{tab:shop}}', $d['widgets']['product_detail']['config']['catalog_listing_page_id'], 'the product page leads back to the shop');
 }
 
-// The catalog: four groups, a product per item of parts.php with its
-// prices; beer and merch shipped, gift cards and club terms not; the terms
-// renew the membership by their days.
+// The catalog: five groups, a product per item of parts.php with its
+// prices; beer and merch shipped, gift cards, tickets and club terms not; the terms
+// renew the membership by their days, one of them charged again by itself.
 function test_brewery_shop_catalog()
 {
 	$d = _test_bws_load();
 	$c = $d['catalog'];
 	pg_assert_same('pinegrap_brewery_catalog', $c['folder'], 'the catalog\'s picture folder');
-	pg_assert_same(array('packs', 'merch', 'gift_cards', 'club'), array_keys($c['groups']), 'the groups');
+	pg_assert_same(array('packs', 'merch', 'gift_cards', 'tastings', 'club'), array_keys($c['groups']), 'the groups');
 	$items = array(
 		'packs'      => array_diff_key($d['packs'], array('glass' => 1, 'shirt' => 1)),
 		'merch'      => array_intersect_key($d['packs'], array('glass' => 1, 'shirt' => 1)),
 		'gift_cards' => $d['gift_cards'],
+		'tastings'   => $d['tasting_tickets'],
 		'club'       => $d['club_terms'],
 	);
 	pg_assert_same(count($d['packs']), count($items['packs']) + count($items['merch']), 'every item of the shop is in a group');
@@ -127,12 +128,15 @@ function test_brewery_shop_catalog()
 			} else {
 				pg_assert_false(isset($p['membership_days']), "$group product $n is no membership");
 			}
+			pg_assert_same($group === 'tastings', !empty($p['gives_tickets']), "$group product $n: only a tasting gives a ticket");
+			pg_assert_same(!empty($item['recurring']), !empty($p['recurring']), "$group product $n: renewed when its term says so");
 		}
 	}
 	pg_assert_same(count($skus), count(array_unique($skus)), 'every SKU once');
 	pg_assert_true(in_array($d['brewery']['adults'], $c['details'], true), 'every product page says the beers are for adults');
 	$listings = array('pack_catalog' => array('shop', 'packs'), 'merch_catalog' => array('shop', 'merch'),
-		'gift_card_catalog' => array('shop', 'gift_cards'), 'club_catalog' => array('club', 'club'));
+		'gift_card_catalog' => array('shop', 'gift_cards'), 'club_catalog' => array('club', 'club'),
+		'tasting_catalog' => array('shop', 'tastings'));
 	foreach ($listings as $key => $l) {
 		$cfg = $d['widgets'][$key]['config'];
 		pg_assert_same($l[0], $d['widgets'][$key]['page'], "$key sits on the {$l[0]} page");
