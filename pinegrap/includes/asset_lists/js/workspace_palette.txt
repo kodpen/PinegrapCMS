@@ -1,3 +1,6 @@
 # assets/js/workspace_palette.min.js
+# The Workspace's search box. The panel's search window it is drawn with
+# comes first.
 
+assets/js/pg_search_window.js
 assets/js/workspace_palette.js

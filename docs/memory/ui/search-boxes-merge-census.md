@@ -6,7 +6,7 @@ module: panel_screens
 
 ## Which files build each?
 - Panel: `pg_panel_backend_search()` (`includes/panel/search.php`, action `backend_search`), chips in `includes/fn/panel_screens.php`, markup `#SearchBox` in `includes/fn/output.php`, script in `backend.src.js`.
-- Workspace: `ws_palette_search()` (`includes/workspace/palette.php`, action `ws_palette`), records from `ws_ref_search()` (`refs.php`), window `workspace_palette.js`, look `.ws-palette-*` in `backend.src.css`.
+- Workspace: `ws_palette_search()` (`includes/workspace/palette.php`, action `ws_palette`), records from `ws_ref_search()` (`refs.php`), box `workspace_palette.js` on the panel's search window (`ui/search-window.md`).
 - Other readers: dashboard "+ Pin" and "Only for" (`pg_dash_cards_personal.js`) ask `backend_search`; `ws_api_search()` (`api_day.php`) asks `ws_palette_search()`.
 
 ## Where does a person enter?
@@ -29,7 +29,7 @@ module: panel_screens
 | Words marked | no | `marked()` |
 | Keys | Tab; Enter does nothing | arrows, Enter; listbox |
 | Before typing | last query and results | last 5 searches |
-| Waiting | spinner | old lines stay, no sign |
+| Waiting | spinner | old lines stay under a spinner |
 | Failed | server's words; Load More again | server's words |
 - Neither has a period, sort, export or row actions.
 
@@ -38,9 +38,9 @@ module: panel_screens
 - Workspace: a member while the module is on (`ws_enabled()`, `screen.php`); each group asks its own screen's rule (`ws_can_read_channel()`, `ws_can_see_task()`), records `ws_ref_types()` and `ws_refs_resolve()`.
 
 ## What is the same and built twice?
-- The window, delay, dropping of late answers, empty and failed states, row (picture, title, detail): `backend.src.js`, `workspace_palette.js`.
+- The window, delay, dropping of late answers, empty and failed states, row (picture, title, detail): `backend.src.js`, `pg_search_window.js`.
 - The queries of the ten shared kinds: `search.php`, `ws_ref_search()`.
-- The I/ı fold: `pg_list_search_fold()` and `ws_fold()`, `pgFoldTR()` and `lower()`.
+- The I/ı fold: `pg_list_search_fold()` and `ws_fold()`.
 - A record's address: `TYPE_META` in the browser, `ws_refs_resolve()` on the server.
 
 ## What differs for a reason?

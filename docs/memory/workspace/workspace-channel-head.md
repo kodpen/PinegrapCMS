@@ -20,7 +20,7 @@ description: The channel header in one line (C1 of workspace-channel-screen.md, 
 - The one-line layout is the channel's alone (`.ws-head-title.ws-head-row`): a discussion's header keeps its name over a line of context, the name cut with an ellipsis; the header of Today holds its name alone, the day standing over its greeting (`workspace-today-page.md`). The first version laid every `.ws-head-title` out in a row, which put a discussion's long title over its people and the overview's date beside its name (#3922).
 
 ## What do search and info open?
-- Search: `searchChannel()` calls `PGWsPalette.open({ scope: 'here' })`; `open(options)` in `workspace_palette.js` starts on the open channel's scope, any other call keeps the scope the person left.
+- Search: `searchChannel()` calls `PGWsPalette.open({ scope: 'here' })`; `open(options)` in `workspace_palette.js` starts on the open channel's scope, any other call searches everywhere.
 - Info: `showMembers()` opens the channel's info beside the conversation (workspace-channel-panels.md). A member's line no longer ends in " · " when they have no title.
 
 ## Why?

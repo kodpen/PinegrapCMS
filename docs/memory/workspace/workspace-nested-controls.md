@@ -9,5 +9,5 @@ description: Why the channel list's pin and the search palette's account link ar
 - "⋯" opens the same `channelActions()` menu (`hooks.channelMenu`); Join is reached by opening the channel, whose screen has its button.
 
 ## Why is the palette's 'Open the account' link out of the Tab order?
-- `addRow()` in `workspace_palette.js` puts the link inside a `role="option"` of a listbox driven by `aria-activedescendant`. Its text joined the option name, and Tab from the search box walked onto a row of links all named 'Open the account'.
-- The link has `tabindex=-1` and `aria-hidden="true"`; `onKey()` opens the account on Shift+Enter when the active line `hasAccount()` (a colleague, not me, with a URL, chat present). The foot hint (`pal_hint`, includes/workspace/palette.php) names Shift+Enter.
+- `accountLink()` in `workspace_palette.js` makes the link, and the search window (`ui/search-window.md`) puts it inside a `role="option"` of a listbox driven by `aria-activedescendant`. Its text joined the option name, and Tab from the search box walked onto a row of links all named 'Open the account'.
+- The link has `tabindex=-1` and `aria-hidden="true"`; the window's `onKey()` hands Shift+Enter to `choose()`, which opens the account when the active line `hasAccount()` (a colleague, not me, with a URL, chat present). The foot hint (`pal_hint`, includes/workspace/palette.php) names Shift+Enter.

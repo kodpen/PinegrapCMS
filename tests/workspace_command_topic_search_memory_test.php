@@ -117,9 +117,11 @@ function test_workspace_command_search_posts_nothing_and_asks_nothing()
 	pg_assert_true($open < strpos($send, "api('ws_send', data)"), 'before anything is sent');
 	pg_assert_true(strpos(substr($send, strpos($send, 'if (searchWords !== null) {'), 300), 'return;') !== false, 'and nothing after it');
 	$palette = workspace_command_tsm_test_js('workspace_palette.js');
-	pg_assert_contains("ui.input.value = options.query;", $palette, 'the palette takes the words');
-	pg_assert_contains("ui.input.setSelectionRange(ui.input.value.length, ui.input.value.length);", $palette, 'the caret at their end, nothing selected');
-	pg_assert_contains("} else {\n                ui.input.select();", $palette, 'opened empty, as before');
+	pg_assert_contains('build().open(options);', $palette, 'the palette hands them to its window');
+	$window = workspace_command_tsm_test_js('pg_search_window.js');
+	pg_assert_contains("ui.input.value = opening.query;", $window, 'the window takes the words');
+	pg_assert_contains("ui.input.setSelectionRange(ui.input.value.length, ui.input.value.length);", $window, 'the caret at their end, nothing selected');
+	pg_assert_contains("} else {\n                    ui.input.select();", $window, 'opened empty, as before');
 
 	pg_assert_same(lang(array('string' => 'Will search #{var:1} for: {var:2}', 'vars' => array('general', '“fatura”'))), ws_command_live_search(null, workspace_command_tsm_test_channel(), 'fatura')['line']);
 

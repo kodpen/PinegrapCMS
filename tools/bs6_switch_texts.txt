@@ -71,13 +71,6 @@ one takes a row of the page grid.
   flex-direction: row;
 >>>
 
-@@ assets/css/backend.src.css
-<<<
-.ws-palette .modal-dialog {
-===
-.ws-palette.dialog {
->>>
-
 The code editor's full-screen switch.
 
 @@ assets/js/codemirror_modal.js
@@ -149,34 +142,7 @@ win.node.querySelector('.modal-content')
 win.node
 >>>
 
-The workspace search box and the flow's share window build their boxes
-apart: the <dialog> is the box.
-
-@@ assets/js/workspace_palette.js
-<<<
-        ui.node = el('div', 'modal fade ws-palette');
-        ui.node.id = 'ws-palette';
-        ui.node.tabIndex = -1;
-===
-        ui.node = el('dialog', 'dialog dialog-lg ws-palette ws-palette-dialog');
-        ui.node.id = 'ws-palette';
->>>
-
-@@ assets/js/workspace_palette.js
-<<<
-        var dialog = el('div', 'modal-dialog modal-lg ws-palette-dialog');
-        var content = el('div', 'modal-content');
-===
-        var content = ui.node;
->>>
-
-@@ assets/js/workspace_palette.js
-<<<
-        dialog.appendChild(content);
-        ui.node.appendChild(dialog);
-
-===
->>>
+The flow's share window builds its box apart: the <dialog> is the box.
 
 @@ assets/js/workspace_flow.js
 <<<

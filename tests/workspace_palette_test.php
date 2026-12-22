@@ -84,19 +84,12 @@ function test_workspace_palette_commands_match_any_case()
 	pg_assert_same(array(), $titles('zzq'), 'nothing that no name starts with');
 }
 
-// The box's keyboard and scope (assets/js/workspace_palette.js): Ctrl+K
-// searches everywhere even after a channel's own search, and Enter opens no
-// line of the words before while the answer to the new ones is on its way.
-function test_workspace_palette_script_scope_and_enter()
+// Ctrl+K searches everywhere even after a channel's own search
+// (assets/js/workspace_palette.js). The keys are the search window's:
+// tests/search_window_js_test.php.
+function test_workspace_palette_script_scope()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js');
 
 	pg_assert_contains("state.scope = (state.here && options && (options.scope === 'here')) ? 'here' : 'all';", $js, 'open() sets the scope every time');
-
-	$enter = substr($js, (int) strpos($js, "if (event.key === 'Enter' && !event.isComposing) {"), 1600);
-
-	pg_assert_contains("if (state.waiting) {\n                return;\n            }", $enter, 'Enter waits while a search is on its way');
-	pg_assert_true(strpos($enter, 'if (state.waiting) {') < strpos($enter, 'choose(state.active);'), 'before a line is chosen');
-	pg_assert_contains("state.waiting = mine;\n\n        k.api('ws_palette', {", $js, 'set as the search is asked');
-	pg_assert_same(2, substr_count($js, "if (mine === state.serial) {\n                state.waiting = 0;"), 'cleared by its answer or its failure');
 }

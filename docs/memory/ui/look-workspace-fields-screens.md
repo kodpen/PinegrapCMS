@@ -12,7 +12,7 @@ description: WL9b: the Workspace PHP screens' fields and the command palette's s
 ## How are the odd ones drawn?
 - The template's Icon field: `label.pg-input` holding the preview `<i id="ws_tpl_icon_preview">` and a bare input (no `form-adorn`, `form-adorn-text` or `form-ghost`); test `test_workspace_template_icon_field()` in `tests/bs6_form_adorn_test.php`.
 - A meeting link's address shown whole is `div.pg-input h-auto py-2` so a long address wraps instead of being cut at 36 px.
-- The command palette's search box (`workspace_palette.js`) is a bare `input.ws-palette-input` in the head, which draws the frame; its rule took flex, appearance, outline and colour that `form-control` gave.
+- The command palette's search box (`pg_search_window.js`) is a bare `input.pg-search-window-input` in the head, which draws the frame; its rule took flex, appearance, outline and colour that `form-control` gave.
 
 ## What stayed, and why?
 - `includes/settings/workspace_team.php`, and the switch rows' help in `calls_settings.php`, `link_preview.php`, `bulk.php`: Site Settings cards, whose row grid matches `.form-label` + `.form-control` and `.form-field > .form-text` (`look-settings-screens.md`, `look-settings-mail-sending.md`).

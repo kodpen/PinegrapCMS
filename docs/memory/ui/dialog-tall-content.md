@@ -22,7 +22,7 @@ description: Every non-full-screen dialog's .dialog-body scrolls by one CSS rule
 ## What did the census find?
 - 66 dialogs lacked the class (60 in markup, 6 built with `el()`). No Bootstrap `.menu` inside a body; pickers/comboboxes: "Set date", Hot contacts › "Remind me", "Book a pickup", Page bundles › "Add a copy of a page".
 - Lists that grow with data (fixed): Barcodes, Modify Pages / Files, Release notes, ERP receipt, order dialogs, Paraşüt invoice, Workspace › New table, designer page pickers, Make template.
-- Own scroll chain, unchanged: `wsf-quick`, `pg-picker`, `pg-pfield-sheet`, `ws-preview-modal`, `sd-settings-main`, `ws-palette`, Site Settings (`pg-settings-modal`), Style guide (`sd-sg-dialog`). Full-screen dialogs, drawers, `.pg-open-sheet` and site pages (Bootstrap 5.3 `.modal`) are outside the rule.
+- Own scroll chain, unchanged: `wsf-quick`, `pg-picker`, `pg-pfield-sheet`, `ws-preview-modal`, `sd-settings-main`, `pg-search-window`, Site Settings (`pg-settings-modal`), Style guide (`sd-sg-dialog`). Full-screen dialogs, drawers, `.pg-open-sheet` and site pages (Bootstrap 5.3 `.modal`) are outside the rule.
 
 ## Does every dialog need a body part?
 - Yes: the rule reaches only `.dialog-body`. A dialog drawn in plain `div.p-5` blocks ran off the screen (#15869, Maintenance scan › "Fix the selected", 49 lines). Recipe: `includes/api/app_mail_send_view.php`.
