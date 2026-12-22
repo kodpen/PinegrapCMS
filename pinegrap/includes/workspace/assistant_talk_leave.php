@@ -112,6 +112,20 @@ function ws_talk_leave_kinds()
         // An attribute's name and label go back as they came; its options
         // reach every product in them, so they and a delete are tier 3.
         'product_attribute' => 'may',
+        // A tax rate and an exchange rate change what every customer pays; the
+        // other settings of the store go back as they came, their amounts and
+        // lists tier 3 fields (ai_store_setting_kinds.php).
+        'tax_zone'             => 'asks',
+        'currency'             => 'asks',
+        'exchange_rates'       => 'asks',
+        'shipping_method'      => 'may',
+        'shipping_zone'        => 'may',
+        'country'              => 'may',
+        'state'                => 'may',
+        'arrival_date'         => 'may',
+        'ship_date_adjustment' => 'may',
+        'verified_address'     => 'may',
+        'referral_source'      => 'may',
         // A menu item and a folder go back as they came; a short link's name
         // and destination are tier 3 fields, its delete is asked
         // (ai_content_kinds.php).

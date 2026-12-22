@@ -3001,6 +3001,26 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'memory':
         case 'mail_reply':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
+        case 'note_keep':
+        case 'note_copy':
+        case 'channel_note':
+        case 'note_word':
+        case 'note_group':
+            return function_exists('ws_ai_nk_check') ? ws_ai_nk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A file posted in a channel, a message's file edited (ai_file_kinds.php).
+        case 'channel_file':
+        case 'message_file':
+            return function_exists('ws_ai_wf_check') ? ws_ai_wf_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The person's own status and quiet hours (ai_plan_kinds.php).
+        case 'own_status':
+        case 'own_quiet_hours':
+            return function_exists('ws_ai_pk_check') ? ws_ai_pk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A campaign, a contact group, an event location (ai_campaign_kinds.php).
+        case 'campaign':
+        case 'contact_group':
+        case 'event_location':
+            return function_exists('ws_ai_campaign_check') ? ws_ai_campaign_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3292,6 +3312,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         if (!isset($types[$type])) {
             return $refuse(lang(array('string' => 'type is one of {var:1}.', 'vars' => implode(', ', array_keys($types)))));
+        }
+
+        // A person's own status and quiet hours, only in their own talk with
+        // an assistant: in a channel they would read as somebody else's.
+        if (in_array($type, ws_ai_pk_own_kinds(), true) && (((int) $task_id !== 0) || !ws_ai_pk_own_talk(ws_channel($channel_id), $asker_id))) {
+            return $refuse(lang('A person\'s own status and quiet hours are changed only in their own talk with the assistant.'));
         }
 
         $action = (string) ($change['action'] ?? 'update');
@@ -3719,6 +3745,16 @@ function ws_change_enum_label($type, $value)
 
     if ($type === 'task') {
         $labels = ws_task_statuses() + ws_task_priorities();
+    }
+
+    // A person's status and its ends as the Status dialog names them.
+    if (($type === 'own_status') && function_exists('ws_person_status_end_options')) {
+        $labels = pg_person_status_kinds() + array('clear' => lang('No status')) + array_column(ws_person_status_end_options(), 1, 0);
+    }
+
+    // A plan item's kind as the planning board names it.
+    if (($type === 'plan_item') && function_exists('ws_event_kinds')) {
+        $labels = ws_event_kinds();
     }
 
     // A return's status as its screen names it.

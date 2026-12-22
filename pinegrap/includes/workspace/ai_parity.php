@@ -280,8 +280,8 @@ function ws_ai_parity()
             'label'  => 'Store settings',
             'area'   => 'store',
             'routes' => array('store.*'),
-            'tools'  => array('read_site'),
-            'step'   => 'PP4',
+            'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
+            'step'   => '',
         ),
         'erp' => array(
             'label'  => 'Accounting',
