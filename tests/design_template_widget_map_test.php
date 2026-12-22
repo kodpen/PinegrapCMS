@@ -40,21 +40,8 @@ function _test_dtwm_known()
 		'pinegrap-boutique|home|product_price'             => 'a catalog product\'s price written by hand',
 		'pinegrap-charity|home|product_price'              => 'a catalog product\'s price written by hand',
 		'pinegrap-charity|our_work|product_cards'          => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|course_data|product_price'       => 'the course page writes the course\'s price by hand',
-		'pinegrap-courses|course_ux|product_price'         => 'the course page writes the course\'s price by hand',
-		'pinegrap-courses|course_web|product_price'        => 'the course page writes the course\'s price by hand',
-		'pinegrap-courses|courses|product_cards'           => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|courses|product_price'           => 'a catalog product\'s price written by hand',
-		'pinegrap-courses|home|product_cards'              => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|home|product_price'              => 'a catalog product\'s price written by hand',
-		'pinegrap-courses|instructors|product_cards'       => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|my_courses|product_cards'        => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|pricing|product_cards'           => 'catalog products drawn as hand-built cards',
-		'pinegrap-courses|pricing|product_price'           => 'a catalog product\'s price written by hand',
 		'pinegrap-coworking|plans|product_cards'           => 'catalog products drawn as hand-built cards',
 		'pinegrap-coworking|plans|product_price'           => 'a catalog product\'s price written by hand',
-		'pinegrap-events|tickets|product_cards'            => 'hand-built cards repeat the listing on the same page',
-		'pinegrap-events|tickets|product_price'            => 'prices repeat the listing on the same page',
 		'pinegrap-florist|bouquets|product_cards'          => 'catalog products drawn as hand-built cards',
 		'pinegrap-florist|bouquets|product_price'          => 'a catalog product\'s price written by hand',
 		'pinegrap-florist|home|product_cards'              => 'catalog products drawn as hand-built cards',
@@ -104,10 +91,11 @@ function _test_dtwm_known()
 	);
 }
 
-// How many entries the list held when the test came in.
+// The most entries the list may hold: 73 when the test came in, less the
+// ones of the templates that left it (Online Courses 11, Events 2).
 function _test_dtwm_known_start()
 {
-	return 73;
+	return 60;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no
