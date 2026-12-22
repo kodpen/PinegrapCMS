@@ -2644,40 +2644,6 @@ var software = {
         return true;
     },
 
-    // Safari on an iPhone or iPad zooms the page in when a field drawn under
-    // 16px takes the focus, and leaves it zoomed. Such a field is drawn at
-    // 16px there; on a page whose viewport starts below 1 everything is
-    // drawn smaller, so it needs more. A field a script adds later is seen
-    // when the finger lands on it, before it takes the focus.
-    keep_fields_from_zooming: function() {
-        var agent = navigator.userAgent;
-
-        if (!/iPhone|iPad|iPod/.test(agent) && !((navigator.platform === 'MacIntel') && (navigator.maxTouchPoints > 1))) {
-            return;
-        }
-
-        var scale = window.visualViewport ? Math.min(1, window.visualViewport.scale) : 1;
-        var least = 16 / (scale || 1);
-
-        function enlarge(field) {
-            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type)) {
-                return;
-            }
-
-            if (parseFloat(window.getComputedStyle(field).fontSize) < least) {
-                field.style.setProperty('font-size', least + 'px', 'important');
-            }
-        }
-
-        Array.prototype.forEach.call(document.querySelectorAll('input, select, textarea'), enlarge);
-
-        document.addEventListener('touchstart', function(event) {
-            if (event.target.matches && event.target.matches('input, select, textarea')) {
-                enlarge(event.target);
-            }
-        }, {capture: true, passive: true});
-    },
-
     // Whether the screen is touched rather than pointed at: no pointer
     // there can leave the window.
     is_touch_screen: function() {
@@ -3127,69 +3093,6 @@ var software = {
 
     },
 
-    // A pop-up menu opens its sub-items on hover. A finger has none: the tap
-    // that was to show them followed the item's own link. The first tap on an
-    // item whose sub-items are closed only opens them, the next one follows
-    // the link, and a touch outside the item closes them. open(link) and
-    // close(link) do the opening and closing.
-    open_sub_items_by_touch: function(root, open, close) {
-        if (root.pg_sub_items_by_touch) {
-            return;
-        }
-
-        root.pg_sub_items_by_touch = true;
-
-        var opening = null;
-        var opened = [];
-
-        document.addEventListener('touchstart', function(event) {
-            opened = opened.filter(function(link) {
-                if (link.parentNode.contains(event.target)) {
-                    return true;
-                }
-
-                close(link);
-
-                return false;
-            });
-        }, {passive: true});
-
-        root.addEventListener('touchstart', function(event) {
-            var link = event.target.closest('a');
-
-            opening = null;
-
-            if (!link || link.classList.contains('software_pinegrap_inline_edit_button')) {
-                return;
-            }
-
-            Array.prototype.forEach.call(link.parentNode.children, function(child) {
-                if ((child.nodeName === 'UL') && !child.getClientRects().length) {
-                    opening = link;
-                }
-            });
-        }, {passive: true});
-
-        // The finger scrolls the page instead.
-        root.addEventListener('touchmove', function() {
-            opening = null;
-        }, {passive: true});
-
-        root.addEventListener('click', function(event) {
-            var link = opening;
-
-            opening = null;
-
-            if (!link || !link.contains(event.target)) {
-                return;
-            }
-
-            event.preventDefault();
-            opened.push(link);
-            open(link);
-        });
-    },
-
     init_menu: function(properties) {
         var name = properties.name;
         var effect = properties.effect;
@@ -3305,12 +3208,6 @@ var software = {
                 
                 // Add event listener for when a visitor hovers off this li.
                 function () {
-                    // A browser reports the pointer gone a moment after a
-                    // tap; sub-items a tap opened stay until a touch outside.
-                    if (this.pg_opened_by_touch) {
-                        return;
-                    }
-
                     // Remove on class from this li.
                     software_$(this).removeClass('on');
 
@@ -3480,16 +3377,6 @@ var software = {
             // or not the popup effect has already been added, which helps performance.
             root_ul.removeClass('software_menu_accordion');
             root_ul.addClass('software_menu_popup');
-
-            if (root_ul.length) {
-                software.open_sub_items_by_touch(root_ul[0], function(link) {
-                    link.parentNode.pg_opened_by_touch = true;
-                    software_$(link).triggerHandler('focus');
-                }, function(link) {
-                    link.parentNode.pg_opened_by_touch = false;
-                    software_$(link).parent().triggerHandler('mouseleave');
-                });
-            }
 
         } else if (effect == 'accordion') {
             // Hide all sub-menus by default and reset their positions.
@@ -7082,8 +6969,6 @@ var software = {
             'dialog.pg-dialog .pg-dialog-bar{position:relative;flex:none;box-sizing:border-box;min-height:37px;margin:0;padding:.4em 1em;font-weight:bold}' +
             'dialog.pg-dialog .pg-dialog-title{display:block;margin:.1em 24px .1em 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:normal}' +
             'dialog.pg-dialog .pg-dialog-close{position:absolute;top:50%;right:4px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:-10px 0 0;padding:0;border:1px solid #ccc;border-radius:3px;background:#ededed;color:#555;box-shadow:none;line-height:0;text-transform:none;cursor:pointer;-webkit-appearance:none;appearance:none}' +
-            // Drawn 20px large, it takes a finger on 44px.
-            'dialog.pg-dialog .pg-dialog-close::after{content:"";position:absolute;inset:-13px}' +
             'dialog.pg-dialog .pg-dialog-close:hover{border-color:#ccc;background:#ededed;color:#2b2b2b}' +
             'dialog.pg-dialog .pg-dialog-close svg{display:block;width:16px;height:16px}' +
             'dialog.pg-dialog .pg-dialog-frame{display:block;flex:1 1 auto;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;border:0}' +
@@ -7229,5 +7114,4 @@ software.load = function(request) {
 software_$(document).ready(function() {
     software.init_comment_forms();
     software.init_comment_actions();
-    software.keep_fields_from_zooming();
 });
