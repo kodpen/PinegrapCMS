@@ -3314,7 +3314,7 @@
     "Override Layout Type": "Reemplazar el tipo de disposición",
     "Overrides all user settings. Leave empty to disable.": "Prevalece sobre la configuración de todos los usuarios. Déjelo vacío para desactivarlo.",
     "Overrides {var}": "Reemplaza {var}",
-    "Overshoot": "Rebasar",
+    "Overshoot": "Sobrepaso",
     "Overview": "Resumen",
     "Overview rows": "Filas de resumen",
     "Overwrite the changes to the file. Do not create one more file.": "Sobrescriba los cambios en el archivo. No cree un archivo más.",
