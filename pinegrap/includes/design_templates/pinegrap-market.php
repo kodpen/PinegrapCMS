@@ -227,7 +227,8 @@ return array(
     // every template shares.
     'highlights'  => array(
         lang('Makers as a collection: a list with category and city filters, a page per maker with its story, its shop and its reviews, featured makers on the home page.'),
-        lang('With the shop on, one cart for every maker: a group per category and one per maker, each product in both, reviews with stars and questions under every product, and a Favourites page for the pieces saved with the hearts.'),
+        lang('With the shop on, one cart for every maker: a group per category and one per maker, each product in both, reviews with stars under every product and a Favourites page for the pieces saved with the hearts.'),
+        lang('Product lists on the home, category and gift guide pages read from the shop, and questions asked under every product.'),
         lang('The market\'s Google rating and reviews on the home page once Google Reviews is set up.'),
         lang('Applications from makers and help requests about orders, each with its own page, status and messages, followed from the account.'),
         lang('A gift guide, the Journal with maker stories, a newsletter, an inbox, a staff area and a search that finds products, makers and pages.'),

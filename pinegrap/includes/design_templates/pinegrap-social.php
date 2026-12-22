@@ -221,7 +221,8 @@ return array(
         lang('Members share photos with a caption, a topic, tags and a place; explore them by topic and by tag, each on its own page with comments.'),
         lang('A profile per member with their picture, words and posts, the people list by topic, and saved posts followed from the account.'),
         lang('Reports from members, notes for the moderators, and a post taken off the site by its status.'),
-        lang('Community guidelines, Community News, a newsletter and notifications on the visitor\'s device, an inbox, a staff area and a search that finds posts, people and pages.'),
+        lang('Community guidelines, Community News, a newsletter, an inbox, a staff area and a search that finds posts, people and pages.'),
+        lang('Notifications on the visitor\'s device, asked for on the newsletter page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

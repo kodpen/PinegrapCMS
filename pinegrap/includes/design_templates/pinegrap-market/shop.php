@@ -246,7 +246,7 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
             )),
         )),
     )),
-)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options, price, reviews and questions.'),
+)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options, price and reviews.'),
     'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'notify_email' => '{{site_email}}')));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), array($widget('cart')));

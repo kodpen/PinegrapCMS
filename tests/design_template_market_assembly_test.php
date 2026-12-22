@@ -51,7 +51,7 @@ function test_market_assembly_template_offered()
 	pg_assert_same('bi-shop', $tpl['icon']);
 	pg_assert_same(77, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the reviews, Favourites and Google reviews');
 	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
