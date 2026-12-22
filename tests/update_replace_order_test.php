@@ -204,6 +204,37 @@ function test_extract_archive_never_writes_into_a_live_file_across_filesystems()
 	pg_test_replace_cleanup($stage);
 }
 
+// A replaced file keeps the mode of the one it replaces, whatever the umask
+// of PHP: a static file the web server's own user reads stays readable.
+function test_extract_archive_keeps_the_mode_of_a_replaced_file()
+{
+	if (!class_exists('ZipArchive') || (DIRECTORY_SEPARATOR !== '/')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage', 0755, true);
+	file_put_contents($base . '/root/pinegrap/shared.css', 'old');
+	chmod($base . '/root/pinegrap/shared.css', 0664);
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/shared.css', 'new');
+	$zip->close();
+
+	$umask = umask(0077);
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	umask($umask);
+
+	clearstatcache();
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/shared.css'));
+	pg_assert_same('0664', sprintf('%04o', fileperms($base . '/root/pinegrap/shared.css') & 0777));
+
+	pg_test_replace_cleanup($base);
+}
+
 // Too little free disk refuses before anything is written.
 function test_extract_archive_refuses_without_disk_space()
 {

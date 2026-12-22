@@ -1952,6 +1952,15 @@ function pg_extract_archive_beside($staging, $destination, array $order)
             $whole = false;
             break;
         }
+
+        // The new file takes the mode of the one it replaces, which writing
+        // into that one kept: PHP's umask may be stricter than what the web
+        // server's user or the FTP group needs.
+        $mode = is_file($target) ? @fileperms($target) : false;
+
+        if ($mode !== false) {
+            @chmod($beside, ($mode & 0777) | 0600);
+        }
     }
 
     if (!$whole) {
