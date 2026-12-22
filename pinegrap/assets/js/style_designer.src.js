@@ -17277,6 +17277,11 @@ const StyleDesigner = (function () {
             { __request_number: '#T1019', __request_subject: _sdT('Change my delivery address'), __request_last_answer: '', __request_state: 'open',
               __request_state_label: _sdT('Open'), __request_tone: 'success', __request_url: '#' }
         ],
+        // A reward taken back, beside the preview's kept one.
+        'account.referrals': [
+            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: '₺50,00', __referral_state: 'taken_back',
+              __referral_state_label: _sdT('Taken back'), __referral_tone: 'secondary' }
+        ],
         // A waitlist place after the preview's signed shift.
         'account.volunteering': [
             { __volunteering_programme: _sdT('Food bank'), __volunteering_when: '12.12.2026 14:00–18:00 · ' + _sdT('Warehouse'),
@@ -21830,6 +21835,9 @@ const StyleDesigner = (function () {
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
+            // The referral programme: a smallest order set, one reward kept.
+            __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
+            __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
             full_name: full, first_name: bill[0], last_name: bill[1],
             __user_badge: _sdT('Gold member'), member_id: 'M-1042', member: '1',
             form_item_view: 'contact-form-abc123xyz',
@@ -32685,6 +32693,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Orders that spent the card'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.store_credit_uses' } },
                 { label: _sdT('Tickets of the member'), type: 'loop_area', icon: 'bi-ticket-perforated', extra: { listSource: 'account.tickets' } },
                 { label: _sdT('Requests of the member'), type: 'loop_area', icon: 'bi-chat-left-text', extra: { listSource: 'account.requests' } },
+                { label: _sdT('Referrals of the member'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'account.referrals' } },
                 { label: _sdT('Volunteer shifts of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteering' } },
                 { label: _sdT('Products in the cart'), type: 'loop_area', icon: 'bi-cart', extra: { listSource: 'cart.items' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'checkout.offers' } },
@@ -45890,6 +45899,7 @@ const StyleDesigner = (function () {
             'account.store_credit_uses': _sdT('One row for every order that spent the store credit card the row stands in, newest first.'),
             'account.tickets':    _sdT('One row for every order of the signed-in member that holds event tickets, newest first, at most 50, with the link to its tickets page.'),
             'account.requests':   _sdT('One row for every support request of the signed-in member, latest first, at most 50, with the link to its page.'),
+            'account.referrals':  _sdT('One row for every friend\'s order that earned the signed-in member a referral reward, newest first, at most 50.'),
             'account.volunteering': _sdT('One row for every coming volunteer shift the signed-in member signed up or waits for, in every programme, soonest first. Its buttons stay in the volunteering section.'),
             'cart.items':         _sdT('One row for every product in the visitor\'s cart, lines saved for later left out: a mini cart in the cart link, or a summary beside the cart\'s own rows.'),
             'cart.item_gift_cards': _sdT('One row for every gift card of the cart line the row stands in, one per unit: put the recipient controls in it; the cart gives them their names and values, and the recipient\'s e-mail comes back when it is deleted.'),
@@ -52638,6 +52648,10 @@ const StyleDesigner = (function () {
             ['full_name',                _sdT('Full name (first + last)')],
             ['__display_name',           _sdT('Name to greet by (full name, else the user name)')],
             ['__store_credit_balance',   _sdT('Store credit balance')],
+            ['__referral_reward',        _sdT('Referral reward in store credit')],
+            ['__referral_smallest',      _sdT('Smallest order that earns the referral reward (empty when none is set)')],
+            ['__referral_count',         _sdT('Number of referral rewards earned')],
+            ['__referral_earned',        _sdT('Store credit earned by referrals')],
             ['first_name',               _sdT('First Name')],
             ['last_name',                _sdT('Last Name')],
             ['registered_date_and_time', _sdT('Registration Date & Time'), 'date'],
@@ -52657,6 +52671,10 @@ const StyleDesigner = (function () {
             ['__logout_url',            _sdT('Log out (the logout page, or signs out at once)')],
             ['__staff_url',             _sdT('Staff page address (only for visitors the page lets in)')],
             ['__referral_url',          _sdT('Referral link (shop sites; the link drops while the member cannot refer)')],
+            ['__referral_whatsapp_url', _sdT('Share the referral link on WhatsApp (the link drops while the member cannot refer)')],
+            ['__referral_email_url',    _sdT('Share the referral link by e-mail (the link drops while the member cannot refer)')],
+            ['__referral_x_url',        _sdT('Share the referral link on X (the link drops while the member cannot refer)')],
+            ['__referral_facebook_url', _sdT('Share the referral link on Facebook (the link drops while the member cannot refer)')],
             ['__privacy_request_url',   _sdT('Request about personal data')]
         ]},
         { label: _sdT('Form Submissions (loop_area)'), tokens: [
@@ -54330,6 +54348,7 @@ const StyleDesigner = (function () {
             out.push(['volunteering',         _sdT('My volunteering (hidden when the member volunteers in no programme)')]);
             out.push(['requests',             _sdT('My requests (hidden when the member has none)')]);
             out.push(['referral',             _sdT('Refer a friend (shop sites; hidden while the referral programme is off)')]);
+            out.push(['referral_link',        _sdT('Referral link box with Copy (hidden while the member cannot refer)')]);
         } else if (type === 'change_password' || type === 'set_password') {
             out.push(['password_rules',       _sdT('Strong password rules (hidden when the site setting is off)')]);
         } else if (type === 'calendar_event_view') {
@@ -56191,6 +56210,52 @@ const StyleDesigner = (function () {
                 ])
             ])];
         }
+        if (section === 'referral') {
+            var when = function (flag, props) {
+                return Object.assign({}, props || {}, { _bindings: { eo_visible_if: flag } });
+            };
+            var share = function (label, token) {
+                return _sdPartEl('a', 'btn btn-sm btn-outline-secondary', label, { text: label, href: '#', _bindings: { href: token },
+                    _attrs: [{ name: 'target', value: '_blank' }, { name: 'rel', value: 'noopener nofollow' }] });
+            };
+            return [_sdPartEl('div', 'pg-sw-referral', _sdT('Refer a friend'), when('has_referral'), [
+                _sdPartEl('p', 'mb-2', _sdT('Reward'), when('can_refer'), [
+                    _sdPartSentence('span', '', _sdT('Reward'), _sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.'), '__referral_reward'),
+                    // Its own space before it: the canvas draws none between two elements.
+                    _sdPartSentence('span', '', _sdT('Smallest order'), ' ' + _sdT('The order must be at least {var:1}.'), '__referral_smallest',
+                        _sdPartWhen('__referral_smallest', 'not_empty'))
+                ]),
+                // The link box is the section's own: its Copy button runs a script.
+                _sdPartEl('div', 'input-group mb-2', _sdT('Your referral link'), { _bindings: { section: 'referral_link' } }),
+                _sdPartEl('div', 'd-flex flex-wrap gap-2 mb-3', _sdT('Share links'), when('can_refer'), [
+                    share(_sdT('WhatsApp'), '__referral_whatsapp_url'),
+                    share(_sdT('E-mail'), '__referral_email_url'),
+                    share(_sdT('X'), '__referral_x_url'),
+                    share(_sdT('Facebook'), '__referral_facebook_url')
+                ]),
+                _sdPartEl('p', 'mb-3 text-body-secondary', _sdT('No completed order yet'),
+                    when('referral_no_order', { text: _sdT('You can refer friends once you have a completed order.') })),
+                _sdPartEl('p', 'mb-3 text-body-secondary', _sdT('Affiliate'),
+                    when('referral_affiliate', { text: _sdT('As an affiliate, share your affiliate link instead: it earns you commission.') })),
+                _sdPartEl('p', 'mb-2 d-flex flex-wrap column-gap-3', _sdT('Totals'), when('has_referrals'), [
+                    _sdPartSentence('span', 'text-nowrap', _sdT('Rewards earned'), _sdT('Rewards earned: {var:1}'), '__referral_count'),
+                    _sdPartSentence('span', 'text-nowrap', _sdT('Store credit earned'), _sdT('Store credit earned: {var:1}'), '__referral_earned')
+                ]),
+                _sdPartEl('div', 'list-group pg-sw-referrals', _sdT('Referrals of the member'), when('has_referrals'), [
+                    list('account.referrals', [
+                        _sdPartEl('div', 'list-group-item d-flex justify-content-between align-items-center gap-2', _sdT('Referral'), {}, [
+                            _sdPartEl('span', '', _sdT('Heading'), {}, [
+                                bound('span', 'fw-semibold', _sdT('Friend (initials)'), '__referral_friend'),
+                                bound('span', 'text-body-secondary small ms-2', _sdT('Date'), '__referral_date')
+                            ]),
+                            _sdPartEl('span', '', _sdT('Amount'), {}, [bound('span', 'me-2', _sdT('Amount'), '__referral_amount')]
+                                .concat(tones('', '__referral_state_label', '__referral_tone', ['success', 'secondary'])))
+                        ])
+                    ])
+                ]),
+                _sdPartEl('p', 'small text-body-secondary mb-0', _sdT('No referrals yet.'), when('no_referrals', { text: _sdT('No referrals yet.') }))
+            ])];
+        }
         return [];
     }
 
@@ -56323,28 +56388,31 @@ const StyleDesigner = (function () {
         ])]);
     }
 
-    // pg_referral_account_html() for a member who can refer, with one
-    // reward kept and one taken back.
+    // pg_referral_account_link_html(), without its scripts: the canvas box is inert.
     /* @pg-site-output */
-    function _sdAccountReferralHtml() {
-        var link = 'https://example.com/?a=R15-ABCDE12345';
-        var rows = [
-            { friend: 'A. K.', date: _sdDateSample(false), amount: '₺50,00', tone: 'success', label: _sdT('Rewarded') },
-            { friend: 'M. Y.', date: _sdDateSample(false), amount: '₺50,00', tone: 'secondary', label: _sdT('Taken back') }
-        ];
+    function _sdAccountReferralLinkHtml(link) {
+        return '<input type="text" id="pg_sw_referral_link" class="form-control" value="' + esc(link) + '" readonly aria-label="' + esc(_sdT('Your referral link')) + '">'
+            + '<button type="button" class="btn btn-outline-primary" data-pg-done="' + esc(_sdT('Copied')) + '">' + esc(_sdT('Copy')) + '</button>';
+    }
+
+    // pg_referral_account_html() for a member who can refer: `d` holds link,
+    // reward, smallest, count, earned and the share links as [label, address];
+    // rows in account.referrals' shape.
+    /* @pg-site-output */
+    function _sdAccountReferralHtml(d, rows) {
         return '<div class="pg-sw-referral"><p class="mb-2">'
-            + esc(_sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.').replace('{var:1}', '₺50,00'))
-            + '</p><div class="input-group mb-2"><input type="text" class="form-control" value="' + esc(link) + '" readonly>'
-            + '<button type="button" class="btn btn-outline-primary">' + esc(_sdT('Copy')) + '</button></div>'
-            + '<div class="d-flex flex-wrap gap-2 mb-3">' + [_sdT('WhatsApp'), _sdT('E-mail'), _sdT('X'), _sdT('Facebook')].map(function (l) {
-                return '<a href="#" class="btn btn-sm btn-outline-secondary">' + esc(l) + '</a>';
+            + esc(_sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.').replace('{var:1}', d.reward))
+            + (d.smallest ? ' ' + esc(_sdT('The order must be at least {var:1}.').replace('{var:1}', d.smallest)) : '')
+            + '</p><div class="input-group mb-2">' + _sdAccountReferralLinkHtml(d.link) + '</div>'
+            + '<div class="d-flex flex-wrap gap-2 mb-3">' + d.share.map(function (l) {
+                return '<a href="' + esc(l[1]) + '" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener nofollow">' + esc(l[0]) + '</a>';
             }).join('') + '</div>'
-            + '<p class="mb-2 d-flex flex-wrap column-gap-3"><span class="text-nowrap">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', '1')) + '</span>'
-            + '<span class="text-nowrap">' + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', '₺50,00')) + '</span></p>'
-            + '<div class="list-group pg-sw-referrals">' + rows.map(function (r) {
+            + '<p class="mb-2 d-flex flex-wrap column-gap-3"><span class="text-nowrap">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', d.count)) + '</span>'
+            + '<span class="text-nowrap">' + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', d.earned)) + '</span></p>'
+            + '<div class="list-group pg-sw-referrals">' + (rows || []).map(function (r) {
                 return '<div class="list-group-item d-flex justify-content-between align-items-center gap-2">'
-                    + '<span><span class="fw-semibold">' + esc(r.friend) + '</span><span class="text-body-secondary small ms-2">' + esc(r.date) + '</span></span>'
-                    + '<span><span class="me-2">' + esc(r.amount) + '</span><span class="badge text-bg-' + r.tone + '">' + esc(r.label) + '</span></span></div>';
+                    + '<span><span class="fw-semibold">' + esc(r.__referral_friend) + '</span><span class="text-body-secondary small ms-2">' + esc(r.__referral_date) + '</span></span>'
+                    + '<span><span class="me-2">' + esc(r.__referral_amount) + '</span><span class="badge text-bg-' + esc(r.__referral_tone) + '">' + esc(r.__referral_state_label) + '</span></span></div>';
             }).join('') + '</div></div>';
     }
 
@@ -56512,7 +56580,15 @@ const StyleDesigner = (function () {
         if (section === 'tickets') return _sdAccountTicketsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.tickets']));
         if (section === 'requests') return _sdAccountRequestsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.requests']));
         if (section === 'volunteering') return _sdAccountVolunteeringHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.volunteering']));
-        if (section === 'referral') return _sdAccountReferralHtml();
+        if (section === 'referral') {
+            var sample = _sdAccountSample();
+            return _sdAccountReferralHtml({ link: 'https://example.com/?a=R15-ABCDE12345', reward: sample.__referral_reward, smallest: sample.__referral_smallest,
+                count: sample.__referral_count, earned: sample.__referral_earned,
+                share: [[_sdT('WhatsApp'), '#'], [_sdT('E-mail'), '#'], [_sdT('X'), '#'], [_sdT('Facebook'), '#']] },
+                [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.referrals']));
+        }
+        // The section stands in the opened part's own input group.
+        if (section === 'referral_link') return '<div class="input-group">' + _sdAccountReferralLinkHtml('https://example.com/?a=R15-ABCDE12345') + '</div>';
         if (section === 'store_credit') {
             var use = function (u) {
                 return { order_number: u.__credit_use_order_no, view_url: u.__credit_use_order_url, date_info: u.__credit_use_date, amount_info: u.__credit_use_amount };
@@ -56542,7 +56618,8 @@ const StyleDesigner = (function () {
             store_credit: _sdT('The site shows the signed-in member\'s balance, the reward points conversion form when they have points enough, and their cards.'),
             store_credit_convert: _sdT('The site shows this form when the member has points enough to convert; it posts with the form token.'),
             tickets: _sdT('The site lists the signed-in member\'s orders that hold event tickets, each linking to its tickets page.'),
-            referral: _sdT('The site shows the member\'s referral link with Copy and share links, their referrals and the store credit earned; a member without a completed order, or an affiliate, is told why they cannot refer.')
+            referral: _sdT('The site shows the member\'s referral link with Copy and share links, their referrals and the store credit earned; a member without a completed order, or an affiliate, is told why they cannot refer.'),
+            referral_link: _sdT('The site shows the member\'s referral link here with its Copy button; nothing while they cannot refer.')
         };
         box.innerHTML = html + '<div class="small text-body-secondary fst-italic mt-1">' + esc(notes[section]) + '</div>';
         return box;
@@ -58003,7 +58080,11 @@ const StyleDesigner = (function () {
             ['has_volunteering', _sdT('The member volunteers in a programme')],
             ['has_requests', _sdT('The member has support requests')],
             ['has_referral', _sdT('The referral programme is on for the member')],
-            ['can_refer', _sdT('The member can refer friends (has a completed order, is no affiliate)')]
+            ['can_refer', _sdT('The member can refer friends (has a completed order, is no affiliate)')],
+            ['referral_no_order', _sdT('The member has no completed order yet to refer friends')],
+            ['referral_affiliate', _sdT('The member is an affiliate and shares the affiliate link instead')],
+            ['has_referrals', _sdT('The member has referrals')],
+            ['no_referrals', _sdT('The member can refer friends and has no referral yet')]
         ],
         form_list_view: [
             ['has_filter_value', _sdT('A value from the page address, compared with is equal to, finds records')],
@@ -76846,6 +76927,20 @@ const StyleDesigner = (function () {
                 ['__request_url',         _sdT('Request page URL')]
             ]
         },
+        // The member's referrals (pg_sw_list_account_referral_rows()).
+        'account.referrals': {
+            label: _sdT('Referrals of the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__referral_friend',      _sdT('Friend (initials)')],
+                ['__referral_date',        _sdT('Date')],
+                ['__referral_amount',      _sdT('Amount')],
+                ['__referral_state',       _sdT('State (rewarded or taken_back)')],
+                ['__referral_state_label', _sdT('Status')],
+                ['__referral_tone',        _sdT('State colour (success or secondary)')]
+            ]
+        },
         // The member's coming volunteer shifts
         // (pg_sw_list_account_volunteering_rows()).
         'account.volunteering': {
@@ -77305,6 +77400,12 @@ const StyleDesigner = (function () {
         __request_state_label: _sdT('Waiting for your answer'),
         __request_tone:        'warning',
         __request_url:         '#',
+        __referral_friend:      'A. K.',
+        __referral_date:        '18.11.2026',
+        __referral_amount:      '₺50,00',
+        __referral_state:       'rewarded',
+        __referral_state_label: _sdT('Rewarded'),
+        __referral_tone:        'success',
         __volunteering_programme:   _sdT('Food bank'),
         __volunteering_when:        '05.12.2026 09:00–13:00 · ' + _sdT('Warehouse'),
         __volunteering_date:        '05.12.2026',
@@ -77524,6 +77625,8 @@ const StyleDesigner = (function () {
         // The tickets and the support requests too.
         if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
+        // The referrals as the referral part draws its rows.
+        if (source === 'account.referrals') return _sdAccountPart('referral')[0].children[6];
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
@@ -105431,6 +105534,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each order of the signed-in member that holds event tickets.') },
             'l:account.requests': { v: 'l-account-orders', k: 'member support requests help desk questions answers account list repeat loop',
                                     d: _sdT('Repeats its row for each support request of the signed-in member.') },
+            'l:account.referrals': { v: 'l-account-orders', k: 'member referral refer a friend rewards store credit account list repeat loop',
+                                    d: _sdT('Repeats its row for each referral of the signed-in member.') },
             'l:account.volunteering': { v: 'l-account-orders', k: 'member volunteer volunteering shifts programme account list repeat loop',
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
