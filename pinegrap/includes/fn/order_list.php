@@ -1014,6 +1014,20 @@ function pg_order_list_customer_html($text)
 }
 
 /**
+ * A product's name (products.short_description) as plain text, unescaped. An
+ * old name may carry a text editor's markup, which goes; any other "<" is
+ * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
+ * would drop it with everything after it. Pure.
+ *
+ * @param string|null $title
+ * @return string
+ */
+function pg_product_title_text($title)
+{
+    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
+}
+
+/**
  * The Items cell: the first line's product and "+N more" for the others,
  * cut with an ellipsis when it is long.
  *
@@ -1026,8 +1040,7 @@ function pg_order_list_items_html($line)
         return '';
     }
 
-    // short_description may carry markup from the product editor.
-    $name = trim(strip_tags((string) ($line['product_name'] ?? '')));
+    $name = pg_product_title_text($line['product_name'] ?? '');
     $html = h($name);
     $title = $name;
     $others = (int) ($line['line_count'] ?? 0) - 1;

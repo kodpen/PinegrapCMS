@@ -484,7 +484,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -582,7 +582,7 @@
 
 						                            <label>
 
-						                                <?=$field['titles'][$quantity_number]['title_label']?>
+						                                <?=h($field['titles'][$quantity_number]['title_label'])?>
 
 						                            </label>
 
@@ -620,7 +620,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -700,7 +700,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -766,7 +766,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=$field['label']?></label>
+						                        <label><?=h($field['label'])?></label>
 
 						                    <?php endif ?>
 
@@ -838,7 +838,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=$field['label']?></label>
+						                        <label><?=h($field['label'])?></label>
 
 						                    <?php endif ?>
 
@@ -1674,7 +1674,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -1772,7 +1772,7 @@
 
 						                            <label>
 
-						                                <?=$field['titles'][$quantity_number]['title_label']?>
+						                                <?=h($field['titles'][$quantity_number]['title_label'])?>
 
 						                            </label>
 
@@ -1810,7 +1810,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -1890,7 +1890,7 @@
 
 						                            <label for="<?=$name?>">
 
-						                                <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+						                                <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 
 						                            </label>
 
@@ -1956,7 +1956,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=$field['label']?></label>
+						                        <label><?=h($field['label'])?></label>
 
 						                    <?php endif ?>
 
@@ -2028,7 +2028,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=$field['label']?></label>
+						                        <label><?=h($field['label'])?></label>
 
 						                    <?php endif ?>
 

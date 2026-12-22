@@ -106,7 +106,7 @@
 
                                                 <?php else: ?>
 
-                                                    <?=$field['label']?>:
+                                                    <?=h($field['label'])?>:
 
                                                     <?=$field['data_info']?><br>
 
@@ -381,7 +381,7 @@
 
                                                         <?php else: ?>
 
-                                                            <dt><?=$field['label']?></dt>
+                                                            <dt><?=h($field['label'])?></dt>
 
                                                             <dd><?=$field['data_info']?></dd>
 
@@ -673,7 +673,7 @@
 
                                                     <?php else: ?>
 
-                                                        <?=$field['label']?>:
+                                                        <?=h($field['label'])?>:
 
                                                         <?=$field['data_info']?><br>
 
@@ -878,7 +878,7 @@
 
                                                         <?php else: ?>
 
-                                                            <dt><?=$field['label']?></dt>
+                                                            <dt><?=h($field['label'])?></dt>
 
                                                             <dd><?=$field['data_info']?></dd>
 
@@ -1057,7 +1057,7 @@
 
                 <?php else: ?>
 
-                    <dt><?=$field['label']?></dt>
+                    <dt><?=h($field['label'])?></dt>
 
                     <dd><?=$field['data_info']?></dd>
 

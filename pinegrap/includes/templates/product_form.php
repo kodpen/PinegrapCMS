@@ -64,7 +64,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<div class="form-group">
 		<?php if ($field['label']): ?>
 		<label for="<?=$name?>">
-		<?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+		<?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 		</label>
 		<?php endif ?>
 		<input
@@ -106,7 +106,7 @@ if (!defined('PG_INIT_LOADED')) {
 		?>
 	<div class="form-group">
 		<label>
-		<?=$field['titles'][$quantity_number]['title_label']?>
+		<?=h($field['titles'][$quantity_number]['title_label'])?>
 		</label>
 		<p class="form-control-static">
 			<?=h($field['titles'][$quantity_number]['title'])?>
@@ -118,7 +118,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<div class="form-group">
 		<?php if ($field['label']): ?>
 		<label for="<?=$name?>">
-		<?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+		<?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 		</label>
 		<?php endif ?>
 		<textarea
@@ -144,7 +144,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<div class="form-group">
 		<?php if ($field['label']): ?>
 		<label for="<?=$name?>">
-		<?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+		<?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
 		</label>
 		<?php endif ?>
 		<select
@@ -165,7 +165,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php break ?>
 	<?php case 'radio button': ?>
 	<?php if ($field['label']): ?>
-	<label><?=$field['label']?></label>
+	<label><?=h($field['label'])?></label>
 	<?php endif ?>
 	<?php foreach ($field['options'] as $option): ?>
 	<div class="radio">
@@ -185,7 +185,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php break ?>
 	<?php case 'check box': ?>
 	<?php if ($field['label']): ?>
-	<label><?=$field['label']?></label>
+	<label><?=h($field['label'])?></label>
 	<?php endif ?>
 	<?php foreach ($field['options'] as $option): ?>
 	<div class="checkbox">
