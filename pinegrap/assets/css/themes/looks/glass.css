@@ -105,3 +105,20 @@
     --pg-duration: 0.25s;
     --pg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+/* A card has no border here, and on a dark page its shadow is about as dark
+   as the page: a thin light ring draws its edge there, and the menu's. A
+   list keeps the line it has.
+   The light block gives a light section its own shadows back; it stays
+   last, as pg_design_look_tokens() keeps the last value it reads. */
+[data-bs-theme=dark] {
+    --pg-card-shadow: inset 0 0 0 1px var(--bs-border-color-translucent), var(--pg-shadow);
+    --pg-card-shadow-hover: inset 0 0 0 1px var(--bs-border-color-translucent), var(--pg-shadow-lg);
+    --pg-menu-shadow: inset 0 0 0 1px var(--bs-border-color-translucent), var(--pg-shadow-lg);
+}
+
+[data-bs-theme=light] {
+    --pg-card-shadow: var(--pg-shadow);
+    --pg-card-shadow-hover: var(--pg-shadow-lg);
+    --pg-menu-shadow: var(--pg-shadow-lg);
+}
