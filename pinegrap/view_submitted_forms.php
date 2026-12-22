@@ -50,6 +50,15 @@ $output = '';
 // page.
 $filter = (isset($_REQUEST['filter']) && is_string($_REQUEST['filter'])) ? $_REQUEST['filter'] : '';
 
+// The filters the page was drawn with (includes/fn/list_tab.php): its links,
+// forms and actions go on from them, whatever another tab picked since.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+$list_tab_state = pg_list_tab_state('view_submitted_forms', $_REQUEST['list_tab'] ?? '');
+
+if ($list_tab_state !== null) {
+    $_SESSION['software']['forms']['view_submitted_forms'] = $list_tab_state;
+}
+
 // store all values collected in request to session
 foreach ($_REQUEST as $key => $value) {
     // The toggle is left to pg_submitted_form_list_advanced_toggle() below.
@@ -58,7 +67,7 @@ foreach ($_REQUEST as $key => $value) {
     }
 
     // The Summary tab and its cards are states of the address, not filters.
-    if (($key === 'view') || ($key === 'summary')) {
+    if (($key === 'view') || ($key === 'summary') || ($key === 'list_tab')) {
         continue;
     }
 
@@ -98,6 +107,7 @@ $filter_forms = pg_submitted_form_list_filter_forms($user);
 $custom_forms = $filter_forms['forms'];
 $form_counts = $filter_forms['counts'];
 pg_submitted_form_list_defaults($custom_forms, $_REQUEST);
+$list_tab = pg_list_tab_keep('view_submitted_forms', $_SESSION['software']['forms']['view_submitted_forms']);
 $list_filter = pg_submitted_form_list_filter($user);
 $sort_columns = $list_filter['sort_columns'];
 $sort_default = $list_filter['sort_default'];
@@ -147,7 +157,7 @@ if (($_GET['summary'] ?? '') === 'cards') {
 
 // What every link of the toolbar carries on the Summary tab, so a filter
 // or a period changed there keeps it open.
-$summary_query = $summary_view ? '&view=summary' : '';
+$summary_query = ($summary_view ? '&view=summary' : '') . '&list_tab=' . urlencode($list_tab);
 
 $date_type_last_modified_selected = '';
 $date_type_submitted_selected = '';
@@ -376,6 +386,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 } elseif ((MASS_DELETION == true) && (($_GET['submit_data'] ?? '') == 'Delete Forms')) {
     // Mass deletion is triggered by a GET form, so require the token to block forged links.
     validate_token_field();
+
+    // Only the forms the page showed are deleted, never the ones of a
+    // filter picked elsewhere.
+    if ($list_tab_state === null) {
+        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was deleted. Check the list and try again.'));
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php');
+        exit;
+    }
 
     // get all forms that match filters (the folder rule is part of them)
     $query = "SELECT
@@ -647,8 +665,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
         $output_advanced_filters =
             '<div class="advanced_filters advanced-filter-bar" id="advanced_filters">
-                ' . pg_advanced_filters_head('view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value, $output_advanced_filters_label, 0) . '
+                ' . pg_advanced_filters_head('view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . h($summary_query), $output_advanced_filters_label, 0) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_submitted_forms.php" method="get">
+                    ' . pg_list_tab_field($list_tab) . '
                     ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
                     <div class="advanced-filter-scroll"><div class="row">
                         <div class="col-12"><h5 class="fg-success fw-bold mt-7 mb-3">' . lang('General') . '</h5></div>
@@ -870,7 +889,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                     'secondary' => array(
                         pg_place_map_list_tools($selected_custom_form_page_id),
                         '<form action="view_submitted_forms.php" method="get" class="disable_shortcut d-inline-block">
-                            ' . get_token_field() . '
+                            ' . get_token_field() . pg_list_tab_field($list_tab) . '
                             <div class="btn-group btn-group-sm">
                                 <a class="pg-button pg-button-ghost" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/import_submitted_forms.php"><span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>' . lang(array('string'=>'Import') ) . '</a>
                                 <button type="submit" name="submit_data" value="Export Forms" class="pg-button pg-button-ghost" onclick="return export_forms()"><span class="bi bi-file-earmark-arrow-down" aria-hidden="true"></span>' . lang(array('string'=>'Export') ) . '</button>
@@ -886,9 +905,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                             <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
                             <input type="search" class="form-ghost" data-pg-list-search="view_submitted_forms" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
                         </label>',
-                        $summary_view ? '' : pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default),
+                        $summary_view ? '' : pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default, array('list_tab' => $list_tab)),
                         '<form id="advanced_filters_form" action="view_submitted_forms.php" method="get" class="search_form disable_shortcut">
                             <input type="hidden" name="filter" value="' . h($filter) . '">
+                            ' . pg_list_tab_field($list_tab) . '
                             ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
                             <div class="input-group input-group-sm w-auto">
                                 ' . $output_custom_form_selection . '
@@ -905,17 +925,17 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                         'week'  => array($decrease_week, $current_week, $increase_week),
                         'month' => array($decrease_month, $current_month, $increase_month),
                         'year'  => array($decrease_year, $current_year, $increase_year),
-                    ), $output_date_range_time, '', $summary_view ? array('view' => 'summary') : array()),
+                    ), $output_date_range_time, '', ($summary_view ? array('view' => 'summary') : array()) + array('list_tab' => $list_tab)),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
-                ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view) : '') . '
+                ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view, $list_tab) : '') . '
                 ' . ($summary_view ? '
-                <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
+                <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards&amp;list_tab=' . h(urlencode($list_tab)) . '" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
                     <p class="pg-text-meta"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' . h(lang('Loading...')) . '</p>
                 </section>
                 <script>
                     // The cards are read once the tab is open: the list\'s period
-                    // and filters are the session\'s, so the address needs no more.
+                    // and filters are the ones the address names (list_tab).
                     (function () {
                         var box = document.querySelector(\'[data-pg-form-summary]\');
 
@@ -933,6 +953,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 <form name="form" action="delete_submitted_forms.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="selection" />
+                    <input type="hidden" name="list_params" value="' . h((string) json_encode($list_source['params_out'])) . '" />
                     ' . pg_list_table_html($list_source, $list_page, lang('Submitted Forms'), $output_bulk_buttons) . '
                 </form>') . '
                 ' . (isset($list_source['columns']['seo']) ? pg_seo_render_run_script() : '') . '
@@ -972,6 +993,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
                 body.append(\'token\', document.form.token.value);
                 body.append(\'selection\', document.form.selection.value);
+                body.append(\'list_params\', document.form.list_params.value);
                 body.append(\'rows_count\', \'1\');
 
                 fetch(\'delete_submitted_forms.php\', { method: \'POST\', body: body, credentials: \'same-origin\' })

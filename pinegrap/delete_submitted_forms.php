@@ -31,6 +31,20 @@ $liveform = new liveform('view_submitted_forms');
 // rights (pg_submitted_form_list_selected_ids()).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+// The filters the page was drawn with: a whole-list selection is read by
+// them, not by a filter picked in another tab since.
+$list_tab_state = pg_list_tab_state('view_submitted_forms', pg_list_tab_posted($_POST['selection'] ?? '', $_POST['list_params'] ?? ''));
+
+if ($list_tab_state !== null) {
+    $_SESSION['software']['forms']['view_submitted_forms'] = $list_tab_state;
+} elseif (empty($_POST['rows_count'])) {
+    $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was deleted. Check the list and try again.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php');
+    exit;
+}
+
 $form_ids = pg_submitted_form_list_selected_ids($user, $_POST['selection'] ?? '');
 
 if ($form_ids === false) {
