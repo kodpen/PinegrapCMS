@@ -153,9 +153,13 @@
     }
 
     function dispose(kind, target) {
-        var instance = find(kind, target);
+        var instance = find(kind, target), el = node(target);
         if (instance && typeof instance.dispose === 'function') {
             instance.dispose();
+            // Bootstrap closes an open one without a 'hidden' event.
+            if (el && el.tagName === 'DIALOG') {
+                markCovered(covers.remove(el));
+            }
         }
     }
 
@@ -395,6 +399,37 @@
     if (window.addEventListener) {
         window.addEventListener('keydown', escapeKey);
     }
+
+    // A <dialog> the browser closed by itself (a phone's Back, a second time)
+    // gives no 'hidden' event, so its screen never cleaned up, a question
+    // asked in it was never answered and the page stayed marked as covered.
+    // The event is given here; one closed while it opened gets it after
+    // 'shown', when Bootstrap is done with it. A dialog Bootstrap hides
+    // carries .hiding until its own 'hidden'.
+    function closedByBrowser(event) {
+        var el = event.target, kind;
+        if (!el || el.tagName !== 'DIALOG' || el.open || !covers.has(el) || el.classList.contains('hiding')) {
+            return;
+        }
+        kind = find('drawer', el) ? 'drawer' : (find('dialog', el) ? 'dialog' : '');
+        markCovered(covers.remove(el));
+        function tell() {
+            if (!el.open) {
+                el.dispatchEvent(new CustomEvent('hidden.bs.' + kind, { bubbles: true }));
+            }
+        }
+        if (!kind) {
+            return;
+        }
+        if (opening && opening.has(el)) {
+            settleOn(el, kind, ['shown']).then(tell);
+        } else {
+            tell();
+        }
+    }
+
+    // The close event does not bubble, hence the capture phase.
+    document.addEventListener('close', closedByBrowser, true);
 
     // Settles on the first of the events named, or after SETTLE_AFTER.
     function settleOn(el, kind, events) {

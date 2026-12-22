@@ -325,3 +325,18 @@ function test_pg_ui_dialog_escape_never_closes_unasked()
 	pg_assert_same(true, $r['emptySearch'], 'an empty one closes the window');
 	pg_assert_same(false, $r['none'], 'no window, nothing taken');
 }
+
+function test_pg_ui_dialog_closed_by_the_browser_is_told()
+{
+	$r = pg_ui_dialog_escape_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, 1, false, 0), $r['native'], 'a window the browser closed gives its hidden event once and frees the page');
+	pg_assert_same(array(true, true), $r['again'], 'it opens again and covers the page');
+	pg_assert_same(array(2, false), $r['ordinary'], 'an ordinary close gives hidden once, Bootstrap\'s own');
+	pg_assert_same(array('show.bs.drawer shown.bs.drawer hidden.bs.drawer', false), $r['nativeOpening'], 'closed while it opened: hidden comes after shown');
+	pg_assert_same(array(false, 0), $r['disposed'], 'a window disposed while open frees the page and gives no event');
+}
