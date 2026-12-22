@@ -19,6 +19,7 @@ module: site_banner
 
 ## How is it drawn and kept?
 - Pinegrap AI answers one SVG of 1600 x 900, no words in it, from the intro's photo words, the brief's name and line, the writer's shared rules (`pg_ai_prompt_rules()`) and the canvas guide draw_canvas gives (`ws_canvas_guide_text()`).
+- The drawing always fills the 1600 x 900 board (`pg_site_banner_board()`): the size the model wrote becomes its viewBox. Before, a model's 800 x 450 or unsized SVG was kept as a small, blurred banner.
 - The SVG goes the draw_canvas way: `ws_canvas_from_svg()` into a canvas document (maker Pinegrap AI), `pg_image_draw_document()` to a PNG on the server; no browser draws it, so a server that cannot draw refuses.
 - The PNG is a site file in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`, as the free photos), named "Banner <words>"; its document is the file's newest version (source agent, picture server), so it opens in the Artifact Canvas with its layers.
 - The answer: `banner` {url, alt, width, height}; no id, so the run's skip list never holds it.
@@ -27,4 +28,4 @@ module: site_banner
 - The action `designer/site_banner` (`includes/panel/designer.php`, in the page cache's clean list) and the run host's `banner` (`_pgApiPost('site_banner', ask)` in `_sdSiteRunHost()`).
 
 ## Tests?
-- `site_banner_test.php` (the refusal, the input, the messages, the SVG taken out), `site_run_test.php` `test_site_run_banner` (drawn, refused, failed; the line; the photo ask one less).
+- `site_banner_test.php` (the refusal, the input, the messages, the SVG taken out, its board), `site_run_test.php` `test_site_run_banner` (drawn, refused, failed; the line; the photo ask one less).
