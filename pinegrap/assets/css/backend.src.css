@@ -47503,7 +47503,8 @@ button.pg-var-chip:focus-visible {
    without the cells' side padding and scrolls in its box if it still
    does not fit; the tabs drop the skin's 90 px minimum (the Link dialog's
    fourth tab was cut off); the contents table takes the dialog's width,
-   so the footer with OK and Cancel no longer stops half way across. */
+   so the footer with OK and Cancel no longer stops half way across; the
+   help dialog's text (Alt+0) drops its 600 px. */
 @media (max-width: 575.98px) {
     .cke_dialog_container .cke_dialog {
         width: calc(100vw - 16px);
@@ -47539,6 +47540,15 @@ button.pg-var-chip:focus-visible {
     .cke_dialog .cke_dialog_contents {
         width: 100%;
     }
+    .cke_dialog .cke_accessibility_legend {
+        width: auto;
+    }
+}
+
+/* CKEditor's dialogs are white in every colour scheme, so the browser draws
+   their checkboxes, radio buttons and lists light too. */
+.cke_dialog {
+    color-scheme: light;
 }
 
 /* The installer's frame (install/index.php, includes/install/): a top bar,

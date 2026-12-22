@@ -1,6 +1,6 @@
 ---
 name: rich-text-editor-build
-description: How CKEditor 4.22.1 is rebuilt (the CKEditor build workflow, its inputs), the house texts in house-texts.json, versionCheck, iframe_attributes, phone-width dialogs
+description: How CKEditor 4.22.1 is rebuilt (the CKEditor build workflow, its inputs), the house texts in house-texts.json, versionCheck, iframe_attributes
 module: editor
 ---
 
@@ -9,7 +9,7 @@ module: editor
 - The folder keeps its name; `pg_ckeditor_timestamp()` makes browsers fetch the new files (`rich-text-editor-turkish.md`).
 
 ## What does the build take?
-- The `ckeditor/ckeditor4` tag; ckbuilder 2.4.3 (the tag's `build.sh`), SHA-256 pinned, run on the runner's JDK 11 (it needs 15 or lower) with `--skip-omitted-in-build-config`; the shipped `build-config.js` (plugins, moono-lisa, en and tr).
+- The `ckeditor/ckeditor4` tag; ckbuilder 2.4.3 (the tag's `build.sh`), SHA-256 pinned, run on the runner's JDK 11 (it needs 15 or lower) with `--skip-omitted-in-build-config`; the shipped `build-config.js` (plugins, moono-lisa, languages: `rich-text-editor-languages.md`).
 - oembed 1.18.1 from `w8tcha/CKEditor-oEmbed-Plugin` at commit 29166a9 (the last 1.18.1 one): its built files equal the 4.20.0 ones byte for byte.
 - imageresizerowandcolumn 1.0.0 from `.github/ckeditor/imageresizerowandcolumn/plugin.js`: cut once by `.github/ckeditor/cut_plugin.js` out of the shipped 4.20.0 `ckeditor.js`, unedited.
 - Why: `download.ckeditor.com`, the add-ons' only download, does not answer from a cloud session or a GitHub runner (2026-12-01); the online builder gives only the paid LTS; npm `ckeditor4` has neither add-on.
@@ -20,6 +20,8 @@ module: editor
 - A Turkish text of the editor is changed in `house-texts.json` and the folder rebuilt, not in `tr.js` by hand.
 - `skins/moono-dark/` (third-party, never named) left with 4.22.1; it is on the Clean Up list.
 
+- German, Spanish and French texts (#17667) are there too; an entry list named by a path (`plugins/a11yhelp/dialogs/lang/es.js`) changes a plugin's own language file, piece of text by piece.
+
 ## Which settings does the editor get from 4.21 on?
 - `pg_ckeditor_safety_config()` (`includes/fn/editor.php`) puts two lines into `software_ckeditor_config`, the config of the panel's fields and of a page region's inline editor.
 - `versionCheck: false`: no request to CKSource, no "not secure" notice (4.22 added it; the notice's own flaw, CVE-2024-43411, is fixed only in the paid line).
@@ -27,8 +29,4 @@ module: editor
 - The sandbox is written into the iframe's markup when an editor loads it, so a page saved from 4.22.1 on stores it.
 - Letters and new tables: `rich-text-editor-output.md`.
 
-## Why do the editor's dialogs fit a phone?
-- CKEditor gives each dialog a fixed width (IFrame, Image, Media Embed 440 to 535 px). Below 576 px a rule in `backend.src.css` (panel) and `livesite.src.css` (sites) makes a dialog the screen width less 16 px, stacks its rows and wraps its title; the container scrolls a tall one. Its first selector is `.cke_dialog_container .cke_dialog` to outrank the skin's `.cke_reset_all *` (#12600).
-- A dialog is a table a wide part widens: Special Character cells lose side padding, an html part scrolls, tabs lose the 90 px minimum, the contents table is full width.
-
-Related: docs/memory/ui/rich-text-editor-library.md, docs/memory/ui/rich-text-editor-turkish.md
+Related: docs/memory/ui/rich-text-editor-dialogs.md, docs/memory/ui/rich-text-editor-library.md, docs/memory/ui/rich-text-editor-turkish.md

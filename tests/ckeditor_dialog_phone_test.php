@@ -42,6 +42,7 @@ function test_ckeditor_dialog_phone_rules()
 		'grid scrolls in its box' => "/\\.cke_dialog \\.cke_dialog_contents_body \\.cke_dialog_ui_html \\{[^}]*max-width: calc\\(100vw - 52px\\);[^}]*overflow-x: auto;/",
 		'character cells without side padding' => "/\\.cke_dialog a\\.cke_specialchar \\{[^}]*padding-left: 0;[^}]*padding-right: 0;/",
 		'tabs without the 90 px minimum' => "/\\.cke_dialog a\\.cke_dialog_tab \\{[^}]*min-width: 0;/",
+		'help text without its 600 px' => "/\\.cke_dialog \\.cke_accessibility_legend \\{[^}]*width: auto;/",
 		'footer as wide as the dialog' => "/\\.cke_dialog \\.cke_dialog_contents \\{[^}]*width: 100%;/",
 	);
 
