@@ -353,6 +353,7 @@
 - social-sign-in-address-match.md: Social sign-in ties a verified address only to an account with the same address, letter case aside (look-alikes refused, #1196); a member not proven keeps only that provider [decision: decisions-made-product-236.md]
 - social-sign-in-buttons.md: Where the social sign-in buttons come from (pg_signin_buttons()), when a provider shows, the Settings and designer hints, starter layouts, and what an old browser does.
 - social-sign-in-connect.md: Connecting Google, Microsoft or Apple to an account that is already signed in ("Connect with ..." buttons), whatever its e-mail address, and the rules that refuse it
+- social-sign-in-disconnect.md: When the designed Account Security part offers Disconnect Google, Microsoft or Apple: three flags a provider, and how a Google block saved with the older conditions is read
 - social-sign-in-failure-screen.md: The screen a refused, failed or cancelled provider sign-in ends on (pg_signin_fail()): its buttons, why not the site's error page, the missing-state and cancel messages
 - social-sign-in-hunt.md: Bug hunt of social sign-in - last way in with a provider off, new member notice and Cancel at the second step, membership hand-over to a designed page; what read clean
 - social-sign-in-providers.md: Adding a sign-in provider: the 'signin' block of its provider file (order, scopes, pkce, return, claims, Apple's JWT secret), its switch, what is stored (no token), the old user_google_id column.
