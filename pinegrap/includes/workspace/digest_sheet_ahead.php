@@ -80,15 +80,17 @@ function ws_digest_sheet_days_words($days)
  * The rows of a list, the first WS_DIGEST_SHEET_NAMED each in its own row,
  * then how many more. Pure.
  *
- * @param array[]  $rows ws_digest_sheet_row(), in the order to name them
- * @param callable $more function (int $count): array, the row of the rest
+ * @param array[]  $rows  ws_digest_sheet_row(), in the order to name them
+ * @param callable $more  function (int $count): array, the row of the rest
+ * @param int|null $total how many there are when only the first were read
+ *                        (ws_digest_sheet_read()), null when $rows is all
  * @return array[]
  */
-function ws_digest_sheet_named($rows, $more)
+function ws_digest_sheet_named($rows, $more, $total = null)
 {
     $rows = array_values((array) $rows);
     $out = array_slice($rows, 0, WS_DIGEST_SHEET_NAMED);
-    $rest = count($rows) - WS_DIGEST_SHEET_NAMED;
+    $rest = max(count($rows), (int) $total) - count($out);
 
     if ($rest > 0) {
         $out[] = $more($rest);
@@ -98,15 +100,54 @@ function ws_digest_sheet_named($rows, $more)
 }
 
 /**
+ * The two queries of a list the sheet names the first of: its first rows,
+ * one past WS_DIGEST_SHEET_NAMED, and how many there are under the same
+ * condition. Pure.
+ *
+ * @param string $select the columns of a row
+ * @param string $from   FROM and WHERE, no grouping
+ * @param string $order  what puts the rows to name first
+ * @return array rows, count (SQL)
+ */
+function ws_digest_sheet_list_sql($select, $from, $order)
+{
+    return array(
+        'rows'  => 'SELECT ' . $select . ' ' . $from . ' ORDER BY ' . $order . ' LIMIT ' . (WS_DIGEST_SHEET_NAMED + 1),
+        'count' => 'SELECT COUNT(*) ' . $from,
+    );
+}
+
+/**
+ * Reads a list the sheet names the first of. The count is asked only when
+ * there are more than the sheet names.
+ *
+ * @param array $sql ws_digest_sheet_list_sql()
+ * @return array rows, total
+ */
+function ws_digest_sheet_read($sql)
+{
+    $rows = db_items($sql['rows']);
+    $total = count($rows);
+
+    if ($total > WS_DIGEST_SHEET_NAMED) {
+        $total = max($total, (int) db_value($sql['count']));
+    }
+
+    return array('rows' => $rows, 'total' => $total);
+}
+
+/**
  * The task rows: overdue tasks wait (the longest overdue first), tasks due
  * today are ahead (the earliest hour first); five of each, then how many
  * more. A task due later is no row. Pure.
  *
- * @param array[] $tasks id, title, due_date (Y-m-d), due_time (H:i:s or '')
+ * @param array[] $tasks  id, title, due_date (Y-m-d), due_time (H:i:s or '')
  * @param int     $now
+ * @param int[]   $totals late, today: how many there are when $tasks holds
+ *                        only the first of each
  * @return array[]
  */
-function ws_digest_sheet_task_rows($tasks, $now)
+function ws_digest_sheet_task_rows($tasks, $now, $totals = array())
 {
     $late = array();
     $today = array();
@@ -144,10 +185,10 @@ function ws_digest_sheet_task_rows($tasks, $now)
     return array_merge(
         ws_digest_sheet_named(array_column($late, 'row'), function ($more) {
             return ws_digest_sheet_row('waiting', 'tasks', $more . ' more overdue ' . (($more === 1) ? 'task' : 'tasks') . ' besides these.');
-        }),
+        }, $totals['late'] ?? null),
         ws_digest_sheet_named(array_column($today, 'row'), function ($more) {
             return ws_digest_sheet_row('ahead', 'tasks', $more . ' more ' . (($more === 1) ? 'task is' : 'tasks are') . ' due today besides these.');
-        })
+        }, $totals['today'] ?? null)
     );
 }
 
@@ -209,10 +250,12 @@ function ws_digest_sheet_stock_days($stock, $sold)
  * WS_DIGEST_SHEET_STOCK_DAYS days at that pace, the soonest first; five,
  * then how many more. Pure.
  *
- * @param array[] $products id, name, stock, sold
+ * @param array[]  $products id, name, stock, sold
+ * @param int|null $total    how many run out when $products holds only the
+ *                           soonest
  * @return array[]
  */
-function ws_digest_sheet_stock_rows($products)
+function ws_digest_sheet_stock_rows($products, $total = null)
 {
     $found = array();
 
@@ -242,7 +285,7 @@ function ws_digest_sheet_stock_rows($products)
 
     return ws_digest_sheet_named(array_column($found, 'row'), function ($more) {
         return ws_digest_sheet_row('ahead', 'stock', $more . ' more ' . (($more === 1) ? 'product runs' : 'products run') . ' out within a week besides these.');
-    });
+    }, $total);
 }
 
 /**
@@ -250,11 +293,12 @@ function ws_digest_sheet_stock_rows($products)
  * that does not) ending within WS_DIGEST_SHEET_OFFER_DAYS days, the soonest
  * first; five, then how many more. Pure.
  *
- * @param array[] $offers id, code, description, require_code, end_date (Y-m-d)
- * @param int     $now
+ * @param array[]  $offers id, code, description, require_code, end_date (Y-m-d)
+ * @param int      $now
+ * @param int|null $total  how many end when $offers holds only the soonest
  * @return array[]
  */
-function ws_digest_sheet_offer_rows($offers, $now)
+function ws_digest_sheet_offer_rows($offers, $now, $total = null)
 {
     $found = array();
 
@@ -283,7 +327,7 @@ function ws_digest_sheet_offer_rows($offers, $now)
 
     return ws_digest_sheet_named(array_column($found, 'row'), function ($more) {
         return ws_digest_sheet_row('ahead', 'stock', $more . ' more ' . (($more === 1) ? 'coupon or campaign ends' : 'coupons and campaigns end') . ' within three days besides these.');
-    });
+    }, $total);
 }
 
 /**
@@ -315,20 +359,34 @@ function ws_digest_sheet_forms_readable($asker, $agent = 'ai')
 }
 
 /**
- * The query of a channel's open tasks due today or before, binned tasks
- * left out (ws_task_live_sql()), so a deleted task is never overdue.
+ * The queries of a channel's open tasks overdue, or due later today, each
+ * read on its own so that many of one never hide the other; binned tasks
+ * left out (ws_task_live_sql()), so a deleted task is never overdue. A task
+ * due today at a minute gone by is overdue, as in
+ * ws_digest_sheet_task_rows().
  *
- * @param int $channel_id
- * @param int $now
- * @return string SQL
+ * @param int    $channel_id
+ * @param int    $now
+ * @param string $which late or today
+ * @return array ws_digest_sheet_list_sql()
  */
-function ws_digest_sheet_tasks_sql($channel_id, $now)
+function ws_digest_sheet_tasks_sql($channel_id, $now, $which)
 {
-    return "SELECT id, title, due_date, due_time FROM ws_tasks
+    $today = "'" . e(date('Y-m-d', (int) $now)) . "'";
+    // The minute counts, not its seconds: due at 10:00:30 is late at 10:00.
+    $clock = "'" . e(date('H:i', (int) $now)) . ":59'";
+    $due = ($which === 'late')
+        ? "due_date > '1000-01-01' AND (due_date < " . $today . " OR (due_date = " . $today . " AND due_time <= " . $clock . "))"
+        : "due_date = " . $today . " AND (due_time IS NULL OR due_time > " . $clock . ")";
+
+    return ws_digest_sheet_list_sql(
+        'id, title, due_date, due_time',
+        "FROM ws_tasks
         WHERE channel_id = '" . (int) $channel_id . "' AND status NOT IN ('done', 'cancelled')
-            AND due_date IS NOT NULL AND due_date > '1000-01-01' AND due_date <= '" . e(date('Y-m-d', (int) $now)) . "'
-            AND " . ws_task_live_sql() . "
-        ORDER BY due_date ASC, id ASC LIMIT 200";
+            AND " . $due . "
+            AND " . ws_task_live_sql(),
+        ($which === 'late') ? 'due_date ASC, due_time ASC, id ASC' : '(due_time IS NULL) ASC, due_time ASC, id ASC'
+    );
 }
 
 /**
@@ -346,7 +404,9 @@ function ws_digest_sheet_tasks($asker, $now, $agent = 'ai')
     $channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
 
     if (ws_digest_sheet_tasks_readable($asker, $channel_id)) {
-        $rows = ws_digest_sheet_task_rows((array) db_items(ws_digest_sheet_tasks_sql($channel_id, $now)), $now);
+        $late = ws_digest_sheet_read(ws_digest_sheet_tasks_sql($channel_id, $now, 'late'));
+        $today = ws_digest_sheet_read(ws_digest_sheet_tasks_sql($channel_id, $now, 'today'));
+        $rows = ws_digest_sheet_task_rows(array_merge($late['rows'], $today['rows']), $now, array('late' => $late['total'], 'today' => $today['total']));
     }
 
     if (ws_digest_sheet_forms_readable($asker, $agent)) {
@@ -358,7 +418,8 @@ function ws_digest_sheet_tasks($asker, $now, $agent = 'ai')
 
 /**
  * The asker's unread submissions older than a day, by form: the bell's read
- * state (pg_form_unread_condition()), as the main menu's Forms count.
+ * state (pg_form_unread_condition()), as the main menu's Forms count. Every
+ * form is read, a row each: the sheet counts the ones it does not name.
  *
  * @param array $asker
  * @param int   $now
@@ -380,7 +441,7 @@ function ws_digest_sheet_forms_unread($asker, $now)
         WHERE " . pg_form_unread_condition((int) $asker['id'], pg_notification_reads_available(), pg_notification_targets_available()) . "
             AND forms.submitted_timestamp <= '" . ((int) $now - 86400) . "'
         GROUP BY forms.page_id
-        ORDER BY oldest ASC LIMIT 50");
+        ORDER BY oldest ASC");
     $out = array();
 
     foreach ($found as $row) {
@@ -388,6 +449,58 @@ function ws_digest_sheet_forms_unread($asker, $now)
     }
 
     return $out;
+}
+
+/**
+ * The queries of the products whose stock ends within
+ * WS_DIGEST_SHEET_STOCK_DAYS days at the last 30 days' pace, the soonest
+ * first: the rule of ws_digest_sheet_stock_days() in the query, so a shop
+ * that sold thousands of products gives back only the ones to name. Pure.
+ *
+ * @param int  $now
+ * @param bool $bin_known       products.recycled is there
+ * @param bool $cancelled_known orders.cancelled_at is there
+ * @return array rows, count (ws_digest_sheet_read())
+ */
+function ws_digest_sheet_stock_sql($now, $bin_known, $cancelled_known)
+{
+    // cancelled_at is NULL on an order never cancelled.
+    $grouped = "FROM order_items oi
+            INNER JOIN orders o ON o.id = oi.order_id
+            INNER JOIN products p ON p.id = oi.product_id
+            WHERE o.status IN ('complete', 'exported')" . ($cancelled_known ? ' AND COALESCE(o.cancelled_at, 0) = 0' : '') . "
+                AND o.order_date >= '" . ((int) $now - (WS_DIGEST_SHEET_PACE_DAYS * 86400)) . "'
+                AND p.enabled = 1 AND p.inventory = 1 AND p.inventory_quantity > 0" . ($bin_known ? ' AND p.recycled = 0' : '') . "
+            GROUP BY p.id, p.name, p.inventory_quantity
+            HAVING p.inventory_quantity * " . WS_DIGEST_SHEET_PACE_DAYS . " <= SUM(oi.quantity) * " . WS_DIGEST_SHEET_STOCK_DAYS;
+
+    // 1e0 makes the division a float one: a decimal quotient keeps four
+    // digits, and two products selling fast would tie.
+    return array(
+        'rows'  => 'SELECT p.id, p.name, p.inventory_quantity AS stock, SUM(oi.quantity) AS sold ' . $grouped . '
+            ORDER BY p.inventory_quantity * 1e0 / SUM(oi.quantity) ASC, p.id ASC LIMIT ' . (WS_DIGEST_SHEET_NAMED + 1),
+        'count' => 'SELECT COUNT(*) FROM (SELECT p.id, p.name, p.inventory_quantity ' . $grouped . ') AS running_out',
+    );
+}
+
+/**
+ * The queries of the enabled offers ending within
+ * WS_DIGEST_SHEET_OFFER_DAYS days, the soonest first.
+ *
+ * @param int $now
+ * @return array ws_digest_sheet_list_sql()
+ */
+function ws_digest_sheet_offers_sql($now)
+{
+    $today = date('Y-m-d', (int) $now);
+
+    return ws_digest_sheet_list_sql(
+        'id, code, description, require_code, end_date',
+        "FROM offers
+            WHERE status = 'enabled' AND end_date >= '" . e($today) . "'
+                AND end_date <= '" . e(date('Y-m-d', strtotime('+' . WS_DIGEST_SHEET_OFFER_DAYS . ' days', strtotime($today)))) . "'",
+        'end_date ASC, id ASC'
+    );
 }
 
 /**
@@ -406,27 +519,13 @@ function ws_digest_sheet_stock($asker, $now, $agent = 'ai')
     $rows = array();
 
     if (isset($readable['product'])) {
-        $bin = pg_schema_has('products', 'recycled') ? ' AND p.recycled = 0' : '';
-        // cancelled_at is NULL on an order never cancelled.
-        $cancelled = pg_schema_has('orders', 'cancelled_at') ? ' AND COALESCE(o.cancelled_at, 0) = 0' : '';
-        $products = (array) db_items("SELECT p.id, p.name, p.inventory_quantity AS stock, SUM(oi.quantity) AS sold
-            FROM order_items oi
-            INNER JOIN orders o ON o.id = oi.order_id
-            INNER JOIN products p ON p.id = oi.product_id
-            WHERE o.status IN ('complete', 'exported')" . $cancelled . "
-                AND o.order_date >= '" . ((int) $now - (WS_DIGEST_SHEET_PACE_DAYS * 86400)) . "'
-                AND p.enabled = 1 AND p.inventory = 1 AND p.inventory_quantity > 0" . $bin . "
-            GROUP BY p.id, p.name, p.inventory_quantity
-            LIMIT 500");
-        $rows = ws_digest_sheet_stock_rows($products);
+        $products = ws_digest_sheet_read(ws_digest_sheet_stock_sql($now, pg_schema_has('products', 'recycled'), pg_schema_has('orders', 'cancelled_at')));
+        $rows = ws_digest_sheet_stock_rows($products['rows'], $products['total']);
     }
 
     if (isset($readable['offer'])) {
-        $offers = (array) db_items("SELECT id, code, description, require_code, end_date FROM offers
-            WHERE status = 'enabled' AND end_date >= '" . e(date('Y-m-d', (int) $now)) . "'
-                AND end_date <= '" . e(date('Y-m-d', strtotime('+' . WS_DIGEST_SHEET_OFFER_DAYS . ' days', strtotime(date('Y-m-d', (int) $now))))) . "'
-            ORDER BY end_date ASC, id ASC LIMIT 100");
-        $rows = array_merge($rows, ws_digest_sheet_offer_rows($offers, $now));
+        $offers = ws_digest_sheet_read(ws_digest_sheet_offers_sql($now));
+        $rows = array_merge($rows, ws_digest_sheet_offer_rows($offers['rows'], $now, $offers['total']));
     }
 
     return $rows;

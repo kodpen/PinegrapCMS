@@ -77,18 +77,48 @@ function test_workspace_digest_sheet_flow_runs_read_by_their_end()
 	pg_assert_contains(': 2 or more runs failed since yesterday', ws_digest_sheet_flow_rows(array(array('id' => 2, 'name' => 'Noisy', 'runs' => 2, 'box' => '', 'more' => true)))[0]['facts'], 'the count says it is not whole');
 }
 
+// The shop's orders in SQLite, with the queries' own columns.
+function workspace_digest_sheet_hunt_test_shop($orders)
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT DEFAULT 'online', payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, erp_on_account INT DEFAULT 0, order_date INT)");
+	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, complete INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT)');
+
+	foreach ($orders as $order) {
+		$db->prepare('INSERT INTO orders (id, status, payment_method, transaction_id, paid_at, total, gift_card_short, order_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);
+	}
+
+	return $db;
+}
+
+// A parcel of an order: one line of two pieces, so many of them shipped.
+function workspace_digest_sheet_hunt_test_parcel($db, $order_id, $shipped)
+{
+	$db->exec('INSERT INTO ship_tos (order_id, complete) VALUES (' . (int) $order_id . ', 1)');
+	$db->exec('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity) VALUES (' . (int) $order_id . ', ' . (int) $db->lastInsertId() . ', 2, ' . (int) $shipped . ')');
+}
+
+// The ids a list's first query gives, and what its count says.
+function workspace_digest_sheet_hunt_test_read($db, $sql)
+{
+	return array(array_map('intval', $db->query($sql['rows'])->fetchAll(PDO::FETCH_COLUMN)), (int) $db->query($sql['count'])->fetchColumn());
+}
+
 // The payment rows are the orders list's Awaiting payment: a part the gift
 // cards left unpaid waits, an order of nothing does not.
 function test_workspace_digest_sheet_payments_as_the_orders_list()
 {
 	$now = 100 * 86400;
-	$sql = ws_digest_sheet_payments_sql($now, true, true);
+	$known = array('paid' => true, 'short' => true);
+	$sql = ws_digest_sheet_payments_sql($now, $known);
 
-	pg_assert_contains(pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', $now), true, false, true), $sql, 'the list\'s own condition');
+	foreach ($sql as $query) {
+		pg_assert_contains(pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', $now), true, false, true), $query, 'the list\'s own condition');
+	}
 
-	$db = new PDO('sqlite::memory:');
-	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, order_date INT)');
-	$orders = array(
+	$db = workspace_digest_sheet_hunt_test_shop(array(
 		array(1, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 5 * 86400),
 		array(2, 'complete', 'Offline Payment', '', 0, 0, 0, $now - 5 * 86400),
 		array(3, 'complete', 'Credit/Debit Card', 'x', $now - 5 * 86400, 3000, 500, $now - 4 * 86400),
@@ -96,16 +126,17 @@ function test_workspace_digest_sheet_payments_as_the_orders_list()
 		array(5, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 3600),
 		array(6, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 40 * 86400),
 		array(7, 'exported', 'PayPal Checkout', '', 0, 3000, 0, $now - 3 * 86400),
-	);
+	));
 
-	foreach ($orders as $order) {
-		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);
-	}
+	pg_assert_same(array(array(1, 3, 7), 3), workspace_digest_sheet_hunt_test_read($db, $sql), 'over a day, within a month, money owed');
+	pg_assert_same(array(), ws_digest_sheet_payments_sql($now, array('paid' => false, 'short' => false)), 'nothing known to be unpaid before the columns');
 
-	$result = $db->query($sql);
-	pg_assert_true($result !== false, 'the query runs');
-	pg_assert_same(array(1, 3, 7), $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : array(), 'over a day, within a month, money owed');
-	pg_assert_same('', ws_digest_sheet_payments_sql($now, false, false), 'nothing known to be unpaid before the columns');
+	// Paid at the door: waited for with its parcel, then as a payment.
+	workspace_digest_sheet_hunt_test_parcel($db, 1, 0);
+	$scope = array('since' => $now - 30 * 86400, 'sql' => '');
+	pg_assert_same(array(array(3, 7), 2), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_payments_sql($now, $known + array('cod' => true, 'on_account' => true, 'scope' => $scope))), 'not while its parcel is here');
+	$db->exec('UPDATE order_items SET shipped_quantity = 2');
+	pg_assert_same(array(array(1, 3, 7), 3), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_payments_sql($now, $known + array('cod' => true, 'on_account' => true, 'scope' => $scope))), 'shipped and not paid');
 }
 
 // "Paid and not shipped" is told of paid orders alone, from the day the
@@ -114,35 +145,60 @@ function test_workspace_digest_sheet_shipping_waits_from_the_payment()
 {
 	$now = mktime(10, 0, 0, 12, 21, 2026); // a Monday
 	$old = mktime(9, 0, 0, 12, 10, 2026);
-	$parcels = array();
+	$later = mktime(9, 0, 0, 12, 15, 2026);
+	$db = workspace_digest_sheet_hunt_test_shop(array(
+		array(1, 'complete', 'Credit/Debit Card', 'x', $later, 3000, 0, $old),
+		array(2, 'complete', 'Credit/Debit Card', 'x', $old + 60, 3000, 0, $old + 60),
+		array(3, 'complete', 'Offline Payment', '', $now - 3600, 3000, 0, $old),
+		array(4, 'complete', 'PayPal Checkout', '', 0, 3000, 0, $old),
+		array(5, 'complete', 'Offline Payment', '', 0, 3000, 0, $old),
+		array(6, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 3600),
+		array(7, 'complete', 'Credit/Debit Card', 'x', $old, 3000, 0, $old),
+		array(8, 'cancelled', 'Credit/Debit Card', 'x', $old, 3000, 0, $old),
+		array(9, 'complete', 'Credit/Debit Card', 'x', $old, 3000, 0, $now - 60 * 86400),
+	));
 
-	foreach (array(1, 2, 2, 3, 4, 5, 6) as $id) {
-		$parcels[] = array('order_id' => $id, 'order_date' => ($id === 6) ? $now - 3600 : $old);
+	// Two addresses are one order; the seventh is shipped.
+	foreach (array(1, 1, 2, 3, 4, 5, 6, 8, 9) as $id) {
+		workspace_digest_sheet_hunt_test_parcel($db, $id, 1);
 	}
 
-	$waits = ws_digest_sheet_shipping_waits($parcels, array(
-		1 => array('paid_at' => $old, 'awaiting' => 0, 'cod' => 0),
-		2 => array('paid_at' => mktime(9, 0, 0, 12, 15, 2026), 'awaiting' => 0, 'cod' => 0),
-		3 => array('paid_at' => $now - 3600, 'awaiting' => 0, 'cod' => 0),
-		4 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 0),
-		5 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 1),
-		6 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 1),
-	), $now);
+	workspace_digest_sheet_hunt_test_parcel($db, 7, 2);
+	$known = array('paid' => true, 'short' => true, 'cod' => true, 'on_account' => true, 'scope' => array('since' => $now - 30 * 86400, 'sql' => ''));
+	$sql = ws_digest_sheet_shipping_sql('shipping', $now, $known);
 
-	pg_assert_same(array(1, 2), array_column($waits['shipping'], 'id'), 'not the transfer that came today, nor the one not paid');
-	pg_assert_same(mktime(9, 0, 0, 12, 15, 2026), $waits['shipping'][1]['since'], 'it waits from its payment');
-	pg_assert_same(array(5), array_column($waits['cod'], 'id'), 'paid at the door: not shipped, never "paid"');
-	pg_assert_same(array(5, 6), $waits['cod_ids'], 'its payment comes with the parcel');
-	pg_assert_contains('To be paid on delivery and not shipped', ws_digest_sheet_order_rows('cod', $waits['cod'], $now)[0]['facts'], 'in its own words');
+	pg_assert_same(array(array(2, 1), 2), workspace_digest_sheet_hunt_test_read($db, $sql), 'the longest wait first; not the transfer that came today, nor the one not paid');
+	pg_assert_same($later, (int) $db->query($sql['rows'])->fetchAll(PDO::FETCH_ASSOC)[1]['since'], 'it waits from its payment');
 
-	$waits = ws_digest_sheet_shipping_waits($parcels, array(), $now);
-	pg_assert_same(array(1, 2, 3, 4, 5), array_column($waits['shipping'], 'id'), 'before the columns: from the order\'s day');
+	$cod = ws_digest_sheet_shipping_sql('cod', $now, $known);
+	pg_assert_same(array(array(5), 1), workspace_digest_sheet_hunt_test_read($db, $cod), 'paid at the door: not shipped, never "paid"');
+	pg_assert_contains('To be paid on delivery and not shipped', ws_digest_sheet_order_rows('cod', $db->query($cod['rows'])->fetchAll(PDO::FETCH_ASSOC), $now)[0]['facts'], 'in its own words');
 
-	$waits = ws_digest_sheet_shipping_waits(array(array('order_id' => 1, 'order_date' => $old), array('order_id' => 2, 'order_date' => $old + 60)), array(
-		1 => array('paid_at' => mktime(9, 0, 0, 12, 15, 2026), 'awaiting' => 0, 'cod' => 0),
-		2 => array('paid_at' => $old + 60, 'awaiting' => 0, 'cod' => 0),
-	), $now);
-	pg_assert_same(array(2, 1), array_column($waits['shipping'], 'id'), 'the longest wait first');
+	$known = array('paid' => false, 'cod' => true) + $known;
+	pg_assert_same(array(array(1, 3, 4, 5, 2), 5), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_shipping_sql('shipping', $now, $known)), 'before the column: from the order\'s day');
+	pg_assert_same(array(array(), 0), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_shipping_sql('cod', $now, $known)), 'and none known to be unpaid');
+}
+
+// The queries lay the time against one midnight; it is the working days'
+// own rule, whatever the weekday.
+function test_workspace_digest_sheet_two_working_days_as_counted()
+{
+	for ($day = 14; $day <= 21; $day++) {
+		$now = mktime(10, 0, 0, 12, $day, 2026);
+		$before = ws_digest_sheet_two_working_days($now);
+
+		for ($hours = 0; $hours <= 240; $hours++) {
+			$since = $now - $hours * 3600;
+
+			if (($since < $before) !== (ws_digest_sheet_working_days($since, $now) > 2)) {
+				pg_assert_same(date('D Y-m-d H:i', $since), date('D Y-m-d H:i', $before), 'on ' . date('D', $now));
+
+				return;
+			}
+		}
+	}
+
+	pg_assert_same(mktime(0, 0, 0, 12, 16, 2026), ws_digest_sheet_two_working_days(mktime(10, 0, 0, 12, 21, 2026)), 'on a Monday: before Wednesday');
 }
 
 // Mail kept in an archived channel, or of a mailbox since removed, can be
@@ -217,6 +273,9 @@ function test_workspace_digest_sheet_rows_and_names_are_bounded()
 	pg_assert_same(array(6, '3 more mailboxes hold mail with no answer for over a day.'), array(count($rows), $rows[5]['facts']), 'mailboxes');
 	$rows = ws_digest_sheet_form_rows($forms, $now);
 	pg_assert_same(array(6, '3 more forms hold submissions unread for over a day.'), array(count($rows), $rows[5]['facts']), 'forms');
+
+	$flows[0]['more'] = true;
+	pg_assert_same('3 or more other flows failed since yesterday besides these.', ws_digest_sheet_flow_rows($flows)[5]['facts'], 'runs left unread may be of flows not counted');
 }
 
 // Every screen that opens asks whether the digest is due. Gathering the

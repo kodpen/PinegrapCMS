@@ -85,8 +85,8 @@ function test_contact_holders_cover_every_contact_column_of_the_schema()
 	$listed = array();
 
 	foreach (pg_contact_holders() as $key => $holder) {
-		// the JSON cells name contacts inside their values, not by a column
-		if (!isset($holder['type']) && ($holder['merge'] !== 'cells')) {
+		// the JSON holders name contacts inside their values, not by a column
+		if (!isset($holder['type']) && !in_array($holder['merge'], array('cells', 'flow'), true)) {
 			$listed[] = (isset($holder['table']) ? $holder['table'] : $key) . '.' . $holder['column'];
 		}
 	}
@@ -111,7 +111,7 @@ function test_contact_holders_name_columns_the_schema_has()
 			pg_assert_same('contact', $value, $key . ': the type names a contact');
 		}
 
-		pg_assert_true(in_array($holder['merge'], array('move', 'one', 'cells', 'groups', 'keep', 'survivor', 'drop'), true), $key . ': known merge answer');
+		pg_assert_true(in_array($holder['merge'], array('move', 'one', 'cells', 'flow', 'groups', 'keep', 'survivor', 'drop'), true), $key . ': known merge answer');
 		pg_assert_true(in_array($holder['erase'], array('find', 'scope', 'none'), true), $key . ': known erase answer');
 		pg_assert_same(1, preg_match('/^[a-z0-9_]+$/', $table . $holder['column']), $key . ': names are safe to put in SQL');
 	}
@@ -253,4 +253,73 @@ function test_contact_holders_wtable_cells_moved_gives_null_without_a_change()
 
 	pg_assert_same(null, pg_contact_wtable_cells_moved($types, $cells, array(7), 3), 'a text column holding the shape is not a link');
 	pg_assert_same(null, pg_contact_wtable_cells_moved(array(), array(), array(7), 3), 'an empty row');
+}
+
+// A flow's run is about its subject, and its context, its boxes' values and
+// the starts still queued name the contact as well.
+function test_contact_holders_hold_what_a_waiting_flow_run_keeps()
+{
+	$holders = pg_contact_holders();
+
+	pg_assert_true(isset($holders['ws_flow_runs']), 'a flow run is a holder');
+	pg_assert_same(array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'), $holders['ws_flow_runs']);
+
+	foreach (array('ws_flow_run_context' => 'ws_flow_runs.context', 'ws_flow_run_results' => 'ws_flow_run_steps.result', 'ws_scheduled_queue' => 'ws_scheduled_queue.context', 'ws_events_in' => 'ws_events_in.payload') as $key => $place) {
+		pg_assert_true(isset($holders[$key]), $key . ' is a holder');
+		pg_assert_same('flow', $holders[$key]['merge'], $key . ': the ids inside its JSON move');
+		pg_assert_same($place, (isset($holders[$key]['table']) ? $holders[$key]['table'] : $key) . '.' . $holders[$key]['column']);
+	}
+}
+
+function test_contact_holders_flow_context_moved_repoints_the_customer_and_the_event()
+{
+	$context = array('trigger' => 'no_order', 'channel_id' => 7, 'subject_name' => 'Ada', 'customer' => array('contact_id' => 7, 'last_order_id' => 7));
+	$moved = $context;
+	$moved['customer']['contact_id'] = 3;
+	pg_assert_same($moved, pg_contact_flow_context_moved($context, array(7), 3), 'only the contact of the customer moves');
+
+	$context = array('trigger' => 'event', 'event' => 'order.created', 'event_payload' => array('id' => 7, 'contact_id' => '7'));
+	$moved = $context;
+	$moved['event_payload']['contact_id'] = '3';
+	pg_assert_same($moved, pg_contact_flow_context_moved($context, array(7), 3), 'an order with the same number stays; text stays text');
+
+	pg_assert_same(null, pg_contact_flow_context_moved(array('trigger' => 'manual', 'channel_id' => 7), array(7), 3), 'nothing names the contact');
+}
+
+function test_contact_holders_flow_payload_moved_reads_each_name_of_the_contact()
+{
+	$moved = function ($event, $payload) {
+		return pg_contact_flow_payload_moved($event, $payload, array(7, 8), 3);
+	};
+
+	pg_assert_same(array('id' => 3, 'contact_id' => 3, 'group_id' => 7), $moved('contact_group.joined', array('id' => 7, 'contact_id' => 7, 'group_id' => 7)));
+	pg_assert_same(array('id' => 3, 'email' => 'a@b.test'), $moved('customer.updated', array('id' => 8, 'email' => 'a@b.test')));
+	pg_assert_same(array('customer_id' => 3, 'account_id' => 7), $moved('credit.added', array('customer_id' => 7, 'account_id' => 7)));
+	pg_assert_same(array('record_type' => 'contact', 'record_id' => 3), $moved('workspace.approval.decided', array('record_type' => 'contact', 'record_id' => 7)));
+	pg_assert_same(null, $moved('workspace.approval.decided', array('record_type' => 'task', 'record_id' => 7)));
+	pg_assert_same(null, $moved('booking.created', array('id' => 7, 'contact_id' => null)));
+	pg_assert_same(null, $moved('customer.updated', array('id' => 9)));
+	pg_assert_same(
+		array('row_id' => 7, 'cells' => array('1' => array('kind' => 'contact', 'id' => 3), '2' => 7)),
+		$moved('workspace.wtable.row.created', array('row_id' => 7, 'cells' => array('1' => array('kind' => 'contact', 'id' => 7), '2' => 7))),
+		'a table row\'s link to the contact');
+}
+
+// The events whose own id is a contact's are those the Workspace reads so.
+function test_contact_holders_events_about_a_contact_are_the_workspaces()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	foreach (pg_event_workspace_events() as $event) {
+		pg_assert_same(ws_events_record_of($event, array('id' => 7)) === array('contact', 7), pg_contact_event_names_contact($event), $event);
+
+		// Whichever field its contact comes from, the moved payload names
+		// the contact that stays.
+		$payload = array('id' => 7, 'contact_id' => 7, 'customer_id' => 7);
+		$record = ws_events_record_of($event, $payload);
+
+		if ($record[0] === 'contact') {
+			pg_assert_same(array('contact', 3), ws_events_record_of($event, pg_contact_flow_payload_moved($event, $payload, array(7), 3)), $event . ': its contact follows the merge');
+		}
+	}
 }

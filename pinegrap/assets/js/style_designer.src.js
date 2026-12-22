@@ -79597,9 +79597,23 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'heading', tag: 'h5',
                                     text: _sdT('Product name'), cssClass: 'card-title',
                                     _bindings: { text: '__short_description' } }),
-                                createNode('content', { contentType: 'paragraph',
-                                    text: _sdMoney(0), cssClass: 'fw-bold text-primary mb-auto',
-                                    _bindings: { text: '__price_formatted' } }),
+                                // The price and the reference price line in one box, which
+                                // takes the card's free height; the line goes when the
+                                // product has no reference price.
+                                createNode('semantic', { tag: 'div', cssClass: 'mb-auto', customName: _sdT('Price') }, [
+                                    createNode('content', { contentType: 'paragraph',
+                                        text: _sdMoney(0), cssClass: 'fw-bold text-primary mb-0',
+                                        _bindings: { text: '__price_formatted' } }),
+                                    createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty small text-body-secondary',
+                                        customName: _sdT('Reference Price') }, [
+                                        createNode('semantic', { tag: 'span', cssClass: 'me-1', customName: _sdT('Label'),
+                                            text: _sdT('Lowest price of the last 30 days'),
+                                            _bindings: { text: '__reference_label' } }),
+                                        createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Price'),
+                                            text: _sdMoney(0),
+                                            _bindings: { text: '__reference_price' } })
+                                    ])
+                                ]),
                                 // `flex-wrap`: a flex item cannot shrink below its
                                 // longest word, so in a two- or three-column card
                                 // (576–991px) the three buttons needed more room
@@ -79788,9 +79802,25 @@ const StyleDesigner = (function () {
                         createNode('content', { contentType: 'heading', tag: 'h1',
                             text: _sdT('Product name'), cssClass: 'mb-2',
                             _bindings: { text: '__short_description' } }),
-                        createNode('content', { contentType: 'paragraph',
-                            text: _sdMoney(0), cssClass: 'fs-4 fw-bold text-primary mb-3',
-                            _bindings: { text: '__price_formatted' } }),
+                        // The price and the reference price line under it. The box
+                        // carries the space below, so a product without a reference
+                        // price (the line goes when empty) keeps the same gap. The
+                        // line has no condition of its own: the variant script finds
+                        // it by its bindings and hides or shows it with the price.
+                        createNode('semantic', { tag: 'div', cssClass: 'mb-3', customName: _sdT('Price') }, [
+                            createNode('content', { contentType: 'paragraph',
+                                text: _sdMoney(0), cssClass: 'fs-4 fw-bold text-primary mb-0',
+                                _bindings: { text: '__price_formatted' } }),
+                            createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty small text-body-secondary',
+                                customName: _sdT('Reference Price') }, [
+                                createNode('semantic', { tag: 'span', cssClass: 'me-1', customName: _sdT('Label'),
+                                    text: _sdT('Lowest price of the last 30 days'),
+                                    _bindings: { text: '__reference_label' } }),
+                                createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Price'),
+                                    text: _sdMoney(0),
+                                    _bindings: { text: '__reference_price' } })
+                            ])
+                        ]),
                         // Description → __description (the long text — full_description).
                         // short_description is already used as the heading above, so the
                         // long description is the sensible binding here. The value is
