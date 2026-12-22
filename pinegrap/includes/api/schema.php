@@ -3860,7 +3860,7 @@ function api_schema() {
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
 			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. An application whose owner has the user role reaches only the customers of the contact groups given to that account, 404 for the rest.',
-			'details' => 'For a cancelled subscription the next charge is the day it runs until. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4069,7 +4069,7 @@ function api_schema() {
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this product.'),
 				array('name' => 'order_id',      'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions started by this order.'),
-				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only subscriptions made or changed at or after this moment.'),
+				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only subscriptions made or changed at or after this moment (updated_at).'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.')
