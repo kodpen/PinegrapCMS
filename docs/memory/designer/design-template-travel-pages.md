@@ -12,6 +12,7 @@ description: Travel Agency template 2.0.0: home, tour page and destination page 
 
 ## What does each page hold?
 - Home: hero, featured tours, the Cappadocia tour day by day (`tv-home-itinerary`; nights and meals only here, `$home_day_notes`), its guide (`tv-home-destination`), featured destinations, deals, testimonials with `google_reviews`, `home_posts`. Figures, Why travel with us and the story band left the home; `about` keeps the first two.
+- Every travel style has a sample tour: the footer and the tour filter list all of them (Amalfi is Food and Wine, Bali is Beach).
 - Tour page: header rises on load, photos fade in, highlights and itinerary fade on view; the sticky aside is Trip at a glance (duration, group size, departures, price in `pg-travel-figure`), the one Book this tour link, the enquiry link, the deposit note.
 - Destination page: the cover fades beside country, `h1`, summary, Best time to go and Region (`dl.pg-travel-glance`), the one tours link and the enquiry link; About the place under them.
 - About, travel information, deals, FAQ: motion only. The Write to Us band left about and travel information; headers link travel information and the FAQ, and the FAQ ends with a contact box (the public test wants more than eight page links).

@@ -376,7 +376,7 @@ $campaign_widgets = array(
                                     $campaign_percent('pg-charity-figure'),
                                 )),
                                 $para(lang('Choose Your Gift'), 'small fw-semibold text-body-secondary mb-2'),
-                                $el('div', 'pg-charity-amounts mb-3', lang('Amounts'), $campaign_amounts),
+                                $el('div', 'pg-charity-amounts pch-amounts mb-3', lang('Amounts'), $campaign_amounts),
                                 $link(lang('Donate to This Campaign'), '#', 'btn btn-primary btn-lg w-100 mb-2', array(),
                                     $page_link('donate', array('campaign' => 'title'))),
                                 $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-link link-secondary w-100 mb-3'),

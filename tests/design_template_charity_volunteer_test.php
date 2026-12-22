@@ -138,3 +138,21 @@ function test_charity_volunteer_turkish()
 		}
 	}
 }
+
+// The shifts page speaks to the reader as the rest of the site does, with
+// "siz".
+function test_charity_volunteer_shifts_page_says_siz()
+{
+	$map = pg_test_language_map('tr');
+	$tree = null;
+	foreach (_test_charity_volunteer()['pages'] as $p) if ($p['key'] === 'volunteer_shifts') $tree = $p;
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-charity/volunteer.php');
+	$from = strpos($src, '$shift_steps = array(');
+	$src = substr($src, $from, strpos($src, "'shift-list'", $from) - $from);
+	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
+	pg_assert_true($tree !== null && count($m[1]) > 20, 'the page\'s words found');
+	foreach (array_unique($m[1]) as $raw) {
+		$key = stripslashes($raw);
+		pg_assert_false((bool)preg_match('/(^|[\s,.:])(sen|seni|sana|gönder|al|seç|yap|kaydol|katıl|okut|yükle|ver|ayrıl|iptal et|devret|başvur)([\s,.;:]|$)/iu', $map[$key] ?? ''), "'$key' reads: " . ($map[$key] ?? ''));
+	}
+}

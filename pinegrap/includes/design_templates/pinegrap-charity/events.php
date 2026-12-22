@@ -162,10 +162,11 @@ $report_card = function () use ($el, $span, $para, $icon, $col, $link, $bind, $r
                 $el('h3', 'h5 fw-bold mb-2', lang('Title'), array(), array_merge(array('text' => $report_samples[0]['title']), $bind('title'))),
                 $para($report_samples[0]['summary'], 'small text-body-secondary mb-3', $bind('summary')),
                 $el('div', 'pg-hide-if-empty mt-auto', lang('Download'), array(
-                    $el('span', 'pg-field-value', lang('Value'), array(
-                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
-                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file'))),
-                    )),
+                    // The hidden value is the file itself: a link would count
+                    // as content on a report without a file.
+                    $span('report.pdf', 'pg-field-value d-none', lang('Value'), $bind('file')),
+                    $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
+                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file'))),
                 )),
             )),
         )),

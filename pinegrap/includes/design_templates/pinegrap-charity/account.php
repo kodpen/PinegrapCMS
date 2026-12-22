@@ -384,7 +384,7 @@ $request_card = function ($name, $icon_name, $title, $text, $buttons, $class) us
 // the Pledges form's own values (donate.php's lists).
 $pledge_row = function ($staff = false) use ($request_row) {
     return $request_row(lang('Pledge'), 'pledge_kind', lang('A bank transfer'), array(
-        array('bi-flag', lang('For'), lang('Where It Is Needed Most'), 'campaign'),
+        array('bi-flag', lang('Where the gift goes'), lang('Where It Is Needed Most'), 'campaign'),
         array('bi-cash-coin', lang('Amount'), '5,000', 'amount'),
     ), $staff);
 };
@@ -699,7 +699,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            $member_portrait(lang('Deniz Kaya'), 128), lang('Photo')),
+                            $member_portrait(lang('Deniz Kaya'), 128), lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Deniz Kaya'), 'h6 fw-semibold mb-0', $bind('full_name')),
                             $para(lang('Volunteer Coordinator'), 'small text-primary fw-semibold mb-2', $bind('job_title')),

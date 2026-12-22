@@ -150,7 +150,7 @@ $gym = array(
 // The first records of the Gym Places collection, on the Getting Here
 // page's map: the door and what a member looks for around it.
 $places = array(
-    array('name' => lang('The gym, Foundry Street door'), 'address' => $gym['address'], 'hours' => lang('Weekdays from 06:30'),
+    array('name' => lang('The gym, Foundry Street door'), 'address' => $gym['address'], 'hours' => lang('Weekdays from 06:00'),
         'phone' => $gym['phone'], 'latitude' => '51.5074', 'longitude' => '-0.1010',
         'getting_here' => lang('The door is under the old print works sign; the front desk is straight ahead.')),
     array('name' => lang('Members\' bike racks'), 'address' => lang('Foundry Street 10, Riverside'), 'hours' => lang('Open all day'),
@@ -1148,10 +1148,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
