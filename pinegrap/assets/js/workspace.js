@@ -10632,9 +10632,15 @@
 
                 // A cleared due date took the reminder with it
                 // (ws_task_reminder_clears_with_due()): the line says so.
-                toast(self.task
-                    ? (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved'))
-                    : t('task_created'), 'success');
+                // An opener that marks its onSaved with saysMade says "created"
+                // itself, once it knows whether its list shows the task.
+                var made = !self.task;
+
+                if (!made || !self.onSaved || !self.onSaved.saysMade) {
+                    toast(made
+                        ? t('task_created')
+                        : (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved')), 'success');
+                }
 
                 // A duplicate's task field values are written once the copy
                 // is made, on its own write path (task_fields.php), unless
@@ -10646,7 +10652,7 @@
 
                 after.then(function () {
                     if (self.onSaved) {
-                        self.onSaved(result.task_id);
+                        self.onSaved(result.task_id, made);
                     }
                 });
             }).catch(function (error) {
@@ -24458,6 +24464,7 @@
                     title: title ? title.textContent : '',
                     status: card.getAttribute('data-ws-status') || '',
                     due_date: card.getAttribute('data-ws-due') || '',
+                    blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(parseInt(card.getAttribute('data-ws-task-card'), 10)) : [],
                     can_delete: canDelete
                 }, function () { self.sync(); });
             });
@@ -32768,8 +32775,8 @@
         return node;
     }
 
-    // The "Agent channels" switch of My Tasks, the Planning Board and the
-    // Work Calendar, as the Decision Timeline has it: agent channels' tasks
+    // The "Agent channels" switch of the Planning Board and the Work
+    // Calendar (My Tasks has its own, startTasks()), as the Decision Timeline has it: agent channels' tasks
     // are left out; on, theirs show alone. agents=1 keeps it in the address.
     function taskAgentsToggle(on, onChange) {
         return agentsSwitch(t('task_agents'), t('task_agents_help'), on, function (next) {
@@ -32831,7 +32838,9 @@
 
         // ?status=closed or all opens the list on those (the dashboard's
         // "N tasks done" chip); anything else on the open tasks.
-        var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };
+        var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: agentsKept() ? 'include' : 'out', made_by: '' };
+        // How many agent channels the reader may read, from the last answer.
+        var agentsReadable = 0;
         // One line (board S1 of plans/workspace-interface): New task, the
         // views; then the agents toggle, "Filter" (status, department,
         // priority, creator, "Pressing, coming up") and the search. Under
@@ -32909,7 +32918,7 @@
             state.scope = name;
             views.set(name);
             filter.hide(ownView(name));
-            agents.away(ownView(name));
+            placeAgents();
             searchGroup.hidden = ownView(name);
 
             if (layout) {
@@ -32987,10 +32996,34 @@
 
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
-        var agents = taskAgentsToggle(state.agent_channels === 'only', function (on) {
-            state.agent_channels = on ? 'only' : '';
+        // "Agent channels" here: their tasks stand with the rest until it is
+        // switched off, which is kept per browser. agents=1 in the address
+        // opens the screen with them shown, once: a press takes it away.
+        function agentsKept() {
+            return (params().agents === '1') || !window.PGWsMyTasksBoard || window.PGWsMyTasksBoard.agents();
+        }
+
+        var agents = agentsSwitch(t('task_agents'), t('task_agents_mine_help'), state.agent_channels === 'include', function (on) {
+            state.agent_channels = on ? 'include' : 'out';
+            taskAgentsAddress(false);
+
+            if (window.PGWsMyTasksBoard) {
+                window.PGWsMyTasksBoard.agents(on);
+            }
+
             load();
         });
+
+        // On at first, it still shows only to who may read an agent channel;
+        // switched off it stays, so it can be switched on again.
+        function placeAgents() {
+            var off = state.agent_channels === 'out';
+
+            agents.shown(off ? 1 : agentsReadable);
+            agents.away(ownView(state.scope) || (!off && !agentsReadable));
+        }
+
+        placeAgents();
         bar.appendChild(agents);
 
         // "Show covers" of the Board layout, shared with a channel's Board
@@ -33087,10 +33120,13 @@
         var addLine = window.PGWsMyTasks ? window.PGWsMyTasks.addLine(partHelpers(), {
             onAdded: load,
             openDrawer: function (title, onSaved) {
-                taskDrawer.open(0, { title: title }, function (taskId) {
+                var saved = function (taskId, made) {
                     onSaved();
-                    load(taskId);
-                });
+                    load(taskId, made);
+                };
+
+                saved.saysMade = true;
+                taskDrawer.open(0, { title: title }, saved);
             }
         }) : null;
 
@@ -33109,10 +33145,32 @@
         // quickly would otherwise let an earlier, slower answer win.
         var serial = 0;
 
+        // Tasks just made whose toast waits for the next answer: one the bar
+        // leaves out of the list (a filter, the search, the view) gets a
+        // toast that opens it. tasks: the list drawn, none when it was not
+        // read.
+        var madeIds = [];
+
+        function tellMade(tasks) {
+            madeIds.splice(0).forEach(function (id) {
+                var listed = (tasks || []).some(function (task) { return task.id === id; });
+
+                toast(t('task_created'), 'success', listed ? null : { label: t('task_made_open'), onClick: function () { taskDrawer.open(id, null, load); } });
+            });
+        }
+
+        load.saysMade = true;
+
         // fresh: the id of a task just made or saved (the drawer's onSaved
-        // and the add line pass it), whose group is then drawn open.
-        function load(fresh) {
+        // and the add line pass it), whose group is then drawn open. made:
+        // the drawer made it and left its toast to tellMade().
+        function load(fresh, made) {
             var mine = ++serial;
+
+            if (made === true) {
+                madeIds.push(fresh);
+            }
+
             var onBoard = !!layout && (layout.value() === 'board') && !ownView(state.scope);
 
             if (coversField) {
@@ -33124,7 +33182,7 @@
             // The add line stands only where a task given to the reader
             // with no date shows up: Mine, open, nothing narrowing it.
             if (addLine) {
-                addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet() && (state.agent_channels !== 'only'));
+                addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet());
             }
 
             list.hidden = onBoard;
@@ -33135,6 +33193,7 @@
             if (state.scope === 'time') {
                 noticePane.hidden = true;
                 countLine.textContent = '';
+                tellMade();
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
                 return;
             }
@@ -33142,6 +33201,7 @@
             if (state.scope === 'deleted') {
                 noticePane.hidden = true;
                 countLine.textContent = '';
+                tellMade();
                 taskBinRows(listBody, 0, function () {
                     load();
                     binCounts();
@@ -33169,8 +33229,16 @@
                     } else {
                         clear(listBody).appendChild(tasksEmpty());
                     }
+
+                    tellMade(data.tasks);
                 }
-            }).catch(fail);
+            }).catch(function (error) {
+                fail(error);
+
+                if (mine === serial) {
+                    tellMade();
+                }
+            });
         }
 
         // The agent channel of each row, named on the row.
@@ -33193,7 +33261,8 @@
                 map[state.scope] = data.tasks.length;
             }
 
-            agents.shown(data.agent_channels || 0);
+            agentsReadable = data.agent_channels || 0;
+            placeAgents();
             agents.count(data.agent_tasks || 0);
             views.counts(map);
         }
@@ -33257,16 +33326,23 @@
                             sideDue(data);
                             drawNoticed(data);
                             countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                            tellMade(data.tasks);
                         }
 
-                        return data.board;
+                        return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);
+                    }).catch(function (error) {
+                        if (mine === serial) {
+                            tellMade();
+                        }
+
+                        throw error;
                     });
                 },
                 openTask: function (taskId) {
                     taskDrawer.open(taskId, null, load);
                 },
                 menu: function (item, extra) {
-                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, load, extra);
+                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count, blocked_by: item.blocked_by }, load, extra);
                 }
             });
         }

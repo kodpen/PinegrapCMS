@@ -5,7 +5,7 @@ description: My Tasks' "Add a task…" line above the groups of Mine: Enter save
 
 ## Where does the line stand?
 - Above the first group of the Mine view, in the list's card but outside its body (`list.insertBefore(addLine.node, listBody)` in `startTasks()`), so a reload of the list keeps what is typed and the focus. With no task it stands above the empty screen.
-- Shown only in Mine with "Open tasks", no search, no Filter tag and the agents toggle off: anywhere else a task given to the reader with no date would not show up in the list. Hidden in My time. Worked out at the start of every `load()`.
+- Shown only in Mine with "Open tasks", no search and no Filter tag: anywhere else a task given to the reader with no date would not show up in the list. Hidden in My time. Worked out at the start of every `load()`.
 
 ## What does Enter do?
 - Sends `ws_task_save` with `{ title, assignees: [me] }`, the New task drawer's own action; no endpoint of its own. No date, so the task lands under No date; normal priority, no department.

@@ -1135,7 +1135,7 @@
         card.addEventListener('click', function () { openCard(self, item); });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
 
-        if ((item.kind === 'task') && !self.source) {
+        if ((item.kind === 'task') && takesDrops(self)) {
             fileDropCard(self, card, item, key);
         }
 
@@ -1159,7 +1159,7 @@
             };
         } else if (item.kind === 'task') {
             menu = function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex).concat(placeMoveItems(self, item, columnIndex)));
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count, blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(item.id) : [] }, reload, stageMoveItems(self, item, columnIndex).concat(placeMoveItems(self, item, columnIndex)));
             };
         }
 
@@ -1210,17 +1210,23 @@
     }
 
     // ── A file dropped on a card (board D) ──
-    // Files dragged from the computer over the channel's Board: the card
+    // Files dragged from the computer over the channel's Board, or over a
+    // source's that takes them (files: true, My Tasks' Board): the card
     // under the pointer takes a ring and shows what a drop does (the cover
     // place for a picture, a line at its foot for another file); the drop
     // is sent as the drawer's "Add a file" by PGWsTaskCover.drop(). A card
     // being moved never shows these, and the columns' drop places never
     // show for files.
 
-    // Only the channel Board's own columns ("Board", not "List" or
-    // "Timeline", where the channel's drop into the message box stays).
+    // Whether the cards drawn take files: the channel Board's own columns
+    // ("Board", not "List" or "Timeline", where the channel's drop into the
+    // message box stays), and a source that asked for them.
+    function takesDrops(self) {
+        return self.source ? !!self.source.files : (prefs.view === 'board');
+    }
+
     function fileDragged(self, event) {
-        return !self.source && (prefs.view === 'board') && !!window.PGWsTaskCover && !!event.dataTransfer && window.PGWsTaskCover.dropTakes(event.dataTransfer.types, !!self.drag);
+        return takesDrops(self) && !!window.PGWsTaskCover && !!event.dataTransfer && window.PGWsTaskCover.dropTakes(event.dataTransfer.types, !!self.drag);
     }
 
     // Whether files dragged over this node are the Board's: the channel
@@ -1229,10 +1235,12 @@
         return !!(board && !board.source && (prefs.view === 'board') && target && board.pane.contains(target) && document.body.contains(board.pane));
     }
 
+    // A source's board mixes channels: its card takes a file when its task
+    // is in one, and the server says who may post there.
     function fileDropTaken(self, item, key) {
         return window.PGWsTaskCover.dropCard(item, {
-            can_post: !!(self.data && self.data.can_post),
-            source: !!self.source,
+            can_post: self.source ? (item.channel_id > 0) : !!(self.data && self.data.can_post),
+            source: !takesDrops(self),
             phone: !!(window.matchMedia && window.matchMedia(PHONE).matches),
             busy: !!self.dropping[key]
         });

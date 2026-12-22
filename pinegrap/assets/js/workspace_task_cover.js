@@ -157,10 +157,10 @@
         return Array.prototype.indexOf.call(types, 'Files') !== -1;
     }
 
-    // Which cards take a drop: a task the reader may change, on the
-    // channel's own Board (not a source's: a workflow table's rows, My
-    // Tasks), in a channel they may write to, not on a phone, and not while
-    // its last drop is still on its way.
+    // Which cards take a drop: a task the reader may change, on a channel's
+    // Board or My Tasks' (board.source: a source that takes no files, a
+    // workflow table's rows), in a channel they may write to, not on a
+    // phone, and not while its last drop is still on its way.
     function dropCard(item, board) {
         board = board || {};
 

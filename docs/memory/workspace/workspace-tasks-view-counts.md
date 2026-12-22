@@ -18,7 +18,8 @@ description: My Tasks' view counts (ws_tasks_view_counts(), one grouped query), 
 
 ## How is the "Agent channels" switch drawn?
 - `agentsSwitch()` in `workspace.js`: the bar's switch row (`formParts.switchRow()`, `.ws-plan-switch.ws-bar-agents`) as "Only me" and "Notes too"; on My Tasks, the Planning Board and the Work Calendar through `taskAgentsToggle()`, on the Decision Timeline with its own words. Before #17353 it was a `btn-text` button whose on state was a faint fill.
-- Kept: `agents=1` in the address, the tooltip, its place in the bar, a `phone` part of `barFilter()`, shown once the reader may read an agent channel (`shown(channels)`) or while on. `away(true)` hides it in "My time" and "Deleted tasks".
+- Kept on the other three: `agents=1` in the address, the tooltip, its place in the bar, a `phone` part of `barFilter()`, shown once the reader may read an agent channel (`shown(channels)`) or while on. `away(true)` hides it in "My time" and "Deleted tasks".
+- What it does on My Tasks (on at first): `my-tasks-agent-switch.md`.
 - `count(n)` puts a quiet `.pg-seg-count` beside it, left out at zero: on My Tasks, `agent_tasks`, the agent channels' tasks the pressed view holds, the same with the switch on or off.
 
 ## Does My Tasks' Board show covers?

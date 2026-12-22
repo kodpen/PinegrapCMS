@@ -15,7 +15,7 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 
 ## What differs for none?
 - "Today": My Tasks reads the reader's day, the channel's Board and List the site's; one task can be overdue on one alone. The week ends by the language on My Tasks, always on Sunday on the channel's figures.
-- The List of a channel reads 200 tasks, everything else 500 (#17649). Card menus skip "Start anyway?" (#17650).
+- The List of a channel reads 200 tasks, everything else 500 (#17649).
 - A cleared filter's empty state, a refused "Mark done", the notes' icon (journal, chat), progress as percent or as 3/5, "Message <name>" in the rows' menus alone; a channel's own row shows estimate, time, repeat, lock, assistant and notes, My Tasks' none.
 - `decisions-made-workspace-90.md` is part built: Board first, agent channels shown at first, a file dropped on a card (#17651).
 

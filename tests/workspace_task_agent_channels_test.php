@@ -87,6 +87,26 @@ function test_workspace_task_agents_mine_keeps_own_tasks()
 	pg_assert_same(array(5, 7, 11), workspace_task_agent_kept(ws_tasks_agent_rule($agents, 'only', 0, true)), 'mine, only: the agent channels alone');
 }
 
+// My Tasks' switch, switched off, leaves them out of "Mine" too, and of the
+// views' counts; the Planning Board reads out as its own default.
+function test_workspace_task_agents_out_leaves_them_out_of_mine()
+{
+	$agents = workspace_task_agent_channels_fixture();
+
+	pg_assert_same('out', ws_agent_channel_mode('out'), 'a mode of its own');
+	pg_assert_same(array(0, 3), workspace_task_agent_kept(ws_tasks_agent_rule($agents, 'out', 0, true)), 'mine, out: none of the agent channels');
+	pg_assert_same(ws_tasks_agent_rule($agents, ''), ws_tasks_agent_rule($agents, 'out'), 'elsewhere the same as left out');
+
+	$groups = array(
+		array('channel_id' => 5, 'department_id' => 0, 'assigned' => 1, 'created' => 0, 'app' => 0, 'n' => 2),
+		array('channel_id' => 3, 'department_id' => 0, 'assigned' => 1, 'created' => 0, 'app' => 0, 'n' => 4),
+	);
+	$context = array('scopes' => array('mine'), 'pressed' => 'mine', 'agents' => $agents);
+
+	pg_assert_same(array('views' => array('mine' => 4), 'agents' => 2), ws_tasks_view_counts_tally($groups, $context + array('agent_mode' => 'out')), 'off: not counted in the view, still beside the switch');
+	pg_assert_same(array('views' => array('mine' => 6), 'agents' => 2), ws_tasks_view_counts_tally($groups, $context + array('agent_mode' => 'include')), 'on: counted with the rest');
+}
+
 // Before the upgrade there is no agent channel, so nothing is left out and
 // "only" shows nothing.
 function test_workspace_task_agents_none_known()

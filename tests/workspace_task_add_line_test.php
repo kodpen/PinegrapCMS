@@ -88,7 +88,7 @@ function test_workspace_task_add_line_stands_above_the_list_in_mine_alone()
 
 	pg_assert_true($body !== '', 'startTasks() is found');
 	pg_assert_contains('list.insertBefore(addLine.node, listBody);', $body, 'outside the list body, so a reload keeps the field');
-	pg_assert_contains("addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet() && (state.agent_channels !== 'only'));", $body);
+	pg_assert_contains("addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet());", $body);
 	pg_assert_contains('taskDrawer.open(0, { title: title }', $body, 'Tab fills the New task drawer with the title');
 	pg_assert_contains('drawMyTasks(data.tasks, fresh);', $body, 'the group holding a new task is drawn open');
 }

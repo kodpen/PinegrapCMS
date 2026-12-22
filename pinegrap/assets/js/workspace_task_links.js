@@ -9,6 +9,9 @@
  *   PGWsTaskLinks.rowTag(container, task, helpers) the lock on a task row
  *   PGWsTaskLinks.confirmStart(blockedBy, helpers) asks before a blocked task
  *                                                  is started; resolves true to go on
+ *   PGWsTaskLinks.reader(taskId)                   a blockedBy for confirmStart() where
+ *                                                  the open tasks in front are not at
+ *                                                  hand: they are read when it asks
  *   PGWsTaskLinks.openBlockers(links)              the open tasks in front, as the
  *                                                  task's blocked_by lists them
  *
@@ -212,7 +215,23 @@
 
     // ── Starting a blocked task ────────────────────────────────────────
 
+    // The task's blocked_by, read from the server once a start is pressed.
+    // A failed read asks nothing: the start itself then says what is wrong.
+    function reader(taskId) {
+        return function (h) {
+            return h.api('ws_task_get', { task_id: taskId }).then(function (got) {
+                return (got.task && got.task.blocked_by) || [];
+            }).catch(function () {
+                return [];
+            });
+        };
+    }
+
     function confirmStart(blockedBy, h) {
+        if (typeof blockedBy === 'function') {
+            return blockedBy(h).then(function (read) { return confirmStart(read, h); });
+        }
+
         var list = (typeof blockedBy === 'string') ? blockedBy : numbers(blockedBy);
 
         if (!list) {
@@ -226,6 +245,7 @@
         drawer: drawer,
         rowTag: rowTag,
         confirmStart: confirmStart,
+        reader: reader,
         openBlockers: openBlockers
     };
 })();

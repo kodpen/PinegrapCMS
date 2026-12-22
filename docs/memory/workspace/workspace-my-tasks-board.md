@@ -4,7 +4,7 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 ---
 
 ## Where is the layout chosen?
-- In My Tasks' bar, after the search: a `pg-seg` of two icons (`bi-list-ul` List, `bi-kanban` Board; the name is a visually hidden label and the title). Kept per browser in `localStorage` `ws-tasks-layout` (`list` or `board`, List when nothing is kept). Hidden in My time.
+- In My Tasks' bar, after the search: a `pg-seg` of two icons (`bi-list-ul` List, `bi-kanban` Board; the name is a visually hidden label and the title). Kept per browser in `localStorage` `ws-tasks-layout` (`list` or `board`; the Board when nothing is kept, #17868). Hidden in My time.
 - `assets/js/workspace_my_tasks_board.js` (`PGWsMyTasksBoard.control()` and `.mount()`, in `workspace.min.js`); `startTasks()` in `workspace.js` calls them. The screen loads `workspace_board_channel.min.js` for the `tasks` mode too (`ws_screen_assets()`).
 
 ## What does the board show?
@@ -15,12 +15,13 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 - A card wears its cover where the reader may open it (`workspace-tasks-view-counts.md`). The add line and date groups are the List's.
 
 ## Which board answer writes the count line?
-- Only the answer to the latest `load()`. `load()` hands its `serial` to `drawTaskBoard(mine)`; the board's `read()` writes the count line, `taskCounts()` and `sideDue()` only when `mine === serial`, as the List layout does, and hands the board every answer (the channel board keeps its own serial). A re-read after a move keeps the same `mine`.
-- Symptom fixed (#12493): a filter or search changed twice quickly, or Board switched to List, let an earlier, slower `ws_tasks` answer write the old filter's count beside the new cards. Pinned by `tests/workspace_my_tasks_board_serial_test.php`.
+- Only the answer to the latest `load()`. `load()` hands its `serial` to `drawTaskBoard(mine)`; the board's `read()` writes the count line, `taskCounts()` and `sideDue()` only when `mine === serial`, as the List layout does, and hands the board every answer (the channel board keeps its own serial). 
+- Symptom fixed (#12493): an earlier, slower `ws_tasks` answer wrote the old filter's count beside the new cards. Pinned by `tests/workspace_my_tasks_board_serial_test.php`.
 
 ## How is a card moved?
 - Dragged, by the keyboard (Space, arrows, Enter), or by its menu's "Move to…" (a dialog; only on a task the reader may change). These write `ws_task_status`; under "Mine" a drop or the keyboard writes the person's own place too (`workspace-board-card-place.md`). A refusal toasts and the board is read again. Its other menu entries are `taskMenu()`'s.
-- Click or Enter opens the task drawer; its save reloads the board.
+- Click or Enter opens the task drawer; its save reloads the board. A dropped file: `workspace-board-file-drop.md`.
+- `withTasks()` gives each card its list row's `blocked_by` ("Start anyway?", `task-start-question.md`) and `channel_id`.
 
 ## What did the board component get?
 - `mountSource(pane, source)` takes, beside `load`, `move`, `open`, `texts`: `picker: false` (no column select on a phone; the columns scroll), `slots: true` (the dashed drop place), `menu(item, moveTo)` (a task card's menu, `moveTo(drop)` putting it in that column). A column with `dot: true` shows its status dot. A Data table's board passes none of them and is unchanged (`workflow-table-board.md`).

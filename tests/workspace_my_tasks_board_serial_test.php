@@ -54,7 +54,7 @@ function test_workspace_my_tasks_board_writes_the_counts_only_for_the_latest_ans
 		pg_assert_true($at !== false && $at > $guard, $write . ' stands under the serial check');
 	}
 
-	pg_assert_true(strpos($body, 'return data.board;') > strrpos($body, 'countLine.textContent'), 'the board is still handed every answer');
+	pg_assert_true(strpos($body, 'return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);') > strrpos($body, 'countLine.textContent'), 'the board is still handed every answer');
 }
 
 function test_workspace_my_tasks_counts_write_every_view_and_the_agent_switch()
@@ -65,5 +65,5 @@ function test_workspace_my_tasks_counts_write_every_view_and_the_agent_switch()
 	pg_assert_true($body !== '', 'taskCounts() found');
 	pg_assert_contains('views.counts(map);', $body, 'every view carries its count');
 	pg_assert_contains('agents.count(data.agent_tasks || 0);', $body, 'the switch carries how many agent channels\' tasks the view holds');
-	pg_assert_contains('agents.shown(data.agent_channels || 0);', $body, 'shown once an agent channel is readable');
+	pg_assert_contains("agentsReadable = data.agent_channels || 0;\n            placeAgents();", $body, 'shown once an agent channel is readable');
 }
