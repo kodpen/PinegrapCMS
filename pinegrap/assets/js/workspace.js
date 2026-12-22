@@ -1647,6 +1647,8 @@
     // shows only its OK button; options.cancel names the other answer
     // where it is a choice of its own, not a cancel.
     function ask(message, okLabel, danger, details, options) {
+        var run = options && options.run;
+
         return new Promise(function (resolve) {
             if (!dialog) {
                 dialog = el('dialog', 'dialog ws-ask-modal pg-dialog-centered');
@@ -1690,18 +1692,64 @@
             cancel.textContent = (options && options.cancel) || t('cancel');
             cancel.hidden = !!(options && options.info);
 
+            ok.disabled = false;
+            ok.removeAttribute('aria-busy');
+
             var modal = pgUI.dialog.get(dialog);
             var answered = false;
+            var leaving = false;
+            var notice = null;
 
-            ok.onclick = function () {
+            // What the server refused with, told in the question itself.
+            if (run) {
+                notice = el('div', 'alert theme-danger small mt-4 mb-0 d-none');
+                notice.setAttribute('role', 'alert');
+                detailBox.appendChild(notice);
+            }
+
+            function finish() {
                 answered = true;
                 // Not modal.hide(): Bootstrap drops a hide asked while the
                 // question is still opening, and a quick press would leave
                 // it over the screen.
                 pgUI.dialog.hide(dialog);
                 resolve(true);
+            }
+
+            ok.onclick = function () {
+                var sent = run ? run() : null;
+
+                if (!sent) {
+                    finish();
+                    return;
+                }
+
+                ok.disabled = true;
+                ok.setAttribute('aria-busy', 'true');
+                notice.textContent = '';
+                notice.classList.add('d-none');
+
+                sent.then(function () {
+                    if (!leaving) {
+                        finish();
+                    }
+                }, function (error) {
+                    // Closed meanwhile (the dialog may hold another question
+                    // by now): the refusal is told in the corner.
+                    if (leaving) {
+                        fail(error);
+                        return;
+                    }
+
+                    ok.disabled = false;
+                    ok.removeAttribute('aria-busy');
+                    notice.classList.remove('d-none');
+                    notice.textContent = (error && error.message) ? error.message : t('error_generic');
+                    ok.focus();
+                });
             };
 
+            pgUI.dialog.on(dialog, 'hide', function () { leaving = true; }, { once: true });
             pgUI.dialog.on(dialog, 'hidden', function () {
 
                 if (!answered) {
@@ -3406,6 +3454,15 @@
                     entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
                 }
                 entry.disabled = !!item.disabled;
+
+                // shut: why the entry cannot be used now, as its hint. It
+                // keeps the focus and its action, which tells the same where
+                // nothing hovers.
+                if (item.shut) {
+                    entry.setAttribute('aria-disabled', 'true');
+                    entry.title = item.shut;
+                }
+
                 entry.addEventListener('click', function (event) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -37050,6 +37107,26 @@
             window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done);
         }
 
+        // The ways a note is shared, in the note's menu and under the head's
+        // Share. Behind the notes lock the server refuses each of them, so
+        // they are shut with its sentence as the hint.
+        function shareItems(note) {
+            var shut = (window.PGWsNoteLock && window.PGWsNoteLock.behind(note)) ? t('nlock_no_share') : '';
+
+            return [
+                { icon: 'bi-person-plus', label: t('notes_share_people'), action: sharePeople },
+                { icon: 'bi-hash', label: t('notes_share_channel'), action: shareChannel },
+                { icon: 'bi-plus-square', label: t('notes_to_channel'), action: toChannel }
+            ].map(function (item) {
+                return {
+                    icon: item.icon,
+                    label: item.label,
+                    shut: shut,
+                    action: shut ? function () { toast(shut); } : function () { item.action(note); }
+                };
+            });
+        }
+
         function noteMenu(note) {
             var items = [{ header: note.name }];
             var mine = (note.access === 'owner');
@@ -37064,9 +37141,7 @@
                 }
 
                 items.push('-');
-                items.push({ icon: 'bi-person-plus', label: t('notes_share_people'), action: function () { sharePeople(note); } });
-                items.push({ icon: 'bi-hash', label: t('notes_share_channel'), action: function () { shareChannel(note); } });
-                items.push({ icon: 'bi-plus-square', label: t('notes_to_channel'), action: function () { toChannel(note); } });
+                items = items.concat(shareItems(note));
             }
 
             items.push({ icon: 'bi-link-45deg', label: t('notes_copy_link'), key: 'copyLink', action: function () { copyText(absoluteUrl(CFG.urls.notes + '?note=' + note.id)); } });
@@ -38079,11 +38154,7 @@
 
                             var box = anchor ? anchor.getBoundingClientRect() : { left: 0, bottom: 0 };
 
-                            ctxMenu(box.left, box.bottom + 4, [
-                                { icon: 'bi-person-plus', label: t('notes_share_people'), action: function () { sharePeople(current); } },
-                                { icon: 'bi-hash', label: t('notes_share_channel'), action: function () { shareChannel(current); } },
-                                { icon: 'bi-plus-square', label: t('notes_to_channel'), action: function () { toChannel(current); } }
-                            ]);
+                            ctxMenu(box.left, box.bottom + 4, shareItems(current));
                         }, 0);
                     }
                 };
@@ -40054,7 +40125,7 @@
                 return node;
             };
             var scope = function () { return field ? field.value() : ''; };
-            var blocks = ['checklist', 'table', 'calc', 'codeblock'];
+            var blocks = ['checklist', 'table', 'calc', 'link', 'codeblock'];
 
             if (CFG.blocks) {
                 blocks.push(tool('bi-box-arrow-in-down', t('pull_title'), function () {
@@ -40380,7 +40451,7 @@
                 drawList();
 
                 if (current && current.id === note.id) {
-                    ['with', 'in', 'pinned', 'channel', 'locked'].forEach(function (key) { current[key] = data.note[key]; });
+                    ['with', 'in', 'pinned', 'channel', 'locked', 'lock_group'].forEach(function (key) { current[key] = data.note[key]; });
                     drawHead();
                 }
             }).catch(function (error) {
@@ -40457,6 +40528,20 @@
             return box;
         }
 
+        // Sends a share. The note is read again either way: a refusal may be
+        // a lock put on in another tab, which shuts the menu's share rows.
+        function sendShare(note, target, done) {
+            target.note_id = note.id;
+
+            return api('ws_note_share', target).then(function (data) {
+                done(data);
+                refresh(note);
+            }, function (error) {
+                refresh(note);
+                throw error;
+            });
+        }
+
         function sharePeople(note) {
             var others = ((BOOT && BOOT.people) || []).map(function (member) { return member.id; }).filter(function (id) { return id !== CFG.me; });
             var details = el('div');
@@ -40471,16 +40556,11 @@
             details.appendChild(sharesList(note));
 
             save().then(function () {
-                return ask(t('notes_share_people'), t('notes_share'), false, details);
-            }).then(function (yes) {
-                if (!yes || !picker.value().length) {
-                    return;
-                }
-
-                api('ws_note_share', { note_id: note.id, user_ids: picker.value(), can_edit: right.value === '1' }).then(function (data) {
-                    toast(t('notes_shared_ok', data.shared), 'success');
-                    refresh(note);
-                }).catch(fail);
+                return ask(t('notes_share_people'), t('notes_share'), false, details, { run: function () {
+                    return picker.value().length ? sendShare(note, { user_ids: picker.value(), can_edit: right.value === '1' }, function (data) {
+                        toast(t('notes_shared_ok', data.shared), 'success');
+                    }) : null;
+                } });
             });
         }
 
@@ -40498,16 +40578,11 @@
             details.appendChild(sharesList(note));
 
             save().then(function () {
-                return ask(t('notes_share_channel'), t('notes_share'), false, details);
-            }).then(function (yes) {
-                if (!yes || !choice.value) {
-                    return;
-                }
-
-                api('ws_note_share', { note_id: note.id, channel_id: parseInt(choice.value, 10) }).then(function (data) {
-                    toast(t('notes_shared_channel_ok'), 'success', { label: t('open_channel'), href: CFG.urls.workspace + '?channel=' + data.channel_id + '&message=' + data.message_id });
-                    refresh(note);
-                }).catch(fail);
+                return ask(t('notes_share_channel'), t('notes_share'), false, details, { run: function () {
+                    return choice.value ? sendShare(note, { channel_id: parseInt(choice.value, 10) }, function (data) {
+                        toast(t('notes_shared_channel_ok'), 'success', { label: t('open_channel'), href: CFG.urls.workspace + '?channel=' + data.channel_id + '&message=' + data.message_id });
+                    }) : null;
+                } });
             });
         }
 

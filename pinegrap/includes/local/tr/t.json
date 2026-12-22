@@ -11734,6 +11734,7 @@
     "This note is locked. Open it with your PIN on the notes screen.": "Bu not kilitli. Notlar ekranında PIN'inizle açın.",
     "This note is locked. Open it with your PIN.": "Bu not kilitli. PIN'inizle açın.",
     "This note is locked. Type your PIN to open it.": "Bu not kilitli. Açmak için PIN'inizi yazın.",
+    "This note is locked: nobody in the group “{var:1}” sees it until you unlock it.": "Bu not kilitli: kilidini açana kadar “{var:1}” grubundaki kimse onu görmez.",
     "This note is no longer shared here.": "Bu not artık burada paylaşılmıyor.",
     "This note is shared through a group: take it out of the group or take the group back.": "Bu not bir grup üzerinden paylaşılıyor: notu gruptan çıkarın ya da grubun paylaşımını geri alın.",
     "This note is shared. In a locked group its shares are taken back: nobody else will see it.": "Bu not paylaşılmış. Kilitli bir grupta paylaşımları geri alınır: onu başka kimse göremez.",

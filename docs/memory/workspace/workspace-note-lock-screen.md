@@ -11,6 +11,7 @@ description: Notes lock on My Notes (workspace_note_lock.js): toolbar Lock and d
 - Toolbar Lock (`bi-lock`): no PIN yet, the set-up dialog (PIN twice, "Ask for the PIN again after"); set up, a menu: Lock now, Change PIN, Change the time, Turn off. Dialogs are `kit.ask()` with fields; a refusal opens the same dialog again with the reason.
 - Lock / Unlock in an own note's menu (after Pin) and an own group's ⋯ menu (`groupMenuExtra`, read by `groupMenu()` in `workspace_note_groups.js`, with Share the group, before Delete; missing until #14431). No PIN yet: the set-up comes first. Code `confirm` asks with the share count, then sends `confirm: 1`; code `note_locked` (lock closed) or `pin` on unlock asks for the PIN (`pure.asksPin()`; until #14431 only `pin`, so a closed lock showed an error).
 - A dialog refused with code `wait` says the minutes left (`reason()`), not the server's fixed 15.
+- A locked note's share rows are shut with the reason: `note-share-refused.md`.
 - A listed note behind the lock carries `bi-lock-fill` (closed) or `bi-unlock` (open for now); tabs mark `note.locked` themselves. A closed locked folder lists no notes and shows "Open with your PIN" (`ctx.lockedBody` in `workspace_note_groups.js`), which draws the pane for the list (`note_id` 0).
 
 ## How does the pane work?
