@@ -23,7 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The names the template's pages ask for, key => name, in the template's
- * order: a page's `name`, else its key. A page whose `requires` this site
+ * order, as opening it chooses them (pg_design_template_page_name(): the
+ * page's `name` in plain letters, else its key). A page whose `requires` this site
  * does not meet is left out, as opening the template leaves it out. Pure
  * when $met is.
  *
@@ -44,9 +45,36 @@ function pg_design_template_page_names($tpl, $met = '_pg_tpl_requirement_met')
             continue;
         }
 
+        $out[(string) $p['key']] = pg_design_template_page_name($p);
+    }
+
+    return $out;
+}
+
+/**
+ * The names the template writes that are not the ones its pages get, key =>
+ * name: "menü" of a page that opens as "menu". A site made from the template
+ * before the names were put in plain letters has its pages under them. Pure.
+ *
+ * @param array $tpl   a template (pg_design_template())
+ * @param array $names pg_design_template_page_names()
+ * @return array key => name
+ */
+function pg_design_template_written_names($tpl, $names)
+{
+    $out = array();
+
+    foreach ((is_array($tpl) && isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
+        if (!is_array($p) || !isset($p['key'], $p['name']) || !is_scalar($p['key']) || !is_scalar($p['name'])) {
+            continue;
+        }
+
         $key = (string) $p['key'];
-        $name = trim((isset($p['name']) && is_scalar($p['name'])) ? (string) $p['name'] : $key);
-        $out[$key] = ($name !== '') ? $name : $key;
+        $name = trim((string) $p['name']);
+
+        if ($name !== '' && isset($names[$key]) && $name !== $names[$key]) {
+            $out[$key] = $name;
+        }
     }
 
     return $out;
@@ -57,15 +85,21 @@ function pg_design_template_page_names($tpl, $met = '_pg_tpl_requirement_met')
  * template brings too (compared without case, as page names are), and the
  * site's home page. Pure.
  *
- * @param array $names key => name (pg_design_template_page_names())
- * @param array $site  the site's pages outside the Recycle Bin, each
- *                     array('page_id', 'page_name', 'page_home' => 'yes'|'no')
+ * @param array $names   key => name (pg_design_template_page_names())
+ * @param array $site    the site's pages outside the Recycle Bin, each
+ *                       array('page_id', 'page_name', 'page_home' => 'yes'|'no')
+ * @param array $written key => name (pg_design_template_written_names()): a
+ *                       page under such a name meets the template page too
  * @return array pages: the rows of the same name, each with the template
  *               `key` it meets; home: the home page's row or null
  */
-function pg_design_template_clashes($names, $site)
+function pg_design_template_clashes($names, $site, $written = array())
 {
     $wanted = array();
+
+    foreach ((array) $written as $key => $name) {
+        $wanted[mb_strtolower((string) $name, 'UTF-8')] = (string) $key;
+    }
 
     foreach ((array) $names as $key => $name) {
         $wanted[mb_strtolower((string) $name, 'UTF-8')] = (string) $key;
@@ -174,8 +208,10 @@ function pg_design_template_opened_as($current, $wanted)
  * A tab opened with a numbered name ("anasayfa-2") gets the template's own
  * name when that is free now (the earlier page went to the Recycle Bin);
  * a name still taken (a page that could not be moved, a file) or one the
- * operator typed stays as it is. The home tab is the template's page keyed
- * 'home', else its first page, as opening the template chooses it.
+ * operator typed stays as it is. A tab opened under a name the template
+ * writes ("menü-2", before the names were in plain letters) gets that one
+ * back. The home tab is the template's page keyed 'home', else its first
+ * page, as opening the template chooses it.
  *
  * @param array    $tabs    the never-saved tabs, each array('tab', 'key'
  *                          (the template page's key), 'name')
@@ -183,10 +219,11 @@ function pg_design_template_opened_as($current, $wanted)
  * @param callable $is_free function (string $name): bool
  * @param callable $address function (string $name): string, the page's
  *                          address as the links write it
+ * @param array    $written key => name (pg_design_template_written_names())
  * @return array names: tab => new name; home: the home tab's key or '';
  *               map: old address => new address, for the links
  */
-function pg_design_template_replace_plan($tabs, $names, $is_free, $address)
+function pg_design_template_replace_plan($tabs, $names, $is_free, $address, $written = array())
 {
     $out = array('names' => array(), 'home' => '', 'map' => array());
     $by_key = array();
@@ -213,6 +250,10 @@ function pg_design_template_replace_plan($tabs, $names, $is_free, $address)
 
         if ($out['home'] === '' && ((string) $key === 'home')) {
             $out['home'] = (string) $t['tab'];
+        }
+
+        if (isset($written[$key]) && !pg_design_template_opened_as($current, $wanted)) {
+            $wanted = (string) $written[$key];
         }
 
         if ($current === $wanted || !pg_design_template_opened_as($current, $wanted)) {
@@ -248,14 +289,15 @@ function pg_design_template_replace_plan($tabs, $names, $is_free, $address)
  * The site's pages outside the Recycle Bin that meet the template's: of a
  * name it brings, and the home page.
  *
- * @param array $names key => name
+ * @param array $names   key => name
+ * @param array $written key => name (pg_design_template_written_names())
  * @return array pg_design_template_clashes()
  */
-function pg_design_template_site_clashes($names)
+function pg_design_template_site_clashes($names, $written = array())
 {
     $in = array();
 
-    foreach ((array) $names as $name) {
+    foreach (array_unique(array_merge(array_values((array) $names), array_values((array) $written))) as $name) {
         $in[] = "'" . e(mb_strtolower((string) $name, 'UTF-8')) . "'";
     }
 
@@ -263,7 +305,7 @@ function pg_design_template_site_clashes($names)
     $rows = db_items("SELECT page_id, page_name, page_home FROM page WHERE " . $where
         . pg_designer_not_binned_sql('page_folder') . " ORDER BY page_name");
 
-    return pg_design_template_clashes($names, is_array($rows) ? $rows : array());
+    return pg_design_template_clashes($names, is_array($rows) ? $rows : array(), $written);
 }
 
 /**
@@ -300,7 +342,8 @@ function pg_design_template_replace_preview($tpl, $user, $tabs = null)
         return array('ask' => false);
     }
 
-    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes(pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user))), $tabs);
+    $names = pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user));
+    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes($names, pg_design_template_written_names($tpl, $names)), $tabs);
 
     if (!pg_design_template_clash_asks($clashes)) {
         return array('ask' => false);
@@ -432,9 +475,10 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     $refused = array();
     $names = pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user));
+    $written = pg_design_template_written_names($tpl, $names);
     // A page whose template tab the operator closed is replaced by nothing:
     // it stays on the site.
-    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes($names), $tabs);
+    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes($names, $written), $tabs);
 
     foreach ($clashes['pages'] as $row) {
         $r = pg_recycle_page((int) $row['page_id'], $user);
@@ -456,7 +500,8 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
         },
         function ($name) use ($base) {
             return $base . encode_url_path($name);
-        }
+        },
+        $written
     );
     $out['names'] = $plan['names'];
     $out['home'] = $plan['home'];
