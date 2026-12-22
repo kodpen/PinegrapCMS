@@ -21,6 +21,8 @@ description: How controls of the visual editor's Options/Appearance panel get th
 - Borders inside the dark options panel use `var(--sd-panel-border)`, never `#e5e7eb`.
 
 ## What is not covered?
-- The Overview/HTML tree is mouse-only; the `disk` / `inline` tags of the extract list are English. A changed row resets from its dot's button, a keyboard button (`designer-options-controls.md`).
+- The `disk` / `inline` tags of the extract list are English. A changed row resets from its dot's button, a keyboard button (`designer-options-controls.md`).
+
+The focus over a redraw: `designer-keyboard-focus.md`.
 
 Test: `tests/designer_panel_names_test.php`.
