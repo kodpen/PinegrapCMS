@@ -45,3 +45,10 @@ function test_workspace_board_card_order_leaves_with_the_channel()
 	pg_assert_contains("(int) \$clean['channel_id'] !== (int) \$task['channel_id']) && ws_board_place_ready()", $update);
 	pg_assert_contains("\$set[] = 'board_position = 0';", $update, 'a task moved to another channel stands first there');
 }
+
+function test_workspace_board_card_order_leaves_with_a_deleted_column()
+{
+	// The places counted from the deleted column's own top; kept, its cards
+	// were mixed in among the heir's.
+	pg_assert_contains("UPDATE ws_tasks SET stage_id = ?\" . (ws_board_place_ready() ? ', board_position = 0' : '')", board_card_order_php('channel_stages.php', 'ws_channel_stage_delete'), 'the cards of a deleted column stand first in the one that takes them');
+}
