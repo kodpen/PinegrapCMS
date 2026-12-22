@@ -370,6 +370,8 @@ $explorer_lang = array(
     'live_on_site' => lang('Live on the site'),
     'archived' => lang('Archived'),
     'design_file' => lang('Design File'),
+    'live_theme' => lang('Live theme of the site'),
+    'all_themes' => lang('All Themes'),
     'design_on' => lang('Mark as Design File'),
     'design_off' => lang('Remove Design File mark'),
     'new_file' => lang('New file'),
@@ -7912,6 +7914,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (item.design) {
                 rows += '<tr><th>' + esc(L.design_file) + '</th><td>' + esc(L.yes) + '</td></tr>';
             }
+            // The devices it is activated for; the bin refuses such a file.
+            if (item.live_theme) {
+                rows += '<tr><th>' + esc(L.live_theme) + '</th><td>' + (state.caps.is_designer
+                    ? '<a href="view_themes.php" draggable="false" class="pg-link-secondary">' + esc(item.live_theme) + '</a>'
+                    : esc(item.live_theme)) + '</td></tr>';
+            }
             if (item.is_image) {
                 rows += '<tr><th>' + esc(L.optimized) + '</th><td>' + (item.optimized
                     ? '<span class="bi bi-check2-circle fg-success me-1"></span>' + esc(L.yes)
@@ -9712,6 +9720,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         toast(message, true, (entry && entry.undo) ? { label: L.undo, run: function () { undoEntry(entry); } } : null, partial ? { tone: 'warning' } : null);
     }
 
+    // A refusal to bin or delete. One for the site's live theme offers the
+    // screen where another theme is activated first; any other is plain text.
+    function refusalToast(response) {
+        toast(response.message || L.request_failed, false, liveThemeAction(response), { stacked: true });
+    }
+
+    function liveThemeAction(response) {
+        return response.live_theme_url
+            ? { label: L.all_themes, run: function () { window.location.href = response.live_theme_url; } }
+            : null;
+    }
+
     // The Undo toast after a move to the bin counts what the server moved,
     // not what was selected. When some items stayed, the server's message
     // carries the reasons: the catalog's already starts with the count, so
@@ -9730,7 +9750,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         undoToast(fmt(L.moved_to_bin_count, [moved]), entry);
 
-        if (stayed) { toast(response.message || L.request_failed, false); }
+        if (stayed) { refusalToast(response); }
     }
 
     function runOperation(op, done) {
@@ -12458,7 +12478,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                         done();
 
-                        if (response.status === 'error') { toast(response.message || L.request_failed, false); return; }
+                        if (response.status === 'error') { refusalToast(response); return; }
 
                         binToast(response, items.length,
                             pushUndo({ undo: { type: 'restore', items: items }, redo: { type: 'bin', items: items } }));
@@ -12472,7 +12492,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_recycle_delete', items: payload }, function (response) {
 
-                if (response.status === 'error') { toast(response.message || L.request_failed, false); return; }
+                if (response.status === 'error') { refusalToast(response); return; }
 
                 binToast(response, payload.length,
                     pushUndo({ undo: { type: 'restore', items: payload }, redo: { type: 'bin', items: payload } }));
@@ -12584,7 +12604,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // where those submissions are deleted before the page can go.
     function binDeleteToast(response, fallback) {
         var formPages = response.forms_page_ids || [];
-        var action = null;
+        var action = liveThemeAction(response);
 
         if (formPages.length > 0) {
             action = {
@@ -12598,7 +12618,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // Part deleted and part refused reads as a warning that stays until
         // closed: the refusal names what is left and why.
         toast(response.message || fallback || L.request_failed, response.status !== 'error', action,
-            (response.status === 'partial') ? { tone: 'warning', sticky: true } : {});
+            (response.status === 'partial') ? { tone: 'warning', sticky: true, stacked: !!response.live_theme_url } : { stacked: !!response.live_theme_url });
     }
 
     function emptyRecycleBin() {
@@ -12876,7 +12896,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             });
 
             if (plan.mode === 'bin') {
-                toast(response.message || L.request_failed, response.status !== 'error');
+                toast(response.message || L.request_failed, response.status !== 'error', liveThemeAction(response), { stacked: true });
 
                 if (response.status !== 'error') {
                     pushUndo({

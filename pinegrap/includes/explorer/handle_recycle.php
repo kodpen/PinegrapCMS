@@ -225,6 +225,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
     $bin_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($bin_id) . "'");
     $binned = 0;
     $errors = array();
+    $live_theme_refused = false;
 
     foreach ($items as $item) {
 
@@ -267,6 +268,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 if ($live_theme_refusal !== '') {
                     $errors[] = $live_theme_refusal;
+                    $live_theme_refused = true;
                     break;
                 }
 
@@ -372,6 +374,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 if ($live_theme_refusal !== '') {
                     $errors[] = $live_theme_refusal;
+                    $live_theme_refused = true;
                     break;
                 }
 
@@ -437,6 +440,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
         'request' => $type,
         'binned' => $binned,
         'errors' => $errors,
+        'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => (count($errors) > 0)
             ? implode(' ', $errors)
             : lang(array('string' => '{var:1} item(s) moved to the Recycle Bin', 'vars' => $binned))));
@@ -1042,6 +1046,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
     // Pages refused for their submitted forms: the explorer offers the Forms
     // screen, where those submissions are deleted.
     $forms_page_ids = array();
+    $live_theme_refused = false;
 
     foreach ($items as $item) {
 
@@ -1065,6 +1070,10 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
             $errors[] = $result['message'];
         }
 
+        if (!empty($result['live_theme_refused'])) {
+            $live_theme_refused = true;
+        }
+
         if (isset($result['forms_page_id'])) {
             $forms_page_ids[] = (int) $result['forms_page_id'];
         }
@@ -1084,6 +1093,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'deleted' => $deleted,
         'errors' => array_values(array_unique($errors)),
         'forms_page_ids' => array_values(array_unique($forms_page_ids)),
+        'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)));
 }
 

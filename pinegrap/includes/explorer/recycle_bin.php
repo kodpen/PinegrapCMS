@@ -260,6 +260,14 @@ function pg_recycle_live_theme_folder_refusal($folder_name, $themes)
         'vars' => array($folder_name, implode(', ', $names))));
 }
 
+// The screen the explorer offers with that refusal, where another theme is
+// activated; '' when nothing was refused for it or the screen would not open
+// for this person.
+function pg_recycle_live_theme_url($refused, $user)
+{
+    return ($refused && ((int) $user['role'] <= 1)) ? 'view_themes.php' : '';
+}
+
 // The live themes that lie in one of these folders.
 function pg_recycle_live_themes_in($folder_ids)
 {
@@ -443,14 +451,14 @@ function pg_delete_page_record($page_id, $user)
 // leaves its folder chain in place and everything else still goes.
 // $removed counts the folders, pages and files deleted; $forms_page_ids
 // gathers the pages refused for their submitted forms.
-function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, &$forms_page_ids = array())
+function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, &$forms_page_ids = array(), &$live_theme_refused = false)
 {
     // Children first.
     $children = db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . e($folder_id) . "'");
 
     if ($children) {
         foreach ($children as $child_id) {
-            pg_delete_folder_recursive($child_id, $user, $errors, $removed, $forms_page_ids);
+            pg_delete_folder_recursive($child_id, $user, $errors, $removed, $forms_page_ids, $live_theme_refused);
         }
     }
 
@@ -468,6 +476,7 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, 
 
             if ($live_theme_refusal !== '') {
                 $errors[] = $live_theme_refusal;
+                $live_theme_refused = true;
                 continue;
             }
 
@@ -539,7 +548,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $live_theme_refusal = pg_recycle_live_theme_refusal($file);
 
             if ($live_theme_refusal !== '') {
-                return array('status' => 'error', 'message' => $live_theme_refusal);
+                return array('status' => 'error', 'message' => $live_theme_refusal, 'live_theme_refused' => true);
             }
 
             pg_delete_file_record($file);
@@ -617,7 +626,8 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $errors = array();
             $removed = 0;
             $forms_page_ids = array();
-            pg_delete_folder_recursive($item_id, $user, $errors, $removed, $forms_page_ids);
+            $live_theme_refused = false;
+            pg_delete_folder_recursive($item_id, $user, $errors, $removed, $forms_page_ids, $live_theme_refused);
 
             // What a refused page kept stays in the bin with its folder
             // chain; the rest is gone, and the answer says so.
@@ -626,7 +636,8 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
                     'status' => ($removed > 0) ? 'partial' : 'error',
                     'message' => implode(' ', array_unique($errors)),
                     'removed' => $removed,
-                    'forms_page_ids' => $forms_page_ids);
+                    'forms_page_ids' => $forms_page_ids,
+                    'live_theme_refused' => $live_theme_refused);
             }
 
             log_activity(lang(array('string' => 'folder ({var:1}) was deleted', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);

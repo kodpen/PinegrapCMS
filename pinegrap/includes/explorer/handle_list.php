@@ -183,6 +183,8 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
                 files.type,
                 files.size,
                 files.design,
+                files.activated_desktop_theme,
+                files.activated_mobile_theme,
                 files.optimized,
                 files.attachment,
                 files.image_width,
@@ -212,6 +214,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
                 if (pg_explorer_folder_visible($row['folder'], $folders_that_user_has_access_to)) {
 
                     $payload = pg_explorer_file_payload($row, $user);
+                    $payload['live_theme'] = pg_explorer_live_theme_label($row);
 
                     if (($access_scope != '') && ($payload['access_control_type'] != $access_scope)) {
                         continue;
@@ -368,6 +371,8 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
                 files.type,
                 files.size,
                 files.design,
+                files.activated_desktop_theme,
+                files.activated_mobile_theme,
                 files.optimized,
                 files.attachment,
                 files.image_width,
@@ -384,7 +389,9 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
 
         if ($rows) {
             foreach ($rows as $row) {
-                $files[] = pg_explorer_file_payload($row, $user);
+                $payload = pg_explorer_file_payload($row, $user);
+                $payload['live_theme'] = pg_explorer_live_theme_label($row);
+                $files[] = $payload;
             }
         }
     }

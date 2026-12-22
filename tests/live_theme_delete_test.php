@@ -121,3 +121,22 @@ function test_live_theme_delete_usage_group()
 	pg_assert_same(array(array('name' => 'Activated for Mobile', 'note' => '', 'url' => '')), $group, 'mobile, no link');
 	pg_assert_same(array(), pg_explorer_file_usage_live_theme_items(live_theme_delete_row(5, 'site.css', '0', '0'), true), 'not live');
 }
+
+// The detail panel's row, always there for a live theme.
+function test_live_theme_delete_list_label()
+{
+	pg_assert_same('Activated for Desktop, Activated for Mobile', pg_explorer_live_theme_label(live_theme_delete_row(5, 'site.css', '1', '1')), 'both devices');
+	pg_assert_same('', pg_explorer_live_theme_label(live_theme_delete_row(5, 'site.css', '0', '0')), 'not live');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
+	pg_assert_same(2, substr_count($list, "\$payload['live_theme'] = pg_explorer_live_theme_label(\$row);"), 'a folder and the flat views');
+	pg_assert_same(2, substr_count($list, 'files.activated_mobile_theme,'), 'both queries read the columns');
+}
+
+// The refusal offers All Themes to whom that screen opens.
+function test_live_theme_delete_offers_all_themes()
+{
+	pg_assert_same('view_themes.php', pg_recycle_live_theme_url(true, array('role' => 1)), 'designer');
+	pg_assert_same('', pg_recycle_live_theme_url(true, array('role' => 2)), 'manager');
+	pg_assert_same('', pg_recycle_live_theme_url(false, array('role' => 0)), 'nothing refused');
+}

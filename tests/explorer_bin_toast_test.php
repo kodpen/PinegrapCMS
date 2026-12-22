@@ -34,7 +34,8 @@ function test_bin_toast_counts_what_the_server_moved()
 	pg_assert_contains("(response.status === 'partial') || (Number(response.skipped) > 0)", $body);
 	pg_assert_contains('undoToast(response.message, entry);', $body, 'the catalog message is the Undo text');
 	pg_assert_contains('undoToast(fmt(L.moved_to_bin_count, [moved]), entry);', $body);
-	pg_assert_contains('toast(response.message || L.request_failed, false);', $body, 'the reasons as a danger toast');
+	pg_assert_contains('if (stayed) { refusalToast(response); }', $body, 'the reasons as a toast of their own');
+	pg_assert_contains('toast(response.message || L.request_failed, false, liveThemeAction(response)', $source, 'which is a danger toast');
 }
 
 // No Delete path counts the selection any more: the two File Manager

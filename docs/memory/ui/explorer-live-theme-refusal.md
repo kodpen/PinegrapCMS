@@ -9,6 +9,9 @@ description: The File Manager refuses to delete the site's live theme (desktop o
 - A folder that holds it, at any depth, is refused as a whole and the message names the file.
 - A theme that is not live goes to the bin as before.
 
+## What does the refusal offer?
+- The toast has an "All Themes" button for a designer or an administrator: `live_theme_url` in the answer (`pg_recycle_live_theme_url()`), drawn by `liveThemeAction()` in `view_folders.php`. Other refusals have no button.
+
 ## Which paths ask?
 - `pg_recycle_live_theme_refusal($file)` and `pg_recycle_live_theme_folder_refusal($folder_name, $themes)` (`includes/explorer/recycle_bin.php`) answer the message or ''.
 - To the bin: `explorer_recycle_delete` (file and folder), `pg_recycle_file()`. Permanent: `explorer_delete_files`, `pg_recycle_hard_delete_item()`, `pg_delete_folder_recursive()`; so Empty bin and the daily purge keep a parked file that is live too.
@@ -18,6 +21,7 @@ description: The File Manager refuses to delete the site's live theme (desktop o
 - The bin renames a parked file to `pgbin_…` and makes it private, and the pages read the live theme's name from its `files` row: the whole site lost its styling at once, with no warning (#17780).
 
 ## Where is it seen before trying?
+- The detail panel has a row "Live theme of the site" with the devices it is activated for, linked to All Themes for a designer or an administrator (`item.live_theme` of the listing, `pg_explorer_live_theme_label()`).
 - "Where is it used?" in the detail panel begins with the group "Live theme of the site": "Activated for Desktop" / "Activated for Mobile", linked to All Themes for a designer or an administrator (`pg_explorer_file_usage_live_theme_items()`).
 
 ## Do rename and move still work on it?

@@ -108,6 +108,13 @@ function pg_explorer_file_usage_live_theme_items($file, $can_open)
     return $items;
 }
 
+// The same as one text, for the row the detail panel always shows; '' for a
+// file that is not live.
+function pg_explorer_live_theme_label($file)
+{
+    return implode(', ', array_column(pg_explorer_file_usage_live_theme_items($file, false), 'name'));
+}
+
 // Whether the edit screen a hit would link to admits the viewer, so the
 // list keeps every name but links only where the screen will open; a hit
 // without a link is drawn as plain text. 'page' takes whether the page's
