@@ -48,7 +48,8 @@ function designer_leave_question_run($script)
 		. 'function _sdComponentOnly() { return componentOnly; }'
 		. 'function _sdSketchNewHeld() { return sketch; }'
 		. 'function _sdCodeFlush() { flushed++; }'
-		. 'function _pgReadFieldsIntoPage() {}'
+		. 'var field = { folder: 0 };'
+		. 'function _pgReadFieldsIntoPage(p) { if (p) p.page_folder = field.folder; }'
 		. 'function _pgActivePage() { return _pages.filter(function (p) { return p.key === _activeKey; })[0]; }'
 		. 'function _pgStyleJSON() { return JSON.stringify(style); }'
 		. 'function _pgTreeOf(p) { return p.key === _activeKey ? tree : p.tree; }'
@@ -84,6 +85,7 @@ function test_designer_leave_question_new_design()
 		'out({ untouched: _pgLeaveAsks(), unsaved: isDirty(), flushed: flushed > 0,'
 		. ' block: tried(function () { tree.children.push({ type: "text" }); }, function () { tree.children.pop(); }),'
 		. ' page: tried(function () { _pages[0].page_name = "a"; }, function () { _pages[0].page_name = ""; }),'
+		. ' setting: tried(function () { field.folder = 4; }, function () { field.folder = 0; }),'
 		. ' name: tried(function () { style.name = "a"; }, function () { style.name = ""; }),'
 		. ' tab: tried(function () { _pages.push({ key: "new2", page_id: 0, tree: {} }); }, function () { _pages.pop(); }),'
 		. ' group: tried(function () { _pgTabGroups.g1 = { name: "A" }; }, function () { delete _pgTabGroups.g1; }),'
@@ -99,7 +101,7 @@ function test_designer_leave_question_new_design()
 	pg_assert_same(true, $answer['unsaved'], 'and still counts as unsaved for a save');
 	pg_assert_same(true, $answer['flushed'], 'what the code view holds goes into the tree first');
 
-	foreach (array('block', 'page', 'name', 'tab', 'group', 'sketch', 'coll') as $edit) {
+	foreach (array('block', 'page', 'setting', 'name', 'tab', 'group', 'sketch', 'coll') as $edit) {
 		pg_assert_same(array(true, false), $answer[$edit], 'an edit asks, taken back it does not: ' . $edit);
 	}
 }

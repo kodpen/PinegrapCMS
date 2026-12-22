@@ -96690,6 +96690,8 @@ const StyleDesigner = (function () {
         if (_sdComponentOnly()) return isDirty();
         // Typed in the code view and not in the tree yet.
         _sdCodeFlush();
+        // _pgPageDirty() answers for a page never saved without reading them.
+        _pgReadFieldsIntoPage(_pgActivePage());
         var start = _pgLeaveStart;
         var style = _pgStyleJSON();
         if (_styleBaseline !== null && style !== _styleBaseline && !(start && start.style === style)) return true;
@@ -102677,7 +102679,6 @@ const StyleDesigner = (function () {
         _pgTabsBind();
         _sdDesignMenuBind();
         _styleBaseline = _pgStyleJSON();
-        _pgLeaveStartTake();
         _sdThemeRender();
         document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
 
@@ -110791,6 +110792,9 @@ const StyleDesigner = (function () {
             initPanelResizes();
             initPanelDocking();
             initSettingsMenu();
+            // Only now: initAssetsPanel() writes the framework rows a design
+            // lacks (all of them on a new one) into its asset fields.
+            _pgLeaveStartTake();
             // Prefetch shared components referenced by the loaded tree so the
             // canvas shows them correctly on first render (not "Not found").
             var _initSharedIds = {};
