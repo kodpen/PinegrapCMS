@@ -252,8 +252,11 @@ function ws_ai_card_work_whole($handle, $letter, $item, $file, $site)
 
     $there = is_array($file) && ((int) ($file['id'] ?? 0) > 0);
     $name = $there ? (string) $file['name'] : '';
-    $view = ws_ai_card_view($handle, $kind, ucfirst($kind) . (($name !== '') ? ' "' . $name . '"' : ''), $there ? (!empty($item['pending']) ? 'being drawn' : 'made') : 'gone', '', $rows);
-    $view['file'] = array('id' => $there ? (int) $file['id'] : 0, 'name' => $name, 'url' => $there ? $site . (function_exists('encode_url_path') ? encode_url_path($name) : rawurlencode($name)) : '');
+    // The address keeps the stored name; a file in the Recycle Bin is told
+    // under its own.
+    $own = $there ? pg_row_own_name($name, (int) $file['id']) : '';
+    $view = ws_ai_card_view($handle, $kind, ucfirst($kind) . (($own !== '') ? ' "' . $own . '"' : ''), $there ? (!empty($item['pending']) ? 'being drawn' : 'made') : 'gone', '', $rows);
+    $view['file'] = array('id' => $there ? (int) $file['id'] : 0, 'name' => $own, 'url' => $there ? $site . (function_exists('encode_url_path') ? encode_url_path($name) : rawurlencode($name)) : '');
 
     return $view;
 }

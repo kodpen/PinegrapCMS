@@ -277,7 +277,7 @@ function ws_file_edit_target($viewer, $message_id, $kind, $part = '')
             return lang('The file could not be found.');
         }
 
-        $message['file_name'] = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'");
+        $message['file_name'] = pg_row_own_name((string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'"), (int) $message['file_id']);
     }
 
     if (((int) $message['file_id'] <= 0) || ((string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'") === '')) {

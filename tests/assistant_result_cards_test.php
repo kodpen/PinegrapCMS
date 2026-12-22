@@ -143,6 +143,8 @@ function test_assistant_result_video_card()
 	$gone = ws_talk_video_card($video, 'spring sale.mp4', false, '/pinegrap/', '/');
 
 	pg_assert_same('/pinegrap/view_folders.php?file=31&window=1', $gone['open'], 'the canvas gone');
+	pg_assert_same('sale.mp4', ws_talk_video_card($video, 'pgbin_31_sale.mp4', true, '/', '/')['name'], 'a file in the Recycle Bin, under its own name');
+	pg_assert_same('/pgbin_31_sale.mp4', ws_talk_video_card($video, 'pgbin_31_sale.mp4', true, '/', '/')['url'], 'the address stays the stored one');
 	pg_assert_same(null, ws_talk_video_card($video, '', true, '/', '/'), 'the video gone');
 	pg_assert_same(null, ws_talk_video_card(array('file_id' => 0), 'x.mp4', false, '/', '/'));
 }
