@@ -1068,6 +1068,8 @@
 - script-built-field-names.md: Dialogs and fields drawn by script after load name themselves: unique title ids, label for, aria-label from the screen's label map, Escape kept (#3029)
 - scroll-regions-keyboard.md: Text-only boxes that scroll on their own are named keyboard regions: Audit Trail JSON values, Workspace MCP answer, API documentation tables and Try it answer, Write with AI draft
 - scrolling-table-hidden-text.md: Every panel .table-responsive is position: relative, so a .visually-hidden heading or label and a combobox's posted select stay inside the scroll box instead of widening the page on a phone (#9079)
+- search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none
+- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, sizes, what needs the owner's word
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults

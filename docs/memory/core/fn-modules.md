@@ -459,7 +459,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_versions`: [[designer-new-version]], [[designer-new-version-publish]], [[designer-new-version-server]]
 - `page_vitals`: [[lead-score-beacons-hunt]], [[page-vitals-beacon]], [[page-vitals-figures]], [[page-vitals-hunt]]
 - `panel_favicon`: [[panel-favicon]], [[panel-favicon-visitor-screens]], [[visitor-screen-title]]
-- `panel_screens`: [[agent-guide-panel]]
+- `panel_screens`: [[agent-guide-panel]], [[search-boxes-merge-census]], [[search-boxes-merge-proposal]]
 - `parasut`: [[connections-accounting-page]], [[erp-parasut-buyer-card-fill]], [[erp-parasut-devhub-connection]], [[erp-parasut-devhub-staging]], [[erp-parasut-hunt]], [[erp-parasut-legacy-buyer-number]], [[erp-parasut-legacy-press-claim]], [[erp-parasut-legacy-shipment-unsure]], [[erp-parasut-legacy-token-401]], [[erp-parasut-overview]], [[erp-parasut-staging-company]]
 - `parasut_sheet`: [[parasut-import-sheets]]
 - `passkeys`: [[passkey-two-step-hunt]]
