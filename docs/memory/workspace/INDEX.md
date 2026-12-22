@@ -592,6 +592,8 @@
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
+- tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word [decision: here]
+- tasks-merge-census.md: MC6 census of the task screens (2026-12-22): My Tasks, a channel's Board tab, the task card, the task drawer: what each has, what is one already, which code builds it
 - thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
