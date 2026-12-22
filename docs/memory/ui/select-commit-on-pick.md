@@ -23,4 +23,6 @@ description: Selects that save, ask or move focus on change (AI tone, list quick
 
 ## Related
 - Cloudflare Tools switches submit on change too; Ctrl+S is kept off them with `disable_shortcut` (`panel-save-shortcut.md`).
-- Panel-wide filter selects (`pg_filter_select()`) are not covered here.
+- Filter lists that send their form (a `select` whose `onchange` submits: `pg_filter_select()`, Orders Status and Type, Products shown, Contacts Group): one listener in `backend.src.js` (`filterKeys()`), nothing to add on a screen.
+- There a key's change waits for Enter or leaving the list, Escape puts the first choice back, a pointer pick goes at once; the list has the focus again after the reload (`sessionStorage` `pg.filter.focus`). Not on a Mac, where the arrow opens the list.
+- Before, the first arrow step reloaded the screen, so only the neighbouring choice could be reached.
