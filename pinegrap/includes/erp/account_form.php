@@ -667,6 +667,26 @@ function erp_account_form_contact_card($liveform, $contact)
         ? erp_account_form_contact_summary($contact)
         : '<div class="fg-secondary">' . lang('No contact is linked to this account.') . '</div>';
 
+    $scope = erp_contact_search_scope();
+
+    // The read-only accountant reads who is linked: no search, no Unlink.
+    if ($scope === 'none') {
+        return '
+    <div class="card my-7" data-erp-contact-card>
+        <h2 class="card-header bg-reset border-0 pg-title-section">
+            ' . lang('Linked Contact') . '
+        </h2>
+        <div class="card-body">
+            ' . $output_summary . '
+        </div>
+    </div>';
+    }
+
+    // The box and an empty answer say what can be typed.
+    $search_all = ($scope === 'all');
+    $placeholder = $search_all ? lang('Name, company or e-mail address') : lang('Name or company');
+    $no_results = $search_all ? lang('No contacts found.') : lang('No contacts found. Only names and companies are searched.');
+
     return '
     <div class="card my-7" data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
         <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -677,7 +697,7 @@ function erp_account_form_contact_card($liveform, $contact)
             <div class="row">
                 <div class="col-12 md:col-6 my-3 position-relative">
                     <label for="contact_search" class="form-label">' . lang('Find a contact') . '</label>
-                    <input type="text" id="contact_search" class="form-control" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="erp_contact_results" aria-expanded="false" placeholder="' . h(lang('Name, company or e-mail address')) . '" data-erp-contact-search />
+                    <input type="text" id="contact_search" class="form-control" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="erp_contact_results" aria-expanded="false" placeholder="' . h($placeholder) . '" data-erp-contact-search />
                     <div class="menu shadow-sm w-100" id="erp_contact_results" data-erp-contact-results></div>
                     <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-erp-contact-status></div>
                     <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.') . '</div>
@@ -704,7 +724,7 @@ function erp_account_form_contact_card($liveform, $contact)
             var status = card.querySelector("[data-erp-contact-status]");
             var texts = ' . json_encode(array(
                 'none' => lang('No contact is linked to this account.'),
-                'noResults' => lang('No contacts found.'),
+                'noResults' => $no_results,
                 'pending' => lang('Linked when the account is saved.'),
                 'unlinkPending' => lang('The link is removed when the account is saved.'),
                 'taken' => lang('already linked to another account'),
