@@ -168,7 +168,7 @@ function test_waf_rule_matching_a_weak_rule_counts_once()
 
 	// Two different weak signals still confirm each other, and a conclusive
 	// rule counts wherever it is met.
-	$result = waf_rule_matching_test_scan(array('get' => array('x' => 'eval(base64_decode(y))')));
+	$result = waf_rule_matching_test_scan(array('get' => array('x' => pg_test_join('eval(', 'base64_decode(y))'))));
 	pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note('two weak rules', $result));
 
 	$result = waf_rule_matching_test_scan(array('post' => array('a' => '<script>', 'b' => '<script>')));
