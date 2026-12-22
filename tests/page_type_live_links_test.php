@@ -98,3 +98,35 @@ function test_auto_product_page_skips_the_bin()
 	$body = page_type_live_links_test_body('includes/fn/widgets.php', 'pg_sw_auto_catalog_detail_page');
 	pg_assert_same(1, preg_match("/WHERE page_type = 'catalog detail'\" \. pg_designer_not_binned_sql\('page_folder'\)/", $body), 'the bin is left out');
 }
+
+// The page a calendar widget's events open, as the function stands.
+function test_calendar_event_page_skips_the_bin()
+{
+	$body = page_type_live_links_test_body('includes/fn/widgets.php', '_pg_sw_calendar_event_page_url');
+	pg_assert_false(strpos($body, "page_type = 'calendar event view'") !== false, 'no lookup by type alone');
+	pg_assert_true(strpos($body, 'pg_page_type_live_row(') !== false, 'the live lookup');
+	if (strpos($body, 'pg_page_type_live_row(') === false) {
+		return;
+	}
+
+	$body = str_replace(array('pg_page_type_live_row(', '_pg_member_page_url(', 'pg_sw_widget_pages('), array('$live(', '$link(', '$designed('), $body);
+	$url = eval('return function ($cfg, $live, $link, $designed) {' . $body . '};');
+	$run = function ($cfg, $live_page, $designed_pages) use ($url) {
+		return $url(
+			$cfg,
+			function ($type) use ($live_page) {
+				return ($type === 'calendar event view') ? $live_page : null;
+			},
+			function ($id) {
+				return '/page-' . $id;
+			},
+			function () use ($designed_pages) {
+				return $designed_pages;
+			}
+		);
+	};
+	pg_assert_same('/page-9', $run(array(), array('page_id' => '9'), array()), 'the live event page');
+	pg_assert_same('', $run(array(), null, array()), 'none outside the bin: no link');
+	pg_assert_same('/page-4', $run(array(), array('page_id' => '9'), array(array('page_id' => '4'))), 'a designed page first');
+	pg_assert_same('/page-3', $run(array('event_page_id' => 3), array('page_id' => '9'), array()), 'the chosen page');
+}

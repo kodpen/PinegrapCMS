@@ -10482,7 +10482,7 @@ function _pg_sw_short_date($timestamp, $format)
 
 // The page a calendar widget's events link to: the configured one, else a
 // page carrying a calendar event widget, else the legacy calendar event view
-// page. '' when there is none — the rows then print without a link.
+// page outside the Recycle Bin. '' when there is none — the rows then print without a link.
 function _pg_sw_calendar_event_page_url($cfg)
 {
     $page_id = isset($cfg['event_page_id']) ? (int)$cfg['event_page_id'] : 0;
@@ -10491,10 +10491,8 @@ function _pg_sw_calendar_event_page_url($cfg)
         if ($pages) $page_id = (int)$pages[0]['page_id'];
     }
     if ($page_id <= 0) {
-        $page_id = (int)db_value(
-            "SELECT page.page_id FROM page
-             WHERE page.page_type = 'calendar event view'
-             ORDER BY page.page_id ASC LIMIT 1");
+        $legacy = pg_page_type_live_row('calendar event view');
+        $page_id = $legacy ? (int)$legacy['page_id'] : 0;
     }
     return ($page_id > 0) ? _pg_member_page_url($page_id) : '';
 }
