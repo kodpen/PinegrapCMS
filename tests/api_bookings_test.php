@@ -155,3 +155,20 @@ function test_api_bookings_owner_ceiling()
 		pg_assert_false(in_array('bookings:read', api_owner_scopes(api_bookings_test_owner(3)), true), 'role 3 without a staff row');
 	}
 }
+
+// A visitor's hold is written before the details step: confirming it over the
+// API would make a booking of nobody, which the agenda refuses too.
+function test_api_bookings_confirm_needs_a_customer()
+{
+	$hold = api_bookings_test_row(array('status' => 'held', 'name' => '', 'email' => '', 'phone' => ''));
+
+	pg_assert_true(api_booking_confirm_blocked($hold, 'confirmed'), 'a hold with no details');
+	pg_assert_true(api_booking_confirm_blocked(api_bookings_test_row(array('status' => 'held', 'email' => '')), 'confirmed'), 'a name but no way to write');
+	pg_assert_false(api_booking_confirm_blocked(api_bookings_test_row(array('status' => 'held')), 'confirmed'), 'a hold with its details');
+	pg_assert_false(api_booking_confirm_blocked(api_bookings_test_row(array('status' => 'held', 'email' => '', 'phone' => '+90 555 000 00 00')), 'confirmed'), 'a phone is enough');
+	pg_assert_false(api_booking_confirm_blocked($hold, 'cancelled'), 'a hold is cancelled without them');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
+	$start = strpos($source, 'function api_bookings_move_check(');
+	pg_assert_contains('api_booking_confirm_blocked($row, $status)', substr($source, $start, strpos($source, 'function api_bookings_move_write(') - $start), 'asked before the dry run and the write');
+}

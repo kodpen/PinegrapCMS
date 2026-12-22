@@ -514,6 +514,16 @@ function api_bookings_create($params) {
 
 }
 
+// Whether a booking may not be confirmed for want of its customer: a
+// visitor's hold is written before the details step, with no name, e-mail
+// address or phone. The agenda's rule (pg_booking_agenda_change_errors());
+// the other moves need no customer. Pure.
+function api_booking_confirm_blocked($row, $status) {
+
+	return ($status === 'confirmed') && (bool)pg_booking_agenda_change_errors($row, $status, $row['name'], $row['email'], $row['phone']);
+
+}
+
 // The booking a status move is for, once the agenda offers the move for it
 // now: 409 booking_state otherwise.
 function api_bookings_move_check($params, $status, $scope) {
@@ -528,6 +538,12 @@ function api_bookings_move_check($params, $status, $scope) {
 		$wait = pg_booking_agenda_move_wait($row, $status, time());
 
 		api_fail(409, 'booking_state', ($wait !== '') ? $wait : lang('This status cannot be chosen for the booking.'));
+
+	}
+
+	if (api_booking_confirm_blocked($row, $status)) {
+
+		api_fail(409, 'booking_state', lang('The booking has no customer details yet, so it cannot be confirmed.'));
 
 	}
 

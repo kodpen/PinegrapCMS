@@ -7225,6 +7225,7 @@ function api_schema() {
 			'returns' => 'Booking',
 			'summary' => 'Change a booking\'s status',
 			'description' => 'confirmed (a request or a visitor\'s live hold), no_show or done, as the agenda offers it: cancelled, no_show and done are final, a hold that ran out can only be cancelled, and no_show and done wait for the booking\'s start. 409 booking_state when the booking cannot move there (yet), or was changed meanwhile; 409 slot_taken when a request without its slot (a deposit paid after its hold ran out) is confirmed while another booking sits on its start. A booking becoming confirmed announces booking.confirmed and mails the customer. To cancel, use POST /bookings/{id}/cancel.',
+			'details' => 'A hold is confirmed only once its visitor has entered a name and an e-mail address or a phone; before that it is 409 booking_state.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)

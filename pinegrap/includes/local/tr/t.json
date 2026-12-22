@@ -2971,6 +2971,7 @@
     "The booking has been created.": "Randevu oluşturuldu.",
     "The booking has been saved.": "Randevu kaydedildi.",
     "The booking has ended: cancelling corrects the record and sends the customer no message.": "Randevu bitti: iptal etmek yalnızca kaydı düzeltir, müşteriye mesaj gönderilmez.",
+    "The booking has no customer details yet, so it cannot be confirmed.": "Randevuda henüz müşteri bilgisi yok, bu yüzden onaylanamaz.",
     "The booking office answers there within a day, with the sailing it confirms and the fare.": "Rezervasyon ofisi orada bir gün içinde, onayladığı sefer ve ücretle yanıt verir.",
     "The booking office answers within a day. Nothing is paid now.": "Rezervasyon ofisi bir gün içinde yanıt verir. Şimdi hiçbir ödeme yapılmaz.",
     "The booking office confirms the fare when it confirms your booking.": "Rezervasyon ofisi ücreti, rezervasyonunuzu onaylarken teyit eder.",
