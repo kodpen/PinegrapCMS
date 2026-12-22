@@ -2461,6 +2461,46 @@ function waf_store_reputation($ip, $token, $verdict, $host)
    ───────────────────────────────────────────────────────────────────────── */
 
 /**
+ * The event attributes a browser runs script from, as one pattern for the
+ * 'xss-handler' rule: onclick, onpointerdown, ontimeupdate and the rest, those
+ * of older browsers included.
+ *
+ * Families whose names no word begins with are open (every onmouse...,
+ * onwebkit...), so an event a browser adds to one is known already. The
+ * others are named one by one: "on" and any letters would also read
+ * "online =", "only =" or the Turkish "onay =" as a handler.
+ *
+ * @return string a pattern without delimiters, lower case
+ */
+function waf_event_attributes()
+{
+    $families = 'after|animation|before|drag|fullscreen|gamepad|gesture|key|mouse|moz|msgesture|mspointer|overscroll|pointer|scroll|touch|transition|webkit';
+
+    $events = 'abort|activate|appinstalled|autofill|auxclick'
+        . '|begin|blur|bounce'
+        . '|cancel|canplay|canplaythrough|cellchange|change|click|close|command|complete|contentvisibilityautostatechange|contextlost|contextmenu|contextrestored|controlselect|copy|cuechange|cut'
+        . '|dataavailable|datasetchanged|datasetcomplete|dblclick|deactivate|devicelight|devicemotion|deviceorientation|deviceorientationabsolute|deviceproximity|drop|durationchange'
+        . '|elementgeometryupdate|emptied|encrypted|end|ended|enterpictureinpicture|error|errorupdate'
+        . '|filterchange|finish|focus|focusin|focusout|focusreset|formdata|freeze'
+        . '|gotpointercapture'
+        . '|hashchange|help'
+        . '|input|installresult|invalid'
+        . '|languagechange|layoutcomplete|leavepictureinpicture|load|loadeddata|loadedmetadata|loadend|loadstart|location|losecapture|lostpointercapture'
+        . '|mediacomplete|mediaerror|message|messageerror|move|moveend|movestart'
+        . '|offline|online|orientationchange|outofsync'
+        . '|pagehide|pagereveal|pageshow|pageswap|paint|paste|pause|play|playing|popstate|prerenderingchange|progress|promptaction|promptdismiss|propertychange'
+        . '|ratechange|readystatechange|rejectionhandled|repeat|reset|resize|resizeend|resizestart|resume|reverse|rowenter|rowexit|rowsdelete|rowsinserted'
+        . '|search|securitypolicyviolation|seek|seeked|seeking|select|selectionchange|selectstart|show|slotchange|stalled|start|stop|storage|stream|submit|suspend|syncrestored'
+        . '|timeerror|timeupdate|timezonechange|toggle|track|trackchange'
+        . '|unhandledrejection|unload|urlflip|userproximity'
+        . '|validationstatuschange|visibilitychange|volumechange'
+        . '|waiting|waitingforkey|wheel'
+        . '|zoom';
+
+    return 'on(?:(?:' . $families . ')[a-z]*|' . $events . ')';
+}
+
+/**
  * Rule set.
  *
  * Each rule: id, category, score, regex.
@@ -2479,6 +2519,8 @@ function waf_rules()
     if ($rules !== null) {
         return $rules;
     }
+
+    $event = waf_event_attributes();
 
     $rules = array(
         // ── SQL injection ────────────────────────────────────────────────
@@ -2536,9 +2578,10 @@ function waf_rules()
         // (an attribute broken out of) it is given code: a call, an
         // assignment, an index, an operator, a template literal, a
         // javascript: address or an entity. "Onload = sayfa acilinca" is a
-        // question about the word.
+        // question about the word. The events are waf_event_attributes()'s:
+        // "online =" or "onay =" after a "<" is text.
         array('id' => 'xss-handler',  'cat' => 'xss', 'score' => 10,
-              're'  => '/<[a-z!\/][^>]{0,500}?[\s\/\'"`]on(?:error|load|click|mouseover|mouseenter|focus|blur|submit|abort|toggle|animationstart|animationend|transitionend|beforeunload|pointerover|contextmenu)\s*=|\bon(?:error|load|click|mouseover|mouseenter|focus|blur|submit|abort|toggle|animationstart|animationend|transitionend|beforeunload|pointerover|contextmenu)\s*=\s*[\'"`]?\s*(?:[a-z_$][\w$.]*\s*[\(`=\[&]|(?:new|throw|void|typeof|delete|await|import)\b|[\(\[\-+!~`]|javascript\s*:|&#|\\\\u)/i'),
+              're'  => '/<[a-z!\/][^>]{0,500}?[\s\/\'"`]' . $event . '\s*=|\b' . $event . '\s*=\s*[\'"`]?\s*(?:[a-z_$][\w$.]*\s*[\(`=\[&]|(?:new|throw|void|typeof|delete|await|import)\b|[\(\[\-+!~`]|javascript\s*:|&#|\\\\u)/i'),
         // Tags that act alone count bare. META, BASE, LINK and FORM act only
         // through an attribute or the markup that follows, and only with the
         // name straight after "<": "< base rate" and a bare "<form>" in a
