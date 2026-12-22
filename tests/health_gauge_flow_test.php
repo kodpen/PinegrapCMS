@@ -253,7 +253,7 @@ function test_health_gauge_flow_script_knows_when_not_to_run()
 
 	pg_assert_true((bool) preg_match('/this\.red = \(dial\.getAttribute\("data-pg-health-alert"\) === "1"\) \? [^;:]+ : 0;/', $js), 'no mark, no red');
 	pg_assert_contains('window.matchMedia("(prefers-reduced-motion: reduce)")', $js);
-	pg_assert_contains('if (running || still() || !gauges.length) {', $js, 'reduced motion never starts the loop');
+	pg_assert_contains('if (running || still() || covered() || !gauges.length) {', $js, 'reduced motion and a covered page never start the loop');
 	pg_assert_contains('window.matchMedia("(forced-colors: active)").matches', $js);
 	pg_assert_contains('document.querySelectorAll(".pg-health-dial[data-pg-health-score]:not([data-pg-health-flow])")', $js, 'a dial is taken once');
 	pg_assert_contains('new IntersectionObserver(', $js, 'a dial off screen is not drawn');

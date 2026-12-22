@@ -20,9 +20,9 @@
  *
  * Colours and strengths are the stylesheet's (--pg-health-s1..s4 and
  * --pg-health-flow-*, backend_health_flow.src.css), so the theme and the
- * score's palette reach the flow without a word here. A dial off screen is
- * not drawn, reduced motion gets one still frame, and a browser that cannot
- * draw it keeps the SVG.
+ * score's palette reach the flow without a word here. A dial off screen or
+ * under an open window is not drawn, reduced motion gets one still frame, and
+ * a browser that cannot draw it keeps the SVG.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -780,6 +780,11 @@
         return !!(motion && motion.matches);
     }
 
+    // An open window or drawer lies over the page (pg_ui.js sets the class).
+    function covered() {
+        return document.documentElement.classList.contains("pg-page-covered");
+    }
+
     function gaugeOf(dial) {
         for (var i = 0; i < gauges.length; i++) {
             if (gauges[i].dial === dial) {
@@ -840,7 +845,7 @@
         }
 
         // Nothing to draw: the loop ends here and wake() starts it again.
-        if (!any || still()) {
+        if (!any || still() || covered()) {
             return;
         }
 
@@ -870,7 +875,7 @@
     }
 
     function wake() {
-        if (running || still() || !gauges.length) {
+        if (running || still() || covered() || !gauges.length) {
             return;
         }
 
@@ -880,7 +885,8 @@
     }
 
     // A frame now, where the flow stands: a new dial, a change of size or of
-    // theme. With reduced motion it is the only frame there is.
+    // theme. With reduced motion or under a window it is the only frame there
+    // is.
     function redraw(gauge) {
         paint(gauge, true);
         wake();
@@ -933,9 +939,13 @@
         listening = true;
 
         // The theme switch writes data-bs-theme on <html>; the palette and
-        // the strengths are read again after it.
+        // the strengths are read again after it. The window that covered the
+        // page takes its class off <html> as it goes, and the loop goes on.
         if ("MutationObserver" in window) {
-            new MutationObserver(restyleAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme", "class"] });
+            new MutationObserver(function () {
+                restyleAll();
+                wake();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme", "class"] });
         }
 
         // A change of zoom or of screen changes the pixels a dial unit takes

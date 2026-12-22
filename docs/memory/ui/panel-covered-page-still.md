@@ -19,6 +19,11 @@ description: While the Settings window, a drawer or a dialog is open, <html> car
 - The main menu's phone drawer (`.software-menu-backdrop`, not a `.drawer`).
 - A first-run dialog open on load (the dashboard's purpose question on a new site) marks the page like any other.
 
+## What about a script that draws?
+- The stylesheet rule cannot reach a script's loop, so an endless `requestAnimationFrame` or timer drawing on the page asks for the class itself: it ends while `<html>` has `pg-page-covered` and a `MutationObserver` on the class wakes it.
+- `assets/js/pg_health_flow.js` (the System Status dial) is the only such loop in the panel (every timer and frame loop searched 2026-12-22): about 75 canvas clears a second under a window before, 0 now (#17533). A new size or theme still paints its one frame. `tests/health_gauge_flow_covered_test.php` runs it under Node.
+- Left running: clocks and counts that change a text once a second or slower, polls, a call's speaking marks and its background picture (others see it), and loops inside a window (the image editor, the slide show).
+
 ## Why?
 - Owner (2026-12-21, `workflow/decisions-made-panel-26.md`): a page covered by a window stands still. Measured in his browser without graphics acceleration, the blurred Glass cards redrawn every frame by the dial's twinkle cost two thirds of the frames under the Settings window.
 
