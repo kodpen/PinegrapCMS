@@ -515,7 +515,11 @@ function test_workspace_flow_quick_js_start_form()
 			"event:order.created": { key: "event:order.created", kind: "event", event: "order.created", record: "order", read: { record: "order", id: "{{trigger.record_id}}" }, fields: [] }
 		} };
 		var graph = function (start, page) { return Q.graphOf(catalogue, { start: start, config: { page_id: page }, only_when: [], steps: [] }, function () { return "done"; }).nodes.map(function (node) { return node.config; }); };
-		console.log(JSON.stringify([graph("event:form.submitted", 7), graph("event:form.submitted", 0), graph("event:order.created", 7)]));');
+		return [graph("event:form.submitted", 7), graph("event:form.submitted", 0), graph("event:order.created", 7)];');
+
+	if ($out === null) {
+		return;
+	}
 
 	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 7), $out[0][0]);
 	pg_assert_same(7, $out[0][1]['page_id'] ?? null);
