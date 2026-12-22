@@ -552,6 +552,21 @@ function pg_field_form_validate_numbers($liveform, $post)
 }
 
 /**
+ * Refuses a Correct Answer longer than its column (pg_cf_quiz_answer_error()).
+ *
+ * @param liveform $liveform
+ * @param array $post
+ */
+function pg_field_form_validate_quiz($liveform, $post)
+{
+    $error = pg_cf_quiz_answer_error(pg_cf_quiz_answer_for_input($post['quiz_answer'] ?? '', $post['type'] ?? ''));
+
+    if ($error !== null) {
+        $liveform->mark_error('quiz_answer', $error);
+    }
+}
+
+/**
  * One line of the choices text, split into its parts:
  * label|value|on|target field=option,option|upload folder id ^^e-mail,e-mail^^
  *
@@ -1278,12 +1293,34 @@ function pg_field_form_cards($liveform, $field, $context)
                         <div class="row">
                             <div class="col-12 my-3">
                                 <label for="quiz_answer" class="form-label">' . lang('Correct Answer') . '</label>
-                                <textarea name="quiz_answer" id="quiz_answer" class="form-control" rows="3" maxlength="255" aria-describedby="quiz_answer_help">' . h(pg_cf_quiz_answer_for_output($field['quiz_answer'], $field['type'])) . '</textarea>
+                                <textarea name="quiz_answer" id="quiz_answer" class="form-control" rows="3" aria-describedby="quiz_answer_error quiz_answer_help">' . h(pg_cf_quiz_answer_for_output($field['quiz_answer'], $field['type'])) . '</textarea>
+                                <div id="quiz_answer_error" class="invalid-feedback" role="alert"></div>
                                 <div id="quiz_answer_help" class="form-text">' . h(lang('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')) . '</div>
                             </div>
                         </div>
                     </div>
-                </div>';
+                </div>
+                <script>
+                    // An answer too long for its column is told under the box and holds the save.
+                    $(document).ready(function() {
+                        var box = document.getElementById("quiz_answer");
+                        var error = document.getElementById("quiz_answer_error");
+                        var question = document.getElementById("quiz_question");
+                        var text = ' . json_encode(lang(array('string' => 'The right answers do not fit and are not saved: {var:1} characters, at most 255. Shorten them; a choice may be named by its value.', 'vars' => '%1')), JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                        var check = function() {
+                            var lines = box.value.split("\\n").map(function(line) { return line.trim(); }).filter(Boolean);
+                            var length = Array.from(lines.join("\\n")).length;
+                            var message = (length > 255) ? text.replace("%1", length) : "";
+                            error.textContent = message;
+                            error.classList.toggle("d-block", message !== "");
+                            box.classList.toggle("is-invalid", message !== "");
+                            box.setCustomValidity(question.checked ? message : "");
+                        };
+                        box.addEventListener("input", check);
+                        question.addEventListener("change", check);
+                        check();
+                    });
+                </script>';
         }
 
         $output_contact_field_row =

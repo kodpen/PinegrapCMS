@@ -3319,7 +3319,8 @@ const StyleDesigner = (function () {
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
                     _cfSwitch('sd-cf-quiz', !!rec.quiz_question, _sdT('Quiz question')) +
                     (rec.quiz_question
-                        ? '<textarea class="form-control form-control-sm mt-1 sd-cf-answer" rows="3" maxlength="255" placeholder="' + esc(_sdT('The correct answer')) + '" aria-label="' + esc(_sdT('The correct answer')) + '">' + esc(rec.quiz_answer || '') + '</textarea>' +
+                        ? '<textarea class="form-control form-control-sm mt-1 sd-cf-answer" rows="3" placeholder="' + esc(_sdT('The correct answer')) + '" aria-label="' + esc(_sdT('The correct answer')) + '">' + esc(rec.quiz_answer || '') + '</textarea>' +
+                          '<div class="fg-danger d-none sd-cf-answer-error" role="alert" style="font-size:.66rem;margin-top:3px;line-height:1.45"></div>' +
                           _cfHint(esc(_sdT('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')))
                         : '') +
                     '</div></div>';
@@ -4743,8 +4744,22 @@ const StyleDesigner = (function () {
             _cfRec(lead).quiz_question = !!el.checked;
             commit(true);
         });
+        // An answer longer than its column (255) is told under the box and
+        // not written: a cut one would be another right answer.
+        var answerFits = function (el) {
+            var length = Array.from(el.value.trim()).length;
+            var note = el.parentNode.querySelector('.sd-cf-answer-error');
+            note.textContent = length > 255 ? _sdT('The right answers do not fit and are not saved: {var:1} characters, at most 255. Shorten them; a choice may be named by its value.', [length]) : '';
+            note.classList.toggle('d-none', length <= 255);
+            el.classList.toggle('is-invalid', length > 255);
+            return length <= 255;
+        };
+        var answerBox = host.querySelector('.sd-cf-answer');
+        // Not through on(): it would keep an undo step for every letter.
+        if (answerBox) answerBox.addEventListener('input', function () { answerFits(answerBox); });
         on('sd-cf-answer', 'change', function (el) {
-            _cfRec(lead).quiz_answer = el.value;
+            if (!answerFits(el)) return;
+            _cfRec(lead).quiz_answer = el.value.trim();
             commit(false);
         });
     }

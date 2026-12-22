@@ -19,7 +19,9 @@ module: custom_form
 - Before, one right choice among the ticked ones was enough, so ticking every box answered any question, and two right choices could not be named (#17884). A score already written is not counted again.
 
 ## What limits it?
-- The column is `varchar(255)`, all lines together, and both boxes stop at 255 characters. Long choices can be named by their value when that is shorter than their text.
+- The column is `varchar(255)`, all lines together. An answer that does not fit is never cut (a cut set or order would stand as another right answer): both boxes say so under themselves while typing, Create and Edit Form Field refuse the save (`pg_field_form_validate_quiz()`, `pg_cf_quiz_answer_error()`), and the designer keeps the answer it had.
+- A design's save checks again (`pg_cf_quiz_save_values()`): the stored answer stays, a field that had none is stored with "Quiz question" off, and the save's message names the field (`pg_cf_quiz_refused()`).
+- A long choice can be named by its value.
 - A date field's lines are stored and shown each in its own format: `pg_cf_quiz_answer_for_input()` and `pg_cf_quiz_answer_for_output()`.
 
 Related: docs/memory/designer/custom-form-quiz.md, docs/memory/designer/custom-form-ranking.md, docs/memory/ui/field-shared-form.md

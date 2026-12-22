@@ -1706,8 +1706,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
             'cols'                              => max(0, min(500, (int)(isset($f['cols']) ? $f['cols'] : 0))),
             'spacing_above'                     => !empty($f['spacing_above']) ? 1 : 0,
             'spacing_below'                     => !empty($f['spacing_below']) ? 1 : 0,
-            'quiz_question'                     => !empty($f['quiz_question']) ? 1 : 0,
-            'quiz_answer'                       => mb_substr((string)(isset($f['quiz_answer']) ? $f['quiz_answer'] : ''), 0, 255),
+            'quiz_question'                     => pg_cf_quiz_save_values($f, $id)['question'],
+            'quiz_answer'                       => pg_cf_quiz_save_values($f, $id)['answer'],
             'information'                       => (string)(isset($f['information']) ? $f['information'] : ''),
             'sort_order'                        => $order,
         );
@@ -7405,6 +7405,92 @@ function pg_cf_quiz_answer_for_output($text, $type)
     }
 
     return implode("\n", $lines);
+}
+
+/**
+ * What is wrong with a correct answer that is longer than its column: a cut
+ * one would be another answer, so it is refused instead. Pure.
+ *
+ * @param string $text the answer as it would be stored
+ * @return string|null the message, null when it fits
+ */
+function pg_cf_quiz_answer_error($text)
+{
+    $length = mb_strlen((string) $text, 'UTF-8');
+
+    if ($length <= 255) {
+        return null;
+    }
+
+    return lang(array('string' => 'The right answers do not fit and are not saved: {var:1} characters, at most 255. Shorten them; a choice may be named by its value.', 'vars' => $length));
+}
+
+/**
+ * The quiz columns a design's save writes for one field. A correct answer
+ * that does not fit is not written, and the field is named to the person
+ * saving (pg_cf_quiz_refused()).
+ *
+ * @param array $field the field a control draws (label, name, quiz_question, quiz_answer)
+ * @param int   $id    form_fields.id, 0 for a new field
+ * @return array question (0 or 1) and answer
+ */
+function pg_cf_quiz_save_values($field, $id)
+{
+    $answer = (string) ($field['quiz_answer'] ?? '');
+    $stored = '';
+
+    if (pg_cf_quiz_answer_error($answer) !== null) {
+        pg_cf_quiz_refused((string) (($field['label'] ?? '') !== '' ? $field['label'] : ($field['name'] ?? '')));
+
+        if ((int) $id > 0) {
+            $stored = (string) db_value("SELECT quiz_answer FROM form_fields WHERE id = '" . (int) $id . "'");
+        }
+    }
+
+    return pg_cf_quiz_kept(!empty($field['quiz_question']), $answer, $stored);
+}
+
+/**
+ * The quiz columns of a field from the answer sent and the one stored: an
+ * answer that does not fit leaves the stored one, and a field with none is
+ * no question, as check boxes with no correct answer would be right when
+ * left empty. Pure.
+ *
+ * @param bool   $question
+ * @param string $answer the answer sent
+ * @param string $stored the field's stored answer, '' for a new field
+ * @return array question (0 or 1) and answer
+ */
+function pg_cf_quiz_kept($question, $answer, $stored)
+{
+    if (pg_cf_quiz_answer_error($answer) === null) {
+        return array('question' => $question ? 1 : 0, 'answer' => (string) $answer);
+    }
+
+    return array('question' => ($question && (trim((string) $stored) !== '')) ? 1 : 0, 'answer' => (string) $stored);
+}
+
+/**
+ * The fields whose correct answer this request's saves refused. A label adds
+ * one; without one the list is returned and emptied.
+ *
+ * @param string|null $label
+ * @return string[]
+ */
+function pg_cf_quiz_refused($label = null)
+{
+    static $labels = array();
+
+    if ($label !== null) {
+        $labels[$label] = $label;
+
+        return array();
+    }
+
+    $refused = array_values($labels);
+    $labels = array();
+
+    return $refused;
 }
 
 // Whether a question's answer is a set of choices: check boxes, or a pick

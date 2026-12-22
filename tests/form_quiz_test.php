@@ -269,6 +269,39 @@ function test_form_quiz_the_correct_answer_box_keeps_its_lines()
 	pg_assert_contains('quiz_answer, multiple, ', _test_quiz_source('includes/fn/custom_form.php'), 'a stored form is scored with the field\'s "multiple"');
 }
 
+// A cut answer would stand as another right one: one too long is refused.
+function test_form_quiz_an_answer_too_long_for_its_column_is_refused()
+{
+	pg_assert_same(null, pg_cf_quiz_answer_error(str_repeat('ş', 255)), 'characters, not bytes');
+	pg_assert_contains('256', pg_cf_quiz_answer_error(str_repeat('ş', 256)));
+
+	foreach (array('add_field.php', 'edit_field.php') as $screen) {
+		pg_assert_contains('pg_field_form_validate_quiz($liveform, $_POST);', _test_quiz_source($screen), $screen);
+	}
+
+	pg_assert_false(strpos(_test_quiz_source('includes/forms/field_form.php'), 'rows="3" maxlength="255"'), 'the browser would cut a pasted answer');
+	pg_assert_false(strpos(_test_quiz_source('assets/js/style_designer.src.js'), 'sd-cf-answer" rows="3" maxlength'), 'nor the designer');
+}
+
+// A design's save cut the answer to 255 characters.
+function test_form_quiz_a_design_save_never_cuts_an_answer()
+{
+	$long = str_repeat('Red ', 80);
+
+	pg_assert_same(array('question' => 1, 'answer' => 'Red'), pg_cf_quiz_kept(true, 'Red', 'Blue'));
+	pg_assert_same(array('question' => 1, 'answer' => 'Blue'), pg_cf_quiz_kept(true, $long, 'Blue'), 'the stored answer stays');
+	pg_assert_same(array('question' => 0, 'answer' => ''), pg_cf_quiz_kept(true, $long, ''), 'a new field has none and is not scored');
+
+	pg_cf_quiz_refused();
+	pg_assert_same(array('question' => 0, 'answer' => ''), pg_cf_quiz_save_values(array('name' => 'colours', 'label' => 'Colours', 'quiz_question' => true, 'quiz_answer' => $long), 0));
+	pg_assert_same(array('Colours'), pg_cf_quiz_refused(), 'named to the person saving');
+	pg_assert_same(array(), pg_cf_quiz_refused(), 'once');
+	pg_assert_same(array('question' => 1, 'answer' => 'Red'), pg_cf_quiz_save_values(array('name' => 'c', 'quiz_question' => true, 'quiz_answer' => 'Red'), 0));
+	pg_assert_same(array(), pg_cf_quiz_refused());
+
+	pg_assert_contains('foreach (pg_cf_quiz_refused() as $cf_label)', _test_quiz_source('includes/designer_screen.php'));
+}
+
 // A quiz answered all wrong read as null, "no score", through the API.
 function test_form_quiz_the_api_tells_a_score_of_zero()
 {
