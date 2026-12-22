@@ -7671,7 +7671,14 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             continue;
         }
 
-        $out[] = ws_api_change_field_present($type, $name, $field, $action, $item);
+        $shown = ws_api_change_field_present($type, $name, $field, $action, $item);
+
+        // A channel, a file or a note by the name the card gives this reader.
+        if (ws_change_points_to($type, $name) !== '') {
+            $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+        }
+
+        $out[] = $shown;
     }
 
     return $out;

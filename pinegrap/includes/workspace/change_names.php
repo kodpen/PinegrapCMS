@@ -155,3 +155,136 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
 
     return ws_change_record_name($type, $row, $kind);
 }
+
+/**
+ * What a field that holds a record's number points at: a channel, a file, a
+ * note or a group of notes; '' for any other field. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @return string channel | file | note | note_group | ''
+ */
+function ws_change_points_to($type, $name)
+{
+    $points = array(
+        'channel_file' => array('channel_id' => 'channel', 'file_id' => 'file'),
+        'task_file'    => array('file_id' => 'file'),
+        'memory'       => array('channel_id' => 'channel'),
+        'note_keep'    => array('group_id' => 'note_group', 'channel_id' => 'channel', 'share_channel_id' => 'channel'),
+        'note_copy'    => array('note_id' => 'note'),
+        'channel_note' => array('channel_id' => 'channel'),
+        'note_word'    => array('channel_id' => 'channel', 'note_id' => 'note'),
+    );
+
+    return $points[(string) $type][(string) $name] ?? '';
+}
+
+/**
+ * The tag a change's field stands for in a message, '' where the record it
+ * points at has none. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @param mixed  $value
+ * @return string
+ */
+function ws_change_point_tag($type, $name, $value)
+{
+    $point = ws_change_points_to($type, $name);
+
+    return (in_array($point, array('channel', 'file'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
+}
+
+/**
+ * The record a field points at as the card shows it to this reader: null
+ * when they may not see it or it is gone, so its number stands.
+ *
+ * @param array  $viewer
+ * @param string $point ws_change_points_to()
+ * @param int    $id
+ * @param array  $refs  ws_refs_resolve() with the card's tags
+ * @return array|null to (words), html ('' when the words alone are shown)
+ */
+function ws_change_point_show($viewer, $point, $id, $refs)
+{
+    if (in_array($point, array('channel', 'file'), true)) {
+        $ref = $refs[$point . ':' . (int) $id] ?? null;
+
+        return (is_array($ref) && !empty($ref['known']))
+            ? array('to' => (string) $ref['label'], 'html' => ws_render_inline('<#' . $point . ':' . (int) $id . '>', $refs))
+            : null;
+    }
+
+    if ($point === 'note') {
+        $note = ws_note_for($viewer, (int) $id, 'view');
+
+        return $note ? array('to' => ws_note_lock_name($viewer, $note), 'html' => '') : null;
+    }
+
+    if (($point === 'note_group') && ((int) $id <= 0)) {
+        return array('to' => lang('No group'), 'html' => '');
+    }
+
+    $group = ($point === 'note_group') ? ws_note_group_reached($viewer, (int) $id) : null;
+
+    return $group ? array('to' => (string) $group['name'], 'html' => '') : null;
+}
+
+/**
+ * The name of the record without a tag an update was proposed on, for a
+ * reader who may open it; '' for anybody else and for a kind not named here.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_change_reader_name($viewer, $type, $id)
+{
+    $id = (int) $id;
+    $record = null;
+
+    switch ((string) $type) {
+        case 'note':
+        case 'note_keep':
+            $note = ws_note_for($viewer, $id, 'view');
+
+            return $note ? ws_note_lock_name($viewer, $note) : '';
+
+        case 'note_group':
+            $record = ws_note_group_reached($viewer, $id);
+            break;
+
+        case 'message_file':
+            $message = ws_message($id);
+            $channel = (is_array($message) && ((int) $message['deleted_at'] === 0)) ? ws_channel((int) $message['channel_id']) : null;
+            $record = ($channel && ws_can_read_channel($viewer, $channel)) ? $message : null;
+            break;
+
+        case 'flow_state':
+            $record = ws_flow_for($viewer, $id, 'view');
+            break;
+
+        case 'table_row':
+            $record = ws_change_record($type, $id);
+            $record = (is_array($record) && (ws_wtable_access($viewer, ws_wtable((int) $record['table_id'])) !== '')) ? $record : null;
+            break;
+
+        case 'plan_item':
+            $record = ws_change_record($type, $id);
+            $record = (is_array($record) && ws_can_edit_event($viewer, $record)) ? $record : null;
+            break;
+
+        case 'menu_item':
+        case 'short_link':
+        case 'folder':
+        case 'calendar':
+        case 'campaign':
+        case 'contact_group':
+        case 'event_location':
+            $record = ws_change_allowed($viewer, $type, $id) ? ws_change_record($type, $id) : null;
+            break;
+    }
+
+    return is_array($record) ? ws_change_record_name($type, $record) : '';
+}

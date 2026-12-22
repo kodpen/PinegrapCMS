@@ -3980,6 +3980,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     $tokens[] = array('type' => $types[$field[1]]['tag'], 'id' => (int) $id);
                 }
             }
+
+            // The channel or the file a field names by its number.
+            $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $item['to'] ?? 0)));
         }
     }
 
@@ -4189,6 +4192,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
 
             $entry = array(
+                'name'  => $name,
                 'label' => $field[2],
                 'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '') : '',
                 'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item),
@@ -4197,6 +4201,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
             if (($field[0] === 'ids') && ($action !== 'delete') && isset($types[$field[1]])) {
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
+            }
+
+            $point = ($action !== 'delete') ? ws_change_points_to($type, $name) : '';
+            $shown = ($point !== '') ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+
+            if ($shown !== null) {
+                $entry = array_merge($entry, $shown);
             }
 
             $items[] = $entry;
@@ -4227,6 +4238,20 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $label = ws_assist_up_record_label($type, (int) $row['record_id']);
         }
 
+        // An update names the record it is made on to whoever may open it; a
+        // deletion of what only some people open, to the others by nothing.
+        $title = '';
+
+        if ($sees && ($types[$type]['tag'] === '') && ((int) $row['record_id'] > 0)) {
+            $hidden = ($action === 'delete') && !$asker && !ws_change_decision_named($viewer, $type, null, null);
+
+            if ($hidden || (($action === 'update') && ($label === ''))) {
+                $title = ws_change_reader_name($viewer, $type, (int) $row['record_id']);
+                // A note's link carries its title instead.
+                $label = ($type === 'note') ? '' : $title;
+            }
+        }
+
         $warning = '';
 
         if ($sees && $cancels) {
@@ -4255,7 +4280,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             } elseif (($type === 'note') && $sees) {
                 // A note has no tag: the note made from it is linked by its title.
                 $record_html = '<a class="ws-change-link" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_notes.php?note=' . (int) $row['record_id']) . '">'
-                    . '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>' . h(($label !== '') ? $label : lang('Workspace note')) . '</a>';
+                    . '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>' . h(($label !== '') ? $label : (($title !== '') ? $title : lang('Workspace note'))) . '</a>';
             }
         }
 
@@ -4789,8 +4814,12 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
+        $point = ($action !== 'delete') ? ws_change_point_tag($type, (string) $item['name'], $item['to']) : '';
+
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
+        } elseif ($point !== '') {
+            $lines[] = $field[2] . ': ' . $point;
         } elseif ($action === 'update') {
             $lines[] = ($field[3] === '')
                 ? $field[2] . ': “' . ws_change_item_show($type, $item, 120) . '”'

@@ -130,3 +130,61 @@ function test_workspace_change_names_open()
 	pg_assert_true(ws_change_decision_named($viewer, 'message_file', array('channel_id' => 8), $channel), 'a file of this channel');
 	pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source('ws_change_decision_named'));
 }
+
+// A channel, a file, a note or a group a change points at, by its name for a
+// reader who may see it and by its number for anybody else.
+function test_workspace_change_names_points()
+{
+	pg_assert_same('channel', ws_change_points_to('channel_file', 'channel_id'));
+	pg_assert_same('file', ws_change_points_to('channel_file', 'file_id'));
+	pg_assert_same('channel', ws_change_points_to('note_keep', 'share_channel_id'));
+	pg_assert_same('note_group', ws_change_points_to('note_keep', 'group_id'));
+	pg_assert_same('note', ws_change_points_to('note_word', 'note_id'));
+	pg_assert_same('', ws_change_points_to('channel_file', 'parent_id'));
+	pg_assert_same('', ws_change_points_to('contact', 'group_id'));
+
+	$refs = array(
+		'channel:8' => array('type' => 'channel', 'id' => 8, 'label' => '#sales', 'url' => '', 'meta' => '', 'status' => '', 'known' => true, 'icon' => 'bi-hash'),
+		'channel:9' => array('type' => 'channel', 'id' => 9, 'label' => 'Private channel', 'url' => '', 'meta' => '', 'status' => '', 'known' => false, 'icon' => 'bi-lock'),
+	);
+	$known = ws_change_point_show(array('id' => 5), 'channel', 8, $refs);
+	pg_assert_same('#sales', $known['to']);
+	pg_assert_contains('#sales', $known['html'], 'as the tag it is');
+	pg_assert_same(null, ws_change_point_show(array('id' => 5), 'channel', 9, $refs), 'out of the reader\'s reach');
+	pg_assert_same(null, ws_change_point_show(array('id' => 5), 'channel', 10, $refs), 'gone');
+	pg_assert_same(lang('No group'), ws_change_point_show(array('id' => 5), 'note_group', 0, array())['to'], 'taken out of its group');
+
+	$show = pg_test_function_source('ws_change_point_show');
+	pg_assert_contains("ws_note_for(\$viewer, (int) \$id, 'view')", $show);
+	pg_assert_contains('ws_note_lock_name($viewer, $note)', $show, 'a locked note says no word of its text');
+	pg_assert_contains('ws_note_group_reached($viewer, (int) $id)', $show);
+	pg_assert_contains('ws_change_point_show(', pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("ws_change_points_to(", pg_test_function_source('ws_api_change_fields_present'), 'the API names it as the card does');
+}
+
+// The decision tags the channel and the file, so each reader reads the name
+// or that it is not theirs to see.
+function test_workspace_change_names_points_in_the_decision()
+{
+	$types = array('channel_file' => array('label' => 'File in a channel', 'tag' => '', 'names' => array('name'), 'fields' => array(
+		'channel_id' => array('int', array(1, 9), 'Channel', ''), 'name' => array('text', 200, 'Name', ''))));
+	$fields = array(array('name' => 'channel_id', 'from' => null, 'to' => 8), array('name' => 'name', 'from' => null, 'to' => 'notes.txt'));
+	$body = ws_change_decision_text($types, 'channel_file', 'create', $fields, array('channel_id' => 8, 'name' => 'notes.txt'), null, 40, array('ok' => true))['body'];
+
+	pg_assert_contains('Channel: <#channel:8>', $body);
+	pg_assert_contains('“notes.txt” (File in a channel)', $body);
+}
+
+// The record an update is made on, by its name for a reader who may open it.
+function test_workspace_change_names_the_card_of_an_update()
+{
+	$source = pg_test_function_source('ws_change_reader_name');
+
+	foreach (array("ws_note_for(\$viewer, \$id, 'view')", 'ws_note_group_reached($viewer, $id)', 'ws_can_read_channel($viewer, $channel)', "ws_flow_for(\$viewer, \$id, 'view')",
+		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
+		pg_assert_contains($gate, $source, $gate);
+	}
+
+	pg_assert_same('', ws_change_reader_name(array('id' => 5), 'no_such_kind', 4), 'a kind it does not know is not named');
+	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
+}
