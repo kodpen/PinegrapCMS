@@ -284,7 +284,7 @@ function erp_archive_replace_invoice($invoice_id)
 
     foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'invoice' AND erp_doc_id = '" . (int) $invoice_id . "'") as $row) {
         db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = 'invoice'");
-        @unlink(FILE_DIRECTORY_PATH . '/' . $row['name']);
+        @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $row['name']));
         pg_file_cache_forget((int) $row['id']);
     }
 
