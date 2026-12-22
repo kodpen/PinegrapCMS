@@ -12,6 +12,7 @@ description: Plan photo-search-route: what the software does with the route's an
 - Keyless Openverse only on 404 `not_found`, 503 or no connection. Never after 429 or 403.
 - 429 with a `Retry-After` of 5 seconds or less: wait once and ask again. A longer one ends the searches of that request.
 - The site holds back for the `Retry-After` of a 429 or a 503, an hour at most, and does not ask the route before it ends; a 503 sends it to keyless Openverse meanwhile.
+- On 404 `not_found` or no answer at all the site leaves the route alone for 5 minutes and asks keyless Openverse meanwhile.
 - The shorter searches of #17793 stay, and count as searches of the route.
 
 ## How is a photo named, kept and read again? (PH2)
@@ -20,15 +21,15 @@ description: Plan photo-search-route: what the software does with the route's an
 - `use`: not for a `copy` photo of the search just made, whose `full` is downloaded as it came; `use` when that download fails, and always for a photo of an earlier request (`place_photo`).
 - `ws_canvas_photo_host_allowed()` takes the hosts of the contract. A `full` on another host is not fetched.
 - `ws_canvas_photo_credit_line()` and the editor's model name an unknown source by `source_name` and `license_name`.
-- Alternative text (`pg_site_photos_alt()`): the "Free … image" wrapping of a stock title is taken off; the search words stand in where the title shares no word with them or is a list of tags.
+- Alternative text (`pg_site_photos_alt()`): the "Free … image" wrapping of a stock title is taken off; the search words stand in only where the title is a list of tags. A title sharing no word with the search stays ("Light Switch").
 - A site with its own Unsplash key leaves the route's `unsplash` photos out.
 
-## Which words change? (PH3)
+## Which words change? (PH1, the last line PH3)
 - The tools' texts (`pg_design_ai_photo_find_tool()`, `ws_canvas_ai_photo_tool()`, `place_photo`'s id) name the sources the last answer listed, not Openverse alone.
-- `ws_canvas_photo_queries()`: a two-word phrase falls back to its first word, which names the business ("bakery interior" to "bakery"), not its last. For a longer phrase the worker measures the first of the last two words on eight phrases before choosing, and writes the result into its memory file.
+- `ws_canvas_photo_queries()`: a two-word phrase falls back to its first word, which names the business ("bakery interior" to "bakery"), not its last. A longer phrase falls back to the first of its last two words, as measured.
 - An empty `assistant` answer with `more` true is searched again by fewer words; the page is never turned for it.
 - The last page is 25 on the route.
-- When no free photo can be searched for now (429, or the keyless day used up), the run's last line and the tools say so, apart from "none was found".
+- When no free photo can be searched for now (429, or the keyless day used up), the run's last line and the tools say so, apart from "none was found"; PH3 adds the route's reasons to the field #17736's fix made.
 
 ## What does the Photos mode do? (PH4)
 - The browser asks the site, the site asks the route; Openverse is no longer asked from the browser. Addresses of pictures still come from the source.
