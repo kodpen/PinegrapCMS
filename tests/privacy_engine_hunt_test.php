@@ -171,3 +171,31 @@ function test_privacy_gift_card_lines_are_erased_and_exported()
 
 	pg_assert_contains('FROM order_item_gift_cards WHERE', pg_test_function_source('pg_privacy_export_collect'), 'the export reads the lines');
 }
+
+// The log of the e-mails an accounting document went out in keeps the
+// address and the covering text ("Dear Ada Lovelace"): an erasure replaces
+// them as it replaces the address on the invoice.
+function test_privacy_document_mails_lose_the_person()
+{
+	$tables = pg_privacy_erase_tables();
+
+	pg_assert_same(
+		array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array('to_address' => '{token}', 'message' => '')),
+		$tables['erp_document_mails'] ?? null,
+		'the entry'
+	);
+	pg_assert_true(in_array('erp_document_mails', pg_privacy_rules_never_entries(), true), 'ERP records: no retention rule reaches them');
+
+	$ali = pg_privacy_person_token('ali@example.com', 'k1');
+	$ayse = pg_privacy_person_token('ayse@example.com', 'k1');
+
+	// A document of the person's own account: every address goes.
+	pg_assert_same(array('to_address' => $ali, 'message' => true), pg_privacy_erase_document_mail('ali@example.com', array(), true, 'k1'), 'their own document');
+	pg_assert_same(array('to_address' => $ali . ', ' . $ayse, 'message' => true), pg_privacy_erase_document_mail('ali@example.com, ayse@example.com', array(), true, 'k1'), 'every address of their own document');
+
+	// A company's document sent to the person too: only their address goes.
+	pg_assert_same(array('to_address' => 'info@firm.example, ' . $ali, 'message' => false), pg_privacy_erase_document_mail('info@firm.example, Ali@example.com', array('ali@example.com'), false, 'k1'), 'the company\'s address and text stay');
+	pg_assert_same(array('to_address' => $ali, 'message' => true), pg_privacy_erase_document_mail('ali@example.com', array('ali@example.com'), false, 'k1'), 'sent to them alone');
+	pg_assert_same(null, pg_privacy_erase_document_mail('mali@example.com', array('ali@example.com'), false, 'k1'), 'another address that ends the same');
+	pg_assert_same(null, pg_privacy_erase_document_mail($ali, array(), true, 'k1'), 'a second run changes nothing');
+}

@@ -58,6 +58,7 @@ function privacy_erase_test_scope()
 		'volunteer_ids'    => array(102),
 		'ad_conversion_ids' => array(101),
 		'prototype_link_ids' => array(103),
+		'document_mail_ids' => array(104),
 		'customer_keys'    => array('e0123456789abcdef0123', 'c7'),
 		'bounce_keys'      => array('ali@example.com'),
 	);
@@ -83,7 +84,7 @@ function test_privacy_erase_tables_are_pinned()
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
 			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_accounts' => 'anonymise',
-			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise',
+			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
 			'audit_log' => 'anonymise', 'record_revisions' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'seo_record' => 'delete',
@@ -144,6 +145,7 @@ function test_privacy_erase_tables_are_pinned()
 				'ship_to_title' => '{name}', 'ship_to_address' => '', 'ship_to_district' => '',
 				'ship_to_city' => '', 'ship_to_state' => '',
 			),
+			'erp_document_mails' => array('to_address' => '{token}', 'message' => ''),
 			'comments' => array('name' => '', 'created_user_id' => 0),
 			'prototype_comments' => array('author_name' => '{name}', 'user_id' => 0),
 			'prototype_verdicts' => array('author_name' => '{name}', 'note' => ''),
@@ -196,6 +198,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'erp_invoices' => array('account_id' => 'account_ids'),
 			'erp_quotes' => array('account_id' => 'account_ids'),
 			'erp_waybills' => array('account_id' => 'account_ids'),
+			'erp_document_mails' => array('id' => 'document_mail_ids'),
 			'comments' => array('created_user_id' => 'user_ids'),
 			'prototype_comments' => $user,
 			'prototype_verdicts' => array('link_id' => 'prototype_link_ids'),

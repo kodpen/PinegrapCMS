@@ -963,6 +963,14 @@ function pg_privacy_erase_tables()
             'ship_to_city'     => '',
             'ship_to_state'    => '',
         )),
+        // The log of the e-mails a document went out in: the address and the
+        // covering text that greets the person. A company's document sent to
+        // the person too loses only their address
+        // (_pg_privacy_erase_apply_erp_document_mails()).
+        'erp_document_mails' => array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array(
+            'to_address' => '{token}',
+            'message'    => '',
+        )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
             'created_user_id' => 0,
@@ -1298,6 +1306,7 @@ function pg_privacy_erase_labels()
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
@@ -1469,7 +1478,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys, bounce_keys
+ *                customer_keys, bounce_keys, document_mail_ids
  */
 function pg_privacy_erase_scope(array $found)
 {
@@ -1498,7 +1507,8 @@ function pg_privacy_erase_scope(array $found)
         'feedback_hashes'  => array(),
         'volunteer_ids'    => array(),
         'ad_conversion_ids' => array(),
-        'prototype_link_ids' => array(),
+'prototype_link_ids' => array(),
+        'document_mail_ids' => array(),
         'customer_keys'    => pg_privacy_customer_keys($person['emails'], $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -1589,6 +1599,10 @@ function pg_privacy_erase_scope(array $found)
         if ($where !== '') {
             $scope['account_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_accounts WHERE (is_person = 1) AND (id <> '" . $walkin . "') AND " . $where));
         }
+    }
+
+    if (pg_schema_has('erp_document_mails', 'to_address')) {
+        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
     }
 
     if (pg_schema_has('chat_conversations', 'party_email')) {
@@ -1725,6 +1739,87 @@ function pg_privacy_erase_form_file_ids($where, array $revision_form_ids, array 
     }
 
     return _pg_privacy_export_ids($files);
+}
+
+/**
+ * What an erasure makes of one e-mail an accounting document went out in.
+ * On a document of the person's own account every address becomes its token;
+ * on another account's only the person's does. The covering text goes once
+ * no address is left to read it. Pure.
+ *
+ * @param mixed       $to_address  addresses, comma separated
+ * @param string[]    $emails      the person's addresses, normalised
+ * @param bool        $own         the document is of the person's account
+ * @param string|null $key         see pg_privacy_person_token()
+ * @return array|null  to_address, message (bool: it goes); null when the
+ *                     row does not name the person
+ */
+function pg_privacy_erase_document_mail($to_address, array $emails, $own, $key = null)
+{
+    $out = array();
+    $changed = false;
+    $left = 0;
+
+    foreach (explode(',', (string) $to_address) as $address) {
+        $address = trim($address);
+
+        if ($address === '') {
+            continue;
+        }
+
+        if (!pg_privacy_is_person_token($address)) {
+            if ($own || in_array(pg_privacy_normalize_email($address), $emails, true)) {
+                $address = pg_privacy_erase_token($address, $key);
+                $changed = true;
+            } else {
+                $left++;
+            }
+        }
+
+        if ($address !== '') {
+            $out[] = $address;
+        }
+    }
+
+    return $changed ? array('to_address' => implode(', ', $out), 'message' => ($left === 0)) : null;
+}
+
+/**
+ * The document e-mails naming the person: those of the invoices and quotes
+ * of their accounts, and any other sent to one of their addresses.
+ *
+ * @param array $scope  account_ids, emails
+ * @return array[]  id, own (bool), change (pg_privacy_erase_document_mail())
+ */
+function _pg_privacy_erase_document_mail_rows(array $scope)
+{
+    $accounts = _pg_privacy_export_in('account_id', $scope['account_ids']);
+    $own = array();
+
+    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes') as $type => $table) {
+        if (($accounts !== '') && pg_schema_has($table, 'account_id')) {
+            $own[] = "((doc_type = '" . $type . "') AND (doc_id IN (SELECT id FROM " . $table . " WHERE " . $accounts . ")))";
+        }
+    }
+
+    $own = $own ? '(' . implode(' OR ', $own) . ')' : '(1 = 0)';
+    $where = array($own);
+
+    foreach ($scope['emails'] as $email) {
+        $where[] = "(LOCATE('" . e($email) . "', to_address) > 0)";
+    }
+
+    $rows = array();
+
+    foreach (db_items("SELECT id, to_address, " . $own . " AS own FROM erp_document_mails WHERE " . implode(' OR ', $where) . " ORDER BY id") as $row) {
+        $change = pg_privacy_erase_document_mail($row['to_address'], $scope['emails'], (bool) (int) $row['own']);
+
+        if ($change !== null) {
+            $rows[] = array('id' => (int) $row['id'], 'own' => (bool) (int) $row['own'], 'change' => $change);
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -2698,6 +2793,18 @@ function _pg_privacy_erase_gift_parts($table, array $fields, array $scope, $name
         if (($part_where !== '') && $part_fields) {
             _pg_privacy_erase_write($table, $part_where, $part_fields, $name);
         }
+    }
+}
+
+/**
+ * A document's e-mail is rewritten row by row: each address has its own
+ * token, and another recipient of a company's document stays.
+ */
+function _pg_privacy_erase_apply_erp_document_mails($where, array $fields, array $scope, $name)
+{
+    foreach (_pg_privacy_erase_document_mail_rows($scope) as $row) {
+        db("UPDATE erp_document_mails SET to_address = '" . e(mb_substr($row['change']['to_address'], 0, 500, 'UTF-8')) . "'"
+            . ($row['change']['message'] ? ", message = ''" : '') . " WHERE id = '" . $row['id'] . "'");
     }
 }
 
