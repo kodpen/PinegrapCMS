@@ -221,3 +221,17 @@ function test_workspace_ai_file_pdf_refusal()
 
 	pg_assert_contains('ws_ai_file_pdf_refusal(', pg_test_function_source('ws_ai_file_tool_run'));
 }
+
+// A scanned document holds pictures alone: an empty text said nothing of
+// that, and the answer could call the file empty.
+function test_workspace_ai_file_without_text_says_so()
+{
+	$scan = ws_ai_file_text_answer(array('name' => 'scan.docx'), 'office', " \n");
+	pg_assert_contains('no text', $scan['note']);
+	pg_assert_contains('pictures', $scan['note'], 'an Office file may hold pictures');
+	pg_assert_same(false, $scan['cut']);
+
+	$empty = ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', '');
+	pg_assert_contains('empty', $empty['note']);
+	pg_assert_false(isset(ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', 'Hi')['note']));
+}

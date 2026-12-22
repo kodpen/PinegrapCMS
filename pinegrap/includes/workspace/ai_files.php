@@ -143,6 +143,12 @@ function ws_ai_file_text_answer($answer, $kind, $text)
     $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
     $whole = !empty($answer['truncated_by_reader']) ? array('text' => $text) + $cut : $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
 
+    if ((trim($text) === '') && !$whole['cut']) {
+        $whole['note'] = ($kind === 'office')
+            ? 'The file holds no text that can be read here. It may hold pictures alone, such as a scan: say that you found no text in it, not that it is empty.'
+            : 'The file is empty.';
+    }
+
     if (ws_ai_answer_length($whole) <= WS_AI_ANSWER_MAX) {
         return $whole;
     }
