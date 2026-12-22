@@ -48,3 +48,26 @@ function test_kiosk_logout_clears_the_cookies_before_the_session_ends()
 	pg_assert_true($at !== false, 'the kiosk logout clears the cookies');
 	pg_assert_true(($at > (int) strpos($logout, '$kiosk_on')) && ($at < (int) strpos($logout, 'session_destroy();')), 'after the gate, before the session ends');
 }
+
+function test_kiosk_reset_page_empties_the_storage_before_it_goes_on()
+{
+	$page = pg_kiosk_reset_page('/pinegrap/kiosk.php?url=%2Fblog&dialog_message=a"</script><b>\'');
+	$go = strpos($page, 'window.location.replace("/pinegrap/kiosk.php?url=%2Fblog');
+
+	pg_assert_true($go !== false, 'goes on to the kiosk start');
+	foreach (array('window.localStorage.clear()', 'window.sessionStorage.clear()') as $call) {
+		pg_assert_true((strpos($page, $call) !== false) && (strpos($page, $call) < $go), $call . ' first');
+	}
+	pg_assert_same(1, substr_count($page, '</script>'), 'the address does not end the script');
+	pg_assert_contains('content="0;url=/pinegrap/kiosk.php?url=%2Fblog&amp;dialog_message=a&quot;&lt;/script&gt;', $page, 'the way on without scripts is escaped');
+}
+
+function test_kiosk_logout_answers_with_the_reset_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/kiosk.php');
+	$logout = substr($source, (int) strpos($source, "case 'logout':"));
+	$header = strpos($logout, "header('Clear-Site-Data: \"cache\", \"storage\"');");
+
+	pg_assert_true(($header !== false) && ($header > (int) strpos($logout, 'pg_session_end_clear_cache();')), 'the storage header replaces the cache one');
+	pg_assert_contains('print pg_kiosk_reset_page($init_url);', $logout, 'the reset page is the answer');
+}

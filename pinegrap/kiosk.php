@@ -220,8 +220,15 @@ switch ($_GET['action'] ?? '') {
             'url' => PATH . SOFTWARE_DIRECTORY . '/kiosk.php',
             'parameters' => $parameters));
 
-        // Send visitor to kiosk initialization script.
-        go($init_url);
+        // Send visitor to kiosk initialization script, by way of a page that
+        // empties the browser's storage. Where the browser knows the header it
+        // also removes the databases and the notification worker the last
+        // customer left; it takes the place of the "cache" one that ending the
+        // session sent.
+        header('Clear-Site-Data: "cache", "storage"');
+        header('Cache-Control: no-store');
+        print pg_kiosk_reset_page($init_url);
+        exit();
 
         break;
 }

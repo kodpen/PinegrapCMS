@@ -70,3 +70,36 @@ function pg_kiosk_cookies_clear()
         }
     }
 }
+
+/**
+ * The page between two customers: it empties what the last one left in the
+ * browser's own storage (the draft of a form, the closed pop-ups, the light
+ * or dark choice) and goes on to the address that starts the kiosk again. A
+ * redirect alone cannot: over plain http, and in a browser without
+ * Clear-Site-Data, only a script reaches that storage. The page replaces
+ * itself, so Back does not return to it; without scripts it goes on by
+ * itself. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_kiosk_reset_page($url)
+{
+    $script_url = json_encode((string) $url, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
+
+    return '<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title></title>
+<script>
+try { window.localStorage.clear(); } catch (e) {}
+try { window.sessionStorage.clear(); } catch (e) {}
+window.location.replace(' . $script_url . ');
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=' . htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') . '"></noscript>
+</head>
+<body></body>
+</html>';
+}
