@@ -109,6 +109,8 @@ function pg_site_photos_alt($title, $words)
 {
     $title = is_scalar($title) ? trim((string) preg_replace('/\s+/u', ' ', (string) $title)) : '';
     $title = (string) preg_replace('/\.(?:jpe?g|png|gif|webp|tiff?)$/i', '', $title);
+    // A stock archive's wrapping: "Free closeup aircraft engine image".
+    $title = (string) preg_replace('/^free (.+) (?:image|photo|picture)$/iu', '$1', $title);
     $letters = trim((string) preg_replace('/[^\p{L}]+/u', ' ', $title));
 
     if (($letters === '') || preg_match('/^(?:img|dsc[nf]?|p|pict?|pxl|dji|mvi|gopr|cimg|sam|scan|image|photo|picture|untitled)$/i', $letters)) {

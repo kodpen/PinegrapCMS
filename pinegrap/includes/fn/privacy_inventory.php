@@ -586,5 +586,10 @@ function pg_privacy_transfers_live($site_country)
         $transfers['vendor_feedback'] = pg_vendor_feedback_transfer($site_country);
     }
 
+    // The free photo searches of the assistants and of "Describe it".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_search.php');
+
+    $transfers['photo_search'] = pg_photo_search_transfer();
+
     return $transfers;
 }
