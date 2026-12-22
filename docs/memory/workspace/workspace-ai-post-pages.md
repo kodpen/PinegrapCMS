@@ -18,7 +18,8 @@ description: Article pages as a home of posts (kind page): a folder of pages of 
 
 ## How is a draft written?
 - `ws_ai_post_pages_write()`: `ws_change_check()` then `ws_change_write()` of `page_new`, the writer of the assistant box's propose_page (`workspace-flows-assist-page-new.md`): a copy of the folder's newest article, in that folder, made as a draft; `publish` is never set.
-- The template's title place (the one whose plain words are its page title, `ws_ai_post_pages_title_key()`) takes the title; its body place takes the article's HTML, cleaned by `pg_sanitize_rich_text()` (visitor profile); what was removed is told back. Other places (a date, an author, a lead) keep the template's words, and the model is told to say so.
+- Every place whose plain words are the template's page title (heading, breadcrumb, a picture's alternative text: `ws_ai_post_pages_title_keys()`) takes the title: escaped in a content element, which is drawn raw, as it is in any other, which is escaped when drawn (`ws_ai_post_pages_formats()`). A title with tags is refused.
+- The body place takes the article's HTML, cleaned by `pg_sanitize_rich_text()` (visitor profile); what was removed is told back; more than `WS_ASSIST_PT_TEXT_MAX` characters are refused with the length. Other places (a date, an author, a lead) keep the template's words, and the model is told to say so.
 - The body place may change markup only because the writer names it in `__article_body`; a proposal cannot carry that key, as `ws_changes_input()` takes the kind's fields alone, so a job's propose_page stays words only.
 - The card "Draft · Post" and the toast link the page editor (`pg_page_edit_url()`); publishing is the person's there.
 
