@@ -1616,6 +1616,35 @@ function pg_order_mail_page_exists($page_id, $email)
 }
 
 /**
+ * An order line whose gift card e-mail can be sent: one drawn from a page
+ * that was deleted becomes plain text, or the recipient would get a blank
+ * e-mail and never the card's code. The product's own plain text is taken
+ * when it carries the code. Pure.
+ *
+ * @param array $line        gift_card_email_format, _body, _page_id
+ * @param bool  $page_exists pg_order_mail_page_exists()
+ * @return array the line
+ */
+function pg_order_gift_card_email_line(array $line, $page_exists)
+{
+    if (($line['gift_card_email_format'] == 'plain_text') || $page_exists) {
+        return $line;
+    }
+
+    $line['gift_card_email_format'] = 'plain_text';
+
+    if (strpos((string) ($line['gift_card_email_body'] ?? ''), '^^code^^') === false) {
+        $line['gift_card_email_body'] = lang('Gift Card') . "\n\n"
+            . lang('Your code') . ": ^^code^^\n"
+            . lang('Amount') . ": ^^amount^^\n"
+            . '[[' . lang('From') . ": ^^from_name^^]]\n\n"
+            . '[[^^message^^]]';
+    }
+
+    return $line;
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -2941,6 +2970,10 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
 {
     if (!$line['gift_card']) {
         return;
+    }
+
+    if ($line['gift_card_email_format'] != 'plain_text') {
+        $line = pg_order_gift_card_email_line($line, pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
     }
 
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
