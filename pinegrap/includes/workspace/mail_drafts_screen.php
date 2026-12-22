@@ -37,18 +37,20 @@ function ws_mail_drafts_view_offered($viewer)
 
 /**
  * The drafts the person reads, each with its mailbox's name and, for a
- * reply, its conversation's subject and customer.
+ * reply, its conversation's subject and customer, narrowed as the toolbar's
+ * Mailbox and search ask.
  *
  * @param array $viewer
+ * @param array $filters ws_mail_list_filters(): box, q
  * @return array[] ws_mail_items rows with box_name, conversation_subject, customer
  */
-function ws_mail_drafts_view($viewer)
+function ws_mail_drafts_view($viewer, $filters = array())
 {
     if (!ws_mail_drafts_view_offered($viewer)) {
         return array();
     }
 
-    $rows = array_slice(ws_mail_drafts_list($viewer, array(), WS_MAIL_DRAFTS_VIEW_MAX), 0, WS_MAIL_DRAFTS_VIEW_MAX);
+    $rows = array_slice(ws_mail_drafts_list($viewer, array('box_id' => (int) ($filters['box'] ?? 0), 'q' => (string) ($filters['q'] ?? '')), WS_MAIL_DRAFTS_VIEW_MAX), 0, WS_MAIL_DRAFTS_VIEW_MAX);
     $boxes = array();
     $conversations = array();
 
@@ -242,14 +244,15 @@ function ws_mail_draft_app_pill($text)
  * Delete. Pure but for the words.
  *
  * @param array[] $rows ws_mail_drafts_view()
+ * @param bool    $searched the toolbar's search narrows them
  * @return string HTML
  */
-function ws_mail_drafts_view_html($rows)
+function ws_mail_drafts_view_html($rows, $searched = false)
 {
     $intro = '<p class="pg-field-help px-3 my-3">' . h(lang('Drafts kept on the server, by you or an assistant. Nothing is sent until you press Send.')) . '</p>';
 
     if (!$rows) {
-        return $intro . '<p class="fg-secondary my-5 px-3">' . h(lang('No draft.')) . '</p>';
+        return $intro . '<p class="fg-secondary my-5 px-3">' . h($searched ? lang('Nothing matched your search. Try fewer or different words.') : lang('No draft.')) . '</p>';
     }
 
     $html = '';

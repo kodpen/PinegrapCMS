@@ -37,6 +37,9 @@ function workspace_mail_drafts_screen_test_row($fields)
 function test_workspace_mail_drafts_screen_view_html()
 {
 	pg_assert_contains('No draft.', ws_mail_drafts_view_html(array()), 'empty');
+	pg_assert_contains(h(lang('Nothing matched your search. Try fewer or different words.')), ws_mail_drafts_view_html(array(), true), 'an empty search');
+	pg_assert_contains("'q' => (string) (\$filters['q'] ?? '')", pg_test_function_source('ws_mail_drafts_view'), 'the toolbar\'s search narrows the drafts');
+	pg_assert_contains("array('c.subject', 'c.customer_name', 'c.customer_email')", pg_test_function_source('ws_mail_drafts_list'), 'a reply is found by its conversation');
 
 	$html = ws_mail_drafts_view_html(array(
 		workspace_mail_drafts_screen_test_row(array()),
@@ -95,7 +98,7 @@ function test_workspace_mail_drafts_screen_view_in_the_list()
 	pg_assert_true(strpos($drafts, 'name="status"') === false && strpos($drafts, 'name="holder"') === false, 'no status or holder in Drafts');
 	pg_assert_true(strpos($drafts, 'First answer overdue') === false, 'no first-answer filter in Drafts');
 	pg_assert_contains("((\$filters['view'] ?? '') === 'drafts') ? ''", workspace_mail_drafts_screen_test_source('includes/workspace/mail_list.php'), 'no conversation rows in Drafts');
-	pg_assert_contains("(\$filters['view'] === 'drafts') ? ws_mail_drafts_view_html(ws_mail_drafts_view(\$viewer))", workspace_mail_drafts_screen_test_source('messages_mail.php'), 'the screen draws it');
+	pg_assert_contains("(\$filters['view'] === 'drafts') ? ws_mail_drafts_view_html(ws_mail_drafts_view(\$viewer, \$filters), \$filters['q'] !== '')", workspace_mail_drafts_screen_test_source('messages_mail.php'), 'the screen draws it');
 }
 
 function test_workspace_mail_drafts_screen_wiring()
