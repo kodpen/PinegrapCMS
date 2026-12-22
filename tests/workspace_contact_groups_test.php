@@ -58,7 +58,7 @@ function workspace_contact_groups_test_search_case($type)
 
 	$end = strpos($source, 'break;', $start);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 // Staff open every contact, the user role without the contacts right none;

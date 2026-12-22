@@ -23,7 +23,7 @@ function translations_bugs_test_body($file, $name)
 	pg_assert_true($start !== false, $name . ' exists in ' . $file);
 	$end = strpos($source, "\nfunction ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_translations_csv_export_guards_the_text_cells()

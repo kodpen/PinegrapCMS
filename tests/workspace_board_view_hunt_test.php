@@ -33,7 +33,7 @@ function workspace_board_view_hunt_function($name)
 
 	$end = strpos($js, "\n    function ", $start + 10);
 
-	return substr($js, $start, ($end === false) ? null : ($end - $start));
+	return substr($js, $start, ($end === false) ? strlen($js) : ($end - $start));
 }
 
 function test_workspace_board_view_hunt_focus_comes_back_only_to_a_focused_card()

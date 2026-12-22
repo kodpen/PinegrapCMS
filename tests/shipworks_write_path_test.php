@@ -28,7 +28,7 @@ function pg_test_shipworks_update_source()
 
 	$end = strpos($src, 'default:', (int) $start);
 
-	return (string) substr($src, (int) $start, ($end === false) ? null : $end - $start);
+	return (string) substr($src, (int) $start, ($end === false) ? strlen($src) : $end - $start);
 }
 
 // ShipWorks is a known writer, so its rows keep their own source.

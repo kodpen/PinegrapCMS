@@ -210,7 +210,7 @@ function test_workspace_mail_rules_give_it_to_an_away_person_goes_to_the_stand_i
 	$module = workspace_mail_rules_test_source('includes/workspace/mail_rules.php');
 	$start = strpos($module, 'function ws_mail_rules_run(');
 	$end = strpos($module, "\nfunction ", $start + 1);
-	$run = substr($module, $start, ($end === false) ? null : ($end - $start));
+	$run = substr($module, $start, ($end === false) ? strlen($module) : ($end - $start));
 
 	$check = strpos($run, '!ws_mail_can_answer($person, $channel)');
 	$stand_in = strpos($run, "\$holder = function_exists('ws_mail_away_stand_in') ? ws_mail_away_stand_in((int) \$rule['user_id'], \$channel) : (int) \$rule['user_id'];");

@@ -29,7 +29,7 @@ function panel_polling_test_function($source, $name)
 		return '';
 	}
 	$end = strpos($source, "\n}\n", $start);
-	return substr($source, $start, $end === false ? null : $end - $start);
+	return substr($source, $start, $end === false ? strlen($source) : $end - $start);
 }
 
 function test_panel_polls_release_session_lock()

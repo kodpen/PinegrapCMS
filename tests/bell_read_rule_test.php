@@ -33,7 +33,7 @@ function bell_read_rule_php_function($file, $name)
 	$start = strpos($source, "\nfunction " . $name . '(');
 	pg_assert_true($start !== false, 'found: ' . $name);
 	$end = strpos($source, "\nfunction ", (int) $start + 10);
-	return (string) substr($source, (int) $start, ($end === false) ? null : ($end - $start));
+	return (string) substr($source, (int) $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // One JavaScript function of backend.src.js, up to the next top-level one.

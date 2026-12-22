@@ -516,7 +516,7 @@ JS
 	$start = strpos($src, 'function createFromPalette(');
 	// The function's body: up to the next function at its indent.
 	$end = strpos($src, "\n    function ", (int) $start + 10);
-	$palette = substr($src, (int) $start, $end === false ? null : $end - (int) $start);
+	$palette = substr($src, (int) $start, $end === false ? strlen($src) : $end - (int) $start);
 	$families = '';
 	foreach ((array) glob(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_*.js') as $file) {
 		if (substr($file, -7) !== '.min.js') {

@@ -29,7 +29,7 @@ function shipworks_order_feed_test_action($action)
 
 	$end = strpos($src, "\n    case '", (int) $start + 1);
 
-	return (string) substr($src, (int) $start, ($end === false) ? null : $end - $start);
+	return (string) substr($src, (int) $start, ($end === false) ? strlen($src) : $end - $start);
 }
 
 // Only complete and exported orders are orders to ship; a cancelled order,
