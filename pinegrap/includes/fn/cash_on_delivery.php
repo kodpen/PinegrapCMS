@@ -81,10 +81,11 @@ function pg_order_is_cod_sql($event_on, $on_account_known, $table = 'orders')
 /**
  * What is left to collect of an order, in minor units (pure): its total
  * until its payment is marked (paid_at), plus the part its gift cards left
- * unpaid (gift_card_short); never below 0. orders.total is already net of
- * gift cards and store credit.
+ * unpaid (gift_card_short), less what was received on its ERP invoice while
+ * the payment is not marked (pg_order_erp_received()); never below 0.
+ * orders.total is already net of gift cards and store credit.
  *
- * @param array $order total, paid_at, gift_card_short (absent: 0)
+ * @param array $order total, paid_at, gift_card_short, received (absent: 0)
  * @return int
  */
 function pg_order_cod_remainder($order)
@@ -93,9 +94,44 @@ function pg_order_cod_remainder($order)
         return (is_array($order) && isset($order[$name]) && is_numeric($order[$name])) ? (int) round((float) $order[$name]) : 0;
     };
 
-    $owed = (($read('paid_at') > 0) ? 0 : $read('total')) + max(0, $read('gift_card_short'));
+    $short = max(0, $read('gift_card_short'));
+
+    // Marked paid: the receipts are that payment, not the gift cards' part.
+    $owed = ($read('paid_at') > 0) ? $short : ($read('total') + $short - max(0, $read('received')));
 
     return max(0, $owed);
+}
+
+/**
+ * The money received on an order's ERP invoice, in minor units of the
+ * order's currency (the invoice is in it): its settlements except the gift
+ * card's own, which orders.total has off already. Pure.
+ *
+ * @param int $order_id
+ * @return string SQL
+ */
+function pg_order_erp_received_sql($order_id)
+{
+    return "SELECT COALESCE(SUM(erp_settlements.amount), 0)
+        FROM orders
+        INNER JOIN erp_settlements ON erp_settlements.invoice_id = orders.erp_invoice_id
+        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
+        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.erp_invoice_id > 0) AND (erp_account_transactions.doc_type <> 'gift_card')";
+}
+
+/**
+ * pg_order_erp_received_sql() read; 0 on a site without the ERP's tables.
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_erp_received($order_id)
+{
+    if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_settlements', 'account_txn_id') || !pg_schema_has('erp_account_transactions', 'doc_type')) {
+        return 0;
+    }
+
+    return (int) db_value(pg_order_erp_received_sql($order_id));
 }
 
 /**
