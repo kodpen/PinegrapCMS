@@ -168,7 +168,9 @@ function design_template_replace_test_node($expr)
 function test_design_template_replace_js_relink_matches_the_server()
 {
 	$value = array('a' => '/anasayfa-2', 'b' => '<a href="/anasayfa-2#x">/anasayfa-2 text</a>', 'c' => '/anasayfa-20',
-		'd' => array('/iletisim-2?q=1', 'x /iletisim-2'));
+		'd' => array('/iletisim-2?q=1', 'x /iletisim-2'),
+		'e' => array('/anasayfa-2/Taki', '/anasayfa-2/', '<a href="/anasayfa-2/Taki/Kolye?q=1">x</a>', '/anasayfa-20/Taki', '/anasayfa-2-x/Taki',
+			'/anasayfa-2.jpg', '/files/anasayfa-2/Taki', 'https://example.com/anasayfa-2/Taki', '//example.com/anasayfa-2/Taki'));
 	$map = array('/anasayfa-2' => '/anasayfa', '/iletisim-2' => '/iletisim');
 	$js = design_template_replace_test_node('PgDesignerPublish.relink(' . json_encode($value) . ', ' . json_encode($map) . ')');
 
@@ -180,6 +182,9 @@ function test_design_template_replace_js_relink_matches_the_server()
 	pg_assert_same('/anasayfa', $js['a'], 'a whole value');
 	pg_assert_same('/anasayfa-20', $js['c'], 'a longer name stays');
 	pg_assert_same('x /iletisim-2', $js['d'][1], 'running text stays');
+	pg_assert_same(array('/anasayfa/Taki', '/anasayfa/', '<a href="/anasayfa/Taki/Kolye?q=1">x</a>', '/anasayfa-20/Taki', '/anasayfa-2-x/Taki',
+		'/anasayfa-2.jpg', '/files/anasayfa-2/Taki', 'https://example.com/anasayfa-2/Taki', '//example.com/anasayfa-2/Taki'), $js['e'],
+		'an address below the page follows it; another page, a file and another site stay');
 }
 
 function test_design_template_replace_js_publish_waits_for_the_choice()

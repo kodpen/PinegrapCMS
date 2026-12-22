@@ -9237,8 +9237,9 @@ function pg_design_template_free_page_names($names, $is_taken)
  *
  * $value is a tree, a setting or JSON text; every string in it is read. An
  * old address is replaced where it is a whole value or a quoted attribute
- * value, and may carry a query or a fragment ("/iletisim-4?x", "#form");
- * "/iletisim-40" and an address in running text stay as they are.
+ * value, and may carry a query, a fragment or an address below the page
+ * ("/iletisim-4?x", "#form", "/magaza-2/Taki"); "/iletisim-40" and an
+ * address in running text stay as they are.
  *
  * @param mixed $value
  * @param array $map old address => new address
@@ -9256,7 +9257,7 @@ function pg_design_template_relink($value, $map)
         $old = (string)$old;
         if ($old === '' || strpos($value, $old) === false) continue;
         $value = preg_replace(
-            '/(?<=^|["\'])' . preg_quote($old, '/') . '(?=$|["\'?#\\\\])/u',
+            '/(?<=^|["\'])' . preg_quote($old, '/') . '(?=$|["\'?#\/\\\\])/u',
             str_replace(array('\\', '$'), array('\\\\', '\\$'), (string)$new),
             $value);
     }

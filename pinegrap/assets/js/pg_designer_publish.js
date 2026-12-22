@@ -90,9 +90,10 @@ var PgDesignerPublish = (function () {
     // The links of a page's tree or settings pointed at its pages' new
     // addresses (map: old => new), as pg_design_template_relink() does on
     // the server: an address that is a whole value or a quoted attribute
-    // value, with or without a query or a fragment, is replaced;
-    // "/iletisim-40" and an address in running text stay. Arrays and
-    // objects are changed in place; the value is returned.
+    // value, with or without a query, a fragment or an address below the
+    // page ("/magaza-2/Taki"), is replaced; "/iletisim-40" and an address
+    // in running text stay. Arrays and objects are changed in place; the
+    // value is returned.
     function relink(value, map) {
         var olds = Object.keys(map || {}).filter(function (o) { return o !== ''; });
         if (!olds.length) return value;
@@ -109,7 +110,7 @@ var PgDesignerPublish = (function () {
             if (typeof v !== 'string' || v === '') return v;
             olds.forEach(function (o) {
                 if (v.indexOf(o) === -1) return;
-                var re = new RegExp('(^|["\'])' + escapeRe(o) + '(?=$|["\'?#\\\\])', 'g');
+                var re = new RegExp('(^|["\'])' + escapeRe(o) + '(?=$|["\'?#/\\\\])', 'g');
                 var to = String(map[o]);
                 v = v.replace(re, function (m, lead) { return lead + to; });
             });
