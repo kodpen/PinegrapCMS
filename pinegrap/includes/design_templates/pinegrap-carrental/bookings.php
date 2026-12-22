@@ -587,7 +587,7 @@ $booking_widgets = array(
     'staff_bookings_list' => $booking_list('staff_bookings', true, lang('No booking requests yet.')),
 
     // The e-mail pages' widgets: drawn for the submission just sent.
-    'email_booking_admin' => $detail_widget('email_booking_new', lang('The booking request could not be found.'), 'public') + array(
+    'email_booking_admin' => $detail_widget('email_booking_new', lang('Booking request not found'), 'public') + array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new booking request')),
             $mail_para(lang('It came from the booking form. Answer under the request on its page with the price of the rental and the car you hold, and set the status; what you write there reaches the renter by e-mail.')),
@@ -597,7 +597,7 @@ $booking_widgets = array(
             $mail_reference(),
         )),
     ),
-    'email_booking_client' => $detail_widget('email_booking_received', lang('The booking request could not be found.'), 'public') + array(
+    'email_booking_client' => $detail_widget('email_booking_received', lang('Booking request not found'), 'public') + array(
         'tree' => $widget_root(array(
             $mail_heading(lang('We received your booking request')),
             $mail_greeting(),

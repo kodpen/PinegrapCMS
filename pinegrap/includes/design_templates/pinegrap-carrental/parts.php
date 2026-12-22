@@ -392,8 +392,8 @@ $team = array(
 $figures = array(
     array('value' => '180', 'label' => lang('Cars in the fleet')),
     array('value' => '3', 'label' => lang('Desks for pick-up and return')),
-    array('value' => '24/7', 'label' => lang('Open at the airport')),
-    array('value' => '4.8', 'label' => lang('Average customer rating')),
+    array('value' => lang('24/7'), 'label' => lang('Open at the airport')),
+    array('value' => lang('4.8'), 'label' => lang('Average customer rating')),
 );
 
 // What renters say, each about one of the sample cars.
