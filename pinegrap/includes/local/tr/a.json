@@ -7885,6 +7885,7 @@
     "Another page": "Başka bir sayfa",
     "Another page (#{var})": "Başka bir sayfa (#{var})",
     "Another page is reached": "Başka bir sayfaya ulaşılır",
+    "Another page was chosen in the meantime, so {var:1} is kept.": "Bu arada başka bir sayfa seçildiği için {var:1} korundu.",
     "Another page, with values from the record": "Başka bir sayfa, kaydın değerleriyle",
     "Another panel tab is drawing": "Başka bir panel sekmesi çiziyor",
     "Another person is editing this page.": "Bu sayfayı başka biri düzenliyor.",

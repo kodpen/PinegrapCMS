@@ -23,14 +23,14 @@ module: site_photos
 - After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands and their sample pictures (`photoSpots()`: images and `url()` backgrounds, at most 4 bands and 3 pictures a band) and posts `designer/site_photos` (designers only; see the wiring below).
 - `pg_site_photos_request()` (`includes/fn/site_photos.php`) searches Openverse (`ws_canvas_photo_search()`, CC0 and public domain only, no credit needed), skips ids the run used on earlier pages, and keeps each photo as a site file (`ws_canvas_photo_keep()`) in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`). At most 6 a page; 12 requests a minute a person.
 - `photoFill()` puts the file addresses in (a band with fewer photos takes them in turn), the title as alt, and takes every mark away. No photo, or an error: the samples stay, the run goes on, and the last line says "… keeps sample pictures: no free photo was found for them."
-- Stop during the photos stops as a build does; "Go on" goes to the texts.
+- Stop during the photos stops as a build does; "Go on" takes the photos still on their way (`askOnce()`), fills the page and then writes its texts. Before, the page kept its samples unsaid.
 
 ## How is it wired?
-- The action `designer/site_photos` (`includes/panel/designer.php`, `pg_site_photos_request()`, in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`), since #17347 (#17329 left them while the files were held).
+- The action `designer/site_photos` (`includes/panel/designer.php`, `pg_site_photos_request()`, in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`) (#17347).
 - Each photo comes with its kept file's `width` and `height`; `photoFill()` writes them on an image that has no size of its own, so the page does not jump while it loads (the Publish check's `img_no_size`).
 
 ## What about the home page's banner?
 - Drawn on the Artifact Canvas when Pinegrap AI may draw: `designer/site-banner.md`.
 
 ## Tests?
-- `sketch_ai_test.php`, `sketch_builder_test.php`, `site_run_test.php`, `site_photos_test.php`; Openverse is not asked.
+- `site_photos_test.php`, `site_run_test.php`, `sketch_*_test.php`; Openverse is not asked.

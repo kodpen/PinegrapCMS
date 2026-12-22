@@ -205,3 +205,40 @@ function test_site_legal_setup_checkout_terms_boxes_agree()
 	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_same(2, substr_count($cart, 'pg_checkout_terms_note($_eo_page_id, $form_html);'), 'the express order widget notes its draw on both paths');
 }
+
+// A page the owner set between the plan and the save is kept and named: the
+// run writes over no setting that points at a page of the site.
+function test_site_legal_setup_keeps_what_was_set_since()
+{
+	$set = array(array('key' => 'kvkk', 'page' => 41, 'on' => 0), array('key' => 'terms', 'page' => 9, 'on' => 0));
+	$site = array('pages' => array(41 => 'aydinlatma', 9 => 'satis-kosullari'), 'kvkk_column' => true, 'kvkk_on' => true,
+		'checkout' => array('table' => 'express_order_pages', 'id' => 40), 'now' => array('kvkk' => 'our-notice', 'terms' => 'our-terms'));
+	$plan = pg_site_legal_settings_plan($set, array('cookies'), $site);
+
+	pg_assert_same(array(), $plan['writes'], 'neither setting is written over');
+	pg_assert_same(array('kvkk', 'terms', 'later_cookies'), array_column($plan['items'], 'key'));
+	pg_assert_contains('/our-notice', $plan['items'][0]['line']);
+	pg_assert_same('warning', $plan['items'][1]['tone']);
+
+	$one = pg_site_legal_settings_plan($set, array('cookies'), array('now' => array('kvkk' => 'our-notice', 'terms' => '')) + $site);
+	pg_assert_same(1, count($one['writes']), 'the other one is written');
+	pg_assert_same(array('terms', 'kvkk', 'later_cookies'), array_column($one['items'], 'key'), 'an item a write first, in the writes\' order');
+}
+
+// The Terms Page is a setting of each checkout page: one the site's checkout
+// already has goes on the checkout page this design makes as well.
+function test_site_legal_setup_found_terms_go_on_the_new_checkout()
+{
+	$rows = pg_site_legal_plan(array(
+		array('key' => 'terms', 'status' => 'found', 'answer' => '', 'page' => 98),
+		array('key' => 'kvkk', 'status' => 'found', 'answer' => '', 'page' => 5),
+		array('key' => 'returns', 'status' => 'found', 'answer' => '', 'page' => 6),
+	));
+
+	pg_assert_same(array(array('key' => 'terms', 'page' => '98', 'on' => 'tab:new1_2')), pg_site_legal_set_rows($rows, array('checkout' => 'new1_2')));
+	pg_assert_same(array(), pg_site_legal_set_rows($rows, array()), 'no new checkout: the site\'s own is as it was');
+	pg_assert_same(array(), pg_site_legal_later_keys($rows));
+
+	$kit = pg_site_legal_kit(array('pages' => array(), 'kit_parts' => array('shop')), $rows, array());
+	pg_assert_same(array(array(), array('shop'), array()), array($kit['pages'], $kit['kit_parts'], $kit['legal_later']), 'nothing is made or left for a found row');
+}
