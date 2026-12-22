@@ -1065,8 +1065,39 @@ function ws_ai_posts_document_body($text, $title)
 }
 
 /**
+ * A document's body as plain text, for a text area that is not rich text and
+ * shows tags as they are written: a blank line between blocks, a list's items
+ * with a dash or their number, a link's address after its words, a picture as
+ * its description. Pure.
+ *
+ * @param string $html ws_ai_posts_document_body()
+ * @return string
+ */
+function ws_ai_posts_document_plain($html)
+{
+    $text = preg_replace_callback('~<ol\b[^>]*>((?:(?!<[ou]l\b).)*?)</ol>~is', function ($match) {
+        $number = 0;
+
+        return '<ol>' . preg_replace_callback('~<li\b[^>]*>~i', function () use (&$number) {
+            return '<p-item>' . (++$number) . '. ';
+        }, $match[1]) . '</ol>';
+    }, (string) $html);
+
+    $text = preg_replace_callback('~<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>~is', function ($match) {
+        return ($match[1] === strip_tags($match[2])) ? $match[2] : $match[2] . ' (' . $match[1] . ')';
+    }, $text);
+    $text = preg_replace('~<img\b[^>]*\balt="([^"]*)"[^>]*>~i', '$1', $text);
+    $text = preg_replace(array('~<li\b[^>]*>~i', '~<br\b[^>]*>\n?~i', '~</t[hd]>\s*<t[hd]\b[^>]*>~i', '~</tr>~i'), array('- ', "\n", ' | ', "\n"), $text);
+    $text = preg_replace('~</(p|h[1-6]|ul|ol|blockquote|pre|div)>~i', "$0\n\n", $text);
+    $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return trim(preg_replace(array('/[ \t]+\n/', '/\n{3,}/'), array("\n", "\n\n"), $text));
+}
+
+/**
  * The values a document writes in a home: its title and body by
- * ws_ai_posts_document_fields(); null when the home has no body field.
+ * ws_ai_posts_document_fields(), the body as HTML for a rich text field and
+ * as plain text for any other; null when the home has no body field.
  * Pure but for the Markdown reader.
  *
  * @param array[] $fields api_form_fields_present()
@@ -1089,7 +1120,14 @@ function ws_ai_posts_document_values($fields, $title, $text)
         $values[$places['title']] = $title;
     }
 
-    $values[$places['body']] = ws_ai_posts_document_body($text, $title);
+    $body = ws_ai_posts_document_body($text, $title);
+    $rich = false;
+
+    foreach ((array) $fields as $field) {
+        $rich = $rich || (((string) $field['name'] === $places['body']) && !empty($field['rich_text']));
+    }
+
+    $values[$places['body']] = $rich ? $body : ws_ai_posts_document_plain($body);
 
     return $values;
 }

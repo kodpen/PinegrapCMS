@@ -396,6 +396,15 @@ function test_ws_ai_posts_document_values()
 	pg_assert_same('Winter plan', $values['title']);
 	pg_assert_same(null, ws_ai_posts_document_values(array(array('name' => 'title', 'type' => 'text box')), 'A', 'B'), 'no body field');
 
+	pg_assert_contains('<p>', $values['body'], 'a rich text body is HTML');
+
+	// A plain text area shows what it holds letter by letter: no tags.
+	$plain = array(array('name' => 'title', 'type' => 'text box'), array('name' => 'note', 'type' => 'text area'));
+	$text = ws_ai_posts_document_values($plain, 'Winter plan', "# Winter plan\n\nTwo **weeks** & a day,\nthen 1 < 2.\n\n## Steps\n\n- one\n- [two](https://example.com/two)");
+	pg_assert_same("Two weeks & a day,\nthen 1 < 2.\n\nSteps\n\n- one\n- two (https://example.com/two)", $text['note']);
+
+	pg_assert_same("1. a\n2. b\n\nA | B\n1 | 2", ws_ai_posts_document_plain(ws_ai_posts_document_body("1. a\n2. b\n\n| A | B |\n|---|---|\n| 1 | 2 |", '')), 'numbers and a table');
+
 	$input = ws_ai_posts_draft_input(7, $values, $fields);
 
 	pg_assert_false($input['complete'], 'saved for later');
