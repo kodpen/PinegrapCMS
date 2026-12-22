@@ -60,3 +60,32 @@ body.pg-cart-quote {
 }
 
 }
+
+/* On paper the quote is read, and may be signed by pen: its lines and the
+   empty signature box stay, the buttons do not. */
+@media print {
+  body.pg-cart-quote {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .pg-cart-quote-card {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .pg-cart-quote .btn,
+  .pg-cart-quote [data-pg-signature-status] {
+    display: none !important;
+  }
+
+  .pg-cart-quote tr,
+  .pg-cart-quote form {
+    break-inside: avoid;
+  }
+}

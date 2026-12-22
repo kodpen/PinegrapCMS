@@ -633,3 +633,187 @@ a:hover > .card,
         transition: none;
     }
 }
+
+/* ── On paper (Ctrl+P, save as PDF) ──────────────────────────────────────── */
+
+/*
+ * A visitor's printed page is its content: the brand and the address stay,
+ * what can only be pressed goes. A dark page or section is printed in ink,
+ * its backgrounds left out, also when the print dialog keeps background
+ * graphics.
+ */
+@media print {
+    /* Bootstrap's own d-* utilities are !important, so are these; [class]
+       lifts an element's name over a class. */
+    .btn:not(.btn-check + .btn),
+    .btn-close,
+    .navbar-toggler,
+    .navbar-nav,
+    .navbar form,
+    main nav,
+    main nav[class],
+    nav[class]:not(.navbar):has(~ main),
+    header nav[class]:not(.navbar),
+    .pg-marquee:has(~ main),
+    [role="search"],
+    .pagination,
+    .breadcrumb,
+    .carousel-indicators,
+    .carousel-control-prev,
+    .carousel-control-next,
+    .toast-container,
+    .offcanvas,
+    .visually-hidden-focusable,
+    main aside:has(> [data-pg-ai-summary][hidden]),
+    main ~ section:has(.btn),
+    main ~ footer nav,
+    main ~ footer nav[class],
+    main ~ footer a:has(> i:only-child),
+    main ~ footer form,
+    main ~ footer :is(ul, ol):has(a[href^="/"]):not(:has(a[href^="tel:"], a[href^="mailto:"])),
+    main ~ footer :is(h2, h3, h4, h5, h6, p):has(+ :is(ul, ol) a[href^="/"]) {
+        display: none !important;
+    }
+
+    /* A bar held at the window's edge is drawn over every sheet. */
+    .sticky-top,
+    .sticky-bottom,
+    .fixed-top,
+    .fixed-bottom,
+    [data-pg-fx="sticky"] {
+        position: static !important;
+    }
+
+    /* The sheet has margins of its own: the text takes its whole width. */
+    .container[class] {
+        max-width: none;
+    }
+
+    /* A sheet is narrower than the md step; cards stay two in a row. */
+    .row > .col-md-6:has(> .card) {
+        flex: 0 0 auto;
+        width: 50%;
+    }
+
+    main ~ footer .row {
+        --bs-gutter-y: 0;
+    }
+
+    /* A page kept as tall as the window pushes its footer to the next sheet. */
+    .flex-column:has(> main) {
+        display: block !important;
+        min-height: 0 !important;
+    }
+
+    .min-vh-100 {
+        min-height: 0 !important;
+    }
+
+    .vh-100 {
+        height: auto !important;
+    }
+
+    /* A closed answer is part of the page. */
+    .accordion-collapse.collapse {
+        display: block !important;
+        height: auto !important;
+    }
+
+    .accordion-button::after {
+        display: none;
+    }
+
+    .table-responsive {
+        overflow: visible;
+    }
+
+    /* Nothing torn in two that fits on a sheet. */
+    tr,
+    li,
+    figure,
+    blockquote,
+    img,
+    svg,
+    [class*="col"]:has(> .card:only-child),
+    article:has(+ article),
+    article + article,
+    [class*="col"]:has(+ [class*="col"] > article) > article,
+    [class*="col"]:has(> article) + [class*="col"] > article,
+    .card-group > .card,
+    .accordion-item,
+    :has(> label + :is(input, select, textarea)),
+    main ~ footer {
+        break-inside: avoid;
+    }
+
+    /*
+     * A card as tall as its row keeps the height it had before the row was
+     * carried to the next sheet, and cuts its own text off below that.
+     */
+    .card {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* Words over a picture are printed under it: dark ink on a dark picture
+       could not be read. */
+    .card-img-overlay {
+        position: static !important;
+        background: none !important;
+    }
+
+    main > section[class],
+    main ~ footer {
+        padding-block: 1rem !important;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    .accordion-header {
+        break-after: avoid;
+        break-inside: avoid;
+    }
+
+    /* Ink on paper. */
+    [data-bs-theme="dark"] {
+        color-scheme: light;
+        --bs-body-color: #212529 !important;
+        --bs-body-color-rgb: 33, 37, 41 !important;
+        --bs-body-bg: #fff !important;
+        --bs-body-bg-rgb: 255, 255, 255 !important;
+        --bs-emphasis-color: #000 !important;
+        --bs-emphasis-color-rgb: 0, 0, 0 !important;
+        --bs-secondary-color: rgba(33, 37, 41, 0.75) !important;
+        --bs-secondary-color-rgb: 33, 37, 41 !important;
+        --bs-secondary-bg: #fff !important;
+        --bs-secondary-bg-rgb: 255, 255, 255 !important;
+        --bs-tertiary-color: rgba(33, 37, 41, 0.75) !important;
+        --bs-tertiary-color-rgb: 33, 37, 41 !important;
+        --bs-tertiary-bg: #fff !important;
+        --bs-tertiary-bg-rgb: 255, 255, 255 !important;
+        --bs-heading-color: inherit !important;
+        --bs-link-color: #212529 !important;
+        --bs-link-color-rgb: 33, 37, 41 !important;
+        --bs-link-hover-color: #212529 !important;
+        --bs-link-hover-color-rgb: 33, 37, 41 !important;
+        --bs-border-color: #ced4da !important;
+        --bs-border-color-translucent: rgba(0, 0, 0, 0.175) !important;
+    }
+
+    [class*="text-bg-"],
+    .bg-dark,
+    .bg-black,
+    .bg-primary {
+        color: #212529 !important;
+        background-color: transparent !important;
+    }
+
+    :is(.text-bg-dark, .text-bg-primary, .text-bg-secondary, .bg-dark, .bg-black, .bg-primary) :is(.text-white, .text-white-50, .text-light, .link-light),
+    [data-bs-theme="dark"] :is(.text-white, .text-white-50, .text-light, .link-light) {
+        color: #212529 !important;
+    }
+}
