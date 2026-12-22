@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comment_admin_mail_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_comment.php');
 }
 
 // The administrator e-mail is queued; email() sends at once only when the
@@ -68,7 +70,7 @@ function test_comment_admin_addresses_used()
 {
 	pg_assert_contains('pg_comment_admin_addresses(', comment_admin_mail_test_source(), 'add_comment.php');
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	$start = strpos($mail, 'function send_comment_email_to_administrators(');
 	$end = strpos($mail, 'function send_comment_email_to_custom_form_submitter(');
 	pg_assert_true(($start !== false) && ($end !== false), 'the scheduled and ordered comment sender is found');
@@ -79,7 +81,7 @@ function test_comment_admin_addresses_used()
 // lists it under Comment rather than System.
 function test_comment_mails_carry_source()
 {
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 
 	foreach (array('send_comment_email_to_administrators', 'send_comment_email_to_custom_form_submitter', 'send_comment_email_to_watchers') as $function) {
 		$start = strpos($mail, 'function ' . $function . '(');

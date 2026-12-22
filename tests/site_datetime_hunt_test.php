@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The scenarios' JSON; null without Node or the shared harness,
 // array('error' => output) when the script fails.
 function site_datetime_hunt_test_run()
@@ -154,7 +156,7 @@ function test_site_datetime_box_carries_the_stores_marks()
 // has no rule, so it is drawn as refused when its store is.
 function test_site_datetime_box_drawn_refused_with_its_store()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_datetime_site.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_datetime_site.css');
 
 	pg_assert_contains('.was-validated .pg-field-native:invalid + .form-control', $css, 'a refused store in a checked form draws its box refused');
 	pg_assert_contains('.was-validated .pg-field-native + .form-control.is-invalid', $css, 'is-invalid on the box beats the checked form\'s valid look');
@@ -164,7 +166,7 @@ function test_site_datetime_box_drawn_refused_with_its_store()
 // hidden store that is between the store and its box, above the field.
 function test_site_datetime_designed_form_text_after_the_box()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 
 	pg_assert_contains('if(n&&c.classList.contains("pg-field-native")){c=n;n=c.nextElementSibling;}', $source, 'the text goes after the box of a hidden store');
 }
@@ -183,7 +185,7 @@ function test_site_datetime_first_day_of_other_languages()
 	}
 
 	// The picker options write any day but Sunday, Saturday included.
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 	pg_assert_same(2, substr_count($core, "\$output_first_day = \$first_day ? 'firstDay: ' . (int) \$first_day . ',' : '';"), 'both picker option printers write the day');
 }
 
@@ -193,7 +195,7 @@ function test_site_datetime_first_day_of_other_languages()
 // fields do.
 function test_site_datetime_booking_week_start()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	$fn = function_exists('booking_widget_test_js_fn') ? booking_widget_test_js_fn($js, 'firstWeekday') : '';
 
 	if (!pg_assert_true($fn !== '', 'pg_booking.js has firstWeekday()')) {

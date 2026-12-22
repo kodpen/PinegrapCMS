@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A document package with a numbering part, written from its main part.
 function office_docx_paragraphs_test_file($body)
 {
@@ -330,7 +332,7 @@ function test_office_docx_paragraphs_refusals()
 // select() function broke a click on a paragraph).
 function test_office_docx_paragraphs_editor_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 	$start = strpos($source, '    function renderDocument(');
 	$body = substr($source, $start, strpos($source, "\n    function renderCsv(", $start) - $start);
 

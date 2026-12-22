@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
 
 /**
@@ -81,7 +82,7 @@ function test_verified_shipping_address_form_name()
 function test_verified_shipping_address_form_screens_use_shared_form()
 {
 	foreach (array('add_verified_shipping_address.php', 'edit_verified_shipping_address.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/verified_shipping_address_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_verified_shipping_address_form_card($liveform', $source, $file . ' prints the shared card');
@@ -110,7 +111,7 @@ function test_verified_shipping_address_form_preview()
 	pg_assert_contains('position-sticky" style="bottom:0; z-index:3;"', $layout, 'the save bar sticks to the bottom');
 
 	foreach (array('add_verified_shipping_address.php', 'edit_verified_shipping_address.php') as $file) {
-		pg_assert_contains('pg_verified_shipping_address_form_layout(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' uses the shared layout');
+		pg_assert_contains('pg_verified_shipping_address_form_layout(', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' uses the shared layout');
 	}
 }
 
@@ -134,7 +135,7 @@ function test_verified_shipping_address_form_state_known()
 // The shared check runs the state test after the required ones.
 function test_verified_shipping_address_form_validate_checks_the_state()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
 	$body = substr($source, strpos($source, 'function pg_verified_shipping_address_form_validate('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 

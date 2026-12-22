@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_header_menu_level_sits_between_sticky_and_fixed()
 {
 	$z = pg_sw_header_menu_z_index();
@@ -55,7 +57,7 @@ function test_lift_header_menus_marks_every_dropdown_menu()
 
 function test_login_region_and_language_switcher_use_the_level()
 {
-	$account = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	pg_assert_contains("_pg_member_drop_empty_links(\$tree, \$links);\n    // The account menu comes down over a sticky header that follows the bar.\n    pg_sw_lift_header_menus(\$tree);", $account, 'the login region lifts its menus before drawing');
 
 	$rows = array(

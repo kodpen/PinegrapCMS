@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 // Runs the step against an in-memory schema in a PHP process of its own (the
@@ -146,7 +147,7 @@ function test_store_credit_mails_step_run_twice_changes_nothing_the_second_time(
 	pg_assert_same(array(), $second, 'the second run writes nothing');
 	pg_assert_same(array(), $result['missing'], 'nothing written where the tables are missing');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_same(1, substr_count($migration, "\tupgrade_2026_11_0_credit_campaigns();"), 'called once');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_credit_campaigns\(\); +// 11\.0\.171\n~', $migration), 'under 11.0.171');
 }
@@ -164,7 +165,7 @@ function test_store_credit_mails_fields_follow_the_meanings()
 	pg_assert_same('', $by_name['credit_reason'], 'missing value is empty');
 	pg_assert_same('https://example.com/account', $by_name['credit_account_url'], 'link');
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("'credit_account_url'", $mail, 'the account link loses the editor\'s http://');
 }
 
@@ -208,7 +209,7 @@ function test_store_credit_mails_profile_actions()
 		pg_assert_same('', $rows['booking_fields']);
 	}
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 
 	foreach (pg_credit_mail_actions() as $action) {
 		pg_assert_contains("case '" . $action . "':", $mail, $action . ' named in the log');
@@ -227,7 +228,7 @@ function test_store_credit_mails_no_notice_for_a_card_its_expiration_date_stoppe
 	pg_assert_true(pg_credit_expiring_due(array('expiration_date' => date('Y-m-d', $now)) + $card, $now - 900, $now), 'its last day is today');
 	pg_assert_true(pg_credit_expiring_due(array('expiration_date' => '0000-00-00') + $card, $now - 900, $now), 'no expiration date');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
 	pg_assert_contains('SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards', $source, 'the notice pass reads the expiration date');
 }
 

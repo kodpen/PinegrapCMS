@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comments_widget_threads_test_renderer()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');
 
 	return ($start === false) ? '' : substr($module, $start);

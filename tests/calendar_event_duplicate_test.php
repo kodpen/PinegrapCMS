@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function calendar_event_duplicate_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_calendar_event.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_calendar_event.php');
 }
 
 function test_calendar_event_copy_name()
@@ -60,7 +62,7 @@ function test_calendar_event_duplicate_removes_a_half_done_copy()
 	pg_assert_true(function_exists('pg_calendar_event_copy_failed'), 'a failed copy has its own stop');
 
 	$function = new ReflectionFunction('pg_calendar_event_copy_failed');
-	$body = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	$body = implode('', array_slice(pg_test_read_source_lines($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	foreach (array('calendar_events WHERE id', 'calendar_events_calendars_xref', 'calendar_event_exceptions', 'calendar_events_calendar_event_locations_xref') as $table) {
 		pg_assert_contains('DELETE FROM ' . $table, $body, 'the stop removes the copy\'s rows: ' . $table);

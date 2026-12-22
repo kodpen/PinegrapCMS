@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_files.php');
 
 // The source of one function of a file, read without loading the file.
 function _record_delete_hunt_function_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

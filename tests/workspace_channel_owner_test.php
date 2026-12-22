@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 
 // The body of one function of a Workspace file.
 function workspace_channel_owner_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . '() is in ' . $file);
@@ -121,14 +122,14 @@ function test_workspace_channel_make_owner_writes()
 // The panel's action and the API route call the same function.
 function test_workspace_channel_owner_doors()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($actions, "case 'ws_channel_owner':");
 
 	pg_assert_true($start !== false, 'the panel has the action');
 	pg_assert_contains('ws_channel_make_owner($viewer, $channel', substr($actions, $start, 600));
-	pg_assert_contains("'ws_channel_owner'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'the panel lets the action through');
+	pg_assert_contains("'ws_channel_owner'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'the panel lets the action through');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 	pg_assert_contains("'path'        => '/workspace/channels/{id}/owner'", $api);
 	pg_assert_contains("'handler'     => 'ws_api_channels_owner'", $api);
@@ -137,7 +138,7 @@ function test_workspace_channel_owner_doors()
 // The People tab's row menu holds Make the owner and Remove, with a confirm.
 function test_workspace_channel_owner_people_tab()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($js, 'function channelPeople(');
 	$body = substr($js, $start, strpos($js, "\n    function ", $start + 10) - $start);
 

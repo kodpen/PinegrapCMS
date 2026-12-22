@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 
@@ -43,7 +44,7 @@ function test_erp_cheque_bank_till_stored_inactive_bank()
 // The step asks it, so the screen and the API share the check.
 function test_erp_cheque_step_asks_the_bank_till_refusal()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 	$step = substr($src, (int) strpos($src, 'function erp_cheque_step('));
 
 	pg_assert_contains('erp_cheque_bank_till_id_refusal(', $step, 'the step checks the bank till');

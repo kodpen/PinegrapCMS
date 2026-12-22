@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
 
@@ -34,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
  */
 function erp_account_csv_roundtrip_keys($from, $to)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
 	$start = strpos($src, $from);
 	pg_assert_true($start !== false, 'the export source holds ' . $from);
 	$end = strpos($src, $to, $start + strlen($from));

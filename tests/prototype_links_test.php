@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 
@@ -160,7 +161,7 @@ function test_prototype_links_plan_password_is_optional_and_bounded()
 	pg_assert_same(' k3Fq9z', $plan['link']['password']);
 
 	// The API reads the password as sent, not as its router trims a string.
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
 	preg_match('~function api_design_prototype_links_create\(.*?\n}\n~s', $api, $create);
 	pg_assert_contains('api_request_input()', isset($create[0]) ? $create[0] : '');
 	pg_assert_false(strpos(isset($create[0]) ? $create[0] : '', "(string)\$params['password']") !== false, 'not the trimmed value');
@@ -224,7 +225,7 @@ function test_prototype_links_start_page_with_a_flow_is_its_first_page()
 	pg_assert_same(array('id' => 12, 'fallback' => false), pg_proto_link_start($pages, 12, 0, 99), 'a flow page no longer a draft');
 	pg_assert_same(array('id' => 12, 'fallback' => false), pg_proto_link_start($pages, 12, 0, 0), 'no flow');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains("pg_proto_link_start(\$pg_proto_pages, \$pg_proto_link['start_page_id'], \$pg_proto_page_id, \$pg_proto_flow_first)", $source);
 }
 
@@ -384,7 +385,7 @@ function test_prototype_links_frame_opens_only_in_the_session_that_opened_the_li
 	// The viewer binds every kind of frame address (a design's, a release
 	// bundle's, a link's) to its session, and the frame checks a link's
 	// against the session cookie it kept.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_same(3, substr_count($source, 'pg_proto_frame_bind($pg_proto_signature, session_id(), $pg_proto_key)'));
 	pg_assert_contains('pg_proto_link_frame_state($parsed, $pg_proto_key, $pg_proto_now, $pg_proto_client)', $source);
 }
@@ -449,7 +450,7 @@ function test_prototype_links_viewer_bar_carries_the_token_the_frame_links_never
 
 	// prototype.php builds the frame's links on the link's id, and the frame
 	// reads the link by its id alone.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains('$pg_proto_base = pg_proto_link_frame_base($pg_proto_viewer, $parsed[\'l\']);', $source);
 	pg_assert_false(strpos($source, "\$parsed['link']") !== false, 'the frame reads no token');
 	pg_assert_false(strpos($source, '$pg_proto_signature, $pg_proto_token') !== false, 'the frame address is made without the token');
@@ -474,7 +475,7 @@ function test_prototype_links_frame_links_open_only_in_the_session_that_opened_t
 	pg_assert_false(strpos((string) json_encode($_SESSION), $token) !== false, 'the session keeps the hash, not the token');
 	$_SESSION = $kept;
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 
 	// Marked past every gate (team sign-in, password), checked on a frame
 	// link before anything else, and sent on to the link's own address.
@@ -501,7 +502,7 @@ function test_prototype_links_password_attempt_is_counted_in_the_database_before
 	// SIMULTANEOUS_ASSIGNMENT).
 	pg_assert_true(strpos($sql, 'password_locked_until = IF(') < strpos($sql, 'password_failures = password_failures + 1'), 'lock before count');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 	preg_match('~function pg_proto_link_password_try\(.*?\n}\n~s', $source, $match);
 	pg_assert_true(isset($match[0]), 'pg_proto_link_password_try found');
 	$body = isset($match[0]) ? $match[0] : '';
@@ -526,13 +527,13 @@ function test_prototype_links_secure_mode_redirect_keeps_the_token()
 	pg_assert_same('/p.php?link=a', pg_proto_link_request_uri(array('PHP_SELF' => '/p.php', 'QUERY_STRING' => 'link=a')));
 	pg_assert_same('/p.php', pg_proto_link_request_uri(array('PHP_SELF' => '/p.php', 'QUERY_STRING' => '')));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	$define = strpos($source, "define('PG_SECURE_MODE_REDIRECT_URL', pg_proto_link_request_uri(\$_SERVER));");
 	$redact = strpos($source, '$_SERVER = pg_proto_link_redact_server($_SERVER);');
 	pg_assert_true(($define !== false) && ($define < $redact), 'kept before the address is written out');
 
 	// Both of Secure Mode's redirects send the visitor on to it.
-	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$init = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/init.php');
 	pg_assert_same(2, substr_count($init, "HOSTNAME_SETTING . pg_uri_ascii(defined('PG_SECURE_MODE_REDIRECT_URL') ? PG_SECURE_MODE_REDIRECT_URL : REQUEST_URL)"));
 	pg_assert_false(strpos($init, 'HOSTNAME_SETTING . REQUEST_URL') !== false, 'no redirect from the written-out address');
 }
@@ -550,7 +551,7 @@ function test_prototype_links_end_with_their_design()
 	// design given the same id (InnoDB on MySQL 5.7 after a restart) never
 	// opens for them.
 	foreach (array('includes/fn/designer.php', 'includes/explorer/recycle_pages_styles.php', 'delete_styles.php', 'includes/install_starter_removal.php') as $file) {
-		pg_assert_contains('pg_proto_links_revoke_design(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_contains('pg_proto_links_revoke_design(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
 
@@ -567,13 +568,13 @@ function test_prototype_links_anyone_sees_only_drafts_a_visitor_could_open()
 		pg_assert_true(pg_proto_link_page_shown('team', $type), 'team: ' . $type);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains("pg_proto_link_page_shown((string) \$pg_proto_link['audience'], pg_proto_link_page_access(\$pg_proto_page['id']))", $source);
 }
 
 function test_prototype_links_fallback_notice_names_the_start_page()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 
 	// A link falls back to its own start page, which need not be the first.
 	pg_assert_contains("lang('The page you opened is no longer a draft of this design, so the prototype opens at its start page.')", $source);
@@ -582,7 +583,7 @@ function test_prototype_links_fallback_notice_names_the_start_page()
 
 function test_prototype_links_share_dialog_is_named_and_copies_with_a_fallback()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($source, 'function _pgPrototypeShareDialog(');
 	$end = strpos($source, 'function _pgTabsSyncViewButton(');
 	$dialog = (($start !== false) && ($end !== false)) ? substr($source, $start, $end - $start) : '';
@@ -606,7 +607,7 @@ function test_prototype_links_share_dialog_is_named_and_copies_with_a_fallback()
 // it would go on offering a dead address to copy.
 function test_prototype_links_share_dialog_drops_the_new_address_once_revoked()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($source, 'function _pgPrototypeShareDialog(');
 	$end = strpos($source, 'function _pgTabsSyncViewButton(');
 	$dialog = (($start !== false) && ($end !== false)) ? substr($source, $start, $end - $start) : '';
@@ -625,7 +626,7 @@ function test_prototype_links_share_dialog_drops_the_new_address_once_revoked()
 // chosen.
 function test_prototype_links_share_dialog_offers_the_flows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($source, 'function _pgPrototypeShareDialog(');
 	$end = strpos($source, 'function _pgTabsSyncViewButton(');
 	$dialog = (($start !== false) && ($end !== false)) ? substr($source, $start, $end - $start) : '';
@@ -701,7 +702,7 @@ function test_prototype_links_note_page_fits_a_phone_and_says_its_language()
 	pg_assert_contains('<p>&lt;b&gt;</p>', pg_proto_note_html('<b>', 'en'), 'escaped');
 	pg_assert_contains('<html lang="en">', pg_proto_note_html('x', ''), 'no language given');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
 	pg_assert_contains("echo pg_proto_note_html(\$message, lang(array('info' => '')));", $source);
 }
 
@@ -717,7 +718,7 @@ function test_prototype_links_frame_failure_names_no_reason_to_a_link_holder()
 	pg_assert_false(pg_proto_frame_names_failure(true, $error), 'a share link\'s frame');
 	pg_assert_true(pg_proto_frame_names_failure(true, ''), 'an empty page has no reason to hide');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains("pg_proto_frame_names_failure(isset(\$parsed['l']), \$error)", $source);
 	pg_assert_contains("pg_proto_frame_refuse(lang('The page could not be drawn.'), 500);", $source);
 	pg_assert_contains('pg_error_write(pg_error_entry(', $source);
@@ -773,7 +774,7 @@ function test_prototype_links_use_counts_the_shared_address_not_a_move_inside()
 	// Walking the flow names its pages: no use.
 	pg_assert_true(pg_proto_link_counts_use('GET', 'human', 0), 'a flow alone');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains("pg_proto_link_counts_use(\$pg_proto_method, \$pg_proto_client['class'], \$pg_proto_page_id)", $source);
 }
 
@@ -855,7 +856,7 @@ function test_prototype_links_shell_has_no_close_button_for_a_link()
 
 function test_prototype_links_php_redacts_before_init_and_gates_each_audience()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	$init = strpos($source, "include('init.php');");
 
 	// The token leaves every address a log writes down before init.php runs
@@ -887,7 +888,7 @@ function test_prototype_links_php_redacts_before_init_and_gates_each_audience()
 
 function test_prototype_links_log_lines_name_id_and_hint_never_the_token()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 
 	preg_match_all('~log_activity\((.*?)\);~s', $source, $calls);
 	pg_assert_true(count($calls[1]) >= 3, 'issue, revoke and lock are logged');
@@ -904,7 +905,7 @@ function test_prototype_links_log_lines_name_id_and_hint_never_the_token()
 
 function test_prototype_links_designer_endpoints_are_for_designers_and_sorted()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 
 	foreach (array('prototype_links', 'prototype_link_create', 'prototype_link_address', 'prototype_link_revoke') as $sub) {
 		pg_assert_contains("        case '" . $sub . "':", $source);
@@ -917,13 +918,13 @@ function test_prototype_links_designer_endpoints_are_for_designers_and_sorted()
 
 function test_prototype_links_schema_step_and_table_list()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains('upgrade_2026_11_0_prototype_links();        // 11.0.35', $migration);
 	pg_assert_contains("install_create_table('prototype_links'", $migration);
 	pg_assert_false(strpos($migration, 'ENUM(\'anyone\'') !== false, 'the audience is text, not an enum');
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("'prototype_links',", $install);
 }
 
@@ -1032,7 +1033,7 @@ function test_prototype_links_api_create_replay_reads_the_address_back()
 	pg_assert_same(array('link' => $stored['link']), api_design_prototype_link_replayed(array('link' => $stored['link']), $row, $url), 'no url field to fill');
 
 	// The replay runs before the handler: its owner check is made again.
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
 	preg_match('~function api_design_prototype_link_restore\(.*?\n}\n~s', $api, $restore);
 	pg_assert_contains('pg_designer_is_full(', isset($restore[0]) ? $restore[0] : '');
 	pg_assert_contains('pg_proto_link_token(', isset($restore[0]) ? $restore[0] : '');
@@ -1056,7 +1057,7 @@ function test_prototype_links_api_password_is_refused_unless_text()
 		pg_assert_same('password', $plan['field'], $what);
 	}
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
 	preg_match('~function api_design_prototype_links_create\(.*?\n}\n~s', $api, $create);
 	pg_assert_contains('api_design_prototype_link_password(api_request_input())', isset($create[0]) ? $create[0] : '');
 	pg_assert_false(strpos(isset($create[0]) ? $create[0] : '', 'is_scalar(') !== false, 'no cast that drops a list');
@@ -1196,7 +1197,7 @@ function test_prototype_links_panel_rows_list_the_design_pages_opened()
 
 function test_prototype_links_viewer_counts_the_page_drawn_once_per_browser()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/prototype.php');
 	$at = strpos($source, 'pg_proto_link_page_counts(');
 	pg_assert_true($at !== false, 'the viewer counts pages');
 	// Settled after the page is, before the phone preview's shell.
@@ -1204,7 +1205,7 @@ function test_prototype_links_viewer_counts_the_page_drawn_once_per_browser()
 	pg_assert_true($at < strpos($source, 'if (pg_proto_link_is_phone($pg_proto_link)) {'), 'before the phone shell');
 	pg_assert_contains('pg_proto_link_record_page($pg_proto_link, $pg_proto_start[\'id\'], $pg_proto_now);', $source);
 
-	$lib = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+	$lib = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 	preg_match('~function pg_proto_link_record_page\(.*?\n}\n~s', $lib, $match);
 	$body = isset($match[0]) ? $match[0] : '';
 	pg_assert_contains("pg_schema_has('prototype_links', 'pages_opened')", $lib);
@@ -1215,7 +1216,7 @@ function test_prototype_links_viewer_counts_the_page_drawn_once_per_browser()
 
 function test_prototype_links_share_dialog_shows_the_pages_opened()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("_sdT('{var:1} of {var:2} pages opened'", $js);
 	pg_assert_contains("_sdT('Show pages')", $js);
 	pg_assert_contains("_sdT('Hide pages')", $js);

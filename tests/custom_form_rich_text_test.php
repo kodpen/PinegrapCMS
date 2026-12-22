@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A semantic form control with the given attributes and `_cf` record.
 function _test_cf_rich_control($tag, $attrs, $cf = null, $id = '')
 {
@@ -230,7 +232,7 @@ function test_custom_form_rich_text_sanitizer_keeps()
 // The page brings the editor only for a live render.
 function test_custom_form_rich_text_page_injection_gated()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_same(1, preg_match('~if \(([^{]*)\{\s*\$content = pg_cf_rich_text_inject\(\$content\);~', $source, $m), 'injector call');
 	$condition = isset($m[1]) ? $m[1] : '';
 	pg_assert_contains('!$email', $condition);
@@ -242,7 +244,7 @@ function test_custom_form_rich_text_page_injection_gated()
 // keeps the flag the rows hold (booleans or '1').
 function test_custom_form_rich_text_designer_switch()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(1, preg_match("~on\\('sd-cf-rich', 'change', function \\(el\\) \\{\\s*_cfRec\\(lead\\)\\.wysiwyg = !!el\\.checked;~", $source), 'switch handler');
 	pg_assert_contains("if (kind === 'textarea') rec.wysiwyg = _cfFlagOn(f.wysiwyg);", $source);
 	pg_assert_contains("return v === true || String(v) === '1';", $source);
@@ -252,8 +254,8 @@ function test_custom_form_rich_text_designer_switch()
 // already escapes `<?` inside attributes, so this guards the next parser.
 function test_custom_form_rich_text_raw_prints_defused()
 {
-	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains('$data = pg_defuse_php_tags(pg_sanitize_rich_text($data));', $widgets, 'pg_sw_apply_tokens()');
-	$order = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
+	$order = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
 	pg_assert_contains('prepare_form_data_for_output(pg_defuse_php_tags(pg_sanitize_rich_text($value)), $type, false)', $order, 'order form values');
 }

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!class_exists('liveform', false)) {
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 }
@@ -106,17 +108,17 @@ function test_login_region_form_refuses_a_name_longer_than_its_column()
 
 function test_login_region_form_default_only_on_create()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/login_region_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/login_region_form.php');
 
-	pg_assert_contains('pg_login_region_form_card($liveform, $liveform->prefill())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_login_region.php'), 'create checks Show Login Form only on a first draw');
-	pg_assert_contains('pg_login_region_form_card($liveform)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_login_region.php'), 'edit shows the stored value');
+	pg_assert_contains('pg_login_region_form_card($liveform, $liveform->prefill())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_login_region.php'), 'create checks Show Login Form only on a first draw');
+	pg_assert_contains('pg_login_region_form_card($liveform)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_login_region.php'), 'edit shows the stored value');
 	pg_assert_same(1, substr_count($form, '$checked + array('), 'only the login form switch has a default');
 }
 
 function test_login_region_form_screens_use_shared_form()
 {
 	foreach (array('add_login_region.php' => 'null', 'edit_login_region.php' => '(string) $id') as $file => $id) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/login_region_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_login_region_form_validate_name($liveform, ' . $id . ')', $source, $file . ' checks the name the shared way');
@@ -204,19 +206,19 @@ function test_login_region_form_wide_layout()
 
 function test_login_region_screens_use_wide_layout()
 {
-	pg_assert_contains('pg_login_region_form_status($liveform, $liveform->prefill())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_login_region.php'), 'create shows the default in the Summary');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_login_region.php');
+	pg_assert_contains('pg_login_region_form_status($liveform, $liveform->prefill())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_login_region.php'), 'create shows the default in the Summary');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_login_region.php');
 	pg_assert_contains("pg_login_region_form_status(\$liveform, false, pg_login_region_form_status_row(lang('Last Modified')", $edit, 'edit shows the last change');
 	pg_assert_false(strpos($edit, 'pg_screen_toolbar(') !== false, 'the body tag left the toolbar');
 	foreach (array('add_login_region.php', 'edit_login_region.php') as $file) {
-		pg_assert_contains('pg_login_region_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
+		pg_assert_contains('pg_login_region_form_layout(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
 	}
 }
 
 // Delete logs the region it removed: the name box may hold an unsaved edit.
 function test_login_region_delete_logs_the_stored_name()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_login_region.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_login_region.php');
 	$start = strpos($source, "if ((\$_POST['submit_delete'] ?? '') == 'Delete') {");
 	$end = ($start === false) ? false : strpos($source, '} else {', $start);
 	$delete = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
@@ -262,6 +264,6 @@ function test_login_region_name_must_survive_the_page_lookup()
 	pg_login_region_form_validate_name($liveform, null);
 	pg_assert_true(isset($liveform->errors['name']), 'the create and edit screens refuse it');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
 	pg_assert_contains('!pg_login_region_name_drawable($value)', $list, 'the list refuses it too');
 }

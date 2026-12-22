@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 
 function test_lead_touch_pick_first_and_last_before_the_act()
@@ -110,10 +111,10 @@ function test_lead_touch_share_rounds()
 
 function test_lead_touch_save_paths_pinned()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
-	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$booking = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
-	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$booking = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+	$invoice = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
 	pg_assert_contains("pg_lead_became('form'", $form, 'a form sent');
 	pg_assert_true(strpos($form, "pg_lead_tie('form'") < strpos($form, "pg_lead_became('form'"), 'after the tie, so the visits tied back are its touches');
@@ -125,9 +126,9 @@ function test_lead_touch_save_paths_pinned()
 
 function test_lead_touch_screen_pinned()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/lead_sources.php');
-	$menu = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
-	$help = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_help_url.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/lead_sources.php');
+	$menu = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$help = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_help_url.php');
 
 	pg_assert_contains('validate_visitors_access($user)', $screen, 'the visitor reports\' gate');
 	pg_assert_contains('pg_xlsx_write_plain(', $screen, 'Excel as the other reports build it');
@@ -148,7 +149,7 @@ function test_lead_touch_became_runs_under_the_contacts_lock()
 	pg_assert_true($name !== pg_lead_became_lock_name(42, PG_LEAD_JOURNEY_CUSTOMER, 'shop_db'), 'a lead and a customer mark lock apart');
 	pg_assert_true($name !== pg_lead_became_lock_name(42, PG_LEAD_JOURNEY_LEAD, 'other_db'), 'two sites on one server lock apart');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 	$body = substr($source, strpos($source, 'function pg_lead_became($act'));
 	pg_assert_true(strpos($body, 'GET_LOCK') !== false && strpos($body, 'GET_LOCK') < strpos($body, 'FROM contact_journey'), 'the check and the write run under the lock');
 	pg_assert_contains('RELEASE_LOCK', $body);
@@ -161,7 +162,7 @@ function test_lead_touch_a_cancelled_booking_is_no_earlier_act()
 	pg_assert_false(in_array('held', $counted, true), 'a hold is no booking yet');
 	pg_assert_false(in_array('cancelled', $counted, true), 'an abandoned deposit hold ends cancelled: no booking, as a cancelled order is none');
 	pg_assert_true(in_array('requested', $counted, true) && in_array('confirmed', $counted, true) && in_array('done', $counted, true));
-	pg_assert_contains('pg_lead_touch_booking_statuses()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php'));
+	pg_assert_contains('pg_lead_touch_booking_statuses()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php'));
 }
 
 function test_lead_touch_a_trimmed_visit_is_not_known_under_campaign()
@@ -183,7 +184,7 @@ function test_lead_touch_a_trimmed_visit_is_not_known_under_campaign()
 
 function test_lead_touch_report_counts_a_contacts_first_row_of_a_kind()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 	$body = substr($source, strpos($source, 'function pg_lead_sources_read('));
 
 	pg_assert_contains('NOT EXISTS (SELECT 1 FROM contact_journey e WHERE e.contact_id = j.contact_id AND e.kind = j.kind', $body, 'a merged contact holding two lead rows is one lead');
@@ -192,7 +193,7 @@ function test_lead_touch_report_counts_a_contacts_first_row_of_a_kind()
 
 function test_lead_touch_became_customer_only_at_or_after_the_lead()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 	$body = substr($source, strpos($source, 'function pg_lead_sources_read('));
 
 	pg_assert_contains("\$converted = \$converted || (\$at >= (int) \$row['at']);", $body, 'a contact who bought first and sent a form later did not become a customer since');
@@ -252,7 +253,7 @@ function test_lead_touch_customer_read_as_written()
 
 function test_lead_touch_report_judges_the_customer_rows_at_read()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 	$body = substr($source, strpos($source, 'function pg_lead_sources_read('));
 
 	pg_assert_contains('pg_lead_customer_read(', $body, 'each customer row is judged by its order');
@@ -263,30 +264,30 @@ function test_lead_touch_a_deposit_booking_paid_makes_a_lead()
 {
 	pg_assert_same(array('site', 'link'), pg_lead_touch_booking_sources(), 'a booking made on the site or through a booking link is the person\'s own act');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
 	$body = substr($source, strpos($source, 'function pg_booking_deposit_mark_paid('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 
 	pg_assert_contains('pg_lead_became_booking(', $body, 'a deposit hold paid becomes a booking without pg_booking_confirm(): it makes the lead too, or the next form finds it as an earlier act and makes none');
 	pg_assert_contains('pg_lead_touch_booking_sources()', $body, 'only a booking the person made on the site');
-	pg_assert_contains('pg_lead_touch_booking_sources()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php'), 'pg_booking_confirm() asks the same sources');
+	pg_assert_contains('pg_lead_touch_booking_sources()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php'), 'pg_booking_confirm() asks the same sources');
 }
 
 function test_lead_touch_an_order_the_payment_service_completed_makes_a_customer()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$body = substr($source, strpos($source, 'function pg_order_complete_from_payment('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 
 	pg_assert_contains("pg_lead_became('order'", $body, 'PayTR and a callback that beat the return complete the order here: its contact becomes a customer');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$branch = substr($source, strpos($source, 'if ($order_number === null) {'));
 	$branch = substr($branch, 0, strpos($branch, 'exit();'));
 
 	pg_assert_contains('pg_lead_order_return($completed_order_id)', $branch, 'the visitor\'s return after the callback completed the order still ties the browser and marks the customer');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 	$body = substr($source, strpos($source, 'function pg_lead_order_return('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 	pg_assert_true(strpos($body, "pg_lead_tie('order'") !== false && strpos($body, "pg_lead_tie('order'") < strpos($body, "pg_lead_became('order'"), 'the browser is tied first, so its visits are the touches');
@@ -535,7 +536,7 @@ PHP;
 // The body of a function in a source file, up to its closing brace.
 function lead_touch_test_function_body($path, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $path);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $path);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs a script after the view in Node and answers what it printed as JSON;
 // null when Node cannot run.
 function office_docx_bar_test_node($script)
@@ -40,7 +42,7 @@ function office_docx_bar_test_node($script)
 		return null;
 	}
 
-	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
+	file_put_contents($file, "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
 		. "\nvar M = window.pgOfficeView.docMarks;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -190,7 +192,7 @@ function test_office_docx_bar_preview_style()
 // The bar has the controls the step adds.
 function test_office_docx_bar_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 	$start = strpos($source, '    function renderDocument(');
 	$body = substr($source, $start, strpos($source, "\n    function renderCsv(", $start) - $start);
 
@@ -206,7 +208,7 @@ function test_office_docx_bar_source()
 // Turkish: it shared the key "Justify" with the designer's flex row setting.
 function test_office_docx_bar_justify_label_says_justify()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/office.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/office.php');
 	pg_assert_true((bool) preg_match("/'doc_align_justify'\\s*=>\\s*lang\\('([^']+)'\\)/", $source, $match), 'the justify label is a lang() key');
 	$tr = pg_lang_map('tr');
 	pg_assert_same('İki yana yasla', isset($tr[$match[1]]) ? $tr[$match[1]] : '', 'Justify reads as justified text in Turkish');

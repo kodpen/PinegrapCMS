@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
 
 // A channel is named as itself; a discussion by the channel it is in, and
@@ -33,9 +34,9 @@ function test_workspace_thread_names_inbox_place()
 // discussion; the discussion panel's box does not say "Write to #<title>".
 function test_workspace_thread_names_sources()
 {
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_contains("'{var:1} mentioned you in a discussion in {var:2}'", $notify);
 	pg_assert_contains("'{var:1} asked you to say you read a message in a discussion in {var:2}'", $notify);

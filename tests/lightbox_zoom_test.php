@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function lightbox_zoom_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_lightbox.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_lightbox.js');
 }
 
 function lightbox_zoom_function($js, $name)
@@ -83,7 +85,7 @@ function test_lightbox_zoom_arrow_keys_pan()
 function test_lightbox_zoom_drag_follows_the_pointer()
 {
 	$js = lightbox_zoom_source();
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_lightbox.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_lightbox.css');
 
 	pg_assert_contains('.pgl-stage.pgl-dragging .pgl-img', $css, 'the stylesheet drops the transition while a drag runs');
 	pg_assert_contains("stage.classList.toggle('pgl-dragging', !!dragStart);", $js, 'a drag sets the class the stylesheet waits for, so a zoomed pan follows the pointer without the 0.2 s ease');

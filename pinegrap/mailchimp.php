@@ -241,7 +241,8 @@ function mailchimp_sync_products() {
         WHERE
             page_type = 'catalog detail'
             AND page_search = '1'
-            AND sitemap = '1'
+            AND sitemap = '1'"
+            . pg_designer_not_binned_sql('page_folder') . "
         ORDER BY page_timestamp DESC
         LIMIT 1");
 

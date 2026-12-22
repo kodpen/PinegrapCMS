@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_today_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -47,11 +48,11 @@ function test_workspace_today_stylesheets()
 
 	pg_assert_same(array('assets/css/ws_today.src.css'), $bundles['assets/css/ws_today.min.css'] ?? array(), 'Today\'s stylesheet is built');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace.php');
 	pg_assert_contains("'head' => ws_today_stylesheets(),", $page, 'the screen links the stylesheets');
 	pg_assert_contains("'today_look'   => ws_today_look_for(\$user),", $page, 'the screen hands the look to the script');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 
 	foreach (array('Waiting for you', 'Today and overdue', 'Calendar · today', 'What happened in the channels', 'Latest decisions', 'Channels you could join', 'What is the Workspace?') as $section) {
 		pg_assert_contains('── ' . $section . ' ', $css, $section . ' has its section');
@@ -72,7 +73,7 @@ function test_workspace_today_drawn_in_dashboard_cards()
 	pg_assert_contains('(CFG.guests || {}).can_host', $draw, 'a guest conversation where allowed');
 	pg_assert_contains("el('div', 'pg-dash-grid ws-today-grid')", $draw, 'the cards sit in the dashboard grid');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_false(strpos($source, 'homeCard(') !== false, 'every card is drawn in the dashboard frame');
 
 	$cards = array(
@@ -107,7 +108,7 @@ function test_workspace_today_waiting_and_due_cards_in_the_dashboard_rows()
 	pg_assert_contains("late.setAttribute('data-tone', 'bad');", $due, 'overdue in the bad tone');
 
 	foreach (array('workspace_approvals.js', 'workspace_acks.js') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 		$rows = substr($source, (int) strpos($source, 'function homeRows'));
 
 		pg_assert_contains("h.button('ws-today-row ws-today-unread')", $rows, $file . ' draws Today\'s rows');
@@ -115,7 +116,7 @@ function test_workspace_today_waiting_and_due_cards_in_the_dashboard_rows()
 		pg_assert_false(strpos($rows, 'ws-home-') !== false, $file . ' uses no old Overview classes');
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 
 	foreach (array('.ws-today .ws-today-row {', '.ws-today .ws-today-sign {', '.ws-today .ws-today-task-head {', '.ws-today .ws-today-task-done .ws-today-row-title {') as $rule) {
 		pg_assert_contains($rule, $css, $rule . ' is styled');
@@ -125,7 +126,7 @@ function test_workspace_today_waiting_and_due_cards_in_the_dashboard_rows()
 function test_workspace_today_calendar_rows()
 {
 	$calendar = workspace_today_test_method('homeCalendar');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 
 	pg_assert_contains("el('ul', 'pg-dash-items ws-today-events')", $calendar, 'the events are the dashboard\'s list');
 	pg_assert_contains("'pg-dash-item ws-today-event' + (item.now ? ' is-now' : '') + (item.past ? ' is-past' : '')", $calendar, 'a row marks the one going on now and the ones over');
@@ -144,7 +145,7 @@ function test_workspace_today_calendar_rows()
 // channel opened, once the old home card was gone and the list still named it.
 function test_workspace_today_feature_helpers_defined()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, "\n    function featureHelpers() {");
 	pg_assert_true($start !== false, 'the helpers');
 	$block = (string) substr($source, (int) $start, (int) strpos($source, "\n    }\n", (int) $start) - (int) $start);

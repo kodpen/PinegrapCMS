@@ -77,7 +77,7 @@ require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/erp/credit.php';
 require $pg_dir . '/includes/erp/storefront.php';
 
-$source = file_get_contents($pg_dir . '/includes/fn/ecommerce.php');
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/ecommerce.php'));
 $start = strpos($source, 'function pg_erp_open_account_refusal(');
 eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start));
 

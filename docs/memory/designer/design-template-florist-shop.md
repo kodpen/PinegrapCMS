@@ -16,7 +16,7 @@ description: Florist template's shop: bouquets listed on public pages, renewing 
 ## What did 2.1.0 add?
 - The extra `gift50` (`FLORIST-GIFT-50`, Flower Gift Card) carries `'gift_card' => true` in `parts.php`; `shop.php` gives it the plain-text e-mail `$card_email` (code, amount with the currency sign as a character), so it is a gift card product: not shipped, not taxed ([[design-templates-catalog-and-look]]). The vase and the chocolates stay ordinary products.
 - Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, the florist's `$comment_thread()` in review words) in a `py-5 border-top` section `#reviews` under `product_detail`, fading in (`$fade_in`). No `email_page` on the product page, as in the market.
-- Page `favourites` (`$shop_page`: public, `requires` ecommerce, noindex, out of search and sitemap) with a page header and widget `wishlist` (starter, `login_page_id`, `shop_page_id`, 100 rows) in a fading section ([[wishlist-widget]]).
+- Page `favourites` (`$shop_page`: public, `requires` ecommerce, noindex, out of search and sitemap) with widget `wishlist` alone (starter, `login_page_id`, `shop_page_id`, 100 rows) in a fading section ([[wishlist-widget]]): the widget brings its own `h1` and container, so the page has no page header.
 - `features`: `forms`, `commerce` ([[design-template-features]]). Version 2.0.3 → 2.1.0, a fifth highlight.
 
 ## Where are Favourites and Track Your Shipment linked?

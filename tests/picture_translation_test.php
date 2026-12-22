@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function in a file under the software directory.
 function picture_translation_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $function . '(');
 
 	if ($start === false) {
@@ -164,7 +166,7 @@ function test_picture_translation_editor_hooks()
 	pg_assert_contains('$words = false, ', $keep, 'texts only when asked');
 	$save = picture_translation_body('includes/fn/image_editor.php', 'pg_image_editor_save_canvas');
 	pg_assert_contains("'saved' : 'new', true)", $save, 'the Files canvas save asks');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php'), ", 'new', true)") === false, 'the Workspace canvas does not');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php'), ", 'new', true)") === false, 'the Workspace canvas does not');
 }
 
 // Where a translation is written or taken away, the drawn rows of the
@@ -181,10 +183,10 @@ function test_picture_translation_store_hooks()
 	$clear = picture_translation_body('includes/translate/store.php', 'pg_tr_clear');
 	pg_assert_contains('pg_picture_tr_translations_removed(', $clear, 'Clear translations');
 
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations_action.php');
 	pg_assert_contains('pg_picture_tr_translations_removed(', $action, 'an emptied box on the Translations screen');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 	pg_assert_contains('pg_picture_tr_translations_removed(', $api, 'a translation set back to pending over the API');
 
 	// The whole site counts and sends a picture's texts only within the
@@ -197,7 +199,7 @@ function test_picture_translation_store_hooks()
 // The module is loaded with the rest and carries the gate.
 function test_picture_translation_module_loaded()
 {
-	$manifest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php');
+	$manifest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
 	pg_assert_contains("/includes/fn/picture_translation.php'", $manifest, 'listed in the manifest');
 	pg_assert_true(function_exists('pg_picture_tr_saved'), 'loaded');
 }
@@ -374,7 +376,7 @@ function test_picture_translation_pictures_hidden()
 	pg_assert_same('', pg_picture_tr_hidden_sql('files.id', false), 'nothing before the table');
 	pg_assert_same(' AND (files.id NOT IN (SELECT picture_file_id FROM file_translation))', pg_picture_tr_hidden_sql('files.id', true), 'the table\'s pictures left out');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
 	pg_assert_same(2, substr_count($list, "pg_picture_tr_hidden_sql('files.id')"), 'both File Manager lists');
 	pg_assert_true(strpos(picture_translation_body('includes/fn/picker.php', 'pg_picker_where_for'), 'pg_picture_tr_hidden_sql(') !== false, 'the file pickers');
 	pg_assert_true(strpos(picture_translation_body('includes/fn/image_editor.php', 'pg_image_editor_action_sticker_files'), 'pg_picture_tr_hidden_sql(') !== false, 'the Design Canvas\'s pictures from Files');
@@ -442,7 +444,7 @@ function test_picture_translation_queue_sql()
 
 	// The Pictures group offers the queue; its view prints the editor and
 	// the queue's own script.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 	pg_assert_contains("'draw' => 1", $screen, 'a link to the queue');
 	pg_assert_contains('assets/js/picture_queue.js', $screen, 'the queue\'s script');
 	pg_assert_contains('pg_picture_tr_queue(', $screen, 'the queue\'s rows');
@@ -639,7 +641,7 @@ function test_picture_translation_animation_save()
 	pg_assert_same(null, pg_image_editor_animation_save_of(null), 'no document');
 
 	// The dialog sends its choices with the document.
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
 	pg_assert_contains('animation: { save: ', $render, 'Save to Files sends the dialog\'s choices');
 }
 

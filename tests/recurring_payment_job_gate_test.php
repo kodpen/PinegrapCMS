@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_recurring_payment_job_gate_before_work()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 
 	$gate = strpos($source, 'if (!pg_cron_is_background_run()) {');
 	$user = strpos($source, 'validate_user()');
@@ -73,7 +75,7 @@ function test_recurring_payment_job_paypal_profile_ended()
 // while the store kept charging their card.
 function test_recurring_payment_job_asks_only_for_profile_ids()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 
 	pg_assert_contains("WHERE order_items.recurring_profile_enabled = '1'\n            AND order_items.recurring_profile_id != ''", $source);
 	pg_assert_contains('if (pg_paypal_recurring_profile_ended($response)) {', $source);
@@ -84,7 +86,7 @@ function test_recurring_payment_job_asks_only_for_profile_ids()
 // activity log line.
 function test_recurring_payment_job_counts_only_revoked_rows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 
 	pg_assert_same(1, preg_match("/aclfolder_rights = '1'\)\";\s*\\\$result = db_q\(.*?\n\s*if \(mysqli_affected_rows\(db::\\\$con\) > 0\) \{\s*\\\$number_of_revoked_private_access\+\+;/s", $source), 'counted only when a row changed');
 }

@@ -125,7 +125,7 @@ function test_explorer_side_action_is_registered_read_only()
 
 function test_explorer_side_handler_checks_and_reads_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer_side.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer_side.php');
 
 	// strpos() is false for a call that is gone, and false < 0: each one is
 	// found first.
@@ -178,7 +178,7 @@ function test_explorer_side_in_the_menu_rows_only_under_their_gates()
 
 function test_explorer_screen_moves_its_tree_into_the_menu()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	// Moved whole, right after the pane and before the screen's script, into
 	// the box its own area's panel prints.
@@ -198,7 +198,7 @@ function test_explorer_screen_moves_its_tree_into_the_menu()
 
 	// Its own key per area, shared with explorer_side.js.
 	pg_assert_contains("var TREE_KEY = 'pg_explorer_tree_' + state.area;", $source, 'expansion kept per area');
-	pg_assert_contains("this.openKey = 'pg_explorer_tree_' + this.area;", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js'), 'the same key in the links tree');
+	pg_assert_contains("this.openKey = 'pg_explorer_tree_' + this.area;", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js'), 'the same key in the links tree');
 
 	// The tree menu keeps a widened rail open; a navigating click puts it away.
 	pg_assert_contains('<ul id="explorer_menu" class="menu" tabindex="-1" data-pg-menu-hold></ul>', $source, 'the tree menu holds the menu');
@@ -214,7 +214,7 @@ function test_explorer_screen_moves_its_tree_into_the_menu()
 function test_explorer_side_pinned_and_recent_are_checked_by_the_server()
 {
 	// The lists come from the browser; only what this person sees goes back.
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer_side.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer_side.php');
 	pg_assert_contains("pg_explorer_side_ids(isset(\$request['shortcut_ids']) ? \$request['shortcut_ids'] : array(), 50)", $handler, 'whole-number ids, capped');
 	// The panel file is loaded by api.php only, so its source is read.
 	$folder = substr($handler, (int) strpos($handler, 'function pg_explorer_side_folder_shortcut('));
@@ -228,12 +228,12 @@ function test_explorer_side_pinned_and_recent_are_checked_by_the_server()
 	pg_assert_contains('$map = pg_catalog_group_map();', $group, 'a live group only');
 
 	// The links tree draws them only from that answer, under its names.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js');
 	pg_assert_contains('self.drawShortcuts(lists, json.shortcuts);', $js, 'drawn from the answer');
 	pg_assert_contains('line.appendChild(self.link(id, icon, names[id], \'\'));', $js, 'under the server\'s name');
 
 	// So does the explorer screen's own pane, which is the menu panel there.
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("body: JSON.stringify({ action: 'explorer_side', token: (typeof window.software_token !== 'undefined') ? window.software_token : '', area: state.area, node_ids: [], shortcut_ids: ids.slice(0, 50) })", $explorer, 'the screen asks the same action');
 	pg_assert_contains("if (!shortcutsChecked || !(id > 0) || !shortcutNames[id]) { return; }", $explorer, 'and draws only what it confirmed');
 	pg_assert_contains("json.shortcuts.forEach(function (entry) { shortcutNames[entry.id] = String(entry.name); });", $explorer, 'adding to what the page itself showed');
@@ -244,7 +244,7 @@ function test_explorer_side_pinned_and_recent_are_checked_by_the_server()
 
 function test_explorer_side_links_tree_shows_failures_and_batches()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/explorer_side.js');
 
 	// Only words the server sent are shown; a dropped connection or a page
 	// that was not JSON gets the box's own message.
@@ -261,10 +261,10 @@ function test_explorer_tree_menu_keeps_the_drawer_while_it_edits()
 {
 	// The drawer's closer leaves alone a click from a layer of the menu
 	// (Rename from the tree's menu edits a row inside the drawer).
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains("if (e.target && e.target.closest && e.target.closest('[data-pg-menu-hold]')) {\n                return;", $js, 'the drawer stays for the tree menu');
 
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("case 'tree_open': if (node) { treeMakeWay(); load(node.id, highlightTree); } break;", $explorer, 'Open folder makes way like a row click');
 	pg_assert_contains('showTreeMenu(fakeEvent, treeNodeFromRow(row));', $explorer, 'long press offers Unpublish on a published group');
 	pg_assert_contains('-webkit-user-select: none; user-select: none; }', $explorer, 'no text selection on a long press in Safari');
@@ -273,7 +273,7 @@ function test_explorer_tree_menu_keeps_the_drawer_while_it_edits()
 function test_frame_tour_names_the_navigator_screens()
 {
 	pg_assert_same('shell.6', PG_TOUR_SHELL_KEY, 'seen once more');
-	pg_assert_contains("On the Workspace, File Manager and Catalog Manager screens their own way around is in the menu, so there it only narrows it to its icons and back.", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/tour.php'), 'the menu step says what the button does there');
+	pg_assert_contains("On the Workspace, File Manager and Catalog Manager screens their own way around is in the menu, so there it only narrows it to its icons and back.", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/tour.php'), 'the menu step says what the button does there');
 }
 
 function test_explorer_side_tree_has_finger_sized_arrows_on_touch()
@@ -282,7 +282,7 @@ function test_explorer_side_tree_has_finger_sized_arrows_on_touch()
 	// a branch landed on the link and left the page. On a touch screen the
 	// rows and arrows of both trees in the menu (the links tree and the
 	// explorer's own, moved in) are of a finger's size.
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$rule = "@media (pointer: coarse) {\n  #menu .pg-explorer-side .tree-row {\n    min-height: 2.75rem;\n  }\n  #menu .pg-explorer-side .tree-toggle {\n    width: 2rem;\n    height: 2rem;";
 
 	pg_assert_contains($rule, $css, 'rows of 44 px and arrows of 32 px on touch');

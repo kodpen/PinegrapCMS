@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _parts_node($type, $props, $children = array())
 {
 	return array('type' => $type, 'props' => $props, 'children' => $children);
@@ -202,7 +204,7 @@ function test_widget_parts_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));

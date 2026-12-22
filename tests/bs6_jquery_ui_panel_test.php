@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function bs6_jquery_ui_panel_test_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // A jQuery UI widget or helper called on a jQuery object, or the $.ui and
@@ -100,7 +102,7 @@ function test_bs6_jquery_ui_panel_css_styles_no_ui_class()
 {
 	// Comments may still name jQuery UI; only selectors count. A selector is
 	// the text before a "{", so property values (url(), var()) are skipped.
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
 	preg_match_all('/(?:^|[{};])\s*([^{};]+)\{/', $css, $selectors);
 	$found = array();

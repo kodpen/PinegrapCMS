@@ -20,11 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_side_chats_test_source($file = 'assets/js/workspace_side.js')
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // One function of the script's top level, from its line to the closing

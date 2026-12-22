@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 function campaign_profiles_import_hunt_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
 }
 
 // A plain text body is one cell; written unquoted over 100,000 bytes,
@@ -129,7 +130,7 @@ function test_campaign_profiles_import_refuses_name_two_profiles_share()
 // as the API asks (pg_email_campaign_profile_owner_access_problem()).
 function test_campaign_profiles_import_refuses_missing_trigger_item()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	$start = strpos($source, 'function pg_email_campaign_profile_access_problem(');
 	$end = strpos($source, "\n}\n", $start);
 	$body = substr($source, $start, $end - $start);

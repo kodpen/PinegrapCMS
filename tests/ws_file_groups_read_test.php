@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
 
 function test_ws_file_group_target_id_lands_on_the_head()
@@ -84,7 +85,7 @@ function test_ws_file_group_counted_sql_is_empty_before_the_column()
 function test_ws_file_group_rules_are_wired()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	};
 	$messages = $read('messages.php');
 

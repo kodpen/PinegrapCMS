@@ -195,7 +195,7 @@ function test_workspace_side_payload_is_empty_for_anybody_outside_the_team()
 
 function test_workspace_side_strings_cover_the_renderer()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	preg_match_all("/\\bt\\('([a-z_]+)'/", $script, $used);
 
@@ -235,7 +235,7 @@ function test_workspace_side_keys_follow_the_layout()
 // channel's header).
 function test_workspace_side_head_is_one_search_field()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	pg_assert_false(strpos($script, "t('search_messages')") !== false, 'no message search input');
 	pg_assert_false(strpos($script, 'ws-side-foot') !== false, 'no sticky foot');
@@ -299,7 +299,7 @@ function test_workspace_side_discussions_come_in_one_order()
 // was drawn as an upright oval against the menu's edge.
 function test_workspace_side_head_tools_are_round()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/#menu \.pg-menu-panel-head \.ws-side-head-tools \.ws-side-tool \{[^}]*width: 1\.75rem;[^}]*height: 1\.75rem;[^}]*\}/', $css), 'the head buttons are squares');
 	pg_assert_false((bool) preg_match('/\.ws-side-head-tools \.ws-side-tool \{[^}]*width: 1\.625rem;/', $css), 'no narrowed, taller-than-wide button');
@@ -309,7 +309,7 @@ function test_workspace_side_head_tools_are_round()
 // of the list.
 function test_workspace_side_new_group_keeps_its_place()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$add = strpos($script, "'section-add:channels'");
 	$menu = strpos($script, "{ icon: 'bi-folder-plus', label: t('grp_new'), action: function () { hooks.newGroup(); } }");
 
@@ -323,8 +323,8 @@ function test_workspace_side_new_group_keeps_its_place()
 // channel's dot in the place of its count.
 function test_workspace_side_rows_carry_their_marks()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('span', 'pg-icon-tile ws-side-ch-tile'", $script, 'channelIcon() draws the look\'s icon tile');
 	pg_assert_true((bool) preg_match('/\.ws-menu-side \.ws-side-ch-tile \{[^}]*width: 18px;[^}]*height: 18px;/', $css), 'an 18 px tile');
@@ -348,7 +348,7 @@ function test_workspace_side_rows_carry_their_marks()
 	pg_assert_contains("draftFresh(window.localStorage.getItem(draftKey(data.draft.site, data.draft.me, channelId, threadId))", $script, 'the row reads the composer\'s slot');
 	pg_assert_contains("window.addEventListener('storage'", $script, 'another tab\'s draft redraws the row');
 	pg_assert_contains("'draft'    => array('site' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php', 'me' => (int) \$viewer['id'])", pg_test_function_source('ws_side_payload'), 'the payload names the site and the reader as the key needs them');
-	pg_assert_contains("'api_url'      => \$base . 'api.php'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the same site the composer\'s config gives');
+	pg_assert_contains("'api_url'      => \$base . 'api.php'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the same site the composer\'s config gives');
 
 	// The pinned part's hairline; section names without capitals.
 	pg_assert_true((bool) preg_match('/\.ws-menu-side \.ws-side-pinned:not\(:last-child\) \{[^}]*border-bottom: 1px solid/', $css), 'a hairline under the pinned channels');
@@ -358,7 +358,7 @@ function test_workspace_side_rows_carry_their_marks()
 // The script's channelLink(), the row of a channel.
 function workspace_side_test_channel_link()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$start = strpos($script, '        function channelLink(channel, box, sortable, shutThreads) {');
 	pg_assert_true($start !== false, 'channelLink() is found');
 
@@ -378,7 +378,7 @@ function test_workspace_side_channel_row_keeps_focus()
 // had no tooltip, so a long name could not be read in the list.
 function test_workspace_side_cut_names_show_whole()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$row = workspace_side_test_channel_link();
 
 	pg_assert_contains("node.title = channel.name;", $row, 'the channel\'s name in its tooltip');
@@ -391,14 +391,14 @@ function test_workspace_side_cut_names_show_whole()
 // can join.
 function test_workspace_side_join_row_is_a_fold()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	pg_assert_contains("var joinOpen = !!readKept('ws-side-open').join;", $script, 'the fold is kept in ws-side-open');
 	pg_assert_contains("writeKept('ws-side-open', 'join', !joinOpen);", $script);
 	pg_assert_contains("t('side_join', others.length)", $script, 'it counts the channels behind it');
 	pg_assert_contains("others.filter(function (channel) { return now.channel === channel.id; })", $script, 'closed, the open channel still shows');
 	pg_assert_contains("typeof hooks.joinChannel === 'function'", $script, 'Join only on the channel screen');
-	pg_assert_contains("api('ws_channel_join', { channel_id: channel.id })", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	pg_assert_contains("api('ws_channel_join', { channel_id: channel.id })", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 	pg_assert_same(lang('Search or go to'), ws_side_js_strings()['side_find'] ?? '', 'the search field\'s words');
 	pg_assert_same(lang(array('string' => '{var:1} channels you could join', 'vars' => '{1}')), ws_side_js_strings()['side_join'] ?? '');
 }
@@ -408,7 +408,7 @@ function test_workspace_side_join_row_is_a_fold()
 // to click it. Marks holding Join stay while the row is pointed at.
 function test_workspace_side_join_stays_while_pointed_at()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("marks.classList.add('ws-side-marks-join');", workspace_side_test_channel_link(), 'the marks say they hold Join');
 	pg_assert_contains('.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks:not(.ws-side-marks-join) {', $css, 'pointing hides only marks without Join');
@@ -420,8 +420,8 @@ function test_workspace_side_join_stays_while_pointed_at()
 // button in the list, and no step points at an entry the list has lost.
 function test_workspace_tour_plays_from_the_channel_header()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$tour = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_tour.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$tour = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_tour.js');
 
 	preg_match('/\n        drawCenter: function \(\) \{\n(.*?)\n        \},\n/s', $js, $center);
 	preg_match('/\n        channelMenu: function \(\) \{\n(.*?)\n        \},\n/s', $js, $menu);
@@ -486,7 +486,7 @@ function test_workspace_side_payload_carries_the_notices()
 	pg_assert_contains("\$menu_items[23]['badge'] = (\$ws_menu_talks ? 0 : ws_notice_count((int) \$user['id'], \$ws_menu_rights)) + ws_direct_unread_count((int) \$user['id'])\n                + ((\$menu_chat !== null) ? (int) \$menu_chat['badge'] : 0);", $slot, 'the badge is the placed notices (cells included), the direct messages\' unread and the chat\'s');
 
 	// The channel screen keeps the sum as the list does.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_false(strpos($js, 'BOOT.inbox') !== false, 'the channel screen no longer reads BOOT.inbox');
 	pg_assert_contains('notices: BOOT.notices || 0', $js, 'the list gets the sum from the screen');
 	pg_assert_same(2, substr_count($js, "BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));\n                        item.notices = 0;"), 'a channel or a discussion opened lowers the sum at once');
@@ -497,7 +497,7 @@ function test_workspace_side_payload_carries_the_notices()
 // no notification stays quiet, and the screen reader hears both.
 function test_workspace_side_cell_shows_its_notifications()
 {
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$cell = substr($side, strpos($side, 'function navCell(item, active, count, notices) {'));
 	$cell = substr($cell, 0, strpos($cell, "\n        }\n"));
 
@@ -527,14 +527,14 @@ function test_workspace_side_cell_shows_its_notifications()
 	);
 
 	foreach ($sources as $file => $calls) {
-		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+		$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 		foreach ($calls as $call) {
 			pg_assert_contains($call, $code, $file . ' answers its cell');
 		}
 	}
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-menu-side .ws-side-cell-count.ws-side-cell-notice', $css);
 	pg_assert_false(strpos($css, 'ws-side-cell-due') !== false);

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The addresses are built from PATH, the host and the organization's name,
 // constants other tests define for themselves, so each install shape is read
 // in a process of its own. The process prints what the page relies on as
@@ -91,7 +93,7 @@ function claude_connect_page_test_read($path, $name, $well_known = '')
 // address the site names in its 401 answers.
 function claude_connect_page_test_router_takes($name)
 {
-	$router = (string)file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$router = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
 
 	if (!preg_match("/preg_match\\('(#\\^\\\\\\.well-known\\/\\(oauth-authorization-server[^']*)'/", $router, $match)) {
 		return false;
@@ -141,7 +143,7 @@ function test_claude_connect_page_reads_a_site_in_a_folder()
 // answered with it too.
 function test_claude_connect_page_answer_is_open_to_any_origin()
 {
-	$endpoints = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/oauth/endpoints.php');
+	$endpoints = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/oauth/endpoints.php');
 
 	foreach (array('pg_oauth_send', 'pg_oauth_preflight') as $function) {
 		$start = strpos($endpoints, 'function ' . $function . '(');

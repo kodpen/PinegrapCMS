@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function ws_frame_css_source()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of the first rule whose selector list ends with $selector.
@@ -75,7 +77,7 @@ function test_ws_frame_screens_use_the_shell()
 	$root = dirname(__DIR__) . '/pinegrap/';
 
 	foreach (glob($root . 'workspace_*.php') as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		if (strpos($source, '<main id="content"') === false) {
 			continue;
@@ -143,7 +145,7 @@ function test_ws_frame_channel_view_has_no_foot()
 	pg_assert_contains('display: none !important;', ws_frame_css_rule($source, 'body.workspace_channels .software-content:not(:has(.ws-home)) > #footer'));
 	pg_assert_contains('height: calc(100vh - var(--pg-navbar-h));', ws_frame_css_rule($source, "\n.ws-app:not(:has(.ws-home))"));
 
-	$footer = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$footer = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 	pg_assert_true(preg_match('/function output_footer\(\$properties = false\)\s*\{\s*\$output_software_labeling = \'\';\s*if \(PRIVATE_LABEL != true\)/', $footer) === 1, 'output_footer() decides its lines by private label alone');
 }
 

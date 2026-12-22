@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The pattern a file checks the filter it returns to with.
  *
@@ -24,7 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function page_list_hunt_test_return_pattern($file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$found = preg_match("~preg_match\\('(/[^']+/)', \\\$_GET\\['filter'\\]\\)~", $source, $match);
 
 	pg_assert_same(1, $found, $file . ' checks the filter it returns to');
@@ -36,7 +38,7 @@ function test_page_list_hunt_every_view_survives_the_seo_tools_return()
 {
 	// Every view the list offers, read from its definitions, so a view
 	// added later is checked too. Missing H1 Heading is seo_no_h1.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
 	preg_match_all("~\\\$filters\\['([a-z0-9_]+)'\\] = array\\(~", $source, $seo_views);
 	preg_match_all("~\n        '([a-z0-9_]+)' => array\\(lang\\(~", $source, $views);
 	$names = array_merge($views[1], $seo_views[1]);
@@ -57,7 +59,7 @@ function test_page_list_hunt_every_view_survives_the_seo_tools_return()
 
 function test_page_list_hunt_query_failure_is_translated()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_pages.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_pages.php');
 
 	pg_assert_same(0, substr_count($source, "output_error('Query failed.')"), 'no untranslated failure text');
 	pg_assert_contains("output_error(lang('Query failed.'))", $source);

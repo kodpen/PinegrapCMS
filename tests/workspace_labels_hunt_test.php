@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
 
 // The name rule of ws_label_names_same() over a list of names.
@@ -34,7 +35,7 @@ function test_workspace_labels_hunt_name_in_use()
 // SQL LOWER(), which leaves İade and iade two names.
 function test_workspace_labels_hunt_restore_uses_name_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
 	$start = strpos($source, 'function ws_label_archive(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -46,7 +47,7 @@ function test_workspace_labels_hunt_restore_uses_name_rule()
 // the callers stop on it instead of answering the label as saved.
 function test_workspace_labels_hunt_failed_write_is_refused()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
 	$start = strpos($source, 'function ws_label_save(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -54,7 +55,7 @@ function test_workspace_labels_hunt_failed_write_is_refused()
 	pg_assert_true(strpos($body, '=== false') !== false, 'the query\'s false is read');
 	pg_assert_same(lang('The label could not be saved.'), ws_label_error_text('save_failed'), 'its sentence');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 	$start = strpos($api, 'function ws_api_labels_update(');
 	$update = substr($api, $start, strpos($api, "\n}\n", $start) - $start);
 

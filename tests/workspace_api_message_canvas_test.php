@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -91,7 +93,7 @@ function test_workspace_api_message_canvas_is_on_the_file()
 	pg_assert_same('WorkspaceMessageCanvas?', $schema['canvas'] ?? null);
 	pg_assert_same(array('version' => 'integer', 'picture' => 'string'), ws_api_message_canvas_schema());
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 	pg_assert_contains("'WorkspaceMessageCanvas'    => 'ws_api_message_canvas_schema',", $source);
 }
@@ -100,13 +102,13 @@ function test_workspace_api_message_canvas_is_on_the_file()
 // its own.
 function test_workspace_api_message_canvas_is_read_once_for_a_page()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 	pg_assert_contains('$canvases = function_exists(\'ws_canvas_message_states\') ? ws_canvas_message_states(ws_api_message_canvas_file_ids($rows)) : array();', $source);
 	pg_assert_contains('$checks, $forwards, $group_cards, $canvases, $link_previews', $source);
 	pg_assert_contains('ws_canvas_message_states(ws_api_message_canvas_file_ids(array($row)))', $source);
 
-	$canvas = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
+	$canvas = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
 
 	pg_assert_true(preg_match('/function ws_canvas_message_states\(.*?\n}\n/s', $canvas, $match) === 1, 'the batch is found');
 	pg_assert_same(1, substr_count($match[0], 'db_items('), 'one query for each slice');
@@ -120,7 +122,7 @@ function test_workspace_api_message_canvas_is_read_once_for_a_page()
 // the picture drawn by a browser are.
 function test_workspace_api_message_canvas_edit_touches_the_message()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 
 	pg_assert_true(preg_match('/function ws_api_canvas_edit_keep\(.*?\n}\n/s', $source, $keep) === 1, 'the keeping is found');
 	pg_assert_true(strpos($keep[0], 'pg_image_editor_canvas_keep(') < strpos($keep[0], "ws_message_touch((int) \$message['id']);"), 'after the version is kept');

@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one function of workspace_editor.js, from its line to the
 // closing brace at its own indent.
 function workspace_editor_join_marks_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	pg_assert_true($start !== false, $name . ' is found');

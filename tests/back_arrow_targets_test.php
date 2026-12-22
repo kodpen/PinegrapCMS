@@ -16,10 +16,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The 'cancel' line of a screen, or '' when it prints no arrow.
 function back_arrow_targets_cancel_line($file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match("/'cancel'\\s*=>[^\\n]*/", $source, $match) ? $match[0] : '';
 }
@@ -79,7 +81,7 @@ function test_back_arrow_referral_sources_has_none()
 // Every 'cancel' line of a screen (Edit Field prints one per branch).
 function back_arrow_targets_cancel_lines($file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	preg_match_all("/'cancel'\\s*=>[^\\n]*/", $source, $matches);
 
@@ -97,7 +99,7 @@ function test_back_arrow_fields_keep_form_type_and_send_to()
 			pg_assert_contains("'url' => \$pg_back_arrow_url", $line, $file . ' arrow uses the url built like its Save');
 		}
 
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("\$pg_back_arrow_url = 'view_fields.php?' . \$form_type_identifier_id . '=' . urlencode(", $source, $file . ' goes back to the fields of its form');
 		pg_assert_contains(". pg_field_form_express_query(\$page_type, \$form_type) . '&send_to=' . urlencode(", $source, $file . ' keeps the Express Order form type and send_to like its Save');
@@ -106,7 +108,7 @@ function test_back_arrow_fields_keep_form_type_and_send_to()
 
 function test_back_arrow_visit_details_goes_to_its_report()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor.php');
 
 	pg_assert_contains("'url' => \$pg_back_arrow_url", back_arrow_targets_cancel_line('view_visitor.php'), 'Visit Details arrow goes to its breadcrumb parent');
 	pg_assert_contains("\$pg_back_arrow_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_visitor_report.php?id=' . (int) \$_GET['visitor_report_id']", $source, 'Visit Details goes back to the Visitor Report that opened it');
@@ -138,14 +140,14 @@ function test_back_arrow_replaces_back_to_list_copies()
 	);
 
 	foreach ($screens as $file => $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains($screen[0], implode("\n", back_arrow_targets_cancel_lines($file)), $file . ': the arrow goes back');
 		pg_assert_contains("'breadcrumb'", $source, $file . ': a breadcrumb shows the parent');
 		pg_assert_false(strpos($source, $screen[1]) !== false, $file . ': no back-to-list copy');
 	}
 
-	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_calendar.php'), 'workspace_calendar_feed.php') !== false, 'workspace_calendar.php: no bottom link');
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_calendar.php'), 'workspace_calendar_feed.php') !== false, 'workspace_calendar.php: no bottom link');
 }
 
 // An arrow that replaced a named back-to-list button names where it goes:
@@ -180,10 +182,10 @@ function test_back_arrow_names_its_destination()
 
 	// The receipt form's refusal page goes back to the invoice it refused;
 	// the form itself drops what was typed, so its arrow stays "Cancel".
-	$receipt_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+	$receipt_form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 	pg_assert_contains('\'url\' => $invoice_url, \'title\' => lang(\'Back to the invoice\')', $receipt_form, 'add_erp_receipt.php: the refusal arrow names the invoice');
 	pg_assert_false(strpos($receipt_form, "lang('Back to the invoice') . '</a>") !== false, 'add_erp_receipt.php: no back-to-invoice button beside the arrow');
 
-	$wtables = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	$wtables = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 	pg_assert_contains("'url' => \$self_url, 'title' => lang('All tables')", $wtables, 'workspace_wtables.php: the arrow names the table list');
 }

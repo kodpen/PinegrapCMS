@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _list_search_controls_box($uri, $get, $query)
 {
 	$saved_get = $_GET;
@@ -56,7 +58,7 @@ function test_search_box_keeps_page_on_index_php()
 
 function _list_search_controls_fn($file, $name)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", (int) $start + 10);
@@ -81,7 +83,7 @@ function test_list_widgets_use_the_named_controls()
 	pg_assert_contains("h(lang('Price')) . ':", $price);
 	pg_assert_false(strpos($catalog . $price, 'Fiyat') !== false || strpos($catalog . $price, 'Uygula') !== false, 'no fixed Turkish text');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true(substr_count($src, '_pg_sw_search_box_html($query_param, $search_query, $search_label, $search_width_cls, $page_param)') === 1, 'form list prints the shared box');
 }
 

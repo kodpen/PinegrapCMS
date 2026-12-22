@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_palette_keyboard_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // The body of a top-level `function <name>(` in style_designer.js, up to the
@@ -102,7 +104,7 @@ function test_designer_palette_keyboard_tip_on_focus()
 
 function test_designer_palette_keyboard_focus_ring()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('.sd-drag-item:focus-visible', $css, 'row ring');
 	pg_assert_contains('.sd-category-toggle:focus-visible', $css, 'header ring');

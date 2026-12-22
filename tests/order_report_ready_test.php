@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
 
 // Every entry carries its key, screen, title, levels, filters and period.
@@ -65,8 +66,8 @@ function test_ready_report_requested_reads_the_parameter()
 function test_ready_reports_levels_exist_on_the_screen()
 {
 	$screens = array(
-		'order_report' => (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php'),
-		'visitor_report' => (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php'),
+		'order_report' => (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php'),
+		'visitor_report' => (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor_report.php'),
 	);
 
 	foreach (pg_ready_reports() as $key => $report) {
@@ -156,13 +157,13 @@ function test_ready_report_sales_by_region_levels()
 	pg_assert_same(array('billing_country', 'billing_state'), array_column($report['levels'], 'by'));
 	pg_assert_same(array('total', 'total'), array_column($report['levels'], 'order'));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 
 	pg_assert_contains("\$summarize_by_options[lang('Billing State')] = 'billing_state';", $screen, 'billing state level');
 	pg_assert_contains("\$summarize_by_options[lang('Billing Country')] = 'billing_country';", $screen, 'billing country level');
 
 	// The card reads the same two columns.
-	$map = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+	$map = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
 
 	pg_assert_contains("orders.billing_country,\n            orders.billing_state,", $map, 'the card groups by the billing address');
 }
@@ -172,7 +173,7 @@ function test_ready_report_sales_by_region_levels()
 function test_ready_report_sales_by_region_counts_the_cards_orders()
 {
 	$report = pg_ready_reports()['sales_by_region'];
-	$map = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+	$map = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
 
 	pg_assert_contains("WHERE orders.status IN ('complete', 'exported')", $map, 'the card\'s statuses');
 
@@ -256,7 +257,7 @@ function test_ready_report_url()
 // entry, filters with their dynamic values; otherwise the plain defaults.
 function test_order_report_screen_opens_a_ready_report()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 
 	pg_assert_contains("\$ready_report = isset(\$_GET['id']) ? null : pg_ready_report_requested(\$_GET['ready'] ?? null, 'order_report');", $source, 'read once, an id wins');
 
@@ -287,7 +288,7 @@ function test_order_report_screen_opens_a_ready_report()
 // link still opens the orders list.
 function test_sales_map_card_see_all_opens_sales_by_region()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/salesmap.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/salesmap.php');
 
 	pg_assert_contains("'url'        => pg_ready_report_url('sales_by_region'),", $source);
 	pg_assert_same(0, substr_count($source, "'view_order_report.php'"), 'no plain new report link');
@@ -300,7 +301,7 @@ function test_sales_map_card_see_all_opens_sales_by_region()
 // form posts no id and no ready key, and the saved report opens by its id.
 function test_order_report_screen_strip_days_and_save()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 
 	pg_assert_contains("\$ready_days = (\$ready_report === null) ? 0 : pg_ready_report_days(\$_GET['days'] ?? null);", $source);
 	pg_assert_contains('$default_filters = pg_ready_report_filters($ready_report);', $source);
@@ -330,6 +331,6 @@ function test_order_report_saved_range_keeps_the_period_on_screen()
 	pg_assert_same(array(0 => $range), pg_order_report_saved_range(array(0 => $range), 0), 'no id, nothing changes');
 	pg_assert_same(array(), pg_order_report_saved_range(null, 41), 'no session yet');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 	pg_assert_true(strpos($src, "\$_SESSION['software']['ecommerce']['view_order_report'] = pg_order_report_saved_range(\$_SESSION['software']['ecommerce']['view_order_report'] ?? array(), \$id);") !== false, 'the screen carries it on create');
 }

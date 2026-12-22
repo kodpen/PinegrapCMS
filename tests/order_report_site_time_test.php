@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_order_report_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order_report.php');
 }
 
 // The Date filter operand and the three day groupings use the helper.
@@ -28,7 +30,7 @@ function test_order_report_reads_days_in_site_time()
 	$source = pg_test_order_report_source();
 
 	pg_assert_contains("\$operand_1 = pg_order_report_filter_column(\$filter['field'], \$site_time_from, \$site_time_to);", $source, 'Date filter');
-	pg_assert_contains("return pg_site_time_sql('orders.order_date', '%Y-%m-%d', \$from, \$to);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_report.php'), 'Date filter column');
+	pg_assert_contains("return pg_site_time_sql('orders.order_date', '%Y-%m-%d', \$from, \$to);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_report.php'), 'Date filter column');
 	pg_assert_contains('function get_summarize_by_column($summarize_by, $from = null, $to = null)', $source, 'same signature as the visitor report');
 	pg_assert_contains("case 'year': return pg_site_time_sql('orders.order_date', '%Y', \$from, \$to);", $source, 'year grouping');
 	pg_assert_contains("case 'month': return pg_site_time_sql('orders.order_date', '%m', \$from, \$to);", $source, 'month grouping');

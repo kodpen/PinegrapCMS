@@ -39,7 +39,7 @@ function mail_menu_pin_test_function($name)
 function mail_menu_pin_test_translated($key)
 {
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
-		$shard = json_decode((string) file_get_contents($file), true);
+		$shard = json_decode((string) pg_test_read_source($file), true);
 
 		if (is_array($shard) && isset($shard[$key]) && ($shard[$key] !== '')) {
 			return true;

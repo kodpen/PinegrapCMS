@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 
 // The part of a source file from $start up to $end (or the end of the file).
@@ -106,7 +107,7 @@ function test_ws_upload_request_file_part_refused()
 // and both doors store the bytes with the function base64 reaches too.
 function test_ws_upload_receivers_share_one_check()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$attach = ws_attachment_upload_test_between($actions, "case 'ws_attach':", "case 'ws_library_channels':");
 	$note = ws_attachment_upload_test_between($actions, "case 'ws_note_file':", "case 'ws_note_claude':");
 
@@ -115,13 +116,13 @@ function test_ws_upload_receivers_share_one_check()
 	pg_assert_contains('ws_upload_request_file($request)', $note, 'ws_note_file reads the request through the shared reader');
 	pg_assert_contains('ws_note_file_store_bytes(', $note, 'ws_note_file stores the bytes');
 
-	$files = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
+	$files = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 	$reader = ws_attachment_upload_test_between($files, 'function ws_upload_request_file(', "\n}\n");
 
 	pg_assert_contains('ws_upload_part_error(', $reader, 'the reader checks a part');
 	pg_assert_contains('ws_upload_form_max_bytes()', $reader, 'with the form limit');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	$input = ws_attachment_upload_test_between($api, 'function ws_api_upload_input(', "\n}\n");
 
 	pg_assert_contains('ws_upload_part_error(', $input, 'the API checks a part the same way');
@@ -132,7 +133,7 @@ function test_ws_upload_receivers_share_one_check()
 	pg_assert_contains("'max'     => ws_upload_form_max_bytes()", ws_attachment_upload_test_between($files, 'function ws_upload_browser_rules(', "\n}\n"), 'the form limit');
 
 	// api.php reads a multipart body's fields as the request.
-	$entry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api.php');
+	$entry = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api.php');
 
 	pg_assert_contains('multipart/form-data', $entry, 'api.php knows a form body');
 }
@@ -141,7 +142,7 @@ function test_ws_upload_receivers_share_one_check()
 // progress and can be aborted; no file is read into base64 on them.
 function test_ws_attachment_doors_use_the_shared_upload()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$helper = ws_attachment_upload_test_between($js, '    function apiUpload(', "\n    }\n");
 
 	pg_assert_contains('new XMLHttpRequest()', $helper, 'XMLHttpRequest');

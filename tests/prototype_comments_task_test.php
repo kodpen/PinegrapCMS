@@ -96,19 +96,19 @@ function test_proto_comment_task_opens_a_task_of_its_own_as_the_designer()
 
 function test_proto_comment_task_action_is_designers_only_and_clean()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 
 	pg_assert_true(strpos($source, "case 'proto_comment_task':") !== false, 'an action of the designer');
 	pg_assert_true(!preg_match("/content_ok = array\([^)]*'proto_comment_task'/s", $source), 'not opened to a content operator');
 	pg_assert_true(strpos($source, "'task'   => pg_proto_comment_task_offered_to(\$user)") !== false, 'the list says whether the button is offered');
 
-	$cache = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+	$cache = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 	pg_assert_true(strpos($cache, "'proto_comment_task'") !== false, 'clean for the page cache');
 }
 
 function test_proto_comment_task_button_only_where_offered()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
 
 	pg_assert_true(strpos($part, "if (typeof res.task === 'boolean') S.task = res.task;") !== false, 'the part reads the offer from the list');
 	pg_assert_true((bool) preg_match('/S\.task && !resolved && page\.name !== \'\'/', $part), 'the button only where offered, on an open thread of a page that is there');

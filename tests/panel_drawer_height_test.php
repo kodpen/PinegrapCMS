@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_panel_drawer_height_follows_the_seen_window()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$vh = '.software-sidebar {' . "\n" . '  top: calc(var(--pg-navbar-h) - 1px);' . "\n" . '  height: calc(100vh - var(--pg-navbar-h) + 1px);';
 	$dvh = '@supports (height: 100dvh) {' . "\n" . '  .software-sidebar {' . "\n" . '    height: calc(100dvh - var(--pg-navbar-h) + 1px);';
 
@@ -34,7 +36,7 @@ function test_panel_drawer_height_follows_the_seen_window()
 // menu in every panel, and the Workspace's search sticks under it.
 function test_panel_drawer_height_panel_head_sticks_above_the_search()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('#menu .pg-menu-panel.is-open > .pg-menu-panel-head {' . "\n" . '  position: sticky;' . "\n" . '  top: -0.5rem;' . "\n" . '  z-index: 3;', $css, 'the open panel\'s head sticks at the menu\'s top edge');
 	pg_assert_contains('#ws-menu-side .ws-side-head {' . "\n" . '  position: sticky;' . "\n" . '  top: 2rem;', $css, 'the Workspace search sticks under the head');

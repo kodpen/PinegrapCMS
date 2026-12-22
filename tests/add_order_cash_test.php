@@ -16,10 +16,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of add_order.js, cut out of the file.
 function add_order_cash_test_function($name)
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
 	$from = strpos($source, '    function ' . $name . '(');
 	pg_assert_true($from !== false, $name . '() is in add_order.js');
 	$to = strpos($source, "\n    }\n", $from);

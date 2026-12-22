@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _page_bundles_screen_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/page_bundles.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/page_bundles.php');
 }
 
 function test_page_bundle_status_label_and_theme()
@@ -184,5 +186,5 @@ function test_page_bundles_screen_tables_fit_a_phone()
 	$source = _page_bundles_screen_source();
 
 	pg_assert_same(2, substr_count($source, 'pg-card-table pg-card-table-fit'), 'both tables hide their wide columns on a phone instead of scrolling sideways');
-	pg_assert_contains('.pg-card-table.pg-card-table-fit', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), 'the rule that lets them');
+	pg_assert_contains('.pg-card-table.pg-card-table-fit', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), 'the rule that lets them');
 }

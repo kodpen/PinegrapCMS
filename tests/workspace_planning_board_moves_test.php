@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // A function of the script by its name and its indent, whole.
@@ -131,8 +132,8 @@ function test_workspace_planning_board_clashes_read_the_boards_days_and_tasks()
 		pg_assert_same(array('from' => '2030-01-07', 'to' => '2030-01-20', 'agent_channels' => 'only'), $range, 'fourteen days east of the date line too');
 	}
 
-	$schedule = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
+	$schedule = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
 	$start = strpos($schedule, "\nfunction ws_conflicts(");
 	pg_assert_contains('ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels)', substr($schedule, $start, strpos($schedule, "\n}\n", $start) - $start), 'agent channels\' tasks are left out as on the board');
-	pg_assert_contains("ws_conflicts(\$viewer, \$from, \$to, ws_agent_channel_mode(\$request['agent_channels'] ?? ''))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the action says which');
+	pg_assert_contains("ws_conflicts(\$viewer, \$from, \$to, ws_agent_channel_mode(\$request['agent_channels'] ?? ''))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the action says which');
 }

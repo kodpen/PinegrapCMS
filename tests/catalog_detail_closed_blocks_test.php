@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function catalog_closed_blocks_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of the named function, up to the next function at the same indentation.
@@ -192,7 +194,7 @@ function test_catalog_closed_blocks_breadcrumb_editor()
 // in the payment_methods body of a product page.
 function test_catalog_closed_blocks_payment_rows()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'payment_method_rows' => function_exists('pg_civ_payment_method_rows')", $screen);
 	pg_assert_contains('pg_civ_payment_method_rows(_pg_civ_payment_settings(false))', $screen);
 

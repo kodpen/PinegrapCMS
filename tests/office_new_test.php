@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function office_new_test_path($kind)
 {
 	$path = tempnam(sys_get_temp_dir(), 'pg_office_new_test_');
@@ -160,12 +162,12 @@ function test_office_new_bytes_repeated()
 
 function test_office_new_doors()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$workspace = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("case 'explorer_create_office':\n            pg_explorer_handle_create_office(\$type, \$request, \$user);\n            break;", $explorer, 'the File Manager makes one');
 	pg_assert_contains("case 'explorer_create_office':", $panel, 'through the panel\'s explorer door');

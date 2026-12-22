@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -35,7 +37,7 @@ require_once(__DIR__ . '/helpers/language_map.php');
 function test_workspace_agents_card_heading()
 {
 	$reflection = new ReflectionFunction('ws_agents_settings_card');
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 	$card = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 
 	pg_assert_same(1, preg_match("~<span class=\"pg-title-section[^\"]*\">' \\. h\\(lang\\('([^']+)'\\)\\)~", $card, $heading), 'the card has a heading');
@@ -49,7 +51,7 @@ function test_workspace_agents_card_heading()
 	pg_assert_false(strpos($card, "lang('Agents')") !== false, 'never the real-estate template\'s key');
 
 	pg_assert_same('Danışmanlar', $turkish['Agents'] ?? null, 'the template\'s estate agents keep their wording');
-	pg_assert_contains("lang('Agents')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-realestate/pages_public.php'), 'and the template still asks for it');
+	pg_assert_contains("lang('Agents')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-realestate/pages_public.php'), 'and the template still asks for it');
 }
 
 function test_workspace_agent_handle_problem()
@@ -129,7 +131,7 @@ function test_workspace_channel_agent_enter_verdict()
 // that can add: taking an agent out is left to whoever may post.
 function test_workspace_channel_agent_enter_is_asked_by_the_panel_action()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_agents_panel.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_agents_panel.php');
 	$action = substr($panel, strpos($panel, 'function ws_channel_agents_action('));
 	$action = substr($action, 0, strpos($action, "\nfunction "));
 	$asked = strpos($action, 'ws_channel_agent_set_one(');
@@ -150,7 +152,7 @@ function test_workspace_channel_agent_enter_is_asked_by_the_panel_action()
 // removal either.
 function test_workspace_channel_agent_enter_is_asked_by_the_route()
 {
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
 	$set = substr($api, strpos($api, 'function ws_api_channel_agents_set('));
 	$set = substr($set, 0, strpos($set, "\nfunction "));
 
@@ -214,7 +216,7 @@ function test_workspace_agent_routes()
 	pg_assert_same('workspace:read', $routes['workspace.channels.agents.list']['scope']);
 	pg_assert_true(!empty($routes['workspace.channels.agents.set']['dry_run']) && !empty($routes['workspace.channels.agents.remove']['dry_run']), 'writes rehearse');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
 	$set = substr($source, strpos($source, 'function ws_api_channel_agents_set('));
 	pg_assert_true(strpos($set, 'ws_channel_agent_check(') < strpos($set, 'api_dry_run_stop('), 'the check runs before the rehearsal stops');
 	pg_assert_true(strpos($set, 'api_dry_run_stop(') < strpos($set, 'ws_channel_agent_save('), 'nothing is written in a rehearsal');
@@ -294,7 +296,7 @@ function test_workspace_agent_seen_words()
 
 function test_workspace_agent_caller_marks_seen()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 	$caller = substr($source, strpos($source, 'function ws_api_agent_caller('));
 	$caller = substr($caller, 0, strpos($caller, "\n}\n"));
 

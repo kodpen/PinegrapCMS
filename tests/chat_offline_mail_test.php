@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function chat_offline_mail_send_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 	$start = strpos($source, "\nfunction pg_chat_site_send(");
 	$end = strpos($source, "\nfunction ", $start + 1);
 

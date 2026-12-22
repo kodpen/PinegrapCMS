@@ -1022,6 +1022,7 @@
 - popover-orphaned-control.md: A hover popover or tooltip whose control is redrawn or removed while it shows is disposed at once by pgDropOrphanedTitlePopovers() in backend.src.js
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
+- private-label-hunt.md: Bug hunt of Private label branding (2026-12-22): where Pinegrap's own mark or name still showed, what read clean, what is left as an issue
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
 - product-ease-round.md: Ease round ER1 of the Product screen (Create/Edit Product, product_builder.php): what stopped the T-shirt job, the card order now, the barcode pointers, the field-name pin, what is left
 - product-ease-second-round.md: Product screen, second ease round ES6 (#15211): Barcode panel title, Details folded, quantity choices apart, send_to_page kept, what was not verified [decision: decisions-made-product-217.md]
@@ -1262,6 +1263,7 @@
 - toolbar-phone-fit.md: Toolbar filter forms capped to the bar (.pg-toolbar-filter), Edit Comment / Edit Theme File facts in the grow slot, Subscriptions date range wrapping at 375 px (#4264)
 - toolbar-tools-row-past-edge.md: A control of a screen toolbar's tools row that starts past the right edge at 390 px is the row scrolling sideways, not a fault; what a phone check of a bar counts as a fault [decision: here]
 - tour-auto-start-first-click.md: A guided tour opens on its own only while nobody has clicked or typed on the page and no dialog is open: the touched flag in pg_tour.js, why (#12594), and the explorer tour's start without a pause
+- tour-card-foot.md: The foot of the interface tour's card (pg_tour.css): the dots on one row, Skip, Back and Next step on the next, so long words in any panel language stay inside the card (#17673)
 - tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119) [decision: here]
 - tour-ring-and-sheet.md: Where the guided tour draws its ring (kept 4px inside the screen), when the phone sheet goes to the top, and why a late step callback does nothing once the tour moved on or closed
 - tour-watched-list.md: How a watched tour, a closed hint or a card's fold is written into user.tours_seen (pg_tour_mark()): one key per tour, a write that only lands on the list it was read from, retried on a clash

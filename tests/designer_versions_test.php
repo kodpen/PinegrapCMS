@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` with the part's API as `api`; its `out` comes back decoded.
 // Null when Node cannot run.
 function designer_versions_node($code)
@@ -33,7 +35,7 @@ function designer_versions_node($code)
 		return null;
 	}
 
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
 	$kit = 'var K = { _sdT: function (k, v) { var l = Array.isArray(v) ? v : [v]; return String(k).replace(/\{var(?::(\d+))?\}/g, function (m, n) { return String(l[n ? n - 1 : 0]); }); },'
 		. ' esc: function (s) { return String(s); } };';
 	$file = @tempnam(sys_get_temp_dir(), 'pgversions');
@@ -68,9 +70,9 @@ function test_designer_versions_entries()
 
 function test_designer_versions_core_hooks()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_true(strpos($js, "case 'version':  _pgVersionCall('start', key);") !== false, 'the tab menu starts or opens a version');
 	pg_assert_true(strpos($js, "case 'version-discard': _pgVersionCall('discard', key);") !== false, 'the draft\'s tab menu discards it');
@@ -87,7 +89,7 @@ function test_designer_versions_core_hooks()
 // lays the page as the site has it onto the live tab.
 function test_designer_versions_publish()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
 	$fn = substr($part, strpos($part, 'function publish('));
 
 	pg_assert_contains("K._pgApiPost('version_publish', { page_id: p.page_id, replace: replace ? 1 : 0, session_key: K._collabKey() })", $fn, 'with the editor\'s own lock key');
@@ -105,7 +107,7 @@ function test_designer_versions_publish()
 // gives each page.
 function test_designer_versions_lay_takes_the_base_hash()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
 	$lay = substr($part, strpos($part, 'function layStored('));
 	$lay = substr($lay, 0, strpos($lay, "\n    }\n") + 6);
 
@@ -113,7 +115,7 @@ function test_designer_versions_lay_takes_the_base_hash()
 	pg_assert_contains('p.baseHash = String(sp.baseHash)', $lay);
 	pg_assert_contains('layStored(p, got[1])', $part, 'a start lays the stored page the same way');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	$load = substr($panel, strpos($panel, "case 'page_load':"));
 	$load = substr($load, 0, strpos($load, "'page' => \$found"));
 	pg_assert_contains("\$found['baseHash'] = pg_page_base_hash(", $load);
@@ -145,8 +147,8 @@ function test_designer_versions_start_says_whether_the_draft_opened()
 // page it replaces, and the part draws the page on the site from it.
 function test_designer_versions_compare_with_the_replaced_page()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$cmp = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$cmp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
 
 	pg_assert_contains("case 'compare':  _sdCompareLive(p); break;", $js, 'the tab menu');
 	pg_assert_contains('_sdCompareLive(_pgActivePage());', $js, 'the command palette');

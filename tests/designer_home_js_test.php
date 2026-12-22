@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with window.PgDesignerHome loaded as H (the page part
 // of the script stops at once: there is no #sdh-config); its `out` comes
 // back decoded. Null when Node cannot run.
@@ -44,7 +46,7 @@ function designer_home_js_test_node($code)
 	}
 
 	$script = "var window = {}, document = { getElementById: function () { return null; } };\n"
-		. file_get_contents($file) . "\n"
+		. pg_test_read_source($file) . "\n"
 		. "var H = window.PgDesignerHome || {}, out = null;\n"
 		. $code . "\n"
 		. 'console.log(JSON.stringify(out));';
@@ -166,7 +168,7 @@ function test_designer_home_js_usage_line_cut()
 // however long the message is, and the message keeps its lines.
 function test_designer_home_confirm_body_scrolls()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($js, 'window.pgConfirm = function');
 	pg_assert_true($start !== false, 'pgConfirm is found');
 	$fn = substr($js, $start, 2500);
@@ -176,7 +178,7 @@ function test_designer_home_confirm_body_scrolls()
 	pg_assert_contains("'dialog pg-dialog-centered pg-confirm'", $fn, 'the dialog is a plain centred one');
 	pg_assert_contains('class="dialog-body pg-confirm-body"', $fn, 'the body carries its own class');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.pg-confirm-body\s*\{[^}]*white-space:\s*pre-line/', $css), 'the message keeps its lines');
 }
 
@@ -225,7 +227,7 @@ function test_designer_home_js_fill_keeps_dollar_signs()
 // keyboard would otherwise start again at the page's top.
 function test_designer_home_js_menu_row_returns_the_focus()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
 	$at = strpos($js, "menu.addEventListener('click'");
 	pg_assert_true($at !== false, 'the menu click handler is found');
 	$fn = substr($js, $at, 900);
@@ -236,7 +238,7 @@ function test_designer_home_js_menu_row_returns_the_focus()
 // name, as a deleted one is: a tile the search no longer matches leaves.
 function test_designer_home_js_rename_runs_the_search_again()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
 	$at = strpos($js, "sub_action: 'design_rename'");
 	pg_assert_true($at !== false, 'the rename request is found');
 	$fn = substr($js, $at, 1800);

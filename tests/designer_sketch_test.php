@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_sketch_test_source()
 {
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
@@ -48,7 +50,7 @@ function designer_sketch_test_node($script)
 		return null;
 	}
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
 	$js = designer_sketch_test_source();
 	$at = strpos($js, "\n    var SD_SKETCH = {");
 	$parts = (($at === false) ? '' : substr($js, $at, strpos($js, "\n", $at + 1) - $at))
@@ -292,7 +294,7 @@ function test_designer_sketch_more_rows()
 {
 	$rows = designer_sketch_test_js('function _sdSketchMoreRows(');
 	$fill = designer_sketch_test_js('function _sdSketchFill(');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("text: _sdT('Reference picture'), run: function () { _sdSketchPicChoose(frameId); }", $rows, 'one row without a picture');
 	pg_assert_contains("rows.push({ caption: _sdT('Reference picture') });", $rows, 'the caption with a picture');
@@ -349,7 +351,7 @@ function test_designer_sketch_feel()
 	$changed = designer_sketch_test_js('function _sdSketchChanged(');
 	$soon = designer_sketch_test_js('function _sdSketchMountSoon(');
 	$mount = designer_sketch_test_js('function _sdSketchMount(');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_same(false, strpos($guides, 'removeChild'), 'no guide is taken out while a box moves');
 	pg_assert_contains("line.style.display = 'none';", $guides, 'a guide not needed is hidden');

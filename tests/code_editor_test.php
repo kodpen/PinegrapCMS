@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The names get_codemirror_javascript() takes, and CodeMirror 5's MIME
 // names, land on the languages the facade carries.
 function test_code_editor_language_maps_the_code_types()
@@ -90,7 +92,7 @@ function code_editor_test_ranges_node($script)
 		return null;
 	}
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$cut = function ($from, $to) use ($facade) {
 		$a = strpos($facade, $from);
 		$b = ($a !== false) ? strpos($facade, $to, $a) : false;
@@ -166,7 +168,7 @@ function test_code_editor_mark_keeps_the_other_ranges()
 // facade.
 function code_editor_test_linter_source()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, 'function _syntaxLinter(');
 
 	if ($from === false) {
@@ -203,7 +205,7 @@ function test_code_editor_lint_skips_an_empty_document()
 // every element in it), and hands back the host as `container`.
 function test_code_editor_attach_can_isolate_the_editor()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, 'function attach(');
 	$attach = ($from !== false) ? substr($facade, $from, strpos($facade, "\n    window.PgCodeEditor = {", $from) - $from) : '';
 
@@ -219,7 +221,7 @@ function test_code_editor_attach_can_isolate_the_editor()
 // the dialog was sized by, and keeps Enter, Tab and the keys it used.
 function test_code_editor_ckeditor_source_dialog()
 {
-	$plugin = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ckeditor_source.js');
+	$plugin = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_ckeditor_source.js');
 	$dialog = substr($plugin, (int) strpos($plugin, "CKEDITOR.on('dialogDefinition'"));
 
 	pg_assert_contains("{ width: (textarea.offsetWidth || 800) + 'px', isolate: true }", $dialog, 'isolated, as wide as the textarea');
@@ -268,7 +270,7 @@ function test_code_editor_lint_stops_when_the_linter_is_replaced()
 
 	pg_assert_true(($stop !== false) && ($parse !== false) && ($stop < $parse), 'a replaced linter stops before the next slice is parsed');
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, 'function pgCeCreate(');
 	$create = ($from !== false) ? substr($facade, $from, strpos($facade, "\n    function open(", $from) - $from) : '';
 
@@ -287,14 +289,14 @@ function test_code_editor_lint_stops_when_the_linter_is_replaced()
 // on Escape before the next one cancels the dialog.
 function test_code_editor_escape_it_used_stays_in_the_editor()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, 'function pgCeCreate(');
 	$create = ($from !== false) ? substr($facade, $from, strpos($facade, "\n    function open(", $from) - $from) : '';
 
 	pg_assert_contains("view.dom.addEventListener('keydown', function (event) {", $create, 'the outer box listens');
 	pg_assert_contains("if ((event.key === 'Escape') && event.defaultPrevented) event.stopPropagation();", $create, 'a used Escape goes no further');
 
-	$modal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
 
 	pg_assert_contains("{ key: 'Escape', run: _leaveFullscreen }", $modal, 'Escape leaves the full window first');
 	pg_assert_contains("if (!_modalEl || !_modalEl.classList.contains('dialog-fullscreen')) return false;", $modal, 'outside the full window it is the dialog\'s');
@@ -316,7 +318,7 @@ function code_editor_test_find_all_node($script)
 		return null;
 	}
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, '    function findAll(');
 	$to = ($from !== false) ? strpos($facade, "\n    }\n", $from) : false;
 
@@ -416,7 +418,7 @@ function code_editor_test_format_node($script)
 		return null;
 	}
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, '    function _formatText(');
 	$to = ($from !== false) ? strpos($facade, "\n    }\n", $from) : false;
 
@@ -482,7 +484,7 @@ function test_code_editor_format_text_by_language()
 // it in both keymaps.
 function test_code_editor_format_command()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, '        inst.format = function');
 	$format = ($from !== false) ? substr($facade, $from, strpos($facade, "\n        };\n", $from) - $from) : '';
 
@@ -517,7 +519,7 @@ function code_editor_test_minimap_node($script)
 		return null;
 	}
 
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	// From the quiet time over the wrapper of the bundle's plugin to the end
 	// of _minimapExtension().
 	$from = strpos($facade, '    var MINIMAP_QUIET_MS');
@@ -628,14 +630,14 @@ function test_code_editor_minimap_draws_after_a_pause()
 // can be switched while the editor is open; the designer turns it on.
 function test_code_editor_minimap_option()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 
 	pg_assert_contains("if (typeof opts.minimap === 'boolean') _cfg.minimap = opts.minimap;", $facade, 'configure() takes the page default');
 	pg_assert_contains('minimapComp.of(_minimapExtension(cm, _minimapOn(opts)))', $facade, 'the editor reads the option');
 	pg_assert_contains('inst.setMinimap = function', $facade, 'the instance can switch it');
 	pg_assert_contains('inst.hasMinimap = function () { return _minimapOn(opts); };', $facade, 'and tells whether it is on');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_contains('PgCodeEditor.configure({ minimap: true, bundle:', $screen, 'the designer turns it on');
 }
@@ -708,8 +710,8 @@ function test_code_editor_attach_offers_a_format_button()
 // designer's PgCodeModalLabels map.
 function test_code_editor_dialog_offers_a_format_button()
 {
-	$modal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_contains('id="pgCodeEditorFormat"', $modal, 'the footer has the button');
 	pg_assert_contains("_t('Format code')", $modal, 'its label is read from the map');
@@ -723,7 +725,7 @@ function test_code_editor_dialog_offers_a_format_button()
 // a read-only tab get none. The button runs the tab editor's format().
 function test_code_editor_designer_view_offers_a_format_button()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, '    function _sdCodeFormats(tab) {');
 	$check = ($from !== false) ? substr($js, $from, strpos($js, "\n    }\n", $from) - $from) : '';
 
@@ -742,8 +744,8 @@ function test_code_editor_designer_view_offers_a_format_button()
 // button (aria-pressed) that starts from the editor's state and switches it.
 function test_code_editor_dialog_offers_a_minimap_toggle()
 {
-	$modal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_contains('id="pgCodeEditorMinimap"', $modal, 'the footer has the toggle');
 	pg_assert_contains('aria-pressed="false"', $modal, 'as a toggle button');
@@ -760,14 +762,14 @@ function test_code_editor_dialog_offers_a_minimap_toggle()
 // rule (which inside Site Settings reaches the dialog instead).
 function test_code_editor_ctrl_m_switches_tab_to_moving_focus()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, 'function keymapExtensions(');
 	$keymap = ($from !== false) ? substr($facade, $from, strpos($facade, "\n        }\n", $from) - $from) : '';
 
 	pg_assert_contains("{ key: 'Ctrl-m', mac: 'Shift-Alt-m', run: C.toggleTabFocusMode }", $keymap, 'Ctrl+M toggles the tab focus mode');
 	pg_assert_true(strpos($keymap, 'toggleTabFocusMode') < strpos($keymap, 'if (useVscode)'), 'in the own keymap, for both keymaps');
 
-	$bundle = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/code_editor/cm6.bundle.js');
+	$bundle = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/lib/code_editor/cm6.bundle.js');
 	pg_assert_contains('toggleTabFocusMode:', $bundle, 'the engine exports the command');
 }
 
@@ -776,7 +778,7 @@ function test_code_editor_ctrl_m_switches_tab_to_moving_focus()
 // read-only field, where Tab already moves on, gets no line.
 function test_code_editor_attach_tells_how_to_leave_the_field()
 {
-	$facade = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
 	$from = strpos($facade, '    function attach(');
 	$attach = ($from !== false) ? substr($facade, $from, strpos($facade, "\n    window.PgCodeEditor = {", $from) - $from) : '';
 

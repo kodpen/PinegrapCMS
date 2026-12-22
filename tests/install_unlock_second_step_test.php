@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The body of one function of the install screen.
  *
@@ -26,7 +28,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function install_unlock_second_step_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	$from = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($from !== false, $name);
@@ -73,7 +75,7 @@ function test_install_lock_screen_asks_the_second_step_before_unlocking()
 // The panel's gate and the lock start the second step the same way.
 function test_mfa_gate_and_install_lock_share_the_pending_record()
 {
-	$mfa = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mfa.php');
+	$mfa = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mfa.php');
 	$from = strpos($mfa, 'function pg_mfa_gate(');
 
 	pg_assert_true($from !== false, 'pg_mfa_gate');

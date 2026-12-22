@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function not_found_log_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // escape() reads db::$con; without a connection it falls back to addslashes().
@@ -437,8 +439,8 @@ function test_not_found_log_pattern_to_a_deleted_destination_does_not_answer()
 
 	$source = not_found_log_test_source('includes/fn/not_found_log.php');
 
-	pg_assert_contains('LEFT JOIN files ON short_links.file_id = files.id
-            WHERE short_links.is_pattern', $source, 'the patterns are read with their page and file');
+	pg_assert_contains(pg_test_lf('LEFT JOIN files ON short_links.file_id = files.id
+            WHERE short_links.is_pattern'), $source, 'the patterns are read with their page and file');
 
 	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('view_not_found_log.php'), 'the screen names the broken wildcard');
 }

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_starter_leftovers.php');
 
 function _idt_item($id, $parent, $page, $url = '')
@@ -106,9 +107,9 @@ function test_install_starter_folders_to_remove()
 
 function test_install_starter_leftovers_called_by_the_installer()
 {
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
 	pg_assert_contains('install_starter_removal.php', $src);
-	pg_assert_contains('install_starter_leftovers.php', (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_starter_removal.php'));
+	pg_assert_contains('install_starter_leftovers.php', (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install_starter_removal.php'));
 	pg_assert_contains('pg_idt_remove_starter_leftovers(', $src);
 	// The starter's rows are read before the template writes its own.
 	pg_assert_true(strpos($src, 'pg_idt_starter_rows()') < strpos($src, 'pg_design_template_install($idt_template'), 'snapshot before the template');
@@ -120,7 +121,7 @@ function test_install_starter_leftovers_called_by_the_installer()
 // A page column an open-version step adds is checked before the release.
 function _idt_schema_columns()
 {
-	$sql = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$sql = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	preg_match_all('/CREATE TABLE `(\w+)` \((.*?)\n\)/s', $sql, $tables, PREG_SET_ORDER);
 	$out = array();
 	foreach ($tables as $table) {
@@ -128,12 +129,12 @@ function _idt_schema_columns()
 		$out[$table[1]] = $columns[1];
 	}
 	pg_assert_true(preg_match('/^-- version: (\S+)/m', $sql, $match) === 1, 'the baseline names its version');
-	preg_match_all("/^\\s*'([0-9][0-9.]*)',/m", (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'), $rows);
+	preg_match_all("/^\\s*'([0-9][0-9.]*)',/m", (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'), $rows);
 	pg_assert_true(in_array($match[1], $rows[1], true), 'the baseline version is in versions.php');
 	foreach ($rows[1] as $version) {
 		$file = PG_FUNCTIONS_DIR . '/includes/migrations/' . $version . '.php';
 		if (!version_compare($version, $match[1], '>') || !is_file($file)) continue;
-		$read = _idt_migration_schema((string)file_get_contents($file), $out);
+		$read = _idt_migration_schema((string)pg_test_read_source($file), $out);
 		pg_assert_same(array(), $read['problems'], 'includes/migrations/' . $version . '.php is read without a database');
 		$out = $read['schema'];
 	}

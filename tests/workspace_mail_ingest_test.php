@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
@@ -114,7 +115,7 @@ function test_workspace_mail_sender_took_part()
 
 function test_workspace_mail_find_conversation_lets_in_who_took_part()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 	$start = strpos($source, 'function ws_mail_find_conversation(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -200,7 +201,7 @@ function test_workspace_mail_attachments_use_the_channel_rule()
 	pg_assert_true(ws_upload_refused('logo.svg'), 'and SVG');
 	pg_assert_true(!ws_upload_refused('invoice.pdf'), 'a PDF comes in');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 
 	pg_assert_contains("ws_mail_attachments_sort(\$parsed['attachments'], 'ws_upload_refused', ws_upload_max_bytes(), ", $source, 'the ingest sorts by the channel\'s own rule and size');
 	pg_assert_contains("\$inspected = ws_upload_inspect(", $source, 'and inspects the bytes as an upload');
@@ -216,7 +217,7 @@ function test_workspace_mail_eml_path()
 
 function test_workspace_mail_eml_sweep_runs_from_the_daily_job()
 {
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
 
 	pg_assert_contains("if (ws_ready() && ws_mail_on() && function_exists('ws_mail_eml_sweep')) {\n    ws_mail_eml_sweep();\n}", $job, 'called by the repeating-tasks job');
 }
@@ -295,8 +296,8 @@ function test_workspace_mail_html_fill_done()
 
 function test_workspace_mail_html_is_kept_beside_the_text()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
 
 	pg_assert_contains("\$html = \$html_kept ? pg_mail_html_clean((string) (\$parsed['html'] ?? '')) : '';", $source, 'the HTML part is cleaned only once the column is there');
 	pg_assert_contains("db(\"UPDATE ws_mail_items SET body_html = '\" . e(\$html) . \"' WHERE id = '\" . \$item_id . \"'\");", $source, 'in a statement of its own');
@@ -311,7 +312,7 @@ function test_workspace_mail_html_is_kept_beside_the_text()
 
 function test_workspace_mail_ingest_unwinds_a_mail_whose_card_was_not_written()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 	$body = function ($name) use ($source) {
 		$start = strpos($source, 'function ' . $name . '(');
 

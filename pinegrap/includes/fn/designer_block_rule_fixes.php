@@ -256,6 +256,16 @@ function pg_designer_block_rule_fixes_rows(&$progress, $table, $id_column, $colu
 
         if (is_string($new) && $new !== (string) $row['value']) {
             db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . (int) $row['id'] . "'");
+
+            // Steps that run again at the version the site already had
+            // (another beta build, a repair) leave the page cache's key as it
+            // was, so a stored page would keep the old rule. Raised at a
+            // table's first change, so a pass cut short has done it too; until
+            // the steps end, pages are stored under the version before.
+            if (($progress[$key]['changed'] === 0) && function_exists('pg_page_cache_bump')) {
+                pg_page_cache_bump();
+            }
+
             $progress[$key]['changed']++;
         }
 

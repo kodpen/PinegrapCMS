@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_vocab.php');
 
 // The vocabulary built from the shipped Bootstrap, built once per run.
@@ -27,8 +28,8 @@ function designer_vocab_test_built()
 
 	if ($vocab === null) {
 		$bootstrap = PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8';
-		$css = file_get_contents($bootstrap . '/css/bootstrap.min.css');
-		$map = json_decode(file_get_contents($bootstrap . '/js/bootstrap.bundle.min.js.map'), true);
+		$css = pg_test_read_source($bootstrap . '/css/bootstrap.min.css');
+		$map = json_decode(pg_test_read_source($bootstrap . '/js/bootstrap.bundle.min.js.map'), true);
 		$vocab = pg_designer_vocab_build($css, $map);
 	}
 
@@ -38,7 +39,7 @@ function designer_vocab_test_built()
 function test_designer_vocab_stored_file_matches_a_rebuild()
 {
 	$file = PG_FUNCTIONS_DIR . '/assets/js/designer_vocab/bootstrap5.json';
-	$stored = is_file($file) ? file_get_contents($file) : '';
+	$stored = is_file($file) ? pg_test_read_source($file) : '';
 
 	pg_assert_true($stored === pg_designer_vocab_json(designer_vocab_test_built()), 'bootstrap5.json is out of date: run php tools/build_designer_vocab.php');
 }

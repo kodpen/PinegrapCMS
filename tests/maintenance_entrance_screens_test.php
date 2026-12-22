@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Held while maintenance mode holds, never for a mail body.
 function test_maintenance_entrance_screens_kept_to_panel()
 {
@@ -37,7 +39,7 @@ function test_maintenance_entrance_screens_kept_to_panel()
 // for a visitor kept to the panel; the affiliate welcome is only a mail body.
 function test_maintenance_entrance_screens_source_asks_gate()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 
 	preg_match_all('/\nfunction (get_[a-z_]+_screen)\(([^)]*)\)\s*\{(.*?)\n\}/s', $source, $matches, PREG_SET_ORDER);
 
@@ -85,9 +87,9 @@ function test_maintenance_entrance_screens_mail_bodies_keep_page()
 {
 	$root = PG_FUNCTIONS_DIR;
 
-	pg_assert_contains('get_affiliate_sign_up_confirmation_screen(true)', (string) file_get_contents($root . '/affiliate_sign_up_form.php'));
-	pg_assert_contains('get_registration_confirmation_screen(HOSTNAME_SETTING)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
-	pg_assert_contains('get_membership_confirmation_screen(HOSTNAME_SETTING)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
+	pg_assert_contains('get_affiliate_sign_up_confirmation_screen(true)', (string) pg_test_read_source($root . '/affiliate_sign_up_form.php'));
+	pg_assert_contains('get_registration_confirmation_screen(HOSTNAME_SETTING)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
+	pg_assert_contains('get_membership_confirmation_screen(HOSTNAME_SETTING)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
 }
 
 // logout.php sends a signed-out visitor to the designed logout page only when
@@ -95,7 +97,7 @@ function test_maintenance_entrance_screens_mail_bodies_keep_page()
 function test_maintenance_entrance_screens_logout_redirect_asks_gate()
 {
 	pg_assert_contains("(function_exists('pg_sw_page_type_widget_url') && !pg_page_type_screen_kept_to_panel())",
-		(string) file_get_contents(PG_FUNCTIONS_DIR . '/logout.php'));
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/logout.php'));
 }
 
 // The form handlers send a visitor kept off the site's pages back to the
@@ -106,6 +108,6 @@ function test_maintenance_entrance_screens_handlers_return_to_screen()
 		'email_preferences.php' => "pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('email preferences', 'page_name')",
 		'my_account_profile.php' => "pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('my account profile')",
 		'update_address_book.php' => "pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('update address book')") as $file => $needle) {
-		pg_assert_contains($needle, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+		pg_assert_contains($needle, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 	}
 }

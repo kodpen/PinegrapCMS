@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_link_keys_test.php');
 
 // Letters as a search without "Match case" compares them, one for one.
@@ -216,13 +217,13 @@ function test_workspace_editor_find_wiring()
 	$hide = workspace_editor_lists_test_function('hideTip');
 	pg_assert_contains('findPaint(null, null)', $hide, 'the paint goes with the bar');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('find_title', 'find_replace_with', 'find_case', 'find_prev', 'find_next', 'find_close', 'find_replace', 'find_replace_all', 'find_count', 'find_none', 'find_in_channel', 'find_channel', 'find_and_replace') as $key) {
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');
 	}
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-composer > .ws-find-bar', $css, 'the bar is the box\'s first row');
 	pg_assert_contains('.ws-find-bar.is-sticky', $css, 'and stays in view in a note');
 	pg_assert_contains('::highlight(ws-find)', $css, 'matches are painted');

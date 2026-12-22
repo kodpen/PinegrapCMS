@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -170,7 +172,7 @@ function test_api_plugin_scopes_money_path_routes_are_pinned()
 // The body of an ERP API handler, read from its file.
 function api_plugin_scopes_test_erp_source($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -208,7 +210,7 @@ function test_api_plugin_scopes_money_path_handlers_ask_the_gate()
 // so nothing is written and a dry run is refused too.
 function test_api_plugin_scopes_order_cancel_asks_the_gate()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 	$start = strpos($source, 'function api_orders_update(');
 	$end = strpos($source, "\n}\n", $start);
 	$update = substr($source, $start, $end - $start);

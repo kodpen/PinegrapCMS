@@ -21,13 +21,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The body of one function in the screen's script, up to the next function
 // declared at the same indent.
 function explorer_bin_keys_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	if ($start === false) {
@@ -42,7 +43,7 @@ function explorer_bin_keys_function($name)
 // One PHP function's source, up to the next top-level function.
 function explorer_bin_keys_php_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {
@@ -68,7 +69,7 @@ function test_explorer_bin_keys_follow_the_menu()
 	pg_assert_contains('if (item && insideBin() && !insideCatalog()) { toast(L.bin_restore_first, false); return; }', $rename, 'F2');
 	pg_assert_contains('if (item.can_edit && !insideBin()) {', $activate, 'Enter and double click');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("'bin_restore_first' => lang('Restore items from the Recycle Bin before you copy, cut or rename them.'),", $source);
 }
 

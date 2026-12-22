@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one top-level function, from its declaration to the next one.
 function chat_window_theme_function_source($path, $name)
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 	$start = strpos($source, "\nfunction " . $name . '(');
 	if ($start === false) {
 		return '';

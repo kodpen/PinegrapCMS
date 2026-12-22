@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_bottom_panel_resize_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // One function of style_designer.js, from its declaration to its closing
@@ -73,7 +75,7 @@ function test_designer_bottom_panel_edge_and_splitters_use_the_helper()
 
 function test_designer_canvas_bottom_handles_stay_off_the_panel_edge()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true((bool) preg_match('/\.sd-resize-handle-bottom \{[^}]*bottom:\s*4px;/', $css), 'bottom handle sits inside the canvas, above the edge');
 	pg_assert_true((bool) preg_match('/\.sd-resize-handle-corner \{[^}]*bottom:\s*4px;/', $css), 'corner handle sits above the edge');
@@ -86,7 +88,7 @@ function test_designer_canvas_bottom_handles_stay_off_the_panel_edge()
 
 function test_designer_bottom_panel_drag_has_no_transition()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	// After the later ".collapsed { transition: height .15s }", with more
 	// weight, so the snap-to-collapse preview does not animate mid-drag.

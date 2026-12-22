@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php';
 
@@ -80,7 +81,7 @@ function test_feedback_answer_sms_kind_is_transactional()
 	pg_assert_same(false, pg_sms_kinds()['feedback'], 'a service survey is no commercial message');
 	pg_assert_true(isset(pg_sms_queue_list_kinds()['feedback']), 'labelled on the queue');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
 	pg_assert_contains("((int) \$survey['purpose'] === 1) ? 'marketing' : 'feedback'", $source, 'a commercial survey goes as the commercial kind');
 }
 
@@ -128,7 +129,7 @@ function test_feedback_answer_review_invitation_is_the_same_for_every_score()
 	pg_assert_same('', pg_feedback_review_url(feedback_answer_test_survey(array('review_invite' => 0)), 'ChIJ', ''), 'switched off');
 	pg_assert_same('https://x/products/cup#software_add_comment', pg_feedback_review_url(feedback_answer_test_survey(array('touchpoint' => 'delivery')), 'ChIJ', 'https://x/products/cup#software_add_comment'), 'a delivery: the product');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/feedback.php');
 	pg_assert_contains('pg_feedback_review_url_of($fb_survey, $fb_row)', $page, 'the invitation is given no score');
 }
 
@@ -145,13 +146,13 @@ function test_feedback_answer_job_finds_the_sender()
 	pg_assert_same('pg_feedback_message_send', pg_feedback_sender());
 	pg_assert_same(array('email', 'sms', 'whatsapp'), pg_feedback_message_channels(), 'WhatsApp too, its rows held by the due channel condition');
 
-	$sends = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
+	$sends = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
 	pg_assert_contains('$whatsapp_ready = pg_feedback_whatsapp_ready_surveys();', $sends, 'a WhatsApp survey that cannot be sent keeps its rows waiting');
 }
 
 function test_feedback_answer_page_rules()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/feedback.php');
 
 	foreach (array("header('Cache-Control: no-store, private');", "header('X-Robots-Tag: noindex, nofollow');", "header('Referrer-Policy: no-referrer');", "header('X-Frame-Options: DENY');") as $header) {
 		pg_assert_contains($header, $page);
@@ -168,14 +169,14 @@ function test_feedback_answer_page_rules()
 
 	pg_assert_contains("\$fb_action = (\$fb_post && ", $page, 'an action is read from a post only');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 	pg_assert_true(strpos(substr($waf, $start, strpos($waf, "\n}\n", $start) - $start), "'feedback.php'") !== false, 'counted on the sensitive allowance');
 }
 
 function test_feedback_answer_write_keeps_the_first_answer_time()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
 
 	pg_assert_contains("answered_at = IF(answered_at = 0, '\" . (int) \$now . \"', answered_at)", $source);
 	pg_assert_contains("\$where = \$score_only ? \"(status = \" . PG_FEEDBACK_SENT . \")\"", $source, 'the page\'s own write never overwrites an answer');
@@ -190,8 +191,8 @@ function test_feedback_message_number_with_plus()
 	pg_assert_same('', pg_sms_number('447911123456'), 'bare foreign digits are no number');
 	pg_assert_same('447911123456', pg_sms_number(pg_sms_dial('447911123456')));
 
-	pg_assert_contains("pg_sms_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php'));
-	pg_assert_contains("pg_whatsapp_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_whatsapp.php'));
+	pg_assert_contains("pg_sms_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php'));
+	pg_assert_contains("pg_whatsapp_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_whatsapp.php'));
 }
 
 // A score link other than the answer given, opened within the 7 days, shows
@@ -208,7 +209,7 @@ function test_feedback_answer_other_score_link_opens_the_form()
 	pg_assert_same(false, pg_feedback_answer_form_open('changeable', false, false, null, 3), 'the page link: thank you');
 	pg_assert_same(false, pg_feedback_answer_form_open('answered', false, false, 9, 3), 'no longer changeable');
 	pg_assert_same(false, pg_feedback_answer_form_open('closed', true, true, 9, 3));
-	pg_assert_contains('pg_feedback_answer_form_open($fb_state, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php'));
+	pg_assert_contains('pg_feedback_answer_form_open($fb_state, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/feedback.php'));
 }
 
 // "Send me a test" opens the answer page in test mode: a link signed for the
@@ -270,7 +271,7 @@ function test_feedback_test_page_writes_nothing()
 	pg_assert_same('open', pg_feedback_answer_state($row, 1800000000), 'drawn as an unanswered survey');
 	pg_assert_same('', pg_feedback_review_url_of(array('review_invite' => 1, 'touchpoint' => 'delivery'), $row), 'no order behind a test');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/feedback.php');
 
 	$lines = explode("\n", $page);
 	$score_branch = false;

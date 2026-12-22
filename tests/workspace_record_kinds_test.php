@@ -107,7 +107,7 @@ function workspace_record_kinds_test_screen_kinds()
 	$kinds = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/*.php') as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		if ((strpos($source, 'ws_record_button(') !== false)
 			&& preg_match_all("/ws_record_button\(\s*\\\$[A-Za-z_]+\s*,\s*'([a-z_]+)'/", $source, $matches)) {
@@ -523,7 +523,7 @@ function test_workspace_record_kinds_erp_quote_total_in_its_currency()
 // The channel screen offers the same customer kinds as the server.
 function test_workspace_record_kinds_customer_kinds_match_the_channel_screen()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true((bool) preg_match('/CFG\.customer \? \[([^\]]*)\]/', $script, $list), 'workspace.js lists the customer kinds');
 	preg_match_all("/'([a-z_]+)'/", $list[1] ?? '', $listed);

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
@@ -127,7 +128,7 @@ function test_automation_flows_screen_switch_allows()
 // answers.
 function test_automation_flows_screen_actions_are_the_screens()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match_all("/'(ws_[a-z_]+)'/", $script, $found);
 	$sent = array_values(array_unique($found[1]));
 	$allowed = ws_flow_actions_without_workspace();
@@ -138,15 +139,15 @@ function test_automation_flows_screen_actions_are_the_screens()
 		pg_assert_true(in_array($action, $allowed, true), $action . ' is sent by the Flows screen');
 	}
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	foreach ($allowed as $action) {
 		pg_assert_true(strpos($panel, "'" . $action . "'") !== false, $action . ' is a panel action');
 		pg_assert_true(strpos($handler, "case '" . $action . "':") !== false, $action . ' is answered');
 	}
 
-	$shell = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$shell = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("api('ws_bootstrap'", $shell, 'the shell asks for the team');
 	pg_assert_contains("api('ws_tick')", $shell, 'and runs what is due');
@@ -156,7 +157,7 @@ function test_automation_flows_screen_actions_are_the_screens()
 // actions answer with the Workspace off.
 function test_automation_flows_screen_gate_and_answers()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_flows.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_flows.php');
 
 	pg_assert_contains('$viewer = ws_screen_gate($user, true);', $page, 'the Flows screen asks the flows\' gate');
 

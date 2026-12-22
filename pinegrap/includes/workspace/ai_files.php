@@ -103,29 +103,17 @@ function ws_ai_answer_length($data)
 }
 
 /**
- * read_file's answer with a file's text: as much of its start as one tool
- * answer holds, cut told when the file goes on. Pure.
+ * The longest start of a text whose JSON takes at most $room characters. Pure.
  *
- * @param array  $answer what the answer holds beside it: message, name, version
- * @param string $kind   text or office
  * @param string $text
- * @return array
+ * @param int    $room
+ * @return string
  */
-function ws_ai_file_text_answer($answer, $kind, $text)
+function ws_ai_text_fitting($text, $room)
 {
-    $text = (string) $text;
-    $whole = $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
-
-    if (ws_ai_answer_length($whole) <= WS_AI_ANSWER_MAX) {
-        return $whole;
-    }
-
-    $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
-    $room = WS_AI_ANSWER_MAX - ws_ai_answer_length($cut);
     $low = 0;
-    $high = min(mb_strlen($text, 'UTF-8'), $room);
+    $high = min(mb_strlen((string) $text, 'UTF-8'), max(0, (int) $room));
 
-    // The longest start whose JSON fits.
     while ($low < $high) {
         $middle = (int) ceil(($low + $high) / 2);
 
@@ -136,7 +124,39 @@ function ws_ai_file_text_answer($answer, $kind, $text)
         }
     }
 
-    $cut['text'] = ws_ai_file_text_cut($text, $low)['text'];
+    return ws_ai_file_text_cut($text, $low)['text'];
+}
+
+/**
+ * read_file's answer with a file's text: as much of its start as one tool
+ * answer holds, cut told when the file goes on, or when the reader stopped
+ * at its own limits (truncated_by_reader). Pure.
+ *
+ * @param array  $answer what the answer holds beside it: message, name, version
+ * @param string $kind   text or office
+ * @param string $text
+ * @return array
+ */
+function ws_ai_file_text_answer($answer, $kind, $text)
+{
+    $text = (string) $text;
+    $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
+    $whole = !empty($answer['truncated_by_reader']) ? array('text' => $text) + $cut : $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
+
+    // A document's paragraphs are numbered, the empty ones too.
+    $words = ($kind === 'office') ? (string) preg_replace('/^\[p \d+\]/m', '', $text) : $text;
+
+    if ((trim($words) === '') && !$whole['cut']) {
+        $whole['note'] = ($kind === 'office')
+            ? 'The file holds no text that can be read here. It may hold pictures alone, such as a scan: say that you found no text in it, not that it is empty.'
+            : 'The file is empty.';
+    }
+
+    if (ws_ai_answer_length($whole) <= WS_AI_ANSWER_MAX) {
+        return $whole;
+    }
+
+    $cut['text'] = ws_ai_text_fitting($text, WS_AI_ANSWER_MAX - ws_ai_answer_length($cut));
 
     return $cut;
 }
@@ -227,6 +247,47 @@ function ws_ai_file_office_text($read)
 }
 
 /**
+ * An Office file read for read_file: a Word document with the places of its
+ * paragraphs, which ws_ai_wf_read_extra() numbers them by.
+ *
+ * @param string $path the file on disk, '' when it is gone
+ * @param string $name its name
+ * @return array pg_office_read()
+ */
+function ws_ai_file_office_read($path, $name)
+{
+    if ((string) $path === '') {
+        return array('ok' => false, 'error' => 'The file could not be read.');
+    }
+
+    return pg_office_read($path, $name, pg_office_preview_kind($name) === 'docx');
+}
+
+/**
+ * What read_file adds for a .csv or .tsv, which it reads as a sheet but a
+ * message_file change writes back as text: the version that change hands
+ * back, and the separator its cells are written with. Empty for every other
+ * file.
+ *
+ * @param string $path the file on disk
+ * @param string $name its name
+ * @param array  $read pg_office_read()
+ * @return array version, separator, written
+ */
+function ws_ai_file_sheet_facts($path, $name, $read)
+{
+    if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
+        return array();
+    }
+
+    return array(
+        'version'   => pg_office_version($path),
+        'separator' => (string) (pg_office_csv_delimiters()[$read['csv']['delimiter']] ?? ','),
+        'written'   => 'text shows each row after its number, its cells parted by a tab. The file itself has no row numbers and parts its cells with separator: write it that way.',
+    );
+}
+
+/**
  * A PDF as the conversation keeps it: a file part naming the message whose
  * file it is, its bytes added only when the conversation is sent
  * (ws_ai_file_parts_expand()), so the request's saved state stays small.
@@ -239,6 +300,30 @@ function ws_ai_file_office_text($read)
 function ws_ai_file_pdf_part($message_id, $name)
 {
     return array('type' => 'file', 'file' => array('filename' => (string) $name, 'pg_message' => (int) $message_id));
+}
+
+/**
+ * Why a PDF's bytes are not sent as a document: it is locked (encrypted,
+ * with or without a password to open it), or no PDF at all. The model's
+ * service refuses the whole request for one. Pure.
+ *
+ * @param string $bytes
+ * @return string what the model is told, '' when it may be sent
+ */
+function ws_ai_file_pdf_refusal($bytes)
+{
+    $bytes = (string) $bytes;
+
+    if (strpos(substr($bytes, 0, 1024), '%PDF-') === false) {
+        return 'The file is named .pdf but is not a PDF, so it cannot be read here. Say so in your answer.';
+    }
+
+    // The trailer's key: a reference to the lock, or the lock itself.
+    if (preg_match('~/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)~', $bytes)) {
+        return 'The PDF is locked (encrypted), so it cannot be read here. Say so in your answer, and ask for a copy without the lock.';
+    }
+
+    return '';
 }
 
 /**
@@ -372,8 +457,24 @@ function ws_ai_files_unread_note($files, $state)
 }
 
 /**
- * The files of a request's asking message that read_file is to read, a
- * voice message left out (its words are in the brief).
+ * The files of a message that read_file is to read: a voice message left
+ * out (its words are in the brief), and a picture the model is shown or told
+ * why not (ai_images.php), as the brief leaves it out. Pure.
+ *
+ * @param array   $message the asking ws_messages row
+ * @param array[] $group   ws_file_group_rows()
+ * @return array[] ws_file_group_files() rows
+ */
+function ws_ai_files_to_read($message, $group)
+{
+    return array_values(array_filter(ws_file_group_readable(ws_file_group_files($message, $group)), function ($file) {
+        return !function_exists('ws_ai_image_name_ok') || !ws_ai_image_name_ok($file['name']);
+    }));
+}
+
+/**
+ * The files of a request's asking message that read_file is to read
+ * (ws_ai_files_to_read()).
  *
  * @param array $row ws_ai_requests row
  * @return array[]
@@ -386,7 +487,7 @@ function ws_ai_request_files($row)
         return array();
     }
 
-    return ws_file_group_readable(ws_file_group_files($message, ws_file_group_rows($message)));
+    return ws_ai_files_to_read($message, ws_file_group_rows($message));
 }
 
 /**
@@ -498,6 +599,12 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
             return $answer + array('error' => 'The PDF is larger than ' . round(WS_AI_FILE_PDF_MAX / 1048576) . ' MB and cannot be read here. Say so in your answer.');
         }
 
+        $refused = ws_ai_file_pdf_refusal((string) @file_get_contents($path));
+
+        if ($refused !== '') {
+            return $answer + array('error' => $refused);
+        }
+
         if (!in_array($id, $shown, true)) {
             if (count($shown) >= WS_AI_FILE_PDFS_MAX) {
                 return $answer + array('error' => 'At most ' . WS_AI_FILE_PDFS_MAX . ' PDFs are read in one request; this one is left out. Say so in your answer.');
@@ -527,7 +634,7 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         }
     } else {
         $path = ws_ai_file_path((int) $message['file_id']);
-        $read = ($path !== '') ? pg_office_read($path, $name) : array('ok' => false, 'error' => 'The file could not be read.');
+        $read = ws_ai_file_office_read($path, $name);
 
         if (empty($read['ok'])) {
             return $answer + array('error' => (string) ($read['error'] ?? 'The file could not be read.'));
@@ -542,6 +649,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         if (isset($extra['version'])) {
             $answer['version'] = $extra['version'];
         }
+
+        $answer += ws_ai_file_sheet_facts($path, $name, $read);
     }
 
     $answer = ws_ai_file_text_answer($answer, $as, $text);

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_duplicate_products_base_name_swaps_the_last_letter()
 {
 	pg_assert_same('SHIRT-B', pg_duplicate_products_base_name('SHIRT-A', 'B'));
@@ -40,7 +42,7 @@ function test_duplicate_products_base_name_never_returns_empty()
 
 function test_duplicate_products_makes_the_new_code_unique()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_products.php');
 
 	// The swapped code itself is checked: cutting the "[1]" of the
 	// original's unique name gave a code that a second run, or another
@@ -54,7 +56,7 @@ function test_duplicate_products_makes_the_new_code_unique()
 // barcode, which every other screen refuses and the barcode scan cannot tell apart.
 function test_duplicate_products_code_skips_barcodes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_products.php');
 
 	pg_assert_contains('while (pg_product_name_holder($product_name)', $source);
 }

@@ -103,7 +103,7 @@ function test_announce_door_no_direct_enqueue_outside_the_door()
 function test_announce_door_quiet_callers_keep_their_behaviour()
 {
 	foreach (announce_door_test_quiet_calls() as $relative => $events) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 		$quiet = array();
 
 		foreach (announce_door_test_statements($source) as $statement) {
@@ -123,7 +123,7 @@ function test_announce_door_quiet_callers_keep_their_behaviour()
 function test_announce_door_erp_event_goes_through_the_door()
 {
 	// The ERP module is not loaded by the runner: its source is read.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/events.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/events.php');
 	$start = strpos($source, "\nfunction erp_event(");
 	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
 	$body = ($start === false) ? '' : (($end === false) ? substr($source, $start) : substr($source, $start, $end - $start));

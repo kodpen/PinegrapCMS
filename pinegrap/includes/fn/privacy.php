@@ -903,6 +903,13 @@ function pg_privacy_erase_tables()
             'message'                 => '',
             'recipient_email_address' => '',
         )),
+        // The order line a card is issued from holds the same three, also
+        // before the order is paid (_pg_privacy_erase_apply_order_item_gift_cards()).
+        'order_item_gift_cards' => array('find' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'from_name'               => '',
+            'message'                 => '',
+            'recipient_email_address' => '',
+        )),
         // The person's store credit is voided and no longer names their
         // account (_pg_privacy_erase_apply_store_credit()); the cards stay
         // with the orders that spent them.
@@ -955,6 +962,14 @@ function pg_privacy_erase_tables()
             'ship_to_district' => '',
             'ship_to_city'     => '',
             'ship_to_state'    => '',
+        )),
+        // The log of the e-mails a document went out in: the address and the
+        // covering text that greets the person. A company's document sent to
+        // the person too loses only their address
+        // (_pg_privacy_erase_apply_erp_document_mails()).
+        'erp_document_mails' => array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array(
+            'to_address' => '{token}',
+            'message'    => '',
         )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
@@ -1284,12 +1299,14 @@ function pg_privacy_erase_labels()
         'shipment_labels'              => lang('Shipping labels'),
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
+        'order_item_gift_cards'        => lang('Gift card details on order lines'),
         'store_credit'                 => lang('Store credit'),
         'subscriptions'                => lang('Subscriptions'),
         'erp_accounts'                 => lang('Current accounts'),
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
@@ -1461,7 +1478,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys, bounce_keys
+ *                customer_keys, bounce_keys, document_mail_ids
  */
 function pg_privacy_erase_scope(array $found)
 {
@@ -1490,7 +1507,8 @@ function pg_privacy_erase_scope(array $found)
         'feedback_hashes'  => array(),
         'volunteer_ids'    => array(),
         'ad_conversion_ids' => array(),
-        'prototype_link_ids' => array(),
+'prototype_link_ids' => array(),
+        'document_mail_ids' => array(),
         'customer_keys'    => pg_privacy_customer_keys($person['emails'], $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -1583,6 +1601,10 @@ function pg_privacy_erase_scope(array $found)
         }
     }
 
+    if (pg_schema_has('erp_document_mails', 'to_address')) {
+        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
+    }
+
     if (pg_schema_has('chat_conversations', 'party_email')) {
         $where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('party_email', $scope['emails']),
@@ -1607,27 +1629,12 @@ function pg_privacy_erase_scope(array $found)
     // Uploads: files sent with the person's forms and product forms, their
     // signature images, the attachments of their chats and the files of
     // their volunteer documents.
-    // A form's file counts only when the record owns it: an upload nothing
-    // outside the erased rows names (pg_record_files_owned()). A library
-    // picture chosen in the Preview stays. So do the uploads only the
-    // erased records' History names (a restore and the Preview's picture
-    // change keep the file they replace) when nothing else names them.
-    $files = array();
-    $where = pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope);
-
-    if ($where !== '') {
-        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where), 'id');
-    }
-
-    if ($scope['revision_form_ids'] && pg_schema_has('record_revisions', 'source')) {
-        $revisions_where = _pg_privacy_export_in('form_id', $scope['revision_form_ids']);
-
-        $revision_files = pg_record_revision_file_ids(db_values(
-            "SELECT values_json FROM record_revisions
-            WHERE " . $revisions_where . " AND (values_json LIKE '%{\"file_id\":%')"));
-
-        $files = array_merge($files, array_column(pg_record_revision_files_unnamed($revision_files, $where, $revisions_where), 'id'));
-    }
+    // The contacts go too, so the picture one of them holds does not keep
+    // the upload it came from.
+    $form_data = pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope);
+    $contacts = array('contacts' => _pg_privacy_export_in('id', $scope['contact_ids']));
+    $files = pg_privacy_erase_form_file_ids($form_data, $scope['revision_form_ids'], $contacts);
+    $files = array_merge($files, pg_privacy_erase_picture_file_ids(array_values($found['contacts']), $scope['user_ids'], $form_data, $contacts));
 
     if ($scope['form_ids'] && pg_schema_has('form_signatures', 'file_id')) {
         $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND " . _pg_privacy_export_in('form_id', $scope['form_ids'])));
@@ -1696,6 +1703,163 @@ function pg_privacy_erase_scope(array $found)
     $scope['wtable_bin_ids'] = _pg_privacy_export_column(pg_privacy_wtable_rows($scope, 0, array(), 'bin')['rows'], 'id');
 
     return $scope;
+}
+
+/**
+ * The files that go with form answers. A file counts only when the record
+ * owns it: an upload nothing outside the rows that go names
+ * (pg_record_files_owned()); a library picture chosen in the Preview stays.
+ * So do the uploads only the records' History names (a restore and the
+ * Preview's picture change keep the file they replace) when nothing else
+ * names them. The erasure and the form submissions rule both ask here.
+ *
+ * @param string $where             the form_data rows that go, built from
+ *                                  integers only; '' for none
+ * @param int[]  $revision_form_ids records whose revisions go
+ * @param array  $leaving           rows of other places that go too
+ *                                  (pg_record_files_owned())
+ * @return int[]
+ */
+function pg_privacy_erase_form_file_ids($where, array $revision_form_ids, array $leaving = array())
+{
+    $files = array();
+
+    if ($where !== '') {
+        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where, $leaving), 'id');
+    }
+
+    if ($revision_form_ids && pg_schema_has('record_revisions', 'source')) {
+        $revisions_where = _pg_privacy_export_in('form_id', $revision_form_ids);
+
+        $revision_files = pg_record_revision_file_ids(db_values(
+            "SELECT values_json FROM record_revisions
+            WHERE " . $revisions_where . " AND (values_json LIKE '%{\"file_id\":%')"));
+
+        $files = array_merge($files, array_column(pg_record_revision_files_unnamed($revision_files, $where, $revisions_where), 'id'));
+    }
+
+    return _pg_privacy_export_ids($files);
+}
+
+/**
+ * What an erasure makes of one e-mail an accounting document went out in.
+ * On a document of the person's own account every address becomes its token;
+ * on another account's only the person's does. The covering text goes once
+ * no address is left to read it. Pure.
+ *
+ * @param mixed       $to_address  addresses, comma separated
+ * @param string[]    $emails      the person's addresses, normalised
+ * @param bool        $own         the document is of the person's account
+ * @param string|null $key         see pg_privacy_person_token()
+ * @return array|null  to_address, message (bool: it goes); null when the
+ *                     row does not name the person
+ */
+function pg_privacy_erase_document_mail($to_address, array $emails, $own, $key = null)
+{
+    $out = array();
+    $changed = false;
+    $left = 0;
+
+    foreach (explode(',', (string) $to_address) as $address) {
+        $address = trim($address);
+
+        if ($address === '') {
+            continue;
+        }
+
+        if (!pg_privacy_is_person_token($address)) {
+            if ($own || in_array(pg_privacy_normalize_email($address), $emails, true)) {
+                $address = pg_privacy_erase_token($address, $key);
+                $changed = true;
+            } else {
+                $left++;
+            }
+        }
+
+        if ($address !== '') {
+            $out[] = $address;
+        }
+    }
+
+    return $changed ? array('to_address' => implode(', ', $out), 'message' => ($left === 0)) : null;
+}
+
+/**
+ * The document e-mails naming the person: those of the invoices and quotes
+ * of their accounts, and any other sent to one of their addresses.
+ *
+ * @param array $scope  account_ids, emails
+ * @return array[]  id, own (bool), change (pg_privacy_erase_document_mail())
+ */
+function _pg_privacy_erase_document_mail_rows(array $scope)
+{
+    $accounts = _pg_privacy_export_in('account_id', $scope['account_ids']);
+    $own = array();
+
+    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes') as $type => $table) {
+        if (($accounts !== '') && pg_schema_has($table, 'account_id')) {
+            $own[] = "((doc_type = '" . $type . "') AND (doc_id IN (SELECT id FROM " . $table . " WHERE " . $accounts . ")))";
+        }
+    }
+
+    $own = $own ? '(' . implode(' OR ', $own) . ')' : '(1 = 0)';
+    $where = array($own);
+
+    foreach ($scope['emails'] as $email) {
+        $where[] = "(LOCATE('" . e($email) . "', to_address) > 0)";
+    }
+
+    $rows = array();
+
+    foreach (db_items("SELECT id, to_address, " . $own . " AS own FROM erp_document_mails WHERE " . implode(' OR ', $where) . " ORDER BY id") as $row) {
+        $change = pg_privacy_erase_document_mail($row['to_address'], $scope['emails'], (bool) (int) $row['own']);
+
+        if ($change !== null) {
+            $rows[] = array('id' => (int) $row['id'], 'own' => (bool) (int) $row['own'], 'change' => $change);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The names pg_contact_photo_store() gives the photos of these accounts, as
+ * a REGEXP. Pure.
+ *
+ * @param array $user_ids
+ * @return string  '' without an account
+ */
+function pg_privacy_erase_photo_pattern(array $user_ids)
+{
+    $ids = _pg_privacy_export_ids($user_ids);
+
+    return $ids ? '^profile-(' . implode('|', $ids) . ')-[0-9a-f]{12}' : '';
+}
+
+/**
+ * The picture files that go with a person: an upload kept as the picture of
+ * one of their contacts, and every photo their account stored from the
+ * account menu, the replaced ones too. A library picture chosen for a
+ * contact, or a file something that stays names, is not taken.
+ *
+ * @param array[] $contacts   contacts rows
+ * @param int[]   $user_ids
+ * @param string  $form_data  the form_data rows that go, '' for none
+ * @param array   $leaving    rows of other places that go too
+ *                            (pg_record_files_owned())
+ * @return int[]
+ */
+function pg_privacy_erase_picture_file_ids(array $contacts, array $user_ids, $form_data, array $leaving)
+{
+    $files = array_column(pg_record_files_owned(_pg_privacy_export_column($contacts, 'file_id'), $form_data, $leaving), 'id');
+    $pattern = pg_privacy_erase_photo_pattern($user_ids);
+
+    if ($pattern !== '') {
+        $photos = _pg_privacy_export_ids(db_values("SELECT id FROM files WHERE (name LIKE 'profile-%') AND (name REGEXP '" . e($pattern) . "') AND " . _pg_privacy_export_in('user', $user_ids)));
+        $files = array_merge($files, array_diff($photos, pg_record_files_named($photos, $form_data, $leaving)));
+    }
+
+    return _pg_privacy_export_ids($files);
 }
 
 /**
@@ -2595,6 +2759,28 @@ function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $nam
  */
 function _pg_privacy_erase_apply_gift_cards($where, array $fields, array $scope, $name)
 {
+    _pg_privacy_erase_gift_parts('gift_cards', $fields, $scope, $name);
+}
+
+/**
+ * The order line a gift card is issued from loses the same parts.
+ */
+function _pg_privacy_erase_apply_order_item_gift_cards($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_gift_parts('order_item_gift_cards', $fields, $scope, $name);
+}
+
+/**
+ * The two parts of a table that holds gift cards: the sender's name and
+ * message of the cards the person bought, the address of those sent to them.
+ *
+ * @param string $table
+ * @param array  $fields  the entry's columns this site has
+ * @param array  $scope
+ * @param string $name
+ */
+function _pg_privacy_erase_gift_parts($table, array $fields, array $scope, $name)
+{
     $parts = array(
         array(array('order_id' => 'order_ids'), array('from_name', 'message')),
         array(array('recipient_email_address' => 'emails'), array('recipient_email_address')),
@@ -2605,8 +2791,20 @@ function _pg_privacy_erase_apply_gift_cards($where, array $fields, array $scope,
         $part_fields = array_intersect_key($fields, array_flip($part[1]));
 
         if (($part_where !== '') && $part_fields) {
-            _pg_privacy_erase_write('gift_cards', $part_where, $part_fields, $name);
+            _pg_privacy_erase_write($table, $part_where, $part_fields, $name);
         }
+    }
+}
+
+/**
+ * A document's e-mail is rewritten row by row: each address has its own
+ * token, and another recipient of a company's document stays.
+ */
+function _pg_privacy_erase_apply_erp_document_mails($where, array $fields, array $scope, $name)
+{
+    foreach (_pg_privacy_erase_document_mail_rows($scope) as $row) {
+        db("UPDATE erp_document_mails SET to_address = '" . e(mb_substr($row['change']['to_address'], 0, 500, 'UTF-8')) . "'"
+            . ($row['change']['message'] ? ", message = ''" : '') . " WHERE id = '" . $row['id'] . "'");
     }
 }
 
@@ -2727,14 +2925,27 @@ function _pg_privacy_erase_apply_consent_log($where, array $fields, array $scope
 }
 
 /**
- * An account goes as delete_users.php deletes one, without the audit line
- * per row: its API devices are revoked, and its rights and memberships go
- * with it.
+ * An account goes as pg_user_delete() deletes one, without the audit line
+ * per row: its API devices are revoked, its connected accounts ended and
+ * revoked, its rights and memberships go with it, and so do the Workspace
+ * rows that are only its own (saved replies, command answers, highlights,
+ * its plans). It leaves its channels, and one it owned passes on; the line
+ * a channel gets carries the replaced name.
  */
 function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
     foreach ($scope['user_ids'] as $user_id) {
         pg_auth_token_revoke_user($user_id);
+
+        if (function_exists('pg_connect_forget_user')) {
+            pg_connect_forget_user($user_id);
+        }
+
+        if (pg_user_ws_load()) {
+            ws_channels_user_deleted((int) $user_id, 0, $name);
+        }
     }
 
     _pg_privacy_erase_write('user', $where, array(), $name);
@@ -2748,11 +2959,23 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
         'users_menus_xref'             => 'user_id',
         'users_messages_xref'          => 'user_id',
         'users_shared_components_xref' => 'user_id',
+        'ws_saved_replies'             => 'user_id',
+        'ws_app_answers'               => 'user_id',
+        'ws_highlights'                => 'user_id',
     );
 
     foreach ($links as $table => $column) {
         if (pg_schema_has($table, $column)) {
             _pg_privacy_erase_write($table, _pg_privacy_export_in($column, $scope['user_ids']), array(), $name);
+        }
+    }
+
+    // The person's own plans, and their place on plans shared with them.
+    if (is_file(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php');
+
+        foreach ($scope['user_ids'] as $user_id) {
+            ws_personal_plans_user_deleted((int) $user_id);
         }
     }
 }

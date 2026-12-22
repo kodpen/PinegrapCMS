@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_erp_stock_low_filter_matches_the_counter()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_levels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock_levels.php');
 	$start = strpos($source, 'function erp_stock_minimum_rows(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 
@@ -27,7 +29,7 @@ function test_erp_stock_low_filter_matches_the_counter()
 
 function test_erp_stock_movements_title_without_a_cost()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_stock.php');
 
 	pg_assert_contains('FROM products WHERE id = \'" . $product_id . "\' LIMIT 1', $page, 'name read from products');
 	pg_assert_contains("\$product_title = lang('Product not found.');", $page, 'a missing product says so');

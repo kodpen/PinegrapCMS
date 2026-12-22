@@ -194,7 +194,7 @@ function test_stock_notify_item_view_renderer()
 // The variant script switches can_notify and moves the request's product.
 function test_stock_notify_item_view_variant_script()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	$apply = substr($js, (int) strpos($js, 'function applyVariant('));
 
 	pg_assert_contains("flag === 'can_notify' && ('out_of_stock' in p)", $apply, 'from the chosen variant');
@@ -209,7 +209,7 @@ function test_stock_notify_item_view_variant_script()
 // disabled exactly when the chosen variant was out of stock.
 function test_stock_notify_item_view_variant_script_leaves_the_notify_button()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 
 	pg_assert_contains("var addBtns = form ? Array.prototype.filter.call(form.querySelectorAll('button[type=\"submit\"]'), function (b) {\n            return b.form === form;\n        }) : [];", $js, 'only buttons that submit the add-to-cart form');
 	pg_assert_true(strpos($js, "var addBtns = form ? form.querySelectorAll('button[type=\"submit\"]') : [];") === false, 'not every submit button inside it');
@@ -219,7 +219,7 @@ function test_stock_notify_item_view_variant_script_leaves_the_notify_button()
 // the block.
 function test_stock_notify_item_view_designer()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("['can_notify', _sdT('The product is out of stock (visitors can ask to be told)')]", $js, 'the flag');
 	pg_assert_contains("if (isRealButton) aOpts.push(['stock_notify', _sdT('Notify me when back in stock')]);", $js, 'the button, on a real button only');
@@ -263,5 +263,5 @@ function test_stock_notify_item_view_phone_field()
 	_apply_catalog_item_view_bindings($off, array('stock_notify_form' => 'pg-stock-notify-5', 'stock_notify_sms' => false));
 	pg_assert_same(0, count($off['children']), 'no text or WhatsApp messages, no number field');
 
-	pg_assert_contains("'stock_notify_sms'       => (\$_civ_notify_form !== '') && pg_stock_notify_phone_asked()", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), 'the renderer asks');
+	pg_assert_contains("'stock_notify_sms'       => (\$_civ_notify_form !== '') && pg_stock_notify_phone_asked()", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), 'the renderer asks');
 }

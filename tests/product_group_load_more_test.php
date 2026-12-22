@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function product_group_load_more_script()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 }
 
 function test_product_group_load_more_success_never_locks()

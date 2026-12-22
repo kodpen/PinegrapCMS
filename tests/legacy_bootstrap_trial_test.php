@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_classic.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
@@ -90,7 +91,7 @@ function test_lbst_script_data_names()
 function test_lbst_starting_scripts()
 {
 	foreach (array('english_default', 'turkish_default') as $site) {
-		$js = (string)file_get_contents(pg_test_starter_path($site) . '/files/scripts.js');
+		$js = (string)pg_test_read_source(pg_test_starter_path($site) . '/files/scripts.js');
 		$r = pg_lbs_trial_script($js);
 		pg_assert_same(1, $r['calls'], $site);
 		pg_assert_same(array(), $r['left'], $site);
@@ -243,8 +244,8 @@ function test_lbst_refs_and_category()
 
 function test_lbst_compat_sheet()
 {
-	$css = (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . PG_LBS_COMPAT_SHEET);
-	$icons = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
+	$css = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . PG_LBS_COMPAT_SHEET);
+	$icons = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
 	preg_match_all('/\.bi-([a-z0-9-]+)::before\s*\{\s*content:\s*"(\\\\[0-9a-f]+)"/', $icons, $m);
 	$points = array_combine($m[1], $m[2]);
 	$glyphs = 0;
@@ -344,19 +345,19 @@ function test_lbst_preview_override_and_request()
 
 function test_lbst_wiring()
 {
-	$gpc = (string)file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$gpc = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$read = strpos($gpc, 'pg_lbs_preview_override()');
 	$style = strpos($gpc, "\$style_id = (int) \$pg_lbs_preview['style_id'];");
 	$query = strpos($gpc, 'files.name AS style_theme_name');
 	pg_assert_true($read !== false && $style !== false && $query !== false && $read < $style && $style < $query, 'the trial\'s row is read in place of the page\'s');
 	pg_assert_true(strpos($gpc, "(int) \$pg_lbs_preview['page_id'] === (int) \$page_id") !== false, 'for that page only');
 
-	$preview = (string)file_get_contents(PG_FUNCTIONS_DIR . '/design_preview.php');
+	$preview = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/design_preview.php');
 	pg_assert_true(strpos($preview, "pg_designer_is_full(\$user) ? pg_lbs_trial_of((int) \$page_row['page_style'])") !== false);
 	pg_assert_true(strpos($preview, "header('Cache-Control: no-store');\n    pg_lbs_preview_override(") !== false);
 	pg_assert_true(strpos($preview, 'pg_design_preview_strip_scripts($render[\'html\'])') !== false, 'a picture runs no script');
 
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	$token = strpos($screen, 'validate_token_field();');
 	$make = strpos($screen, 'pg_lbs_trial_make(');
 	pg_assert_true($token !== false && $make !== false && $token < $make);
@@ -365,7 +366,7 @@ function test_lbst_wiring()
 
 	// The module writes no page and no row of the Legacy design: style rows
 	// only through save_system_style() and the trial's own delete.
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 	pg_assert_false((bool)preg_match('/\bUPDATE\s+(page|style|files)\b/i', $src));
 	pg_assert_same(1, preg_match_all('/DELETE FROM style\b/', $src));
 	pg_assert_true(strpos($src, "db(\"DELETE FROM style WHERE style_id = '\$trial_id'\");") !== false);
@@ -425,9 +426,9 @@ function test_lbst_refs_names()
 	pg_assert_same('Header (Bootstrap 5)', $converted['tree']['children'][0]['props']['sharedName']);
 
 	// The record keeps the copies' names; a page moved to the trial gets them.
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 	pg_assert_true(strpos($src, "'names' => \$names") !== false, 'the record keeps the names');
-	$move = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
+	$move = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
 	pg_assert_true(strpos($move, "pg_lbs_trial_convert_tree(\$tree, \$record['map'], \$record['names'])") !== false);
 }
 
@@ -442,7 +443,7 @@ function test_lbst_lock()
 	pg_assert_true($a !== pg_lbs_trial_lock_name('shop:db2'), 'one lock per database');
 	pg_assert_true(strlen($a) <= 64 && strpos($a, 'pg_lbs_trial_') === 0);
 
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 	foreach (array('pg_lbs_trial_make', 'pg_lbs_trial_delete') as $fn) {
 		pg_assert_true((bool)preg_match('/function ' . $fn . '\(\$legacy_id, \$user\)\s*\{[^}]*pg_lbs_trial_lock\(\)/', $src), $fn . ' takes the lock');
 	}
@@ -460,6 +461,6 @@ function test_lbst_leftover()
 	pg_assert_false(pg_lbs_trial_is_leftover(null, false, false));
 	pg_assert_false(pg_lbs_trial_is_leftover(array('trial' => 0), false, false));
 
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$src = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
 	pg_assert_true(strpos($src, 'pg_lbs_trial_take_back((int)$earlier[\'trial\'], $earlier[\'map\'] ?? array(), $earlier[\'files\'] ?? array(), false)') !== false, 'the row id is never deleted again');
 }

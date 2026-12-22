@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_barcode_scan_quantity()
 {
 	pg_assert_same(1, pg_barcode_scan_quantity(1), 'JSON integer');
@@ -35,7 +37,7 @@ function test_barcode_scan_quantity()
 function test_barcode_stock_screens_refuse_a_bad_quantity_and_a_binned_product()
 {
 	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('$quantity = pg_barcode_scan_quantity($request[\'quantity\'] ?? null);', $source, $file . ': quantity read');
 		pg_assert_true(strpos($source, 'pg_catalog_product_binned($id)') !== false, $file . ': bin checked');
@@ -47,7 +49,7 @@ function test_barcode_stock_screens_refuse_a_bad_quantity_and_a_binned_product()
 // function.
 function barcode_stock_checks_test_body($relative, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -108,7 +110,7 @@ function test_barcode_scan_choice()
 function test_barcode_stock_screens_resolve_through_the_shared_lookup()
 {
 	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('$scanned = pg_barcode_scan_product($barcode);', $source, $file . ': one lookup');
 		pg_assert_contains("\$scanned['refusal']", $source, $file . ': its refusal answered');
@@ -126,7 +128,7 @@ function test_barcode_stock_screens_resolve_through_the_shared_lookup()
 function test_barcode_stock_screens_say_what_they_search()
 {
 	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("\$barcode = trim((string) (\$request['barcode'] ?? ''));", $source, $file . ': code trimmed');
 		pg_assert_contains("lang('The quantity must be a whole number from 1 to 1,000,000.')", $source, $file . ': quantity rule named');
@@ -144,7 +146,7 @@ function test_barcode_stock_screens_say_what_they_search()
 function test_barcode_stock_screens_warn_on_an_untracked_product()
 {
 	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("lang('Stock tracking is off for this product; the count is used when tracking is turned on.')", $source, $file . ': warning text');
 		pg_assert_contains('String(response.data.inventory) !== "1"', $source, $file . ': read from the answer');

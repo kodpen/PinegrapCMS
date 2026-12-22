@@ -178,6 +178,13 @@ $coworking_css = implode("\n", array(
     '.pcw-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pcw-lift:hover,.pcw-lift:focus-visible,.pcw-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pcw-lift{transition:none}.pcw-lift:hover,.pcw-lift:focus-visible,.pcw-lift:focus-within{transform:none}}',
+    // A long site name ends with an ellipsis on a phone, where it leaves room
+    // for the menu button on the same line, instead of widening the page.
+    '.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}',
+    // From 1200 px the name, the links and the button share one row: below
+    // 1400 px the links are smaller and closer, so the Turkish menu fits
+    // beside the name. A longer name moves the links under it.
+    '@media (min-width:1200px) and (max-width:1399.98px){.pcw-nav{--bs-nav-link-font-size:.875rem;--bs-navbar-nav-link-padding-x:.375rem}}',
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and

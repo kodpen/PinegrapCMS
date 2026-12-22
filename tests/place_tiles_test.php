@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_tiles.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
@@ -82,7 +83,7 @@ function test_place_tiles_consent_name()
 	pg_assert_same('', pg_place_tiles_consent_name(true, false, PG_PLACE_TILES_DEFAULT_URL), 'switch off: no row');
 	pg_assert_same('', pg_place_tiles_consent_name(false, true, PG_PLACE_TILES_DEFAULT_URL), 'no block on the page: no row');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	pg_assert_contains("\$catalogue['marketing'][] = array(\$map_name, false,", $source, 'the map is a marketing service of the notice');
 }
 
@@ -107,15 +108,15 @@ function test_place_tiles_csp_allows()
 // "Maps" on and off.
 function test_place_tiles_headers_same_with_the_switch_on_and_off()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
-	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
+	$init = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/init.php');
 
 	foreach (array('place_tiles', 'PG_PLACE_TILES', 'place_map_on') as $word) {
 		pg_assert_same(false, stripos($waf, $word), 'waf.php does not read ' . $word);
 		pg_assert_same(false, stripos($init, $word), 'init.php does not read ' . $word);
 	}
 
-	pg_assert_same(0, preg_match('/\bheader\s*\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_tiles.php')), 'the module sends no header');
+	pg_assert_same(0, preg_match('/\bheader\s*\(/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_tiles.php')), 'the module sends no header');
 	pg_assert_true(pg_place_tiles_csp_allows(waf_csp_policy(), pg_place_tiles_host(PG_PLACE_TILES_DEFAULT_URL)), 'the built-in policy lets the default tiles through');
 }
 
@@ -170,7 +171,7 @@ function test_place_tiles_no_tile_before_consent_under_node()
 
 	// The library and the tiles are asked for only inside mountMap(), which
 	// only whenAllowed() calls.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
 	pg_assert_same(1, substr_count($source, 'loadLibrary(map, function'), 'the library is loaded in one place');
 	pg_assert_same(1, substr_count($source, 'L.tileLayer('), 'the tiles are asked for in one place');
 	pg_assert_same(2, substr_count($source, 'mountMap('), 'mountMap() is defined once and called once');

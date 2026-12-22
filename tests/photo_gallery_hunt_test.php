@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A file row is a photo by the rule of pg_gal_photo_sql(): an image type,
 // not a design file, not a form or comment attachment.
 function test_photo_gallery_file_is_photo()
@@ -33,7 +35,7 @@ function test_photo_gallery_file_is_photo()
 // form or comment upload in a gallery folder is shown by none.
 function test_photo_gallery_where_used_asks_the_photo_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 	pg_assert_contains('if (pg_gal_file_is_photo($usage_file)) {', $source, 'the gallery group asks pg_gal_file_is_photo()');
 }
 
@@ -44,7 +46,7 @@ function test_photo_gallery_where_used_asks_the_photo_rule()
 // thumbnail raised a warning and drew at full size.
 function test_photo_gallery_classic_sizes_from_the_file_row()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
 	pg_assert_same(0, substr_count($source, 'getimagesize('), 'no getimagesize() of the file directory');
 	pg_assert_same(2, substr_count($source, 'pg_file_image_dimensions('), 'an album picture and a photo');
 	pg_assert_same(1, substr_count($source, "                    image_width,\n                    image_height\n                FROM files"), 'the system layout reads the cached size');
@@ -61,7 +63,7 @@ function test_photo_gallery_cached_size_needs_no_file()
 // way back but the browser.
 function test_photo_gallery_classic_empty_album_keeps_back_link()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
 	$from = strpos($source, "lang('There are no albums or photos in this photo gallery.')");
 	pg_assert_true($from !== false, 'the empty notice');
 	$to = strpos($source, '</div>;', (int) $from);

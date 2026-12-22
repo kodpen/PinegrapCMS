@@ -211,7 +211,8 @@ function pg_import_redirect_destination($kind, $id)
     }
 
     if ($kind === 'product') {
-        $page_id = (int) db_value("SELECT page_id FROM page WHERE page_type = 'catalog detail' ORDER BY page_id LIMIT 1");
+        $page = pg_page_type_live_row('catalog detail');
+        $page_id = $page ? (int) $page['page_id'] : 0;
 
         if ($page_id <= 0) {
             return lang('The site has no catalog detail page to show the product on.');
@@ -230,7 +231,8 @@ function pg_import_redirect_destination($kind, $id)
         $page_name = (string) db_value("SELECT page.page_name
             FROM form_item_view_pages
             JOIN page ON page.page_id = form_item_view_pages.page_id
-            WHERE form_item_view_pages.custom_form_page_id = '" . (int) $record['page_id'] . "' AND form_item_view_pages.collection = 'a'
+            WHERE form_item_view_pages.custom_form_page_id = '" . (int) $record['page_id'] . "' AND form_item_view_pages.collection = 'a'"
+            . pg_designer_not_binned_sql('page.page_folder') . "
             ORDER BY form_item_view_pages.page_id LIMIT 1");
 
         if ($page_name === '') {

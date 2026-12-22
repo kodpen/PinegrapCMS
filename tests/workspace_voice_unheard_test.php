@@ -18,13 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 
 function ws_voice_unheard_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The reason by the row's status and the site's and the channel's state
@@ -117,7 +118,7 @@ function test_ws_voice_unheard_is_wired()
 
 	$voice = ws_voice_unheard_test_source('assets/js/workspace_voice.js');
 	pg_assert_contains('unheardHint(options.unheard, h)', $voice, 'the recorder draws the hint');
-	pg_assert_contains('ws-voice-rec-hint', pg_css_bundle_text('assets/css/backend.min.css'), 'the hint has its style');
+	pg_assert_contains('ws-voice-rec-hint', pg_test_css_bundle_text('assets/css/backend.min.css'), 'the hint has its style');
 
 	$tr = pg_test_language_map();
 

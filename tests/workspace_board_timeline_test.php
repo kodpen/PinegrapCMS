@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php');
 
 // Runs `$code` in Node with window.PGWsTimeline loaded as T; its `out`
@@ -39,7 +40,7 @@ function workspace_board_timeline_node($code)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js') . "\n"
 		. "var T = window.PGWsTimeline, out = null;\n"
 		. $code . "\n"
 		. 'console.log(JSON.stringify(out));';
@@ -192,8 +193,8 @@ function test_workspace_board_timeline_links_on_cards()
 
 function test_workspace_board_timeline_toolbar()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_board_channel.txt');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_board_channel.txt');
 	$strings = ws_channel_board_js_strings();
 
 	pg_assert_true(strpos($js, "['timeline', t('cb_view_timeline')]") !== false, 'the Segmented control holds a third view');
@@ -289,8 +290,8 @@ function test_workspace_board_timeline_move_request()
 
 function test_workspace_board_timeline_moving_wired()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
-	$kit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$kit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$strings = ws_channel_board_js_strings();
 
 	pg_assert_true(strpos($js, 'k.moveTask(request.data, false, reload, request.action, null, putBack);') !== false, 'a moved bar is saved by the board\'s move, with its clash question, and goes back when not saved');
@@ -361,7 +362,7 @@ function test_workspace_board_timeline_short_bar_keeps_its_width()
 	pg_assert_same(array('56px', false, 2), $out[1], 'two days on Month: the title stays after the bar, the grips fit');
 	pg_assert_same(array('296px', true, 2), $out[2], 'a long bar holds its title and its grips');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_true(preg_match('/\.ws-btl-bar \{[^}]*padding: 0;/', $css) === 1, 'a bar has no side padding, which would widen a short bar past its days');
 	pg_assert_true(strpos($css, ".ws-btl-bar.is-movable.has-title {\n  padding: 0 16px;") !== false, 'the padding is for a title inside the bar');

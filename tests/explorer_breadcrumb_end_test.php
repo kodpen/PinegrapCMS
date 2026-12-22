@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function explorer_breadcrumb_end_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 }
 
 // The body of one function in the screen's script, from its declaration to

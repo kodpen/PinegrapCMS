@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_label_pgtestlabel_info()
 {
 	return array('carriers' => array('aras', 'yurtici'), 'formats' => array('pdf'));
@@ -544,7 +546,7 @@ function test_shipment_label_create_refusal_marketplace_carried()
 // marketplace account whose label is fetched; Request Pickup keeps its own.
 function test_shipment_label_bulk_buttons_gate()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php');
 
 	pg_assert_contains('if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_label_marketplace_offers())) {', $source);
 	pg_assert_contains("if (\$output_shipment_label_buttons !== '' && pg_shipment_label_pickup_drivers()) {", $source);
@@ -648,7 +650,7 @@ function test_shipment_label_bulk_run_cap()
 // list, never with the site's 404 page.
 function test_shipment_label_bulk_print_answers_on_the_list()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipment_label.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shipment_label.php');
 	$start = strpos($source, "\$request === 'bulk_print'");
 	$end = strpos($source, "\$request === 'bulk_create'");
 
@@ -683,7 +685,7 @@ function test_shipment_label_bulk_skips_numbered_addresses()
 	pg_assert_same('', pg_shipment_label_bulk_numbered_refusal(0));
 	pg_assert_true(pg_shipment_label_bulk_numbered_refusal(1) !== '', 'a numbered address is refused');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 	$start = strpos($source, "\nfunction pg_shipment_label_bulk_create(");
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

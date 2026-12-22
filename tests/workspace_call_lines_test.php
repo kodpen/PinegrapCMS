@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of a workspace file, or ''.
 function workspace_call_lines_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -86,7 +87,7 @@ function test_workspace_call_lines_are_system_lines_written_once()
 	$end = workspace_call_lines_test_function('calls.php', 'ws_call_end_row');
 	$start = workspace_call_lines_test_function('calls.php', 'ws_call_start');
 	$decline = workspace_call_lines_test_function('calls.php', 'ws_call_decline');
-	$lines = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/call_lines.php');
+	$lines = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/call_lines.php');
 
 	pg_assert_true(strpos($end, 'mysqli_affected_rows(db::$con) > 0') !== false && strpos($end, 'if ($ended_here)') !== false, 'only the request that ended the call writes its line, so a race writes it once');
 	pg_assert_true(strpos($start, 'ws_call_line_post_started(') !== false, 'a new call writes its started line');

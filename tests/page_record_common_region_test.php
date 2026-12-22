@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A paragraph shown when the record token $token is not empty.
 function _prcr_node($text, $token, $op = 'not_empty')
 {
@@ -47,7 +49,7 @@ function test_page_record_kept_for_a_component_drawn_in_the_pass()
 
 function test_page_record_slot_closes_after_regions_and_popups()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$begin = strpos($src, '$pg_pr_prev = pg_page_record_begin();');
 	pg_assert_true($begin !== false, 'the pass opens the record slot');
 	pg_assert_same(1, substr_count($src, 'pg_page_record_end($pg_pr_prev);'), 'the slot is given back once');

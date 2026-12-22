@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function site_log_writes_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 /**
@@ -83,7 +85,7 @@ function test_site_log_writes_cloudflare_actions()
 	// self-test (pg_image_vary_test_run()), which the button calls.
 	pg_assert_same(8, substr_count($source, 'log_activity(lang('), 'one line per action, none on failure');
 	pg_assert_contains('pg_image_vary_test_run($_SESSION[\'sessionusername\'])', $source, 'the edge check logs as the signed-in user');
-	pg_assert_same(3, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_vary_check.php'), 'log_activity(lang('), 'the self-test: passed, taken back, original');
+	pg_assert_same(3, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_vary_check.php'), 'log_activity(lang('), 'the self-test: passed, taken back, original');
 
 	// A deleted record is named by its type and name, read before the DELETE.
 	$delete = site_log_writes_slice($source, "if (\$action === 'delete_record') {", "// Development Mode toggle");

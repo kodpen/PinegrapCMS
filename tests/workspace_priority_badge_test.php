@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_priority_badge_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_workspace_priority_badge_shared_in_js()
@@ -33,7 +35,7 @@ function test_workspace_priority_badge_shared_in_js()
 
 function test_workspace_priority_badge_colours()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(1, preg_match('/\n\.ws-priority\s*\{[^}]*margin-inline-start/', $css), 'the class only places the badge');
 	pg_assert_same(0, preg_match('/\n\.ws-priority\s*\{[^}]*background/', $css), 'its colours come from .pg-pill and the tone');
 	pg_assert_same(0, preg_match('/\.ws-priority-urgent/', $css), 'no rule of its own for urgent');

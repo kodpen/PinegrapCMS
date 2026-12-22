@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function stock_screens_test_locations()
 {
 	return array(
@@ -130,12 +132,12 @@ function test_stock_screens_export_columns()
 
 function test_stock_screens_writers_go_through_the_writer()
 {
-	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
-	$bulk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
-	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
-	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
-	$export = (string) file_get_contents(PG_FUNCTIONS_DIR . '/export_products_f.php');
+	$builder = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$bulk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$catalog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
+	$export = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/export_products_f.php');
 
 	pg_assert_contains("\$stock_action = 'keep';", $builder, 'the product screen keeps the stored total when it posts by location');
 	pg_assert_contains("pg_stock_apply_changes(\$product_id, \$stock_posted['changes'], 'panel')", $builder, 'and writes the locations through the writer');
@@ -150,7 +152,7 @@ function test_stock_screens_writers_go_through_the_writer()
 
 function test_stock_screens_import_leaves_a_bundle_alone()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_location_screens.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_location_screens.php');
 	$write = substr($source, strpos($source, 'function pg_stock_import_write('));
 	$write = substr($write, 0, strpos($write, "\n}\n"));
 	$bundle = strpos($write, 'pg_bundle_ids_among(array($product_id))');
@@ -158,6 +160,6 @@ function test_stock_screens_import_leaves_a_bundle_alone()
 	pg_assert_true($bundle !== false, 'the import asks whether the product is a bundle');
 	pg_assert_true($bundle < strpos($write, 'pg_stock_apply_changes('), 'before any location is written: the import recomputes every bundle from its components at its end');
 
-	$export = (string) file_get_contents(PG_FUNCTIONS_DIR . '/export_products_f.php');
+	$export = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/export_products_f.php');
 	pg_assert_contains('pg_bundle_ids_among(', $export, 'the export knows which products are bundles');
 }

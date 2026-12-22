@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A semantic form control with the given attributes, `_cf` record and id.
 function _test_cf_url_control($tag, $attrs, $cf = null, $id = '', $text = null)
 {
@@ -132,7 +134,7 @@ function _test_cf_url_attr($node, $name)
 
 function _test_cf_url_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The text of a function from its declaration to the next one at the same level.

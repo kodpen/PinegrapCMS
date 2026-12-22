@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of pg_page_action_bar(), up to the next function.
 function page_action_bar_theme_test_source()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 	$start = strpos($source, 'function pg_page_action_bar(');
 
 	if ($start === false) {

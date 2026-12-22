@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _help_article_search_fn($file, $name)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", (int) $start + 10);
@@ -125,7 +127,7 @@ function test_help_article_search_wired_in()
 	$collect = _help_article_search_fn('includes/fn/widgets.php', '_pg_sw_search_collect');
 	pg_assert_true(strpos($collect, 'pg_search_folder_setting($cfg)') !== false, 'a folder search lists no pinned page');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/article_suggest.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/article_suggest.php');
 	pg_assert_true(strpos($endpoint, 'pg_article_suggest_throttled()') !== false, 'the endpoint is rate limited');
 	pg_assert_true(strpos($endpoint, "'search_folder_id'") !== false, 'the endpoint is narrowed to a folder');
 	pg_assert_true(strpos($endpoint, 'no-store') !== false, 'the answer is not cached');
@@ -133,7 +135,7 @@ function test_help_article_search_wired_in()
 	$throttle = _help_article_search_fn('includes/fn/site_search.php', 'pg_article_suggest_throttled');
 	pg_assert_true(strpos($throttle, 'waf_log_event(') !== false, 'a refusal is logged');
 
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true(strpos($render, 'pg_cf_mark_article_suggest($tree_decoded') !== false, 'the custom form marks its controls');
 	pg_assert_true(strpos($render, 'pg_cf_article_suggest_script()') !== false, 'the custom form prints the script');
 }

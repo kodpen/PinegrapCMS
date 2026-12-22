@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 }
@@ -135,10 +137,10 @@ function test_picture_server_module_and_job()
 {
 	pg_assert_true(function_exists('pg_picture_tr_draw_due'), 'the module is there');
 
-	$manifest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php');
+	$manifest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
 	pg_assert_false(strpos($manifest, 'picture_server_draw.php') !== false, 'not loaded by functions.php');
 
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translation_job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translation_job.php');
 	$jobs = strpos($job, 'pg_tr_jobs_run_due(');
 	$draw = strpos($job, 'pg_picture_tr_draw_due(');
 
@@ -492,7 +494,7 @@ function test_picture_server_run_needs_the_mark()
 		return;
 	}
 
-	$body = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
+	$body = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 	$start = strpos($body, "\nfunction pg_picture_tr_draw_due(");
 	$body = ($start === false) ? '' : substr($body, $start, 1600);
 	$marked = strpos($body, 'pg_picture_tr_marked()');
@@ -507,7 +509,7 @@ function test_picture_server_run_needs_the_mark()
 // language, with words for the pictures.
 function test_picture_server_system_status_row()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
 	$start = strpos($source, '// 🎨 Canvas drawing');
 	$end = ($start === false) ? false : strpos($source, '$group = ', $start);
 	$block = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);

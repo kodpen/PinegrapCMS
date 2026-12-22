@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php';
 
 /**
@@ -42,7 +43,7 @@ function test_messages_area_mail_tab_asks_what_the_mail_screen_asks()
 	// while the unread marks' table is missing; the tab, the menu row and
 	// the pinned row are drawn from pg_messages_mail_visible(), so it must
 	// ask the same, or they lead to that refusal.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_mail.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/messages_mail.php');
 	pg_assert_contains('ws_mail_reads_ready()', $screen, 'the mail screen refuses without the unread marks');
 
 	$gate = messages_area_hunt_function_body(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php', 'pg_messages_mail_visible');

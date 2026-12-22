@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 // The attribute get_page_content.php would hand to the code for a tag, read
@@ -95,7 +96,7 @@ function test_dregion_tag_editor_twin()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$script = 'function esc(s) { if (!s) return ""; return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }';
 
 	foreach (array(array('function _sdDregionAttr(', "\n    }\n"), array('function _sdRegionTag(', "\n    }\n")) as $part) {
@@ -153,7 +154,7 @@ function test_dregion_code_handler_checks()
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 
 	$function = new ReflectionFunction('pg_panel_dynamic_region_code');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	$token = strpos($source, 'validate_token();');
@@ -164,10 +165,10 @@ function test_dregion_code_handler_checks()
 	pg_assert_true($role !== false, 'administrators only');
 	pg_assert_true(($token < $role) && ($role < $query), 'both before the table is touched');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_dynamic_region.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_dynamic_region.php');
 	pg_assert_contains("validate_area_access(\$user, 'administrator');", $edit, 'the classic screen keeps the same right');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'dynamicRegionCode' => ((int)\$user['role'] === 0)", $screen, 'the editor offers the tab to administrators only');
 }
 

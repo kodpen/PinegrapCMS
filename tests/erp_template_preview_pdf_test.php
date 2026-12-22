@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settings_cards.php');
 
 // A PDF that renders is the preview, as it is.
@@ -65,7 +66,7 @@ function test_erp_template_preview_document_when_the_render_throws()
 function test_erp_template_preview_endpoints_never_keep_a_preview()
 {
 	foreach (array('get_erp_invoice_pdf.php', 'get_erp_waybill_pdf.php', 'get_erp_reconciliation_pdf.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$send = strpos($source, 'erp_template_preview_send($html)');
 
 		pg_assert_true($send !== false, $file . ': the preview is sent');

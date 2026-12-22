@@ -221,3 +221,24 @@ function test_workspace_canvas_guide_mcp_resource_and_prompt()
 	pg_assert_same(2, count($embedded['messages']), 'the guide as a second message');
 	pg_assert_contains('attached below', $embedded['messages'][0]['content']['text']);
 }
+
+// The create route draws a chart from data by the drawing guide itself, so
+// the prompt sends the data there and leaves hand-drawn SVG for what no kind
+// covers.
+function test_workspace_canvas_guide_prompt_sends_the_data_as_a_chart()
+{
+	$writer = workspace_canvas_guide_routes(array('workspace:read', 'workspace:write'));
+	$text = pg_mcp_prompt_result('canvas_chart', array('channel_id' => '25'), 'Acme Store', $writer, null)['messages'][0]['content']['text'];
+
+	$chart = strpos($text, 'send the data as chart (kind, title, labels and values');
+	$svg = strpos($text, 'Write the SVG');
+
+	pg_assert_true($chart !== false, 'the chart argument is named');
+	pg_assert_true(($svg !== false) && ($chart < $svg), 'before the SVG drawn by hand');
+
+	foreach (array('bar', 'stacked_bar', 'line', 'area', 'donut', 'sparkline', 'figure_tile') as $kind) {
+		pg_assert_contains($kind, $text, 'the kind ' . $kind);
+	}
+
+	pg_assert_contains('chart', array_column($writer['workspace_channels_canvases_create']['params'], 'name'), 'an argument of the route');
+}

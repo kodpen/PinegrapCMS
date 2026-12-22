@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php';
 
 function test_messages_area_five_tabs_in_order()
@@ -112,7 +113,7 @@ function test_messages_area_menu_entries_carry_the_row_count()
 // Row 9 hands its count to its entries, after the count is read.
 function test_messages_area_menu_row_passes_its_count()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains("pg_messages_menu_entries(\$messages_tabs, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/', \$output_parent_target, \$messages_counts)", $source, 'row 9 passes its counts');
 	pg_assert_true(strpos($source, "\$messages_counts['mail']") < strpos($source, '$messages_counts)'), 'the count is read before the entries are drawn');
 }
@@ -129,7 +130,7 @@ function test_messages_area_place_rows()
 
 function test_messages_area_menu_row_uses_the_shell()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains("\$menu_items[9]['title'] = 'Communication';", $source, 'row 9 is titled Communication');
 	pg_assert_contains('pg_messages_menu_entries(', $source, 'row 9 lists the tabs');
 	foreach (array('messages_automatic.php', 'messages_templates.php', 'messages_sends.php', 'messages_channels.php', 'view_sms_campaigns.php', 'edit_sms_campaign.php') as $file) {
@@ -239,7 +240,7 @@ function test_messages_area_strip_comes_before_notices_on_old_screens()
 	$screens = array('view_email_campaigns' => 'campaigns', 'messages_sends' => 'sends', 'view_email_campaign_profiles' => 'automatic', 'messages_mail' => 'mail');
 
 	foreach ($screens as $screen => $key) {
-		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $screen . '.php');
+		$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $screen . '.php');
 		$offset = 0;
 		while (($main = strpos($source, '<main id="content"', $offset)) !== false) {
 			$strip = strpos($source, "pg_messages_tab_strip_for('" . $key . "', \$user)", $main);
@@ -286,7 +287,7 @@ function messages_area_css_block($css, $head)
 
 function test_messages_area_tab_strip_folds_by_its_own_width()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains('container-type: inline-size;', messages_area_css_block($css, ".pg-messages-tabs {\n"), 'the strip is a size container');
 	pg_assert_false(strpos($css, "@media (max-width: 575.98px) {\n  .pg-messages-tabs") !== false, 'no window-width switch for the strip');

@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One four-space function of a designer script, from its declaration to its
 // closing brace.
 function designer_tree_search_fn($js, $name)
@@ -193,7 +195,7 @@ function test_designer_tree_search_drops_a_late_answer()
 	pg_assert_same(array(), $res['afterEmpty'], 'the box was emptied before the answer: nothing is drawn');
 	pg_assert_same(array('links:1', 'link:4'), array_slice($res['drawn'], 0, 2), 'the older "link" answer after "links" drew is dropped; "link" draws once the box holds it again');
 	pg_assert_same(3, count($res['drawn']), 'a host with no live check always draws');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "_sdPartCall('treesearch', 'search', [_sdTreeSearchHost(q), q])") !== false, 'the core hands the search its words');
 	pg_assert_true(strpos($core, 'live: function () { return q === undefined || q === _sdTreeSearchQ; }') !== false, 'and the host checks them against the box');
 }
@@ -265,8 +267,8 @@ function test_designer_tree_search_is_a_part()
 	$parts = pg_designer_parts();
 	pg_assert_same('assets/js/style_designer_treesearch.min.js', $parts['treesearch'] ?? '', 'the tree search is a part');
 	pg_assert_same(array('assets/js/style_designer_treesearch.js'), pg_js_bundles()['assets/js/style_designer_treesearch.min.js'] ?? array(), 'built from its file');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_treesearch.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_treesearch.js');
 	pg_assert_true(strpos($part, "StyleDesigner.definePart('treesearch', function (K) {") !== false, 'the part registers');
 
 	foreach (array('_tsFold', '_tsIndex', '_tsMatch') as $name) {

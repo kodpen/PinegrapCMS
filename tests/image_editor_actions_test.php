@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as M and answers its JSON; null without Node.
 function image_editor_actions_node($script)
 {
@@ -145,7 +147,7 @@ function test_image_editor_actions_part()
 	$own = pg_image_editor_strings_actions();
 	pg_assert_true(isset($own['actBar'], $own['actOptions']), 'the bar\'s own labels');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
 	preg_match_all("#^\s*([a-zA-Z]+): \['[a-zA-Z]+', '([a-zA-Z]+)'#m", $js, $m, PREG_SET_ORDER);
 	pg_assert_true(count($m) >= 13, 'the commands are listed');
 
@@ -160,7 +162,7 @@ function test_image_editor_actions_part()
 // is a sheet; on the desktop the panel shows the same buttons.
 function test_image_editor_actions_only_on_small_screens()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
 
 	pg_assert_true(preg_match('/\.pgie-actwrap \{[^}]*display: none;/', $css) === 1, 'hidden by default');
 	pg_assert_true(preg_match('/@media \(max-width: 767\.98px\), \(max-height: 499\.98px\) \{\s*\.pgie-actwrap\.on \{\s*display: flex;/', $css) === 1, 'shown where the panel is a sheet');
@@ -267,13 +269,13 @@ function test_image_editor_actions_bar_place()
 // the phone's rule kept.
 function test_image_editor_actions_object_bar_rule()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
 
 	pg_assert_true(preg_match('/\.pgie-actwrap\.pgie-actobj \{[^}]*top: var\(--pgie-act-y[^}]*left: var\(--pgie-act-x/', $css) === 1, 'placed by the script');
 	pg_assert_true(preg_match('/\n\.pgie-actwrap\.pgie-actobj\.on \{\s*display: flex;/', $css) === 1, 'shown outside the small-screen rule');
 	pg_assert_true(preg_match('/@media \(max-width: 767\.98px\), \(max-height: 499\.98px\) \{\s*\.pgie-actwrap\.on \{\s*display: flex;/', $css) === 1, 'the phone\'s rule kept');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
 	pg_assert_contains("'(max-width: 767.98px), (max-height: 499.98px)'", $js, 'the script asks the same media as the stylesheet');
 	pg_assert_contains('M.actBarPlace(', $js, 'placed by the pure function');
 }
@@ -282,11 +284,11 @@ function test_image_editor_actions_object_bar_rule()
 // exists (Split clip, the phases); the new ones are the actions part's own.
 function test_image_editor_actions_owning_labels()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_actions.js');
 	pg_assert_true(preg_match("#split: \['scissors', 'actSplit', function [^\n]*, false, 'clipSplit'\]#", $js) === 1, 'Split clip over the object, the phone\'s Split kept');
 	pg_assert_true(isset(pg_image_editor_strings_clip()['clipSplit']), 'Split clip is the clip part\'s');
 
-	$motion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
+	$motion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
 	pg_assert_contains("[['in', 'motionIn'], ['loop', 'motionLoop'], ['out', 'motionOut']]", $motion, 'the popover\'s rows use the motion part\'s phase names');
 
 	$own = pg_image_editor_strings_actions();
@@ -329,6 +331,6 @@ function test_image_editor_actions_nudge_arrows()
 		pg_assert_true(isset($own[$key]), $key . ' is the actions part\'s');
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
 	pg_assert_true(preg_match('/\.pgie \.pgie-act\.pgie-actnudge \{[^}]*min-width: 44px;/', $css) === 1, 'an arrow is a 44 px target');
 }

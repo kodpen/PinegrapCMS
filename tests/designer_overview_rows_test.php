@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of style_designer.js, from its declaration to its closing
 // brace.
 function designer_overview_rows_fn($js, $name)
@@ -46,7 +48,7 @@ function designer_overview_rows_run($names, $script)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$src = '';
 
 	foreach ($names as $name) {
@@ -261,7 +263,7 @@ function test_designer_overview_row_hints()
 // is there to cut.
 function test_designer_overview_hint_cut_before_name()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true((bool) preg_match('/\.sd-tree-hint\s*\{[^}]*text-overflow:\s*ellipsis/', $css), 'the hint is cut with an ellipsis');
 	pg_assert_true((bool) preg_match('/\.sd-tree-lbl \{ flex: 0 0 auto;/', $css), 'the label does not shrink while a hint or a mark can');

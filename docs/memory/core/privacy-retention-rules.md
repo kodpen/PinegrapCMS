@@ -25,7 +25,7 @@ module: privacy_retention
 
 ## Who is skipped (P8)?
 - In order: staff (role < 3, a `user_manage_*` = yes or a `manage_*` right; unknown role too), an open order (complete or exported within 60 days, or refund pending, failed or manual), an open return (`pg_return_open_statuses()`).
-- Then a gift card or store credit balance, a booking ahead (`pg_booking_erase_cancel_where()`), and for passive contacts any activity since the cutoff: sign-in `user_online_timestamp`, contact change, consent answer, a volunteer profile, and the rows of `pg_privacy_rule_activity_checks()` (order, form, queue number, journey visit or row; #11381, before it a contact who came yesterday was taken).
+- Then a gift card or store credit balance, a booking ahead (`pg_booking_erase_cancel_where()`), and for passive contacts any activity since the cutoff: sign-in `user_online_timestamp`, contact change, consent answer, a volunteer profile, and the rows of `pg_privacy_rule_activity_checks()` (order, form, booking, chat, message, survey answer, queue number, journey; `privacy-engine-hunt.md`).
 
 ## What does the audit trail keep (P9)?
 - One `pg_audit('run', 'privacy_rule', 0, [], …, <rule>)` a finished pass: rule, period, unit, checked, changed, skipped, deleted, anonymised. Saves are `update`, the yes `approve`, same type.

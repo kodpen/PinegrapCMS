@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A recorder standing in for pg_event_tickets_query(): keeps each statement
 // and its values, and answers that one row changed.
 function event_tickets_test_recorder()
@@ -152,10 +154,10 @@ function test_event_tickets_own_key_sealed_with_the_site_key()
 	pg_assert_same('', pg_event_tickets_key_open('', 'site-key'), 'none when missing');
 	pg_assert_same('', pg_event_tickets_key_open(pg_event_tickets_key_seal('short', 'site-key'), 'site-key'), 'a value of another shape is no key');
 
-	$reseal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$reseal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
 	pg_assert_contains("\$config_text('event_tickets', 'event_tickets_key', 'iv')", $reseal, 'a key reset seals it again');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 	pg_assert_same(1, substr_count($module, 'pg_event_tickets_key_make();'), 'made in one place only');
 	pg_assert_contains("pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, ''", $module, 'only a missing row takes it');
 }
@@ -175,7 +177,7 @@ function test_event_tickets_deleted_with_the_order()
 	pg_assert_same(0, pg_event_tickets_delete_for_order(0, $record), 'no order, nothing');
 	pg_assert_same(array(), $GLOBALS['event_tickets_test_queries'], 'and no statement');
 
-	$delete_order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
+	$delete_order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php');
 	pg_assert_contains("pg_event_tickets_delete_for_order(\$order['id']);", $delete_order, 'delete_order.php removes them');
 }
 
@@ -211,8 +213,8 @@ function test_event_tickets_link_and_mail()
 
 function test_event_tickets_completion_and_cancel_call_it()
 {
-	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
-	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
 	pg_assert_same(1, substr_count($completion, 'pg_event_tickets_complete_line($product, $order_id)'), 'one call per completed line');
 	pg_assert_same(1, substr_count($completion, 'pg_event_tickets_order_mail('), 'one mail call');
@@ -347,11 +349,11 @@ function test_event_tickets_step_run_twice_changes_nothing_the_second_time()
 	pg_assert_same(array(), $second, 'the second run writes nothing');
 	pg_assert_true(isset($result['schema']['event_tickets'], $result['schema']['products']['gives_tickets']), 'both are there');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_same(1, substr_count($migration, "\tupgrade_2026_11_0_event_tickets();"), 'called once');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_event_tickets\(\); +// 11\.0\.247\n~', $migration), 'under 11.0.247');
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'event_tickets',\n", $install, 'listed in get_tables()');
 }
 

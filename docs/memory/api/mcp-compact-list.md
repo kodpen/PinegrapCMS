@@ -5,7 +5,7 @@ description: The MCP server's compact list (mcp_compact.php, AG7): guide_read, t
 
 ## What is the compact list?
 - A second address of the MCP server, `mcp_compact.php` (site root via `router.php`, and the file in the software folder). `PG_MCP_COMPACT` is set by the file, which then runs `mcp.php`.
-- Its `tools/list` (`pg_mcp_compact_tools_list()`, `includes/mcp/tools.php`): `guide_read`, `tools_find`, `tools_describe`, `tools_read`, `tools_write`, then every route marked `'moves_money' => true` the caller holds, under its own name: an application key's or a team devices session's, never an OAuth connection's, which is offered none (`api-plugin-scopes.md`). Resources and prompts are the full address's.
+- Its `tools/list` (`pg_mcp_compact_tools_list()`, `includes/mcp/tools.php`): `guide_read`, `tools_find`, `tools_describe`, `tools_read`, `tools_write`, then every route marked `'moves_money' => true` the caller holds, under its own name: an application key's or a team devices session's, never an OAuth connection's, which is offered none (`api-plugin-scopes.md`). Resources and prompts are the full address's; a prompt adds how a tool it names is run here.
 - Why: the full list is 766,202 bytes with every module and scope (measured 2026-11-24, `agent-guide-overview.md`); the compact one 4,225 bytes without money tools, 29,632 with the 16 money tools (test limit 8 KB, `tests/mcp_compact_test.php`). Built in plan ai-guide step AG7 (features G13, G14).
 
 ## What do the four tools do?

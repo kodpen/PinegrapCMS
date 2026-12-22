@@ -84,7 +84,7 @@ function test_workspace_hash_list_wiring()
 	pg_assert_true(strpos($grouped, 'ws_ref_types($viewer)') !== false, 'only the kinds the reader may tag');
 	pg_assert_true(strpos($grouped, '< 2') !== false, 'two characters at least');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_true(strpos($actions, 'ws_ref_search_grouped($viewer') !== false, 'ws_ref_search answers the grouped search');
 }
@@ -93,7 +93,7 @@ function test_workspace_hash_list_wiring()
 // indent.
 function workspace_hash_list_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	if ($start === false) {
@@ -258,7 +258,7 @@ function test_workspace_hash_list_kinds_order_and_tone()
 // the grouped search is asked for words with no kind.
 function test_workspace_hash_list_client_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($source, 'ws-picker-types') === false, 'the sideways chip row is gone');
 	pg_assert_true(strpos($source, "querySelectorAll('.ws-picker-item, .ws-hash-kind')") !== false, 'the arrows walk the rows, then the cells');
@@ -267,7 +267,7 @@ function test_workspace_hash_list_client_wiring()
 	pg_assert_true(strpos($source, "{ type: 'all', q: search, per: 10 }") !== false, 'words with no kind ask for every kind\'s own matches');
 	pg_assert_true(strpos($source, "el('div', 'ws-picker ws-hash')") !== false, 'every list of the box takes the frame');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_true(strpos($css, '.ws-picker.ws-hash {') !== false, 'the frame');
 	pg_assert_true(strpos($css, 'grid-template-columns: repeat(8, minmax(0, 1fr));') !== false, 'the kinds in a grid of eight');
@@ -405,14 +405,14 @@ function test_workspace_hash_list_recent_keeps_messages()
 // nothing, and the key line names Shift+Enter.
 function test_workspace_hash_list_message_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($source, "api('ws_message_ref_search', { q: search, channel_id: self.channel.id })") !== false, 'the Message kind asks its own search');
 	pg_assert_true(strpos($source, "if ((event.key === 'Enter') && event.shiftKey && chosen.message) {") !== false, 'Shift+Enter goes to the message');
 	pg_assert_true(strpos($source, "keys.push([['Shift', 'Enter'], t('mr_key_go')]);") !== false, 'the key line names it');
 	pg_assert_true(strpos($source, "messageLinkFollow(messageLinkGo(href, CFG.urls.workspace") !== false, 'the open channel jumps, another opens');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_true(strpos($css, '.ws-hash .ws-picker-item.active .ws-hash-go') !== false, 'the go button on the current row');
 }

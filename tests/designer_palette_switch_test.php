@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_palette_switch_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // The body of a top-level `function <name>(` in style_designer.js, up to the
@@ -86,7 +88,7 @@ function test_designer_palette_switch_remembers_the_list()
 
 function test_designer_palette_switch_follows_the_panel_switch_rules()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('.sd-pal-switch {', $css, 'switch frame rule');
 	pg_assert_contains('.sd-pal-switch-btn[aria-selected="true"] {', $css, 'chosen option rule');

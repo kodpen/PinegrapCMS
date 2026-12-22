@@ -15,9 +15,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function save_bar_phone_test_block()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// The phone block that holds the save bar rules, up to the next top-level rule.
 	if (preg_match('/@media \(max-width: 575\.98px\) \{\s*nav\.buttons\.navigation \{(.*?)\n\}/s', $css, $block) !== 1) {
@@ -81,7 +83,7 @@ function test_save_bar_phone_three_actions_share_one_row()
 function test_save_bar_phone_kept_screens_keep_two_per_row()
 {
 	foreach (array('product_builder.php', 'includes/templates/edit_offer.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('<nav class="buttons navigation pg-bar-rows ', $source, $file . ' opts out of the three-action row');
 	}

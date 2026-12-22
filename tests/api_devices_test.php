@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -118,8 +120,8 @@ function test_api_devices_usable_app_where_skips_expired()
 function test_api_devices_sign_in_and_pairing_share_the_usable_rule()
 {
 	$sources = array(
-		'api_device_app' => file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/devices.php'),
-		'api_pairing_device_app' => file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/pairing.php'),
+		'api_device_app' => pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/devices.php'),
+		'api_pairing_device_app' => pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/pairing.php'),
 	);
 
 	foreach ($sources as $function => $source) {
@@ -130,7 +132,7 @@ function test_api_devices_sign_in_and_pairing_share_the_usable_rule()
 		pg_assert_contains('api_device_app_usable_where(', $body, $function . ' uses the shared rule');
 	}
 
-	$discovery = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/discovery.php');
+	$discovery = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/discovery.php');
 	pg_assert_contains("api_device_app('')", $discovery, 'discovery reads api_device_app()');
 }
 
@@ -149,7 +151,7 @@ function test_api_devices_revoke_user_forgets_pending_oauth_codes()
 	pg_assert_same('', pg_oauth_codes_forget_user_sql(0), 'no statement without a person');
 	pg_assert_same('', pg_oauth_codes_forget_user_sql(-3), 'no statement for a negative id');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 	$start = strpos($source, 'function api_devices_revoke_user(');
 	pg_assert_true($start !== false, 'api_devices_revoke_user found');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function installer_existing_site_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 }
 
 function test_installer_existing_site_is_detected_with_the_tables()
@@ -42,7 +44,7 @@ function test_installer_existing_site_warning_comes_before_the_steps()
 	pg_assert_true($warning !== false, 'the warning is printed');
 	pg_assert_true(($warning < $hero) && ($hero < $rail), 'the warning stands above the hero and the steps');
 	pg_assert_contains("if ((\$install_site_exists == true) && (\$install_owed_result == false)) {\n\n\t\t\$output_existing_site_warning = pg_install_ui_existing_site(", $php, 'the warning is built only for an existing site, never on the result of owed steps');
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/states.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/states.php');
 
 	pg_assert_contains("lang('A site is already installed in this database.')", $php, 'the warning says a site exists');
 	pg_assert_contains("lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.')", $php, 'the warning says what going on costs');
@@ -61,7 +63,7 @@ function test_installer_first_card_is_named_after_its_step()
 {
 	$php = installer_existing_site_source();
 
-	pg_assert_contains("return pg_install_ui_panel(1, lang('Language'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/language.php'), 'the first step is headed Language');
+	pg_assert_contains("return pg_install_ui_panel(1, lang('Language'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/language.php'), 'the first step is headed Language');
 	pg_assert_true(strpos($php, "<i class=\"bi bi-box-seam me-3\"></i>' . lang('Source')") === false, 'the Source step is gone');
 	pg_assert_true(strpos($php, "lang('Installation Folder')") === false, 'the old heading is gone everywhere');
 }

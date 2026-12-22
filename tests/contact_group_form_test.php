@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!class_exists('liveform', false)) {
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 }
@@ -51,9 +53,9 @@ function test_contact_group_form_values_in_save_order()
 
 function test_contact_group_form_name_required_on_both_screens()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact_group.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_contact_group.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
 
 	pg_assert_contains("pg_contact_group_form_cards(\$liveform, array('required' => true))", $add, 'create marks the name required');
 	pg_assert_contains("'required' => true,", $edit, 'edit marks the name required too');
@@ -66,7 +68,7 @@ function test_contact_group_form_name_required_on_both_screens()
 // and shown as text.
 function test_contact_group_form_last_run_markup_not_escaped()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
 
 	pg_assert_contains('<span id="pg_audience_last_run">\' . $last_run . \'</span>', $form, 'last run printed as built');
 	pg_assert_contains("\$last_run = h(lang('A refresh is under way.'));", $form, 'plain text escaped');
@@ -77,7 +79,7 @@ function test_contact_group_form_last_run_markup_not_escaped()
 function test_contact_group_form_screens_use_shared_form()
 {
 	foreach (array('add_contact_group.php', 'edit_contact_group.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/contact_group_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_contact_group_form_cards($liveform', $source, $file . ' prints the shared cards');
@@ -98,7 +100,7 @@ function test_contact_group_form_wide_layout_columns_and_save_bar()
 	pg_assert_contains('col-12 order-3 position-sticky', $layout, 'the save bar is sticky under both columns');
 	pg_assert_contains('<button id="b"></button>', $layout, 'the buttons go in the bar');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
 	$form_column = strpos($src, 'col-12 lg:col-8 2xl:col-9 order-1');
 	$status_column = strpos($src, 'col-12 lg:col-4 2xl:col-3 order-2');
 	pg_assert_true($form_column !== false, 'the form column');
@@ -106,7 +108,7 @@ function test_contact_group_form_wide_layout_columns_and_save_bar()
 	pg_assert_contains('style="top:3.3rem;"', $src, 'the status box sticks below the top bar');
 	pg_assert_false(strpos($src, '<div class="card my-7" id="pg_audience_card">') !== false, 'the rule card sits in the form column, not in a row of its own');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 	pg_assert_contains("'cards' => (\$audience_ready ? pg_contact_group_rules_card(", $edit, 'the rule card follows the shared cards');
 	pg_assert_contains("'status' => pg_contact_group_form_members_status(\$member_count", $edit, 'the member count sits in the status column');
 }
@@ -163,7 +165,7 @@ function test_contact_group_references_cover_the_schema()
 	$in_schema = array();
 
 	foreach ($sources as $file) {
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 
 		preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z0-9_]+)`? \((.*?)\n\s*\)\s*(?:ENGINE|;|")/s', $source, $tables, PREG_SET_ORDER);
 
@@ -203,11 +205,11 @@ function test_contact_group_references_cover_the_schema()
 		pg_assert_true(in_array($name, $listed, true), $name . ' is cleared when its group is deleted');
 	}
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
 	pg_assert_contains('pg_contact_group_release_references($id)', $edit, 'the screen clears them on delete');
 	pg_assert_contains('pg_contact_group_delete($id)', $api, 'the API deletes through the shared helper');
-	pg_assert_contains('return pg_contact_group_release_references($id);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php'), 'the shared helper clears them');
+	pg_assert_contains('return pg_contact_group_release_references($id);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php'), 'the shared helper clears them');
 }
 
 // The rows that name a group only by their kind: a "joined a contact group"
@@ -221,7 +223,7 @@ function test_contact_group_kind_references_released()
 	pg_assert_same(array('table' => 'email_campaign_profiles', 'column' => 'action_item_id', 'kind_column' => 'action', 'kind' => 'contact_group_joined'), $rows[0], 'the joined-a-group profile');
 	pg_assert_same(array('table' => 'offer_conditions', 'column' => 'int_value', 'kind_column' => 'type', 'kind' => 'contact group'), $rows[1], 'the offer group condition');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 	preg_match('/^function pg_contact_group_release_references\(.*?^\}/ms', $source, $match);
 	pg_assert_contains('pg_contact_group_kind_reference_rows()', $match[0] ?? '', 'the delete releases them');
 }

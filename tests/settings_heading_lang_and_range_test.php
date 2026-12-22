@@ -17,16 +17,18 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function settings_heading_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/' . $file);
 }
 
 function test_settings_ranges_take_their_wording_from_lang()
 {
 	$count = 0;
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/settings/*.php') as $path) {
-		$src = (string) file_get_contents($path);
+		$src = (string) pg_test_read_source($path);
 		pg_assert_false(strpos($src, 'data-pg-range="%"') !== false, basename($path) . ': a bare % unit is left');
 		$count += preg_match_all('/data-pg-range="/', $src);
 		pg_assert_same(
@@ -40,7 +42,7 @@ function test_settings_ranges_take_their_wording_from_lang()
 
 function test_pg_bind_ranges_fills_the_placeholder()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_true((bool) preg_match('/function pgBindRanges\(scope\) \{(.*?)\n\}/s', $js, $m), 'pgBindRanges is found');
 	pg_assert_contains("'{var:1}'", $m[1], 'pgBindRanges handles {var:1}');
 	pg_assert_contains('.replace(', $m[1], 'pgBindRanges replaces the placeholder');

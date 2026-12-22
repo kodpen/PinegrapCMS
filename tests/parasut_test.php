@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The authorization page names the client, the out-of-band redirect and the
 // code response type; without a client id there is nothing to open.
 function test_parasut_authorize_url_names_client_and_oob_redirect()
@@ -191,7 +193,7 @@ function test_parasut_shipment_identity_refusal_reads_the_configured_field()
 // linked contact's tax_number, so each setting is judged by its own field.
 function test_parasut_view_order_shipment_check_passes_the_order_and_the_contact_number()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	$start = strpos($source, "if (isset(\$_POST['parasut_action']))");
 	$end = strpos($source, "if (\$parasut_action === 'invoice')", (int) $start);
 	pg_assert_true(($start !== false) && ($end !== false));
@@ -215,7 +217,7 @@ function test_parasut_view_order_shipment_check_passes_the_order_and_the_contact
 // create takes the goods out of Paraşüt's stock again.
 function test_parasut_create_shipment_refuses_an_order_already_sent()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function _parasut_create_shipment_claimed(');
 	pg_assert_true($start !== false, 'parasut_create_shipment() is found');
 
@@ -300,7 +302,7 @@ function test_parasut_list_params_leave_out_a_date_parasut_would_refuse()
 // Both list reads of the inbox build their query with that helper.
 function test_parasut_list_reads_build_their_query_with_the_helper()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 	foreach (array(
 		'parasut_list_purchase_bills' => "parasut_list_params(\$filters, \$page, \$per_page, 'supplier', 'supplier_id')",

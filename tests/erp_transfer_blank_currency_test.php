@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
@@ -31,7 +32,7 @@ function test_erp_transfer_blank_till_currency_is_the_base()
 
 function test_erp_post_transfer_checks_a_blank_till()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$start = strpos($source, 'function erp_post_transfer(');
 	pg_assert_true($start !== false, 'erp_post_transfer() is found');
 

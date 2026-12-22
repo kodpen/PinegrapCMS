@@ -21,7 +21,7 @@ description: What MCP tells a model before it writes a form record: form tool gu
 - Then "Do not": no class attribute or framework classes, no picture from another host, no `h1` in the body (the record page draws the title as the heading), no publishing on its own. `files_create` and `forms_submission_reply` (a reply e-mails at once, `dry_run` first, only when asked) are named only when the caller holds them. Ends with `pg_mcp_prompt_rules_text()` (`pg_ai_prompt_rules('assistant')`). Without `files_create` step 4 says to leave the pictures and the cover out and say so.
 
 ## What does the guide's forms topic say?
-- Section `writes` ("Writing a record, in order", `includes/fn/agent_guide_forms.php`) carries the same seven steps and the reply line; `mistakes` adds the `h1` and publishing on one's own. 3,552 bytes with every module on (limit 4,096, `agent-guide-engine.md`).
+- Section `writes` ("Writing a record, in order", `includes/fn/agent_guide_forms.php`) carries the same seven steps and the reply line; `mistakes` adds the `h1` and publishing on one's own. Size and the form without a draft: `agent-guide-areas.md`.
 
 ## How is a text argument checked?
 - An argument with `'kind' => 'text'` is the person's words: control characters become spaces, trimmed, 1 to `pg_mcp_prompt_text_max()` (500) characters, else -32602 "Invalid argument: topic must be text of 1 to 500 characters." (never cut). Empty or null is "not given". Every other argument is an id.

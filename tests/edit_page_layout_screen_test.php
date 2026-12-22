@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_edit_page_layout_uses_the_wide_layout()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_page_layout.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page_layout.php');
 
 	$gate = strpos($source, "validate_area_access(\$user, 'designer');");
 	$form = strpos($source, "require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');");

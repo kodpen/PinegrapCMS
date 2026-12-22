@@ -46,7 +46,7 @@ function call_ring_card_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js') . "\nvar R = window.PGCallRing;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js') . "\nvar R = window.PGCallRing;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -127,7 +127,7 @@ function test_call_ring_card_sound_key()
 {
 	pg_assert_same('ws-sound:/pg/api.php:5', ws_call_sound_key('/pg/api.php', 5));
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("var SOUND_KEY = 'ws-sound';", $script, 'the Workspace keeps the switch under the same name');
 	pg_assert_contains("return SOUND_KEY + ':' + String(site || '') + ':' + String(viewer || 0);", $script, 'and composes its key the same way');
@@ -158,18 +158,18 @@ function test_call_ring_card_look()
 // the worker; the Workspace hands its rings to it.
 function test_call_ring_card_wiring()
 {
-	pg_assert_contains('assets/js/pg_call_ring.js', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/backend.txt'), 'served in backend.min.js on every panel screen');
+	pg_assert_contains('assets/js/pg_call_ring.js', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/backend.txt'), 'served in backend.min.js on every panel screen');
 
-	$backend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$backend = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains('window.PGCallRing.frame(response.calls || null);', $backend, 'the bell\'s look hands its calls part over');
 
-	$worker = (string) file_get_contents(PG_FUNCTIONS_DIR . '/sw.js');
+	$worker = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/sw.js');
 
 	pg_assert_contains('tellCallRings(items);', $worker, 'the worker tells the pages of a call');
 	pg_assert_contains("client.postMessage({ pg: 'call-ring' });", $worker);
 
-	$ring = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
+	$ring = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
 
 	pg_assert_contains("event.data.pg === 'call-ring'", $ring, 'the pages look at once');
 	pg_assert_contains("window.pgUI.hostLayer(stack);", $ring, 'the card sits above an open dialog or drawer');
@@ -178,20 +178,20 @@ function test_call_ring_card_wiring()
 	pg_assert_false(strpos($ring, "'Escape'") !== false, 'Escape does not decline');
 
 	foreach (array('Decline', 'Accept') as $key) {
-		pg_assert_contains("'" . $key . "' => lang('" . $key . "')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'the button ' . $key . ' is translated for the panel');
+		pg_assert_contains("'" . $key . "' => lang('" . $key . "')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'the button ' . $key . ' is translated for the panel');
 	}
 
-	$calls = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$calls = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_contains("window.PGCallRing.take(supported() ? list : [], 'channel');", $calls, 'the channel screen\'s rings go to the one card');
 	pg_assert_contains('window.PGCallRing.claim();', $calls, 'the Workspace joins the call accepted on another screen');
 	pg_assert_false(strpos($calls, 'ws-call-ring') !== false, 'the Workspace draws no card of its own');
 
-	$workspace = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('window.PGWsCalls.ringReady(callHooks());', $workspace, 'every Workspace screen takes the card');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains('.pg-call-rings {', $css);
 	pg_assert_false(strpos($css, '.ws-call-ring') !== false, 'the old card\'s rules are gone');
@@ -234,7 +234,7 @@ JS
 	pg_assert_same(array(), $got['not_list']);
 	pg_assert_same(array('call_id' => 9, 'channel_id' => 4, 'kind' => 'voice', 'caller' => 'Ada', 'group' => true, 'channel' => '#team'), $got['mark'], 'Join elsewhere hands the group call over');
 
-	$ring = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
+	$ring = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
 	$group = substr($ring, strpos($ring, 'function groupCard('), 2000);
 
 	pg_assert_contains("lang('Join')", $group, 'the card joins');
@@ -243,9 +243,9 @@ JS
 	pg_assert_contains("if (!ring.group) {\n                toneStart();", $ring, 'no tones for a group');
 	pg_assert_contains('host.showing(ring.channel_id)', $ring, 'not on the channel screen of its channel');
 
-	$calls = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$calls = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_contains('!!ring.group);', $calls, 'Join opens a group\'s window');
-	pg_assert_contains('showing: function (channelId) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
-	pg_assert_contains(".pg-call-ring-close {", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+	pg_assert_contains('showing: function (channelId) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	pg_assert_contains(".pg-call-ring-close {", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
 }

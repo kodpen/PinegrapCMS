@@ -31,7 +31,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The source of one function of a file under pinegrap/.
 function workspace_setting_change_test_source($name, $file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . ' is in ' . $file);
@@ -200,7 +200,7 @@ function test_card_saves_use_the_shared_rule()
 		$pane = $field['pane'];
 
 		if (!isset($saves[$pane])) {
-			$saves[$pane] = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/' . $pane . '.save.php');
+			$saves[$pane] = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/' . $pane . '.save.php');
 			pg_assert_contains("includes/fn/settings_fields.php", $saves[$pane], $pane . '.save.php loads the module');
 		}
 

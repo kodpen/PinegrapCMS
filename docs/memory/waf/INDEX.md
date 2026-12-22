@@ -17,6 +17,7 @@
 - geo-db-leftover-sweep.md: A location database refresh first sweeps data/geo of what a stopped refresh left: downloads, temporary meta files, pairs meta.json does not name (#16243)
 - geo-list-hunt.md: Second bug hunt of the IP to country list (2026-12-18, #16243): two faults fixed, the issue opened (#16244), what read clean, what was left
 - rate-limits-ip-lists-hunt.md: Firewall rate limits and IP lists hunt (#15932): script names compared without case, wildcard parts past 255 refused at save, what read clean, issue #15933
+- request-inspection-hunt.md: Firewall request inspection hunt: Indonesian phones, "Location:" in a message, word lists, a weak word counted twice, address suggestions, token pages; what read clean and was left
 - security-scan-accounts-hunt.md: Security Scan account and settings rules bug hunt (2026-12-19) - what was fixed, what read clean, what is left
 - security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, public System Info page; places, severities, the staff role map [decision: decisions-made-product-205.md, decisions-made-product-256.md]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read

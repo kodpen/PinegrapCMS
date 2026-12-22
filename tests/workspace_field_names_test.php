@@ -24,12 +24,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_field_names_test_source()
 {
 	static $source = null;
 
 	if ($source === null) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	}
 
 	return $source;
@@ -104,7 +106,7 @@ function test_workspace_field_names_pickers_are_named_groups()
 
 	pg_assert_true(strpos($ref, "typeSelect.setAttribute('aria-label', t('ref_kind'))") !== false, 'the record search\'s kind select has a name');
 
-	$strings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$strings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($strings, "'ref_kind'") !== false && strpos($strings, "lang('Kind of record')") !== false, 'ref_kind is a Workspace string on the existing "Kind of record" text');
 }
@@ -119,7 +121,7 @@ function test_workspace_field_names_drawers_name_late_and_extra_fields()
 
 	pg_assert_true(strpos($share, "right.setAttribute('aria-label', t('notes_share_right'))") !== false, 'the notes share Can read / Can edit select has a name');
 
-	$notes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$notes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 	pg_assert_true(strpos($notes, "'notes_share_right'") !== false, 'notes_share_right is a notes string');
 }

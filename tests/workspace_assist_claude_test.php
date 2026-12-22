@@ -117,7 +117,7 @@ function test_workspace_assist_claude_answer_refusal()
 // the routes branch on a job's request; the routine is told of jobs
 function test_workspace_assist_claude_wired()
 {
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
 
 	pg_assert_true(strpos($api, 'ws_assist_claude_brief(') !== false, 'the brief route hands the job over');
 	pg_assert_true(strpos($api, 'ws_assist_claude_answer(') !== false, 'the answer route ends the job');

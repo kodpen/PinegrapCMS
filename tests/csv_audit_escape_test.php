@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A JSON value holding a quote is read back whole, and the cell after it too.
 function test_csv_escape_char_keeps_json_with_quotes_whole()
 {
@@ -35,11 +37,11 @@ function test_csv_escape_char_keeps_json_with_quotes_whole()
 // Both audit exports write with it.
 function test_csv_audit_exports_write_with_the_reader_escape()
 {
-	$audit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_audit_log.php');
+	$audit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_audit_log.php');
 	pg_assert_same(0, substr_count($audit, "'\"', '\\\\')"), 'view_audit_log.php has no backslash escape');
 	pg_assert_same(2, substr_count($audit, "'\"', pg_csv_escape_char())"), 'view_audit_log.php heading and lines');
 
-	$erp = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/audit.php');
+	$erp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/audit.php');
 	$start = strpos($erp, 'function erp_audit_csv(');
 	pg_assert_true($start !== false, 'erp_audit_csv() exists');
 	$block = substr($erp, $start, strpos($erp, "\n}\n", $start) - $start);

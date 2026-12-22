@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function dialog_tall_content_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body scrolls in every open dialog but a full-screen one or one that
@@ -79,7 +81,7 @@ function test_dialog_tall_content_no_scrollable_class()
 // The confirmation is a plain centred dialog: the rule scrolls its body.
 function test_dialog_tall_content_confirm_plain()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($js, 'window.pgConfirm = function');
 	pg_assert_true($start !== false, 'pgConfirm is found');
 	$fn = substr($js, $start, 4000);
@@ -90,7 +92,7 @@ function test_dialog_tall_content_confirm_plain()
 // "Save to my library" hangs its group offers out of a short body: it opts out.
 function test_dialog_tall_content_library_save_opts_out()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_mylibrary.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_mylibrary.js');
 
 	pg_assert_contains("'dialog pg-dialog-centered pg-dialog-overflow sd-lib-save'", $js, 'the save dialog keeps its body unclipped');
 }
@@ -192,7 +194,7 @@ function test_dialog_tall_content_every_dialog_has_a_body()
 // The census's hand-drawn dialogs carry their three parts.
 function test_dialog_tall_content_hand_drawn_have_parts()
 {
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$confirm = pg_maintenance_scan_fix_confirm_html();
 
 	foreach (array('id="new_file_modal"', 'id="file_close_modal"') as $id) {

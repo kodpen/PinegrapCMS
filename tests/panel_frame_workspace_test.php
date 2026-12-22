@@ -109,7 +109,7 @@ function test_panel_frame_workspace_loads_one_small_file()
 
 	// The module's constants the frame file reads: each must be defined with
 	// it alone, not only by the file a function came from.
-	preg_match_all('/\\b(WS_[A-Z0-9_]+)\\b/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php'), $constants);
+	preg_match_all('/\\b(WS_[A-Z0-9_]+)\\b/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php'), $constants);
 	$constants = array_values(array_unique($constants[1]));
 	pg_assert_true(in_array('WS_NOTE_MAX', $constants, true), 'the quick note reads WS_NOTE_MAX');
 
@@ -159,10 +159,10 @@ function test_panel_frame_workspace_every_old_home_loads_it()
 	$line = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
 
 	foreach (array('bootstrap.php', 'notify.php', 'nav.php', 'notes.php', 'people.php', 'person_status_screen.php', 'mail_menu.php') as $file) {
-		pg_assert_contains($line, (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
+		pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
 	}
 
-	$frame = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	$frame = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 	preg_match_all('#includes/workspace/(\w+)\.php#', $frame, $loads);
 	pg_assert_same(array('access'), array_values(array_unique($loads[1])), 'the frame file loads only the access file');
 }
@@ -174,7 +174,7 @@ function panel_frame_workspace_test_file_code($file, $function = '')
 {
 	$code = '';
 
-	foreach (token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
+	foreach (token_get_all((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
 		if (is_array($token) && in_array($token[0], array(T_COMMENT, T_DOC_COMMENT), true)) {
 			continue;
 		}
@@ -215,7 +215,7 @@ function panel_frame_workspace_test_module_functions()
 		$names = array();
 
 		foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
-			preg_match_all('/^\s*function\s+(ws_[a-z0-9_]+)\s*\(/m', (string) file_get_contents($file), $found);
+			preg_match_all('/^\s*function\s+(ws_[a-z0-9_]+)\s*\(/m', (string) pg_test_read_source($file), $found);
 			$names += array_fill_keys($found[1], true);
 		}
 	}
@@ -394,6 +394,6 @@ function test_panel_frame_workspace_mail_homes_load_it()
 	$line = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
 
 	foreach (array('mail_list.php', 'mail_route.php', 'mail_settings.php', 'refs.php', 'threads.php', 'mail_reads.php', 'mail_remind.php', 'mail_drafts.php', 'mail_status.php', 'mail_send.php', 'commands.php') as $file) {
-		pg_assert_contains($line, (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
+		pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
 	}
 }

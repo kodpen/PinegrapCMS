@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A gift card line has nothing left to ask for, whatever its quantity.
 function test_returns_gift_card_line_not_returnable()
 {
@@ -51,7 +53,7 @@ function test_returns_gift_card_line_refused()
 // The line reader takes the product's gift card flag and passes it on.
 function test_returns_gift_card_line_reader()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$start = strpos($source, 'function pg_return_order_lines(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

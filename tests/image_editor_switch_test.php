@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The loader's script as pg_image_editor_includes() prints it, drawn in a
 // PHP process of its own (it needs OUTPUT_PATH and prints once).
 function image_editor_switch_loader()
@@ -198,7 +200,7 @@ function test_image_editor_switch_content_places()
 	pg_assert_same(array('ad', 'calendar_event', 'cregion', 'pregion', 'system_region_header', 'system_region_footer', 'product', 'product_group', 'form_field'), array_keys($places));
 	pg_assert_same(array('pregion', 'pregion_id', 'pregion_content'), $places['pregion'], 'tables are singular');
 
-	$frontend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$frontend = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 
 	foreach (array('pregion', 'cregion', 'system_region_header', 'system_region_footer') as $type) {
 		pg_assert_contains("var image_editor_object_type = '" . $type . "';", $frontend, $type . ' is a type the page editor sends');

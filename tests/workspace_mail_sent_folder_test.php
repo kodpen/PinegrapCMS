@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
@@ -26,7 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_sent_folder.php');
 
 function test_workspace_mail_sent_folder_step_is_called_once_under_a_label_of_its_own()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_mail_sent_folder();     // 11.0.200\n"), 'called once under 11.0.200');
 
@@ -259,7 +260,7 @@ function test_workspace_mail_sent_folder_mail_to_others_is_no_answer()
 	pg_assert_same(array('updated_at' => 2000), ws_mail_sent_conversation_changes($conversation, 1500, 2000, false, 900),
 		'a forward to a colleague in the thread: not answered, not waiting');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_sent_folder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_sent_folder.php');
 	pg_assert_true(strpos($source, "ws_mail_sent_to_customer((string) \$conversation['customer_email'], \$parsed)") !== false, 'the store asks whether the customer got it');
 }
 
@@ -282,18 +283,18 @@ function test_workspace_mail_sent_folder_external_reads_as_sent()
 	pg_assert_same(ws_mail_send_badge_html(array('direction' => 'out', 'send_state' => 'sent', 'user_id' => 1)), ws_mail_send_badge_html($external), 'the badge of a sent mail');
 	pg_assert_true(ws_mail_send_state($external) !== 'failed', 'Send again is offered only for failed');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 	pg_assert_contains("('', 'sent', 'external')", $list, 'the Sent view counts it (ws_mail_list_where())');
 }
 
 function test_workspace_mail_sent_folder_wiring()
 {
-	$fetch = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
+	$fetch = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
 	pg_assert_contains("require_once(__DIR__ . '/mail_sent_folder.php');", $fetch, 'the fetch loads it');
 	pg_assert_contains('ws_mail_sent_read($session, $box, $settings)', $fetch, 'after the box\'s own folder');
 	pg_assert_contains('sent_last_uid', $fetch, 'and keeps its position');
 
-	$settings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+	$settings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 	pg_assert_contains('name="read_sent"', $settings, 'the switch on the box form');
 	pg_assert_contains("'read_sent', 'connection_id'", $settings, 'kept in the settings');
 

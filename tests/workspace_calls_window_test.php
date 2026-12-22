@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Runs the script after workspace_calls.js under node and returns what it
@@ -39,7 +40,7 @@ function workspace_calls_window_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -121,7 +122,7 @@ JS
 
 function test_workspace_calls_window_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 	$strings = ws_call_js_strings();
 
 	foreach (array('call_pin', 'call_unpin', 'call_more', 'call_self_hide', 'call_self_show', 'call_larger', 'call_smaller', 'call_full_screen') as $key) {
@@ -138,7 +139,7 @@ function test_workspace_calls_window_wiring()
 	pg_assert_true(substr_count($js, "document.removeEventListener('click', mine.onMenuAway);") === 1, 'the menu\'s listener goes with the window');
 
 	foreach (array('assets/css/backend.min.css', 'assets/css/workspace_guest.css') as $sheet) {
-		$css = isset(pg_css_bundles()[$sheet]) ? pg_css_bundle_text($sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
+		$css = isset(pg_css_bundles()[$sheet]) ? pg_test_css_bundle_text($sheet) : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $sheet);
 		pg_assert_contains('.ws-call-tile.is-pinned', $css, $sheet . ': the pinned tile leaves the rail');
 		pg_assert_contains('.ws-call.is-stage:not(.is-showing) .ws-call-body', $css, $sheet . ': a larger window with nothing shared');
 	}

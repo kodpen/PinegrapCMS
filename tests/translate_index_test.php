@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/seo.php');
 
@@ -154,7 +155,7 @@ function test_translate_index_invalidate_keeps_index_answers()
 // sitemap.xml and the alternates until each page is drawn again.
 function test_translate_index_rules_check_keeps_answers()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
 	$start = strpos($source, 'function pg_tr_render_rules_check()');
 	$end = strpos($source, "\n}", $start);
 	$body = substr($source, $start, $end - $start);

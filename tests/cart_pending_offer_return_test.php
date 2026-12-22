@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The function redirects only when asked to; the classic pages keep asking.
 function test_add_pending_offers_redirect_is_optional()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
 	pg_assert_contains('function add_pending_offers($liveform, $redirect = true)', $source, 'redirect parameter, on by default');
 
@@ -37,7 +39,7 @@ function test_add_pending_offers_redirect_is_optional()
 	pg_assert_true(($header !== false) && ($header > $guard), 'page_id redirect inside the guard');
 
 	foreach (array('shopping_cart.php', 'express_order.php') as $file) {
-		$page = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('add_pending_offers($liveform);', $page, $file . ': classic page still redirects');
 	}
 }
@@ -45,7 +47,7 @@ function test_add_pending_offers_redirect_is_optional()
 // The designer cart's handler keeps control and redirects to send_to.
 function test_cart_action_adds_pending_offer_without_redirect()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_contains('add_pending_offers($lf, false);', $source, 'cart_action.php asks for no redirect');
 	pg_assert_true(strpos($source, 'add_pending_offers($lf);') === false, 'no redirecting call left');

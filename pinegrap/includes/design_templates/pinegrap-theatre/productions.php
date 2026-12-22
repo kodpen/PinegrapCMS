@@ -186,7 +186,7 @@ $production_pages[] = array(
                 $widget('production_performances'),
             )),
         )),
-        $th_seats('th-production-seats', lang('seats, prices, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
+        $th_seats('production_seats', 'th-production-seats', lang('seats, prices, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
         $comments_section(lang('Comments'), 'production_comments'),
     )),
 );

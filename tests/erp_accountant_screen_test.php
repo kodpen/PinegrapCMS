@@ -119,3 +119,13 @@ function test_erp_accountant_screen_lock_field_value()
 	pg_assert_same('2026-10-31', erp_accountant_lock_field_value('2026-10-31', '2026-11-30', null), 'the lock');
 	pg_assert_same('2026-11-30', erp_accountant_lock_field_value('', '2026-11-30', null), 'no lock: last month');
 }
+
+// The tab row scrolls inside itself on a phone instead of widening the page:
+// the five names are longer than the screen in some languages.
+function test_erp_accountant_screen_tab_row_scrolls_in_itself()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_accountant.php');
+
+	pg_assert_true((bool) preg_match('/<nav class="pg-seg pg-list-seg\b[^"]*" id="erp_accountant_tabs"/', $src), 'the row takes the scrolling segments');
+	pg_assert_contains("getElementById(\\'erp_accountant_tabs\\')", $src, 'the open tab is scrolled into the row');
+}

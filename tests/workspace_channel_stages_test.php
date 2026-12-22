@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -411,7 +413,7 @@ function test_workspace_channel_stages_ensure_lock_name()
 	pg_assert_same($name, ws_channel_stages_lock_name('42', 'shop@localhost'), 'the same channel, the same lock');
 	pg_assert_true(strlen(ws_channel_stages_lock_name(4294967295, str_repeat('d', 200))) <= 64, 'a long database name keeps it short');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_stages.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_stages.php');
 	$start = strpos($source, 'function ws_channel_stages_ensure(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

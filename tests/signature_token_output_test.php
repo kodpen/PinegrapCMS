@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Every select of the list view that reads a file upload's file name for
 // printing reads a signature's too.
 function test_signature_token_list_view_selects_the_file_name()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_form_list_view.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_form_list_view.php');
 
 	pg_assert_same(0, substr_count($source, "} else if (\$field['type'] == 'file upload') {\n                        \$sql_select"), 'the field list select names the signature too');
 	pg_assert_same(0, substr_count($source, "} else if (\$custom_field['type'] == 'file upload') {\n                    \$sql_select"), 'the layout select names the signature too');

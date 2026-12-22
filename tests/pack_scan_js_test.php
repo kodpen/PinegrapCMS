@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pack_scan_js_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pack.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pack.js');
 }
 
 // One "function name(" of pack.js up to the closing brace at its own indent.

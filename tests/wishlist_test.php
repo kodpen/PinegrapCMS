@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function, for the checks that read how it is written.
 function wishlist_test_function_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -238,7 +240,7 @@ function test_wishlist_reads_start_no_cookie()
 	pg_assert_same(array('pg_wishlist_set'), $callers['pg_wishlist_cookie_follow('], 'the cookie is sent after a write');
 	pg_assert_same(array('pg_wishlist_cookie_follow'), $callers['pg_wishlist_cookie_write('], 'and nowhere else');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/wishlist.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/wishlist.php');
 
 	foreach (array_keys($callers) as $call) {
 		pg_assert_same(0, substr_count($endpoint, $call), 'the endpoint goes through pg_wishlist_set(): ' . $call);
@@ -326,7 +328,7 @@ function test_wishlist_forget_product()
 	pg_assert_contains('pg_wishlist_forget_product_sql(', $forget);
 	pg_assert_contains('pg_wishlist_ready()', $forget, 'only where the table exists');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$from = strpos($source, 'function pg_pb_delete_product(');
 	$body = ($from !== false) ? substr($source, $from, strpos($source, "\n}\n", $from) - $from) : '';
 
@@ -357,7 +359,7 @@ function test_wishlist_forget_user()
 
 	pg_assert_contains('pg_wishlist_forget_user_sql(', wishlist_test_function_source('pg_wishlist_forget_user'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 	$forget = strpos($source, 'pg_wishlist_forget_user(');
 	$delete = strpos($source, 'DELETE FROM user WHERE');
@@ -366,7 +368,7 @@ function test_wishlist_forget_user()
 	pg_assert_true(($forget !== false) && ($delete !== false) && ($forget < $delete), 'pg_user_delete() with the rest of the account');
 
 	foreach (array('delete_users.php', 'edit_user.php') as $file) {
-		$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('pg_user_delete(', $screen, $file . ' deletes through pg_user_delete()');
 		pg_assert_false(strpos($screen, 'DELETE FROM user WHERE') !== false, $file . ' has no delete of its own');
@@ -448,14 +450,14 @@ function test_wishlist_trim_due()
 	pg_assert_true(pg_wishlist_trim_due(0, 1000000), 'never ran');
 	pg_assert_false(pg_wishlist_trim_due(1000000, 1000000 + 86399), 'within the day');
 	pg_assert_true(pg_wishlist_trim_due(1000000, 1000000 + 86400), 'a day later');
-	pg_assert_contains("pg_wishlist_trim_daily();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the general job runs it');
+	pg_assert_contains("pg_wishlist_trim_daily();", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'), 'the general job runs it');
 }
 
 // The endpoint: the state is JSON no cache keeps; a write checks the token
 // with hash_equals() first, then the limit, and only then writes.
 function test_wishlist_endpoint_order()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/wishlist.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/wishlist.php');
 
 	pg_assert_contains("include('init.php');", $source);
 	pg_assert_contains('pg_post_body_discarded()', $source, 'a body over post_max_size');
@@ -501,7 +503,7 @@ function test_wishlist_consent_row()
 
 	pg_assert_false(in_array(PG_WISHLIST_COOKIE, $names, true), 'not without the table');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	$from = strpos($source, 'function pg_consent_catalogue(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 

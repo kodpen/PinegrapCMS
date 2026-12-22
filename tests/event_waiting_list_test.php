@@ -150,18 +150,18 @@ function test_event_waiting_list_wiring()
 	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled'), 'the restore takes them again, for the tickets it brought back');
 	pg_assert_contains('pg_stock_notify_event_freed(', pg_test_function_source('pg_order_event_places_cancelled'), 'the freed dates are mailed');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
 	pg_assert_contains('pg_stock_notify_event_freed(', $edit, 'raised spots mail those waiting');
 
-	$reserve = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$reserve = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	$waiting = strpos($reserve, "get_field_value('waiting_list')");
 	$access = strpos($reserve, 'check_view_access($folder_id)');
 	$cart = strpos($reserve, 'add_order_item(');
 	pg_assert_true(($waiting !== false) && ($access !== false) && ($access < $waiting) && ($waiting < $cart), 'the request after the page checks, before the cart');
 	pg_assert_contains('pg_stock_notify_throttled()', $reserve, 'rate limited');
 
-	pg_assert_contains('pg_stock_notify_event_line(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_event_view_screen_content.php'), 'the legacy event page');
-	pg_assert_contains('pg_stock_notify_event_line(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'), 'the designed event page');
+	pg_assert_contains('pg_stock_notify_event_line(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_calendar_event_view_screen_content.php'), 'the legacy event page');
+	pg_assert_contains('pg_stock_notify_event_line(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'), 'the designed event page');
 }
 
 // The line posts the waiting list flag and an address, escaped.
@@ -299,7 +299,7 @@ function test_event_waiting_list_forgotten_with_the_event()
 	pg_assert_contains('pg_stock_notify_event_ready()', pg_test_function_source('pg_stock_notify_forget'), 'only once the column is there');
 
 	foreach (array('edit_calendar_event.php', 'includes/api/resources/calendars.php', 'includes/workspace/changes.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$delete = strpos($source, 'DELETE FROM calendar_events WHERE id');
 		$forget = strpos($source, 'pg_stock_notify_forget_event(');
 		pg_assert_true(($delete !== false) && ($forget !== false) && ($forget > $delete), $file . ': the waiting list goes with the event');

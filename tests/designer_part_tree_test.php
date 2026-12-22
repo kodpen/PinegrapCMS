@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _dpt_root($children)
 {
 	return array('type' => 'root', 'props' => array(), 'children' => $children);
@@ -77,7 +79,7 @@ function test_designer_part_tree_refusals()
 // Every refusal of the walk is a translated text.
 function test_designer_part_tree_refusals_translated()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$start = strpos($src, "\nfunction _vt_walk(");
 	$end = ($start === false) ? false : strpos($src, "\n}\n", $start);
 	pg_assert_true($start !== false && $end !== false, '_vt_walk() is found');
@@ -106,7 +108,7 @@ function _dpt_node($script, $fns = array())
 	if ($code !== 0) {
 		return null;
 	}
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code_js = "var SD_PART_KINDS = ['catalog_item_view', 'form_item_view', 'calendar_event_view'];\n";
 	foreach (array_merge(array('_sdPartOf', '_sdPartRefusal', '_sdPartSidAt'), $fns) as $fn) {
 		$body = _dpt_js_fn($js, $fn);
@@ -164,7 +166,7 @@ JS
 // widget; a binding change on a part still marks only the tree it is in.
 function test_designer_part_tree_panels_wired()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos(_dpt_js_fn($js, '_propsDataBindingCore'), '_sdPartSidAt(node)') !== false, 'Bind Data reads the part\'s widget');
 	pg_assert_true(strpos(_dpt_js_fn($js, '_sdCondTokenOptions'), '_sdPartSidAt(node)') !== false, 'conditions read the part\'s widget');
 	pg_assert_true(strpos(_dpt_js_fn($js, '_sdConditionRows'), '_sdPartSidAt(node)') !== false, 'the condition note reads the part\'s widget');

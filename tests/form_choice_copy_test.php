@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // An option keeps every column, moves to the copy's field, and its pick list
 // target becomes the copy's field, or 0 when the target is not copied.
 function test_form_choice_copy_option_row()
@@ -72,7 +74,7 @@ function test_form_choice_copy_trigger_row()
 // The body of a function in a file, '' when it is not found.
 function form_choice_copy_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	if ($start === false) {
 		return '';

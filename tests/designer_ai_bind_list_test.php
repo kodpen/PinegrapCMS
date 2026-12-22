@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 // A row of two cards (heading, text, picture, link, a table cell) and a
@@ -218,7 +219,7 @@ function test_designer_ai_bind_list_studio_layout()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, "\n    function _swBoundListTree(");
 	pg_assert_true($from !== false, 'the designer has _swBoundListTree()');
 	$to = strpos($source, "\n    }\n", $from + 1);
@@ -460,7 +461,7 @@ function test_designer_ai_bind_list_studio_config()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, "\n    function _swBoundListConfig(");
 	pg_assert_true($from !== false, 'the designer has _swBoundListConfig()');
 	$to = strpos($source, "\n    }\n", $from + 1);

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 function test_product_name_repeated_in_one_post()
@@ -92,7 +93,7 @@ function test_product_name_taken_by_a_barcode_text()
 
 function test_product_name_holder_looks_at_barcodes()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($source, "\nfunction pg_product_name_holder(");
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);
@@ -103,7 +104,7 @@ function test_product_name_holder_looks_at_barcodes()
 
 function test_product_name_checked_before_anything_is_written()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$start = strpos($source, "\nfunction pg_pb_validate_product_post(");
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);
@@ -113,7 +114,7 @@ function test_product_name_checked_before_anything_is_written()
 	pg_assert_contains('pg_product_names_repeated(', $body);
 
 	foreach (array('add_product.php', 'edit_product.php') as $screen) {
-		$screen_source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$screen_source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains('pg_pb_validate_product_post(', $screen_source, $screen . ' runs the checks');
 	}
 }

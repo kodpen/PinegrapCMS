@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each name comes back in its stored form, in the same order; a blank or a
@@ -37,7 +38,7 @@ function test_bulk_rename_preview_names_are_stored_forms()
 // write; the rename itself is unchanged below it.
 function test_bulk_rename_preview_answers_before_any_write()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 	$start = strpos($handler, 'function pg_explorer_handle_rename(');
 	pg_assert_true($start !== false, 'handler found');
 	$body = substr($handler, $start);
@@ -62,7 +63,7 @@ function test_bulk_rename_preview_leaves_the_page_cache()
 
 function explorer_bulk_rename_preview_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($source, "\n    function " . $name . '(');
 	if ($start === false) {
 		return '';

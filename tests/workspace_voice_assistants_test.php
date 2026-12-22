@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 
 // The transcript follows the person's words, marked as machine text; with
@@ -52,7 +53,7 @@ function test_ws_voice_transcripts_without_files()
 function test_ws_voice_assistants_are_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	$ai = $read('includes/workspace/ai.php');
@@ -94,7 +95,7 @@ function test_ws_voice_found_in_transcript()
 function test_ws_voice_push_and_search_are_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_same(3, substr_count($read('includes/workspace/notify.php'), 'ws_voice_excerpt($viewer, $message, 140)'), 'the mention, the read-receipt reminder and an application\'s question');
@@ -123,7 +124,7 @@ function test_ws_voice_posted_waits()
 	$channel = array('id' => 9, 'kind' => 'public');
 
 	pg_assert_same($none, ws_voice_posted($viewer, $channel, 12, '@ai', 'voice-1.weba', true), 'waits for its transcript');
-	pg_assert_contains("if (\$queued || !function_exists('ws_message_ask_assistants')) {", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php'), 'any other file asks at once');
+	pg_assert_contains("if (\$queued || !function_exists('ws_message_ask_assistants')) {", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php'), 'any other file asks at once');
 }
 
 // The asks once written out or given up, the uploads, and the recorder that
@@ -131,7 +132,7 @@ function test_ws_voice_posted_waits()
 function test_ws_voice_asks_are_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	$voice = $read('includes/workspace/voice.php');

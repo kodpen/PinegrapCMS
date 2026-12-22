@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_change_calendar_room_test_record()
 {
 	return array('id' => '7', 'start_time' => '2026-12-16 10:00:00', 'end_time' => '2026-12-16 12:00:00', 'recurrence' => '0', 'name' => 'B');
@@ -57,7 +59,7 @@ function test_workspace_change_calendar_event_move_is_null_for_a_new_event()
 // ws_change_check() asks the room check for a calendar event.
 function test_workspace_change_check_asks_the_room_check()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$start = strpos($source, "case 'calendar_event':\n            if (\$action === 'delete')");
 
 	pg_assert_true($start !== false, 'the calendar_event branch of ws_change_check()');

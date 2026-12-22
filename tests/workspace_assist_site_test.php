@@ -185,7 +185,7 @@ function test_workspace_assist_site_used_by_the_box()
 
 function test_workspace_assist_site_migration_step()
 {
-	$version = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$version = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	$step = preg_match('/^function upgrade_2026_11_0_ws_assist_applied_kind\(\) \{\n(.*?)\n\}\n/ms', $version, $match) ? $match[1] : '';
 
 	pg_assert_true($step !== '', 'the step is there');

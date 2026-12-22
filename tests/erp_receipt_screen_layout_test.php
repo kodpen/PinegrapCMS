@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_receipt_screen_layout_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 }
 
 function test_erp_receipt_screen_has_form_and_status_columns()

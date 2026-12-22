@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_cards.php');
@@ -54,7 +55,7 @@ function test_workspace_flow_run_cards_owner_may_start()
 	pg_assert_false(ws_flow_runnable_owner_ok('', 3, 5), 'an owner off the team');
 
 	$function = new ReflectionFunction('ws_flows_runnable_in');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	pg_assert_contains('ws_flow_runnable_owner_ok(', $source, 'the list asks it');
@@ -76,20 +77,20 @@ function test_workspace_flow_run_cards_offered_only_with_a_flow()
 	}
 
 	$function = new ReflectionFunction('ws_flows_here');
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	pg_assert_contains('ws_flows_nav_visible($viewer)', $source, 'only for whoever sees Flows');
 	pg_assert_contains("ws_flows_runnable_in(\$viewer, (int) \$channel['id'])", $source, 'the list the drawer shows');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$open = substr($actions, (int) strpos($actions, "case 'ws_channel_open':"), 7000);
 
 	pg_assert_contains("\$flows_here = empty(\$request['as_thread']) ? ws_flows_here(\$viewer, \$channel) : array();", $open, 'read once, never for a discussion');
 	pg_assert_contains("'flows_here' => !empty(\$flows_here),", $open, 'the opening answers whether there is one');
 	pg_assert_contains("'flows'      => \$flows_here,", $open, 'and which');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('self.flowsHere = !!data.flows_here;', $js, 'kept as the channel opens');
 	pg_assert_contains('(CFG.flows && CFG.flows.nav && self.flowsHere && !self.isThread && !self.era', $js, 'the entry asks it');
@@ -144,7 +145,7 @@ function test_workspace_flow_run_cards_flag_is_shared()
 	pg_assert_true($flag !== false, 'the flag is in the workspace bundle');
 	pg_assert_true($flag < array_search('assets/js/workspace.js', $bundle, true), 'before workspace.js');
 
-	$canvas = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$canvas = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_true(strpos($canvas, 'window.PGWsFlowFlag.runFlag(run, options)') !== false, 'the canvas draws the shared flag');
 	pg_assert_false(strpos($canvas, 'FLAG_STATES') !== false, 'no second copy of the flag states');
 }
@@ -179,7 +180,7 @@ function workspace_flow_run_cards_test_node($script)
 function test_workspace_flow_run_cards_flag_helpers_node()
 {
 	$script = "'use strict';\nvar window = {};\n"
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js')
 		. "\nvar F = window.PGWsFlowFlag;\n"
 		. "function tr(key, a, b) { return key + ':' + a + (b === undefined ? '' : ',' + b); }\n"
 		. "function run(secs) { return { started_at: '2026-10-29T10:00:00Z', finished_at: new Date(Date.parse('2026-10-29T10:00:00Z') + secs * 1000).toISOString() }; }\n"
@@ -198,7 +199,7 @@ function test_workspace_flow_run_cards_flag_helpers_node()
 // ten more, then once a minute; only running and waiting are open.
 function test_workspace_flow_run_cards_follow_timing_node()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$script = "'use strict';\n";
 
 	foreach (array('flowRunOpen', 'flowRunWait') as $name) {

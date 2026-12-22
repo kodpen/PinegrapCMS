@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function of a file: from its declaration to the closing
 // brace at the start of a line.
 function _catalog_rating_function_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {
@@ -321,7 +323,7 @@ function test_catalog_rating_item_view_source()
 	$keep = strpos($view, '_pg_catalog_variant_flags_keep($loop_template');
 	pg_assert_true($keep !== false && $keep > strpos($view, '$variant_data = array('), 'decided once the variant payload is built');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	$apply = substr($js, (int) strpos($js, 'function applyVariant('));
 
 	pg_assert_contains("querySelectorAll('[data-pg-variant-flag]')", $apply, 'the script switches the flagged elements');
@@ -485,7 +487,7 @@ function test_catalog_rating_flags_keep()
 // "Show only when", and canvas samples that look like a rating.
 function test_catalog_rating_designer_offers()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	foreach (array('SW_CATALOG_TOKEN_GROUPS', 'SW_CATALOG_ITEM_TOKEN_GROUPS') as $palette) {
 		$start = strpos($js, 'var ' . $palette . ' = [');

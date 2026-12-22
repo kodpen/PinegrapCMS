@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A unix time at a local date and time in Istanbul (UTC+3, no daylight saving).
 function _delivery_tower_test_at($local)
 {
@@ -305,7 +307,7 @@ function test_delivery_tower_segments_html()
 	pg_assert_same('', pg_delivery_tower_segments_html('problems', $manager, false), 'shipping off: no strip');
 
 	foreach (array('view_delivery_problems.php' => "'problems'", 'view_carrier_scorecard.php' => "'scorecard'") as $file => $key) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains("<main id=\"content\" class=\"container-fluid\">\n    ' . pg_delivery_tower_segments_html(" . $key, $source, $file . ' prints the strip first in its content');
 	}
 }

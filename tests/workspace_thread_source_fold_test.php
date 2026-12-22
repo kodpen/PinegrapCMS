@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One "function name(" of workspace.js up to the closing brace at its own
 // indent.
 function workspace_thread_source_fold_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	if ($start === false) {
@@ -83,7 +85,7 @@ function test_workspace_thread_source_fold_start_state()
 // the choice, and the start state comes from the rule.
 function test_workspace_thread_source_fold_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_true(strpos($source, "setFolded(threadSourceStartsFolded());") !== false, 'the panel starts from the rule');
 	pg_assert_true(strpos($source, "fold.setAttribute('aria-expanded', folded ? 'false' : 'true');") !== false, 'aria-expanded follows the state');
@@ -91,7 +93,7 @@ function test_workspace_thread_source_fold_wiring()
 	pg_assert_true(strpos($source, 'keepThreadSource(folded);') !== false, 'a click keeps the choice');
 	pg_assert_true(strpos($source, "'(max-width: 575.98px)'") !== false, 'a phone is under 576 px');
 
-	$labels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
+	$labels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
 
 	pg_assert_true(strpos($labels, "'th_about_toggle'   => lang('Show the whole message')") !== false, 'the fold button is named through lang()');
 }

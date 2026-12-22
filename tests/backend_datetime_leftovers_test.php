@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function backend_datetime_source($path)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function test_backend_comment_schedule_focuses_the_control()
@@ -44,7 +46,7 @@ function test_backend_shipping_cutoff_row_escapes_its_value()
 
 function test_backend_css_drops_the_old_date_and_time_group()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(0, preg_match('/\.pg-datetime\b(?!-box)|\.pg-time\b(?!-box)|\.pg-datetime-date\b/', $css), 'no rule of the old .pg-datetime / .pg-time group is left');
 }

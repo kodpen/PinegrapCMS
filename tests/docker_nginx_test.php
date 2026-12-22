@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The directive lines of a configuration: comments and blank lines dropped,
 // indentation removed.
 function docker_nginx_test_directives($text)
@@ -40,7 +42,7 @@ function docker_nginx_test_conf()
 {
 	$path = dirname(PG_FUNCTIONS_DIR) . '/docker/nginx.conf';
 
-	return is_file($path) ? (string) file_get_contents($path) : '';
+	return is_file($path) ? (string) pg_test_read_source($path) : '';
 }
 
 // The index of the location that hands .php addresses to the app service, or

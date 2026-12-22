@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_VISITORS_SCREEN')) {
 	define('PG_VISITORS_SCREEN', true);
 }
@@ -81,11 +83,11 @@ function test_visitors_site_search_old_link_keeps_period()
 
 function test_visitors_site_search_section_source()
 {
-	$section = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/site_search.php');
+	$section = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/visitors/site_search.php');
 	pg_assert_contains("if (!pg_site_search_stats_ready()) {\n        return '';", $section, 'nothing before the table exists');
 	pg_assert_contains("\$may_tune = ((int) \$user['role'] < 3);", $section, 'only managers get the promote button');
 	pg_assert_contains("pg_site_search_figures(\$period['from'], \$period['to'])", $section);
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_search_stats.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_search_stats.php');
 	pg_assert_contains("settings_features.php?search_promote=' . rawurlencode((string) \$row['term'])", $fn);
 }

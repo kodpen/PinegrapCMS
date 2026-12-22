@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_file_versions_count_follows_history()
@@ -39,11 +40,11 @@ function test_workspace_file_versions_count_follows_history()
 // The count and the history read the same rule.
 function test_workspace_file_versions_count_uses_visibility()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
 	$start = strpos($source, 'function ws_file_versions_counts(');
 	$end = strpos($source, "\n}\n", (int) $start);
 
 	pg_assert_true(($start !== false) && (strpos(substr($source, $start, $end - $start), 'ws_file_edits_visible(') !== false), 'the count filters with ws_file_edits_visible()');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), "ws_file_versions_map(array_map(") !== false, 'messages ask the map');
-	pg_assert_true(preg_match('/ws_file_versions_map\(array_map\(.*?\}, \$rows\), \(int\) \$viewer\[\'id\'\]\)/s', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php')) === 1, 'with the viewer');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), "ws_file_versions_map(array_map(") !== false, 'messages ask the map');
+	pg_assert_true(preg_match('/ws_file_versions_map\(array_map\(.*?\}, \$rows\), \(int\) \$viewer\[\'id\'\]\)/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php')) === 1, 'with the viewer');
 }

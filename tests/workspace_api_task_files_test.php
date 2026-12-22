@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -44,7 +46,7 @@ function ws_api_task_files_test_route($id)
 
 function ws_api_task_files_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);

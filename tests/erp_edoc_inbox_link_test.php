@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 
 function erp_edoc_inbox_link_test_row($status, $invoice_id, $invoice_status)
@@ -74,7 +75,7 @@ function test_erp_edoc_inbox_link_refuses_an_invoice_of_another_document()
 
 function test_erp_edoc_inbox_link_reads_the_state_under_the_row_lock()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 	$start = strpos($source, 'function erp_edoc_inbox_link(');
 	$end = strpos($source, "\nfunction ", $start + 1);
 	$body = substr($source, $start, $end - $start);
@@ -94,7 +95,7 @@ function test_erp_edoc_inbox_link_reads_the_state_under_the_row_lock()
 // invoice 0 over the draft just written for it.
 function test_erp_edoc_inbox_set_aside_reads_the_state_under_the_row_lock()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 	$start = strpos($source, 'function erp_edoc_inbox_set_aside(');
 	$end = strpos($source, "\n}\n", $start);
 	$body = substr($source, $start, $end - $start);

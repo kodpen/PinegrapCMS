@@ -150,7 +150,7 @@ function test_workspace_customer_cart_quote_url_asks_the_right_first_and_writes_
 // asks nothing of the server and makes nothing in the channel.
 function test_workspace_customer_cart_quote_link_on_the_card()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
 	$start = strpos($script, 'function cartQuoteLink(h, url) {');
 
 	pg_assert_true($start !== false, 'the card has the link');
@@ -175,7 +175,7 @@ function test_workspace_customer_cart_quote_link_on_the_card()
 // the channel's details carry no cart quote address.
 function test_workspace_customer_cart_quote_apart_from_the_sales_quote()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($script, 'channelMenu: function () {');
 	$menu = (string) substr($script, (int) $start, (int) strpos($script, 'wrap.appendChild(menu);', (int) $start) - (int) $start);
 

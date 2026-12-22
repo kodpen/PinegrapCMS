@@ -15,11 +15,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Two tabs or two designers on one file: the later Save wrote the copy it
 // opened over the newer save without a word.
 function test_editor_edit_file_refuses_a_stale_save()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
 
 	pg_assert_contains('<input type="hidden" name="opened_digest" value="\' . h(pg_file_opened_digest(FILE_DIRECTORY_PATH . \'/\' . $file_name)) . \'">', $source, 'the form carries the digest of the file on the disk');
 
@@ -38,7 +40,7 @@ function test_editor_edit_file_refuses_a_stale_save()
 // record.
 function test_editor_edit_file_leaves_the_recycle_bin_out()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
 
 	pg_assert_contains("db_item(\"SELECT id, name, folder, description FROM files WHERE (id = '\" . \$id . \"') AND (design = '1')\" . pg_design_files_bin_where())", $source, 'the record gate leaves the bin and its sub-folders out');
 	pg_assert_true(strpos($source, 'pg_design_files_bin_where()') < strpos($source, 'if (!$_POST)'), 'both opening and saving are gated');
@@ -50,7 +52,7 @@ function test_editor_edit_file_leaves_the_recycle_bin_out()
 // is not UTF-8, sending the designer to convert a file that is fine.
 function test_editor_edit_file_names_an_unreadable_file()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
 
 	$stop = strpos($source, "output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h(\$file_name))) . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');");
 	$note = strpos($source, "lang('The text of this file is not saved as UTF-8, so it is not shown here and cannot be saved from this screen.')");

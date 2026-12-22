@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of includes/fn/parasut.php, read from the source.
 function parasut_connection_card_test_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -255,11 +257,11 @@ function test_parasut_connection_card_connect_report_warns_of_a_company_change()
 
 	// Both ways in show the switch as a warning: the Connect button by the
 	// answer's tone, Save with a code by the page's warning.
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/parasut_connect.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/parasut_connect.php');
 	parasut_connection_card_test_has('parasut_connect_report($result)', $endpoint);
 	parasut_connection_card_test_has("\$tone = \$ok ? (\$warned ? 'warning' : 'success') : 'danger';", $endpoint);
 	parasut_connection_card_test_has('parasut_connect_report($connected)', parasut_connection_card_test_body('parasut_page_save'));
-	parasut_connection_card_test_has('$liveform->add_warning(h($edoc_line));', (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php'));
+	parasut_connection_card_test_has('$liveform->add_warning(h($edoc_line));', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/connections.php'));
 
 	// Connect hands the saved number to the company choice.
 	$body = parasut_connection_card_test_body('parasut_connect_with_code');
@@ -270,7 +272,7 @@ function test_parasut_connection_card_connect_report_warns_of_a_company_change()
 // card of their own; every Pinegrap product gets its own card.
 function test_parasut_connection_card_default_product_help()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
 
 	pg_assert_same(false, strpos($card, 'used for all invoice line items'));
 	parasut_connection_card_test_has("lang('Used for the invoice lines that have no Paraşüt product card of their own: shipping, charges, free-text lines and rounding. Each Pinegrap product gets its own card. Without this ID an invoice with such a line is refused. Create a generic product/service in Paraşüt and enter its ID here.')", $card);

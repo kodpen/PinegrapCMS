@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 
 function test_user_fields_autofill_attributes()
@@ -38,7 +39,7 @@ function test_user_fields_autofill_attributes()
 function test_user_fields_autofill_on_both_screens()
 {
 	foreach (array('add_user.php', 'edit_user.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 
 		pg_assert_same(1, preg_match('/<input[^\n]*name="username"[^\n]*pg_user_form_no_autofill\(true\)/', $source), $screen . ': the Username field');
 		pg_assert_same(1, preg_match('/<input[^\n]*name="email"[^\n]*pg_user_form_no_autofill\(\)/', $source), $screen . ': the User Email field');
@@ -66,7 +67,7 @@ function user_fields_autofill_node($script)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, ' * A field that keeps only what the person writes in it.');
 	$end = ($start === false) ? false : strpos($source, '/* ----', $start);
 
@@ -156,5 +157,5 @@ JS
 
 function test_user_fields_autofill_guard_is_built()
 {
-	pg_assert_contains('data-pg-own-value', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js'), 'backend.min.js carries the guard');
+	pg_assert_contains('data-pg-own-value', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js'), 'backend.min.js carries the guard');
 }

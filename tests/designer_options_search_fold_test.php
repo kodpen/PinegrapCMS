@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Whether Node can be run here; the tests pass quietly without it.
 function _opts_search_node_ok()
 {
@@ -32,7 +34,7 @@ function _opts_search_node_ok()
 // Per term, in order: [visible rows, shown sections, empty line, quick body display].
 function _opts_search_run(array $terms)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$src = '';
 	foreach (array('_sdCondFold', '_sdPropsSearchEmpty', 'filterPropertiesPanel') as $fn) {
 		$a = strpos($js, "\n    function " . $fn . '(');

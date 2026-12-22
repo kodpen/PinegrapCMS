@@ -226,14 +226,17 @@ function ws_channel_gone_person_name($user_id)
  * archived when nobody is left; a discussion nobody is left in is concluded.
  * Called by pg_user_delete() while the account can still be read.
  *
- * @param int $user_id
- * @param int $actor_id who deletes it; 0 for none
+ * @param int         $user_id
+ * @param int         $actor_id who deletes it; 0 for none
+ * @param string|null $name     the name the lines carry, null for the
+ *                              person's own (an erasure gives the word that
+ *                              replaces it)
  * @return int channels left
  */
-function ws_channels_user_deleted($user_id, $actor_id = 0)
+function ws_channels_user_deleted($user_id, $actor_id = 0, $name = null)
 {
     $user_id = (int) $user_id;
-    $name = ws_channel_gone_person_name($user_id);
+    $name = ($name === null) ? ws_channel_gone_person_name($user_id) : (string) $name;
     $channels = (array) db_items("SELECT c.* FROM ws_channels c
             JOIN ws_channel_members m ON c.id = m.channel_id
         WHERE m.user_id = '" . $user_id . "' ORDER BY c.id");
