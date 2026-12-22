@@ -57,9 +57,11 @@ function ws_gone_mail_release($user_id, $deleted)
  * @param string $rule      any | all
  * @param array  $decisions ws_approval_decisions(): 'user:7' => pending | …
  * @param int    $user_id   the person who is gone
+ * @param int[]  $team      ws_team_ids(): somebody asked who left before
+ *                          answers no more than this one
  * @return bool
  */
-function ws_gone_approval_stuck($rule, $decisions, $user_id)
+function ws_gone_approval_stuck($rule, $decisions, $user_id, $team)
 {
     $key = 'user:' . (int) $user_id;
 
@@ -67,9 +69,21 @@ function ws_gone_approval_stuck($rule, $decisions, $user_id)
         return false;
     }
 
+    if ((string) $rule === 'all') {
+        return true;
+    }
+
     unset($decisions[$key]);
 
-    return ((string) $rule === 'all') || !in_array('pending', $decisions, true);
+    foreach ($decisions as $who => $decision) {
+        $asked = (strpos((string) $who, 'user:') === 0) ? (int) substr((string) $who, 5) : 0;
+
+        if (($decision === 'pending') && (($asked === 0) || in_array($asked, $team, true))) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -103,9 +117,10 @@ function ws_gone_approvals_tell($user_id, $name, $quiet = false)
     }
 
     $told = 0;
+    $team = ws_team_ids();
 
     foreach ((array) db_items("SELECT a.* " . ws_approvals_waiting_from_sql($user_id, time()) . " ORDER BY a.id") as $approval) {
-        if (!ws_gone_approval_stuck($approval['rule'], ws_approval_decisions($approval['id']), $user_id)) {
+        if (!ws_gone_approval_stuck($approval['rule'], ws_approval_decisions($approval['id']), $user_id, $team)) {
             continue;
         }
 

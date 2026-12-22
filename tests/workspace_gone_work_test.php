@@ -45,13 +45,14 @@ function test_workspace_gone_disabled_is_not_asked_to_approve()
 // A request is said to wait in vain only when nobody else can approve it.
 function test_workspace_gone_approval_stuck()
 {
-	pg_assert_true(ws_gone_approval_stuck('any', array('user:7' => 'pending'), 7), 'the only one asked');
-	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'approved'), 7), 'everybody has to approve');
-	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'pending'), 7));
-	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'user:8' => 'pending'), 7), 'somebody else may still approve');
-	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'guest:2' => 'pending'), 7), 'a customer too');
-	pg_assert_false(ws_gone_approval_stuck('all', array('user:7' => 'approved', 'user:8' => 'pending'), 7), 'their answer is in');
-	pg_assert_false(ws_gone_approval_stuck('any', array('user:8' => 'pending'), 7), 'not asked');
+	pg_assert_true(ws_gone_approval_stuck('any', array('user:7' => 'pending'), 7, array(7, 8)), 'the only one asked');
+	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'approved'), 7, array(7, 8)), 'everybody has to approve');
+	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'pending'), 7, array(7, 8)));
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'user:8' => 'pending'), 7, array(7, 8)), 'somebody else may still approve');
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'guest:2' => 'pending'), 7, array(7, 8)), 'a customer too');
+	pg_assert_false(ws_gone_approval_stuck('all', array('user:7' => 'approved', 'user:8' => 'pending'), 7, array(7, 8)), 'their answer is in');
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:8' => 'pending'), 7, array(7, 8)), 'not asked');
+	pg_assert_true(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'user:8' => 'pending'), 7, array(7)), 'the other one asked left before');
 }
 
 function test_workspace_gone_approval_is_said()
