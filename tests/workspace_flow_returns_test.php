@@ -9,8 +9,9 @@
  * not before it, two arrows over the same boxes, an arrow over a For each
  * loop, an arrow from outside into a returned box), and the walk: the
  * returned boxes at the next pass while the arrow is taken, the boxes after
- * it once it is not or its count is spent, a failure at a later pass, and
- * the values a box reads at a pass.
+ * it once it is not or its count is spent, a failure at a later pass,
+ * the values a box reads at a pass, and what a box tried again or skipped by
+ * hand at a later pass takes back.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -253,4 +254,182 @@ function test_workspace_flow_returns_value_rows()
 	pg_assert_same('12', ws_step_node_values(ws_flow_return_value_rows($graph, 'after', $rows, 0))['work']['task_id'], 'after the loop: the last pass');
 	pg_assert_same('11', ws_step_node_values(ws_flow_return_value_rows($graph, 'check', $rows, 1))['work']['task_id'], 'inside: its own pass');
 	pg_assert_same('no', ws_step_node_values(ws_flow_return_value_rows($graph, 'work', array_slice($rows, 0, 6), 2))['check']['outcome'], 'inside, not yet run in this pass: the pass before');
+}
+
+// The run as a box tried again or skipped by hand leaves it: the box's row
+// set to $state, the rows skipped behind it taken back at their own passes.
+function ws_flow_returns_test_mended($graph, $rows, $node, $pass, $state)
+{
+	$gone = array();
+
+	foreach (ws_flow_loop_skipped_behind($graph, $rows, $node, $pass) as $box) {
+		$gone[$box[0] . '@' . $box[1]] = true;
+	}
+
+	$out = array();
+
+	foreach ($rows as $row) {
+		if (($row['node_id'] === $node) && ($row['pass'] === $pass)) {
+			$out[] = ws_flow_returns_test_row($node, $pass, $state[0], $state[1]);
+		} elseif (!isset($gone[$row['node_id'] . '@' . $row['pass']]) || ($row['status'] !== 'skipped')) {
+			$out[] = $row;
+		}
+	}
+
+	return $out;
+}
+
+// A box that failed on its second time round, tried again: the box after
+// the arrow back waits for it and runs once the condition says yes.
+function test_workspace_flow_returns_tried_again_at_a_later_pass()
+{
+	$graph = ws_flow_returns_test_graph(2);
+	$rows = array(
+		ws_flow_returns_test_row('start', 0, 'done', 'next'),
+		ws_flow_returns_test_row('work', 0, 'done', 'done'),
+		ws_flow_returns_test_row('check', 0, 'done', 'no'),
+		ws_flow_returns_test_row('after', 0, 'skipped'),
+		ws_flow_returns_test_row('work', 1, 'failed'),
+		ws_flow_returns_test_row('check', 1, 'skipped'),
+	);
+
+	pg_assert_same(array(array('check', 1), array('after', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'work', 1), 'each with its own pass');
+
+	$again = ws_flow_returns_test_mended($graph, $rows, 'work', 1, array('ready', ''));
+	pg_assert_same(array('ready' => array(), 'skipped' => array()), ws_flow_loop_walk($graph, $again), 'the box after the arrow back waits');
+	pg_assert_same('running', ws_flow_loop_run_state($graph, $again));
+
+	$again = ws_flow_returns_test_mended($graph, $rows, 'work', 1, array('done', 'done'));
+	pg_assert_same(array('ready' => array(array('check', 1)), 'skipped' => array()), ws_flow_loop_walk($graph, $again));
+
+	$yes = array_merge($again, array(ws_flow_returns_test_row('check', 1, 'done', 'yes')));
+	pg_assert_same(array('ready' => array(array('after', 0)), 'skipped' => array()), ws_flow_loop_walk($graph, $yes), 'the box after the arrow back runs');
+	pg_assert_same('running', ws_flow_loop_run_state($graph, $yes));
+
+	$no = array_merge($again, array(ws_flow_returns_test_row('check', 1, 'done', 'no')));
+	pg_assert_same(array('ready' => array(array('work', 2)), 'skipped' => array()), ws_flow_loop_walk($graph, $no), 'or the arrow leads back once more');
+
+	// The box the arrow leaves failed itself.
+	$rows[4] = ws_flow_returns_test_row('work', 1, 'done', 'done');
+	$rows[5] = ws_flow_returns_test_row('check', 1, 'failed');
+	pg_assert_same(array(array('after', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'check', 1));
+}
+
+// Skipped by hand on its second time round: the condition still has the
+// other branch's arrow, so it runs, and the box after the arrow back too.
+function test_workspace_flow_returns_skipped_at_a_later_pass()
+{
+	$graph = ws_flow_returns_test_graph(2, array(
+		ws_flow_returns_test_node('begin', 'task', array('title' => 'Open the case')),
+		ws_flow_returns_test_node('side', 'task', array('title' => 'Write it down')),
+	));
+	$graph['edges'] = array(
+		array('from' => 'start', 'to' => 'begin', 'on' => 'next'),
+		array('from' => 'begin', 'to' => 'work', 'on' => 'done'),
+		array('from' => 'begin', 'to' => 'side', 'on' => 'done'),
+		array('from' => 'work', 'to' => 'check', 'on' => 'done'),
+		array('from' => 'side', 'to' => 'check', 'on' => 'done'),
+		array('from' => 'check', 'to' => 'after', 'on' => 'yes'),
+		array('from' => 'check', 'to' => 'begin', 'on' => 'no', 'back' => 2),
+	);
+	$graph = ws_flow_graph_normalize($graph);
+	pg_assert_same(array(), ws_flow_returns_test_codes($graph));
+
+	$rows = array(ws_flow_returns_test_row('start', 0, 'done', 'next'));
+
+	foreach (array('begin', 'work', 'side') as $box) {
+		$rows[] = ws_flow_returns_test_row($box, 0, 'done', 'done');
+	}
+
+	$rows[] = ws_flow_returns_test_row('check', 0, 'done', 'no');
+	$rows[] = ws_flow_returns_test_row('begin', 1, 'done', 'done');
+	$rows[] = ws_flow_returns_test_row('work', 1, 'failed');
+	$rows[] = ws_flow_returns_test_row('side', 1, 'done', 'done');
+	$rows[] = ws_flow_returns_test_row('check', 1, 'skipped');
+	$rows[] = ws_flow_returns_test_row('after', 0, 'skipped');
+	pg_assert_same('failed', ws_flow_loop_run_state($graph, $rows));
+
+	$skipped = ws_flow_returns_test_mended($graph, $rows, 'work', 1, array('skipped', ''));
+	pg_assert_same(array('ready' => array(array('check', 1)), 'skipped' => array()), ws_flow_loop_walk($graph, $skipped));
+
+	$skipped[] = ws_flow_returns_test_row('check', 1, 'done', 'yes');
+	pg_assert_same(array('ready' => array(array('after', 0)), 'skipped' => array()), ws_flow_loop_walk($graph, $skipped));
+}
+
+// What stays: a failure at the first pass is read at pass 0 alone; a failed
+// box the arrow's own box does not come after leaves the boxes after the
+// arrow as they are; and a returned box behind the arrow's own box keeps
+// its row of the first pass, which that pass is settled by.
+function test_workspace_flow_returns_skipped_behind_leaves_the_rest()
+{
+	$graph = ws_flow_returns_test_graph(2);
+	$rows = array(
+		ws_flow_returns_test_row('start', 0, 'done', 'next'),
+		ws_flow_returns_test_row('work', 0, 'failed'),
+		ws_flow_returns_test_row('check', 0, 'skipped'),
+		ws_flow_returns_test_row('after', 0, 'skipped'),
+	);
+	pg_assert_same(array(array('check', 0), array('after', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'work', 0), 'the first pass');
+
+	// note comes after the task and after the condition's yes, so it and last
+	// are returned boxes though they follow the box the arrow leaves.
+	$graph = ws_flow_returns_test_graph(2, array(
+		ws_flow_returns_test_node('note', 'task', array('title' => 'Note it')),
+		ws_flow_returns_test_node('last', 'task', array('title' => 'File it')),
+	), array(array('work', 'note', 'done'), array('check', 'note', 'yes'), array('note', 'last', 'done')));
+	pg_assert_same(array(), ws_flow_returns_test_codes($graph));
+
+	$rows = array(
+		ws_flow_returns_test_row('start', 0, 'done', 'next'),
+		ws_flow_returns_test_row('work', 0, 'done', 'done'),
+		ws_flow_returns_test_row('check', 0, 'done', 'no'),
+		ws_flow_returns_test_row('note', 0, 'skipped'),
+		ws_flow_returns_test_row('last', 0, 'skipped'),
+		ws_flow_returns_test_row('after', 0, 'skipped'),
+		ws_flow_returns_test_row('work', 1, 'failed'),
+		ws_flow_returns_test_row('check', 1, 'skipped'),
+		ws_flow_returns_test_row('note', 1, 'skipped'),
+		ws_flow_returns_test_row('last', 1, 'skipped'),
+	);
+	$behind = ws_flow_loop_skipped_behind($graph, $rows, 'work', 1);
+	sort($behind);
+	pg_assert_same(array(array('after', 0), array('check', 1), array('last', 1), array('note', 1)), $behind, 'the first pass keeps its rows');
+
+	// The condition chose the last way out; the note after it failed.
+	$rows[6] = ws_flow_returns_test_row('work', 1, 'done', 'done');
+	$rows[7] = ws_flow_returns_test_row('check', 1, 'done', 'no');
+	$rows[8] = ws_flow_returns_test_row('note', 1, 'failed');
+	pg_assert_same(array(array('last', 1)), ws_flow_loop_skipped_behind($graph, $rows, 'note', 1), 'a box skipped by the condition stays');
+}
+
+// Two arrows back in one flow: a box tried again under the first takes back
+// the boxes of the second, skipped at their first pass, and what follows.
+function test_workspace_flow_returns_tried_again_before_a_second_arrow()
+{
+	$graph = ws_flow_returns_test_graph(2, array(
+		ws_flow_returns_test_node('check_2', 'condition', array('rule' => array('type' => 'workday'))),
+		ws_flow_returns_test_node('finish', 'task', array('title' => 'Finish')),
+	), array(array('after', 'check_2', 'done'), array('check_2', 'finish', 'yes'), array('check_2', 'after', 'no', 3)));
+	pg_assert_same(array(), ws_flow_returns_test_codes($graph));
+
+	$rows = array(
+		ws_flow_returns_test_row('start', 0, 'done', 'next'),
+		ws_flow_returns_test_row('work', 0, 'done', 'done'),
+		ws_flow_returns_test_row('check', 0, 'done', 'no'),
+		ws_flow_returns_test_row('work', 1, 'failed'),
+		ws_flow_returns_test_row('check', 1, 'skipped'),
+		ws_flow_returns_test_row('after', 0, 'skipped'),
+		ws_flow_returns_test_row('check_2', 0, 'skipped'),
+		ws_flow_returns_test_row('finish', 0, 'skipped'),
+	);
+	pg_assert_same(array(array('check', 1), array('after', 0), array('check_2', 0), array('finish', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'work', 1));
+
+	// A failure under the second arrow leaves the first one's boxes alone.
+	$rows[3] = ws_flow_returns_test_row('work', 1, 'done', 'done');
+	$rows[4] = ws_flow_returns_test_row('check', 1, 'done', 'yes');
+	$rows[5] = ws_flow_returns_test_row('after', 0, 'done', 'done');
+	$rows[6] = ws_flow_returns_test_row('check_2', 0, 'done', 'no');
+	$rows[] = ws_flow_returns_test_row('after', 1, 'failed');
+	$rows[] = ws_flow_returns_test_row('check_2', 1, 'skipped');
+	pg_assert_same(array(array('check_2', 1), array('finish', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'after', 1));
 }

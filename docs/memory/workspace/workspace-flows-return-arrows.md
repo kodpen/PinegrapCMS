@@ -18,7 +18,7 @@ description: Flow arrows that lead back (#15630): the back count on an arrow, wh
 - `ws_flow_walk()` ignores return arrows, so a single walk (Try, `flow_trial.php`) goes through once.
 - `ws_flow_loop_walk()` calls `ws_flow_return_walk()`: pass 0 walks with the graph; pass n+1 starts once every returned box of pass n settled and the leaving box ended done on the arrow's outcome with n < count; each pass is walked as its own graph (`ws_flow_return_frame()`), the arrow's end its start.
 - While a pass is on its way or the arrow is taken, the leaving box reads as running for the boxes after it. Afterwards every returned box reads as its last pass left it: after the last return the arrow is not taken and the box's other arrows go on.
-- A returned box failed at any pass fails the run (`ws_flow_loop_run_state()`; a For each body box still fails only its item).
+- A returned box failed at any pass fails the run (`ws_flow_loop_run_state()`; a For each body box still fails only its item). Tried again or skipped there: `workspace-flows-retry-return-arrows.md`.
 - Steps are rows at pass n (UNIQUE run, node, pass), so effects keys carry the pass and `WS_FLOW_LOOP_EFFECTS_MAX` counts them with loop rows; `WS_FLOW_MAX_BOX_RUNS` caps the run.
 
 ## Which values does a box read?

@@ -499,7 +499,8 @@ function test_workspace_flow_loops_runner_wiring()
 	pg_assert_contains('ws_step_run_values($run, $graph, $owner, $source_context, $step)', ws_flow_loops_test_source('ws_flow_chain_start'));
 
 	$mend = ws_flow_loops_test_source('ws_flow_step_mend');
-	pg_assert_contains("pass = '\" . (int) \$step['pass'] . \"'", $mend, 'only the boxes skipped in the same item are taken back');
+	pg_assert_contains('$behind[(int) $box[1]][]', $mend, 'each box skipped behind is taken back');
+	pg_assert_contains("pass = '\" . \$pass . \"'", $mend, 'at its own pass, no other item');
 }
 
 // The API hands out a box's pass; a reader who may not change the flow does
@@ -882,7 +883,7 @@ function test_workspace_flow_loops_skipped_behind()
 	$rows[2] = ws_flow_loops_test_row('for_each_1', 0, 'failed');
 	$rows[] = ws_flow_loops_test_row('for_each_end_1', 0, 'skipped');
 	$rows[] = ws_flow_loops_test_row('notify_2', 0, 'skipped');
-	pg_assert_same(array('for_each_end_1', 'notify_2'), ws_flow_loop_skipped_behind($graph, $rows, 'for_each_1', 0), 'the failed For each box');
+	pg_assert_same(array(array('for_each_end_1', 0), array('notify_2', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'for_each_1', 0), 'the failed For each box');
 
 	$rows = array(
 		ws_flow_loops_test_row('start', 0, 'done', 'next'),
@@ -891,7 +892,7 @@ function test_workspace_flow_loops_skipped_behind()
 		ws_flow_loops_test_row('for_each_end_1', 0, 'skipped'),
 		ws_flow_loops_test_row('notify_2', 0, 'skipped'),
 	);
-	pg_assert_same(array('for_each_1', 'for_each_end_1', 'notify_2'), ws_flow_loop_skipped_behind($graph, $rows, 'webhook_1', 0), 'a failed box before the loop');
+	pg_assert_same(array(array('for_each_1', 0), array('for_each_end_1', 0), array('notify_2', 0)), ws_flow_loop_skipped_behind($graph, $rows, 'webhook_1', 0), 'a failed box before the loop');
 
 	$graph = ws_flow_loops_test_graph(
 		array(ws_flow_loops_test_node('notify_3', 'notify', array('user_ids' => array(1), 'text' => 'x'))),
@@ -902,7 +903,7 @@ function test_workspace_flow_loops_skipped_behind()
 	$rows[] = ws_flow_loops_test_row('notify_3', 1, 'done', 'done');
 	$rows[] = ws_flow_loops_test_row('notify_1', 2, 'failed');
 	$rows[] = ws_flow_loops_test_row('notify_3', 2, 'skipped');
-	pg_assert_same(array('notify_3'), ws_flow_loop_skipped_behind($graph, $rows, 'notify_1', 2), 'the item\'s boxes only');
+	pg_assert_same(array(array('notify_3', 2)), ws_flow_loop_skipped_behind($graph, $rows, 'notify_1', 2), 'the item\'s boxes only');
 	pg_assert_contains('ws_flow_loop_skipped_behind(', ws_flow_loops_test_source('ws_flow_step_mend_check'));
 }
 
