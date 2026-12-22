@@ -55,3 +55,18 @@ function test_open_button_verb_in_spanish()
 	pg_assert_same('Abierto', $wording['Open'] ?? null);
 	pg_assert_same('Abrir', $wording['Open it'] ?? null);
 }
+
+// Other words that are a noun, a direction or a state in most languages.
+function test_shared_word_is_not_borrowed_for_another_sense()
+{
+	$places = array(
+		'includes/fn/volunteer_programmes.php'       => array("lang('Left')", 'the side, not somebody who left'),
+		'messages_surveys.php'                       => array("lang('Archive')", 'the kind of a backup, not a button'),
+		'edit_feedback_survey.php'                   => array("lang('Archive')", 'the kind of a backup, not a button'),
+		'includes/workspace/scheduled_messages.php'  => array("lang('Schedule')", 'the plan of times, not a button'),
+	);
+
+	foreach ($places as $file => $place) {
+		pg_assert_same(0, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $place[0]), $file . ': ' . $place[1]);
+	}
+}

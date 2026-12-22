@@ -482,7 +482,7 @@ function ws_scheduled_messages_js_strings()
         'sm_custom_title'     => lang('When should it be posted?'),
         'sm_date'             => lang('Date'),
         'sm_time'             => lang('Time'),
-        'sm_save'             => lang('Schedule'),
+        'sm_save'             => lang('Schedule it'),
         'sm_saved'            => ws_js_template('Scheduled for {var:1}. Only you see it until then.', 1),
         'sm_bar'              => ws_js_template('{var:1} scheduled messages in this channel', 1),
         'sm_bar_one'          => ws_js_template('A scheduled message in this channel: {var:1}', 1),
