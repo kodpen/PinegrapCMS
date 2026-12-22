@@ -30,7 +30,7 @@ function new_site_first_records_test_part($file, $from, $to)
 
 	$end = strpos($source, $to, (int) $start + strlen($from));
 
-	return substr($source, (int) $start, ($end === false) ? null : ($end - (int) $start));
+	return substr($source, (int) $start, (($end === false) ? strlen($source) : $end) - (int) $start);
 }
 
 // With nothing to book the screen says where a service and a staff member are
