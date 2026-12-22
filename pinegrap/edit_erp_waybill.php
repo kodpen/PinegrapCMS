@@ -136,7 +136,7 @@ foreach ($lines as $line) {
                             </tr>';
 }
 
-$ship_to_line = erp_address_locality(array(
+$ship_to_line = erp_waybill_place_line(array(
     'district' => (string) $waybill['ship_to_district'],
     'city' => (string) $waybill['ship_to_city'],
     'state' => (string) ($waybill['ship_to_state'] ?? ''),
