@@ -120,7 +120,7 @@ $th_play = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link, 
                         )),
                     )),
                     $el('div', 'd-flex flex-column align-items-lg-end gap-3 flex-shrink-0', lang('Tickets'), array(
-                        $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 align-self-start align-self-lg-end', lang('Status'), array(
+                        $el('span', 'badge border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 align-self-start align-self-lg-end', lang('Status'), array(
                             $icon('bi-play-circle', 'text-primary-emphasis'),
                             $span($production_status($sample_key), '', lang('Status'), $bind('status')),
                         )),
@@ -237,7 +237,7 @@ $production_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('production_form'))),
+                        $el('div', 'p-4 border rounded-3', lang('Form Card'), array($widget('production_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -392,7 +392,7 @@ $production_widgets['production_detail'] = array(
                         $col(array($fx($el('div', '', lang('Hero Text'), array(
                             $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Genre and Status'), array(
                                 $span($production_genre($production_sample_key), 'small text-uppercase fw-semibold text-body-secondary', lang('Genre'), $bind('genre')),
-                                $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', lang('Status'), array(
+                                $el('span', 'badge border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', lang('Status'), array(
                                     $icon('bi-play-circle', 'text-primary-emphasis'),
                                     $span($production_status($production_sample_key), '', lang('Status'), $bind('status')),
                                 )),
@@ -431,9 +431,9 @@ $production_widgets['production_detail'] = array(
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $details_text($production_sample['cast'])), $bind('cast'))),
                         )), $fade_in),
                         $rise($row(array(
-                            $col(array($optional_image('photo_2', 'title', 'object-fit-cover', 'ratio ratio-4x3',
+                            $col(array($optional_image('photo_2', 'title', 'object-fit-cover', 'ratio ratio-4x3 rounded-3 overflow-hidden',
                                 $photo('production-' . $production_sample_key . '-2', 1200, 900), lang('Second Photo'))), '6'),
-                            $col(array($optional_image('photo_3', 'title', 'object-fit-cover', 'ratio ratio-4x3',
+                            $col(array($optional_image('photo_3', 'title', 'object-fit-cover', 'ratio ratio-4x3 rounded-3 overflow-hidden',
                                 $photo('production-' . $production_sample_key . '-3', 1200, 900), lang('Third Photo'))), '6'),
                         ), '3')),
                     ), '', '8'),

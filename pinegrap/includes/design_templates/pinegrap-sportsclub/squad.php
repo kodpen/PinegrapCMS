@@ -62,9 +62,9 @@ $sp_list_config = function ($form_page, $detail_page, $order_field, $direction, 
 // each opening the list with the filter set.
 $sp_filter_bar = function ($page_key, $label, $param, $values) use ($el, $link, $span, $query) {
     $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
     foreach ($values as $v) {
-        $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -85,7 +85,7 @@ $sp_not_found = function ($icon_name, $title, $text, $back_text, $back_page) use
         $icon($icon_name, 'display-5 text-body-tertiary'),
         $heading('h2', $title, 'h3 fw-semibold mt-3'),
         $para($text, 'text-body-secondary mb-4', $bind('not_found')),
-        $link($back_text, '{{page:' . $back_page . '}}', 'btn btn-primary rounded-pill px-4'),
+        $link($back_text, '{{page:' . $back_page . '}}', 'btn btn-primary px-4'),
     ), $show_when('record_not_found'));
 };
 // A long field of a record page under its heading, its lines kept; the
