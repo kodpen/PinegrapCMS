@@ -1150,6 +1150,7 @@
     "Release Title": "Yayın Adı",
     "Release Words": "Yeni Bira Yazısı",
     "Release bundle": "Yayın paketi",
+    "Release bundle ({var:1}) was published in the Workspace.": "Yayın paketi ({var:1}) Çalışma Alanı'nda yayımlandı.",
     "Release bundle not published": "Yayın paketi yayınlanmadı",
     "Release bundle partly published": "Yayın paketi kısmen yayınlandı",
     "Release bundles are not available yet. Please run the upgrade.": "Yayın paketleri henüz kullanılamıyor. Lütfen güncellemeyi çalıştırın.",
