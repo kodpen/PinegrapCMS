@@ -73,3 +73,17 @@ function test_order_reorder_nothing_to_order_keeps_the_cart()
 	pg_assert_true($refusal < strpos($source, 'INSERT INTO orders'), 'before the new order is written');
 	pg_assert_contains("\$_SESSION['ecommerce']['order_id'] = \$previous_order_id;", $source, 'and the cart rules leaving nothing give the cart back');
 }
+
+// Two presses of Reorder make one cart; a later one, one of another order or
+// one after another cart was opened makes its own.
+function test_order_reorder_repeated()
+{
+	$last = array('from' => 12, 'cart' => 40, 'at' => 1000);
+
+	pg_assert_same(true, pg_order_reorder_repeated($last, 12, '40', 1001), 'second press');
+	pg_assert_same(false, pg_order_reorder_repeated($last, 12, 40, 1060), 'a minute later');
+	pg_assert_same(false, pg_order_reorder_repeated($last, 13, 40, 1001), 'another order');
+	pg_assert_same(false, pg_order_reorder_repeated($last, 12, 41, 1001), 'another cart');
+	pg_assert_same(false, pg_order_reorder_repeated(null, 12, 40, 1001), 'first press');
+	pg_assert_contains('pg_order_reorder_repeated(', order_reorder_test_source('order_history_reorder.php'), 'the endpoint asks it');
+}

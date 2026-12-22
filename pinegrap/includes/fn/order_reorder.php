@@ -61,6 +61,22 @@ function pg_order_reorder_line_sold($line)
         || ((int) ($line['inventory_quantity'] ?? 0) > 0);
 }
 
+// Seconds after a reorder in which the same order's Reorder is the same press.
+define('PG_ORDER_REORDER_REPEAT_SECONDS', 10);
+
+// Whether a Reorder repeats the one that made the session's cart: the same
+// order a moment ago ($last holds from, cart and at), with that cart still
+// the active one. Pure.
+function pg_order_reorder_repeated($last, $order_id, $cart_id, $now)
+{
+    return is_array($last)
+        && ((int) $order_id > 0)
+        && ((int) $cart_id > 0)
+        && ((int) ($last['from'] ?? 0) === (int) $order_id)
+        && ((int) ($last['cart'] ?? 0) === (int) $cart_id)
+        && ((int) $now - (int) ($last['at'] ?? 0) <= PG_ORDER_REORDER_REPEAT_SECONDS);
+}
+
 // What the shopper reads about the lines that did not come back, '' for
 // none: each product once, by its description, else its name. Plain text. Pure.
 function pg_order_reorder_left_message($lines)

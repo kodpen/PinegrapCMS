@@ -68,6 +68,14 @@ if ($status == 'incomplete') {
     output_error(lang('The order is incomplete. You may only reorder complete orders.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// The button pressed twice: the second request finds the cart the first one
+// just made, and goes to it. It made a second order, and the first stayed in
+// the order history as a left cart, mailed a reminder.
+if (pg_order_reorder_repeated($_SESSION['ecommerce']['last_reorder'] ?? null, $old_order_id, $_SESSION['ecommerce']['order_id'] ?? 0, time())
+    && ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) $_SESSION['ecommerce']['order_id'] . "'") > 0)) {
+    go(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID ? PATH . encode_url_path(get_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID)) : $my_account_url);
+}
+
 include_once('liveform.class.php');
 
 // The lines whose product can be ordered now, and the ones left out. When
@@ -203,6 +211,8 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
     $refused->mark_error('reorder', lang('None of these products can be ordered now.'));
     go($my_account_url);
 }
+
+$_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
 
 if ($left_lines) {
     $reorder_notices[] = h(pg_order_reorder_left_message($left_lines));
