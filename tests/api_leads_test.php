@@ -132,9 +132,12 @@ function test_api_leads_journey_entries()
 	pg_assert_same(null, $order['pages']);
 	pg_assert_false(isset($order['url']), 'no panel address');
 
-	$course = api_lead_journey_entry_present(array('kind' => 'course', 'id' => 5, 'at' => 1800000000, 'name' => 'Basics', 'complete' => true));
+	$course = api_lead_journey_entry_present(array('kind' => 'course', 'id' => 0, 'course_id' => 7, 'at' => 1800000000, 'name' => 'Basics', 'complete' => true));
 
 	pg_assert_true($course['complete']);
+	pg_assert_same(7, $course['course_id'], 'a completed course has id 0: this names it');
+	pg_assert_same(null, $order['course_id'], 'only a course step has one');
+	pg_assert_contains('course_id', _api_leads_route('customers.journey')['details'], 'documented');
 	pg_assert_same(array_keys(api_lead_journey_entry_schema()), array_keys($order), 'schema and presenter match');
 
 	pg_assert_same(null, api_lead_first_touch_present(null), 'no visit tied');
