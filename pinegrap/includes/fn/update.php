@@ -23,6 +23,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // replacement that died half way is checked again within the hour.
 define('PG_UPDATE_REPLACING_MAX', 900);
 
+// What pg_extract_archive_beside() adds to a target's name for the new file
+// waiting next to it. Not random, so a later run finds what a killed one left.
+define('PG_UPDATE_BESIDE_SUFFIX', '.pg-new');
+
 // ----------------------------------------------------------------------------
 // Performance monitor
 // ----------------------------------------------------------------------------
@@ -1544,10 +1548,11 @@ function pg_looks_like_zip($bytes)
  *      puts every file back when one of them refuses. What cannot go is
  *      reported BEFORE anything is placed or deleted, so the site is left
  *      whole rather than half-updated.
- *   6. The files are placed in pg_update_write_order() (added files first,
- *      entry points last; $options['reverse'] for a rollback). Where a rename
- *      is refused (a file held open on Windows) the file is copied over the
- *      target instead and counted in 'copied'.
+ *   6. The files are brought next to their targets, all or none
+ *      (pg_extract_archive_beside()), then placed in pg_update_write_order()
+ *      (added files first, entry points last; $options['reverse'] for a
+ *      rollback). Where a rename is refused (a file held open on Windows)
+ *      the file is copied over the target instead and counted in 'copied'.
  *   7. Every placed file is on disk with the archive's size and CRC-32.
  *      Existence alone was the old check, and existence is exactly what an
  *      old copy satisfies: a migration file the extraction did not overwrite
@@ -1831,7 +1836,12 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     }
 
     $order = pg_update_write_order($changed, !empty($options['reverse']));
-    $failure['copied'] = pg_extract_archive_place($staging, $destination, $order);
+
+    if (!pg_extract_archive_beside($staging, $destination, $order)) {
+        return $fail(lang('The update could not be unpacked into its working folder. The disk may be full. Nothing was changed.'));
+    }
+
+    $failure['copied'] = pg_extract_archive_place($destination, $order);
 
     pg_backup_delete_tree($staging);
 
@@ -1897,37 +1907,101 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 }
 
 /**
- * Moves the staged files over the live tree in the given order, each by
- * rename(): a request reads the whole old file or the whole new one, never
- * one cut mid-write. Where the rename is refused (a file held open on
- * Windows, a staging folder on another disk) the file is copied over the
- * target, as extraction did before; a file neither moves is left for the
- * proof after this to name.
+ * Brings the staged files next to the files they replace, each under its
+ * target's name with PG_UPDATE_BESIDE_SUFFIX. The staging folder may be on
+ * another filesystem than the web root (data/ on its own volume), and PHP's
+ * rename() then copies: over the live file that would truncate it and write
+ * it piece by piece. Here the copy lands in a file nothing reads yet, and a
+ * full disk is found before a live file is touched. All or none: when one
+ * does not arrive whole, every file and folder made here is removed again.
  *
  * @param string $staging     the staging folder, no trailing slash
  * @param string $destination ends with a slash
- * @param array  $order       entry names, pg_update_write_order()
- * @return int the files copied instead of renamed
+ * @param array  $order       entry names
+ * @return bool
  */
-function pg_extract_archive_place($staging, $destination, array $order)
+function pg_extract_archive_beside($staging, $destination, array $order)
 {
-    $copied = 0;
+    $brought = array();
+    $folders = array();
+    $whole = true;
 
     foreach ($order as $entry) {
         $source = $staging . '/' . $entry;
         $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+        $missing = array();
 
-        if (!is_dir(dirname($target))) {
-            @mkdir(dirname($target), 0755, true);
+        for ($folder = dirname($target); !is_dir($folder) && ($folder !== dirname($folder)); $folder = dirname($folder)) {
+            $missing[] = $folder;
         }
 
-        if (@rename($source, $target)) {
+        foreach (array_reverse($missing) as $folder) {
+            if (@mkdir($folder, 0755)) {
+                $folders[] = $folder;
+            }
+        }
+
+        $size = @filesize($source);
+        $brought[] = $beside;
+
+        if (!@rename($source, $beside)) {
+            $whole = false;
+            break;
+        }
+
+        clearstatcache(true, $beside);
+
+        if (@filesize($beside) !== $size) {
+            $whole = false;
+            break;
+        }
+    }
+
+    if (!$whole) {
+        foreach ($brought as $beside) {
+            if (is_file($beside)) {
+                @unlink($beside);
+            }
+        }
+
+        foreach (array_reverse($folders) as $folder) {
+            @rmdir($folder);
+        }
+    }
+
+    return $whole;
+}
+
+/**
+ * Puts the files pg_extract_archive_beside() brought in place in the given
+ * order, each by a rename() inside its own folder: a request reads the whole
+ * old file or the whole new one, never one cut mid-write. Where the rename
+ * is refused (a file held open on Windows) the file is copied over the
+ * target, as extraction did before; a file neither moves is left for the
+ * proof after this to name.
+ *
+ * @param string $destination ends with a slash
+ * @param array  $order       entry names, pg_update_write_order()
+ * @return int the files copied instead of renamed
+ */
+function pg_extract_archive_place($destination, array $order)
+{
+    $copied = 0;
+
+    foreach ($order as $entry) {
+        $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+
+        if (@rename($beside, $target)) {
             continue;
         }
 
-        if (@copy($source, $target)) {
+        if (@copy($beside, $target)) {
             $copied++;
         }
+
+        @unlink($beside);
     }
 
     return $copied;

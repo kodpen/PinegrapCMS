@@ -162,6 +162,48 @@ function test_extract_archive_places_only_changed_files()
 	pg_test_replace_cleanup($base);
 }
 
+// The working folder on another filesystem than the web root (a data volume):
+// PHP's rename() then copies over its target. The live file is never written
+// into: a handle opened before still reads the whole old content.
+function test_extract_archive_never_writes_into_a_live_file_across_filesystems()
+{
+	if (!class_exists('ZipArchive') || !is_dir('/dev/shm') || !is_writable('/dev/shm')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	$stage = '/dev/shm/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap/includes', 0755, true);
+	mkdir($stage, 0755, true);
+
+	if (stat($base)['dev'] === stat($stage)['dev']) {
+		pg_test_replace_cleanup($base);
+		pg_test_replace_cleanup($stage);
+		return;
+	}
+
+	file_put_contents($base . '/root/pinegrap/includes/old.php', 'the old content');
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/includes/old.php', 'new');
+	$zip->addFromString('pinegrap/includes/fn/added.php', 'added');
+	$zip->close();
+
+	$reader = fopen($base . '/root/pinegrap/includes/old.php', 'rb');
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $stage));
+
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('the old content', stream_get_contents($reader), 'the old file is not written into');
+	fclose($reader);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/includes/old.php'));
+	pg_assert_same(array('added.php'), array_values(array_diff(scandir($base . '/root/pinegrap/includes/fn'), array('.', '..'))));
+	pg_assert_same(array('fn', 'old.php'), array_values(array_diff(scandir($base . '/root/pinegrap/includes'), array('.', '..'))));
+
+	pg_test_replace_cleanup($base);
+	pg_test_replace_cleanup($stage);
+}
+
 // Too little free disk refuses before anything is written.
 function test_extract_archive_refuses_without_disk_space()
 {
