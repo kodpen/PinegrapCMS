@@ -106,6 +106,23 @@ function pg_products_import_row_has_text($row)
     return false;
 }
 
+// The columns of a row whose cell is only what a spreadsheet left of the
+// product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
+// comes back as 12345678905 or 1,23457E+10. $positions are the number columns
+// of the file by name, $stored the product's row.
+function pg_products_import_damaged_numbers($row, $positions, $stored)
+{
+    $damaged = array();
+
+    foreach ($positions as $column => $position) {
+        if (isset($row[$position], $stored[$column]) && pg_sheet_damaged_number($row[$position], $stored[$column])) {
+            $damaged[] = $column;
+        }
+    }
+
+    return $damaged;
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more

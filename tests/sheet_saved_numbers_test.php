@@ -50,3 +50,30 @@ function test_pg_sheet_damaged_number_compares_with_the_stored_value()
 		pg_assert_false(pg_sheet_damaged_number($case[0], $case[1]), '"' . $case[0] . '" is another value than "' . $case[1] . '"');
 	}
 }
+
+// Import Products: which of a row's GTIN, MPN and code cells are only what a
+// spreadsheet left of the product's stored numbers.
+function test_products_import_damaged_numbers_of_a_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+
+	$positions = array('gtin' => 1, 'mpn' => 2, 'code' => 4);
+	$stored = array('gtin' => '0012345678905', 'mpn' => '00077', 'code' => '000123', 'title' => 'Pen');
+
+	pg_assert_same(array('gtin', 'mpn', 'code'), pg_products_import_damaged_numbers(array('Pen', '12345678905', '77', '', '123'), $positions, $stored));
+	pg_assert_same(array('gtin'), pg_products_import_damaged_numbers(array('Pen', '1,23457E+10', '78', '', '000123'), $positions, $stored), 'a long number shortened, a new MPN, a code as stored');
+	pg_assert_same(array(), pg_products_import_damaged_numbers(array('Pen', '', '', '', ''), $positions, $stored), 'an empty cell is never written');
+	pg_assert_same(array(), pg_products_import_damaged_numbers(array('Pen', '12345678905'), $positions, array('gtin' => '', 'mpn' => 'AB-77', 'code' => null)), 'nothing on file, a short row');
+	pg_assert_same(array(), pg_products_import_damaged_numbers(array('Pen', '12345678905', '77', '', '123'), array(), $stored), 'a file without the columns');
+}
+
+// The update of a product leaves those cells out and names them.
+function test_products_import_damaged_numbers_wired()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$call = strpos($source, 'pg_products_import_damaged_numbers($row, $number_positions, $row_2)');
+
+	pg_assert_true($call !== false, 'the stored numbers are compared');
+	pg_assert_true($call < strpos($source, '$update_values = \'\';'), 'before the update is built');
+	pg_assert_contains('if ($rows_numbers_kept) {', $source);
+}
