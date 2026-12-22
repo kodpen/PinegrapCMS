@@ -7,6 +7,7 @@ module: order_list, pick_waves, pack
 ## Can an unpaid cash-on-delivery order be picked and packed?
 - Yes, while the SMS Messages card's `cod_code` event is on (`cash-on-delivery.md`). It is in the Operations Desk's To ship lane, joins a pick wave, opens on Pack and is under the orders list's To ship and in the main menu's Orders count.
 - An unpaid bank transfer (event off) and an unpaid order on the ERP account wait for their payment. With the event off the SQL is the one from before.
+- With the event on, the Make a wave drawer and Pack's refusal of a code no longer say "paid".
 - Symptom fixed (#17598): the order stood in the lane, but in no wave; Pack answered "No paid order waiting to be sent has this code." and To ship left it out.
 
 ## Where is the condition?
