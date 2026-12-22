@@ -23,17 +23,17 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 ## Firewall Log (`view_waf_log.php`, `includes/fn/waf_log_list.php`)?
 - Entered from Site Settings › Firewall, the dashboard and the ban mail (`waf_notice.php`, with `range` and `search`); role 0-2.
 - Period: the same three rolling choices, a category, a search, sent with a Filter button. A second search box, the driver's, over Recent Events.
-- Four figure cards; Recent Events on the driver with sort menu and export, no row buttons. Side tables: Possible False Positives (Allow), Active Automatic Bans (Release), Content Security Policy Reports.
+- Four figure cards; Recent Events on the driver: sort menu, export, no row buttons. Side tables: Possible False Positives (Allow), Active Automatic Bans (Release), Content Security Policy Reports.
 - States: table missing, empty period, "No events match the filter." with Clear the filter, "Query failed." in the card. A failed summary reads as empty (#17654).
 
 ## Sends (`messages_sends.php`, `includes/fn/messages_sends.php`)?
 - Communication › Sends; `mail_queue.php` only leads there. `validate_email_access()`: role 0-2, and role 3 with the Campaign Manager right, who sees their own campaigns only.
 - Period: rolling, the same three and 90 days; channel as a segmented control, source and state as `pg_filter_select()`. Search: the driver's.
-- Up to five figure tiles that count states, not the filter. Driver list, heading sort, export. Rows: Retry, Delete, a campaign folds open to its recipients. Run now for role 0-2. A calendar view.
+- Up to five figure tiles of states, not of the filter. Driver list, heading sort, export. Rows: Retry, Delete, a campaign folds open to its recipients. Run now for role 0-2. A calendar view.
 - Empty: the driver's line. Failed: `output_error()`.
 
 ## Automatic sends (`messages_automatic.php`, `includes/fn/messages_automatic.php`)?
-- Communication › Automatic sends (gate `email_or_flows`). It lists flows that send, not what was sent: start, sends, status, runs today, changed. Printed whole on the driver; no period or filter.
+- Communication › Automatic sends (gate `email_or_flows`). Flows that send, not what was sent: start, sends, status, runs today, changed. Printed whole on the driver; no period or filter.
 
 ## Flow runs (`runsSide()`, `loadRuns()` in `assets/js/workspace_flow.js`; `ws_flow_runs_list()` in `includes/workspace/flow_runs.php`)?
 - "Flow runs" on a flow's canvas: a side panel, one flow, newest first, 20 a page with a button for more. For whoever may view the flow; its owner reads all runs, others those of channels they read.
