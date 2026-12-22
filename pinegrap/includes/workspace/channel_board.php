@@ -729,7 +729,8 @@ function ws_tasks_status_board($briefs, $status, $today, $covers = array(), $pla
 }
 
 /**
- * The channel's tasks as cards, filtered.
+ * The channel's tasks as cards. Every filter narrows the read itself, so
+ * the limit counts only the tasks asked for.
  *
  * @param array $viewer
  * @param array $channel
@@ -745,6 +746,8 @@ function ws_channel_board_tasks($viewer, $channel, $options)
         'status'     => 'all',
         'search'     => (string) ($options['q'] ?? ''),
         'priority'   => (string) ($options['priority'] ?? ''),
+        'people'     => array((int) ($options['person'] ?? 0), !empty($options['mine']) ? (int) $viewer['id'] : 0),
+        'label'      => (int) ($options['label'] ?? 0),
         'limit'      => WS_CHANNEL_BOARD_READ_LIMIT,
     );
     $briefs = ws_tasks_list($viewer, $filters);
@@ -789,8 +792,6 @@ function ws_channel_board_tasks($viewer, $channel, $options)
         }
     }
 
-    $me = (int) $viewer['id'];
-    $person = (int) ($options['person'] ?? 0);
     $priorities = ws_task_priorities();
     $today = date('Y-m-d');
     $out = array();
@@ -800,17 +801,6 @@ function ws_channel_board_tasks($viewer, $channel, $options)
 
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
-        $people = array_map('ws_channel_board_face', $brief['assignees']);
-        $people_ids = array_map(function ($face) { return $face['id']; }, $people);
-
-        if (!empty($options['mine']) && !in_array($me, $people_ids, true)) {
-            continue;
-        }
-
-        if ((($person > 0) && !in_array($person, $people_ids, true)) || (($person < 0) && !empty($people_ids))) {
-            continue;
-        }
-
         $out[] = ws_channel_board_task_card($brief, $today, $priorities, array(
             'series_latest' => isset($newest[(int) $brief['id']]),
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
@@ -820,8 +810,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
         ));
     }
 
-    // The toolbar's "Label" (labels.php).
-    return ws_tasks_for_label($out, (int) ($options['label'] ?? 0));
+    return $out;
 }
 
 /**
