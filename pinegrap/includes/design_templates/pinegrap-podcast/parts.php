@@ -307,9 +307,9 @@ $apps = array(
 // sample numbers the network replaces with its own.
 $audience = array(
     array('value' => '4', 'label' => lang('Podcasts on the network')),
-    array('value' => '180K', 'label' => lang('Monthly listens')),
+    array('value' => lang('180K'), 'label' => lang('Monthly listens')),
     array('value' => '68%', 'label' => lang('Listeners aged 25 to 44')),
-    array('value' => '1,200', 'label' => lang('Listeners who support us')),
+    array('value' => lang('1,200'), 'label' => lang('Listeners who support us')),
 );
 
 // A price of the template as the shop writes it: the figure for the site's
@@ -1242,11 +1242,12 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 };
 
 // A picture that leaves with its row when the record has none (the
-// pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+// pg-hide-if-empty row of the form widgets). $size is the side in pixels of
+// a round photo, which has no ratio frame to hold it.
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $size = '') use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array('width' => $size, 'height' => $size, '_bindings' => array('src' => $token, 'alt' => $alt_token))),
         )),
     ));
 };

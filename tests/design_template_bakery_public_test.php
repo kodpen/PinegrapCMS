@@ -257,3 +257,33 @@ function test_bakery_public_visit_page_maps_the_places()
 	pg_assert_true(in_array('bky-places-map', $ids, true), 'the map\'s anchor');
 	pg_assert_contains(json_encode('{{page:visit}}#bky-places-map'), json_encode(_test_bk_load()['footer']), 'the footer\'s address opens the map');
 }
+
+// The Near me row the map widget draws under the search box does not touch it:
+// the box keeps a small distance below.
+function test_bakery_map_search_box_keeps_its_distance()
+{
+	$box = null;
+	$walk = function ($nodes) use (&$walk, &$box) {
+		foreach ($nodes as $n) {
+			if (!is_array($n)) continue;
+			if (isset($n['props']['id']) && $n['props']['id'] === 'bky-map-q') $box = $n;
+			if (!empty($n['children'])) $walk($n['children']);
+		}
+	};
+	foreach (_test_bkp_pages() as $page) $walk(isset($page['tree']['children']) ? $page['tree']['children'] : $page['tree']);
+	pg_assert_true($box !== null, 'the search box is on a page');
+	pg_assert_contains('mb-2', json_encode($box), 'a distance under the search box');
+}
+
+// A line of the footer's opening hours is in one font: the hours take no class
+// that carries the heading font.
+function test_bakery_footer_hours_are_in_the_text_font()
+{
+	$footer = json_encode(_test_bk_load()['footer'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('07:00–19:00', $footer, 'the footer has the hours');
+	pg_assert_same(false, strpos($footer, 'pbk-price'), 'no price class in the footer');
+	// The class keeps its use on the pages: the hours table's figures.
+	$used = 0;
+	foreach (_test_bkp_pages() as $page) $used += substr_count(json_encode($page), 'pbk-price');
+	pg_assert_true($used > 0, 'pbk-price is used on a page');
+}

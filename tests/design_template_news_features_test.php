@@ -144,3 +144,16 @@ function test_news_features_name_the_ads()
 	pg_assert_true(in_array('ads', pg_design_template_features($tpl), true), 'Publish switches the ads on');
 	pg_assert_true(version_compare($tpl['version'], '1.5.0', '>='), 'the version is raised');
 }
+
+// A reader has no author desk: the shared parts and the account menu, which
+// every visitor sees, do not send anyone to the private My Articles page. An
+// author gets there from the desk card of My Account.
+function test_news_author_desk_is_offered_to_authors_only()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-news');
+	foreach ($tpl['shared'] as $key => $part) pg_assert_same(false, strpos(json_encode($part['tree']), '{{page:my_articles}}'), "the shared part $key");
+	pg_assert_same(false, strpos(json_encode($tpl['widgets']['login_region']['tree']), '{{page:my_articles}}'), 'the account menu');
+	$account = json_encode($tpl['widgets']['my_account']['tree']);
+	pg_assert_contains('{{page:my_articles}}', $account, "My Account's desk card");
+	pg_assert_same('{{tab:my_articles}}', $tpl['widgets']['my_account']['config']['staff_page_id'], 'shown to who may open it');
+}

@@ -340,3 +340,13 @@ function test_zoo_turkish_words()
 		if (preg_match('/\bSchool Trip\b/', $key)) pg_assert_true(mb_stripos($tr, 'okul gezisi', 0, 'UTF-8') !== false, "'$key' says okul gezisi");
 	}
 }
+
+// The figures follow the site's language: Turkish writes 35.000, where
+// "35,000" reads as thirty-five.
+function test_zoo_figures_follow_the_language()
+{
+	$map = pg_test_language_map('tr');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-zoo/parts.php');
+	pg_assert_contains("lang('35,000')", $source, 'the figure is translated');
+	pg_assert_same('35.000', isset($map['35,000']) ? $map['35,000'] : '', 'the figure in Turkish');
+}
