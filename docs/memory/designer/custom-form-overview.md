@@ -25,6 +25,7 @@ description: Start file for the custom-form-* files: what a designed form is, th
   - "Rich-text Editor": `custom-form-rich-text.md`;
   - "Include in translation": `custom-form-translate-switch.md`.
 - Step (progress, Back/Next, the browser draft): `custom-form-steps.md`.
+- Quiz: `custom-form-quiz.md`.
 - Fee rows of the settings, the payment step, staff screens and API, mails after payment: `custom-form-payment.md`, `custom-form-payment-step.md`, `custom-form-payment-staff.md`, `custom-form-mails.md`; template fee products: `design-template-form-fees.md`.
 
 ## Which file holds what?
