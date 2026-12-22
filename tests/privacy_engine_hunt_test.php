@@ -199,3 +199,26 @@ function test_privacy_document_mails_lose_the_person()
 	pg_assert_same(null, pg_privacy_erase_document_mail('mali@example.com', array('ali@example.com'), false, 'k1'), 'another address that ends the same');
 	pg_assert_same(null, pg_privacy_erase_document_mail($ali, array(), true, 'k1'), 'a second run changes nothing');
 }
+
+// "Erase and send" keeps the answer with the anonymised request: the text
+// greets the person by name, so the copy kept no longer holds the name or
+// the address; the e-mail itself goes as written.
+function test_privacy_erasure_answer_is_kept_without_the_person()
+{
+	$request = array('name' => 'Ada Lovelace', 'email' => 'ada@example.com');
+	$text = "Hello Ada Lovelace,\n\nWe have erased your personal data for ADA@example.com.\n\nKind regards,\nShop";
+
+	pg_assert_same(
+		"Hello Deleted customer,\n\nWe have erased your personal data for Deleted customer.\n\nKind regards,\nShop",
+		pg_privacy_request_answer_kept($text, array($request), 'Deleted customer'),
+		'name and address replaced'
+	);
+	pg_assert_same('Hello Çağrı Işık,', pg_privacy_request_answer_kept('Hello Çağrı Işık,', array(array('name' => '', 'email' => '')), 'x'), 'nothing to replace');
+	pg_assert_same('Dear x, Adana', pg_privacy_request_answer_kept('Dear Ada, Adana', array(array('name' => 'Ada', 'email' => '')), 'x'), 'whole words only');
+	pg_assert_same('Hello x,', pg_privacy_request_answer_kept('Hello Çağrı Işık,', array(array('name' => 'Çağrı Işık', 'email' => '')), 'x'), 'Turkish letters');
+
+	$send = pg_test_function_source('pg_privacy_request_send');
+
+	pg_assert_contains("pg_privacy_request_answer_kept(\$text, array_merge(array(\$request), \$siblings), lang('Deleted customer'))", $send, 'the copy kept, in the sibling requests too');
+	pg_assert_true(strpos($send, 'pg_privacy_request_answer_kept(') > strpos($send, 'email(array('), 'the e-mail goes as written');
+}
