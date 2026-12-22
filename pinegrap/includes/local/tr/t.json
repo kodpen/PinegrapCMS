@@ -7133,6 +7133,7 @@
     "The page {var:1} could not be saved.": "{var:1} sayfası kaydedilemedi.",
     "The page {var:1} is both in replace and in leave; send it in one of them.": "{var:1} sayfası hem replace hem leave içinde; yalnızca birinde gönderin.",
     "The page {var:1} lost {var:2} % of its Google clicks: {var:3} against {var:4} in the period before.": "{var:1} sayfası Google tıklamalarının %{var:2} kadarını kaybetti: önceki dönemde {var:4}, şimdi {var:3}.",
+    "The page {var:1} was not duplicated: its layout could not be copied on the disk.": "{var:1} sayfası çoğaltılmadı: düzeni diske kopyalanamadı.",
     "The page's content": "Sayfanın içeriği",
     "The page's content is now part of the page; save the page to keep it.": "Sayfanın içeriği artık sayfanın bir parçası; kalıcı olması için sayfayı kaydedin.",
     "The page's record is the product, event or form record its address opens.": "Sayfanın kaydı, adresinin açtığı ürün, etkinlik ya da form kaydıdır.",

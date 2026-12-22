@@ -100,6 +100,44 @@ function pg_duplicate_page_comment_records($comments) {
     return array_keys($records);
 }
 
+/**
+ * Copies a page's custom layout file for its duplicate, with the ids of the
+ * duplicate's own form fields ($field_id_map, pg_layout_field_id_map()).
+ *
+ * @param string $from the original's layout file
+ * @param string $to   the duplicate's
+ * @param array  $field_id_map
+ * @param string $page_type
+ * @return bool false when the layout could not be read or written whole;
+ *              nothing is left at $to then
+ */
+function pg_duplicate_page_layout_copy($from, $to, $field_id_map, $page_type) {
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $layout_code = @file_get_contents($from);
+
+    return ($layout_code !== false)
+        && pg_file_write_whole($to, pg_layout_remap_field_ids($layout_code, $field_id_map, $page_type));
+}
+
+/**
+ * Deletes a duplicate that could not be finished, through the pages screen's
+ * delete path. Whoever may duplicate a page may lack the right to delete one,
+ * or any right on the Drafts folder a variant is copied into, so the rights
+ * are not asked: nobody has seen this page yet.
+ */
+function pg_duplicate_page_take_back($page_id, $user) {
+
+    // The bin's functions with everything they call.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    pg_delete_page_record($page_id, array('id' => (int) $user['id'], 'role' => 0, 'delete_pages' => true));
+
+    // The settings of a designed form, whatever the page type is.
+    db("DELETE FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'");
+}
+
 function duplicate_page($request) {
 
     $user = validate_user();
@@ -465,15 +503,6 @@ function duplicate_page($request) {
                 dst.max_snippet = src.max_snippet
             WHERE dst.page_id = '" . (int)$new_page['id'] . "'
               AND src.page_id = '" . (int)$page_id . "'");
-    }
-
-    // The copy of a draft stays in the drafts folder with its original, so it
-    // also needs the folder it goes back to when it is published.
-    if (pg_page_is_draft($folder['id'])) {
-        db("INSERT IGNORE INTO page_drafts (page_id, folder_id, drafted_at, drafted_by)
-            SELECT '" . (int)$new_page['id'] . "', folder_id, UNIX_TIMESTAMP(), '" . (int)$user['id'] . "'
-            FROM page_drafts
-            WHERE page_id = '" . (int)$page_id . "'");
     }
 
     // A form widget in the copied tree describes fields that belong to the
@@ -873,6 +902,9 @@ function duplicate_page($request) {
                 '" . $preview_style['device_type'] . "')");
     }
 
+    // Before the layout: a copy taken back below reads as made, then deleted.
+    pg_audit_record('create', 'page', (int) $new_page['id']);
+
     // If the page type supports a layout and this page has a custom layout,
     // and there is a layout file on the file system, then duplicate the layout file.
     if (
@@ -880,8 +912,6 @@ function duplicate_page($request) {
         && file_exists(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php')
     ) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
-
-        $layout_code = (string) file_get_contents(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php');
 
         // The copy's form fields have ids of their own (copied above), and
         // a form page's layout names its fields by id: copied as it stood,
@@ -892,14 +922,31 @@ function duplicate_page($request) {
             (array) db_items(sprintf($form_field_rows, (int) $page_id)),
             (array) db_items(sprintf($form_field_rows, (int) $new_page['id'])));
 
-        file_put_contents(
+        // Without its layout (a full disk, a folder PHP may not write) the
+        // copy would open empty, so it is taken back and the caller told.
+        if (!pg_duplicate_page_layout_copy(
+            LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php',
             LAYOUT_DIRECTORY_PATH . '/' . $new_page['id'] . '.php',
-            pg_layout_remap_field_ids($layout_code, $field_id_map, $page_type));
+            $field_id_map,
+            $page_type)) {
+
+            pg_duplicate_page_take_back($new_page['id'], $user);
+
+            return error_response(lang(array('string' => 'The page {var:1} was not duplicated: its layout could not be copied on the disk.', 'vars' => array($original_page_name))));
+        }
     }
     
-    log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('page'), $original_page_name) )), $_SESSION['sessionusername']);
+    // The copy of a draft stays in the drafts folder with its original, so it
+    // also needs the folder it goes back to when it is published. Written
+    // after the layout: a copy taken back above has no draft record.
+    if (pg_page_is_draft($folder['id'])) {
+        db("INSERT IGNORE INTO page_drafts (page_id, folder_id, drafted_at, drafted_by)
+            SELECT '" . (int)$new_page['id'] . "', folder_id, UNIX_TIMESTAMP(), '" . (int)$user['id'] . "'
+            FROM page_drafts
+            WHERE page_id = '" . (int)$page_id . "'");
+    }
 
-    pg_audit_record('create', 'page', (int) $new_page['id']);
+    log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('page'), $original_page_name) )), $_SESSION['sessionusername']);
 
     return array(
         'status' => 'success',
