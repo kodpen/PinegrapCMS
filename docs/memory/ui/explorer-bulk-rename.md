@@ -1,20 +1,28 @@
 ---
 name: explorer-bulk-rename
-description: File Manager Bulk Rename shows, compares and counts file names as prepare_file_name() stores them, via explorer_rename's write-nothing preview; Apply waits for it
+description: File Manager Bulk Rename: the preview shows file and page names as the server stores them, which rows clash, the order a chain of names is sent in, and the toast naming what was refused
 ---
 
-## What does the Bulk Rename preview show for a file?
-- The name the server will store, not the typed one. `bulkRenameStoredName()` returns, for kind `file` outside the catalog, the answer of `{type: 'explorer_rename', preview: 1, names: [...]}`; folders, pages, groups and products keep the typed name (their rename does not prepare it).
-- `pg_explorer_rename_preview_names()` (`includes/explorer/handle_items.php`) maps each name through `prepare_file_name()` (blank or non-text stays blank, at most 500). The preview branch sits at the top of `pg_explorer_handle_rename()`, before any id check or write, behind the same session and token gate.
-- `pg_page_cache_panel_dirties()` treats a preview as clean, so typing does not empty the stored pages.
+## What does the Bulk Rename preview show?
+- The name the server will store, not the typed one, for files and pages. `bulkRenameStoredName()` returns the answer of `{type: 'explorer_rename', preview: 1, item_kind, names: [...]}`; folders, groups and products keep the typed name (their rename does not prepare it).
+- `pg_explorer_rename_preview_names($names, $item_kind)` (`includes/explorer/handle_items.php`): a file name goes through `prepare_file_name()`, a page name through `pg_explorer_rename_page_name()` (blank or non-text stays blank, at most 500). It writes nothing and runs before any id check, behind the same session and token gate. `pg_page_cache_panel_dirties()` treats a preview as clean.
 
 ## How is it asked and when may Apply run?
-- `bulkRenameRefresh()` collects the typed names not yet known and asks for them 250 ms after the typing pauses; answers are kept per typed name (`bulkRenameStored`), so an answer for an older input is simply a cache entry. While any row is pending Apply is disabled and the list has `aria-busy="true"`. A failed answer shows a toast and is not re-asked until the next change (no loop).
-- The clash key (`toLocaleLowerCase('tr')`) and the unchanged test use the stored name, so "Ürün 1.jpg" and "Urun_1.jpg" clash, and a row whose stored name equals its current one is left out of "Rename N item(s)".
-- `runBulkRename()` still sends the typed name (the server keeps its refusals, e.g. a blocked extension, and prepares it again) and counts or undoes a row only when the answered name differs from the old one.
+- `bulkRenameRefresh()` asks for the names not yet known 250 ms after typing pauses, one request per kind; answers are kept per kind and typed name (`bulkRenameStored`). While a row is pending Apply is disabled and the list has `aria-busy="true"`. A failed answer shows a toast and is not re-asked until the next change.
+- `runBulkRename()` sends the typed name (the server keeps its refusals and prepares it again) and counts or undoes a row only when the answered name differs from the old one.
+
+## Which rows clash?
+- `bulkRenameKey(item, name)` compares as the server's utf8mb4_unicode_ci does: case and accents do not count, İ is i, ß is ss, but the dotless ı is a letter of its own. Files and pages are compared across the site, folders inside their parent, catalog kinds within their kind.
+- A row whose stored name equals its current one says so and is left out; it never clashes.
+- A name held by something outside the selection is still refused by the server per row.
+
+## In which order are the renames sent?
+- `bulkRenameOrder(plan)`: a name another selected row holds is sent after that row has let go of it, so photo-1, photo-2 to photo-2, photo-3 works. Rows that swap names in a circle can never be sent; they show "another selected item has this name" (`row.held`) and Apply stays off.
+
+## What does the toast say when some are refused?
+- `bulkRenameRefusals()`: each refused item by name with its reason, the first three, then "+N".
 
 ## Why?
-- Before (fixed by the PR that added `tests/explorer_bulk_rename_preview_test.php`) the preview drew the typed names: a prefix "Ürün " showed "Ürün photo.jpg" but stored "Urun_photo.jpg"; two rows differing only in Turkish letters or space vs underscore passed the preview and the server refused the second with a toast that did not name the file; rows the server left unchanged were counted as renamed.
-- Not covered: a new name equal to another file outside the selection is still refused by the server per row.
+- The preview once drew typed names ("Ürün photo.jpg", stored "Urun_photo.jpg"), for pages until #17561. #17561 also: IMG_1 and img_1 passed the preview and one was refused; numbering a series one up was refused at its first item; the toast of a partial run did not say which items were left.
 
-Related: docs/memory/ui/ascii-names-in-urls-iis.md, docs/memory/ui/explorer-locale-order.md, docs/memory/ui/name-length-refusal.md
+Related: docs/memory/ui/explorer-upload-copy-rename-hunt.md, docs/memory/ui/explorer-locale-order.md, docs/memory/ui/name-length-refusal.md

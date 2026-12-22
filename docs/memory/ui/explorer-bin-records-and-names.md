@@ -18,6 +18,7 @@ description: File Manager bin count skips gone items, page deletes clear the rec
 ## Which toasts say a new name?
 - A file name is its address, so a name the server changed must be said.
 - Paste and Duplicate (`explorer_paste`, `duplicate: true` from `duplicateItem()`): `pg_explorer_paste_message()` — "Duplicated as X." for one renamed copy, else the count plus "Copied under a new name: a → a[1]"; `renamed` lists the pairs, `created` carries `name`.
+- A paste that copied some and refused others says both, in a warning toast: the count and new names first, then the reasons (#17561; it used to say only the reasons).
 - Rename of a file: when `response.name` differs from what was typed, `L.renamed_as` with the stored name.
 - Upload: every file whose `response.file.name` differs is listed in a sticky warning toast (`L.uploaded_renamed`).
 - File window (Edit) save: when `response.file.name` differs from the typed name, `L.renamed_as` in a warning toast instead of the plain saved message.
