@@ -185,3 +185,68 @@ function test_panel_open_overnight_pack_scan_counts_with_the_renewed_token()
 
 	pg_assert_same(array('a' => true, 'b' => true, 'sent' => array('code=869&token=old', 'code=869&token=new', 'code=870&token=new'), 'renewals' => 1), $r, 'one renewal, each scan counted once');
 }
+
+// The counter's cart lives in the session: the new session takes up the cart
+// and the customer the screen still names, only an unfinished one of its own.
+function test_panel_open_overnight_counter_cart_goes_on()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgpovernight');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, '<?php
+$orders = array(50 => array("local", "incomplete", 7), 51 => array("local", "complete", 7), 52 => array("local", "incomplete", 8), 53 => array("web", "incomplete", 7));
+function db_value($sql) {
+	global $orders;
+	if (preg_match("/^SELECT status FROM orders WHERE id = \'(\d+)\'/", $sql, $m)) { return isset($orders[$m[1]]) ? $orders[$m[1]][1] : ""; }
+	if (preg_match("/^SELECT id FROM orders WHERE id = \'(\d+)\' AND type = \'(\w+)\' AND status = \'(\w+)\' AND user_id = \'(\d+)\'/", $sql, $m)) {
+		return (isset($orders[$m[1]]) && ($orders[$m[1]] == array($m[2], $m[3], $m[4]))) ? $m[1] : "";
+	}
+	return "";
+}
+function db_item($sql) { return preg_match("/FROM contacts WHERE id = \'3\'/", $sql) ? array("id" => 3, "first_name" => "Ada", "last_name" => "Kaya", "company" => "") : array(); }
+function lang($text) { return is_array($text) ? $text["string"] : $text; }
+function pg_schema_has($table, $column = null) { return true; }
+define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+require PG_FUNCTIONS_DIR . "/includes/local_sale.php";
+$out = array();
+foreach (array("own" => array(50, 3), "completed" => array(51, 3), "other operator" => array(52, 3), "web order" => array(53, 3), "empty cart" => array(0, 3)) as $name => $shown) {
+	$_SESSION = array();
+	local_sale_resume(array("id" => 7), $shown[0], $shown[1], 0);
+	$customer = local_sale_customer();
+	$out[$name] = array(local_sale_order_id(), $customer ? $customer["label"] : "");
+}
+$orders[60] = array("local", "incomplete", 7);
+$_SESSION = array("ecommerce" => array("local_sale_order_id" => 60));
+local_sale_resume(array("id" => 7), 50, 3, 0);
+$out["a cart of its own"] = array(local_sale_order_id(), local_sale_customer() ? "x" : "");
+echo json_encode($out);
+');
+	$out = array();
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	pg_assert_same(array(
+		'own' => array(50, 'Ada Kaya'),
+		'completed' => array(0, ''),
+		'other operator' => array(0, ''),
+		'web order' => array(0, ''),
+		'empty cart' => array(0, 'Ada Kaya'),
+		'a cart of its own' => array(60, ''),
+	), json_decode(implode("\n", $out), true), 'which cart a new session goes on with: ' . implode("\n", $out));
+
+	$page = panel_overnight_source('add_order.php');
+	pg_assert_true(strpos($page, 'local_sale_resume(') > strpos($page, "'code' => 'token'"), 'after the token was checked');
+	pg_assert_contains("'cartId' => \$order_id,", $page, 'the page knows its cart');
+
+	$script = panel_overnight_source('assets/js/add_order.js');
+	pg_assert_contains("body.append('cart_id', state.cartId);", $script, 'every action names the cart shown');
+	pg_assert_contains('state.cartId = Number(cart.id) || 0;', $script, 'kept from each answer');
+	pg_assert_contains('state.customer = customer;', $script, 'and the customer');
+}

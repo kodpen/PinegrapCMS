@@ -114,6 +114,8 @@
 
     var state = {
         total: Number(cfg.total) || 0,
+        cartId: Number(cfg.cartId) || 0,
+        customer: cfg.customer || {},
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -235,6 +237,11 @@
     function post(action, data) {
         var body = new FormData();
         body.append('action', action);
+        // What the screen shows, for a session that ended meanwhile
+        // (local_sale_resume()).
+        body.append('cart_id', state.cartId);
+        body.append('cart_contact_id', state.customer.contact_id || 0);
+        body.append('cart_account_id', state.customer.account_id || 0);
         Object.keys(data || {}).forEach(function (key) {
             body.append(key, data[key]);
         });
@@ -451,6 +458,7 @@
         restoreFocus(el.rows, focus);
         el.count.textContent = cart.count_text || '';
         el.summary.innerHTML = cart.summary;
+        state.cartId = Number(cart.id) || 0;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;
         // An empty cart is one row across every column: its headings would
@@ -474,6 +482,7 @@
 
     function renderCustomer(customer) {
         state.customerHtml = customer.html;
+        state.customer = customer;
         if (!state.picker && (el.customer.innerHTML !== customer.html)) {
             var focus = saveFocus(el.customer);
             el.customer.innerHTML = customer.html;

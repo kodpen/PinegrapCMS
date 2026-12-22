@@ -136,6 +136,42 @@ function local_sale_order_id()
 }
 
 /**
+ * Go on with the cart a screen still shows after its session ended and the
+ * operator signed in again: the new session knows neither the cart nor the
+ * customer, and the next scan would open a second cart without a word. Only
+ * the operator's own unfinished counter cart is taken up, and only by a
+ * session that has none.
+ *
+ * @param array $user
+ * @param int   $order_id    the cart the screen shows, 0 when it is empty
+ * @param int   $contact_id  the customer the screen shows
+ * @param int   $account_id
+ */
+function local_sale_resume($user, $order_id, $contact_id, $account_id)
+{
+    if (local_sale_order_id() > 0) {
+        return;
+    }
+
+    if ($order_id > 0) {
+        $own = pg_schema_has('orders', 'type')
+            ? (int) db_value("SELECT id FROM orders WHERE id = '" . (int) $order_id . "' AND type = 'local' AND status = 'incomplete' AND user_id = '" . (int) $user['id'] . "' LIMIT 1")
+            : 0;
+
+        // Completed meanwhile, or not this operator's: nothing to go on with.
+        if ($own <= 0) {
+            return;
+        }
+
+        $_SESSION['ecommerce']['local_sale_order_id'] = $own;
+    }
+
+    if ((($contact_id > 0) || ($account_id > 0)) && !local_sale_customer()) {
+        local_sale_set_customer((int) $contact_id, (int) $account_id);
+    }
+}
+
+/**
  * Run the site's cart writers (initialize_order(), add_order_item()), which
  * work on $_SESSION['ecommerce']['order_id'], against the counter's cart:
  * the site's cart id is put aside and given back afterwards, whatever the
@@ -1836,6 +1872,7 @@ function local_sale_payload($user, $res, $with_customer)
         'line_id' => (int) $res['line_id'],
         'field_errors' => isset($res['field_errors']) ? $res['field_errors'] : new stdClass(),
         'cart' => array(
+            'id' => $order_id,
             'count' => $totals['count'],
             'units' => $totals['units'],
             'total_cents' => $totals['gross'],
@@ -1847,7 +1884,10 @@ function local_sale_payload($user, $res, $with_customer)
     );
 
     if ($with_customer || !empty($res['customer_changed'])) {
+        $customer = local_sale_customer();
         $payload['customer'] = array(
+            'contact_id' => $customer ? $customer['contact_id'] : 0,
+            'account_id' => $customer ? $customer['account_id'] : 0,
             'html' => local_sale_render_customer($user),
             'invoice' => local_sale_render_invoice_note($user),
             'ledger' => local_sale_render_ledger($user),

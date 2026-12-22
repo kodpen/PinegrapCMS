@@ -51,8 +51,9 @@ function add_order_json($data, $status = 200)
 
 // A script waiting for JSON gets its refusal in JSON, not the login page.
 if ($ajax) {
+    // The screen still names its cart, which a reload would start without.
     if (!USER_LOGGED_IN) {
-        add_order_json(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 401);
+        add_order_json(array('ok' => false, 'code' => 'session', 'message' => lang('You are signed out, so nothing was saved. What you wrote stays on this page. Sign in again in a new tab, come back here and save again.')), 401);
     }
     // Same gate as the screen (validate_ecommerce_access): roles above user
     // pass, a user needs the manage e-commerce right.
@@ -196,7 +197,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -212,6 +213,11 @@ if ($action !== '') {
         }
     } else {
         validate_token_field();
+    }
+
+    // The script names the cart and the customer it shows.
+    if ($ajax) {
+        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0));
     }
 
     $item_id = (int) ($_POST['item_id'] ?? 0);
@@ -326,6 +332,8 @@ $config = array(
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
+    'cartId' => $order_id,
+    'customer' => local_sale_customer(),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
