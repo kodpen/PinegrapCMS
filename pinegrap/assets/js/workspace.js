@@ -19092,12 +19092,19 @@
             return box;
         },
 
+        // A forward without words of its own says what it carries: the first
+        // card with a quote, as the server wrote it (ws_forward_quote_text()
+        // in includes/workspace/forward.php), so both say the same.
         quoteText: function (message) {
             var text = this.plain(message.html);
             var file = message.file;
 
-            if (text || !file) {
+            if (text) {
                 return text;
+            }
+
+            if (!file) {
+                return (message.forwards || []).reduce(function (found, card) { return found || card.quote || ''; }, '');
             }
 
             return ((file.kind === 'audio') && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');

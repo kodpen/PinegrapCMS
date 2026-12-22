@@ -241,7 +241,8 @@ function ws_forward_message_deleted($message_id)
 
 /**
  * The other messages each of these answers, for the screen: who wrote them
- * and their first words.
+ * and their first words, a file's name for a file alone, and for a forward
+ * without words what it carries, as quoteText() in workspace.js says it.
  *
  * @param array $viewer
  * @param int[] $message_ids
@@ -268,22 +269,110 @@ function ws_message_quotes_map($viewer, $message_ids)
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $links));
     $answers = ws_forward_answers(array_column($links, 'quoted_id'));
     $out = array();
+    $wordless = array();
 
     foreach ($links as $row) {
         $deleted = ($row['body'] === null) || ((int) $row['deleted_at'] > 0);
         $words = ws_forward_words($answers, $row['quoted_id'], $row['sender_kind'], $row['sender_id'], $row['body'], $people);
         $sender = $words['sender'];
-        $text = $deleted ? '' : ws_plain_excerpt($viewer, $words['text'], 90);
+        $text = $deleted ? '' : ws_forward_quote_text(ws_plain_line($viewer, $words['text']), $row['file_name']);
+
+        if (!$deleted && ($text === '')) {
+            $wordless[] = (int) $row['quoted_id'];
+        }
 
         $out[(int) $row['message_id']][] = array(
             'id'      => (int) $row['quoted_id'],
             'sender'  => $sender ? (string) $sender['name'] : '',
-            'text'    => ($text !== '') ? $text : (string) $row['file_name'],
+            'text'    => $text,
             'deleted' => $deleted,
         );
     }
 
+    if (empty($wordless)) {
+        return $out;
+    }
+
+    // The cards as this reader is shown them: the quote says no more.
+    $cards = ws_message_forwards_map($viewer, $wordless);
+
+    foreach ($out as $message_id => $quotes) {
+        foreach ($quotes as $index => $quote) {
+            if (!$quote['deleted'] && ($quote['text'] === '')) {
+                $out[$message_id][$index]['text'] = ws_forward_quote_cards($cards[$quote['id']] ?? array());
+            }
+        }
+    }
+
     return $out;
+}
+
+/**
+ * What a quote says of a message: its words cut to a line, or for a file
+ * alone its name, "Voice message" for a recording, as quoteText() in
+ * workspace.js. Pure but for lang().
+ *
+ * @param string $line      the words on one line
+ * @param string $file_name '' for none
+ * @return string
+ */
+function ws_forward_quote_text($line, $file_name)
+{
+    $line = trim((string) $line);
+    $file_name = (string) $file_name;
+
+    if ($line !== '') {
+        return (mb_strlen($line) > 90) ? rtrim(mb_substr($line, 0, 89)) . '…' : $line;
+    }
+
+    return (preg_match('/^voice-/i', $file_name) && (ws_file_kind($file_name) === 'audio')) ? lang('Voice message') : $file_name;
+}
+
+/**
+ * The words of a forwarded copy on one line, with no more in them than its
+ * card draws: a tag reads as the label it has there (a message pointed at is
+ * its number, without its words), and a guest's words are read from the
+ * guest's own drawing, which names a record by its kind alone.
+ *
+ * @param string $kind user | app | guest
+ * @param string $text
+ * @param array  $refs ws_refs_resolve() for the reader
+ * @return string
+ */
+function ws_forward_quote_line($kind, $text, $refs)
+{
+    if (($kind === 'guest') && function_exists('ws_guest_render')) {
+        $words = preg_replace('#<(?:br|/?(?:div|p|li|ul|ol|blockquote|pre|table|tr|td|th|h[1-6]))\b[^>]*>#i', ' ', ws_guest_render((string) $text));
+        $words = html_entity_decode(strip_tags((string) $words), ENT_QUOTES, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $words));
+    }
+
+    $labels = array_map(function ($ref) {
+        unset($ref['plain']);
+
+        return $ref;
+    }, (array) $refs);
+
+    return ws_plain_line(array(), (string) $text, $labels);
+}
+
+/**
+ * What a forward without words of its own is quoted with: the first card
+ * that says something. Pure.
+ *
+ * @param array[] $cards ws_message_forwards_map() cards of one message
+ * @return string
+ */
+function ws_forward_quote_cards($cards)
+{
+    foreach ((array) $cards as $card) {
+        if ((string) ($card['quote'] ?? '') !== '') {
+            return (string) $card['quote'];
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -550,7 +639,7 @@ function ws_forward_to_note($viewer, $message_ids, $note_id = 0, $comment = '')
  *
  * @param array $viewer
  * @param int[] $message_ids
- * @return array message id => cards (source_id, channel, can_open, sender, time, html, file_name)
+ * @return array message id => cards (source_id, channel, can_open, sender, time, html, file_name, quote)
  */
 function ws_message_forwards_map($viewer, $message_ids)
 {
@@ -608,6 +697,8 @@ function ws_message_forwards_map($viewer, $message_ids)
             'html'      => (($row['source_sender_kind'] === 'guest') && function_exists('ws_guest_render'))
                 ? ws_guest_render((string) $row['body']) : ws_render_body($words['text'], $refs),
             'file_name' => (string) $row['file_name'],
+            // What a reply to the forward quotes of this card.
+            'quote'     => ws_forward_quote_text(ws_forward_quote_line($row['source_sender_kind'], $words['text'], $refs), $row['file_name']),
         );
     }
 
