@@ -50,8 +50,8 @@ module: panel_screens
 - Enter is stopped in the panel because it reloaded the screen (`command-palette-chips.md`); why it opens nothing was not found.
 
 ## What differs with no reason found?
-- All of the table; the fields searched (a contact's full name, a user's number, a product group's description only in the Workspace).
+- All of the table; the fields searched (a user's number, a product group's description only in the Workspace).
 - A manager finds an administrator's account in the Workspace (a row with no link), not in the panel.
-- Faults opened: #17645 (full name), #17646 (I/ı in records), #17647 ("Only for").
+- Faults opened: #17645 (full name, fixed: `command-palette-full-name.md`), #17646 (I/ı in records), #17647 ("Only for").
 
 Related: docs/memory/ui/search-boxes-merge-proposal.md, docs/memory/ui/command-palette.md, docs/memory/workspace/workspace-search-hunt.md
