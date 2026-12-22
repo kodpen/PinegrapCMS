@@ -6,12 +6,13 @@
  *
  * assets/js/workspace.js asks this file for the list and lends it its own
  * helpers (rowHelpers(): api, t, el, icon, button, progressBar, taskMenu, ...):
- *   PGWsMyTasks.list(container, tasks, grouped, helpers, onChange, fresh)
+ *   PGWsMyTasks.list(container, tasks, grouped, helpers, onChange, fresh, counts)
  * and for the line that adds a task above the groups of the Mine view:
  *   PGWsMyTasks.addLine(helpers, { onAdded(taskId), openDrawer(title, onSaved) })
  *     -> { node, shown(on) }
  * A fresh task id opens the group that holds it for that drawing, without
- * keeping it open.
+ * keeping it open. counts is given while more tasks follow the ones read:
+ * group => every task in it, the number its label says.
  *
  * The parts of a task's row are built here once, and row() below, taskRows()
  * in workspace.js and a Board card (taskCard(), workspace_board_channel.js)
@@ -486,8 +487,8 @@
     }
 
     // A group: its label, a button that folds the rows under it, with the
-    // count; the rows.
-    function group(key, label, tasks, h, onChange, shut) {
+    // count (count: every task in it where only a part was read); the rows.
+    function group(key, label, tasks, h, onChange, shut, count) {
         var box = h.el('section', 'ws-mt-group');
         var heading = h.el('h2', 'ws-mt-group-head');
         var toggle = h.el('button', 'pg-group-label ws-mt-group-toggle');
@@ -502,7 +503,7 @@
         toggle.setAttribute('aria-controls', rows.id);
         toggle.appendChild(chevron);
         toggle.appendChild(document.createTextNode(label));
-        toggle.appendChild(h.el('span', 'pg-group-label-count', String(tasks.length)));
+        toggle.appendChild(h.el('span', 'pg-group-label-count', String(Math.max(tasks.length, count || 0))));
 
         function set(folded) {
             shut = folded;
@@ -533,7 +534,7 @@
     // The list: grouped by date (the open tasks without a search), else
     // one list in the server's order. fresh is the id of a task just made
     // or saved: its group is drawn open even when it was left folded.
-    function list(container, tasks, grouped, h, onChange, fresh) {
+    function list(container, tasks, grouped, h, onChange, fresh, counts) {
         var box = h.el('div', 'ws-mt-list');
         var freshId = parseInt(fresh, 10) || 0;
 
@@ -568,7 +569,7 @@
             });
 
             if (inGroup.length) {
-                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, onChange, !!folded[item[0]] && !holdsFresh));
+                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, onChange, !!folded[item[0]] && !holdsFresh, (counts || {})[item[0]]));
             }
         });
 

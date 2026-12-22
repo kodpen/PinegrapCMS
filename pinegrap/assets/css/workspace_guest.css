@@ -2015,7 +2015,8 @@ body.pg-guest:has(> .pg-sb) {
   padding-top: .25rem;
 }
 
-.pg-sb-empty {
+.pg-sb-empty,
+.pg-sb-part {
   padding: .75rem .375rem;
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);

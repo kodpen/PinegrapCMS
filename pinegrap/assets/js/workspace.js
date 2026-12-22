@@ -33368,31 +33368,111 @@
                 return;
             }
 
-            api('ws_tasks', state).then(function (data) {
-                if (mine === serial) {
+            readTaskList(mine, fresh);
+        }
+
+        // How far "Show more" opened the List (batches) and each column of
+        // the Board (rows), for the question it was pressed on: a task
+        // changed reads as much again, another filter starts anew.
+        var listOpen = { name: '', batches: 1 };
+        var boardOpen = { name: '', rows: {} };
+
+        // The List layout, a batch of tasks at a time.
+        function readTaskList(mine, fresh) {
+            var name = JSON.stringify(state);
+            var tasks = [];
+            var known = {};
+            var read = 0;
+
+            if (listOpen.name !== name) {
+                listOpen = { name: name, batches: 1 };
+            }
+
+            function next(after, more) {
+                api('ws_tasks', Object.assign({}, state, { after: after })).then(function (data) {
+                    if (mine !== serial) {
+                        return;
+                    }
+
+                    var older = tasks.length;
+
                     agentNames(data);
+                    // A task moved between two batches stands once.
+                    data.tasks.forEach(function (task) {
+                        if (!known[task.id]) {
+                            known[task.id] = true;
+                            tasks.push(task);
+                        }
+                    });
+                    read++;
+
+                    if (data.after && (read < listOpen.batches)) {
+                        next(data.after, more);
+                        return;
+                    }
+
+                    var total = Math.max(data.total || 0, tasks.length);
+
                     taskCounts(data);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
                     sideDue(data);
                     drawNoticed(data);
-                    countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                    countLine.textContent = tasks.length ? t('task_count', total) : t('nothing_found');
 
-                    if (data.tasks.length) {
-                        drawMyTasks(data.tasks, fresh);
+                    if (tasks.length) {
+                        drawMyTasks(tasks, fresh, data.due_counts);
+                        listFoot(data.after, total, more ? tasks[older] : null, !!more);
                     } else {
                         clear(listBody).appendChild(tasksEmpty());
                     }
 
-                    tellMade(data.tasks);
-                }
-            }).catch(function (error) {
-                fail(error);
+                    tellMade(tasks);
+                }).catch(function (error) {
+                    fail(error);
 
-                if (mine === serial) {
-                    tellMade();
+                    if (mine === serial) {
+                        tellMade();
+                    }
+
+                    if (more) {
+                        more.disabled = false;
+                    }
+                });
+            }
+
+            // "500 of 900 tasks" and "Show more" under the rows while more
+            // follow them. After a press the focus stays on the button, or
+            // goes to the first task it brought when that was the last.
+            function listFoot(after, total, first, pressed) {
+                if (!after) {
+                    var row = first && listBody.querySelector('.ws-mt-row[data-ws-task="' + first.id + '"]');
+
+                    if (row) {
+                        row.focus({ preventScroll: true });
+                    }
+
+                    return;
                 }
-            });
+
+                var foot = el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3');
+                var more = lookButton('pg-button pg-button-quiet pg-button-sm', t('cb_part_more'), 'bi-chevron-down');
+
+                foot.appendChild(el('span', 'small fg-secondary', t('cb_part', tasks.length, total)));
+                more.addEventListener('click', function () {
+                    more.disabled = true;
+                    listOpen.batches = read + 1;
+                    next(after, more);
+                });
+                foot.appendChild(more);
+                listBody.appendChild(foot);
+
+                if (pressed) {
+                    more.focus({ preventScroll: true });
+                }
+            }
+
+            next('', null);
         }
 
         // The agent channel of each row, named on the row.
@@ -33449,11 +33529,17 @@
         // List layout does.
         function drawTaskBoard(mine) {
             var helpers = partHelpers();
+            var name = JSON.stringify(state);
+
+            if (boardOpen.name !== name) {
+                boardOpen = { name: name, rows: {} };
+            }
 
             helpers.form = formParts;
             window.PGWsMyTasksBoard.mount(boardPane, helpers, {
+                rows: boardOpen.rows,
                 read: function () {
-                    return api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {
+                    return api('ws_tasks', Object.assign({}, state, { layout: 'board', rows: boardOpen.rows })).then(function (data) {
                         if (mine === serial) {
                             agentNames(data);
                             taskCounts(data);
@@ -33461,7 +33547,7 @@
                             filter.refresh();
                             sideDue(data);
                             drawNoticed(data);
-                            countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                            countLine.textContent = data.tasks.length ? t('task_count', data.total || data.tasks.length) : t('nothing_found');
                             tellMade(data.tasks);
                         }
 
@@ -33494,8 +33580,8 @@
         // My Tasks' own rows (workspace_my_tasks.js): the open tasks without
         // a search stand under their date groups, which fold; closed tasks,
         // all of them or a search keep one list.
-        function drawMyTasks(tasks, fresh) {
-            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh);
+        function drawMyTasks(tasks, fresh, counts) {
+            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh, counts);
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says

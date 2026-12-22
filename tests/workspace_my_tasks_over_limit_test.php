@@ -183,7 +183,7 @@ PHP;
 
 function test_workspace_my_tasks_over_limit_the_list_goes_on()
 {
-	$read = workspace_my_tasks_over_limit_test_run('$out = array(walk(filters()), walk(filters(array("search" => "Task 15"))), ws_tasks_view_counts($viewer, filters(), array("mine", "department"))["views"]);');
+	$read = workspace_my_tasks_over_limit_test_run('$out = array(walk(filters()), walk(filters(array("soon" => 7))), ws_tasks_view_counts($viewer, filters(), array("mine", "department"))["views"]);');
 
 	if ($read === null) {
 		return;
@@ -193,7 +193,7 @@ function test_workspace_my_tasks_over_limit_the_list_goes_on()
 	sort($ids);
 	pg_assert_same(range(1, 900), $ids, 'every open task, each once');
 	pg_assert_same(array(500, 400), $read[0][1]);
-	pg_assert_same(array(11), $read[1][1], 'a short list ends at once');
+	pg_assert_same(array(30), $read[1][1], 'a short list ends at once');
 	pg_assert_same(900, $read[2]['mine'], 'the total the list says');
 }
 
@@ -203,7 +203,7 @@ function test_workspace_my_tasks_over_limit_every_column_counts_and_opens()
 		board(filters()),
 		board(filters(), array("todo" => 840, "waiting" => 250)),
 		board(filters(array("status" => "all"))),
-		board(filters(array("search" => "Task 15"))),
+		board(filters(array("soon" => 7))),
 	);');
 
 	if ($read === null) {
@@ -224,7 +224,7 @@ function test_workspace_my_tasks_over_limit_every_column_counts_and_opens()
 
 	pg_assert_same(5, $read[2]['done'][1], 'all tasks: the finished ones, last in the list');
 	pg_assert_same(5, count($read[2]['done'][0]));
-	pg_assert_same(11, $read[3]['todo'][1], 'a board read whole counts its cards');
+	pg_assert_same(30, $read[3]['todo'][1], 'a board read whole counts its cards');
 }
 
 function test_workspace_my_tasks_over_limit_the_date_groups_count_every_task()

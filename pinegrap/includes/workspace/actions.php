@@ -6557,7 +6557,8 @@ function ws_handle_action($action, $request)
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
                 // The "Label" of Filter: one of the team's labels, or -1 for none.
                 'label'          => (int) ($request['label'] ?? 0),
-                // As many as a channel's Board reads, the most a list gives.
+                // As many as a channel's Board reads, the most a list gives
+                // at once; the rest follow it (my_tasks_over_limit.php).
                 'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,
             );
 
@@ -6574,7 +6575,12 @@ function ws_handle_action($action, $request)
             // them), and its due label, on the reader's own day.
             $filters['today'] = ws_task_reader_today();
             $first_day = pg_list_period_week_first_day();
-            $tasks = ws_tasks_list($viewer, $filters);
+            $on_board = (($request['layout'] ?? '') === 'board');
+            // after is where the List's batch before ended; the Board reads
+            // the first batch and what its columns lack.
+            $page = $on_board ? ws_my_tasks_page($viewer, $filters) : ws_my_tasks_page($viewer, $filters, (string) ($request['after'] ?? ''));
+            $whole = $on_board ? ws_my_tasks_columns($viewer, $filters, $page, is_array($request['rows'] ?? null) ? $request['rows'] : array()) : null;
+            $tasks = $on_board ? $whole['tasks'] : $page['tasks'];
 
             foreach ($tasks as $index => $task) {
                 $tasks[$index]['due_group'] = ws_task_due_group($task['due_date'], $filters['today'], $first_day);
@@ -6600,9 +6606,9 @@ function ws_handle_action($action, $request)
             // in the reader's own order (board_place.php).
             $board = null;
 
-            if (($request['layout'] ?? '') === 'board') {
+            if ($on_board) {
                 $places = (($filters['scope'] === 'mine') && ws_board_mine_ready()) ? ws_board_mine_places($viewer['id'], array_column($tasks, 'id')) : null;
-                $board = ws_tasks_status_board($tasks, $filters['status'], $filters['today'], ws_task_covers_map($viewer, $tasks), $places);
+                $board = ws_my_tasks_board_totals(ws_tasks_status_board($tasks, $filters['status'], $filters['today'], ws_task_covers_map($viewer, $tasks), $places), $whole['totals']);
             }
 
             // Every view's count with what the bar sets, and how many agent
@@ -6615,6 +6621,12 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array(
                 'tasks'          => $tasks,
+                // Every task the view holds, among these or not; the List's
+                // next batch starts at after, '' when nothing follows, and
+                // while something does its date groups count them all.
+                'total'          => max(count($tasks), (int) ($counts['views'][$filters['scope']] ?? 0)),
+                'after'          => $on_board ? '' : $page['after'],
+                'due_counts'     => (!$on_board && ($page['after'] !== '') && ($filters['status'] === 'open') && ($filters['search'] === '')) ? ws_my_tasks_due_counts($viewer, $filters, $first_day) : null,
                 'noticed'        => $noticed,
                 'board'          => $board,
                 'agent_channels' => ws_tasks_agent_count($agent_names),

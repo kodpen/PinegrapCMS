@@ -3796,12 +3796,15 @@
     // places) -> a task card's menu items, moveTo(drop) putting it in that
     // column, places the items that move it up and down on a phone;
     // place(item, drop, after, before) -> Promise, writes a drop between two
-    // cards where the data says can_place. With ranked in the data, each
+    // cards where the data says can_place; rows: column key => the cards
+    // "Show more" asked for, filled here and sent by load() where a column
+    // carries total, every task in it. With ranked in the data, each
     // card's rank says where a drop in another column puts it.
     // A column with dot: true shows the status's dot for its key.
     function mountSource(pane, source) {
         board = state(pane, { id: 0 }, {});
         board.source = source;
+        board.rows = source.rows || {};
         board.kit = window.PGWsKit || smallKit(source.texts || {});
         draw(board);
         load(board);
