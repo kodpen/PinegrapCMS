@@ -23,7 +23,7 @@ description: Podcast Network template (pinegrap-podcast): podcasts and episodes 
 
 ## What is the ppd- look?
 - `ppd-brand`, `ppd-chapters` (one chapter per line), `ppd-date`, `ppd-display`, `ppd-eyebrow`, `ppd-hero`, `ppd-lift`, `ppd-price`, `ppd-quote`, `ppd-thumb`, `ppd-wave` (the player's box); field ids `pd-`. Fonts: [[design-template-podcast-theme]]. Look `bold`, palette `sunset`, order 141, icon `bi-mic`. No `opacity-*` on text ([[design-template-text-contrast]]).
-- Turkish: "podcast" as is, "bölüm" (episode), "sunucu" (host), "destekçi", "sponsorluk". Never the keys `Show`, `Shows`, `All Shows`, `Season` ("Mevsim"), `Show Notes`, `Host`: it writes `Podcasts`, `Episode Notes`, `Season %d`, `Hosted by`.
+- Turkish: "podcast" as is, shows by their Turkish names, "bölüm", "sunucu", "destekçi", "sponsorluk". Never the keys `Show`, `Shows`, `All Shows`, `Season` ("Mevsim"), `Show Notes`, `Host`: it writes `Podcasts`, `Episode Notes`, `Season %d`, `Hosted by`.
 
 ## Which tests cover it?
 - `design_template_podcast_test.php` and one test per part file load the parts; `…_assembly_test.php` the main file: pages, shop links, widgets placed once, folders, search sections, `ppd-` rules, the five comment threads and the reply card, samples kept.

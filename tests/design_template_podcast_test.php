@@ -464,3 +464,25 @@ function test_podcast_turkish_words()
 		if (preg_match('/\bSeason\b/', $key)) pg_assert_true(mb_stripos($tr, 'sezon', 0, 'UTF-8') !== false, "'$key' says sezon");
 	}
 }
+
+// A show is called by its Turkish name in every Turkish text that mentions
+// it, as the site shows the podcast itself under that name.
+function test_podcast_turkish_show_names()
+{
+	$map = pg_test_language_map('tr');
+	$shows = array('Kitchen Table Talks', 'Small Ledger', 'Night Stories');
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/*.php'), array(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast.php'));
+	$seen = 0;
+	foreach ($files as $file) {
+		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $raw) {
+			$key = stripslashes($raw);
+			foreach ($shows as $show) {
+				if (strpos($key, $show) === false) continue;
+				$seen++;
+				pg_assert_contains($map[$show], isset($map[$key]) ? $map[$key] : '', "'$key' calls the show by its Turkish name");
+			}
+		}
+	}
+	pg_assert_true($seen >= 8, 'the texts naming a show were read');
+}
