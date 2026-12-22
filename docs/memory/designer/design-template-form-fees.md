@@ -4,7 +4,7 @@ description: Fees and branches of the template forms (FL7): hidden fee products 
 ---
 
 ## How does a template give a form a fee?
-- The catalog's `'fees'` (key => `sku`, `title`, `description`, `price` per currency) are made by `_pg_tpl_catalog()` with the shop only: found again by SKU, else `_pg_tpl_fee_product()` (enabled, minor units of the base currency or the USD figure, not shipped, not taxed) in no product group, so no catalog page lists them. The catalog answers `products` (fee key => id).
+- The catalog's `'fees'` (key => `sku`, `title`, `description`, `price` per currency) are made by `_pg_tpl_catalog()` with the shop only (on, or switched on by the template's Publish): found again by SKU, else `_pg_tpl_fee_product()` (enabled, minor units of the base currency or the USD figure, not shipped, not taxed) in no product group, so no catalog page lists them. The catalog answers `products` (fee key => id).
 - The page's `form` carries `'payment' => array('product_id' => '{{product:<key>}}', 'amount_source' => 'product', 'offline' => 1)`; `_pg_tpl_fill()` makes the placeholder the id (0 without the shop, so `pg_form_fee_settings_encode()` stores no fee) and Publish writes it with the other form settings (`custom-form-payment.md`).
 - A template whose catalog is only fees (the Cafe) has `'catalog' => array('fees' => …)` and no groups.
 

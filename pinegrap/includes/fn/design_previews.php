@@ -367,11 +367,19 @@ function pg_design_preview_etag($page_id, $page_changed, $style_changed, $versio
 // its ETag, in seconds: a day.
 if (!defined('PG_DESIGN_TEMPLATE_STILL_MAX_AGE')) define('PG_DESIGN_TEMPLATE_STILL_MAX_AGE', 86400);
 
+// The edition of the code that draws a template's still
+// (pg_design_template_preview_html()): its file's time, so a fix to the
+// drawing shows on the cards at once, inside one software version too.
+function pg_design_template_still_code()
+{
+    return (string)@filemtime(__DIR__ . '/designer.php');
+}
+
 // The ETag of a template's still (design_preview.php ?template=&still=1):
 // from everything the drawn page depends on, in a fixed order (template,
 // its edition, page, look, palette, the theme's links, language, site name
-// and e-mail, year, software version). The cache is private, so the
-// operator is not part of it. Pure.
+// and e-mail, year, shop, the drawing code's edition, software version). The
+// cache is private, so the operator is not part of it. Pure.
 function pg_design_template_still_etag($parts)
 {
     $text = array();
@@ -382,10 +390,11 @@ function pg_design_template_still_etag($parts)
 // The stamp a template still's address carries (v=, read by nobody): from
 // what the drawn page takes from the template and the site, but the page,
 // look and palette the address names (template, its version and edition,
-// language, site name and e-mail, year, shop, software version). The still
-// is kept a day without asking (PG_DESIGN_TEMPLATE_STILL_MAX_AGE), so its
-// ETag alone would leave the old site name or edition on the cards until
-// then; a new stamp is a new address. Pure.
+// language, site name and e-mail, year, shop, the drawing code's edition,
+// software version). The still is kept a day without asking
+// (PG_DESIGN_TEMPLATE_STILL_MAX_AGE), so its ETag alone would leave the old
+// site name or edition on the cards until then; a new stamp is a new
+// address. Pure.
 function pg_design_template_still_stamp($parts)
 {
     $text = array();

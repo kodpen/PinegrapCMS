@@ -11105,7 +11105,8 @@ function _pg_tpl_preview_assets($tpl, $page_key)
  * shared components and the widget layouts all come from the template file
  * (_pg_tpl_preview_tree()), and the framework's and the chosen look's and
  * palette's stylesheets are linked the way a published design links them,
- * followed by the template's own fonts and CSS (_pg_tpl_preview_assets()).
+ * followed by the template's own fonts and CSS (_pg_tpl_preview_assets());
+ * <html> names the look it wears (data-pg-look), as the site's does.
  * For the installer, which offers a template before a site exists.
  *
  * $link: the address a link to another page of the template gets, with
@@ -11161,6 +11162,9 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     $html = str_replace('<title></title>', '<title>' . h(isset($page['title']) ? (string)$page['title'] : '') . '</title>', $html);
     $html = str_replace('<meta_tags></meta_tags>', $head, $html);
     $html = str_replace('</body>', $foot . '</body>', $html);
+    // The look it wears, on <html> as the site writes it: a template's own
+    // fonts are scoped under it.
+    if (function_exists('pg_design_look_attr_apply')) $html = pg_design_look_attr_apply($html, pg_design_worn_look($look, $tpl['framework']));
     return $html;
 }
 
