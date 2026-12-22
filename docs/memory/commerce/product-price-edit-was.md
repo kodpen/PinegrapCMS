@@ -49,6 +49,11 @@ variant set check and before `products_attributes_xref` is rewritten, so no
 row names an option or attribute that is gone. Edit only; Create Product
 writes its matrix as posted.
 
+## How is the site's tax rate written in the help under Tax Rate (%)?
+
+With the panel language's decimal mark (8,25); the box and its placeholder keep the
+point a number input reads (#17883).
+
 Tests: `tests/product_price_was_test.php`, `tests/market_prices_test.php`.
 
 Related: docs/memory/commerce/edit-product-undrawn-columns-kept.md

@@ -98,6 +98,14 @@ function test_price_was_save_uses_the_guard()
 	pg_assert_false(strpos($body, "!empty(\$_POST['enabled'])") !== false, 'the tag cloud follows the stored switch, not the posted one');
 }
 
+function test_product_screen_tax_rate_help_has_the_panel_decimal_mark()
+{
+	$body = pg_price_was_body('pg_pb_render_product_screen');
+
+	pg_assert_contains("'vars'   => str_replace('.', pg_number_separators()['decimal'], \$output_tax_rate_placeholder)", $body, 'the sentence follows the panel language');
+	pg_assert_contains('placeholder="\' . h($output_tax_rate_placeholder) . \'"', $body, 'the number box keeps the point');
+}
+
 function test_price_was_removed_option_is_not_written_again()
 {
 	$attributes = array(

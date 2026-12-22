@@ -5449,10 +5449,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     $output_tax_rate_value = format_tax_rate($v('tax_rate', ''));
 
+    // The sentence writes the rate with the panel language's decimal mark; the
+    // number box and its placeholder keep the point an <input type="number"> reads.
     $output_tax_rate_help = ($pg_default_tax_rate !== false)
         ? lang(array(
             'string' => 'Leave empty and the tax zone of the delivery address decides, which is {var:1}% for this site.',
-            'vars'   => $output_tax_rate_placeholder
+            'vars'   => str_replace('.', pg_number_separators()['decimal'], $output_tax_rate_placeholder)
         ))
         : lang('Leave empty and the tax zone of the delivery address decides.');
 
