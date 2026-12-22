@@ -363,9 +363,15 @@ if (!$_POST) {
         $action_item_id = (string) $values['action_item_id'];
         $follows_profile = ($action == 'email_campaign_sent');
 
+        // With the shop switched off the order action the profile already has
+        // stays, as on the edit screen; a new profile, or a change to an
+        // order action, is refused.
+        $stored_action = $existing_profile ? (string) $existing_profile['action'] : '';
+        $commerce = USER_MANAGE_ECOMMERCE && !pg_shop_choice_refused($action, array($action), $stored_action);
+
         // Each row is checked with the rules of the create and edit form, so
         // a value the form refuses is not written either.
-        $reason = pg_email_campaign_profile_values_problem($values, ECOMMERCE && USER_MANAGE_ECOMMERCE);
+        $reason = pg_email_campaign_profile_values_problem($values, $commerce);
 
         // The required subject and from name, and every text column within
         // its length: a longer cell would be cut on the write.
