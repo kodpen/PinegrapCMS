@@ -99,3 +99,44 @@ function test_member_address_change_keeps_an_unsubscribe()
 	$affiliate = _email_moved_source('affiliate_sign_up_form.php');
 	pg_assert_contains("if (pg_email_given(\$contact_email_address, \$liveform->get_field_value('email_address'))) { pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $affiliate, 'the affiliate sign-up');
 }
+
+function test_email_moved_from_reads_only_moves_off_the_address()
+{
+	$row = function ($id, $before, $after) {
+		return array('entity_id' => (string) $id, 'before_json' => json_encode($before), 'after_json' => json_encode($after));
+	};
+	$rows = array(
+		$row(3, array('email_address' => 'Old@example.com'), array('email_address' => 'new@example.com')),
+		$row(3, array('email_address' => 'old@example.com'), array('email_address' => 'third@example.com')),
+		$row(5, array('email_address' => 'not-old@example.com'), array('email_address' => 'new@example.com')),
+		$row(6, array('website' => 'old@example.com'), array('website' => '')),
+		$row(7, array('email_address' => 'old@example.com'), array('email_address' => '')),
+		array('entity_id' => '8', 'before_json' => null, 'after_json' => '{'),
+	);
+
+	pg_assert_same(array(3), pg_email_moved_from_in($rows, 'old@example.com'), 'the contact that moved, once');
+	pg_assert_same(array(), pg_email_moved_from_in(false, 'old@example.com'), 'a failed read');
+}
+
+// The unsubscribe button of a mail sent before the person changed the address.
+function test_one_click_unsubscribe_follows_the_person_to_the_new_address()
+{
+	$moved = array('entity_id' => 3, 'before_json' => '{"email_address":"old_a@example.com"}', 'after_json' => '{"email_address":"new@example.com"}');
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(array($moved), array(array('email_address' => 'latest@example.com'))));
+	pg_assert_same(array('latest@example.com'), $seen['answer'], 'where the contact is now');
+	pg_assert_contains("(source = 'site')", $seen['reads'][0], 'only a move the person made');
+	pg_assert_contains("LIKE '%old\\\\_a@example.com%'", $seen['reads'][0], 'the address escaped for LIKE');
+	pg_assert_contains('id IN (3)', $seen['reads'][1], 'that contact');
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(1));
+	pg_assert_same(array('old_a@example.com'), $seen['answer'], 'a contact has the address: it is meant');
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(array()));
+	pg_assert_same(array('old_a@example.com'), $seen['answer'], 'nobody moved');
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(), array('audit_log.'));
+	pg_assert_same(array('old_a@example.com'), $seen['answer'], 'no audit table');
+
+	pg_assert_contains('foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {', _email_moved_source('email_preferences.php'), 'the one-click handler');
+}

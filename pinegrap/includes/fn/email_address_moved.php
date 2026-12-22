@@ -88,3 +88,79 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false)
 
     return true;
 }
+
+/**
+ * The contacts an audit line took off an address: the line's e-mail address
+ * was it before and another one after. Lines of another field, or that
+ * cannot be read, do not count. Pure.
+ *
+ * @param mixed  $rows  audit_log rows: entity_id, before_json, after_json
+ * @param string $email
+ * @return int[] contact ids, each once
+ */
+function pg_email_moved_from_in($rows, $email)
+{
+    $ids = array();
+
+    if (!is_array($rows)) {
+        return array();
+    }
+
+    foreach ($rows as $row) {
+        $before = json_decode((string) ($row['before_json'] ?? ''), true);
+        $after = json_decode((string) ($row['after_json'] ?? ''), true);
+
+        if (!is_array($before) || !is_array($after)
+            || !is_string($before['email_address'] ?? null) || !is_string($after['email_address'] ?? null)) {
+            continue;
+        }
+
+        if (!pg_email_given($email, $before['email_address']) && pg_email_given($email, $after['email_address'])) {
+            $ids[(int) $row['entity_id']] = (int) $row['entity_id'];
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * The addresses an unsubscribe pressed in a mail to $email is for: $email
+ * itself while a contact has it, else the addresses its contacts moved to
+ * since. Only moves a person made on the site are followed: an address staff
+ * corrected may have been a stranger's, who must not unsubscribe somebody
+ * else.
+ *
+ * @param string $email
+ * @return string[]
+ */
+function pg_email_unsubscribe_addresses($email)
+{
+    $email = (string) $email;
+
+    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) || !pg_audit_ready()) {
+        return array($email);
+    }
+
+    $ids = pg_email_moved_from_in(
+        db_items(
+            "SELECT entity_id, before_json, after_json
+            FROM audit_log
+            WHERE
+                (entity_type = 'contact')
+                AND (action = 'update')
+                AND (source = 'site')
+                AND (before_json LIKE '%" . e(escape_like($email)) . "%')"),
+        $email);
+
+    if (!$ids) {
+        return array($email);
+    }
+
+    $addresses = array();
+
+    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE (id IN (" . implode(', ', $ids) . ")) AND (email_address != '')") as $row) {
+        $addresses[] = (string) $row['email_address'];
+    }
+
+    return $addresses ? $addresses : array($email);
+}
