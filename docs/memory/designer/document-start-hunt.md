@@ -19,6 +19,7 @@ module: document_start
 - The shorter text took the section's pictures along, emptied cards ("0 cards") and was weighed against the intro's paragraph count.
 - Paragraphs of one card or answer were glued: a field of several lines is a textarea, the page writes `<br>`.
 - A quotation without a name got a lone dash.
+- Its two issues, fixed after it: Escape in a row's kind list closed the whole New design window (#17580); every built card kept the starter's "Learn more" link to `#` over the whole card (#17581).
 
 ## What read clean?
 - A file of another kind renamed .docx, a password-protected .docx (an OLE file, not a zip) and a zip without `word/document.xml`: "The file could not be opened" with "damaged or protected with a password".
@@ -27,7 +28,6 @@ module: document_start
 - An AI answer refused or broken: "Pinegrap AI did not answer" with "Try again".
 
 ## What was left?
-- Issues #17580 (Escape in the kind list closes the window) and #17581 (sample "Learn more" on the built cards).
 - A kept document whose page is never built stays in `data/temp/documents/` (denied to the web) until the next read on the site sweeps files over 6 h.
 - The blue line "N pictures go to the file manager" counts places, not files: a picture placed twice counts twice.
 - A .txt or .md file is read up to 1 MB, so it may hold more than the 600,000 characters a paste is refused past.
