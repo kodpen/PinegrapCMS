@@ -11616,6 +11616,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return plan;
     }
 
+    // What was refused, each with the item it is about unless its message
+    // already names it; the first three are written out, the rest counted.
+    function bulkRenameRefusals(errors) {
+
+        return errors.slice(0, 3).map(function (error) {
+            return (error.message.indexOf(error.name) === -1) ? (error.name + ': ' + error.message) : error.message;
+        }).join(' ') + ((errors.length > 3) ? (' +' + (errors.length - 3)) : '');
+    }
+
     function bulkRenameRefresh() {
 
         var mode = bulkRenameField('rename_mode');
@@ -11693,10 +11702,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'rename-many', endpoint: endpoint, items: back }, redo: null })
                     : null;
 
-                // The refused rows are named by their own messages; the
-                // ones that went through are still counted beside them.
+                // The ones that went through are counted beside the refused.
                 if (errors.length > 0) {
-                    toast(((done > 0) ? (fmt(L.rename_done, [done]) + '. ') : '') + errors.slice(0, 3).join(' '), false);
+                    toast(((done > 0) ? (fmt(L.rename_done, [done]) + '. ') : '') + bulkRenameRefusals(errors), false);
                 } else {
                     undoToast(fmt(L.rename_done, [done]), entry);
                 }
@@ -11715,15 +11723,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     done++;
                     // Pushed in front, so undoing walks back the way it came.
                     back.unshift({ kind: row.item.kind, id: row.item.id, name: row.item.name });
-                } else if (response.message) {
-                    errors.push(response.message);
+                } else if (response.status !== 'success') {
+                    errors.push({ name: row.item.name, message: response.message || L.request_failed });
                 }
 
                 setProgress(L.renaming, total - queue.length, total);
                 next();
 
             }, function () {
-                errors.push(L.request_failed);
+                errors.push({ name: row.item.name, message: L.request_failed });
                 setProgress(L.renaming, total - queue.length, total);
                 next();
             });

@@ -201,3 +201,27 @@ function test_bulk_rename_goes_in_the_order_the_names_come_free()
 	pg_assert_same(array('a'), $res['kept']['held']);
 	pg_assert_same(array('PHOTO-1>photo-1'), $res['letterCase']['order'], 'a row is not held up by its own name');
 }
+
+// "That name is already in use." says nothing in a run of forty: each
+// refusal carries the item it is about, and the rest are counted.
+function test_bulk_rename_names_the_refused_rows()
+{
+	$res = explorer_bulk_rename_node("
+		var taken = 'That name is already in use.';
+		out = [
+			bulkRenameRefusals([{ name: 'a.jpg', message: taken }]),
+			bulkRenameRefusals([{ name: 'P-1', message: 'P-1 is held by another product.' }]),
+			bulkRenameRefusals(['a', 'b', 'c', 'd', 'e'].map(function (name) { return { name: name + '.jpg', message: taken }; }))
+		];");
+
+	if ($res !== null) {
+		pg_assert_same('a.jpg: That name is already in use.', $res[0]);
+		pg_assert_same('P-1 is held by another product.', $res[1], 'a message that names the item is left as it is');
+		pg_assert_same('a.jpg: That name is already in use. b.jpg: That name is already in use. c.jpg: That name is already in use. +2', $res[2]);
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	pg_assert_contains('errors.push({ name: row.item.name, message: response.message || L.request_failed });', $source);
+	pg_assert_contains('errors.push({ name: row.item.name, message: L.request_failed });', $source);
+	pg_assert_contains('bulkRenameRefusals(errors)', $source);
+}
