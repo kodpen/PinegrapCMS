@@ -41,3 +41,23 @@ function test_workspace_gone_disabled_is_not_asked_to_approve()
 	pg_assert_contains('$disabled = ws_disabled_ids($user_ids)', $eligible);
 	pg_assert_contains('in_array($user_id, $disabled, true)', $eligible);
 }
+
+// A request is said to wait in vain only when nobody else can approve it.
+function test_workspace_gone_approval_stuck()
+{
+	pg_assert_true(ws_gone_approval_stuck('any', array('user:7' => 'pending'), 7), 'the only one asked');
+	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'approved'), 7), 'everybody has to approve');
+	pg_assert_true(ws_gone_approval_stuck('all', array('user:7' => 'pending', 'user:8' => 'pending'), 7));
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'user:8' => 'pending'), 7), 'somebody else may still approve');
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:7' => 'pending', 'guest:2' => 'pending'), 7), 'a customer too');
+	pg_assert_false(ws_gone_approval_stuck('all', array('user:7' => 'approved', 'user:8' => 'pending'), 7), 'their answer is in');
+	pg_assert_false(ws_gone_approval_stuck('any', array('user:8' => 'pending'), 7), 'not asked');
+}
+
+function test_workspace_gone_approval_is_said()
+{
+	pg_assert_same('Ada is no longer on the team and will not answer this approval request: Budget. Take it back and ask somebody else.', ws_gone_approval_line('<Ada>', 'Budget'));
+	pg_assert_contains('ws_gone_approvals_tell($user_id, $name)', pg_test_function_source('ws_channels_user_deleted'));
+	pg_assert_contains('ws_gone_approvals_tell($user_id, $name, $quiet)', pg_test_function_source('ws_channels_user_left_team'));
+	pg_assert_contains("'actor_id' => 0", substr(strstr((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php'), "'approval_answered'"), 0, 200), 'an answer from outside names no account, so the two lines are told apart');
+}

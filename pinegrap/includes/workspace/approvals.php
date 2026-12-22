@@ -1499,6 +1499,17 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     // (approval_guests.php): the one who did by the time the row was written,
     // not whoever answered after it.
     if ($row['kind'] === 'approval_answered') {
+        // An answer from outside has no account behind it; a line that names
+        // one is about a person who is gone (gone_work.php).
+        if ((int) $row['actor_id'] > 0) {
+            return array(
+                'title' => lang('Somebody you asked to approve is no longer on the team'),
+                'body'  => $title,
+                'url'   => $url,
+                'icon'  => 'bi-patch-exclamation',
+            );
+        }
+
         $answer = ($approval && function_exists('ws_approval_guests_ready') && ws_approval_guests_ready())
             ? db_item("SELECT name, decision FROM ws_approval_guests WHERE approval_id = '" . (int) $approval['id'] . "' AND decision <> 'pending'
                 AND decided_at <= '" . (int) ($row['created_at'] ?? time()) . "'

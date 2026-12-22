@@ -49,3 +49,80 @@ function ws_gone_mail_release($user_id, $deleted)
 
     return count($held);
 }
+
+/**
+ * Can an open approval request no longer be approved once one of those asked
+ * is gone? Everybody has to approve, or nobody else is left to answer. Pure.
+ *
+ * @param string $rule      any | all
+ * @param array  $decisions ws_approval_decisions(): 'user:7' => pending | …
+ * @param int    $user_id   the person who is gone
+ * @return bool
+ */
+function ws_gone_approval_stuck($rule, $decisions, $user_id)
+{
+    $key = 'user:' . (int) $user_id;
+
+    if (($decisions[$key] ?? '') !== 'pending') {
+        return false;
+    }
+
+    unset($decisions[$key]);
+
+    return ((string) $rule === 'all') || !in_array('pending', $decisions, true);
+}
+
+/**
+ * The line in a request's channel: who will not answer it any more, named in
+ * words, and what can be done. Pure.
+ *
+ * @param string $name
+ * @param string $title the request's title
+ * @return string
+ */
+function ws_gone_approval_line($name, $title)
+{
+    return lang(array('string' => '{var:1} is no longer on the team and will not answer this approval request: {var:2}. Take it back and ask somebody else.', 'vars' => array(ws_channel_gone_name($name), (string) $title)));
+}
+
+/**
+ * Says of every open approval request that waits for a gone person and that
+ * nobody else can approve, in its channel and to whoever asked: without it
+ * the request, and a flow waiting on it, stood open without a word. The
+ * request itself is left as it is; its asker or staff take it back.
+ *
+ * @param int    $user_id
+ * @param string $name  the person's name as it reads
+ * @param bool   $quiet the inbox line only, no push
+ * @return int how many requests were said
+ */
+function ws_gone_approvals_tell($user_id, $name, $quiet = false)
+{
+    if (((int) $user_id <= 0) || !function_exists('ws_approvals_ready') || !ws_approvals_ready()) {
+        return 0;
+    }
+
+    $told = 0;
+
+    foreach ((array) db_items("SELECT a.* " . ws_approvals_waiting_from_sql($user_id, time()) . " ORDER BY a.id") as $approval) {
+        if (!ws_gone_approval_stuck($approval['rule'], ws_approval_decisions($approval['id']), $user_id)) {
+            continue;
+        }
+
+        $channel = ws_channel($approval['channel_id']);
+
+        if (!$channel || ((int) $channel['archived_at'] > 0)) {
+            continue;
+        }
+
+        ws_message_system($channel['id'], ws_gone_approval_line($name, $approval['title']));
+
+        if ((int) $approval['created_by'] !== (int) $user_id) {
+            ws_notify((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $user_id, 'separate' => true, 'quiet' => $quiet));
+        }
+
+        $told++;
+    }
+
+    return $told;
+}

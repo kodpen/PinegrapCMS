@@ -1711,6 +1711,7 @@
     "{var:1} is no longer allowed to send e-mail by itself": "{var:1} uygulamasının artık kendi başına e-posta gönderme izni yok",
     "{var:1} is no longer in the team. The talk can still be read.": "{var:1} artık ekipte değil. Konuşma okunabilir.",
     "{var:1} is no longer on the staff": "{var:1} artık ekipte değil",
+    "{var:1} is no longer on the team and will not answer this approval request: {var:2}. Take it back and ask somebody else.": "{var:1} artık ekipte değil ve bu onay isteğini yanıtlamayacak: {var:2}. İsteği geri alıp başka birine sorun.",
     "{var:1} is no longer on the team. {var:2} is now the owner of this channel.": "{var:1} artık ekipte değil. {var:2} artık bu kanalın sahibi.",
     "{var:1} is no longer on the team. {var:2} is now the owner of this discussion.": "{var:1} artık ekipte değil. {var:2} artık bu tartışmanın sahibi.",
     "{var:1} is no text field of this form. Fill it on the submitted form's screen.": "{var:1} bu formun bir metin alanı değil. Gönderilmiş formun ekranında doldurun.",
