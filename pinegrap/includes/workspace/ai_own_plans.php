@@ -306,7 +306,7 @@ function ws_ai_own_plans_line($plan, $times, $whole)
  * The times of a repeating plan from today on, a year at most, for the one
  * plan read by its id: its own start is the series' first day. Pure.
  *
- * @param array    $plan  ws_personal_plans row
+ * @param array    $plan  a plan row the gate let through
  * @param string[] $skips the days taken out of it
  * @param int      $now
  * @return array the days read ('' for a plan that does not repeat), the times
