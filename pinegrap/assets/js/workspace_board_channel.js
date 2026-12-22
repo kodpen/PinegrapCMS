@@ -1003,7 +1003,7 @@
         }
 
         if (column.more) {
-            var more = k.button('pg-button pg-button-ghost pg-button-sm ws-cb-more', t('cb_more_done', column.more));
+            var more = k.button('pg-button pg-button-ghost pg-button-sm align-self-start mt-2', t('cb_more_done', column.more));
             more.addEventListener('click', function () {
                 self.doneAll = true;
                 load(self);

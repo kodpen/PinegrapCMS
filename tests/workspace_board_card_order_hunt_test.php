@@ -156,3 +156,12 @@ function test_workspace_board_card_order_the_board_stays_where_it_was_scrolled()
 	pg_assert_contains('self.colsNode.scrollLeft', $draw);
 	pg_assert_contains('cols.scrollLeft = scrolled;', $draw);
 }
+
+function test_workspace_board_card_order_finished_earlier_fits_its_column()
+{
+	// "2 finished earlier" wore the class of the board's round "⋯" button
+	// and was drawn 30 px wide, its words over the column beside it.
+	$column = board_card_order_js('columnNode');
+
+	pg_assert_contains("k.button('pg-button pg-button-ghost pg-button-sm align-self-start mt-2', t('cb_more_done', column.more))", $column);
+}
