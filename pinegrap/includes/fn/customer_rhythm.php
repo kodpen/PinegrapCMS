@@ -316,7 +316,7 @@ function pg_customer_rhythm_customer($orders, $store_median, $now)
         }
 
         $times[] = $time;
-        $amounts[] = array($time, pg_customer_value_order_amount($order));
+        $amounts[] = array($time, pg_customer_value_order_base($order));
     }
 
     sort($times);

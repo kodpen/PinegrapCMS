@@ -388,6 +388,40 @@ function pg_order_parasut_line_discounts($discount, $line_totals)
 }
 
 /**
+ * How an order's amounts go into the Paraşüt export. The workbook reads an
+ * invoice with no DÖVİZ CİNSİ (column D) as lira, and names USD, EUR and GBP
+ * with the rate in DÖVİZ KURU (column E). An order charged in one of the
+ * three on a lira store keeps its amounts and names its currency; one in any
+ * other currency than the base has its amounts put in base at its own rate.
+ * An order in the base currency goes as it is. Pure.
+ *
+ * @param array  $order charged_currency, charged_rate
+ * @param string $base  BASE_CURRENCY_CODE
+ * @return array currency (column D, '' for none), rate (column E, 0.0 for
+ *               none), factor (what each amount is multiplied by)
+ */
+function pg_order_parasut_currency($order, $base)
+{
+    $base = pg_order_currency_code($base);
+    $code = pg_order_amount_currency($order, $base);
+    $rate = (float) ($order['charged_rate'] ?? 0);
+
+    if (($code === $base) || ($code === '') || ($rate <= 0)) {
+        // With no rate known the currency is still named, so Paraşüt asks
+        // for the rate instead of taking the amounts as lira.
+        $named = ($code !== $base) && in_array($code, array('USD', 'EUR', 'GBP'), true);
+
+        return array('currency' => $named ? $code : '', 'rate' => 0.0, 'factor' => 1.0);
+    }
+
+    if (($base === 'TRY') && in_array($code, array('USD', 'EUR', 'GBP'), true)) {
+        return array('currency' => $code, 'rate' => $rate, 'factor' => 1.0);
+    }
+
+    return array('currency' => '', 'rate' => 0.0, 'factor' => $rate);
+}
+
+/**
  * The card number cell of the orders CSV exports. The '#' keeps a number from
  * being read as a number by a spreadsheet; an order without one gets an
  * empty cell.

@@ -823,8 +823,47 @@ function erp_profit_orders_where($from, $to)
 }
 
 /**
+ * The part of one of an order's amounts that went back with its refunds:
+ * orders.refunded_amount is money paid back, tax included, so an amount
+ * without tax (or the tax) loses the same share of itself as the order did.
+ * An order refunded in full keeps nothing. The order profit takes a refund
+ * off its revenue by the same rule (erp_order_profit_revenue()). Pure.
+ *
+ * @param int   $amount  minor units of the order's currency
+ * @param array $order   total, gift_card_discount, refunded_amount
+ * @return int
+ */
+function erp_profit_order_refunded($amount, $order)
+{
+    $gross = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0);
+    $refunded = min($gross, (int) ($order['refunded_amount'] ?? 0));
+
+    return (($gross > 0) && ($refunded > 0)) ? (int) round($refunded * (int) $amount / $gross) : 0;
+}
+
+/**
+ * An amount of an order less the part its refunds gave back, in SQL over the
+ * orders table: erp_profit_order_refunded() for a sum. Pure.
+ *
+ * @param string $amount        SQL over one order's amounts
+ * @param bool   $has_refunded  orders.refunded_amount exists
+ * @return string
+ */
+function erp_profit_order_left_sql($amount, $has_refunded)
+{
+    if (!$has_refunded) {
+        return $amount;
+    }
+
+    $gross = '(orders.total + orders.gift_card_discount)';
+
+    return '((' . $amount . ') - COALESCE(ROUND(LEAST(' . $gross . ', GREATEST(0, COALESCE(orders.refunded_amount, 0)))'
+        . ' * (' . $amount . ') / NULLIF(' . $gross . ', 0)), 0))';
+}
+
+/**
  * How many completed orders of the period have no invoice, and what they
- * come to without tax.
+ * come to without tax, less what was refunded on them.
  *
  * @param string $from
  * @param string $to
@@ -838,7 +877,7 @@ function erp_profit_uninvoiced_orders($from, $to)
 
     // An order kept in another currency counts in base units at its rate
     // (includes/fn/order_currency.php).
-    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)') . "), 0) AS net
+    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS net
         FROM orders WHERE " . erp_profit_orders_where($from, $to));
 
     return array('count' => is_array($row) ? (int) $row['count'] : 0, 'net' => is_array($row) ? (int) $row['net'] : 0);
@@ -850,7 +889,8 @@ function erp_profit_uninvoiced_orders($from, $to)
  * the base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount()). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
- * later took no money, so the sum meets erp_profit_uninvoiced_orders().
+ * later took no money, and a refund comes off the lines by their amounts,
+ * so the sum meets erp_profit_uninvoiced_orders().
  *
  * @param string $from
  * @param string $to
@@ -901,7 +941,15 @@ function erp_profit_order_lines($from, $to)
         $month = date('Y-m', (int) $order['order_date']);
         $customer = trim((string) $order['customer']);
 
-        foreach ($built['lines'] as $line) {
+        $nets = array();
+
+        foreach ($built['lines'] as $index => $line) {
+            $nets[$index] = (int) $line['line_total'] - (int) $line['discount_amount'];
+        }
+
+        $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
+
+        foreach ($built['lines'] as $index => $line) {
             $out[] = array(
                 'order_id' => (int) $order['id'],
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
@@ -910,7 +958,7 @@ function erp_profit_order_lines($from, $to)
                 'month' => $month,
                 'product_id' => (int) ($line['product_id'] ?? 0),
                 'quantity' => (float) ($line['quantity'] ?? 0),
-                'net' => pg_order_base_amount((int) $line['line_total'] - (int) $line['discount_amount'], $order),
+                'net' => pg_order_base_amount($nets[$index] - (int) ($refunds[$index] ?? 0), $order),
             );
         }
     }

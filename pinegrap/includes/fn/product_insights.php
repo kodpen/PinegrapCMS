@@ -457,7 +457,7 @@ function pg_product_insights_sales($product_id, $window)
     $slot = "INTERVAL(orders.order_date, " . implode(', ', array_map('intval', $bounds)) . ")";
     $from = ((int) $window['prev_start'] > 0) ? (int) $window['prev_start'] : 0;
     $has_type = pg_schema_has('orders', 'type');
-    $revenue = pg_product_insights_revenue_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)',
+    $revenue = pg_product_insights_revenue_sql(pg_order_line_charged_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', $from),
         defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
     $result = db_q("SELECT " . $slot . " AS slot, SUM(order_items.quantity) AS units,
