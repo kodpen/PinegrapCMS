@@ -9,6 +9,7 @@ description: Architecture template wording (2.1.2): its own keys where a shared 
 - `Setting` ("Ayar") and `Landscape` ("Manzara"): `Surroundings` ("Çevresi") is where a project stands, `Landscape design` ("Peyzaj tasarımı") the credit.
 - `Consultation Requests` ("Danışma Talepleri") and `My Consultations` ("Danışmanlık Taleplerim"), Law's words: `Requests for a Consultation` ("Ön Görüşme Talepleri") for the staff list, its links and the form's name, `My Consultation Requests` ("Ön Görüşme Taleplerim") in the account.
 - `On site` ("Şantiyede") stays the stage of a project and a step of the process; the consultation's meeting place is `At your site` ("Projenin yapılacağı yerde").
+- `Feature` ("Özellik") and `Interview` ("Görüşme"): the press pieces are a `Feature article` ("Dosya yazısı") and a `Press interview` ("Röportaj"). A job application's status keeps `Interview`.
 
 ## What changes on an installed site?
 - Nothing: an installed design keeps the texts it was made with; a design opened again gets the new ones.

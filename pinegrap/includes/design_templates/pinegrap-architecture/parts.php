@@ -345,11 +345,11 @@ $awards = array(
 // What the press has written about the studio. The publications are
 // samples; the studio puts its own in their place.
 $press = array(
-    array('outlet' => lang('Architecture Quarterly'), 'kind' => lang('Feature'),
+    array('outlet' => lang('Architecture Quarterly'), 'kind' => lang('Feature article'),
         'title' => lang('A house that breathes: how a courtyard cools a family home')),
     array('outlet' => lang('Interiors Review'), 'kind' => lang('Review'),
         'title' => lang('A seafront hotel made by the city\'s own workshops')),
-    array('outlet' => lang('The Design Weekly'), 'kind' => lang('Interview'),
+    array('outlet' => lang('The Design Weekly'), 'kind' => lang('Press interview'),
         'title' => lang('Why old factories make the best offices')),
 );
 

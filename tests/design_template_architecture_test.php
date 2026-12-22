@@ -441,3 +441,15 @@ function test_architecture_meeting_place_is_not_a_building_site()
 	pg_assert_contains("lang('At your site')", $text);
 	pg_assert_same('Projenin yapılacağı yerde', isset($map['At your site']) ? $map['At your site'] : '');
 }
+
+// The kinds of a press piece: the shared Feature is a product's "Özellik"
+// and the shared Interview a "Görüşme".
+function test_architecture_press_kinds_words()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	pg_assert_contains("lang('Feature article')", $text);
+	pg_assert_same('Dosya yazısı', isset($map['Feature article']) ? $map['Feature article'] : '');
+	pg_assert_contains("lang('Press interview')", $text);
+	pg_assert_same('Röportaj', isset($map['Press interview']) ? $map['Press interview'] : '');
+}
