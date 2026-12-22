@@ -82,3 +82,34 @@ function test_designer_ai_site_add_hunt_a_kit_page_reaches_the_saved_pages()
 	$part = _designer_ai_site_add_hunt_tpl(array('op' => 'add_site_part', 'parts' => array('account')), array(), $saved);
 	pg_assert_same(array(), array_values(array_intersect(array('login', 'forgot_password'), array_column($part['pages'], 'key'))), 'a part is not added beside the site\'s own');
 }
+
+function test_designer_ai_site_add_hunt_the_kit_folders_are_found_again()
+{
+	$defs = array(
+		'root'         => array('name' => 'site', 'access' => 'public'),
+		'public'       => array('name' => 'public', 'parent' => 'root', 'access' => 'public'),
+		'registration' => array('name' => 'registration', 'parent' => 'root', 'access' => 'registration'),
+		'private'      => array('name' => 'private', 'parent' => 'root', 'access' => 'private'),
+	);
+	$folder = function ($id, $name, $access, $children = array()) {
+		return array('id' => $id, 'name' => $name, 'access' => $access, 'children' => $children);
+	};
+
+	$home = pg_design_ai_site_kit_home($defs, array($folder(5, 'site', 'public', array($folder(6, 'public', 'public')))));
+	pg_assert_same(5, $home['id'], 'one of its folders tells the kit\'s folder');
+	pg_assert_same(array('public' => array('id' => 6, 'name' => 'public')), $home['found']);
+	pg_assert_same(array('registration' => 'registration', 'private' => 'private'), $home['missing'], 'the others are made in it, not in a site-2');
+
+	$home = pg_design_ai_site_kit_home($defs, array(
+		$folder(5, 'site', 'public', array($folder(7, 'news', 'public'))),
+		$folder(8, 'site-old', 'public', array($folder(9, 'public', 'public'))),
+		$folder(10, 'site-2', 'public', array($folder(11, 'public', 'public'), $folder(12, 'registration', 'private'), $folder(13, 'registration-2', 'registration'))),
+	));
+	pg_assert_same(array(10, 'site-2'), array($home['id'], $home['name']), 'a folder "site" of the person\'s own is not the kit\'s; the numbered one is');
+	pg_assert_same(13, $home['found']['registration']['id'], 'found by its access');
+
+	$home = pg_design_ai_site_kit_home($defs, array($folder(10, 'site', 'public', array($folder(11, 'public', 'public'), $folder(12, 'private', 'public')))));
+	pg_assert_same('private-2', $home['missing']['private'], 'a folder whose access was changed stays as it is');
+
+	pg_assert_same(0, pg_design_ai_site_kit_home($defs, array($folder(5, 'site', 'public')))['id'], 'an empty one is the template\'s to take again');
+}
