@@ -10772,6 +10772,10 @@ function check_quantity($liveform)
 
             order_items.added_by_offer,
 
+            order_items.ship_to_id,
+
+            ship_tos.complete AS ship_to_complete,
+
             products.minimum_quantity,
 
             products.maximum_quantity,
@@ -10783,6 +10787,8 @@ function check_quantity($liveform)
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
 
         WHERE 
 
@@ -10807,6 +10813,12 @@ function check_quantity($liveform)
         if ($limit['quantity'] < (int) $order_item['quantity']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $limit['quantity']);
+        }
+        // A recipient whose shipping is already chosen is charged for the new
+        // quantity, as after every other quantity the cart changes.
+        if ($order_item['ship_to_id'] && ($order_item['ship_to_complete'] == 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($order_item['ship_to_id']);
         }
         $product_description = '';
         if ($order_item['name'] != '') {

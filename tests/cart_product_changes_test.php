@@ -81,3 +81,13 @@ function test_cart_product_changes_submit_weighs_the_offers_again()
 	$hold = cart_product_changes_test_between('submit_order.php', "if (!\$stock_hold['placed']) {", "header('Location: ");
 	pg_assert_true(strpos($hold, 'apply_offers_to_cart();') > strpos($hold, 'check_inventory($liveform);'), 'also when the stock could not be held');
 }
+
+// A minimum quantity raised after the shipping step raised the line and left
+// the shipping of the old quantity on the order.
+function test_cart_product_changes_quantity_limit_charges_shipping_again()
+{
+	$check = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function check_quantity($liveform)', "\n}\n");
+	$update = strpos($check, 'UPDATE order_items SET quantity');
+	pg_assert_true($update !== false && strpos($check, 'update_shipping_cost_for_ship_to($order_item[\'ship_to_id\'])') > $update, 'worked out for the new quantity');
+	pg_assert_contains("\$order_item['ship_to_complete'] == 1", $check, 'only where a method is chosen');
+}
