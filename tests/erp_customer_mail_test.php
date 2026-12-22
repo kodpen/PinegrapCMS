@@ -32,3 +32,19 @@ function test_erp_quote_mail_keeps_what_was_typed()
 	pg_assert_contains("'link' => !empty(\$_POST['mail_guest_link'])", $branch, 'the switch is kept too');
 	pg_assert_contains('name="mail_guest_link" value="1"\' . (!empty($defaults[\'link\']) ? \' checked\' : \'\') . \'', $page, 'and drawn as it was left');
 }
+
+// Send the e-mail on the invoice screen lands on its card: the answer, a
+// refused address above all, is drawn there and not at the page top.
+function test_erp_invoice_mail_answers_in_its_card()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	$start = strpos($page, "if ((\$_POST['erp_action'] ?? '') === 'mail') {");
+	$branch = substr($page, (int) $start, strpos($page, "#erp-mail');", (int) $start) - (int) $start);
+
+	pg_assert_same(1, substr_count($branch, "\$_SESSION['software']['erp_invoice_mail_result'][\$invoice_id] = array("), 'the answer waits for the card');
+	pg_assert_false(strpos($branch, '$liveform->') !== false, 'nothing goes to the page top');
+
+	$card = strpos($page, '<div class="card my-7" id="erp-mail">');
+	pg_assert_contains('$output_mail_result . $output_mail_form', substr($page, (int) $card, 500), 'drawn above the form');
+	pg_assert_contains("((\$output_mail === '') ? \$output_mail_result : '')", $page, 'at the top when there is no card');
+}
