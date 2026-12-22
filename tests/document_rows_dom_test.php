@@ -272,3 +272,28 @@ JS
 		pg_assert_same(array(-1, 'Corrected'), $out, 'the corrected word');
 	}
 }
+
+// The shorter text is for a text or an intro: it goes when the section
+// becomes another kind, and taking it leaves the section's pictures.
+function test_document_rows_shorter_text_keeps_the_section()
+{
+	$out = document_rows_dom_run(<<<'JS'
+var W = window.PGDocumentRows, picture = {type: 'picture', src: 'picture:0', alt: 'The house'};
+var row = {kind: 'text', items: [{type: 'paragraph', text: 'Long words.'}, picture, {type: 'paragraph', text: 'More words.'}]};
+W.shorten(row, 'Short.\n\nEnd.');
+start({sort: function (s) { return Promise.resolve({status: 'success', proposals: [{id: s[1].id, kind: 'text', short: 'Short.', words: 1}]}); }});
+readText('# Spa\n\nRest.\n\n## Rooms\n\n**Single:** One bed.\n\n**Double:** Two beds.');
+var kinds = said('.pg-doc-kind'), menu = function (label) { press(box.querySelectorAll('.pg-doc-kind')[1]); press(box.querySelectorAll('.pg-doc-menu-item').filter(function (b) { return b.textContent === label; })[0]); };
+menu('Text');
+press(box.querySelector('.pg-doc-sort'));
+await rest();
+var before = !!button('Use the shorter text');
+menu('Cards');
+return [row.items.map(function (i) { return i.text || i.src; }), kinds[1], before, !!button('Use the shorter text'), said('.pg-doc-count')[1]];
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('Short.', 'End.', 'picture:0'), 'Cards', true, false, '2 cards'), $out, 'the picture stays, the cards keep their words');
+	}
+}

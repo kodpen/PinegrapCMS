@@ -233,11 +233,24 @@
         return out;
     }
 
-    // The shorter text taken: the row's words become its paragraphs.
+    // The shorter text taken: the row's words become its paragraphs, its
+    // pictures stand under them.
     function shorten(row, text) {
+        var pictures = row.items.filter(function (item) { return item.src; });
         row.items = String(text).split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
             return {type: 'paragraph', text: s};
-        });
+        }).concat(pictures);
+    }
+
+    // A row's proposals after its kind was chosen: no other kind, and a
+    // shorter text only for a row of running text.
+    function settle(prop, row) {
+        if (prop) {
+            delete prop.kind;
+            if (row.kind !== 'text' && row.kind !== 'intro') {
+                delete prop.short;
+            }
+        }
     }
 
     // How many proposal lines are waiting.
@@ -505,7 +518,7 @@
                     ['quiet', ts.accept, function () {
                         choose(row, p.kind);
                         st.dirty = true;
-                        delete p.kind;
+                        settle(p, row);
                     }],
                     ['ghost', ts.leave, function () { delete p.kind; }]
                 ]);
@@ -690,9 +703,7 @@
                 b.addEventListener('click', function () {
                     choose(row, k);
                     st.dirty = true;
-                    if (st.props[row.id]) {
-                        delete st.props[row.id].kind;
-                    }
+                    settle(st.props[row.id], row);
                     closeMenu();
                     drawRows();
                 });
