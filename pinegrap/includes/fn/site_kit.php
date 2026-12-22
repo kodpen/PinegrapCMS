@@ -458,8 +458,11 @@ function pg_site_kit_rows_by_key($rows, $tpl_id)
  *
  * The plan's legal answers (pg_site_plan.legal) add the legal pages it
  * makes (pg_site_legal_kit()); the answer names the rows left for later.
+ * The plan's capabilities come after the kit in the same answer
+ * (pg_site_capability_join()).
  *
- * @param array $plan_kit   the plan's kit (parts, pages, stands)
+ * @param array $plan_kit   the plan's kit (parts, pages, stands) and its
+ *                          'capabilities' (keys, pages, stands)
  * @param array $plan_pages the plan's pages
  * @param array $user       the user opening it
  * @param array $legal      the plan's legal rows
@@ -524,6 +527,11 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
             'widget'       => $rows[$wkey],
             'formSettings' => _pg_tpl_fill($kit['stood_forms'][$key], $vars),
         );
+    }
+    if (isset($plan_kit['capabilities']) && is_array($plan_kit['capabilities'])) {
+        $names = array();
+        foreach ($tp['pages'] as $p) $names[(string)$p['key']] = (string)$p['page_name'];
+        $tp = pg_site_capability_join($tp, $plan_kit['capabilities'], $plan_pages, $vars['tabs'], $names + $kit['page_links'], $user);
     }
     return $tp;
 }

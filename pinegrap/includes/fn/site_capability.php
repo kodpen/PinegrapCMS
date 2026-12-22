@@ -273,9 +273,11 @@ function pg_site_capability_access($access)
  * @param array         $pages     pg_site_plan_pages()
  * @param array         $taken     address => true: the kit's rows
  * @param callable|null $site      function (string $name): bool
+ * @param bool          $shop_on   the shop is switched on; a page that only
+ *                                 sells is no row without it
  * @return array caps (key, name, folders, forms), rows (key, cap, name, address, who, form, elsewhere), stands, missing
  */
-function pg_site_capability_rows($keys, $templates, $pages, $taken = array(), $site = null)
+function pg_site_capability_rows($keys, $templates, $pages, $taken = array(), $site = null, $shop_on = true)
 {
     $site = is_callable($site) ? $site : null;
     $items = pg_site_capability_items();
@@ -313,7 +315,7 @@ function pg_site_capability_rows($keys, $templates, $pages, $taken = array(), $s
         $forms = array();
 
         foreach ($items[$cap]['pages'] as $key) {
-            if (!isset($by_key[$key])) {
+            if (!isset($by_key[$key]) || (!$shop_on && _pg_site_capability_sells($tpl, $key))) {
                 continue;
             }
             $p = $by_key[$key];
@@ -377,7 +379,7 @@ function pg_site_capability($keys, $cannot, $pages, $kit, $site = null)
     }
 
     $shop_on = defined('ECOMMERCE') && ECOMMERCE;
-    $out = pg_site_capability_rows($keys, $templates, $pages, $taken, $site);
+    $out = pg_site_capability_rows($keys, $templates, $pages, $taken, $site, $shop_on);
     $out['cannot'] = pg_site_capability_cannot($cannot, $keys, $shop_on);
     $names = pg_site_capability_names();
     foreach ($out['missing'] as $cap) {
@@ -386,6 +388,19 @@ function pg_site_capability($keys, $cannot, $pages, $kit, $site = null)
     unset($out['missing']);
 
     return $out;
+}
+
+// Whether a page of the template only sells: it places a widget of the
+// shop. Pure.
+function _pg_site_capability_sells($tpl, $key)
+{
+    foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $w) {
+        if (isset($w['page'], $w['requires']) && $w['page'] === $key && $w['requires'] === 'ecommerce') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -507,11 +522,7 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
         if (!in_array($key, $items[$cap]['pages'], true) || !isset($p['tree'])) {
             continue;
         }
-        $sells = false;
-        foreach ($all as $w) {
-            $sells = $sells || (isset($w['page'], $w['requires']) && $w['page'] === $key && $w['requires'] === 'ecommerce');
-        }
-        if ($sells && !$shop_on) {
+        if (!$shop_on && _pg_site_capability_sells($tpl, $key)) {
             continue;
         }
         $pages[] = $key;
@@ -608,6 +619,155 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
     $out['kit_parts'] = array('capability:' . $cap);
 
     return $out;
+}
+
+/**
+ * What a capability's first page shows below its title: its bands for a
+ * plan page that stands for it and has a title and an intro of its own.
+ * The page header gives only its lists and buttons. Pure.
+ *
+ * @param array $page the page of pg_site_capability_template()
+ * @return array[] the bands; empty when the page places no widget (the
+ *                 courses list is the plan page's own cards)
+ */
+function pg_site_capability_list($page)
+{
+    $refs = array();
+    _pg_site_kit_widget_refs($page['tree'], $refs);
+    if (!$refs) {
+        return array();
+    }
+
+    $words = function ($node) use (&$words) {
+        $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+        $type = isset($props['contentType']) ? $props['contentType'] : '';
+        if ($type === 'heading' || $type === 'paragraph' || (isset($props['tag']) && $props['tag'] === 'nav')) {
+            return null;
+        }
+        if (!empty($node['children'])) {
+            $node['children'] = array_values(array_filter(array_map($words, $node['children'])));
+            if (!$node['children']) {
+                return null;
+            }
+        }
+
+        return $node;
+    };
+
+    $bands = array();
+    foreach (_pg_feature_pages_main_children($page['tree']) as $band) {
+        if (isset($band['props']['tag']) && $band['props']['tag'] === 'header') {
+            $band = $words($band);
+            if ($band === null) {
+                continue;
+            }
+            $band['props']['tag'] = 'section';
+        }
+        $bands[] = $band;
+    }
+
+    return $bands;
+}
+
+/**
+ * A capability as an approved "Describe it" plan names it, as the site
+ * kit is (pg_site_kit_for_plan()): the rows' names and addresses, and the
+ * plan page that stands for its first page. That page's list becomes one
+ * shared component ('stood_<key>') for the run to place on the plan page.
+ * Pure.
+ *
+ * @param array $tpl        pg_site_capability_template()
+ * @param array $plan_caps  the plan's capabilities (pages, stands)
+ * @param array $plan_pages the plan's pages (name, address, tab)
+ * @return array the template, ready for pg_design_template_prepare_from()
+ */
+function pg_site_capability_for_plan($tpl, $plan_caps, $plan_pages)
+{
+    $out = pg_site_kit_for_plan($tpl, $plan_caps, $plan_pages);
+
+    foreach ($tpl['pages'] as $p) {
+        $key = (string) $p['key'];
+        if (!isset($out['page_links'][$key])) {
+            continue;
+        }
+        $bands = pg_site_capability_list($p);
+        if (!$bands) {
+            continue;
+        }
+        foreach ($tpl['widgets'] as $wkey => $w) {
+            if (isset($w['page']) && (string) $w['page'] === $key) {
+                $w['page'] = '';
+                $out['widgets'][$wkey] = $w;
+            }
+        }
+        $out['shared']['stood_' . $key] = array(
+            'name'  => (string) (isset($p['title']) ? $p['title'] : $key),
+            'tree'  => array('type' => 'root', 'props' => array(), 'children' => $bands),
+            'stood' => $key,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The capabilities of an approved plan opened after its site kit, in one
+ * answer (pg_site_kit_prepare()): each cut by the builder the Studio
+ * Assistant uses, its links and settings leading to the kit's pages, its
+ * folders the kit's. One that cannot be opened is left out: the run names
+ * a capability none of whose pages came.
+ *
+ * @param array $tp         the kit's answer
+ * @param array $plan_caps  keys, pages (key, name, address), stands
+ * @param array $plan_pages the plan's pages (name, address, tab)
+ * @param array $tabs       kit page key => editor tab
+ * @param array $names      kit page key => page name
+ * @param array $user
+ * @return array the answer with the capabilities' pages, widgets, shared
+ *               components, folders, e-mail pages, marker parts and lists
+ */
+function pg_site_capability_join($tp, $plan_caps, $plan_pages, $tabs, $names, $user)
+{
+    $items = pg_site_capability_items();
+    $asked = (isset($plan_caps['keys']) && is_array($plan_caps['keys'])) ? $plan_caps['keys'] : array();
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $first = reset($plan_pages);
+    if (is_array($first) && isset($first['address']) && is_string($first['address'])) {
+        $names['home'] = pg_site_plan_fold($first['address']);
+    }
+
+    foreach (array_keys($items) as $cap) {
+        $src = in_array($cap, $asked, true) ? pg_design_template($items[$cap]['template']) : null;
+        if (!is_array($src) || empty($src['builtin'])) {
+            continue;
+        }
+        $tpl = pg_site_capability_template($cap, $src, $shop_on, array_keys($tabs + $names));
+        if ($tpl === null) {
+            continue;
+        }
+        $tpl = pg_site_capability_for_plan($tpl, $plan_caps, $plan_pages);
+        $tpl['page_links'] += $names;
+        $stands = $tpl['tab_links'];
+        $tpl['tab_links'] += $tabs;
+        $made = pg_design_template_prepare_from($tpl, $user);
+        if (empty($made['ok'])) {
+            continue;
+        }
+
+        foreach (array('pages', 'widgets', 'shared', 'folders') as $list) {
+            $tp[$list] = array_merge($tp[$list], $made[$list]);
+        }
+        $tp['email_pages'] = array_merge($tp['email_pages'], pg_site_capability_email_pages($cap));
+        $tp['kit_parts'] = array_merge($tp['kit_parts'], $tpl['kit_parts']);
+        foreach ($made['shared'] as $row) {
+            $key = (strpos($row['key'], 'stood_') === 0) ? substr($row['key'], 6) : '';
+            if ($key !== '' && isset($stands[$key])) {
+                $tp['stood'][] = array('key' => $key, 'tab' => $stands[$key], 'widget' => array('id' => $row['id'], 'name' => $row['name']));
+            }
+        }
+    }
+
+    return $tp;
 }
 
 /**
