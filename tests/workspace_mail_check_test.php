@@ -122,3 +122,19 @@ function test_workspace_mail_check_wiring()
 	pg_assert_true(isset(ws_mail_screen_js_strings()['checking']), 'its words');
 	pg_assert_contains('data-ws-mail-check-line', file_get_contents(PG_FUNCTIONS_DIR . '/messages_mail.php'), 'the line under the toolbar');
 }
+
+// The mail a check brings in is unread: the answer carries the main menu's
+// number, counted after the read, and the script draws it.
+function test_workspace_mail_check_answers_the_unread_number()
+{
+	$actions = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	$case = (string) strstr((string) strstr($actions, "case 'ws_mail_check':"), "case 'ws_mail_rows':", true);
+	$stored = (string) strstr($case, "if (\$result['stored'] > 0) {");
+
+	pg_assert_contains("\$answer['unread'] = ws_mail_unread_count(\$viewer);", $stored, 'counted once mail came in');
+
+	$script = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'));
+	$check = (string) strstr((string) strstr($script, '        function check(button) {'), "\n        }\n", true);
+
+	pg_assert_contains("if (typeof result.unread === 'number') {\n                    badge(result.unread);", $check, 'and drawn in the main menu; no mail leaves the number alone');
+}

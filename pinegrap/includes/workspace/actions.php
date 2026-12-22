@@ -4273,6 +4273,8 @@ function ws_handle_action($action, $request)
             if ($result['stored'] > 0) {
                 $filters = ws_mail_list_filters($request);
                 $answer['list'] = ws_mail_list_html(ws_mail_list($viewer, $filters, time()), $filters, time(), (int) ($request['conversation'] ?? 0));
+                // The main menu's number: the mail that came in is unread.
+                $answer['unread'] = ws_mail_unread_count($viewer);
             }
 
             return ws_action_ok($answer);
