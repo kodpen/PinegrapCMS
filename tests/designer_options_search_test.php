@@ -228,16 +228,16 @@ function test_options_search_is_a_part()
 }
 
 // The right column's Enter guard (it stops a text field's Enter from
-// submitting the editor's form) runs in the capture phase, before the box's
-// own handler: it must leave the search box's Enter to the box, or Enter
-// never opens a result and only takes the focus away.
+// submitting the editor's form) hears the key after the box's own handler and
+// leaves an answered one alone, or Enter would never open a result and only
+// take the focus away.
 function test_options_search_enter_passes_the_right_column_guard()
 {
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$at = strpos($core, "rightPanel.addEventListener('keydown'");
-	pg_assert_true($at !== false, 'the right column has its Enter guard');
-	$guard = substr($core, (int) $at, 1600);
-	$own = strpos($guard, "t.id === 'sd-props-search'");
+	pg_assert_contains("rightPanel.addEventListener('keydown', _sdEnterCommits);", $core, 'the guard hears the key as it bubbles, after the field');
+	$at = strpos($core, 'function _sdEnterCommits(');
+	$guard = substr($core, (int) $at, 700);
+	$own = strpos($guard, 'e.defaultPrevented');
 	$stop = strpos($guard, 'e.stopPropagation()');
-	pg_assert_true($own !== false && $stop !== false && $own < $stop, 'the guard returns for the options search before it stops the key');
+	pg_assert_true($at !== false && $own !== false && $stop !== false && $own < $stop, 'an answered key is left alone before the guard stops it');
 }

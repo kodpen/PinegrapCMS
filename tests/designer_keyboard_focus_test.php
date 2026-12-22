@@ -90,6 +90,40 @@ JS
 	pg_assert_contains('_sdFocusHold(panel, _sdPropsFocusTake, _sdPropsFocusFind);', designer_overview_move_fn($js, 'renderProperties'), 'the Options panel holds it');
 }
 
+// Enter in a text field writes the value and stays in the field; a button, a
+// switch and a key the field answered itself are left alone.
+function test_designer_keyboard_focus_enter_commits_a_text_field()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdEnterCommits'), designer_keyboard_focus_stubs() . <<<'JS'
+
+function press(tag, type, done) {
+    var left = 0, el = E('field', { tagName: tag, type: type });
+    var blur = el.blur;
+    el.blur = function () { left++; blur.call(el); };
+    el.focus();
+    var e = K('Enter', el, { defaultPrevented: !!done });
+    _sdEnterCommits(e);
+    return [left, at(), e.stopped];
+}
+out(press('INPUT', 'text'));
+out(press('INPUT', 'text', true));
+out(press('INPUT', 'checkbox'));
+out(press('DIV', ''));
+out(press('BUTTON', 'button'));
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 'field', true), $got[0], 'a text field commits and keeps the focus');
+
+	foreach (array(1 => 'an answered key', 2 => 'a switch', 3 => 'a section head', 4 => 'a button') as $i => $what) {
+		pg_assert_same(array(0, 'field', false), $got[$i], $what . ' is left alone');
+	}
+}
+
 // A window keeps Tab in itself and gives the focus back.
 function test_designer_keyboard_focus_windows_keep_and_return_it()
 {

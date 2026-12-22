@@ -102943,36 +102943,25 @@ const StyleDesigner = (function () {
         }, true);
         // Also block Enter on plain text-like inputs inside the right panel —
         // some browsers (Safari) fire submit even with our handler unless we
-        // also kill the keystroke. Textareas keep Enter (newline). Buttons
-        // keep Enter (button click). Submit-typed inputs keep Enter (rare but
-        // valid).
+        // also kill the keystroke. Nothing else submits a form, so a select
+        // and a section's head (role=button) keep their Enter; a field with
+        // an Enter of its own (add an attribute, open a search result) has
+        // answered it by the time the key bubbles up here.
         var rightPanel = document.getElementById('sd-panel-right');
-        if (rightPanel) {
-            rightPanel.addEventListener('keydown', function (e) {
-                if (e.key !== 'Enter') return;
-                var t = e.target;
-                if (!t || !t.tagName) return;
-                var tn = t.tagName.toUpperCase();
-                if (tn === 'TEXTAREA') return;
-                if (tn === 'BUTTON') return;
-                if (tn === 'A') return;
-                // The options search handles its own Enter (open the result)
-                // after this capture-phase guard; stopping it here left the
-                // box with no result opened and no focus.
-                if (t.id === 'sd-props-search') return;
-                if (tn === 'INPUT') {
-                    var ty = (t.type || '').toLowerCase();
-                    if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'file' || ty === 'checkbox' || ty === 'radio') return;
-                }
-                // Suppress the native form submission. The input's change event
-                // (already wired by the per-prop handlers) commits the value
-                // when the input loses focus, so we also nudge a blur so the
-                // value becomes effective immediately.
-                e.preventDefault();
-                e.stopPropagation();
-                try { t.blur(); } catch (_eBlur2) {}
-            }, true);
-        }
+        if (rightPanel) rightPanel.addEventListener('keydown', _sdEnterCommits);
+    }
+
+    // Enter in a one-line field of the right panel writes its value: the
+    // change event fires when the field is left, and the focus comes back to
+    // it, or to its new copy when the panel was drawn again (_sdFocusHold()).
+    function _sdEnterCommits(e) {
+        var t = e.target;
+        if (e.key !== 'Enter' || e.defaultPrevented || !t || t.tagName !== 'INPUT') return;
+        if (/^(submit|button|reset|file|checkbox|radio|color|range)$/.test((t.type || '').toLowerCase())) return;
+        e.preventDefault();
+        e.stopPropagation();
+        t.blur();
+        if (t.isConnected && document.activeElement === document.body) t.focus({ preventScroll: true });
     }
 
     /**
