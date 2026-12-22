@@ -1328,6 +1328,43 @@ function ws_talk_canvas_tool($tool)
 }
 
 /**
+ * Keeps an answer's checked operations in its request's work file, after
+ * those it already carries; '' when they are kept, else why not: no room
+ * left in the answer, or a file that could not be written.
+ *
+ * @param int     $request_id
+ * @param array[] $operations
+ * @param int     $photos the free photos among them
+ * @return string
+ */
+function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
+{
+    $refused = '';
+
+    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($operations, $photos, &$refused) {
+        $ops = array_values((array) ($file['canvas'] ?? array()));
+        $refused = ws_talk_canvas_room(count($ops), count($operations));
+
+        if ($refused === '') {
+            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
+        }
+
+        if ($refused === '') {
+            $file['canvas'] = array_merge($ops, $operations);
+            $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
+        }
+
+        return $file;
+    });
+
+    if (($refused === '') && !$written) {
+        return 'The operations could not be kept for the canvas. Nothing was changed: send them once more, and if that fails too say in the answer that the canvas was not changed.';
+    }
+
+    return $refused;
+}
+
+/**
  * Runs change_canvas: the operations checked, kept in the request's work
  * file for its answer's line (at most WS_TALK_CANVAS_OPS an answer; a call
  * past it is refused whole).
@@ -1352,24 +1389,8 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
         return array('error' => $steps['error']);
     }
 
-    $refused = '';
     $photos = ws_canvas_ai_photo_count($checked['operations']);
-
-    ws_talk_work_file_change((int) $row['id'], function ($file) use ($steps, $photos, &$refused) {
-        $ops = array_values((array) ($file['canvas'] ?? array()));
-        $refused = ws_talk_canvas_room(count($ops), count($steps['operations']));
-
-        if ($refused === '') {
-            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
-        }
-
-        if ($refused === '') {
-            $file['canvas'] = array_merge($ops, $steps['operations']);
-            $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
-        }
-
-        return $file;
-    });
+    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos);
 
     if ($refused !== '') {
         return array('error' => $refused);

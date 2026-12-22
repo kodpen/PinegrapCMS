@@ -144,8 +144,9 @@ function test_assistant_canvas_steps_answer_limit()
 	pg_assert_contains('Nothing was changed.', ws_talk_canvas_room(51, 20));
 	pg_assert_contains('9 more', ws_talk_canvas_room(51, 20), 'says how many still fit');
 	pg_assert_contains('answer now', ws_talk_canvas_room(WS_TALK_CANVAS_OPS, 1));
-	pg_assert_contains('ws_talk_canvas_room(', pg_test_function_source('ws_talk_canvas_tool_run'));
-	pg_assert_false(strpos(pg_test_function_source('ws_talk_canvas_tool_run'), 'array_slice(') !== false, 'nothing is cut');
+	pg_assert_contains('ws_talk_canvas_room(', pg_test_function_source('ws_talk_canvas_ops_keep'));
+	pg_assert_contains('ws_talk_canvas_ops_keep(', pg_test_function_source('ws_talk_canvas_tool_run'));
+	pg_assert_false(strpos(pg_test_function_source('ws_talk_canvas_ops_keep'), 'array_slice(') !== false, 'nothing is cut');
 }
 
 // Claude hears its own routes; Pinegrap AI its tools and the new steps.
