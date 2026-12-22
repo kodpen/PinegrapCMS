@@ -422,8 +422,9 @@ function pg_site_legal_page($key, $seller = null)
  * missing row answered "Make it in this design" (for the documents row:
  * "Switch it on"), "It is at…" with its page, or "Later"; and the found
  * Terms Page (answer 'found'), which a checkout page the design makes needs
- * too (pg_site_legal_set_rows()). Any other found row, an unknown key or answer and a second row of a key are dropped. Pure
- * but for the address fold of site_plan.php.
+ * too (pg_site_legal_set_rows()). Any other found row, an unknown key or
+ * answer and a second row of a key are dropped. Pure but for the address
+ * fold of site_plan.php.
  *
  * @param mixed $legal the plan's rows
  * @return array key => answer (make, page, later, found), page (int), name, address
