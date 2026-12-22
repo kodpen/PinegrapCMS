@@ -1209,10 +1209,13 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
    selected, as on the tile that moves under the pointer after a delete. */
 .explorer-item.selected .sel-dot { background: var(--pg-primary); border-color: var(--pg-primary); color: var(--pg-on-accent); }
 /* A finger has neither hover nor Ctrl, so the circle is its only way to pick a
-   second item: it is always drawn there, and answers beyond its own edge. */
+   second item: it is always drawn there, and answers on 44 px. On a tile that
+   place reaches out over the gap between tiles, away from the picture; in a
+   list row it ends before the name. The insets count from inside the border. */
 @media (hover: none) {
     .explorer-item .sel-dot { display: flex; }
-    .explorer-item .sel-dot::before { content: ''; position: absolute; inset: -.6rem; }
+    .explorer-item .sel-dot::before { content: ''; position: absolute; inset: -1rem -.85rem -.85rem -1rem; }
+    #explorer_list_table .sel-dot::before { inset: -.925rem; }
 }
 #explorer_list_table .sel-dot { position: relative; top: auto; left: auto; display: inline-flex; margin-right: .5rem; vertical-align: middle; }
 .item-thumb-area { height: var(--pg-tile-thumb); display: flex; align-items: center; justify-content: center; margin-bottom: .3rem; }
@@ -1481,6 +1484,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
 
 .rename-input { font-size: .82rem; }
+/* Below 16 px an iPhone zooms the screen into the field and stays there. */
+@media (pointer: coarse) { .rename-input { font-size: var(--pg-text-field-touch, 16px); } }
 
 /* A cell that can be changed in place. It stays text -- these figures are read
    far more often than they are written -- and says what it can do only when the

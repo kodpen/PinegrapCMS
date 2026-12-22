@@ -25,9 +25,10 @@ function explorer_touch_select_test_source()
 function test_explorer_touch_select_circle_shows_without_hover()
 {
 	pg_assert_true(
-		preg_match('/@media \(hover: none\) \{\s*\.explorer-item \.sel-dot \{ display: flex; \}\s*\.explorer-item \.sel-dot::before \{[^}]*inset: -/', explorer_touch_select_test_source()) === 1,
-		'the circle is drawn on every item, with a hit area wider than itself'
+		preg_match('/@media \(hover: none\) \{\s*\.explorer-item \.sel-dot \{ display: flex; \}\s*\.explorer-item \.sel-dot::before \{[^}]*inset: -1rem -\.85rem -\.85rem -1rem;/', explorer_touch_select_test_source()) === 1,
+		'the circle is drawn on every item and answers on 44 px (its 1.15rem and the insets)'
 	);
+	pg_assert_contains('#explorer_list_table .sel-dot::before { inset: -.925rem; }', explorer_touch_select_test_source(), 'a list row gives it 44 px that end before the name');
 }
 
 function test_explorer_touch_select_list_rows_have_the_circle()
@@ -48,4 +49,12 @@ function test_explorer_touch_select_double_tap_on_the_circle_opens_nothing()
 	$handler = substr($source, $start, (int) strpos($source, 'activateItem(item);', $start) - $start);
 
 	pg_assert_contains("if (event.target.closest('[data-role=\"sel\"]')) { return; }", $handler, 'the circle keeps its double tap');
+}
+
+function test_explorer_touch_rename_field_does_not_zoom_the_screen()
+{
+	pg_assert_true(
+		preg_match('/@media \(pointer: coarse\) \{ \.rename-input \{ font-size: var\(--pg-text-field-touch, 16px\); \} \}/', explorer_touch_select_test_source()) === 1,
+		'the rename field has 16 px text under a finger'
+	);
 }

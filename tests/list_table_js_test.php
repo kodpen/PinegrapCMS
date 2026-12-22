@@ -862,3 +862,39 @@ JS
 	pg_assert_same(array(-1, 0), $result, 'out of the Tab order on a phone, in it on a wide window');
 	pg_assert_same(2, substr_count($js, 'self.headingStops();') + substr_count($js, 'this.headingStops();'), 'set as the list starts and when the width crosses 768 px');
 }
+
+// A finger has no Ctrl key: after a long press its taps add and take out
+// rows, a mouse keeps the plain click, a scroll is no long press.
+function test_list_table_js_touch_multi_selection()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var s = new T.Selection(), out = {};
+out.empty = T.holdHintDue('touch', s, '1', false, null);
+s.only('1');
+out.same = T.holdHintDue('touch', s, '1', false, null);
+out.second = T.holdHintDue('touch', s, '2', false, null);
+out.third = T.holdHintDue('touch', s, '2', false, '2');
+out.often = T.holdHintDue('touch', s, '2', false, '3');
+out.told = T.holdHintDue('touch', s, '2', true, null);
+out.mouse = T.holdHintDue('mouse', s, '2', false, null);
+s.toggle('2');
+out.several = T.holdHintDue('touch', s, '3', false, null);
+out.taps = [T.tapToggles('touch', true), T.tapToggles('touch', false), T.tapToggles('mouse', true), T.tapToggles('', true)];
+out.slip = [T.holdSlipped({ x: 10, y: 10 }, 14, 6), T.holdSlipped({ x: 10, y: 10 }, 10, 30), T.holdSlipped({ x: 10, y: 10 }, 30, 10)];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false), $result['taps'], 'only a finger after a long press toggles');
+	pg_assert_same(array(false, true, true), $result['slip'], 'a finger that moves away is scrolling');
+	pg_assert_same(true, $result['second'], 'the second row tapped names the long press');
+	pg_assert_same(true, $result['third'], 'a third time in this browser too');
+
+	foreach (array('empty', 'same', 'often', 'told', 'mouse', 'several') as $case) {
+		pg_assert_same(false, $result[$case], 'no line: ' . $case);
+	}
+}
