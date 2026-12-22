@@ -164,6 +164,40 @@ function erp_invoice_payment_date_next($status, $paid, $stored, $is_internet_sal
 }
 
 /**
+ * The status an issued invoice has with this much allocated to it. Pure.
+ *
+ * @param int $paid the allocated total, minor units
+ * @param int $due  the invoice's total less what was returned against it
+ * @return string issued, partially_paid or paid
+ */
+function erp_invoice_paid_status($paid, $due)
+{
+    if ((int) $paid <= 0) {
+        return 'issued';
+    }
+
+    return ((int) $paid >= (int) $due) ? 'paid' : 'partially_paid';
+}
+
+/**
+ * Whether a change of status leaves an invoice asking for money it had, so
+ * that its order waits for the payment again. An invoice returned in full
+ * asks for nothing, whatever is allocated to it, and a cancelled or draft one
+ * is not waiting to be paid. Pure.
+ *
+ * @param string $before the stored status
+ * @param string $after  the status just worked out
+ * @param int    $due    the invoice's total less what was returned against it
+ * @return bool
+ */
+function erp_invoice_stops_being_paid($before, $after, $due)
+{
+    return ((string) $before === 'paid')
+        && in_array((string) $after, array('issued', 'partially_paid'), true)
+        && ((int) $due > 0);
+}
+
+/**
  * Work the paid figure out again from the allocations, and set the status to match.
  *
  * Derived rather than incremented, like the balances: a counter that is only ever
@@ -203,16 +237,10 @@ function erp_invoice_refresh_paid($invoice_id)
 
     $status = (string) $invoice['status'];
 
-    if (($status !== 'cancelled') && ($status !== 'draft')) {
-        $due = (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id);
+    $due = (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id);
 
-        if ($paid <= 0) {
-            $status = 'issued';
-        } elseif ($paid >= $due) {
-            $status = 'paid';
-        } else {
-            $status = 'partially_paid';
-        }
+    if (($status !== 'cancelled') && ($status !== 'draft')) {
+        $status = erp_invoice_paid_status($paid, $due);
     }
 
     $closing_date = '';
@@ -258,7 +286,105 @@ function erp_invoice_refresh_paid($invoice_id)
         }
     }
 
+    // The way back: a cancelled receipt, a removed allocation or a bounced
+    // cheque leaves the invoice short, and its order waits for the payment
+    // again, whoever had marked it paid.
+    if ($updated && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_unmark_paid')
+        && erp_invoice_stops_being_paid((string) $invoice['status'], $status, $due)) {
+        pg_order_unmark_paid((int) $invoice['order_id'], 0);
+    }
+
     return $updated;
+}
+
+/**
+ * The orders that would wait for their payment again if the allocations of
+ * one ledger movement were taken off, by the rule erp_invoice_refresh_paid()
+ * applies, so a confirmation can name them before anything is written.
+ *
+ * @param int $account_txn_id
+ * @return array settlement id => array('id' => order id, 'order_number' => string)
+ */
+function erp_txn_orders_to_wait($account_txn_id)
+{
+    $orders = array();
+
+    foreach ((array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.status, i.grand_total, i.paid_total,
+            o.id AS order_id, o.order_number
+        FROM erp_settlements s
+        INNER JOIN erp_invoices i ON s.invoice_id = i.id
+        INNER JOIN orders o ON i.order_id = o.id
+        WHERE s.account_txn_id = '" . (int) $account_txn_id . "'
+          AND i.status = 'paid'
+          AND o.payment_method = 'Offline Payment'
+          AND o.paid_at > 0
+          AND o.status IN ('complete', 'exported')
+        ORDER BY s.id ASC") as $row) {
+        $due = (int) $row['grand_total'] - erp_invoice_returned_total((int) $row['invoice_id']);
+        $status = erp_invoice_paid_status((int) $row['paid_total'] - (int) $row['amount'], $due);
+
+        if (erp_invoice_stops_being_paid((string) $row['status'], $status, $due)) {
+            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number']);
+        }
+    }
+
+    return $orders;
+}
+
+/**
+ * The orders of a list that wait for their payment now: what a correction
+ * really put back, for its result line.
+ *
+ * @param array $orders rows with id and order_number (erp_txn_orders_to_wait())
+ * @return array the same rows
+ */
+function erp_orders_put_back(array $orders)
+{
+    $ids = array_filter(array_map('intval', array_column($orders, 'id')));
+
+    if (!$ids) {
+        return array();
+    }
+
+    return (array) db_items("SELECT id, order_number FROM orders
+        WHERE id IN (" . implode(', ', $ids) . ") AND paid_at = 0
+        ORDER BY id ASC");
+}
+
+/**
+ * The sentence that names the orders a correction puts back to waiting for
+ * their payment, as HTML; '' without an order.
+ *
+ * @param array     $orders   rows with id and order_number
+ * @param bool      $done     true for the result, whose numbers lead to the
+ *                            orders; false for the question asked before
+ * @param bool|null $can_open whether the viewer may open an order
+ *                            (erp_order_link_html())
+ * @return string
+ */
+function erp_orders_waiting_text(array $orders, $done, $can_open = null)
+{
+    $numbers = array();
+
+    foreach ($orders as $order) {
+        $numbers[(int) $order['id']] = erp_order_link_html((int) $order['id'], (string) $order['order_number'], true, '', $done ? $can_open : false);
+    }
+
+    if (!$numbers) {
+        return '';
+    }
+
+    $vars = array(implode(', ', $numbers));
+
+    if ($done) {
+        return (count($numbers) === 1)
+            ? lang(array('string' => 'Order {var:1} waits for its payment again.', 'vars' => $vars))
+            : lang(array('string' => 'Orders {var:1} wait for their payment again.', 'vars' => $vars));
+    }
+
+    return (count($numbers) === 1)
+        ? lang(array('string' => 'Order {var:1} is marked paid and will wait for its payment again.', 'vars' => $vars))
+        : lang(array('string' => 'Orders {var:1} are marked paid and will wait for their payment again.', 'vars' => $vars));
 }
 
 /**
