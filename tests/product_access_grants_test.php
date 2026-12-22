@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a sold product opens for its buyer
+ * (includes/fn/order_completion.php, recurring_payment_job.php,
+ * import_products.php): whose membership an order renews, how far a
+ * membership and a folder access reach, and what is taken back.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+/**
+ * The source of one function of includes/fn/order_completion.php.
+ */
+function pg_test_access_grants_function($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$start = strpos($source, "\nfunction " . $name . '(');
+
+	pg_assert_true($start !== false, $name . '() is in order_completion.php');
+
+	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+}
+
+// A member who buys a renewal signed out: auto-registration gives the order
+// to their account, while the order keeps the contact made at checkout. The
+// membership is read from the account's contact, so it is the one renewed.
+function test_product_access_membership_goes_to_the_account_s_contact()
+{
+	$lines = pg_test_access_grants_function('pg_order_complete_lines');
+	$complete = pg_test_access_grants_function('pg_order_complete');
+	$contact = pg_test_access_grants_function('pg_order_rights_contact_id');
+
+	pg_assert_contains('pg_order_complete_line_membership($product, $member_contact_id,', $lines);
+	pg_assert_contains('$member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);', $lines);
+	pg_assert_contains('pg_order_complete_rewards($user_id, $member_contact_id,', $complete);
+	pg_assert_contains('INNER JOIN contacts ON contacts.id = user.user_contact', $contact, 'an account whose contact is gone falls back to the order\'s');
+	pg_assert_same(7, pg_order_rights_contact_id('', '7'), 'a guest order renews its own contact');
+	pg_assert_same(0, pg_order_rights_contact_id(0, 0), 'a walk-in sale has none');
+}

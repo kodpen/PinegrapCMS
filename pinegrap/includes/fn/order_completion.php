@@ -1219,12 +1219,10 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     // The reward points, and the membership and e-mail of an order that
     // reaches the program's goal.
-    if (
-        pg_order_complete_rewards($user_id, $contact_id, $collected['reward_points'], $order_number, $billing_email_address)
-        && (MEMBERSHIP_CONTACT_GROUP_ID != 0)
-        && (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false)
-    ) {
-        $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+    $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
+
+    if (pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address)) {
+        $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
     }
 
     // The contact groups the lines and the rewards collected.
@@ -1304,6 +1302,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     $order_id = (int) $order_id;
     $user_id = $order['user_id'];
     $contact_id = $order['contact_id'];
+    $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
     $actor = $order['actor'];
 
     // initialize array that will be used to store all of the contact groups that the contact should be added to
@@ -1357,12 +1356,8 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
         // A membership renewal adds the contact to the membership contact
         // group, when one is selected.
-        if (
-            pg_order_complete_line_membership($product, $contact_id, $order['reference_code'])
-            && (MEMBERSHIP_CONTACT_GROUP_ID != 0)
-            && (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false)
-        ) {
-            $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+        if (pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
+            $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
         }
 
         // Private folder access and the send-to page.
@@ -4131,6 +4126,51 @@ function pg_order_rights_user_id(array $order)
     return ($contact_id > 0)
         ? (int) db_value("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "' ORDER BY user_id ASC LIMIT 1")
         : 0;
+}
+
+/**
+ * The contact an order's membership belongs to: the one of the account the
+ * order went to, which decides what a signed-in member may open. A guest's
+ * order that auto-registration linked to an account by its e-mail address
+ * keeps the contact made at checkout, so its days would never reach the
+ * member. Without an account, or one without a contact, the order's own.
+ *
+ * @param int|string $user_id    the order's account, 0 or '' for none
+ * @param int|string $contact_id the order's contact
+ * @return int
+ */
+function pg_order_rights_contact_id($user_id, $contact_id)
+{
+    $account_contact_id = ((int) $user_id > 0)
+        ? (int) db_value("SELECT contacts.id FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $user_id . "' LIMIT 1")
+        : 0;
+
+    return ($account_contact_id > 0) ? $account_contact_id : (int) $contact_id;
+}
+
+/**
+ * Puts the contact whose membership an order renewed into the membership
+ * contact group, when one is selected: the order's own contact with the
+ * groups its lines collected, another one (the account's) at once.
+ *
+ * @param int        $member_contact_id pg_order_rights_contact_id()
+ * @param int|string $contact_id        the order's contact
+ * @param array      $contact_groups    the groups collected for the order's contact
+ * @return array the groups to join the order's contact to
+ */
+function pg_order_membership_group_join($member_contact_id, $contact_id, array $contact_groups)
+{
+    if (MEMBERSHIP_CONTACT_GROUP_ID == 0) {
+        return $contact_groups;
+    }
+
+    if ((int) $member_contact_id !== (int) $contact_id) {
+        pg_audience_door_join($member_contact_id, (int) MEMBERSHIP_CONTACT_GROUP_ID);
+    } elseif (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false) {
+        $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+    }
+
+    return $contact_groups;
 }
 
 /**
