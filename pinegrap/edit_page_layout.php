@@ -33,6 +33,7 @@ $page = ($page_id > 0)
         "SELECT
             page_id AS id,
             page_name AS name,
+            page_folder AS folder_id,
             page_type AS type,
             page_style AS style_id,
             layout_type
@@ -43,6 +44,9 @@ $page = ($page_id > 0)
 if (!$page) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
+
+// A page in the Recycle Bin is shown under its own name.
+$page['name'] = pg_row_shown_name($page['name'], $page['id'], $page['folder_id'], pg_recycle_bin_folder_id());
 
 // Only a page that draws a custom layout has one to edit: its layout type
 // custom, or its style's override (pg_layout_drawn_pages()).

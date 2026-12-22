@@ -114,6 +114,10 @@ if (!$_POST) {
     $page_id = $row['page_id'];
     $page_name = $row['page_name'];
     $page_folder = $row['page_folder'];
+    // A page sent to the Recycle Bin is shown under its own name and keeps
+    // it: the name field is read only, a restore comes first.
+    $page_binned = pg_folder_holds_binned_row($page_folder, pg_recycle_bin_folder_id());
+    $page_shown_name = pg_row_shown_name($page_name, $page_id, $page_folder, pg_recycle_bin_folder_id());
     $page_home = $row['page_home'];
     $page_search = $row['page_search'];
     $page_search_keywords = $row['page_search_keywords'];
@@ -249,7 +253,7 @@ if (!$_POST) {
                 $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . lang('None') . '</li>';
             // else output name
             } else {
-                $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . pg_page_subnav_link($next_page_name) . '</li>';
+                $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . pg_page_subnav_link($next_page_name, null, (int) $page_type_properties['next_page_id']) . '</li>';
             }
         } else if((isset($page_type_properties['add_button_next_page_id']) && (($page_type_properties['add_button_next_page_id'] ?? '') != 0))) {
             // Get the next page name and output the next page. 
@@ -259,7 +263,7 @@ if (!$_POST) {
                 $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . lang('None') . '</li>';
             // else output name
             } else {
-                $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . pg_page_subnav_link($next_page_name) . '</li>';
+                $output_subnav_next_page = '<li>' . lang('Next Page') . ': ' . pg_page_subnav_link($next_page_name, null, (int) $page_type_properties['add_button_next_page_id']) . '</li>';
             }
         } else {
             // If no next page set the variable to blank.
@@ -269,7 +273,7 @@ if (!$_POST) {
         if((isset($page_type_properties['skip_button_next_page_id']) && (($page_type_properties['skip_button_next_page_id'] ?? '') != 0))) {
             // Get the next page name and output the next page.
             $skip_page_name = get_page_name(($page_type_properties['skip_button_next_page_id'] ?? ''));
-            $output_subnav_skip_page = '<li>' . lang('Skip Page') . ': ' . pg_page_subnav_link($skip_page_name) . '</li>';
+            $output_subnav_skip_page = '<li>' . lang('Skip Page') . ': ' . pg_page_subnav_link($skip_page_name, null, (int) $page_type_properties['skip_button_next_page_id']) . '</li>';
         } else {
             // If no next page set the variable to blank.
             $output_subnav_skip_page = '';
@@ -345,7 +349,11 @@ if (!$_POST) {
         ),
         $posted,
         $form_check_boxes);
-    $form_values['name'] = pg_binned_row_form_name($form_values['name'], $page_name, $page_id);
+
+    // A name typed before the page went to the bin is not drawn again.
+    if ($page_binned) {
+        $form_values['name'] = $page_shown_name;
+    }
 
     $page_title = $form_values['title'];
     $page_meta_description = $form_values['meta_description'];
@@ -574,7 +582,7 @@ if (!$_POST) {
     // (bindPageRenameRedirect() in assets/js/backend.src.js).
     $output_name_redirect_row = '';
 
-    if (($user['role'] < 3) && pg_short_link_redirects_ready()) {
+    if (($user['role'] < 3) && !$page_binned && pg_short_link_redirects_ready()) {
         $output_name_redirect_row =
             '<div class="col-12 d-none" id="name_redirect_row" data-current-name="' . h($page_name) . '">
                 <div class="form-field">
@@ -850,7 +858,7 @@ if (!$_POST) {
             'cancel'=>array('enable' => 'true', 'url' => pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
             'breadcrumb' => array(
                 array('label' => lang('Pages'), 'url' => pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
-                array('label' => $page_name),
+                array('label' => $page_shown_name),
             ),
         )
     ) . '
@@ -885,9 +893,9 @@ if (!$_POST) {
                                                     <label for="name" class="form-label">' . lang('Page Name') . '</label>
                                                     <div class="input-group ">
                                                         <span class="input-group-text material-icons" aria-hidden="true">public</span>
-                                                        <input name="name" id="name" aria-describedby="name_hint" type="text" value="' . h($form_values['name']) . '" placeholder="' . lang('Page Name') . '" maxlength="100" class="form-control" required="required" />
+                                                        <input name="name" id="name" aria-describedby="name_hint" type="text" value="' . h($form_values['name']) . '" placeholder="' . lang('Page Name') . '" maxlength="100" class="form-control" required="required"' . ($page_binned ? ' readonly="readonly"' : '') . ' />
                                                     </div>
-                                                    <div class="form-text" id="name_hint">' . lang('This option determines the url address of the page.') . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Page Name') . '}') . '</code></div>
+                                                    <div class="form-text" id="name_hint">' . ($page_binned ? h(pg_page_form_binned_name_text()) . '<br>' : '') . lang('This option determines the url address of the page.') . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Page Name') . '}') . '</code></div>
                                                 </div>
                                                 ' . $output_name_redirect_row . '
                                                 ' . $output_home_page_rows . '
@@ -905,7 +913,7 @@ if (!$_POST) {
                                                     <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $stored_form_folder) . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
                                                     ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
-                                                    ' . (pg_folder_holds_binned_row($page_folder, pg_recycle_bin_folder_id()) ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
+                                                    ' . ($page_binned ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
                                                 </div>
                                             </div>
                                             <div class="row mt-7">
@@ -1198,6 +1206,8 @@ if (!$_POST) {
     $current_page_search = $row['page_search'];
     $current_search_keywords = $row['page_search_keywords'];
     $current_page_folder = $row['page_folder'];
+    // What messages and the log call the page: its own name in the Recycle Bin.
+    $current_shown_name = pg_row_shown_name($current_page_name, $page_id, $current_page_folder, pg_recycle_bin_folder_id());
     // A draft stays in the Drafts folder: the posted folder is the one it
     // goes to when published, compared and checked against that one.
     $page_draft_folder = (int) pg_page_draft_folder_id(false);
@@ -1356,7 +1366,7 @@ if (!$_POST) {
                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment['name']);
                 
                 // log that the file was deleted
-                log_activity(lang(array('string'=>'file attachment ({var:1}) for a comment was deleted because the page ({var:2}) was deleted','vars'=>array($attachment['name'],$current_page_name))), $_SESSION['sessionusername']);
+                log_activity(lang(array('string'=>'file attachment ({var:1}) for a comment was deleted because the page ({var:2}) was deleted','vars'=>array($attachment['name'],$current_shown_name))), $_SESSION['sessionusername']);
             }
         }
         
@@ -1425,7 +1435,7 @@ if (!$_POST) {
             unlink(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php');
         }
         
-        log_activity(lang(array('string'=>'page ({var:1}) was deleted','vars'=>$current_page_name)), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'page ({var:1}) was deleted','vars'=>$current_shown_name)), $_SESSION['sessionusername']);
         
         // add notice
         $liveform_view_pages = new liveform('view_pages');
@@ -1468,12 +1478,12 @@ if (!$_POST) {
             }
 
             if (!$canonical_check['ok']) {
-                $liveform->mark_error('canonical_url', pg_page_canonical_url_message($canonical_check['error'], h($current_page_name)));
+                $liveform->mark_error('canonical_url', pg_page_canonical_url_message($canonical_check['error'], h($current_shown_name)));
                 $liveform->assign_field_value('canonical_url', trim($canonical_raw));
             }
 
             if (!$max_snippet_check['ok']) {
-                $liveform->mark_error('max_snippet', pg_page_max_snippet_message(h($current_page_name)));
+                $liveform->mark_error('max_snippet', pg_page_max_snippet_message(h($current_shown_name)));
                 $liveform->assign_field_value('max_snippet', is_string($max_snippet_raw) ? trim($max_snippet_raw) : '');
             }
 
@@ -1512,6 +1522,14 @@ if (!$_POST) {
         // the Recycle Bin, would leave the page where nobody sees it.
         pg_page_form_refuse($liveform, pg_page_form_folder_errors($_POST['folder'] ?? '', (int) $current_form_folder), $form_url);
 
+        // A page in the Recycle Bin takes no other name either: a restore
+        // gives it its own back.
+        $page_binned = pg_folder_holds_binned_row($current_page_folder, pg_recycle_bin_folder_id());
+
+        if (pg_binned_row_renamed($name, $current_page_name, $page_id, $current_page_folder, pg_recycle_bin_folder_id())) {
+            pg_page_form_refuse($liveform, array('name' => pg_page_form_binned_name_text()), $form_url);
+        }
+
         // A style deleted while the form was open, or one the pickers do not
         // offer; the stored ones are kept as they are.
         if ($user['role'] < 3) {
@@ -1520,7 +1538,8 @@ if (!$_POST) {
 
         $clean_name = pg_page_form_clean_name($name, $_POST['type']);
         pg_page_form_refuse($liveform, array_filter(array('name' => $clean_name['error'])), $form_url);
-        $name = $clean_name['name'];
+        // In the bin the page keeps the parked name it is stored under.
+        $name = $page_binned ? $current_page_name : $clean_name['name'];
 
         if (check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'page', 'ignore_redirects_to_page' => $_POST['id'])) == false) {
             $liveform->add_fields_to_session();
@@ -1850,7 +1869,7 @@ if (!$_POST) {
             pg_seo_recalculate('page', array((int) $page_id));
         }
 
-        log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('page'), $name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('page'), $page_binned ? $current_shown_name : $name))), $_SESSION['sessionusername']);
 
         pg_audit_record('update', 'page', $page_id, $audit_before);
         

@@ -26,7 +26,7 @@ pg_request_single_values(array('page_id'));
 
 $form = new liveform('generate_layout');
 
-$page = db_item("SELECT page_id AS id, page_name AS name, page_type AS type, page_style AS style_id FROM page WHERE page_id = '" . e($_GET['page_id'] ?? '') . "'");
+$page = db_item("SELECT page_id AS id, page_name AS name, page_folder AS folder_id, page_type AS type, page_style AS style_id FROM page WHERE page_id = '" . e($_GET['page_id'] ?? '') . "'");
 
 // Opened without a page, or for one that no longer exists (stale link,
 // hand-typed URL): a "not found" screen instead of PHP notices and an empty
@@ -34,6 +34,9 @@ $page = db_item("SELECT page_id AS id, page_name AS name, page_type AS type, pag
 if (!$page) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
+
+// A page in the Recycle Bin is shown under its own name.
+$page['name'] = pg_row_shown_name($page['name'], $page['id'], $page['folder_id'], pg_recycle_bin_folder_id());
 
 // A type without a layout template (a standard page, say) has nothing to
 // generate; Edit Layout refuses it the same way.

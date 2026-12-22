@@ -3662,6 +3662,9 @@ function pg_folder_options_keep_binned($options_html, $folder_id, $name, array $
         return $options_html;
     }
 
+    // A folder sent to the bin is stored under a parked name.
+    $name = pg_row_own_name($name, $folder_id);
+
     return $options_html . '<option value="' . $folder_id . '" selected>' . h(trim($name . ' ' . lang('(in the Recycle Bin)'))) . '</option>';
 }
 
@@ -3683,22 +3686,59 @@ function pg_folder_holds_binned_row($folder_id, $bin_id)
 }
 
 /**
- * The name an edit form draws again after a refused save. A form opened
- * before its row went to the Recycle Bin still holds the row's own name;
- * drawn beside the parked one, the next Save would rename the row in the
- * bin. That name gives way to the stored one, any other typed name stays.
- * Pure.
+ * A folder's, page's or file's own name: the stored one without the prefix
+ * the Recycle Bin parked it under (pg_explorer_own_name()), for screens that
+ * do not load the File Manager.
  *
- * @param string $typed  the name the form would draw
- * @param string $stored the row's stored name
- * @param int    $id     the page's or file's id
+ * @param string $name the stored name
+ * @param int    $id   the row's id
  * @return string
  */
-function pg_binned_row_form_name($typed, $stored, $id)
+function pg_row_own_name($name, $id)
 {
-    $prefix = defined('PG_RECYCLE_PARK_PREFIX') ? PG_RECYCLE_PARK_PREFIX : 'pgbin_';
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
-    return ((string) $stored === $prefix . (int) $id . '_' . $typed) ? (string) $stored : (string) $typed;
+    return pg_explorer_own_name($name, $id);
+}
+
+/**
+ * The name a page or file is shown under on its edit screens. A row sent to
+ * the Recycle Bin itself is stored under a parked name ("pgbin_<id>_...") and
+ * is shown under its own, the name a restore gives back. Any other row's name
+ * is the stored one.
+ *
+ * @param string $name      the stored name
+ * @param int    $id        the page's or file's id
+ * @param mixed  $folder_id the folder the row is stored in
+ * @param int    $bin_id    the Recycle Bin folder, 0 when there is none
+ * @return string
+ */
+function pg_row_shown_name($name, $id, $folder_id, $bin_id)
+{
+    return pg_folder_holds_binned_row($folder_id, $bin_id) ? pg_row_own_name($name, $id) : (string) $name;
+}
+
+/**
+ * Whether a save asks for another name for a row in the Recycle Bin. Its own
+ * name, which its form shows, and the parked one both mean no change; the
+ * save then writes the stored name again, never the typed one.
+ *
+ * @param string $typed     the posted name
+ * @param string $stored    the stored name
+ * @param int    $id        the page's or file's id
+ * @param mixed  $folder_id the folder the row is stored in
+ * @param int    $bin_id    the Recycle Bin folder, 0 when there is none
+ * @return bool false for a row that is not in the bin itself
+ */
+function pg_binned_row_renamed($typed, $stored, $id, $folder_id, $bin_id)
+{
+    if (!pg_folder_holds_binned_row($folder_id, $bin_id)) {
+        return false;
+    }
+
+    $typed = trim((string) $typed);
+
+    return ($typed !== trim((string) $stored)) && ($typed !== trim(pg_row_shown_name($stored, $id, $folder_id, $bin_id)));
 }
 
 /**
