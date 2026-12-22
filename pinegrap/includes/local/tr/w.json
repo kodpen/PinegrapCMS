@@ -2245,6 +2245,7 @@
     "When the sender is at {var:1}": "Gönderen {var:1} adresinden ise",
     "When the sender is {var:1}": "Gönderen {var:1} ise",
     "When the shop is approved we add it to the maker list with its story, its cover and its first products.": "Dükkân onaylandığında onu hikâyesi, kapağı ve ilk ürünleriyle üretici listesine ekleriz.",
+    "When the site moves to a new address, change it here. After the save this screen says what still holds the old one.": "Site yeni bir adrese taşındığında adresi burada değiştirin. Kaydettikten sonra bu ekran eski adresin nerelerde kaldığını söyler.",
     "When the statement was prepared or last reviewed. Empty: today.": "Beyanın hazırlandığı veya en son gözden geçirildiği tarih. Boş: bugün.",
     "When the status of a task becomes “{var:1}”": "Görev durumu “{var:1}” olduğunda",
     "When the status of an order becomes “{var:1}”": "Sipariş durumu “{var:1}” olduğunda",

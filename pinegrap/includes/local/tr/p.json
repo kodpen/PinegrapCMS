@@ -719,6 +719,7 @@
     "Passkeys of the member": "Üyenin geçiş anahtarları",
     "Passkeys of this account:": "Bu hesabın geçiş anahtarları:",
     "Passkeys work at {var:1} only. Open the site there and try again.": "Geçiş anahtarları yalnız {var:1} adresinde çalışır. Siteyi orada açıp yeniden deneyin.",
+    "Passkeys work only on the address they were made on: {var:1} passkey(s) no longer sign in. Their owners sign in another way and add a new one.": "Geçiş anahtarları yalnızca oluşturuldukları adreste çalışır: {var:1} geçiş anahtarı artık oturum açamaz. Sahipleri başka bir yolla oturum açıp yenisini ekler.",
     "Passport": "Pasaport",
     "Passport Body": "Pasaport Gövdesi",
     "Passport Card": "Pasaport Kartı",
