@@ -33,7 +33,7 @@ function _test_plc_load()
 	include $dir . '/parts.php';
 	include $dir . '/cards.php';
 	$cards = array('audience' => array(), 'show' => array(), 'show_facts' => array(), 'night' => array(), 'night_facts' => array(),
-		'telescope' => array(), 'ticket' => array(), 'membership' => array(), 'visit' => array(), 'person' => array());
+		'telescope' => array(), 'visit' => array(), 'person' => array());
 	foreach (array_keys($audiences) as $key) $cards['audience'][$key] = $audience_card($key);
 	foreach (array_keys($shows) as $key) {
 		$cards['show'][$key] = $show_card($key);
@@ -44,8 +44,6 @@ function _test_plc_load()
 		$cards['night_facts'][$key] = $night_facts($key);
 	}
 	foreach (array_keys($telescopes) as $n) $cards['telescope'][] = $telescope_card($n);
-	foreach (array_keys($tickets) as $key) $cards['ticket'][$key] = $ticket_card($key);
-	foreach (array_keys($memberships) as $key) $cards['membership'][$key] = $membership_card($key);
 	foreach (array_keys($visits) as $key) $cards['visit'][$key] = $visit_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
 	$out = array(
@@ -54,7 +52,6 @@ function _test_plc_load()
 		'audiences' => $audiences,
 		'visits'    => $visits,
 		'words'     => array('audience_titles' => $audience_titles, 'visit_choices' => $visit_choices),
-		'prices'    => array('ticket' => $ticket_prices, 'membership' => $membership_prices, 'money' => $money),
 		'cards'     => $cards,
 		'header'    => $header(),
 		'footer'    => $footer(),
@@ -106,13 +103,16 @@ function test_planetarium_card_links_name_template_pages()
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
 }
 
-// Tickets and memberships are the shop's only with the shop on: no shared
-// part or card links a shop page, so every part stands on a site without
-// it (the account bar's cart leaves by itself). The menu marks the current
+// No shared part or card links a shop page, so every part stands on a site
+// without it; only the footer links the gifts, and only while the shop is on
+// (the account bar's cart leaves by itself). The menu marks the current
 // page itself; the bar, the header and the footer sit on the night ground.
 function test_planetarium_shared_parts_never_link_the_shop()
 {
 	$json = json_encode(_test_plc_trees());
+	$gifts = '{{page:buy_tickets}}#plm-shop-gifts';
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE ? 1 : 0, substr_count($json, json_encode($gifts)), 'the gifts are linked once, only while the shop is on');
+	$json = str_replace(json_encode($gifts), '""', $json);
 	foreach (_test_planetarium_shop_keys() as $key) pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no part links to $key");
 	$d = _test_plc_load();
 	pg_assert_contains('"cart_link"', json_encode($d['shared']['account_bar']), 'the account bar carries the cart');
@@ -195,11 +195,6 @@ function test_planetarium_cards_read_their_records()
 			foreach ($list as $t) pg_assert_true(isset($tokens[$t]), "$kind $key: reads $t");
 		}
 	}
-	// Prices are the table's, as the shop writes them.
-	foreach ($d['cards']['ticket'] as $key => $card) {
-		list(, $texts) = _test_plc_card_reads($card);
-		pg_assert_true(in_array($d['prices']['money']($d['prices']['ticket'][$key]), $texts, true), "ticket $key: its price");
-	}
 }
 
 // Classes the template adds of its own start with ppm-; another template's
@@ -221,7 +216,7 @@ function test_planetarium_card_classes_are_its_own()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'plm-') === 0, "id $id is the template's");
 	}
-	foreach (array('ppm-brand', 'ppm-display', 'ppm-eyebrow', 'ppm-card', 'ppm-time', 'ppm-price') as $c) {
+	foreach (array('ppm-brand', 'ppm-display', 'ppm-eyebrow', 'ppm-card', 'ppm-time') as $c) {
 		pg_assert_true(isset($own[$c]), "$c is used");
 	}
 }

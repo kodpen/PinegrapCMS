@@ -11,8 +11,9 @@
  * book a place; tonight's sky, the visit, tickets, memberships, the
  * observatory and the questions; school and group visit requests the
  * teacher follows from their account, with the status and the
- * planetarium's answers; tickets and memberships sold when the shop is on,
- * with reviews and stars on each product's page; the visitors' reviews on
+ * planetarium's answers; a map of the planetarium's places on the visit
+ * page; tickets, memberships and gifts sold when the shop is on, with
+ * reviews and stars on each product's page; the visitors' reviews on
  * Google on the home page;
  * a contact page whose messages become conversations, the News with its
  * post page, a newsletter, the sign-in and account pages, a staff area
@@ -34,12 +35,12 @@
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
- * (_pg_tpl_contact_groups()). With the shop on it also gets the Tickets
- * and Memberships groups with their products ('catalog', _pg_tpl_catalog()).
- * Only the shop pages need the shop; the shared parts and the public pages
- * never link them, and the tickets and memberships pages say the prices as
- * words. Publish switches on what the template needs ('features'): the
- * forms, the shop, Calendars and Tickets.
+ * (_pg_tpl_contact_groups()). With the shop on it also gets the
+ * Tickets, Memberships and Gifts to the Observatory groups with their products ('catalog', _pg_tpl_catalog()).
+ * Only the shop pages and the listings need the shop: the tickets and
+ * memberships pages stand without them, and the footer links the gifts only
+ * while it is on. Publish switches on what the template needs ('features'):
+ * the forms, the shop, Calendars, Tickets and Maps.
  *
  * A dome show and a telescope night are records of collection forms: the
  * staff add one on the new show or new night page and the lists show it at
@@ -235,8 +236,8 @@ return array(
     'order'       => 145,
     'icon'        => 'bi-stars',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
-    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, a sky calendar of events with places to book, the visit, tickets and memberships as words and as products with the shop on with product reviews, the visitors\' Google reviews, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps'),
+    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, a sky calendar of events with places to book, the visit with a map of places, tickets, memberships and gifts of any amount sold with the shop on with product reviews, the visitors\' Google reviews, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -252,7 +253,8 @@ return array(
     'highlights'  => array(
         lang('A home page that opens on tonight\'s sky, today\'s dome shows, the next telescope nights and the moon phases.'),
         lang('Dome shows and telescope nights by date with a page each, kept by the staff from a form; a night\'s status is the staff\'s call.'),
-        lang('School visit requests with their own page, status and the planetarium\'s answers; tickets and memberships sold with the shop on.'),
+        lang('School visit requests with their own page, status and the planetarium\'s answers; tickets, memberships and gifts of any amount sold with the shop on.'),
+        lang('A map of the planetarium and its dark-sky site on the visit page, from places the staff add with a form.'),
         lang('The observatory, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
         lang('A sky calendar of talks, star parties and sky watches whose places come as tickets with a code, memberships that run for a year once paid, product reviews with stars and the visitors\' reviews on Google.'),
     ),
@@ -310,12 +312,12 @@ return array(
         'email_footer' => array('name' => lang('Planetarium E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the rules of the planetarium- blocks its
-    // pages place and its ppm- rules in one User Styles entry, and its two
+    // The template's own look: the rules of the planetarium- blocks and the
+    // map of places its pages place and its ppm- rules in one User Styles entry, and its two
     // fonts.
     'assets'      => array(
         'css'   => pg_design_template_user_styles(array('planetarium-tonight', 'planetarium-shows',
-            'planetarium-objects', 'planetarium-moon'), $planetarium_css),
+            'planetarium-objects', 'planetarium-moon', 'locations-map'), $planetarium_css),
         'fonts' => json_encode($planetarium_fonts),
     ),
 );

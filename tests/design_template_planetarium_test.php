@@ -64,7 +64,7 @@ function _test_planetarium_load()
 		'details_text'      => $details_text,
 		'money'             => $money,
 		'query'             => $query,
-		'membership_price'  => $membership_price_text('family'),
+		'gifts'             => $observatory_gifts,
 		'length_text'       => $length_text(40),
 		'age_texts'         => array($age_text(0), $age_text(12)),
 		'lists'             => array(
@@ -122,6 +122,7 @@ function _test_planetarium_page_keys()
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'place_entry',
 	), _test_planetarium_shop_keys());
 }
 
@@ -206,6 +207,10 @@ function test_planetarium_data_hangs_together()
 			foreach (array('USD', 'EUR', 'GBP', 'TRY') as $c) pg_assert_true(isset($p[$c]) && is_int($p[$c]) && $p[$c] > 0, "$list $key: $c price");
 		}
 	}
+	foreach ($d['gifts'] as $key => $g) {
+		pg_assert_true(trim($g['title']) !== '' && trim($g['text']) !== '', "gift $key: title and text");
+		foreach (array('USD', 'EUR', 'GBP', 'TRY') as $c) pg_assert_true(is_int($g['price'][$c]) && $g['price'][$c] > 0, "gift $key: $c amount");
+	}
 	pg_assert_same(array('dome_adult', 'dome_child', 'dome_family', 'night'), array_keys($d['tickets']), 'the dome show tickets and the night ticket');
 	foreach ($d['tickets'] as $key => $t) pg_assert_true(trim($t['title']) !== '' && trim($t['who']) !== '', "ticket $key: title and who");
 	foreach ($d['memberships'] as $key => $m) {
@@ -255,9 +260,6 @@ function test_planetarium_price_is_written_as_the_shop_writes_it()
 	$prices = $d['ticket_prices']['dome_adult'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	$year = $d['membership_prices']['family'];
-	$amount = isset($year[$base]) ? $year[$base] : $year['USD'];
-	pg_assert_same(sprintf(lang('%s a year'), pg_money_text($amount, $symbol)), $d['membership_price'], 'the membership price a year');
 }
 
 // The page shell places the shared parts by key; night sections and the
