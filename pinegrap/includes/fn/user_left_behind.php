@@ -27,14 +27,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_user_left_behind($user_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+    $workspace = pg_user_ws_load();
     $id = (int) $user_id;
     $queries = array(
         'flows'   => array('ws_flows', 'owner_id', "SELECT COUNT(*) FROM ws_flows WHERE owner_id = '" . $id . "' AND status = 'live'"),
         'waiting' => array('ws_scheduled_actions', 'flow_id', "SELECT COUNT(*) FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status = 'active' AND flow_id = 0"),
         'tasks'   => array('ws_task_assignees', 'user_id', "SELECT COUNT(*) FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
-            WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . (function_exists('ws_task_live_sql') ? ' AND ' . ws_task_live_sql('t') : '')),
+            WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
         'keys'    => array('api_apps', 'owner_user_id', "SELECT COUNT(*) FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
-        'notes'   => array('ws_notes', 'owner_channel_id', "SELECT COUNT(*) FROM ws_notes n WHERE n.user_id = '" . $id . "' AND n.owner_channel_id = 0
+        'notes'   => array('ws_notes', 'owner_channel_id', "SELECT COUNT(*) FROM ws_notes n WHERE n.user_id = '" . $id . "'" . ($workspace ? ws_note_own_sql('n') : '') . "
             AND NOT EXISTS (SELECT 1 FROM ws_note_shares s WHERE s.note_id = n.id)"),
         'tables'  => array('ws_wtables', 'channel_id', "SELECT COUNT(*) FROM ws_wtables WHERE user_id = '" . $id . "' AND channel_id = 0 AND deleted_at = 0"),
     );
@@ -92,4 +94,22 @@ function pg_user_left_behind_text($counts)
     }
 
     return $parts ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $parts))) : '';
+}
+
+/**
+ * A Delete button whose question goes on with what is left behind. Pure.
+ *
+ * @param string $button HTML of the button, its question in data-confirm-content
+ * @param string $text   pg_user_left_behind_text(), '' for nothing
+ * @return string HTML
+ */
+function pg_user_left_behind_button($button, $text)
+{
+    if ($text === '') {
+        return $button;
+    }
+
+    return preg_replace_callback('/(data-confirm-content="[^"]*)"/', function ($match) use ($text) {
+        return $match[1] . ' ' . h($text) . '"';
+    }, $button, 1);
 }

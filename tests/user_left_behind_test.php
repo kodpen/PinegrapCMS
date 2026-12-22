@@ -32,8 +32,9 @@ function test_user_left_behind_sum()
 // Edit User asks before the delete, the user list tells after it.
 function test_user_left_behind_is_said_on_both_screens()
 {
-	pg_assert_contains('permanently deleted. What is left &lt;b&gt;', pg_user_form_delete_button(true, '', 'What is left <b>'), 'in the question, escaped');
-	pg_assert_contains('permanently deleted."', pg_user_form_delete_button(true), 'nothing left, nothing said');
+	pg_assert_contains('permanently deleted. What is left &lt;b&gt;', pg_user_left_behind_button(pg_user_form_delete_button(true), 'What is left <b>'), 'in the question, escaped');
+	pg_assert_same(pg_user_form_delete_button(true), pg_user_left_behind_button(pg_user_form_delete_button(true), ''), 'nothing left, nothing said');
+	pg_assert_contains('pg_user_left_behind_button($output_delete_button', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php'));
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_users.php');
 	$count = strpos($list, '$left_behind[] = pg_user_left_behind($user_id)');

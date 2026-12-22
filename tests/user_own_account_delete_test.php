@@ -39,7 +39,7 @@ function test_user_own_account_single_delete_refused()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
 
 	pg_assert_contains('pg_user_is_own_account($id, USER_ID)', $source, 'the drawn Delete is locked on one\'s own account');
-	pg_assert_contains('pg_user_form_delete_button($allow_delete, $delete_note,', $source, 'the locked Delete carries the sentence');
+	pg_assert_contains('pg_user_form_delete_button($allow_delete, $delete_note)', $source, 'the locked Delete carries the sentence');
 	pg_assert_contains('pg_user_is_own_account($audit_user_id, $user[\'id\'])', $source, 'the posted delete asks again');
 }
 
