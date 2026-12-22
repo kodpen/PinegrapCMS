@@ -94,6 +94,12 @@
             return false;
         }
         if (kind !== row.kind) {
+            // The kind left keeps its words as corrected, for a way back.
+            row.fits.forEach(function (f) {
+                if (f.kind === row.kind) {
+                    f.items = row.items;
+                }
+            });
             row.items = copy(fit.items);
             row.kind = kind;
         }

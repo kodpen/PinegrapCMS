@@ -251,3 +251,24 @@ JS
 		pg_assert_same(array('One,Two,Three', 'One,Two,Three', true, true, 'One,Two,Three', 'Two,Three,One'), $out, 'the rows stay, the file is held, the handle moves');
 	}
 }
+
+// The words corrected in one kind are there again on coming back to it.
+function test_document_rows_kind_keeps_corrections()
+{
+	$out = document_rows_dom_run(<<<'JS'
+var p = [{style: 'h1', text: 'Spa'}, {text: 'Rest.'}, {style: 'h2', text: 'Treatments'}, {style: 'item', text: 'Massage: 900 TL', lead: 'Massage'}, {style: 'item', text: 'Sauna: 300 TL', lead: 'Sauna'}];
+var W = window.PGDocumentRows, R = window.PGDocumentReader, row = W.rowsOf(R.read(p), p, R)[1], first = row.kind;
+var other = row.fits.map(function (f) { return f.kind; }).filter(function (k) { return k !== first; })[0];
+var f = W.fields(row)[1];
+W.set(row, f[0], 'Corrected');
+W.choose(row, other);
+var there = JSON.stringify(row.items).indexOf('Corrected');
+W.choose(row, first);
+return [there, W.fields(row)[1][2]];
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(-1, 'Corrected'), $out, 'the corrected word');
+	}
+}
