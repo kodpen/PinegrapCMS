@@ -7,6 +7,12 @@ description: Forwarding messages over the Workspace API and MCP (POST /workspace
 - `POST /workspace/channels/{id}/forwards` (`ws_api_messages_forward()`, api_resources.php): `id` is the channel the messages go to, `message_ids` (1-20, one source channel) what is forwarded, `text` the words above them. It writes what the panel's Forward writes (`ws_forward_to_channel()`, forward.php): a new message with a frozen copy of each in `ws_message_forwards`. Answers the new message (201).
 - With `note_id` the same route forwards into a note instead (#9767): `api/workspace-api-message-people.md`.
 
+## What is copied?
+- `ws_forward_copies()`: each chosen message with words or a file, then the copies it carries when it is a forward itself, as they are kept there. Before, a forward sent on arrived as an empty card. At most 20 messages chosen (`WS_FORWARD_MAX`) and 40 copies in all (`WS_FORWARD_COPIES_MAX`), files of a group counted; more is a 422 on `message_ids`. The dry run's `forwards` counts copies. A note takes the same copies.
+- An MCP agent's answer is kept in the asker's name: `ws_forward_words()` names the agent and drops the line naming its tool, in the card, the quote, the note and the API (`sender.user_id` null).
+- A direct message and a talk with an assistant have no name: "Forwarded from a direct message", a note titled "From a direct message" (`ws_forward_place()`, `ws_forward_note_title()`).
+- Deleting a forward for everyone deletes its copies (`ws_forward_message_deleted()`); deleting the original leaves them.
+
 ## Which checks does it meet?
 - `ws_forward_to_channel_check()`, called by the panel's `ws_forward_to_channel()` and by the route before `api_dry_run_stop()`: the pick (`ws_forward_pick()`: one channel the person reads with `ws_can_read_channel()`, not deleted, people's or applications' messages), the target (`ws_can_post_channel()`, not archived, no guest room), then `ws_message_send_check()` on the words (length, the person's rate limit).
 - Both channels also go through `ws_api_channel_or_404()`, so Claude's key forwards only between channels Claude may be asked in.

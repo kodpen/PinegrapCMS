@@ -1323,6 +1323,7 @@
     "A formula is worked out, not filled in": "Formül hesaplanır, doldurulmaz",
     "A formula of the workbook reaches across several sheets (such as Sheet1:Sheet3!A1), so the order of its sheets is not changed here.": "Çalışma kitabındaki bir formül birden çok sayfaya uzanıyor (Sayfa1:Sayfa3!A1 gibi); bu yüzden sayfaların sırası burada değiştirilmez.",
     "A formula, a defined name, a link, a chart or a pivot table points to sheet {var:1}, so it is not deleted here.": "{var:1} sayfasını bir formül, tanımlı ad, bağlantı, grafik veya özet tablo gösteriyor; bu yüzden burada silinmez.",
+    "A forward carries at most {var:1} messages, with the ones inside forwarded messages counted.": "Bir iletme, iletilmiş mesajların içindekiler de sayılarak en çok {var:1} mesaj taşır.",
     "A four-berth cabin": "Dört yataklı kabin",
     "A four-piece band playing loud, warm guitar songs about cities at night": "Gece şehirlerini anlatan yüksek sesli, sıcak gitar şarkıları çalan dört kişilik bir grup",
     "A four-piece from the harbour who write loud, warm songs about night buses, late shifts and the long way home.": "Gece otobüsleri, geç vardiyalar ve eve giden uzun yol üzerine yüksek sesli, sıcak şarkılar yazan, limandan dört kişilik bir grup.",
