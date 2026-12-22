@@ -123,3 +123,35 @@ function pg_live_page_name($page_id)
 
     return (string) get_page_name($page_id);
 }
+
+/**
+ * Where a visitor goes once something was added to the cart: the next page
+ * the product page, order form or event sets; when that page was deleted or
+ * lies in the Recycle Bin, the site's cart, else its express order page. The
+ * home page when no next page is set or the site has neither.
+ *
+ * @param mixed $page_id the next page's stored id
+ * @return string a path on this site
+ */
+function pg_cart_next_page_path($page_id)
+{
+    if ((int) $page_id <= 0) {
+        return PATH;
+    }
+
+    $page_name = pg_live_page_name($page_id);
+
+    if ($page_name !== '') {
+        return PATH . encode_url_path($page_name);
+    }
+
+    foreach (array('shopping cart', 'express order') as $page_type) {
+        $url = (string) get_page_type_url($page_type);
+
+        if ($url !== '') {
+            return $url;
+        }
+    }
+
+    return PATH;
+}

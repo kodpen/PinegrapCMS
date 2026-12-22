@@ -73,7 +73,8 @@ if ($status == 'incomplete') {
 // the order history as a left cart, mailed a reminder.
 if (pg_order_reorder_repeated($_SESSION['ecommerce']['last_reorder'] ?? null, $old_order_id, $_SESSION['ecommerce']['order_id'] ?? 0, time())
     && ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) $_SESSION['ecommerce']['order_id'] . "'") > 0)) {
-    go(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID ? PATH . encode_url_path(get_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID)) : $my_account_url);
+    $reorder_page_name = pg_live_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID);
+    go(($reorder_page_name != '') ? PATH . encode_url_path($reorder_page_name) : $my_account_url);
 }
 
 include_once('liveform.class.php');
@@ -233,8 +234,12 @@ if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {
     $result = db_q($query, array((string) $new_order_id, (string) $_SESSION['software']['visitor_id'])) or output_error(lang('Query failed.'));
 }
 
+// The page set to go on to; one that was deleted or lies in the Recycle Bin
+// counts as not set.
+$retrieve_order_next_page_name = pg_live_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID);
+
 // if there is a retrieve order next page set, then prepare notice for page
-if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
+if ($retrieve_order_next_page_name != '') {
     // The form the next page prints its notices from: a classic cart or
     // express order page by its type, a designer page by the cart or express
     // order widget it places; none when the page prints neither.
@@ -259,7 +264,7 @@ if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
     }
     
     // send user to next page
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(get_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID)));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($retrieve_order_next_page_name));
     
 // else there is not a retrieve order next page set, so prepare notice for my account screen
 } else {
