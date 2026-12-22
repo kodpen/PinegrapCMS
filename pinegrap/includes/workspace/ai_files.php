@@ -463,6 +463,13 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         if ($text === null) {
             return $answer + array('error' => 'The file could not be read, or it is larger than ' . round(WS_FILE_TEXT_MAX / 1024) . ' KB.');
         }
+
+        // Handed back by a message_file change saved over the file.
+        $path = ws_ai_file_path((int) $message['file_id']);
+
+        if (($path !== '') && function_exists('pg_office_version')) {
+            $answer['version'] = pg_office_version($path);
+        }
     } else {
         $path = ws_ai_file_path((int) $message['file_id']);
         $read = ($path !== '') ? pg_office_read($path, $name) : array('ok' => false, 'error' => 'The file could not be read.');

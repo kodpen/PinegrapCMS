@@ -200,3 +200,31 @@ function test_ws_ai_wf_lists_meet_the_mappers()
 	$paragraphs = ws_api_office_paragraph_changes(ws_ai_wf_paragraph_list(array('p0' => 'Hello', 'after 0' => 'World', 'delete 1' => ''))['changes']);
 	pg_assert_true($paragraphs['ok'], 'the paragraph changes are the save\'s');
 }
+
+// A text file is written as the preview window writes it: in the encoding
+// it came in, never emptied, its limit counted in the bytes written.
+function test_ws_ai_wf_text_bytes()
+{
+	pg_assert_same("a;\xFE", ws_ai_wf_text_bytes("a;\u{015F}", 'windows-1254')['bytes'], 'a Turkish CSV keeps its encoding');
+	pg_assert_same("\xEF\xBB\xBFa", ws_ai_wf_text_bytes('a', 'utf-8-bom')['bytes'], 'and its mark');
+	pg_assert_same("a\nb", ws_ai_wf_text_bytes("a\r\nb", 'utf-8')['bytes'], 'one kind of line end');
+	pg_assert_true(!ws_ai_wf_text_bytes(" \n", 'utf-8')['ok'], 'an empty text empties no file');
+	pg_assert_true(!ws_ai_wf_text_bytes("\u{4E2D}", 'windows-1254')['ok'], 'a letter the encoding lacks is not lost unsaid');
+	pg_assert_true(!ws_ai_wf_text_bytes(str_repeat('a', 300 * 1024), 'utf-16le')['ok'], 'two bytes a letter');
+}
+
+// A text saved over the file names the version it was read as; a copy
+// posted beside it loses nothing.
+function test_ws_ai_wf_text_version()
+{
+	pg_assert_same('', ws_ai_wf_text_version_refusal(true, 'abc', 'abc'), 'the version read');
+	pg_assert_true(ws_ai_wf_text_version_refusal(true, 'abc', 'def') !== '', 'changed since');
+	pg_assert_true(ws_ai_wf_text_version_refusal(true, '', 'def') !== '', 'no version named');
+	pg_assert_true(ws_ai_wf_text_version_refusal(true, '', '') !== '', 'a file that cannot be read');
+	pg_assert_same('', ws_ai_wf_text_version_refusal(false, '', 'def'), 'a copy');
+
+	$plan = pg_test_function_source('ws_ai_wf_message_plan');
+	pg_assert_contains('ws_ai_wf_text_bytes(', $plan, 'the plan writes it so');
+	pg_assert_contains('ws_ai_wf_text_version_refusal(', $plan, 'and asks the version');
+	pg_assert_contains('pg_office_version(', pg_test_function_source('ws_ai_file_tool_run'), 'read_file gives a text file\'s version');
+}
