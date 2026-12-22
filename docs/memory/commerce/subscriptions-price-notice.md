@@ -9,6 +9,7 @@ module: subscription_renewal
 - New amount: `pg_subscription_price_amount()` = product price × line quantity + the line's `tax_total` scaled to the new price (the rate it was charged at). Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice. A price set back before its date is told again (the old amount), which cancels the pending one.
 - Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 days away (`pg_subscription_price_notice_days()`), else the next date of the series after it (one period later).
 - Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`. No column.
+- Only a subscription kept in the base currency is compared (`pg_subscription_price_comparable()`); one of a market's order, or older than a move of the base currency, keeps its amount (`subscriptions-market-currency.md`).
 - A line sold below the product's price (a first-order discount) is told the product's price on the first run: the rule compares the product's price, as decided.
 
 ## How is it applied?
