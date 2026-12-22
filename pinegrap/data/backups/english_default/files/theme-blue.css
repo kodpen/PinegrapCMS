@@ -1946,6 +1946,80 @@ select:-moz-focusring {
     color: transparent;
     text-shadow: 0 0 0 #777;
 }
+/* The ring of the control the keyboard is on. The rules of this file take the
+   browser's own outline away, so it is drawn here, after them and with
+   !important. The dark line stands between two white ones: one of the colours
+   shows on every background and beside a control of either colour. */
+a:focus-visible,
+button:focus-visible,
+input[type="submit"]:focus-visible,
+input[type="button"]:focus-visible,
+input[type="reset"]:focus-visible,
+input[type="image"]:focus-visible,
+input[type="file"]:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+label.check-box input:focus-visible + .unchecked {
+  outline: 2px solid #222 !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 4px #fff !important;
+}
+/* Some links are faded, and those on a picture tile show under the mouse only:
+   while the keyboard is on one it is as clear as its ring. */
+a:focus-visible,
+button:focus-visible,
+.hover-tile .hover-state:has(a:focus-visible) {
+  opacity: 1 !important;
+}
+.hover-tile .hover-state:has(a:focus-visible) * {
+  transform: none;
+  -webkit-transform: none;
+}
+/* A link around a whole picture, tile or quotation: the ring lies on top of it,
+   inside its edges, as tiles and sliders cut off what stands outside them. The
+   :where() leaves a link that has a place of its own (a button) where it is. */
+:where(a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible,
+.image-tile a:has(> img):focus-visible,
+.slides a:has(> img):focus-visible) {
+  display: block;
+  position: relative;
+}
+a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible,
+.image-tile a:has(> img):focus-visible,
+.slides a:has(> img):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+a:has(> div, > p, > blockquote, > h1, > h2, > h3, > h4, > h5, > h6):focus-visible:after,
+.image-tile a:has(> img):focus-visible:after,
+.slides a:has(> img):focus-visible:after {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  outline: 2px solid #222;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px #fff;
+  pointer-events: none;
+}
+/* A list fills a box that cuts off what stands outside it (.select-option). */
+select:focus-visible {
+  outline: 2px solid #222 !important;
+  outline-offset: -3px !important;
+  box-shadow: inset 0 0 0 4px #fff !important;
+}
+/* These inputs have no size of their own: the drawn box takes the ring. */
+.checkbox-option:has(input:focus-visible),
+.radio-option:has(input:focus-visible) {
+  outline: 2px solid #222;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #fff;
+}
 .checkbox-option,
 .radio-option {
   display: inline-block;

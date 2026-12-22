@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Starter site: the links of its regions that show an icon only, the
- * header's search box and the footer's e-mail box have a name a screen
- * reader says.
+ * Starter site and the keyboard: every theme stylesheet that takes the
+ * browser's outline away draws its own ring for :focus-visible, and the links
+ * of the site's regions that show an icon only, the header's search box and
+ * the footer's e-mail box have a name a screen reader says.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,22 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
+// The theme stylesheets that take an outline away, name => contents.
+function starter_focus_themes()
+{
+	$themes = array();
+
+	foreach ((array) glob(pg_test_starter_path('english_default', 'files/theme-*.css')) as $path) {
+		$css = str_replace("\r\n", "\n", (string) pg_test_read_source($path));
+
+		if (preg_match('/outline:\s*(none|0)\b/', $css)) {
+			$themes[basename($path)] = $css;
+		}
+	}
+
+	return $themes;
+}
+
 // The lines of the dump that fill $table, with the quoting undone.
 function starter_focus_rows($table)
 {
@@ -32,6 +49,46 @@ function starter_focus_rows($table)
 	}
 
 	return $rows;
+}
+
+function test_starter_focus_every_theme_draws_a_ring()
+{
+	$themes = starter_focus_themes();
+	pg_assert_true(count($themes) >= 4, 'the theme stylesheets are found');
+
+	$controls = array('a', 'button', 'input[type="submit"]', 'input[type="checkbox"]', 'input[type="radio"]', 'summary', 'label.check-box input:focus-visible + .unchecked');
+
+	foreach ($themes as $name => $css) {
+		pg_assert_true(preg_match('/\na:focus-visible,\n([^{}]+)\{([^}]*outline: 2px solid[^}]*)\}/', $css, $ring) === 1, $name . ': a ring for the keyboard');
+
+		$selectors = array_map('trim', explode(',', "a:focus-visible,\n" . $ring[1]));
+
+		foreach ($controls as $control) {
+			$selector = (strpos($control, ':focus-visible') === false) ? $control . ':focus-visible' : $control;
+			pg_assert_true(in_array($selector, $selectors, true), $name . ': ' . $selector);
+		}
+
+		// One colour alone is lost on a part of the design in that colour.
+		pg_assert_contains('outline: 2px solid #222 !important', $ring[2], $name . ': the dark line');
+		pg_assert_contains('box-shadow: 0 0 0 4px #fff !important', $ring[2], $name . ': the light line');
+
+		pg_assert_true(preg_match('/\nselect:focus-visible \{[^}]*outline: 2px solid #222 !important/', $css) === 1, $name . ': a list');
+		pg_assert_true(preg_match('/\n\.checkbox-option:has\(input:focus-visible\),\n\.radio-option:has\(input:focus-visible\) \{[^}]*outline: 2px solid/', $css) === 1, $name . ': the drawn check boxes');
+	}
+}
+
+function test_starter_focus_ring_is_the_same_in_every_theme()
+{
+	$blocks = array();
+
+	foreach (starter_focus_themes() as $name => $css) {
+		$from = strpos($css, '/* The ring of the control the keyboard is on.');
+		$to = strpos($css, "\n.checkbox-option,\n", (int) $from);
+		pg_assert_true($from !== false && $to !== false, $name . ': the block is found');
+		$blocks[] = substr($css, (int) $from, (int) $to - (int) $from);
+	}
+
+	pg_assert_same(1, count(array_unique($blocks)), 'the themes carry one block');
 }
 
 function test_starter_focus_icon_links_have_a_name()
