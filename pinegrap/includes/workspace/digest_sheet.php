@@ -25,6 +25,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet_ahead.php');
 /** The records of one kind a row names, the oldest first; the rest are counted. */
 define('WS_DIGEST_SHEET_NAMED', 5);
 
+/** The most characters of a record's name on a row; its tag names it whole. */
+define('WS_DIGEST_SHEET_NAME', 80);
+
 /** How far, in percent, a figure must stand from the usual day to be a row. */
 define('WS_DIGEST_SHEET_DEVIATION', 30);
 
@@ -61,6 +64,21 @@ function ws_digest_sheet_row($kind, $topic, $facts, $tag = '')
         'facts' => trim((string) $facts),
         'tag'   => (string) $tag,
     );
+}
+
+/**
+ * A record's name as a row holds it: on one line, whatever breaks it was
+ * typed or imported with (a row is a line of the sheet), and cut when long.
+ * Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_digest_sheet_name($name)
+{
+    $name = trim((string) preg_replace('/\s+/u', ' ', (string) $name));
+
+    return (mb_strlen($name) > WS_DIGEST_SHEET_NAME) ? rtrim(mb_substr($name, 0, WS_DIGEST_SHEET_NAME - 1)) . '…' : $name;
 }
 
 /**
@@ -135,14 +153,16 @@ function ws_digest_sheet_mail_rows($boxes, $now)
 
         $rows[] = ws_digest_sheet_row('waiting', 'mail', sprintf(
             'Mailbox "%s": %d %s open with no answer for over a day; the oldest has waited %s.',
-            (string) $box['name'],
+            ws_digest_sheet_name($box['name']),
             $count,
             ($count === 1) ? 'conversation' : 'conversations',
             ws_digest_sheet_age((int) $box['oldest'], $now)
         ), ((int) ($box['channel_id'] ?? 0) > 0) ? '<#channel:' . (int) $box['channel_id'] . '>' : '');
     }
 
-    return $rows;
+    return ws_digest_sheet_named($rows, function ($more) {
+        return ws_digest_sheet_row('waiting', 'mail', $more . ' more ' . (($more === 1) ? 'mailbox holds' : 'mailboxes hold') . ' mail with no answer for over a day.');
+    });
 }
 
 /**
@@ -206,7 +226,7 @@ function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
         });
 
         foreach (array_slice($entries, 0, WS_DIGEST_SHEET_NAMED) as $entry) {
-            $title = ($kind === 'approval') ? trim((string) ($entry['title'] ?? '')) : '';
+            $title = ($kind === 'approval') ? ws_digest_sheet_name($entry['title'] ?? '') : '';
 
             $rows[] = ws_digest_sheet_row('waiting', 'approvals',
                 $list[1] . (($title !== '') ? ' ("' . $title . '")' : '') . ' waits for an answer: ' . ws_digest_sheet_age((int) $entry['created_at'], $now) . '.',
@@ -242,11 +262,11 @@ function ws_digest_sheet_flow_rows($flows)
             continue;
         }
 
-        $box = trim((string) ($flow['box'] ?? ''));
+        $box = ws_digest_sheet_name($flow['box'] ?? '');
 
         $rows[] = ws_digest_sheet_row('broke', 'flows', sprintf(
             'Flow "%s" (id %d): %d%s %s failed since yesterday%s.',
-            (string) $flow['name'],
+            ws_digest_sheet_name($flow['name']),
             (int) $flow['id'],
             $runs,
             !empty($flow['more']) ? ' or more' : '',
@@ -255,7 +275,9 @@ function ws_digest_sheet_flow_rows($flows)
         ));
     }
 
-    return $rows;
+    return ws_digest_sheet_named($rows, function ($more) {
+        return ws_digest_sheet_row('broke', 'flows', $more . ' more ' . (($more === 1) ? 'flow' : 'flows') . ' failed since yesterday besides these.');
+    });
 }
 
 /**

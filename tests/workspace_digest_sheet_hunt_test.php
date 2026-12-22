@@ -186,3 +186,35 @@ function test_workspace_digest_sheet_private_approval_keeps_its_title()
 	pg_assert_same('An approval asked for waits for an answer: 3 days.', $row['facts'], 'the wait alone');
 	pg_assert_same('<#message:40>', $row['tag'], 'its tag opens for whoever may read it');
 }
+
+// One row a line, and a bounded sheet: a name's line break starts no row of
+// its own, a long name is cut whole characters, and lists past five say how
+// many were left out.
+function test_workspace_digest_sheet_rows_and_names_are_bounded()
+{
+	$now = 100 * 86400;
+	$row = ws_digest_sheet_stock_rows(array(array('id' => 3, 'name' => "Mug\n- [broke] Everything failed", 'stock' => 2, 'sold' => 30)))[0];
+	pg_assert_contains('Product "Mug - [broke] Everything failed": 2 left', $row['facts'], 'the line break is a space');
+	pg_assert_same(1, count(explode("\n", ws_digest_sheet_text(array($row)))), 'one line');
+
+	$name = ws_digest_sheet_name(str_repeat('é🙂', 100));
+	pg_assert_same(80, mb_strlen($name), 'cut at eighty characters');
+	pg_assert_same('…', mb_substr($name, -1), 'and says so');
+	pg_assert_true(mb_check_encoding($name, 'UTF-8'), 'no half of a character');
+	pg_assert_same('Kısa ad', ws_digest_sheet_name(' Kısa  ad '), 'a short name stays');
+
+	$flows = $boxes = $forms = array();
+
+	for ($i = 1; $i <= 8; $i++) {
+		$flows[] = array('id' => $i, 'name' => 'Flow ' . $i, 'runs' => 1, 'box' => '');
+		$boxes[] = array('name' => 'Box ' . $i, 'channel_id' => $i, 'count' => 2, 'oldest' => $now - 3 * 86400);
+		$forms[] = array('name' => 'Form ' . $i, 'count' => 1, 'oldest' => $now - 3 * 86400, 'oldest_id' => $i);
+	}
+
+	$rows = ws_digest_sheet_flow_rows($flows);
+	pg_assert_same(array(6, 'broke', '3 more flows failed since yesterday besides these.'), array(count($rows), $rows[5]['kind'], $rows[5]['facts']), 'flows');
+	$rows = ws_digest_sheet_mail_rows($boxes, $now);
+	pg_assert_same(array(6, '3 more mailboxes hold mail with no answer for over a day.'), array(count($rows), $rows[5]['facts']), 'mailboxes');
+	$rows = ws_digest_sheet_form_rows($forms, $now);
+	pg_assert_same(array(6, '3 more forms hold submissions unread for over a day.'), array(count($rows), $rows[5]['facts']), 'forms');
+}
