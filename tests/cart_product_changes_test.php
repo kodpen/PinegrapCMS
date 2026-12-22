@@ -68,3 +68,16 @@ function test_cart_product_changes_gone_line_callers()
 	pg_assert_contains('pg_cart_take_gone_lines(', $check, 'the check every cart page starts with takes gone lines off');
 	pg_assert_contains('$liveform->add_notice($gone_notice);', $check, 'and says so');
 }
+
+// The submit took a line off and sent the shopper back to the order preview,
+// which does not price the cart: the discount and the gifts of the old cart
+// stayed on what was left of it (10% of 514.90 made a 14.95 product free).
+function test_cart_product_changes_submit_weighs_the_offers_again()
+{
+	$back = cart_product_changes_test_between('submit_order.php', '// if an error or notice exists, then send user back to previous screen', "header('Location: ");
+	pg_assert_contains('check_form_notices() == TRUE) && !pg_payment_is_return_mode(', $back, 'after a change, not on a payment\'s return');
+	pg_assert_true(strpos($back, 'update_order_item_prices();') !== false && strpos($back, 'update_order_item_prices();') < strpos($back, 'apply_offers_to_cart();'), 'the cart is priced, then the offers');
+
+	$hold = cart_product_changes_test_between('submit_order.php', "if (!\$stock_hold['placed']) {", "header('Location: ");
+	pg_assert_true(strpos($hold, 'apply_offers_to_cart();') > strpos($hold, 'check_inventory($liveform);'), 'also when the stock could not be held');
+}

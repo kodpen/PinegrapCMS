@@ -1646,6 +1646,15 @@ function submit_order($type) {
     
     // if an error or notice exists, then send user back to previous screen
     if (($liveform->check_form_errors() == TRUE) || ($liveform->check_form_notices() == TRUE)) {
+        // The checks above may have taken a line off or changed a quantity.
+        // The order preview page does not price the cart, so without this the
+        // order discount and the gifts worked out for the old cart stayed on
+        // what was left of it.
+        if (($liveform->check_form_notices() == TRUE) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            update_order_item_prices();
+            apply_offers_to_cart();
+        }
+
         // A hold left by an earlier submit (the visitor came back from the
         // bank's page) or kept for a payment that came back refused is freed.
         pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -1675,6 +1684,8 @@ function submit_order($type) {
 
         if (!$stock_hold['placed']) {
             check_inventory($liveform);
+            update_order_item_prices();
+            apply_offers_to_cart();
 
             // The order was not placed: a right code it used stays good for
             // the submit after this one.
