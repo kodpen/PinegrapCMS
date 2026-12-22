@@ -3388,7 +3388,7 @@
     "old-town": "casco-antiguo",
     "older records still left, the general job carries on": "quedan registros más antiguos, el trabajo general continúa",
     "older version": "versión anterior",
-    "oldest {var:1}": "{var:1} más antiguos",
+    "oldest {var:1}": "el más antiguo, {var:1}",
     "on": "activado",
     "on 1 page": "en 1 página",
     "on Claude's proposal": "a propuesta de Claude",
