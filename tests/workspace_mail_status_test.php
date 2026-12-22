@@ -231,7 +231,7 @@ function test_workspace_mail_status_wiring()
 	pg_assert_contains("ws_notify((int) \$conversation['assignee_id'], 'mail_customer',", $ingest);
 	pg_assert_contains("ws_event('workspace.mail.received', array(", $ingest);
 	pg_assert_true(strpos(substr($ingest, strpos($ingest, "ws_event('workspace.mail.received'"), 700), 'body') === false, 'no mail text in the event');
-	pg_assert_contains("change({ assign: hold.value === '' ? 'none' : hold.value }, hold);", $script);
+	pg_assert_contains("change({ assign: hold.value === '' ? 'none' : hold.value }, hold, held);", $script);
 	pg_assert_contains("case 'mail_customer':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'));
 	pg_assert_false(strpos(ws_channel_notices_condition(5, 2, 9), 'mail_') !== false, 'read with the channel, whatever its kind');
 	pg_assert_same(array('channel', 5), ws_events_record_of('workspace.mail.received', array('channel_id' => 5)));
@@ -299,6 +299,7 @@ function test_workspace_mail_holder_choices_leave_disabled_out()
 
 	pg_assert_same(array(array('id' => 4, 'name' => 'Ada'), array('id' => 6, 'name' => 'Cem')), ws_mail_holder_choices($people, array(5)));
 	pg_assert_same($people, ws_mail_holder_choices($people, array()));
+	pg_assert_same(array(array('id' => 6, 'name' => 'Cem')), ws_mail_holder_choices($people, array(5), array('6', 9)), 'who left the team is not offered, as giving it to them is refused');
 }
 
 function test_workspace_mail_holder_disabled_wiring()
@@ -313,6 +314,8 @@ function test_workspace_mail_holder_disabled_wiring()
 	pg_assert_contains('(int) $assign === (int) $conversation[\'assignee_id\']);', $check, 'the current holder sent back is not a new holder');
 	pg_assert_contains("case 'assignee_disabled':", $api, 'the API names the holder field');
 	pg_assert_contains('ws_mail_holder_choices(', $pane, 'the pane\'s holder list leaves disabled accounts out');
+	pg_assert_contains('ws_disabled_ids($ids), ws_team_ids())', $pane, 'and who left the team');
+	pg_assert_contains('control.value = was;', $js, 'a refused change puts the select back on what is kept');
 	pg_assert_contains("['disabled'] = true", $channels, 'a channel\'s people carry the mark');
 	pg_assert_contains('member.disabled', $js, 'the card\'s holder select skips them');
 }

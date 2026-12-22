@@ -780,23 +780,32 @@ function ws_mail_blocked_box_ids($viewer)
 
 /**
  * The blocked mails of the person's mailboxes, newest first, each with its
- * box's name.
+ * box's name, narrowed as the toolbar's Mailbox and search ask.
  *
  * @param array $viewer
  * @param int   $limit
+ * @param array $filters ws_mail_list_filters(): box, q
  * @return array[]
  */
-function ws_mail_blocked_items($viewer, $limit = 200)
+function ws_mail_blocked_items($viewer, $limit = 200, $filters = array())
 {
     $box_ids = ws_mail_blocked_box_ids($viewer);
+
+    if ((int) ($filters['box'] ?? 0) > 0) {
+        $box_ids = array_intersect($box_ids, array((int) $filters['box']));
+    }
 
     if (!$box_ids) {
         return array();
     }
 
+    // Only the head of a blocked mail is kept, so the search reads that.
+    $search = ws_search_like_sql((string) ($filters['q'] ?? ''), array('i.from_name', 'i.from_email', 'i.subject'),
+        function_exists('pg_list_search_connection_charset') ? pg_list_search_connection_charset() : '');
+
     return (array) db_items("SELECT i.id, i.box_id, i.from_email, i.from_name, i.subject, i.created_at, i.raw_path, b.name AS box_name
         FROM ws_mail_items i INNER JOIN ws_mail_boxes b ON b.id = i.box_id
-        WHERE i.box_id IN (" . implode(',', array_map('intval', $box_ids)) . ") AND i.blocked_at > 0
+        WHERE i.box_id IN (" . implode(',', array_map('intval', $box_ids)) . ") AND i.blocked_at > 0" . (($search !== '') ? ' AND ' . $search : '') . "
         ORDER BY i.id DESC
         LIMIT " . max(1, (int) $limit));
 }
@@ -808,14 +817,15 @@ function ws_mail_blocked_items($viewer, $limit = 200)
  *
  * @param array[] $items ws_mail_blocked_items()
  * @param int     $now
+ * @param bool    $searched the toolbar's search narrows them
  * @return string HTML
  */
-function ws_mail_blocked_html($items, $now)
+function ws_mail_blocked_html($items, $now, $searched = false)
 {
     $note = '<p class="pg-field-help px-3 my-3">' . h(lang(array('string' => 'Blocked e-mails are kept for {var:1} days, then deleted. "Move to the inbox" brings one in as a conversation; the sender stays blocked.', 'vars' => WS_MAIL_BLOCK_DAYS))) . '</p>';
 
     if (!$items) {
-        return $note . '<p class="fg-secondary my-5 px-3">' . h(lang('No blocked e-mail.')) . '</p>';
+        return $note . '<p class="fg-secondary my-5 px-3">' . h($searched ? lang('Nothing matched your search. Try fewer or different words.') : lang('No blocked e-mail.')) . '</p>';
     }
 
     $html = '';

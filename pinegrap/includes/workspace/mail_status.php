@@ -295,19 +295,22 @@ function ws_mail_holder_refusal($person, $disabled, $may_answer, $current = fals
 
 /**
  * The people a holder select offers: the given ones without the disabled
- * accounts. Pure.
+ * accounts and, given the team, without whoever left it: they stay a
+ * channel's member, but may no longer answer in it. Pure.
  *
- * @param array[] $people   id, name
- * @param int[]   $disabled ids of disabled accounts
+ * @param array[]    $people   id, name
+ * @param int[]      $disabled ids of disabled accounts
+ * @param int[]|null $team     ids of the team, null not to ask
  * @return array[]
  */
-function ws_mail_holder_choices($people, $disabled)
+function ws_mail_holder_choices($people, $disabled, $team = null)
 {
     $off = array_flip(array_map('intval', (array) $disabled));
+    $in = ($team === null) ? null : array_flip(array_map('intval', (array) $team));
     $out = array();
 
     foreach ((array) $people as $person) {
-        if (!isset($off[(int) $person['id']])) {
+        if (!isset($off[(int) $person['id']]) && (($in === null) || isset($in[(int) $person['id']]))) {
             $out[] = $person;
         }
     }

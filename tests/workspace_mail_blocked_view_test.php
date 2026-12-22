@@ -87,6 +87,13 @@ function test_workspace_mail_blocked_view_wiring()
 	pg_assert_contains("(\$filters['view'] === 'blocked')", $screen, 'the screen draws the view');
 	pg_assert_contains('ws_mail_blocked_html(', $screen, 'its rows');
 
+	// The toolbar's Mailbox and search stand over this view too, and narrow it.
+	pg_assert_contains("ws_mail_blocked_items(\$viewer, 200, \$filters), \$now, \$filters['q'] !== '')", $screen, 'narrowed as asked');
+	$items = pg_test_function_source('ws_mail_blocked_items');
+	pg_assert_contains("array_intersect(\$box_ids, array((int) \$filters['box']))", $items, 'the box asked, among the person\'s own');
+	pg_assert_contains("array('i.from_name', 'i.from_email', 'i.subject')", $items, 'the search reads the kept head');
+	pg_assert_contains(h(lang('Nothing matched your search. Try fewer or different words.')), ws_mail_blocked_html(array(), time(), true), 'an empty search says so');
+
 	pg_assert_contains("'blocked' => array(lang('Blocked e-mail'), 'slash-circle')", workspace_mail_blocked_view_test_source('includes/workspace/mail_list.php'), 'a view on the toolbar');
 	pg_assert_contains("h.api('ws_mail_unblock'", workspace_mail_blocked_view_test_source('assets/js/workspace_mail.js'), 'the script posts it');
 }
