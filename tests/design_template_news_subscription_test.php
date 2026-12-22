@@ -156,6 +156,6 @@ function test_news_notify_me()
 function test_news_features_and_version()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-news');
-	pg_assert_same(array('forms', 'commerce', 'site_push'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop and the notifications');
+	pg_assert_same(array('forms', 'commerce', 'site_push', 'ads'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, the notifications and the ads');
 	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version is raised');
 }

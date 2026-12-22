@@ -142,6 +142,11 @@ function test_newsroom_comments_no_fixed_block()
 			}
 		}
 
+		// The news front page's list of the newest comments is no thread;
+		// design_template_news_features_test.php covers it.
+		if ($id === 'pinegrap-news') {
+			unset($tpl['widgets']['recent_comments']);
+		}
 		$kinds = array();
 		foreach ($tpl['widgets'] as $key => $w) {
 			if (isset($w['config']['regionType']) && $w['config']['regionType'] === 'comments') {
