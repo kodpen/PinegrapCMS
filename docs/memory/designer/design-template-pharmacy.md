@@ -4,8 +4,9 @@ description: Pharmacy template (pinegrap-pharmacy): services, health checks, on 
 ---
 
 ## What does it ship?
-- Home (`home_team`, `google_reviews`, `home_posts`), `services` and a page per service (`service_prescriptions`, `service_vaccinations`, `service_health_checks`, `service_medicine_review`, `service_travel_health`, `service_delivery`), `health_checks`, `on_duty`, `about`, `faq`, `location`; `team`, the `pharmacist` record page, `pharmacist_new` (staff), `book_online`; `prescription`, `prescription_view`, `my_prescriptions`, `staff_prescriptions`, `ask`, `ask_view`, `my_questions`, `staff_questions`, `privacy`, `email_reply`; shop pages (`shop`, product, cart, checkout, order, `email_order`); the standard pages with the blog called Health Advice ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`; the e-mail pages.
-- Built in #7838, #7909, #7928, #7984, #8005, #8025, #8051 and the assembly PR.
+- Home (`home_team`, `google_reviews`, `home_posts`), `services` and a page per service (`service_prescriptions`, `service_vaccinations`, `service_health_checks`, `service_medicine_review`, `service_travel_health`, `service_delivery`), `health_checks`, `on_duty`, `about`, `faq`, `location`; `team`, the `pharmacist` record page, `pharmacist_new` (staff), `book_online`.
+- `prescription`, `prescription_view`, `my_prescriptions`, `staff_prescriptions`, `ask`, `ask_view`, `my_questions`, `staff_questions`, `privacy`, `email_reply`.
+- Shop pages (`shop`, product, cart, checkout, order, `favourites`, `email_order`); the standard pages with the blog called Health Advice ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`; the e-mail pages.
 
 ## Why a main file plus a folder?
 - As Gym ([[design-template-gym]]): `pinegrap-pharmacy.php` includes `parts.php`, `mail.php`, then `pages_public.php`, `team.php`, `requests.php`, `shop.php`, `standard.php`, `account.php` in one scope, each return kept as `$…_part` (`parts.php` keeps the data in `$services`, `$checks`, `$pharmacists`, `$ranges`, `$topics`).
@@ -15,7 +16,7 @@ description: Pharmacy template (pinegrap-pharmacy): services, health checks, on 
 - Questions to the pharmacist: a second request form (`?topic=`), private replies, My Questions, a staff list.
 - `book_online` places the booking widget's starter (vaccinations and health checks are booking services) beside links to `prescription` and `on_duty`; `privacy` is named `lang('privacy-policy')` ([[booking-templates]]).
 - Pharmacists are a collection, filtered by `?service=`. Health Advice filters by `?topic=`: the article form's `topic` pick list answers are `$topic_titles`, and the article's question link carries its topic.
-- Health products only in the shop, never prescription medicine; only shop pages and `address_book` carry `requires => ecommerce`; shared parts never link them.
+- Health products only in the shop, never prescription medicine; only shop pages and `address_book` carry `requires => ecommerce`. With the shop on, the footer links Favourites and Track Your Shipment, My Account Favourites (2.2.0, #17523).
 - Not built: patient record, medication history, e-prescription lookup, refill reminders, a duty rota by date.
 
 ## What is the prx- look?

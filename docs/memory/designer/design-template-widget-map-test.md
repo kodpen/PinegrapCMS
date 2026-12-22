@@ -19,7 +19,7 @@ module: design_template_widget_map
 
 ## What was on the list when it came in?
 - `_test_dtwm_known()`, 73 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 73. The census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (shoot deposits in the price table), whose prices the census's name match missed.
-- Pages beyond the census's: bakery cakes, florist subscriptions, launch home, camera, specs and compare, skiresort rental (prices).
+- Pages beyond the census's: bakery cakes, launch home, camera, specs and compare, skiresort rental (prices).
 
 ## Which blocks are allowed by name?
 - `_test_dtwm_allowed()`, by template, page, sign and block label: clinic `Doctors' Week` (home, doctors), zoo `Today's Schedule` (home, today), events `Programme` (home, programme), decision 4471. They redraw no calendar event or record and no widget carries them; a new block on those pages is not allowed.

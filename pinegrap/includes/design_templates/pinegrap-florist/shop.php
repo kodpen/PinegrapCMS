@@ -3,23 +3,25 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Florist", its shop: the catalog (the Flower Shop group
- * with a group per occasion holding its bouquets of $bouquets, the prepaid
- * subscription bundles of $plans, and the vases, extras and gift cards of
- * $extras, the gift card a gift card product), the shop page, the product
+ * with all bouquets of $bouquets, a group per occasion holding its own, the
+ * renewing subscriptions and the prepaid bundles of $plans, and the vases,
+ * extras and gift cards of $extras, the gift card a gift card product), the
+ * listings of the home, the bouquets and the subscriptions page, the shop page, the product
  * page with its reviews, the cart, checkout, order and Favourites pages and
  * the order receipt e-mail. Included after parts.php and mail.php in the
  * same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Every page and widget here needs the shop: the record pages never link
- * them, and the footer and the account menu link Favourites only while the
+ * them, the public pages place their listings only, and the footer and the account menu link Favourites only while the
  * shop is on, so a site without the shop has none of them and no dead link.
  *
- * The prices are parts.php's own ($bouquet_prices, $plan_total, $extras):
- * the cards write them with $money(), the products are made from the same
- * figures, so the page and the cart show one amount. A bouquet bought here
- * is the regular size; a prepaid bundle is the plan's three months paid at
- * once, delivered on the day the florist agrees with the buyer, and nothing
- * is billed again by itself. The delivery day of an order is the
+ * The products are made from parts.php's prices ($bouquet_prices,
+ * $plan_prices, $plan_total, $extras). A bouquet bought here is the regular
+ * size. A renewing subscription costs one delivery and is charged again each
+ * week, two weeks or month until the customer stops it under My Account; it
+ * is no parcel of the checkout, so the florist agrees the address and the day
+ * with the buyer. A prepaid bundle is the plan's three months paid at once
+ * and is never charged again. The delivery day of an order is the
  * checkout's requested arrival date, which the store sets up in its
  * shipping settings; the template creates none.
  *
@@ -37,31 +39,43 @@ $shop_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Flower Shop group under the site's top group, a group per occasion with
-// its bouquets, then the subscriptions and the extras. Each product is
-// found again by its SKU.
+// Flower Shop group under the site's top group, all bouquets, a group per
+// occasion with its own, then the subscriptions and the extras. Each product
+// is found again by its SKU, so a bouquet is one product in its two groups.
 $shop_groups = array(
     'florist_shop' => array(
         'parent'      => 'root',
         'title'       => lang('Flower Shop'),
-        'description' => lang('Bouquets for every occasion, prepaid flower subscriptions, vases, extras and gift cards.'),
+        'description' => lang('Bouquets for every occasion, flower subscriptions, vases, extras and gift cards.'),
         'keywords'    => lang('flowers, bouquet, florist, delivery, gift'),
     ),
 );
 $sort = 0;
+$bouquet_products = array();
+foreach ($bouquets as $bkey => $b) {
+    $bouquet_products[$bkey] = array(
+        'sku'         => 'FLORIST-BQ-' . strtoupper(str_replace('-', '', $bkey)),
+        'title'       => $b['title'],
+        'description' => $b['text'] . ' ' . sprintf(lang('Flowers: %s.'), implode(', ', $b['flowers'])),
+        'price'       => $bouquet_prices[$bkey],
+        'shippable'   => true,
+        'featured'    => !empty($b['featured']),
+        'keywords'    => $occasions[$b['occasion']]['title'] . ', ' . $b['style'] . ', ' . implode(', ', $b['flowers']),
+    );
+}
+// The favourites first: the home lists the first ones of this group.
+$favourite_bouquets = array_filter($bouquet_products, function ($p) { return $p['featured']; });
+$shop_groups['fl_bouquets'] = array(
+    'parent'      => 'florist_shop',
+    'sort_order'  => ++$sort,
+    'title'       => lang('All Bouquets'),
+    'description' => lang('Every bouquet of the shop, arranged by hand on the day it leaves.'),
+    'products'    => array_values($favourite_bouquets + $bouquet_products),
+);
 foreach ($occasions as $okey => $o) {
     $products = array();
     foreach ($bouquets as $bkey => $b) {
-        if ($b['occasion'] !== $okey) continue;
-        $products[] = array(
-            'sku'         => 'FLORIST-BQ-' . strtoupper(str_replace('-', '', $bkey)),
-            'title'       => $b['title'],
-            'description' => $b['text'] . ' ' . sprintf(lang('Flowers: %s.'), implode(', ', $b['flowers'])),
-            'price'       => $bouquet_prices[$bkey],
-            'shippable'   => true,
-            'featured'    => !empty($b['featured']),
-            'keywords'    => $o['title'] . ', ' . $b['style'] . ', ' . implode(', ', $b['flowers']),
-        );
+        if ($b['occasion'] === $okey) $products[] = $bouquet_products[$bkey];
     }
     $shop_groups['fl_' . $okey] = array(
         'parent'      => 'florist_shop',
@@ -71,6 +85,28 @@ foreach ($occasions as $okey => $o) {
         'products'    => $products,
     );
 }
+// A subscription charged per delivery until the customer stops it.
+$renewal_periods = array('weekly' => 'Weekly', 'fortnightly' => 'Every Two Weeks', 'monthly' => 'Monthly');
+$renewing_products = array();
+foreach ($plans as $pkey => $p) {
+    $renewing_products[$pkey] = array(
+        'sku'         => 'FLORIST-SUB-' . strtoupper($pkey) . '-RENEWING',
+        'title'       => sprintf(lang('%s, Renewing'), $p['title']),
+        'description' => $p['text'] . ' ' . lang('Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.'),
+        'price'       => $plan_prices[$pkey],
+        'recurring'   => array('period' => $renewal_periods[$pkey]),
+        'shippable'   => false,
+        'featured'    => !empty($p['featured']),
+        'keywords'    => lang('flower subscription, renewing, weekly flowers, monthly flowers'),
+    );
+}
+$shop_groups['fl_subscriptions_renewing'] = array(
+    'parent'      => 'florist_shop',
+    'sort_order'  => ++$sort,
+    'title'       => lang('Renewing Subscriptions'),
+    'description' => lang('Fresh flowers every week, every two weeks or every month, paid as they arrive until you stop.'),
+    'products'    => array_values($renewing_products),
+);
 $subscription_products = array();
 foreach ($plans as $pkey => $p) {
     $subscription_products[] = array(
@@ -131,6 +167,7 @@ $catalog = array(
     'details' => array(
         $cutoff_text() . '; ' . lang('choose the day at the checkout.'),
         lang('A bouquet is the regular size; for a deluxe or grand one, or a card message, send an order request.'),
+        lang('A renewing subscription is charged again each week, two weeks or month until you stop it under My Account.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
         lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
@@ -142,7 +179,7 @@ $sample_product = $shop_groups['fl_love']['products'][0];
 
 // How buying works, in three steps.
 $shop_steps = array(
-    $step(1, lang('Choose the flowers'), lang('Browse by occasion, add a vase or chocolates, or a three-month subscription.')),
+    $step(1, lang('Choose the flowers'), lang('Browse by occasion, add a vase or chocolates, or a flower subscription.')),
     $step(2, lang('Choose the day'), lang('At the checkout, pick the day the flowers should arrive and give the recipient\'s address.')),
     $step(3, lang('We arrange and deliver'), lang('We arrange the flowers by hand on the morning they leave, and tell you when they are delivered.')),
 );
@@ -153,17 +190,17 @@ $shop_pages[] = array(
     'name'             => lang('flower-shop'),
     'folder'           => 'public',
     'title'            => lang('Flower Shop'),
-    'meta_description' => lang('Buy bouquets by occasion, prepaid flower subscriptions, vases and gift cards, and choose the delivery day at the checkout.'),
+    'meta_description' => lang('Buy bouquets by occasion, flower subscriptions, vases and gift cards, and choose the delivery day at the checkout.'),
     'tree'             => $page(array(
-        $page_header(lang('Flower Shop'), lang('Bouquets by occasion, prepaid subscriptions, vases, extras and gift cards: pay now and choose the delivery day at the checkout.')),
+        $page_header(lang('Flower Shop'), lang('Bouquets by occasion, flower subscriptions, vases, extras and gift cards: pay now and choose the delivery day at the checkout.')),
         $el('section', 'py-5', lang('Products'), array(
             $container(array($widget('shop_catalog'))),
-        ), $searchable('fl-shop', lang('buy flowers, shop, order online, gift card, vase, chocolates, prepaid subscription'))),
+        ), $searchable('fl-shop', lang('buy flowers, shop, order online, gift card, vase, chocolates, prepaid subscription, renewing subscription'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $section_header(lang('Buying online'), lang('How it works')),
+                        $section_header(lang('Ordering online'), lang('How it works')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $shop_steps),
                     ), '', '6'),
                     $col(array(
@@ -248,7 +285,102 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+// The heart that saves a product to Favourites, on a card's corner.
+$shop_heart = array('type' => 'component', 'props' => array(
+    'componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'button', 'size' => 'sm', 'text' => '', 'variant' => 'link',
+    'cssClass' => 'position-absolute top-0 end-0 m-3 z-2 rounded-circle bg-body text-body-emphasis border', 'customName' => lang('Favourite'),
+    '_bindings' => array('action' => 'catalog_wishlist'),
+), 'children' => array(
+    $icon('bi-heart'),
+    $span(lang('Add to favourites'), 'visually-hidden', lang('Label')),
+));
+
+// A product's card of a listing: its picture where the catalog has one, its
+// name (the link to its page), its line, its price with the lowest one of
+// the last thirty days under it when it is on sale, and Add to cart. $item
+// is the product the canvas shows, $sample_picture its sample picture.
+$product_card = function ($item, $icon_name, $sample_picture, $unit, $lg) use ($el, $link, $span, $col, $bind, $image, $show_when, $icon_tile, $money, $shop_heart) {
+    $amount = array($span($money($item['price']), 'pfl-price fs-5 fw-semibold', lang('Price'), $bind('__price_formatted')));
+    if ($unit !== '') $amount[] = $span($unit, 'small text-body-secondary ms-1', lang('Text'));
+    return $col(array(
+        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pfl-lift', lang('Product Card'), array(
+            $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($sample_picture, $item['title'], 'w-100 h-100 object-fit-cover', array(
+                    '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+            ), $show_when('catalog_item_has_image')),
+            $shop_heart,
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                $icon_tile($icon_name, 'mb-3 align-self-start'),
+                $el('h3', 'pfl-display h4 mb-2 position-static', lang('Product Name'), array(
+                    $link($item['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                )),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $item['description']), $bind('__description'))),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $el('div', '', lang('Amount'), $amount),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($money($item['price']), 'pfl-price', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
+                    array('type' => 'component', 'props' => array(
+                        'componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'button', 'size' => 'sm', 'text' => lang('Add to cart'), 'variant' => 'primary',
+                        'cssClass' => 'position-relative z-2 text-nowrap', 'customName' => lang('Add to cart'),
+                        '_bindings' => array('action' => 'catalog_add_to_cart'),
+                    ), 'children' => array()),
+                )),
+            )),
+        )),
+    ), '6', $lg);
+};
+// A listing of one group's products on a public page; $max holds it to the
+// group's first ones, $around sets the cards in a section of the widget's
+// own. An add goes on to this shop's cart.
+$product_listing = function ($page_key, $group, $slug, $card, $empty, $max = 0, $around = null) use ($widget_root, $row, $loop) {
+    $cards = $row(array($loop(array($card))), '4');
+    return array(
+        'page'     => $page_key,
+        'requires' => 'ecommerce',
+        'slug'     => $slug,
+        'config'   => array(
+            'regionType'               => 'catalog_listing',
+            'product_group_id'         => '{{product_group:' . $group . '}}',
+            'group_navigation'         => 'none',
+            'items_per_page'           => 12,
+            'max_results'              => $max,
+            'order_by_field'           => 'sort_order',
+            'order_by_direction'       => 'ASC',
+            'detail_page_id'           => '{{tab:product}}',
+            'add_to_cart_stay_on_page' => true,
+            'add_to_cart_next_page_id' => '{{tab:cart}}',
+            'empty_message'            => $empty,
+        ),
+        'tree'     => $widget_root(array($around ? $around($cards) : $cards)),
+    );
+};
+$first_favourite = key($favourite_bouquets);
+$bouquet_sample = $product_card($favourite_bouquets[$first_favourite], 'bi-flower1', $photo('bouquet-' . $first_favourite, 600, 600), '', '3');
+
 $shop_widgets = array(
+
+    // The favourite bouquets on the home, every bouquet on the bouquets page
+    // and the renewing subscriptions on the subscriptions page.
+    'home_bouquets' => $product_listing('home', 'fl_bouquets', lang('bouquets'), $bouquet_sample,
+        lang('No flowers on sale here right now.'), count($favourite_bouquets)),
+    'bouquet_catalog' => $product_listing('bouquets', 'fl_bouquets', lang('bouquets'), $bouquet_sample,
+        lang('No flowers on sale here right now.')),
+    'renewing_subscriptions' => $product_listing('subscriptions', 'fl_subscriptions_renewing', lang('subscriptions'),
+        $product_card($renewing_products['weekly'], 'bi-arrow-repeat', $photo('subscriptions-table', 600, 600), lang('per delivery'), '4'),
+        lang('No subscriptions on sale right now. Send us a subscription request.'), 0,
+        function ($cards) use ($el, $container, $section_header, $para, $link) {
+            return $el('section', 'py-5 bg-body-tertiary', lang('Renewing Subscriptions'), array($container(array(
+                $section_header(lang('Pay as the flowers arrive'), lang('Flowers that keep coming')),
+                $para(lang('A renewing subscription is paid per delivery and charged again each time until you stop it under My Account. Prefer to talk first, or to give three months as a gift? Send us a subscription request.'), 'lead text-body-secondary mb-4'),
+                $cards,
+                $link(lang('Start a Subscription'), '{{page:subscribe}}', 'btn btn-outline-primary px-4 mt-4'),
+            ))));
+        }),
 
     // The products on sale, in the editor's listing layout: the Flower
     // Shop's groups (an occasion, the subscriptions, the extras) open in

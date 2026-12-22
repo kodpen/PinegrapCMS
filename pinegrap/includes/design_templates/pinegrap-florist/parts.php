@@ -307,18 +307,12 @@ $slots = array(
     'evening'   => array('icon' => 'bi-sunset', 'title' => lang('Evening, 17:00 to 20:00'), 'name' => lang('Evening'), 'from' => '17:00', 'to' => '20:00'),
 );
 
-// A bouquet's "From …", the price of a plan's three months paid at once,
-// an event service's "Starting at …".
-$bouquet_price_text = function ($key) use ($bouquet_prices, $money) {
-    return sprintf(lang('From %s'), $money($bouquet_prices[$key]));
-};
+// The price of a plan's three months paid at once, an event service's
+// "Starting at …".
 $plan_total = function ($key) use ($plans, $plan_prices) {
     $out = array();
     foreach ($plan_prices[$key] as $cur => $amount) $out[$cur] = $amount * (int)$plans[$key]['deliveries'];
     return $out;
-};
-$plan_total_text = function ($key) use ($plans, $plan_total, $money) {
-    return sprintf(lang('%1$s for %2$d deliveries over three months'), $money($plan_total($key)), (int)$plans[$key]['deliveries']);
 };
 $event_price_text = function ($key) use ($event_prices, $money) {
     return sprintf(lang('Starting at %s'), $money($event_prices[$key]));
@@ -776,32 +770,6 @@ $delivery_band = function () use ($el, $heading, $para, $link, $container, $row,
 
 // ── Cards ───────────────────────────────────────────────────────────────
 
-// A bouquet's card (the home and the bouquets page): the picture, the
-// occasion and the way it comes, the name, a line, the stems, the price
-// and a link that opens the order request with the bouquet chosen.
-$bouquet_card = function ($key) use ($el, $heading, $para, $link, $span, $image, $col, $attr, $bouquets, $occasions, $bouquet_price_text, $photo, $query) {
-    $b = $bouquets[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pfl-lift', lang('Bouquet Card'), array(
-            $el('span', 'd-block ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('bouquet-' . $key, 600, 600), $b['title'], 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-            )),
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('p', 'pfl-eyebrow d-flex flex-wrap gap-2 small text-uppercase fw-semibold text-primary mb-1', lang('Occasion and Style'), array(
-                    $span($occasions[$b['occasion']]['title'], '', lang('Special Occasion')),
-                    $span('·', '', lang('Separator')),
-                    $span($b['style'], '', lang('Style')),
-                )),
-                $heading('h3', $b['title'], 'pfl-display h4 mb-2'),
-                $para($b['text'], 'small text-body-secondary mb-2'),
-                $para(implode(', ', $b['flowers']), 'small mb-3'),
-                $para($bouquet_price_text($key), 'pfl-price fs-5 fw-semibold mt-auto mb-3'),
-                $link(lang('Order this bouquet'), '{{page:order_request}}?' . $query(array('bouquet' => $b['title'])), 'btn btn-outline-primary'),
-            )),
-        )),
-    ), '6', '3');
-};
-
 // An occasion's card (the home and the occasions page): the icon, the
 // name, a line and a link that opens the order request with the occasion
 // chosen. Its anchor lets a page link straight to it.
@@ -822,11 +790,12 @@ $occasion_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_t
 // A subscription plan as the Florist: Flower Subscription block draws it
 // (the home and the subscriptions page), an item of its list: the name, how
 // often, a line, the twelve weeks as a strip with a flower on each week a
-// bouquet comes (decoration: the total under the price says it), the price
-// per delivery and for three months, what it includes and a link that opens
-// the subscription request with the plan chosen. The three links share
+// bouquet comes (decoration: the line under it says it), how many deliveries
+// three months bring, what it includes and a link that opens the subscription
+// request with the plan chosen. The price is the shop's: the renewing
+// subscriptions are listed under the plans (shop.php). The three links share
 // their words; each one's label names its plan.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $span, $icon, $attr, $fx, $check_list, $plans, $plan_prices, $money, $plan_total_text, $query) {
+$plan_card = function ($key) use ($el, $heading, $para, $link, $span, $icon, $attr, $fx, $check_list, $plans, $query) {
     $p = $plans[$key];
     $every = max(1, (int)round(12 / max(1, (int)$p['deliveries'])));
     $weeks = array();
@@ -844,11 +813,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $span, $icon, $at
             $para($p['text'], 'small text-body-secondary mb-4'),
             $fx($el('div', 'pg-florist-weeks mb-4', lang('Twelve Weeks'), $weeks, array('_attrs' => array($attr('aria-hidden', 'true')))),
                 array('effect' => 'scale', 'trigger' => 'view', 'duration' => 400, 'delay' => 200, 'stagger' => 60)),
-            $el('div', 'd-flex flex-wrap align-items-baseline gap-1', lang('Price'), array(
-                $span($money($plan_prices[$key]), 'pfl-price pg-florist-figure fs-2 fw-bold text-body-emphasis', lang('Price')),
-                $span(lang('per delivery'), 'small text-body-secondary', lang('Text')),
-            )),
-            $para($plan_total_text($key), 'small text-body-secondary mb-4'),
+            $para(sprintf(lang('%d deliveries in three months'), (int)$p['deliveries']), 'fw-semibold mb-3'),
             $check_list($p['includes'], 'list-unstyled small mb-4'),
             $el('div', 'mt-auto', lang('Buttons'), array(
                 $link(lang('Start this subscription'), '{{page:subscribe}}?' . $query(array('plan' => $p['title'])),

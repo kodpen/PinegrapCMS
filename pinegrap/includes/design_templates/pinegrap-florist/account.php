@@ -419,6 +419,12 @@ $account_widgets = array(
                                 $link(lang('Inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                                 $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The renewing subscriptions, with the way to stop one;
+                        // drawn only for a customer who has any.
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

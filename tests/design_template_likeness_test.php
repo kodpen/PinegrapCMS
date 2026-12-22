@@ -30,14 +30,13 @@ function _test_dtl_known_pairs()
 		'pinegrap-charity|pinegrap-market',
 		'pinegrap-courses|pinegrap-realestate',
 		'pinegrap-coworking|pinegrap-marina',
-		'pinegrap-ferry|pinegrap-florist',
 	);
 }
 
 // How many pairs the list held when it was last taken.
 function _test_dtl_known_pairs_start()
 {
-	return 4;
+	return 3;
 }
 
 // The three profiles of every shipped template, keyed by id, read one file at a

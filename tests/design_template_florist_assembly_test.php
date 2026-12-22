@@ -263,7 +263,7 @@ function test_florist_assembly_pages_on_florist_blocks()
 	$wanted = array(
 		'home'          => array('pg-florist-frame', 'pg-florist-arch', 'pg-florist-tuck', 'pg-florist-note', 'pg-florist-figure', 'pg-florist-weeks', 'pg-florist-week'),
 		'occasions'     => array('pg-florist-note'),
-		'subscriptions' => array('pg-florist-weeks', 'pg-florist-week', 'pg-florist-figure'),
+		'subscriptions' => array('pg-florist-weeks', 'pg-florist-week'),
 		'delivery'      => array('pg-zone-map', 'pg-zone-ring', 'pg-zone-z1', 'pg-zone-z3', 'pg-zone-key', 'pg-zone-list'),
 	);
 	$blocks = array(

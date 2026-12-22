@@ -70,7 +70,8 @@ function test_coworking_members_pages_and_folders()
 	$names = array();
 	foreach ($part['widgets'] as $key => $w) {
 		pg_assert_same('ecommerce', $w['requires'] ?? '', "$key needs the shop");
-		if ($w['page'] !== '') pg_assert_true(isset($pages[$w['page']]), "$key sits on a page of the part");
+		// The plans and the events page place listings of this part.
+		if ($w['page'] !== '') pg_assert_true(isset($pages[$w['page']]) || in_array($w['page'], array('plans', 'events'), true), "$key sits on a page");
 		$name = $w['page'] . '/' . $w['slug'];
 		pg_assert_false(isset($names[$name]), "$key: its widget name is its own");
 		$names[$name] = true;
@@ -78,16 +79,18 @@ function test_coworking_members_pages_and_folders()
 }
 
 // A product per plan: its SKU, prices and days, not shipped; the day pass
-// in Day Passes, the monthly plans in Memberships.
+// in Day Passes, the monthly plans in Memberships, the guest tickets in
+// Event Tickets.
 function test_coworking_members_catalog()
 {
 	$d = _test_cwm_load();
 	$groups = $d['part']['catalog']['groups'];
-	pg_assert_same(array('memberships', 'day_passes'), array_keys($groups), 'two groups');
+	pg_assert_same(array('memberships', 'day_passes', 'event_tickets'), array_keys($groups), 'three groups');
 	$by_sku = array();
 	foreach ($groups as $gkey => $g) {
 		pg_assert_same('root', $g['parent'], "$gkey: under the top group");
 		pg_assert_true(count($g['products']) >= 1, "$gkey: has products");
+		if ($gkey === 'event_tickets') continue;
 		foreach ($g['products'] as $pr) $by_sku[$pr['sku']] = array($gkey, $pr);
 	}
 	pg_assert_same(count($d['plans']) + 1, count($by_sku), 'a product per plan and the monthly subscription');
