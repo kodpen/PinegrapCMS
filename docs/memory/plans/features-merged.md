@@ -1,0 +1,31 @@
+---
+name: features-merged
+description: Plan (owner 2026-12-22): the merging steps the six censuses of plan merge-candidates-census give: one search window and one list of record kinds, one task row, one file reader; SM, TM, FD steps
+priority: 6
+---
+
+## What is asked?
+- Owner (2026-12-22): features spread over several areas are merged. Each area was counted first (`plans/merge-candidates-census.md`); this plan holds the steps the architect wrote from a census. A step here changes nothing a person may do; what does is asked of the owner and written here once answered.
+- A step reads its census first: it names the files, the functions and which side's way wins.
+
+## Search (census `ui/search-boxes-merge-census.md`, `-proposal.md`)
+- SM1 (M) The search window as one script: the dialog, field, list, keys, marks, headings and states of `workspace_palette.js` become one panel script that takes its source, its filters and what a choice does. The Workspace's box moves onto it and shows nothing new but a waiting sign and the panel's words of a failure. `ws_fold()` calls `pg_list_search_fold()`; `lower()` becomes `pgFoldTR()` with a fold that keeps the length for the marks.
+- SM2 (M) after SM1: one list of record kinds. `ws_record_kinds()` holds columns and address for the ten kinds both boxes find; `search.php` and `ws_ref_search()` read it; `TYPE_META` goes and the server sends the address. The panel's scope wins: a manager no longer finds an administrator's account. A tag already written resolves as today.
+- SM3 (M) after SM2: the panel's own kinds (menus, calendars, campaigns, styles, regions, short links) join the list.
+- SM4 waits for the owner (poll message 5194): the panel's box on that window.
+
+## Tasks (census `workspace/tasks-merge-census.md`, `-2.md`)
+- TM1 (M) The task row's parts as one set (column chip, priority, clip, notes, progress, "Made by", "Mark done", people menu) in `workspace_my_tasks.js`; `taskRows()` and `row()` only place them, `taskCard()` takes the chip and the icons. My Tasks' way wins. Starts once the faults the census opened on these rows are fixed.
+- TM2 (S) after TM1: `barEmptyFound()` in a channel's List; one list of status icons in PHP; a channel's figures end the week by the language, as My Tasks.
+- Kept: a channel's List keeps its cards (owner 2026-11-10); "today" by the reader's day or the site's is not changed here.
+
+## Forms and Data tables (census `workspace/submissions-data-tables-merge-census.md`, `-2.md`)
+- FD1 (M) One reader of a file's cells in `includes/fn/`: the table import's numbers, the form import's dates and formula guard; both imports call it, and a date is read by the site's date order in both.
+- FD2 (M) Submitted Forms narrowed to one form offers its answers as columns, hidden at first, through `pg_submitted_form_export_fields()`.
+- FD3 (S) Edit Submitted Form's fields and pills in the look.
+- FD4 waits for the owner (poll message 5195): a flow copies a form's answers into a Data table.
+
+## Close-out
+- By the architect: the censuses MC2, MC4 and MC5 add their steps here as they land. When every step has landed, what was decided moves to the areas' files and this file is deleted.
+
+Related: docs/memory/plans/merge-candidates-census.md, docs/memory/ui/search-boxes-merge-proposal.md
