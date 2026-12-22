@@ -16,6 +16,9 @@ description: Holiday calendar addresses (ws_ical_events()): which yearly rules s
 - Why: before this hunt (2026-11-29, bug hunt `working-calendar`) every FREQ=YEARLY was one fixed-date row: Thanksgiving (`BYMONTH=11;BYDAY=4TH`) read on 27 Nov 2025 fell on 27 Nov every year (2026's is the 26th), a rule that ended counted for ever, and a moved or left-out year kept its old date as a day off, so repeating tasks moved off working days.
 - A feed whose day turns from yearly to its days loses the yearly row on the next read, with any "left out" choice made on it; each day row can be left out on its own.
 
+## What if the file is cut off?
+- `ws_ical_is_whole()` (holiday and personal reader): a text whose last calendar has no `END:VCALENDAR` is refused and the last good reading stays, with the error on the card. `api_http_request()` keeps the first 4 MB of an answer without saying so; before #17571 the days after the cut were deleted.
+
 ## Other rules of the reader?
 - An all-day event with no DTEND and a DURATION (`P3D`, `P1W`) lasts its days (capped at 367).
 - An event with `STATUS:CANCELLED` is no day off and is left out, as the personal reader (`workspace-personal-ical.md`) already did.

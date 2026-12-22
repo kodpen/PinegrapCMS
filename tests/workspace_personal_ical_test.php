@@ -652,3 +652,13 @@ function test_workspace_personal_ical_week_start()
 
 	date_default_timezone_set($previous);
 }
+
+// Reading an address takes as long as its server does: a calendar hidden or
+// removed meanwhile stays so, since the read writes only over the sealed part
+// it began with.
+function test_workspace_personal_ical_read_does_not_undo_a_hide()
+{
+	pg_assert_same("id = '7' AND user_id > 0", ws_personal_ical_store_where(7), 'a switch writes whatever stands there');
+	pg_assert_same("id = '7' AND user_id > 0 AND url = 'sealed-1'", ws_personal_ical_store_where(7, 'sealed-1'), 'a read writes only over what it began with');
+	pg_assert_contains("sync_error = ''\", (string) \$row['url']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php'), 'the read names it');
+}

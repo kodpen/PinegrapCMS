@@ -12,9 +12,11 @@ description: When a person's tasks and plans are written to their Google or Outl
 - A run that finds the account to be connected again sets `left` to 0: with it kept, that person would be picked at every run of the job.
 
 ## What stops writing?
-- An account that left the team: entry deleted, calendar left in their account.
+- An account deleted or off the team: entry deleted, calendar left in their account (`ws_calsync_holder_step()`, pure).
+- A disabled account: nothing written, the entry kept with the error "This account is disabled."; turned on again it goes on (#17571; `ws_viewer()` does not look at `user_disabled_at`, so before, its tasks and customers' bookings went on being written).
 - Disconnected or `reauth`: the error "The account has to be connected again." on the card with a Connect button; tried again an hour later.
-- A tasks create answered 404: the tasks calendar was deleted; writing stops until Stop writing and turning it on again make a new one.
+- One event refused for itself (400, 409, 413, 422) does not stop the run: `workspace-calendar-write-refused.md`.
+- A tasks create answered 404: the tasks calendar was deleted; writing tasks stops until Stop writing and turning it on again make a new one; the plans go on (`ws_calsync_plans_run()`).
 
 ## What does a deleted plans calendar do?
 - A plans create answered 404: the error asks to switch writing plans off and on again.

@@ -296,3 +296,138 @@ function test_workspace_calendar_sync_plans_calendar_name()
 	pg_assert_same('Outlook', ws_calsync_plans_calendar_name(null, $state), 'with the account disconnected, the calendar still waiting for removal is named by its provider, never left blank');
 	pg_assert_same('', ws_calsync_plans_calendar_name(null, array()), 'no account and nothing written: no name');
 }
+
+// A run takes as long as the calendar service does; what the person switched
+// meanwhile stands over the state the run began with.
+function test_workspace_calendar_sync_run_keeps_what_was_switched_meanwhile()
+{
+	$began = ws_calsync_state_clean(array(
+		'calendar_id'       => 'tasks',
+		'written'           => array('t1' => 'h1'),
+		'remote'            => array('t1' => 'AAMk-t', 'p1' => 'AAMk-p'),
+		'plans'             => true,
+		'plans_calendar_id' => 'plans',
+		'plans_written'     => array('p1' => 'h2'),
+	));
+	$ended = array('written' => array('t1' => 'h1', 't2' => 'h3'), 'read_token' => 'sync-2', 'synced_at' => 1800000000) + $began;
+
+	pg_assert_same($ended, ws_calsync_run_state($began, $ended, $began), 'nothing switched meanwhile: the run\'s state');
+	pg_assert_same(array(), ws_calsync_run_state($began, $ended, array()), 'Stop writing pressed meanwhile: the entry does not come back');
+
+	$off = ws_calsync_run_state($began, $ended, array('plans' => false, 'left' => 1) + $began);
+	pg_assert_same(false, $off['plans'], 'the plans switch turned off meanwhile stays off');
+	pg_assert_same('plans', $off['plans_calendar_id'], 'its calendar is still known, to be removed');
+	pg_assert_same(1, $off['left'], 'at the next run of the job');
+
+	$stopped = ws_calsync_run_state($began, $ended, ws_calsync_stop_tasks($began));
+	pg_assert_false(ws_calsync_tasks_on($stopped), 'writing tasks stopped meanwhile stays stopped');
+	pg_assert_same(array(), $stopped['written'], 'with nothing written');
+	pg_assert_same('', $stopped['read_token'], 'and nothing read back');
+	pg_assert_same(array('p1' => 'AAMk-p'), $stopped['remote'], 'the plans\' Outlook ids stay');
+	pg_assert_true($stopped['plans'], 'plans go on');
+
+	$plans_off = array('plans' => false) + $began;
+	$removed = array('plans_calendar_id' => '', 'plans_written' => array()) + $plans_off;
+	$on = ws_calsync_run_state($plans_off, $removed, $began);
+	pg_assert_true($on['plans'], 'switched on again while the run removed the old plans calendar');
+	pg_assert_same('', $on['plans_calendar_id'], 'the removed calendar is not written to again');
+	pg_assert_same(1, $on['left'], 'and the next run makes a new one');
+}
+
+// A disabled account is written no more, and its entry waits for the account
+// to be turned on again; one deleted or off the team loses its entry.
+function test_workspace_calendar_sync_disabled_account_waits()
+{
+	$user = array('id' => 3);
+
+	pg_assert_same('write', ws_calsync_holder_step($user, false, true), 'a member of the team is written');
+	pg_assert_same('wait', ws_calsync_holder_step($user, true, true), 'a disabled one is not, the entry stays');
+	pg_assert_same('drop', ws_calsync_holder_step($user, false, false), 'one off the team is forgotten');
+	pg_assert_same('drop', ws_calsync_holder_step($user, true, false), 'disabled and off the team as well');
+	pg_assert_same('drop', ws_calsync_holder_step(null, false, false), 'a deleted account is forgotten');
+}
+
+// An event the service refuses for itself does not hold up the others: the
+// run goes on, and it is tried again behind everything else.
+function test_workspace_calendar_sync_refused_event_does_not_stop_the_rest()
+{
+	foreach (array(400, 409, 413, 422) as $status) {
+		pg_assert_true(ws_calsync_event_refused($status), $status . ' is about the one event');
+	}
+
+	foreach (array(0, 401, 403, 404, 429, 500, 503) as $status) {
+		pg_assert_false(ws_calsync_event_refused($status), $status . ' is about the account, the calendar or the service: the run ends');
+	}
+
+	$bodies = array();
+
+	foreach (array('ida', 'idb', 'idc') as $id) {
+		$bodies[$id] = ws_calsync_google_body(ws_calsync_test_item(array('uid' => $id)), 'UTC');
+	}
+
+	$state = array('written' => array());
+	$calls = array();
+	$call = function ($id) use (&$calls) {
+		$calls[] = $id;
+
+		return ($id === 'ida')
+			? array('ok' => false, 'status' => 400, 'gone' => false, 'error' => 'HTTP 400: Bad Request')
+			: array('ok' => true, 'status' => 200, 'gone' => false, 'error' => '');
+	};
+	$done = ws_calsync_write_calls($state, ws_calsync_plan($bodies, array(), 60), 'written', $call, $call);
+
+	pg_assert_same(array('ida', 'idb', 'idc'), $calls, 'the events after the refused one are written');
+	pg_assert_same(2, $done['written'], 'and counted');
+	pg_assert_false($done['stopped'], 'the run was not ended');
+	pg_assert_same('HTTP 400: Bad Request', $done['error'], 'the refusal is still said');
+
+	$plan = ws_calsync_plan($bodies + array('idd' => $bodies['idb']), $state['written'], 60);
+	pg_assert_same(array('idd', 'ida'), array_keys($plan['put']), 'the refused one is tried again, after the others');
+
+	$plan = ws_calsync_plan($bodies, $state['written'], 0);
+	pg_assert_same(0, $plan['left'], 'a refused event alone does not bring the job back at every run');
+	pg_assert_same(array('ida'), ws_calsync_plan(array(), array('ida' => $state['written']['ida']), 60)['delete'], 'a refused event no longer carried is deleted: an earlier write of it may stand');
+
+	$calls = array();
+	$state = array('written' => array());
+	$down = function ($id) use (&$calls) {
+		$calls[] = $id;
+
+		return array('ok' => false, 'status' => 503, 'gone' => false, 'error' => 'HTTP 503');
+	};
+	$done = ws_calsync_write_calls($state, ws_calsync_plan($bodies, array(), 60), 'written', $down, $down);
+	pg_assert_same(array('ida'), $calls, 'a service that is down is asked once');
+	pg_assert_true($done['stopped'], 'and the run ends');
+}
+
+// A move refused in a run is written back; until that write is made the event
+// is still known, so a task gone meanwhile takes its event with it.
+function test_workspace_calendar_sync_pending_write_back_is_still_known()
+{
+	$tz = 'Europe/Istanbul';
+	$body = ws_calsync_google_body(ws_calsync_test_item(), $tz);
+	$written = ws_calsync_write_back(array('ida' => ws_calsync_body_hash($body), 'idb' => 'h'), 'ida');
+
+	pg_assert_same(array('ida'), array_keys(ws_calsync_plan(array('ida' => $body), array('ida' => $written['ida']), 60)['put']), 'written again though its body did not change');
+	pg_assert_same(array('ida'), ws_calsync_plan(array(), array('ida' => $written['ida']), 60)['delete'], 'the task gone before that write: its event is deleted');
+	pg_assert_same(array(), ws_calsync_moves(array('ida' => array('date' => '2026-11-07', 'time' => '')), array('ida' => $body), $written, array('ida' => 42), 'google', $tz), 'and its move is not taken a second time');
+	pg_assert_same(array(), ws_calsync_deleted(array('ida' => null), $written, array('ida' => 7)), 'nor is a delete of it told twice');
+	pg_assert_same('h', $written['idb'], 'the others are untouched');
+}
+
+// Outlook gives a few events a page unless asked for more: a calendar longer
+// than one run reads goes on from its next page in the run after.
+function test_workspace_calendar_sync_graph_reads_on_from_the_next_page()
+{
+	$next = 'https://graph.microsoft.com/v1.0/me/calendars/c/calendarView/delta?$skiptoken=p2';
+	$delta = 'https://graph.microsoft.com/v1.0/me/calendars/c/calendarView/delta?$deltatoken=d1';
+
+	pg_assert_same(array('next' => $next, 'token' => $next), ws_calsync_graph_links(array('@odata.nextLink' => $next)), 'more pages: read on, and kept in case the run ends here');
+	pg_assert_same(array('next' => '', 'token' => $delta), ws_calsync_graph_links(array('@odata.deltaLink' => $delta)), 'the last page: what changes from now on');
+	pg_assert_same(array('next' => '', 'token' => ''), ws_calsync_graph_links(array('@odata.nextLink' => 'https://elsewhere.example/x', '@odata.deltaLink' => 'https://elsewhere.example/y')), 'a link from elsewhere is never followed');
+	pg_assert_same(array('next' => '', 'token' => ''), ws_calsync_graph_links(array()), 'no link');
+
+	pg_assert_true(in_array('Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE, ws_calsync_call_headers('microsoft', 'GET', false), true), 'a read asks for longer pages');
+	pg_assert_false(in_array('Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE, ws_calsync_call_headers('microsoft', 'PATCH', true), true), 'a write does not');
+	pg_assert_same(array('Accept: application/json', 'Content-Type: application/json'), ws_calsync_call_headers('google', 'PUT', true), 'Google\'s calls as before');
+}

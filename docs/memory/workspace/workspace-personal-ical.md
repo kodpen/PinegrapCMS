@@ -15,6 +15,7 @@ description: A person's own secret iCal address as a read-only layer on their Wo
 ## How is it read?
 - The public holiday job does it: `ws_holiday_feeds_tick()` picks any row; `ws_holiday_feed_sync()` hands a row with `user_id` > 0 to `ws_personal_ical_sync()`. The address goes through `api_http_request()` (resolve + private-range check, no redirects); on paste `ws_personal_ical_address()` accepts only https/webcal, no credentials, no localhost/.local and no blocked IP literal.
 - `ws_personal_ical_events()` reads timed and all-day events (Z = UTC, TZID, floating = site zone), RRULE (the rules read: `workspace-personal-ical-days.md`), EXDATE and RECURRENCE-ID overrides; CANCELLED is dropped. Without DTEND the end comes from DURATION (`ws_ical_duration()`: PnW, PnDTnHnMnS). `ws_ical_vevents()` / `ws_ical_text()` are shared with the holiday reader, which still keeps all-day events only.
+- A read writes only over the blob it began with (`ws_personal_ical_store_where()`): Hide pressed meanwhile stays.
 - A hidden calendar is not called; an account that left the team has its rows deleted on the next read. Sync errors show only on the owner's card (they never name the address).
 
 ## Why are nested blocks skipped and lines split outside quotes?

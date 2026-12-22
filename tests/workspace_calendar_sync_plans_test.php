@@ -177,3 +177,14 @@ function test_workspace_calendar_sync_plans_repeat_one_event_a_time()
 	pg_assert_same(mktime(10, 0, 0, 12, 4, 2026), $items[1]['start'], 'at the plan\'s hour');
 	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $since_ts, $until_ts, false, true)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php'), 'one row a plan, laid out here');
 }
+
+// The tasks calendar deleted in the account ends the tasks' share of the run
+// only: the plans have a calendar of their own, written, and emptied once
+// their switch is off.
+function test_workspace_calendar_sync_plans_go_on_without_the_tasks_calendar()
+{
+	pg_assert_true(ws_calsync_plans_run(array('stopped' => false, 'gone' => false)), 'the tasks went well');
+	pg_assert_true(ws_calsync_plans_run(array('stopped' => true, 'gone' => true)), 'the tasks calendar is gone, the plans\' is not');
+	pg_assert_false(ws_calsync_plans_run(array('stopped' => true, 'gone' => false)), 'the account or the service refused: nothing more is asked of it');
+	pg_assert_contains('if (ws_calsync_plans_run($done))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php'), 'the run asks it');
+}
