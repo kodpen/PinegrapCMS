@@ -7389,6 +7389,140 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
 }
 
+/* An ERP statement on paper: Edit Account and Edit Till print their
+   movements alone, under a head the screen does not show
+   (includes/erp/statement_print.php). Colours are written out, not read
+   from the tokens: a dark panel prints dark text on white too. */
+@media print {
+  /* The sheet the printer has, upright. */
+  @page erp-paper {
+    size: portrait;
+    margin: 12mm 12mm 14mm;
+  }
+  body.erp-paper-screen {
+    page: erp-paper;
+    color-scheme: light;
+  }
+  body.erp-paper-screen,
+  .erp-paper-screen :is(.software-container, .software-content, #content) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+  .erp-paper-screen .software-navbar,
+  .erp-paper-screen .software-content > :not(#content),
+  .erp-paper-screen #content > :not(.erp-paper) {
+    display: none !important;
+  }
+  /* Beside a repeated heading row a flex box counts its height short. */
+  .erp-paper,
+  .erp-paper > .col-12,
+  .erp-paper .card,
+  .erp-paper .card-body {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .erp-paper * {
+    color: #000 !important;
+  }
+  .erp-paper-head {
+    display: block !important;
+  }
+  .erp-paper-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #999;
+    font-size: 8.5pt;
+  }
+  .erp-paper-document {
+    margin-top: 10px;
+    font-size: 9.5pt;
+  }
+  .erp-paper-title {
+    font-size: 14pt;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .erp-paper-facts {
+    margin: 6px 0 12px;
+    font-size: 9.5pt;
+  }
+  .erp-paper-facts > div {
+    display: flex;
+    gap: 8px;
+  }
+  .erp-paper-facts dt {
+    flex: 0 0 32mm;
+    font-weight: 400;
+  }
+  .erp-paper-facts dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  /* The head names the table already. */
+  .erp-paper .card-header {
+    display: none !important;
+  }
+  .erp-paper table {
+    width: 100%;
+    font-size: 9pt;
+  }
+  .erp-paper thead {
+    display: table-header-group;
+  }
+  /* The closing balance closes the table; repeated, it would read as the
+     total of each sheet. */
+  .erp-paper tfoot {
+    display: table-row-group;
+  }
+  .erp-paper tr {
+    break-inside: avoid;
+  }
+  /* The last movement goes with the closing balance to the last sheet. */
+  .erp-paper tbody > tr:last-child {
+    break-after: avoid;
+  }
+  .erp-paper :is(th, td) {
+    position: static !important;
+    height: auto;
+    padding: 3px 6px !important;
+    border-bottom: 1px solid #ccc !important;
+    background: none !important;
+    box-shadow: none !important;
+    vertical-align: top !important;
+    overflow-wrap: break-word;
+  }
+  .erp-paper thead th {
+    border-bottom-color: #000 !important;
+    font-weight: 600;
+  }
+  .erp-paper :is(th, td).text-end {
+    white-space: nowrap;
+  }
+  /* What a movement was in its own currency stands under its amount. */
+  .erp-paper td.text-end > span {
+    display: block;
+    font-size: 8pt;
+  }
+  /* A button's words are left out of a repeated heading row. */
+  .erp-paper .pg-sort-btn {
+    display: contents !important;
+  }
+}
+/* End of an ERP statement on paper. */
+
 .object-fit,
 .img-thumbnail {
   object-fit: cover;
