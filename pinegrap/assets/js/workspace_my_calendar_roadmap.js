@@ -80,6 +80,8 @@
         var part = h.form;
         var editable = !plan || plan.mine !== false;
         var steps = [];
+        // The ids read last: a save removes no step another tab added since.
+        var known = [];
         var root = el('section', 'ws-roadmap');
         var head = el('div', 'ws-roadmap-head');
         var count = el('span', 'pg-text-meta pg-tabular');
@@ -439,6 +441,7 @@
 
         function take(roadmap) {
             steps = (roadmap && roadmap.steps) || [];
+            known = steps.map(function (step) { return step.id; }).filter(Boolean);
             editable = editable && !!(roadmap ? roadmap.can_edit : true);
             drawSteps();
         }
@@ -475,13 +478,14 @@
             // The bar follows the drawer's days.
             redraw: drawBar,
             save: function (planId) {
-                return read.then(function (known) {
-                    if (!editable || !known) {
+                return read.then(function (done) {
+                    if (!editable || !done) {
                         return null;
                     }
 
                     return h.api('ws_personal_plan_steps_save', {
                         plan_id: planId,
+                        known: known,
                         steps: steps.map(function (step) {
                             return { id: step.id, title: step.title, day: step.day, done: step.done ? 1 : 0 };
                         })

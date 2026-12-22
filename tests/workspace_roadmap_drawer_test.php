@@ -133,6 +133,7 @@ function test_workspace_roadmap_save_before_the_steps_are_read_keeps_them()
 	calls[0].answer({ roadmap: { plan_id: 7, can_edit: true, steps: [step(4, 'Draft'), step(5, 'Send')] } });
 	await settle();
 	out.sent = calls[1] && calls[1].data.steps.map(function (s) { return s.id; });
+	out.known = calls[1] && calls[1].data.known;
 	out.addAfter = !find(part.node, 'ws-roadmap-foot')[0].children[0].disabled;
 
 	calls = [];
@@ -154,6 +155,7 @@ JS
 	pg_assert_true($result['add'], 'no step is added to a list not read yet');
 	pg_assert_same(array('ws_personal_plan_roadmap'), $result['early'], 'the save waits for the steps');
 	pg_assert_same(array(4, 5), $result['sent'], 'and sends the steps the plan has');
+	pg_assert_same(array(4, 5), $result['known'], 'with the ids it had read, so a step another tab added stays');
 	pg_assert_true($result['addAfter'], 'a step can be added once they are read');
 	pg_assert_same(array('ws_personal_plan_roadmap'), $result['after'], 'steps that could not be read are not overwritten');
 	pg_assert_same(null, $result['saved'], 'the plan itself is saved');

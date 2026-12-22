@@ -106,6 +106,18 @@ function test_workspace_personal_plan_step_save_writes_the_mark_the_drawer_shows
 	pg_assert_same(0, ws_personal_plan_step_done_at($orphan_done, false, $now, $live), 'and cleared from it');
 }
 
+// Two tabs of one plan: the save of the one opened first removes what was
+// removed in it, not the step the other tab added since.
+function test_workspace_personal_plan_step_save_keeps_what_another_tab_added()
+{
+	pg_assert_same(array('removed' => array(2), 'others' => array(9)), ws_personal_plan_steps_left_out(array(1, 2, 9), array(1, 0), array(1, 2)));
+	pg_assert_same(array('removed' => array(), 'others' => array(1, 2)), ws_personal_plan_steps_left_out(array(1, 2), array(0), array()), 'a drawer that read none removes none');
+	pg_assert_same(array('removed' => array(2, 9), 'others' => array()), ws_personal_plan_steps_left_out(array(1, 2, 9), array(1), null), 'nothing said: the list is all there is');
+
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	pg_assert_contains("isset(\$request['known']) ? (array) \$request['known'] : null", $actions, 'the ids read reach the save');
+}
+
 // Every read of the steps starts from a plan the gate let through, and only
 // the owner changes them.
 function test_workspace_personal_plan_steps_are_read_through_the_gate()
