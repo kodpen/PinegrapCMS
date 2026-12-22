@@ -33,7 +33,7 @@ function file_copies_send_once_function($src, $header)
 	$start = strpos($src, $header);
 	pg_assert_true($start !== false, $header . ' is there');
 	$end = strpos($src, "\n    function ", (int) $start + strlen($header));
-	return (string) substr($src, (int) $start, ($end === false) ? null : $end - $start);
+	return (string) substr($src, (int) $start, ($end === false) ? strlen($src) : $end - $start);
 }
 
 // One conversion at a time: the flag is checked first, a press of one of the

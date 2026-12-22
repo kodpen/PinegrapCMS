@@ -33,7 +33,7 @@ function workspace_composer_menu_test_function($source, $name)
 	pg_assert_true($from !== false, $name . '() is in workspace.js');
 	$to = strpos($source, "\n    function ", $from + 10);
 
-	return substr($source, $from, $to === false ? null : $to - $from);
+	return substr($source, $from, $to === false ? strlen($source) : $to - $from);
 }
 
 // Runs a JavaScript expression over the cut function; null without Node.

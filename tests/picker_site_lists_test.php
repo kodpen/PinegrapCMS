@@ -33,7 +33,7 @@ function picker_site_lists_test_member($source, $head)
 
 	$end = strpos($source, 'Editor.prototype.', $start + strlen($head));
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_picker_site_lists_canvas_kinds()

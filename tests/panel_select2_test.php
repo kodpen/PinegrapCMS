@@ -22,7 +22,7 @@ function panel_select2_test_header_source()
 	$start = strpos($source, 'function output_control_panel_header_includes(');
 	pg_assert_true($start !== false, 'header function found');
 	$end = strpos($source, "\nfunction ", $start + 1);
-	return substr($source, $start, $end === false ? null : $end - $start);
+	return substr($source, $start, $end === false ? strlen($source) : $end - $start);
 }
 
 function test_panel_header_loads_no_select2()

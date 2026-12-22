@@ -46,7 +46,7 @@ function _api_catalog_binned_handler_source($file, $function)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_api_catalog_updates_refuse_a_binned_record_before_any_write()
