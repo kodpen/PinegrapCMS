@@ -1,0 +1,35 @@
+---
+name: panel-printed-pages
+description: Ctrl+P / save as PDF of any panel screen or guest paper — the print block of backend.src.css, lists as tables, the dark panel, traps of Chromium's page breaks, how to look at a printed page
+---
+
+## What does a panel screen print?
+- Its content alone: the print block at the end of `assets/css/backend.src.css` ("A panel screen on paper") hides the rail, the button bar, buttons, toolbars, the assistant and toasts, releases scroll boxes and keeps rows, charts and cards whole. A chosen filter chip (`.btn-check` with its box ticked) stays, so the paper says what was filtered.
+- A dark panel still prints its pale text on white: charts and tokens read `data-bs-theme`, so a style alone does not turn it light. It needs a script on `beforeprint` / `afterprint` that every panel screen loads.
+- A new screen needs nothing of its own. A new fixed bar or button outside `.btn` is added to the block's first rule.
+
+## Why does the block undo the phone cards of a list?
+- An A4 or Letter page is about 718 CSS px wide, under the 767.98 px step: every phone rule applies on paper, and Orders printed one card per row. The block makes the list table and `.wsf-flow-table` tables again; a new phone rule that turns a table into cards needs its undoing there.
+- The cards' `overflow-wrap: anywhere` counts a cell as one letter wide: names and e-mails printed as columns of letters until the block set `break-word`.
+- Chromium makes a wide page smaller only to about 1.6 times, then cuts: Products (16 columns) lost its last ones. A list of 12 columns or more prints in 11 px letters.
+
+## Which page-break traps cost time?
+- A `.card.h-100` moved to the next sheet keeps the height it had: with `overflow: hidden` its text was cut, without it the next cards were drawn over it (Bookings, a full day). On paper `height: auto`.
+- Rows inside a flex box (`.row`, a report frame) count short beside a repeated `<thead>`: the next part is drawn over the last rows. On paper such a box is `display: block`.
+- A button inside `<thead>` is left out of the repeated heading: `display: contents` on it.
+- `tfoot` repeats on every sheet and reads as that sheet's total: `table-row-group`.
+- Room under the last card (`.mb-12`, `mt-5`) makes an empty last sheet or one with three lines (Bookings day; the payment lines of `print_order.php`).
+- `position: fixed` is drawn again on every sheet.
+- In `@layer custom` an `!important` beats the later utilities layer; an unlayered `!important` loses to it.
+
+## The site's editing bar?
+- `#software_toolbar`, the button box and the SEO panel are hidden in print from `pg_seo_page_toolbar()`'s style (`seo.php`), which every page with the bar carries. A visitor never has it.
+
+## Guest papers?
+- Tickets, the booking page and My Bookings load `backend.min.css`: the same block serves them. `erp_quote.php` and `cart_quote.php` have their own block in `assets/css/cart_quote.css`: the empty signature box stays (signed by pen), buttons go. The quote's title carries its number: the browser names the PDF after it.
+
+## How is a printed page checked?
+- Playwright `page.pdf({ preferCSSPageSize: true, printBackground: false, margin: 0.4in })` from a dark window, once A4 and once Letter, then look at the pages as pictures. `printBackground: false` is the print dialog's default. The sandbox serves the built bundles: build, print, `git checkout` them.
+- `tests/panel_print_page_test.php` pins the rules (#PRNUM).
+
+Related: docs/memory/ui/print-views-light-paper.md, docs/memory/designer/site-printed-pages.md

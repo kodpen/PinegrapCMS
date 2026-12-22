@@ -50556,3 +50556,309 @@ html.pg-light-draw .pg-health-flow-bloom {
   display: none !important;
 }
 }
+
+/* A panel screen on paper (Ctrl+P, save as PDF): the content alone, in the
+   light scheme (backend.src.js, "Paper is light"). A portrait page is about
+   718 px wide, so the rules for a narrow window hold here too; the list
+   table leaves them to the screen and stays a table. */
+@layer custom {
+  @media print {
+    /* What is only there to be pressed, and what floats over the window: a
+       fixed box is drawn again on every sheet. */
+    .pg-skip-link,
+    #button_bar,
+    .pg-toolbar,
+    .pg-seg,
+    .btn:not(.btn-check:has(:checked)),
+    .pg-button,
+    .pg-icon-button,
+    .btn-close,
+    .chip-dismiss,
+    .cke_top,
+    .cke_bottom,
+    .ws-nb-tabs,
+    .ws-composer,
+    .ws-channels-toggle,
+    .ws-board-add,
+    .ws-mt-group-toggle > .bi,
+    .position-sticky.order-3,
+    .pg-list-table-bar,
+    .pg-list-table-details,
+    .pg-list-table-grid > * > tr > :is([data-pg-col="actions"], .pg-list-table-card-more),
+    .software-content dialog,
+    body > dialog,
+    .pg-assistant,
+    .toast-container,
+    .tooltip {
+      display: none !important;
+    }
+    /* The rail and the top bar are not printed; nor is the room they take. */
+    .software-container,
+    .software-container.expanded {
+      display: block;
+    }
+    html,
+    body,
+    .software-content {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      background: none !important;
+    }
+    .software-content,
+    #content {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    /* Of the top bar only the screen's name is printed. */
+    .software-navbar {
+      display: block !important;
+      position: static !important;
+      height: auto;
+    }
+    #header {
+      display: block !important;
+      position: static !important;
+      height: auto !important;
+      background: none !important;
+    }
+    #header > :not(.pg-navhead) {
+      display: none !important;
+    }
+    #header > .pg-navhead {
+      display: block !important;
+      padding: 0 0 8px;
+    }
+    #header .pg-navhead-title {
+      font-size: var(--pg-text-status-title);
+      font-weight: var(--pg-weight-title);
+      color: var(--pg-fg-body);
+      max-width: none;
+      overflow: visible;
+      white-space: normal;
+    }
+    #header .pg-navhead-desc,
+    .pg-phone-head,
+    .pg-phone-name {
+      display: none !important;
+    }
+    /* A box that scrolls shows all it holds. What is still wider than the
+       sheet makes the browser print the page smaller, never cut. */
+    .pg-list-table,
+    .pg-list-table-scroll,
+    .pg-report-frame,
+    .pg-report-frame-body,
+    .table-responsive,
+    .card,
+    .card-body,
+    .pg-card,
+    .ws-app,
+    .ws-pane,
+    .ws-board-wrap,
+    .ws-cb-cols {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    .card,
+    .pg-card,
+    .pg-list-table {
+      box-shadow: none !important;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+    .pg-list-table {
+      display: block;
+      min-height: 0;
+    }
+    .position-sticky,
+    .sticky-top,
+    thead th {
+      position: static !important;
+    }
+    /* A card stretched to its row keeps, on the next sheet, the height it had
+       before, and the cards after it are drawn over its last rows. */
+    .card.h-100 {
+      height: auto !important;
+    }
+    /* The room kept under a screen's last card for the floating buttons
+       makes an empty sheet of its own. */
+    .mb-12 {
+      margin-bottom: 1rem !important;
+    }
+    .pg-bookings-week {
+      display: block;
+    }
+    /* A row, a figure and a chart stay in one piece; a table's heading row
+       comes back on every sheet. */
+    thead {
+      display: table-header-group;
+    }
+    /* The totals row closes the table; repeated, it would read as the total
+       of each sheet. */
+    tfoot {
+      display: table-row-group;
+    }
+    tr,
+    .list-group-item,
+    canvas,
+    img,
+    svg,
+    .form-field:not(:has(.form-field, iframe, textarea)),
+    :is(.card, .pg-card, .pg-kpi):not(:has(table, .list-group-item, input, select, textarea, .card)) {
+      break-inside: avoid;
+    }
+    h1,
+    h2,
+    h3,
+    .card-header,
+    .pg-report-frame-head {
+      break-after: avoid;
+    }
+    canvas,
+    img {
+      max-width: 100% !important;
+    }
+    /* The words of a sort button were left out of the repeated heading row:
+       only text of the cell itself is drawn again. */
+    :is(.pg-sort-btn, .pg-list-table-sort) {
+      display: contents !important;
+    }
+    .pg-report-table :is(th, td) {
+      height: auto;
+      min-width: 0 !important;
+      overflow-wrap: normal !important;
+      word-break: normal !important;
+      padding: 5px 6px;
+    }
+    .pg-report-table > thead th {
+      white-space: normal !important;
+    }
+    /* Beside a repeated heading row a flex box counts its height short and
+       the next part is drawn over the last rows. */
+    .pg-report-frame,
+    .pg-report-frame-body,
+    #content .row:has(> * .pg-report-frame),
+    #content .row > :has(> .pg-report-frame) {
+      display: block;
+    }
+    /* A long text field is as tall as its text. */
+    textarea {
+      height: auto !important;
+      field-sizing: content;
+    }
+    /* A portrait sheet is narrower than a phone's breakpoint, where a list
+       turns into cards: on paper it is a table again. */
+    :is(.pg-list-table-grid, .wsf-flow-table) {
+      display: table !important;
+      width: 100% !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > thead {
+      display: table-header-group !important;
+      position: static !important;
+      clip: auto !important;
+      clip-path: none !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > tbody {
+      display: table-row-group !important;
+      width: auto !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr:not([hidden]) {
+      display: table-row !important;
+      width: auto !important;
+      background: none !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr > :is(th, td):not([hidden], [data-pg-col="actions"], .pg-list-table-card-more) {
+      display: table-cell !important;
+      width: auto !important;
+      min-height: 0 !important;
+      border-bottom: 1px solid var(--pg-list-table-line, var(--pg-border-color-translucent)) !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > tbody > tr > td::before {
+      content: none !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.text-end {
+      text-align: end !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.text-center {
+      text-align: center !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr > * {
+      position: static !important;
+      height: auto !important;
+      padding: 4px 6px !important;
+      white-space: normal !important;
+      overflow-wrap: break-word !important;
+    }
+    /* A browser makes a wide page smaller only so far, and cuts the rest: a
+       list of many columns has closer columns and smaller letters. */
+    .pg-list-table-grid:has(> thead > tr > th:nth-child(12 of :not([hidden]))) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+      padding: 3px 3px !important;
+      font-size: 11px !important;
+      line-height: 1.3 !important;
+    }
+    .pg-list-table-grid > tbody > tr > td time {
+      white-space: nowrap;
+    }
+    .pg-list-table-grid > tbody > tr > td :is(.text-nowrap, .pg-cell-truncate, .pg-orders-clip) {
+      max-width: none;
+      overflow: visible;
+      white-space: normal !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.pg-list-col-image :is(img, svg) {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    /* An order line prints no picture: the name takes that column too. */
+    .pg-line-name {
+      grid-column: 1 / span 2;
+    }
+    /* The Workspace: a conversation at its whole length, a task board's
+       columns side by side, a calendar's and the plan's words in full. */
+    .ws-app,
+    .ws-app:not(:has(.ws-home)) {
+      display: block;
+      position: static !important;
+      height: auto !important;
+      min-height: 0;
+    }
+    .ws-app .ws-center,
+    .ws-app .ws-pane-row,
+    .ws-app .ws-pane {
+      display: block;
+      height: auto !important;
+    }
+    .ws-app .ws-pane[hidden] {
+      display: none;
+    }
+    /* A bar's fill or a switch's state is its colour alone, and a browser
+       leaves backgrounds off the paper unless told otherwise. */
+    :is(.ws-cal-span, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ws-msg {
+      break-inside: avoid;
+    }
+    .ws-cb-cols {
+      display: grid !important;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    }
+    .ws-cb-cols > .ws-cb-col {
+      display: flex !important;
+      width: auto !important;
+    }
+    .ws-board {
+      min-width: 0;
+    }
+    .ws-board :is(.ws-board-head, .ws-board-person) {
+      position: static;
+    }
+    :is(.ws-board-item, .ws-board-person b),
+    :is(.ws-cal-task, .ws-cal-event, .ws-cal-channel):not(.ws-cal-span),
+    .ws-cal-task:not(.ws-cal-span) > .ws-cal-task-title {
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}
