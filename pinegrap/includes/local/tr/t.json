@@ -9812,6 +9812,7 @@
     "The user accounts and contacts with this address are found, with the records tied to them. A contact or user can also be opened here from its own screen.": "Bu adresi taşıyan kullanıcı hesapları ve kişiler, onlara bağlı kayıtlarla birlikte bulunur. Bir kişi ya da kullanıcı kendi ekranından da buraya açılabilir.",
     "The user could not be found.": "Kullanıcı bulunamadı.",
     "The user could not be saved.": "Kullanıcı kaydedilemedi.",
+    "The user has been created, but the e-mail could not be sent. Pass this link on to set a password; it works once, for 24 hours.": "Kullanıcı oluşturuldu, ancak e-posta gönderilemedi. Parola belirlemesi için bu bağlantıyı iletin; bir kez, 24 saat boyunca çalışır.",
     "The user has been created, but the e-mail could not be sent. The user can set a password with \"Forgot password\" on the sign-in page.": "Kullanıcı oluşturuldu, ancak e-posta gönderilemedi. Kullanıcı giriş sayfasındaki \"Parolamı Unuttum\" ile parola belirleyebilir.",
     "The user has been created. ": "Kullanıcı oluşturuldu. ",
     "The user has been deleted.": "Kullanıcı silindi.",
