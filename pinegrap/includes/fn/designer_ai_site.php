@@ -932,6 +932,51 @@ function _pg_dai_site_folder_make($name, $parent, $access, $user_id)
 }
 
 /**
+ * The answer to an add_folder whose name a folder right under the site's
+ * root has: that folder when it opens to the same people, else an error;
+ * null when there is none. A folder that is there is never changed, so
+ * what it holds stays as closed as it was. Pure but for lang().
+ *
+ * @param array      $add    pg_design_ai_site_check()'s add
+ * @param array|null $folder {id, name, access, binned: it is the Recycle Bin}
+ * @return array|null
+ */
+function pg_design_ai_site_folder_there($add, $folder)
+{
+    if (!$folder) {
+        return null;
+    }
+
+    if (!empty($folder['binned']) || ((string) $folder['access'] !== $add['access'])) {
+        return array('ok' => false, 'error' => lang(array('string' => 'The site has a folder “{var:1}” open to other people; it was not changed. Give the new folder another name.', 'vars' => array((string) $folder['name']))));
+    }
+
+    return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'home_key' => '', 'email_pages' => array(),
+        'folders' => array(array('key' => 'folder', 'folder_id' => (int) $folder['id'], 'label' => (string) $folder['name'])),
+        'note' => lang('The site has this folder already; nothing was added.'));
+}
+
+// The folder of a name right under the site's root, for
+// pg_design_ai_site_folder_there(); one with no access of its own has the
+// root's. Null when there is none.
+function _pg_dai_site_root_folder($name)
+{
+    $folder = db_item("SELECT f.folder_id AS id, f.folder_name AS name, r.folder_access_control_type AS root_access, f.folder_access_control_type AS access
+        FROM folder AS f JOIN folder AS r ON r.folder_id = f.folder_parent
+        WHERE r.folder_id = (SELECT MIN(folder_id) FROM folder WHERE folder_parent = '0') AND f.folder_name = '" . e($name) . "' ORDER BY f.folder_id LIMIT 1");
+
+    if (!is_array($folder)) {
+        return null;
+    }
+
+    if ((string) $folder['access'] === '') {
+        $folder['access'] = $folder['root_access'];
+    }
+
+    return $folder + array('binned' => pg_folder_binned((int) $folder['id']));
+}
+
+/**
  * An addition opened for the Studio at Apply: checked again (what the
  * browser sends is not trusted), cut as a template and opened the way a
  * design template opens. The kit's folders a site already has (site ›
@@ -993,8 +1038,14 @@ function pg_design_ai_site_prepare($add, $user)
         $tpl = pg_design_ai_site_template($check['add'], $src);
     }
 
-    // What the design has open already is not added again.
-    if ($kind !== 'folder') {
+    if ($kind === 'folder') {
+        $there = pg_design_ai_site_folder_there($check['add'], _pg_dai_site_root_folder($check['add']['name']));
+
+        if ($there !== null) {
+            return $there;
+        }
+    } else {
+        // What the design has open already is not added again.
         $tpl = pg_design_ai_site_link_held($tpl, $held);
 
         $nothing = pg_design_ai_site_nothing($tpl, $kind);

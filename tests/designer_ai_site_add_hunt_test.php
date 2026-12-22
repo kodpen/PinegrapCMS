@@ -113,3 +113,21 @@ function test_designer_ai_site_add_hunt_the_kit_folders_are_found_again()
 
 	pg_assert_same(0, pg_design_ai_site_kit_home($defs, array($folder(5, 'site', 'public')))['id'], 'an empty one is the template\'s to take again');
 }
+
+function test_designer_ai_site_add_hunt_a_folder_there_is_not_changed()
+{
+	$add = pg_design_ai_site_check(array('op' => 'add_folder', 'name' => 'Belgeler', 'access' => 'public'), false)['add'];
+
+	pg_assert_same(null, pg_design_ai_site_folder_there($add, null), 'none of the name: it is made');
+
+	$private = pg_design_ai_site_folder_there($add, array('id' => 9, 'name' => 'Belgeler', 'access' => 'private', 'binned' => false));
+	pg_assert_false($private['ok'], 'a folder kept to the staff is not opened to everyone');
+	pg_assert_contains('Belgeler', $private['error']);
+
+	$same = pg_design_ai_site_folder_there($add, array('id' => 9, 'name' => 'Belgeler', 'access' => 'public', 'binned' => false));
+	pg_assert_true($same['ok']);
+	pg_assert_same(array(array('key' => 'folder', 'folder_id' => 9, 'label' => 'Belgeler')), $same['folders'], 'it is the folder the page settings offer');
+	pg_assert_same('The site has this folder already; nothing was added.', $same['note']);
+
+	pg_assert_false(pg_design_ai_site_folder_there($add, array('id' => 9, 'name' => 'Belgeler', 'access' => 'public', 'binned' => true))['ok'], 'the Recycle Bin is not taken for a folder');
+}
