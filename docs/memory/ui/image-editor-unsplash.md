@@ -12,6 +12,7 @@ module: image_editor
 ## What does a picked photo become?
 - Architect (2026-11-26): a picture layer that keeps the address the API returned, not a `files` row: the one exception to "an inserted picture is its own files row", because the API guidelines ask for hotlinking.
 - `M.unsplashLayer()`: in the middle of the view, at most 60 % of it, `credit` {source `unsplash`, name, profile, page} and `alt`. The download address is called once, by the dialog, when the photo is picked.
+- Picked while a canvas crop is open (Import's menu over Crop), the crop is applied first, as another tool keeps it; before, the switch to Select went past `pickTool()` and the box was thrown away.
 - Its panel (the picture type's `panel`, first) shows "Photo by {name} on Unsplash", the name linking to the profile and Unsplash to the photo's page; `M.pictureCredit()` shows only a credit whose links are on `https://unsplash.com`.
 - A save's pictures skip it (its src is no `data:` address); the saved PNG is a new composed picture, the site's file as any save.
 
