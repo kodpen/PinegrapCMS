@@ -2192,6 +2192,8 @@
     "A new arrival is shown on the home page.": "Yeni gelenler ana sayfada gösterilir.",
     "A new article is waiting for review": "Yeni bir haber inceleme bekliyor",
     "A new ballet about a frozen lake and the dancers who wake it, with a score played live.": "Donmuş bir göl ve onu uyandıran dansçılar üzerine, müziği canlı çalınan yeni bir bale.",
+    "A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in this currency instead of {var:1}. Enter the new prices yourself.": "Yeni bir ana para birimi hiçbir tutarı çevirmez: ürün fiyatları, kargo ücretleri, teklifler, hediye kartı bakiyeleri ve verilmiş siparişler rakamlarını korur ve {var:1} yerine bu para biriminde okunur. Yeni fiyatları siz girin.",
+    "A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in {var:1} instead of {var:2}. Enter the new prices yourself.": "Yeni bir ana para birimi hiçbir tutarı çevirmez: ürün fiyatları, kargo ücretleri, teklifler, hediye kartı bakiyeleri ve verilmiş siparişler rakamlarını korur ve {var:2} yerine {var:1} olarak okunur. Yeni fiyatları siz girin.",
     "A new berth request": "Yeni bir bağlama talebi",
     "A new beta every week through TestFlight and Google Play testing, so you see the app grow.": "TestFlight ve Google Play testiyle her hafta yeni bir beta; uygulamanın büyüdüğünü görürsünüz.",
     "A new booking enquiry": "Yeni bir konser talebi",

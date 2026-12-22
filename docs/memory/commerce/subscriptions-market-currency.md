@@ -15,10 +15,13 @@ module: subscriptions, subscription_renewal
 - Renewal orders written before stay as they are: an invoice may already stand on them.
 - The renewal's affiliate commission is the recurring profile's amount, already in base (`subscriptions-affiliate-commission.md`); it does not read the renewal's rate.
 
-## What is left?
-- The price notice (`pg_subscription_price_amount()`) compares the line price with `products.price` in base; for a subscription in another currency it reads two currencies as one. Not changed here.
+## What when the store's base currency moved since?
+- The first order says nothing (`charged_currency` '', the base of its day) while the card is still charged in `subscriptions.currency`: `pg_subscription_renewal_charged_code()` takes the order's own currency, else the subscription's, so the renewal order is kept in the currency charged at the day's rate. Before, a 1.000,00 TRY renewal on a store moved to EUR was written as 1.000,00 EUR.
+
+## Is it told of price changes?
+- No: `products.price` is in base, so `pg_subscription_price_comparable()` lets only a subscription in the base currency be compared; any other keeps its amount, and a notice written for it earlier is neither charged nor shown. Before, a 20,00 EUR subscription of a 1.000,00 TRY product was told, and 14 days later charged, 1.000,00 EUR.
 
 ## Tested?
-- `tests/subscriptions_test.php` (`test_subscription_of_a_market_order_is_in_the_order_currency`), `tests/subscriptions_renewal_test.php` (`test_subscription_renewal_order_keeps_the_first_order_currency`: the day's rate, 0 written, base unchanged).
+- `tests/subscriptions_test.php` (`test_subscription_of_a_market_order_is_in_the_order_currency`), `tests/subscriptions_renewal_test.php` (`test_subscription_renewal_order_keeps_the_first_order_currency`: the day's rate, 0 written, base unchanged), `test_subscription_renewal_order_after_the_base_currency_moved`, `test_subscription_price_in_another_currency_is_no_price_change`.
 
 Related: commerce/subscriptions-renewal.md, commerce/markets-overview.md, commerce/order-currency-screens.md
