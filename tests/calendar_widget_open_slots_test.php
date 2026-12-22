@@ -89,7 +89,7 @@ function test_calendar_picker_twin_matches_the_site()
 
 function test_calendar_reserve_twin_matches_the_site()
 {
-	$site = pg_sw_calendar_reserve_form_html('/pinegrap/reserve_calendar_event.php', '', '/event?id=4', 12, 4, 2, 'Book a "seat"');
+	$site = pg_sw_calendar_reserve_form_html('/pinegrap/reserve_calendar_event.php', '', '/event?id=4', 12, 4, 2, 'Book a "seat"', true);
 	pg_assert_contains('name="calendar_event_id" value="4"', $site);
 	pg_assert_contains('>Book a &quot;seat&quot;</button>', $site, 'the label is escaped');
 

@@ -18,6 +18,8 @@
 
 include('init.php');
 
+pg_shop_off_refuse();
+
 validate_token_field();
 
 // The id is stored in the session and reused in later SQL, so keep it an

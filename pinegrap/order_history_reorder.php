@@ -18,6 +18,8 @@
 
 include('init.php');
 
+pg_shop_off_refuse();
+
 validate_token_field();
 
 // An id sent as an array counts as not given (it would read as order 1).
