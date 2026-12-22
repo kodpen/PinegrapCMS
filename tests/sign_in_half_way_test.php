@@ -131,3 +131,19 @@ PHP;
 	$begin = substr($src, (int) strpos($src, 'function pg_market_cart_display_begin()'), 200);
 	pg_assert_true(strpos($begin, 'pg_cart_follow_sign_in();') !== false, 'every cart and checkout page asks before it draws');
 }
+
+// ── The draft of a form in steps ───────────────────────────────────────
+
+function test_half_way_form_draft_belongs_to_its_person()
+{
+	// A member's answers stayed in the tab after the sign-out and filled the
+	// form for the next person on the same computer.
+	$html = _pg_cf_steps_progress_html(array(array('title' => 'One'), array('title' => 'Two')), 'pg-cf-draft:form:7');
+	pg_assert_true(strpos($html, 'data-pg-draft="pg-cf-draft:form:7" data-pg-draft-person="0"') !== false, 'the page says whose draft it may show');
+	pg_assert_true(strpos(_pg_cf_steps_progress_html(array(array('title' => 'One'), array('title' => 'Two'))), 'data-pg-draft-person') === false, 'nothing where no draft is kept');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
+	pg_assert_true(strpos($src, 'who:who,v:{}') !== false, 'the draft names its person');
+	pg_assert_true(strpos($src, '((d.who||"0")!=="0"&&d.who!==who))return null;') !== false, 'an account\'s draft is shown to that account only');
+	pg_assert_true(strpos($src, 'if(draft&&(draft.who||"0")!==who)save();') !== false, 'a guest\'s draft becomes the account\'s at the sign-in');
+}
