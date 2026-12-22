@@ -42,5 +42,5 @@ pg_page_shell([
         </div>
     </div>
 </main>
-' . ws_screen_assets($viewer, 'calendar') .
+' . ws_screen_assets($viewer, 'calendar', array('site_calendars' => ws_site_calendars_switch($viewer))) .
 output_footer();

@@ -33950,11 +33950,14 @@
         clear(root);
 
         var query = params();
+        // The site's calendars as a layer: only for a reader who may open one
+        // of them, off until switched on (kept with My calendar's switch).
+        var siteWords = (window.PGWsMyCalendar && CFG.site_calendars) || null;
         var state = {
             month: /^\d{4}-\d{2}$/.test(query.month || '') ? query.month : '',
             person_id: parseInt(query.person || 0, 10) || 0,
             department_id: 0,
-            show: { tasks: true, talk: true, events: true },
+            show: { tasks: true, talk: true, events: true, site: !!siteWords && window.PGWsMyCalendar.siteLayer() },
             priority: '',
             status: 'all',
             agents: query.agents === '1'
@@ -34022,16 +34025,44 @@
         var title = el('h2', 'ws-cal-title pg-title-section');
         bar.appendChild(title);
 
-        var shows = formParts.seg(t('calendar_shows'), [['tasks', t('tasks')], ['talk', t('conversations')], ['events', t('plan_items')]], function (key) {
+        var shows = formParts.seg(t('calendar_shows'), [['tasks', t('tasks')], ['talk', t('conversations')], ['events', t('plan_items')]].concat(siteWords ? [['site', siteWords.label]] : []), function (key) {
             state.show[key] = !state.show[key];
             shows.items[key].setAttribute('aria-pressed', state.show[key] ? 'true' : 'false');
+
+            if (key === 'site') {
+                window.PGWsMyCalendar.keepSiteLayer(state.show.site);
+
+                // Its events are read only while it is on.
+                if (state.show.site) {
+                    load();
+                    return;
+                }
+            }
+
             draw();
         }, 'ws-bar-shows');
 
-        [['tasks', 'bi-check2-square'], ['talk', 'bi-chat-dots'], ['events', 'bi-calendar-event']].forEach(function (option) {
+        [['tasks', 'bi-check2-square'], ['talk', 'bi-chat-dots'], ['events', 'bi-calendar-event'], ['site', 'bi-globe2']].forEach(function (option) {
+            if (!shows.items[option[0]]) {
+                return;
+            }
+
             shows.items[option[0]].insertBefore(icon(option[1], ''), shows.items[option[0]].firstChild);
-            shows.items[option[0]].setAttribute('aria-pressed', 'true');
+            shows.items[option[0]].setAttribute('aria-pressed', state.show[option[0]] ? 'true' : 'false');
         });
+
+        if (siteWords) {
+            shows.items.site.title = siteWords.help;
+        }
+
+        // A day's events that are switched on: the site's by their own
+        // switch, every other one by Plan items.
+        function shownEvents(day) {
+            return day.events.filter(function (event) {
+                return (event.kind === 'site') ? state.show.site : state.show.events;
+            });
+        }
+
         bar.appendChild(shows.node);
 
         bar.appendChild(el('div', 'pg-toolbar-grow'));
@@ -34108,7 +34139,9 @@
             var mine = ++loadSerial;
             var askedMonth = state.month;
 
-            api('ws_calendar', { month: state.month, person_id: state.person_id, department_id: state.department_id, agent_channels: state.agents ? 'only' : '' }).then(function (result) {
+            (state.show.site
+                ? api('ws_site_calendars', { calendar: 'work', month: state.month, person_id: state.person_id, department_id: state.department_id, agent_channels: state.agents ? 'only' : '' })
+                : api('ws_calendar', { month: state.month, person_id: state.person_id, department_id: state.department_id, agent_channels: state.agents ? 'only' : '' })).then(function (result) {
                 // The calendar read what its cell of the Workspace list counted.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
                     window.PGWsSide.notices('calendar', result.cell_notices, result.menu_notices);
@@ -34309,29 +34342,36 @@
                         shown++;
                     });
 
-                    if (state.show.events) {
-                        day.events.forEach(function (event) {
-                            if (shown >= limit) {
-                                hidden++;
-                                return;
-                            }
+                    shownEvents(day).forEach(function (event) {
+                        if (shown >= limit) {
+                            hidden++;
+                            return;
+                        }
 
-                            var item = el('div', 'ws-cal-event ws-kind-' + event.kind, (event.time ? event.time + ' ' : '') + event.title);
-                            item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '');
+                        // One of the site's opens its own screen.
+                        var linked = (event.kind === 'site') && !!event.url;
+                        var item = el(linked ? 'a' : 'div', 'ws-cal-event ws-kind-' + event.kind, (event.time ? event.time + ' ' : '') + event.title);
 
-                            // An event from the reader's own calendar: read-only, theirs alone.
-                            if (event.readonly) {
-                                item.insertBefore(icon('bi-calendar2-heart', 'me-1'), item.firstChild);
-                            }
+                        if (linked) {
+                            item.href = event.url;
+                            item.addEventListener('click', function (clicked) { clicked.stopPropagation(); });
+                        }
 
-                            if (event.meeting_url) {
-                                item.insertBefore(icon('bi-camera-video', 'me-1'), item.firstChild);
-                            }
+                        item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '');
 
-                            cell.appendChild(item);
-                            shown++;
-                        });
-                    }
+                        // An event from the reader's own calendar: read-only, theirs alone;
+                        // one of the site's has the globe of its switch.
+                        if (event.readonly) {
+                            item.insertBefore(icon(event.kind === 'site' ? 'bi-globe2' : 'bi-calendar2-heart', 'me-1'), item.firstChild);
+                        }
+
+                        if (event.meeting_url) {
+                            item.insertBefore(icon('bi-camera-video', 'me-1'), item.firstChild);
+                        }
+
+                        cell.appendChild(item);
+                        shown++;
+                    });
 
                     if (state.show.tasks) {
                         day.tasks.filter(taskShown).forEach(function (task) {
@@ -34407,30 +34447,28 @@
                 });
             }
 
-            if (state.show.events) {
-                day.events.forEach(function (event) {
-                    var item = {
-                        icon: el('span', 'ws-cal-event-dot ws-kind-' + event.kind),
-                        title: event.title,
-                        time: event.time || '',
-                        sub: event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + ((event.people || []).length ? ' · ' + peopleNames(event.people) : '')
+            shownEvents(day).forEach(function (event) {
+                var item = {
+                    icon: el('span', 'ws-cal-event-dot ws-kind-' + event.kind),
+                    title: event.title,
+                    time: event.time || '',
+                    sub: event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + ((event.people || []).length ? ' · ' + peopleNames(event.people) : '')
+                };
+
+                // A booking opens on the agenda, a site event on its
+                // screen; the reader's own iCal layer has nothing to open.
+                if (event.url) {
+                    item.href = event.url;
+                } else if (!event.readonly) {
+                    item.open = function () {
+                        api('ws_event_get', { event_id: event.id }).then(function (result) {
+                            eventForm(result.event, {}, load);
+                        }).catch(fail);
                     };
+                }
 
-                    // A booking opens on the agenda; the reader's own iCal
-                    // layer has no plan item behind it to open.
-                    if (event.url) {
-                        item.href = event.url;
-                    } else if (!event.readonly) {
-                        item.open = function () {
-                            api('ws_event_get', { event_id: event.id }).then(function (result) {
-                                eventForm(result.event, {}, load);
-                            }).catch(fail);
-                        };
-                    }
-
-                    items.push(item);
-                });
-            }
+                items.push(item);
+            });
 
             if (state.show.talk) {
                 day.channels.forEach(function (channel) {
@@ -34533,10 +34571,14 @@
                 tasks.appendChild(row);
             });
 
-            if (day.events.length) {
-                var events = section(t('plan_items') + ' · ' + day.events.length, 'bi-calendar-event');
+            function eventSection(label, iconName, list) {
+                if (!list.length) {
+                    return;
+                }
 
-                day.events.forEach(function (event) {
+                var events = section(label + ' · ' + list.length, iconName);
+
+                list.forEach(function (event) {
                     var row = el('div', 'ws-list-row');
                     row.appendChild(el('span', 'ws-cal-event-dot ws-kind-' + event.kind));
 
@@ -34562,15 +34604,15 @@
                         }).catch(fail);
                     }
 
-                    function openBooking() {
+                    function openUrl() {
                         window.location.href = event.url;
                     }
 
                     // The reader's own calendar has no plan item behind it to
-                    // open; a booking opens on the agenda.
+                    // open; a booking opens on the agenda, a site event on its screen.
                     if (event.url) {
-                        row.addEventListener('click', openBooking);
-                        pressKeys(row, openBooking);
+                        row.addEventListener('click', openUrl);
+                        pressKeys(row, openUrl);
                     } else if (!event.readonly) {
                         row.addEventListener('click', openPlanItem);
                         pressKeys(row, openPlanItem);
@@ -34578,6 +34620,14 @@
 
                     events.appendChild(row);
                 });
+            }
+
+            // Plan items whatever the bar shows, as before; the site's events
+            // only while their switch is on.
+            eventSection(t('plan_items'), 'bi-calendar-event', day.events.filter(function (event) { return event.kind !== 'site'; }));
+
+            if (siteWords && state.show.site) {
+                eventSection(siteWords.label, 'bi-globe2', day.events.filter(function (event) { return event.kind === 'site'; }));
             }
 
             if (day.channels.length || day.talk.length) {

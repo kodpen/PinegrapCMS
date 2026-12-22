@@ -6640,6 +6640,11 @@ function ws_handle_action($action, $request)
             // Always the reader's own: no person is taken from the request.
             return ws_action_ok(ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? '') + ws_notice_cell_answer($viewer, 'my_calendar'));
 
+        // Either calendar with the site's calendars laid on it
+        // (site_calendars.php): only those the reader may open.
+        case 'ws_site_calendars':
+            return ws_action_ok(ws_site_calendars_answer($viewer, $request));
+
         // A person's own plans (personal_plans.php): theirs alone, so no
         // other id than the plan's is taken from the request.
         case 'ws_personal_plan_get':

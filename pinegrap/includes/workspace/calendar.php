@@ -89,9 +89,11 @@ function ws_calendar_weekday_heads($dates)
  * @param string|null $agent_channels '' leaves agent channels' tasks and
  *                    conversations out, include takes them too, only takes
  *                    them alone; null shows every one
+ * @param bool   $site_calendars the site's calendars the reader may open are
+ *                    laid on the days too (site_calendars.php)
  * @return array
  */
-function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent_channels = null)
+function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent_channels = null, $site_calendars = false)
 {
     $month = ws_calendar_month($month);
     $first = $month . '-01';
@@ -333,6 +335,13 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     if (($person_id === 0) || ($person_id === (int) $viewer['id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
         $days = ws_booking_calendar_place($days, ws_booking_calendar_events(pg_booking_calendar_items((int) $viewer['id'], $from_ts, $to_ts + 1)));
+    }
+
+    // ── The site's calendars, a read-only layer nobody's name is on: the
+    // person and department filters leave it as it is ──
+
+    if ($site_calendars) {
+        $days = ws_site_calendar_days($days, $viewer);
     }
 
     // ── Conversations: channels opened, and how much was said each day ──
