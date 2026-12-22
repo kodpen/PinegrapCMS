@@ -143,3 +143,10 @@ function test_market_public_labels_say_what_they_open()
 		pg_assert_true(isset($tr[$text]), $text . ': has a Turkish');
 	}
 }
+
+// The address of Sell with us says selling in Turkish too: "satın" is to buy.
+function test_market_public_sell_address_is_about_selling()
+{
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('bizimle-satis-yapin', $tr['sell-with-us'], 'the address');
+}
