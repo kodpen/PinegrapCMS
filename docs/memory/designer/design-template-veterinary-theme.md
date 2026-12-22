@@ -13,7 +13,7 @@ description: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages fo
 
 ## What did 1.3.1 change?
 - Its fonts and heading tokens (Nunito / Nunito Sans) are declared only under `[data-pg-look="playful"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
-- `rounded-pill` left the shop's Add to cart (missed in 1.2.0) and every badge: step numbers, species, Most chosen, opening days, state and life stage chips, statuses, the comment badges, the staff badges. The look's `--pg-radius-*` gives every corner; the template left the look-wins test's pending list.
+- `rounded-pill` left the shop's Add to cart (missed in 1.2.0) and every badge: step numbers, species, opening days, state and life stage chips, statuses, the comment badges, the staff badges. The look's `--pg-radius-*` gives every corner; the template left the look-wins test's pending list.
 
 ## What keeps a fixed colour, and why?
 - The emergency call (the `btn-danger` button, the `text-danger` phone icon, the account bar's `link-danger` number) keeps Bootstrap's red as the urgent cue, always with the number in words; the rating stars keep `text-warning`, with the rating in words. The e-mails keep their inline colours (a mail client reads no theme).

@@ -84,7 +84,7 @@ function test_ws_wtable_channel_reader_asks_the_channel()
 	$access = ws_wtable_channel_test_code('ws_wtable_access');
 
 	pg_assert_true(strpos($access, 'ws_wtable_home($table)') !== false && strpos($access, 'ws_wtable_home($table)') < strpos($access, 'ws_wtable_owner_present('), 'the home is asked before the owner');
-	pg_assert_contains('return ws_wtable_home_access($viewer, $table, $home);', $access);
+	pg_assert_contains('return ws_wtable_home_access($viewer, $table, $home, $shares);', $access);
 
 	$home = ws_wtable_channel_test_code('ws_wtable_home_access');
 
@@ -194,8 +194,8 @@ function test_ws_wtable_channel_lists()
 	$reached = ws_wtable_channel_test_code('ws_wtables_reached');
 
 	pg_assert_contains("array('mine', 'channels', 'shared')", $reached);
-	pg_assert_contains('ws_wtables_of_channels($viewer)', $reached);
-	pg_assert_contains('!isset($direct[(int) $share[\'table_id\']])', $reached, 'a table reached without a share is not "shared with me"');
+	pg_assert_contains('ws_wtables_of_channels($viewer, $shares)', $reached);
+	pg_assert_contains('isset($direct[$table_id]) ? null : ws_wtable_share_reach(', $reached, 'a table reached without a share is not "shared with me"');
 
 	$binned = ws_wtable_channel_test_code('ws_wtables_binned_of_channels');
 
@@ -266,7 +266,7 @@ function test_ws_wtable_channel_screen()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 
-	foreach (array("case 'table_home':", 'ws_wtable_home_set($viewer, $table, $field(\'channel\'))', 'ws_wtable_home_drawer($viewer, $table, $self_url)', 'ws_wtable_home_note($home, (string) $table[\'access\'])', "'channel', 'value'") as $needle) {
+	foreach (array("case 'table_home':", 'ws_wtable_home_set($viewer, $table, $field(\'channel\'))', 'ws_wtable_home_drawer($viewer, $table, $self_url, ', 'ws_wtable_home_note($home, (string) $table[\'access\'])', "'channel', 'value'") as $needle) {
 		pg_assert_contains($needle, $screen);
 	}
 

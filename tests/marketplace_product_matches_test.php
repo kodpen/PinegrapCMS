@@ -78,7 +78,7 @@ function product_matches_test_body($function)
 	$start = strpos($source, "\nfunction " . $function . '(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return (string) substr($source, $start, ($end === false) ? null : $end - $start);
+	return (string) substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_marketplace_product_matches_a_deleted_holder_does_not_keep_its_code()
@@ -156,7 +156,7 @@ function test_marketplace_product_matches_account_send_all_is_this_account_only(
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 	$start = strpos($source, "if (\$action === 'push_all' && \$account) {");
 	$end = ($start === false) ? false : strpos($source, "\n\tif (\$action === ", $start + 10);
-	$body = ($start === false) ? '' : (string) substr($source, $start, ($end === false) ? null : $end - $start);
+	$body = ($start === false) ? '' : (string) substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 
 	pg_assert_contains('mp_matches_send($account, null)', $body, 'the account\'s own matches are queued');
 	pg_assert_false(preg_match('/= mp_enqueue(_account)?\(/', $body) === 1, 'not through mp_enqueue(), which queues every account');

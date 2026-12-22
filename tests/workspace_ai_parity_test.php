@@ -186,7 +186,8 @@ function test_ws_ai_parity_state()
 
 // A family with a writes list holds every write route it has, and only
 // those; each write names a tool the family gives (a change kind that
-// the leave card classes) or the step that owes it, and the family's step is read from it.
+// the leave card classes), the step that owes it or the decision that leaves
+// it out, and the family's step is read from it.
 function test_ws_ai_parity_writes_listed()
 {
 	$families = ws_ai_parity();
@@ -214,6 +215,12 @@ function test_ws_ai_parity_writes_listed()
 			pg_assert_same($key, ws_ai_parity_family_of($id, $families), $key . ': ' . $id . ' is a route of the family');
 
 			if (ws_ai_parity_is_step($value)) {
+				continue;
+			}
+
+			if (ws_ai_parity_left_out($value) !== '') {
+				pg_assert_true(is_file(dirname(__DIR__) . '/docs/memory/workflow/' . ws_ai_parity_left_out($value) . '.md'), $key . ': ' . $id . ' is left out by a decision on file');
+
 				continue;
 			}
 
@@ -255,6 +262,8 @@ function test_ws_ai_parity_writes_step()
 {
 	pg_assert_same('', ws_ai_parity_writes_step(array('a' => 'propose_change:task', 'b' => 'add_task_note')));
 	pg_assert_same('PP5d', ws_ai_parity_writes_step(array('a' => 'propose_change:task', 'b' => 'PP5d')));
+	pg_assert_same('', ws_ai_parity_writes_step(array('a' => 'left_out:decisions-made-product-276')), 'a write left out on purpose waits on no step');
+	pg_assert_same('', ws_ai_parity()['plans']['step'], 'the plans family has all it is to have');
 	pg_assert_true(ws_ai_parity_is_step('PP12'));
 	pg_assert_true(!ws_ai_parity_is_step('propose_change'));
 }

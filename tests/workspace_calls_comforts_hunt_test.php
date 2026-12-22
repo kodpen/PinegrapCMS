@@ -33,7 +33,7 @@ function workspace_calls_comforts_hunt_test_js($name)
 
 	$end = strpos($source, "\n    function ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 function test_workspace_calls_comforts_hunt_the_muted_notice_unmute_is_remembered()

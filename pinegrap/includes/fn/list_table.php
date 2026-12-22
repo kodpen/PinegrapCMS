@@ -271,6 +271,11 @@ function pg_list_table_sort_columns(array $columns)
  *                    'where' only), 'branch_id' (with 'branches': the
  *                    column holding a row's id within its branch, ordered
  *                    as 'id' there but a plain column an index can serve),
+ *                    'page' (callable, for a list whose rows are not all
+ *                    in the database: ($source, $terms, $cursor, $batch) =>
+ *                    pg_list_table_page()'s answer; it then reads every
+ *                    batch, and an export hands it the picked rows as the
+ *                    source's 'selection'),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
@@ -318,6 +323,7 @@ function pg_list_table_source(array $spec)
         'created' => (string) ($spec['created'] ?? ''),
         'rows' => $spec['rows'] ?? null,
         'all' => !empty($spec['all']),
+        'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
@@ -693,6 +699,11 @@ function pg_list_table_search_where(array $source, array $terms)
 function pg_list_table_page(array $source, array $terms, $cursor = null, $batch = null)
 {
     $batch = ($batch === null) ? pg_list_table_batch() : max(1, (int) $batch);
+
+    if (!empty($source['page'])) {
+        return call_user_func($source['page'], $source, $terms, $cursor, $batch);
+    }
+
     $after = ($cursor === null) ? null : pg_list_table_cursor_decode($source, $cursor);
     $search = pg_list_table_search_where($source, $terms);
     $where = '(' . $source['where'] . ')';

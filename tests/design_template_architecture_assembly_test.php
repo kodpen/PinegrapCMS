@@ -56,7 +56,7 @@ function test_architecture_assembly_template_offered()
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the studio sells nothing online');
 	pg_assert_same(4, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
-	pg_assert_same('minimal', $tpl['look']);
+	pg_assert_same('modern-sharp', $tpl['look']);
 	pg_assert_same('graphite', $tpl['palette'], 'the palette the e-mails\' graphite is made for');
 	pg_assert_same(array('newsletter'), array_keys($tpl['contact_groups']), 'the newsletter is the only contact group');
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter takes subscriptions');

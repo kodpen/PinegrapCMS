@@ -662,6 +662,8 @@ $public_pages[] = array(
                             $step(2, lang('We confirm'), lang('A librarian checks the day and answers in your account within two working days.')),
                             $step(3, lang('Come in'), lang('Collect the key at the desk; leave the room as you found it.')),
                         )),
+                        $para(lang('The group study room needs no request: pick a free hour online.'), 'mb-2'),
+                        $link(lang('Book the Group Study Room'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                     ), '', '6'),
                     $col(array(
                         $heading('h2', lang('Good to know'), 'plb-display h3 mb-3'),

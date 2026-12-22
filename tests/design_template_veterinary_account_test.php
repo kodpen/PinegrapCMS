@@ -38,7 +38,7 @@ function _test_vtac_load()
 	include $dir . '/parts.php';
 	include $dir . '/mail.php';
 	$others = array();
-	foreach (array('pages_public', 'vets', 'appointments', 'standard') as $name) {
+	foreach (array('pages_public', 'vets', 'appointments', 'shop', 'standard') as $name) {
 		$others[$name] = include $dir . '/' . $name . '.php';
 	}
 	$account = include $dir . '/account.php';
@@ -89,11 +89,11 @@ function test_veterinary_account_pages_load()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), $keys);
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', _test_vtac_page($key)['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		$p = _test_vtac_page($key);
 		pg_assert_same('private', $p['folder'], "$key: private");
 		pg_assert_same(true, $p['noindex'], "$key: noindex");
@@ -159,7 +159,7 @@ function test_veterinary_account_emails_and_menus()
 
 	// The staff area leads to both request lists and the staff's forms.
 	$staff = json_encode(_test_vtac_page('staff')['tree']);
-	foreach (array('staff_appointments', 'staff_plan_joins', 'vet_new', 'blog_new', 'staff_entry', 'inbox') as $key) {
+	foreach (array('staff_appointments', 'staff_plan_joins', 'vet_new', 'blog_new', 'staff_entry', 'place_entry', 'inbox') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area: $key");
 	}
 

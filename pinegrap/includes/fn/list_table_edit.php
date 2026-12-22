@@ -380,7 +380,7 @@ function pg_page_quick_edit_value($field, $page)
  * style unless the visual editor opens the page (its layout was built for
  * its style), the form's two fields on a custom form page only, the type
  * when the user may set the page's present type (edit_page.php writes a
- * type only then).
+ * type only then). A page sent to the Recycle Bin keeps its name.
  *
  * @param string $field   a key of pg_page_quick_edit_columns()
  * @param array  $page    a row of the list's read
@@ -396,6 +396,10 @@ function pg_page_quick_cell_editable($field, $page, $visual, $columns = array())
 
     if ($field === 'style') {
         return !$visual;
+    }
+
+    if ($field === 'name') {
+        return !pg_folder_holds_binned_row($page['page_folder'] ?? 0, pg_recycle_bin_folder_id());
     }
 
     if (($field === 'form_name') || ($field === 'form_enabled')) {
@@ -634,7 +638,14 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         return array('ok' => false, 'code' => $code, 'message' => $message);
     };
 
-    if ($field === 'name') {
+    if (($field === 'name') && pg_folder_holds_binned_row($page['page_folder'], pg_recycle_bin_folder_id())) {
+        // A page in the Recycle Bin takes no other name (Edit Page).
+        if (pg_binned_row_renamed($value, $page['page_name'], $page['page_id'], $page['page_folder'], pg_recycle_bin_folder_id())) {
+            return $refuse(pg_page_form_binned_name_text());
+        }
+
+        $value = (string) $page['page_name'];
+    } elseif ($field === 'name') {
         $clean = pg_page_form_clean_name((string) $value, (string) $page['page_type']);
 
         if ($clean['error'] !== '') {
@@ -705,7 +716,7 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         log_activity(
             lang(array(
                 'string' => 'page ({var:1}) was changed on the page list: {var:2} from "{var:3}" to "{var:4}"',
-                'vars' => array($page['page_name'], $columns[$field]['label'], $shown($was), $shown((string) $value)),
+                'vars' => array(pg_row_shown_name($page['page_name'], $page['page_id'], $page['page_folder'], pg_recycle_bin_folder_id()), $columns[$field]['label'], $shown($was), $shown((string) $value)),
             )),
             $_SESSION['sessionusername'] ?? '');
     }

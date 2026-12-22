@@ -1,6 +1,6 @@
 ---
 name: comments-widget-panel
-description: The comments widget's panel: page comment settings shared with the fixed block, display options, inner-node shortcut, the 15 page settings (pg_comment_editor_keys), save, templates
+description: The comments widget's panel: page comment settings shared with the fixed block, display options, the way there from a part, the 15 page settings (pg_comment_editor_keys), save, templates
 ---
 
 ## What does the widget's panel show?
@@ -9,7 +9,8 @@ description: The comments widget's panel: page comment settings shared with the 
 - Canvas Preview and Back to the fixed block: [[comments-widget-canvas]], [[comments-widget-conversion]]. A recent list has its own section: [[comments-widget-recent-panel]].
 
 ## How does an inner node reach the settings?
-- `_sdCommentsWidgetOf(node)` (a node inside a thread, kind `comments`, never its shared_ref) gets the "Comment settings" button on top of its panel (`_sdCommentsSettingsShortcut()`, the off warning and button) and a `bi-chat-square-text` toolbar button. Both call `_sdOpenWidgetSection(sid, 'sd-cmt-settings')`, as `_cfOpenFormSettings()` does ([[custom-form-settings-shortcut]]).
+- By the widget switch under the identity row; the thread's side opens on Comment settings ([[widget-switch-in-options]]). So does the `bi-chat-square-text` button of the element toolbar (`_sdCommentsWidgetOf(node)`).
+- While the page's comments are off, the part's panel starts with the warning and "Turn comments on" (`_sdCommentsOffNote()`).
 - A switch or the e-mail page redraws all (`_sdCommentSettingsChanged(true)`); a text box only the canvas, on change. `_setCmtVal()` schedules the live preview.
 
 ## Which page settings exist, and where do they go?

@@ -11,8 +11,8 @@
  * questions; taproom events from today on and the past ones; brewery tour
  * bookings the visitor follows from their account, with the status and
  * the brewery's answers, and private tastings booked at a free time; beer
- * packs, glassware, merch, gift cards and Beer Club terms sold in the shop
- * when the shop is on, a term opening the club's members' area; a contact
+ * packs, glassware, merch, gift cards, tasting tickets and Beer Club terms
+ * (one renewed every quarter) sold in the shop when the shop is on, a term opening the club's members' area; a contact
  * page whose messages become conversations, the News with its post page,
  * a newsletter, the sign-in and account pages, a staff area (the new beer,
  * new event, News and staff directory forms, the tour bookings), a help
@@ -26,7 +26,7 @@
  * standard.php and account.php the pages and widgets. Each is included
  * here in this one scope, in that order, and uses the variables the files
  * before it set. parts.php keeps the brewery's data in $beers, $events,
- * $tours, $packs, $gift_cards and $club_terms, so no part's return is kept
+ * $tours, $packs, $gift_cards, $tasting_tickets and $club_terms, so no part's return is kept
  * under those names.
  *
  * Opening the template gives the site the newsletter's contact group
@@ -34,7 +34,8 @@
  * (_pg_tpl_contact_groups()). With the shop on it also gets the Brewery
  * Shop groups with their products ('catalog', _pg_tpl_catalog()); a Beer
  * Club term renews the buyer's membership, which opens the club folder.
- * Only the shop pages need the shop, and the shared parts never link them.
+ * Only the shop pages need the shop; the footer links the parcel's page only
+ * while the shop is on.
  * The beers are for adults of legal drinking age: the footer, the shop
  * and the tour booking say so; the template keeps no age gate.
  *
@@ -47,15 +48,17 @@
  * it at once. Its Status is an office-use-only field the staff change in
  * the control panel; the messages under it are the page's comments,
  * mailed to the visitor and to the brewery. A private tasting is a booking
- * service; the template keeps no tour capacity per slot and sells no
- * event tickets.
+ * service; the template keeps no tour capacity per slot. The shop's
+ * tasting tickets are for any evening the taproom is open, not for one event.
  *
  * The calendar page lays out the month of the site's Calendars, where the
  * brewery adds its tastings and events; each opens the calendar's event
  * page. The home page carries the taproom's reviews on Google (the Google
  * Reviews widget), which show once Google Reviews is set up under Site
  * Settings and Google returns reviews. Publish switches on what the
- * template needs ('features'): the forms and the calendars.
+ * template needs ('features'): the forms, the calendars, the shop, the map on the
+ * taproom page and the tickets. While the site has no calendar event to come
+ * it also makes a few sample ones ('events').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -208,7 +211,7 @@ $brewery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Craft Brewery'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -225,12 +228,28 @@ return array(
             7 => array(array('12:00', '20:00')),
         )),
     ),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'      => array(
+        'calendar' => lang('Taproom Calendar'),
+        'items'    => array(
+            array('name' => lang('Guided tasting evening'), 'day' => 5, 'start' => '19:00', 'minutes' => 90,
+                'description' => lang('Five small glasses poured and explained by a brewer, from the lightest beer to the darkest.')),
+            array('name' => lang('Live music in the taproom'), 'day' => 12, 'start' => '20:00', 'minutes' => 150,
+                'description' => lang('A local band by the fermenters. Free to come in; early tables go fast.')),
+            array('name' => lang('New beer release party'), 'day' => 19, 'start' => '18:00', 'minutes' => 180,
+                'description' => lang('The first pour of the new beer, with the brewers at the bar to answer your questions.')),
+            array('name' => lang('Pub quiz in the taproom'), 'day' => 26, 'start' => '19:30', 'minutes' => 120,
+                'description' => lang('Teams of up to six, and a tasting flight for the winners.')),
+        ),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 129,
     'icon'        => 'bi-cup-straw',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'calendars'),
-    'description' => lang('A craft brewery with a taproom: the beers by style with a page each and drinkers\' notes, the taproom\'s hours, taps and food, taproom events from today on, a calendar of tastings and events, the taproom\'s Google reviews, brewery tour bookings the visitor follows from their account, private tastings booked at a free time, beer packs, merch, gift cards and Beer Club terms sold in the shop with a members\' area, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'features'    => array('forms', 'calendars', 'commerce', 'maps', 'tickets'),
+    'description' => lang('A craft brewery with a taproom: the beers by style with a page each and drinkers\' notes, the taproom\'s hours, taps and food, taproom events from today on, a calendar of tastings and events, the taproom\'s Google reviews, brewery tour bookings the visitor follows from their account, private tastings booked at a free time, a map to the taproom, beer packs, merch, gift cards, tasting tickets and Beer Club terms sold in the shop with a members\' area, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -247,9 +266,9 @@ return array(
     'highlights'  => array(
         lang('Beers by style with a page each, drinkers\' notes with stars, and sample beers the staff replace from a form.'),
         lang('Brewery tour bookings with their own page, status and the brewery\'s answers, and private tastings booked at a free time.'),
-        lang('Taproom events from today on, a month calendar of tastings and events, the taproom\'s hours, tap list and food, and News.'),
+        lang('Taproom events from today on, a month calendar of tastings and events, the taproom\'s hours, tap list, food and map, and News.'),
         lang('The taproom\'s rating and newest reviews on Google on the home page, once Google Reviews is set up.'),
-        lang('With the shop on, beer packs, merch, gift cards and Beer Club terms that open a members\' area.'),
+        lang('With the shop on, beer packs, merch, gift cards, tasting tickets with a code, and Beer Club terms, one renewed every quarter, that open a members\' area.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -296,7 +315,7 @@ return array(
     // glasses, the tap board, the flight's paddle, the release's sticker),
     // then its pbw- rules; and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('brewery-hero', 'brewery-taps', 'brewery-flight', 'brewery-release'), $brewery_css),
+        'css'   => pg_design_template_user_styles(array('brewery-hero', 'brewery-taps', 'brewery-flight', 'brewery-release', 'locations-map'), $brewery_css),
         'fonts' => json_encode($brewery_fonts),
     ),
 );

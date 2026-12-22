@@ -40,7 +40,7 @@ function workspace_flow_assist_trial_test_case($name)
 
 	$next = strpos($source, 'case \'', $at + 6);
 
-	return substr($source, $at, ($next === false) ? null : $next - $at);
+	return substr($source, $at, ($next === false) ? strlen($source) : $next - $at);
 }
 
 function test_workspace_flow_assist_trial_walks_every_tool()

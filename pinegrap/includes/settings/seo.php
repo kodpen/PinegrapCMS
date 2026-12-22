@@ -58,7 +58,7 @@ $seo_parts['seo'] = '
                                             <div id="setting_seo_c_meta_description" class="mt-1"></div>
                                         </div>'
                                         . pg_seo_settings_group(lang('Site map and crawling'), 'pgsub-sitemap')
-                                        . pg_seo_settings_code_fold('additional_sitemap_content', lang('Additional sitemap.xml Content'), $additional_sitemap_content, pg_code_editor_attach(array('id' => 'additional_sitemap_content', 'code_type' => 'xml.text')))
+                                        . pg_seo_settings_code_fold('additional_sitemap_content', lang('Additional sitemap.xml Content'), $additional_sitemap_content, pg_code_editor_attach(array('id' => 'additional_sitemap_content', 'code_type' => 'xml')))
                                         . pg_seo_settings_code_fold('additional_robots_content', lang('Additional robots.txt Content'), $additional_robots_content, pg_code_editor_attach(array('id' => 'additional_robots_content', 'code_type' => 'plain'))) . '
                                         <div class="col-12">
                                             <button type="button" class="pg-button pg-button-quiet pg-button-sm" onclick="pgRobotsNoIndex()" aria-describedby="robots_noindex_help"><i class="bi bi-slash-circle" aria-hidden="true"></i>' . lang('Block All Search Engines') . '</button>

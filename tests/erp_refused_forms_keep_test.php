@@ -28,7 +28,7 @@ function erp_refused_forms_branch($source, $needle)
 
 	$end = strpos($source, 'go(', $start);
 
-	return (string) substr($source, $start, ($end === false) ? null : ($end - $start));
+	return (string) substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 function test_erp_accountant_settings_refusal_keeps_choices()

@@ -294,18 +294,6 @@ $public_pages[] = array(
             )),
         )),
 
-        $feature_section('mn-home-services', lang('Services'),
-            $section_header(lang('In the harbour'), lang('Harbour services'), lang('All Services'), '{{page:services}}'),
-            array_slice($services, 0, 4), '3', lang('fuel, diesel, pump-out, boatyard, crane, travel lift, chandlery'), 'py-5 bg-body-tertiary'),
-
-        // The coming events, read from the collection.
-        $el('section', 'py-5', lang('Events'), array(
-            $container(array(
-                $section_header(lang('On the water and ashore'), lang('Coming events'), lang('All Events'), '{{page:events}}'),
-                $widget('home_events'),
-            )),
-        )),
-
         // What crews say: sample words for the marina to replace, and
         // beside them its own Google reviews, which show once Google
         // Reviews is set up under Site Settings.
@@ -316,6 +304,18 @@ $public_pages[] = array(
                 $widget('google_reviews'),
             )),
         )),
+
+        // The coming events, read from the collection.
+        $el('section', 'py-5', lang('Events'), array(
+            $container(array(
+                $section_header(lang('On the water and ashore'), lang('Coming events'), lang('All Events'), '{{page:events}}'),
+                $widget('home_events'),
+            )),
+        )),
+
+        $feature_section('mn-home-services', lang('Services'),
+            $section_header(lang('In the harbour'), lang('Harbour services'), lang('All Services'), '{{page:services}}'),
+            array_slice($services, 0, 4), '3', lang('fuel, diesel, pump-out, boatyard, crane, travel lift, chandlery'), 'py-5 bg-body-tertiary'),
 
         $el('section', 'py-5', lang('Latest News'), array(
             $container(array(

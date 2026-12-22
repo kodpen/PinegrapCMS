@@ -179,7 +179,7 @@ function api_plugin_scopes_test_erp_source($function)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // Each money-path handler asks the gate where the till would be touched,

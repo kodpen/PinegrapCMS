@@ -199,7 +199,7 @@ $learning_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),

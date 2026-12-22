@@ -93,6 +93,8 @@ function test_charity_standard_links_classes_and_words()
 		}
 	}
 	$json = json_encode($d['part']['pages'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The map picture's namespace address carries a year of its own.
+	$json = str_replace('www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 
 	$map = pg_test_language_map('tr');

@@ -9,7 +9,9 @@
  * words ("Describe the page"), the page built as a draft tab ("Build the
  * page"), its sample pictures replaced by free photos found by the words
  * its picture bands carry (designer/site_photos), then its texts written
- * section by section ("Write the texts").
+ * section by section ("Write the texts"). The pages the site needs to
+ * work and those of the capabilities the plan names (a forum, booking)
+ * follow in one request, cut from the design templates by the server.
  * The header and footer are made once, from the plan's menu, and placed on
  * every page; the theme came with the address (?answers=). A line at the
  * foot of the screen says how far the run is, with Stop, which keeps what
@@ -39,6 +41,22 @@ StyleDesigner.definePart('siterun', function (K) {
     // What one photo request may ask (pg_site_photos_input()).
     var PHOTO_BANDS = 4;
     var PHOTO_BAND = 3;
+    // Each capability's first page, which a plan page may stand for, and
+    // the form its visitors fill in (pg_site_capability_items()). `own`:
+    // the first page has no list of records, so a plan page standing for
+    // it keeps the cards drawn on it.
+    var CAPS = {
+        forum: { first: 'forum', entry: 'new_topic' },
+        listings: { first: 'listings', entry: '' },
+        jobs: { first: 'jobs', entry: 'apply' },
+        fleet: { first: 'fleet', entry: 'book' },
+        booking: { first: 'book_online', entry: 'appointment' },
+        events: { first: 'events', entry: '' },
+        courses: { first: 'courses', entry: 'enrolment', own: true }
+    };
+
+    // The box kinds whose system widget the kit's list takes the place of.
+    var CAPLISTS = ['catalog', 'blog', 'booking'];
 
     var host = null;
     var run = null;
@@ -152,6 +170,98 @@ StyleDesigner.definePart('siterun', function (K) {
     // before the kit, or handed over by the Assistant tab, names none.
     function kitDue(plan) {
         return !!(plan && plan.kit && Array.isArray(plan.kit.parts) && plan.kit.parts.length && Array.isArray(plan.kit.pages));
+    }
+
+    // The capabilities the plan names (capsPlan(), designer_describe.js),
+    // made with the kit; null for a plan without them.
+    function capsOf(plan) {
+        var caps = plan && plan.capabilities;
+        return (caps && Array.isArray(caps.keys) && caps.keys.length && Array.isArray(caps.pages)) ? caps : null;
+    }
+
+    // The capability plan page `index` stands for, '' for none.
+    function capAt(plan, index) {
+        var caps = capsOf(plan);
+        var stands = (caps && caps.stands) || {};
+        if (!caps || !kitDue(plan) || index < 0) return '';
+        return caps.keys.filter(function (key) {
+            var first = CAPS[key] ? CAPS[key].first : '';
+            return first !== '' && stands[first] !== undefined && parseInt(stands[first], 10) === index;
+        })[0] || '';
+    }
+
+    // The kind of the list plan page `index` shows because it stands for a
+    // page of the kit (the shop, the blog) or of a capability: the sketch
+    // box it goes in. '' for none.
+    function listAt(plan, index) {
+        var stands = (kitDue(plan) && plan.kit.stands) || {};
+        var is = function (key) { return index >= 0 && stands[key] !== undefined && parseInt(stands[key], 10) === index; };
+        if (is('shop')) return 'catalog';
+        if (is('blog')) return 'blog';
+        var cap = capAt(plan, index);
+        return !cap || CAPS[cap].own ? '' : (cap === 'booking' ? 'booking' : 'blog');
+    }
+
+    // The capabilities' first pages for the menus, those no plan page
+    // stands for: nothing else leads a visitor to them.
+    function capsMenu(plan) {
+        var caps = kitDue(plan) ? capsOf(plan) : null;
+        if (!caps) return [];
+        return caps.pages.filter(function (p) { return p && CAPS[p.cap] && CAPS[p.cap].first === p.key && p.name && p.address; })
+            .map(function (p) { return { name: String(p.name), address: String(p.address) }; });
+    }
+
+    // What came of the plan's capabilities, from the tabs the kit's
+    // request added (`tabs`: their keys, "tpl…_<page key>", without the
+    // e-mail pages, which come with their capability): how many pages, the
+    // capabilities made and those of which no page came, by name.
+    function capsMade(plan, tabs) {
+        var out = { pages: 0, made: [], missed: [] };
+        var caps = capsOf(plan);
+        if (!caps) return out;
+        var got = {};
+        (Array.isArray(tabs) ? tabs : []).forEach(function (t) { got[String(t).replace(/^tpl[0-9a-f]+_/, '')] = true; });
+        caps.keys.forEach(function (key) {
+            var own = caps.pages.filter(function (p) { return p && p.cap === key; });
+            var open = own.filter(function (p) { return got[p.key]; }).length;
+            var name = String((caps.names && caps.names[key]) || key);
+            if (!open) { out.missed.push(name); return; }
+            out.made.push(name);
+            out.pages += open + own.filter(function (p) { return String(p.key).indexOf('email_') === 0; }).length;
+        });
+        return out;
+    }
+
+    // A drawn page whose list comes with the kit (listAt()): the box it
+    // goes in made one of its kind, in whose widget's place buildHost()
+    // keeps a place free. A list already
+    // drawn is that box, else the first row of cards, pictures or
+    // features, else a form or a text; other lists become cards. False
+    // when no box can hold it.
+    function spotBox(boxes, kind, R) {
+        var list = Array.isArray(boxes) ? boxes : [];
+        var widget = function (b) { return !!(R.WIDGETS[b.kind] || (!b.kind && b.from === 'words' && R.widgetWord(b.text))); };
+        var of = function (kinds) { return function (b) { return kinds.indexOf(b.kind) !== -1; }; };
+        var pick = [widget, of(['cards', 'gallery', 'features']), of(['form', 'text', 'picture'])].reduce(function (hit, want) {
+            return hit || list.filter(want)[0] || null;
+        }, null);
+        if (!pick) return false;
+        list.forEach(function (b) { if (b !== pick && widget(b)) b.kind = 'cards'; });
+        pick.kind = kind;
+        return true;
+    }
+
+    function isSpot(node) {
+        return !!(node && node.props && node.props._siteSpot);
+    }
+
+    // The empty places of `tree` taken out: no list came for them.
+    function dropSpots(tree) {
+        var kids = (tree && Array.isArray(tree.children)) ? tree.children : [];
+        var kept = kids.filter(function (n) { return !isSpot(n); });
+        if (kept.length === kids.length) return 0;
+        tree.children = kept;
+        return kids.length - kept.length;
     }
 
     // A sample picture of the builder's (picsum.photos), as an address and
@@ -326,6 +436,18 @@ StyleDesigner.definePart('siterun', function (K) {
         return picks.length ? picks[0] : -1;
     }
 
+    // The address of the form the visitors of plan page `index` fill in
+    // when the page stands for a capability (start a topic, request a
+    // booking); '' for none or when the form's page did not come.
+    function entryAddress(plan, index, tabs) {
+        var cap = capAt(plan, index);
+        var entry = cap ? CAPS[cap].entry : '';
+        if (!entry) return '';
+        var page = capsOf(plan).pages.filter(function (p) { return p && p.key === entry; })[0];
+        var came = (Array.isArray(tabs) ? tabs : []).some(function (t) { return String(t).replace(/^tpl[0-9a-f]+_/, '') === entry; });
+        return (page && came) ? String(page.address || '') : '';
+    }
+
     // The builder's sample buttons (a Button with "#" or no address) made
     // to lead to `href`. How many changed.
     function buttonLinks(tree, href) {
@@ -376,6 +498,22 @@ StyleDesigner.definePart('siterun', function (K) {
         return kitCount === 1 ? _sdT('Also 1 page the site needs to work.') : _sdT('Also {var:1} pages the site needs to work: sign-in, account and the like.', kitCount);
     }
 
+    // The capabilities' pages on the last line, counted apart and named;
+    // `made` is capsMade()'s.
+    function capsCounted(made) {
+        if (!made || !(made.pages > 0)) return '';
+        var names = made.made.join(', ');
+        return made.pages === 1 ? _sdT('And 1 page for what your brief asks for: {var:1}.', names) : _sdT('And {var:1} pages for what your brief asks for: {var:2}.', [made.pages, names]);
+    }
+
+    // What the brief asks that was not made: what the plan screen said
+    // Describe it cannot make, and a capability whose pages did not come.
+    function capsMissed(plan, made) {
+        var cannot = (plan && plan.capabilities && Array.isArray(plan.capabilities.cannot)) ? plan.capabilities.cannot.map(String) : [];
+        var list = cannot.concat(made ? made.missed.filter(function (n) { return cannot.indexOf(n) === -1; }) : []);
+        return list.length ? _sdT('Not made: {var:1}. You can add it later in the editor.', list.join(', ')) : '';
+    }
+
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -406,7 +544,10 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        var more = capsMenu(plan);
+        m.header = m.header.concat(more);
+        m.footer = m.footer.concat(more);
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -430,6 +571,21 @@ StyleDesigner.definePart('siterun', function (K) {
                 return ref;
             });
         };
+        // A plan page whose list comes with the kit keeps a place free
+        // where it goes (formPlace()): the widget made here would know no
+        // product page, no cart and no form.
+        var c = current();
+        if (c && listAt(run.plan, run.plan.pages.indexOf(c.it.plan))) {
+            var widget = b.widget;
+            var addPage = b.addPage;
+            /* @pg-site-output */
+            var spot = function () { return b.node('semantic', { tag: 'div', cssClass: '', customName: _sdT('List'), _siteSpot: true }, []); };
+            b.widget = function (kind, section) { return CAPLISTS.indexOf(kind) !== -1 ? Promise.resolve(spot()) : widget(kind, section); };
+            b.addPage = function (page, name, children, meta) {
+                if (!children.some(isSpot)) children.splice(Math.max(0, children.length - 1), 0, spot());
+                return addPage(page, name, children, meta);
+            };
+        }
         return b;
     }
 
@@ -530,7 +686,12 @@ StyleDesigner.definePart('siterun', function (K) {
                 // The catalog, the blog and booking only on the plan page
                 // that is for them, however the other pages' headings read.
                 var R = window.PGSketchReader;
-                if (R && R.widgetWord) keepWidgets(c.page.boxes, run.plan.pages.indexOf(c.it.plan), owners(run.plan.pages, R), R);
+                if (R && R.widgetWord) {
+                    var at = run.plan.pages.indexOf(c.it.plan);
+                    var kind = listAt(run.plan, at);
+                    if (kind) spotBox(c.page.boxes, kind, R);
+                    else keepWidgets(c.page.boxes, at, owners(run.plan.pages, R), R);
+                }
                 return api.auto(buildHost(), c.frame);
             });
             // A build cannot be called back: one that lands after Stop is
@@ -559,19 +720,23 @@ StyleDesigner.definePart('siterun', function (K) {
     }
 
     // The pages the site needs to work (the plan's site kit), once every
-    // plan page is made: added as draft tabs in one request, framed in the
-    // run's header and footer (host.kit()). run.kit is -1 while they are
-    // due, then how many were added.
+    // plan page is made, and those of its capabilities: added as draft
+    // tabs in one request, framed in the run's header and footer
+    // (host.kit()). run.kit is -1 while they are due, then how many the
+    // site needs were added; run.caps what came of the capabilities.
     function kit() {
         if (run.kit !== -1) { review(); return; }
         var tok = ++run.tok;
         run.step = 'kit';
         draw();
-        host.kit(run.plan, run.shared).then(function (r) {
+        var plan = run.plan;
+        if (capsOf(plan)) plan = Object.assign({}, plan, { kit: Object.assign({}, plan.kit, { capabilities: plan.capabilities }) });
+        host.kit(plan, run.shared).then(function (r) {
             if (!run || run.end || run.tok !== tok) return;
             if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
-            run.kit = r.count || 0;
             run.kitKeys = Array.isArray(r.keys) ? r.keys.slice() : [];
+            run.caps = capsMade(run.plan, run.kitKeys);
+            run.kit = Math.max(0, (r.count || 0) - run.caps.pages);
             run.later = Array.isArray(r.later) ? r.later.slice() : [];
             review();
         }, function () {
@@ -606,7 +771,8 @@ StyleDesigner.definePart('siterun', function (K) {
             if (!tree) return;
             var to = buttonTarget(run.plan, m.index);
             var target = to >= 0 ? made.filter(function (x) { return x.index === to; })[0] : null;
-            var changed = relink(tree, map) + buttonLinks(tree, target ? path + target.tab.name : '');
+            var entry = entryAddress(run.plan, m.index, run.kitKeys);
+            var changed = dropSpots(tree) + relink(tree, map) + buttonLinks(tree, entry ? path + entry : (target ? path + target.tab.name : ''));
             if (changed && ai.drawPage) ai.drawPage(m.p);
         });
         ['header', 'footer'].forEach(function (kind) {
@@ -668,12 +834,13 @@ StyleDesigner.definePart('siterun', function (K) {
     }
 
     // The kit's contact form on the plan page that stands for its contact
-    // page: in place of the page's Form band (`isForm(node)`), else in
+    // page: in place of the page's Form band (`isForm(node)`), or a
+    // page's list in the place kept for it, else in
     // `wrap([ref])` before the footer (the reference to `footId`), else at
     // the end of the page.
     function formPlace(page, ref, isForm, wrap, footId) {
         if (!page || !ref) return false;
-        var f = findIn(page, isForm);
+        var f = findIn(page, isSpot) || findIn(page, isForm);
         if (f && f.parent) {
             f.parent.children.splice(f.at, 1, ref);
             return true;
@@ -732,7 +899,11 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!run.end) {
             var c = current();
             var name = c ? host.name(c.page) : '';
-            if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
+            if (run.step === 'kit') {
+                var asked = capsOf(run.plan);
+                var names = asked ? asked.keys.map(function (key) { return String((asked.names && asked.names[key]) || key); }).join(', ') : '';
+                return { title: _sdT('Adding the pages the site needs to work'), line: names ? _sdT('Sign-in, account, search and the like, and what your brief asks for: {var:1}.', names) : _sdT('Sign-in, account, search and the like.') };
+            }
             if (run.step === 'check') return { title: _sdT('Checking the pages before they are ready'), line: _sdT('Links, forms and headings, as Publish checks them.') };
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), banner: _sdT('Drawing a banner for {var:1} on the Artifact Canvas', name), photos: _sdT('Finding free photos for {var:1}', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
@@ -747,7 +918,9 @@ StyleDesigner.definePart('siterun', function (K) {
         // What became of the home page's banner, once it was asked for.
         if (run.banner) forms += ' ' + bannerLine(run.banner);
         if (run.end.tone === 'teal') {
-            var also = counted(run.kit);
+            var also = [counted(run.kit), capsCounted(run.caps)].filter(Boolean).join(' ');
+            var missed = capsMissed(run.plan, run.caps || capsMade(run.plan, []));
+            if (missed) forms += ' ' + missed;
             var checked = reviewLine(run.left, run.loose);
             if (checked) forms += ' ' + checked;
             if (run.later.length) forms += ' ' + _sdT('Legal pages left for later: {var:1}.', run.later.join(', '));
@@ -814,6 +987,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });

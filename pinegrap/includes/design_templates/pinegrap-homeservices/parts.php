@@ -341,6 +341,10 @@ $care_plans = array(
     'home_care'   => array('sku' => 'HOMESVC-PLAN-HOME', 'icon' => 'bi-house-check', 'title' => lang('Home Care Plan'),
         'text'  => lang('A yearly water heater service, an electrical safety check and two hours of handyman time, at a lower price than booking them one by one.'),
         'price' => array('USD' => 290, 'EUR' => 270, 'GBP' => 230, 'TRY' => 10500)),
+    // The same plan charged again each year until the customer cancels it.
+    'home_yearly' => array('sku' => 'HOMESVC-PLAN-HOME-YEARLY', 'icon' => 'bi-arrow-repeat', 'title' => lang('Home Care Plan, Renewed Yearly'), 'renews' => 'Yearly',
+        'text'  => lang('The Home Care Plan, charged again each year until you cancel it, so the next year\'s visits are never forgotten.'),
+        'price' => array('USD' => 290, 'EUR' => 270, 'GBP' => 230, 'TRY' => 10500)),
     'clean_four'  => array('sku' => 'HOMESVC-PLAN-CLEAN', 'icon' => 'bi-stars', 'title' => lang('Four Seasons Cleaning Plan'),
         'text'  => lang('Four deep cleans a year, one each season, booked on the days that suit you.'),
         'price' => array('USD' => 620, 'EUR' => 570, 'GBP' => 490, 'TRY' => 22500)),

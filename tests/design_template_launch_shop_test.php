@@ -64,6 +64,8 @@ function _test_launch_shop_load()
 		'sku'      => $phone_sku,
 		'acc'      => $accessories,
 		'money'    => $money,
+		'track_url' => $track_url,
+		'footer'   => $footer(),
 	);
 	return $out;
 }
@@ -81,18 +83,23 @@ function test_launch_shop_catalog_follows_the_price_table()
 {
 	$d = _test_launch_shop_load();
 	$groups = $d['shop']['catalog']['groups'];
-	pg_assert_same(array('phones', 'accessories'), array_keys($groups), 'two groups');
+	pg_assert_same(array('phones', 'phone_mini', 'phone_one', 'phone_plus', 'accessories'), array_keys($groups), 'the phones, a group for each model, the accessories');
+	$phones = array();
 	foreach ($groups as $key => $g) {
-		pg_assert_same('root', $g['parent'], "$key under the site's top group");
+		$model = strpos($key, 'phone_') === 0;
+		pg_assert_same($model ? 'phones' : 'root', $g['parent'], "$key: its parent");
+		if ($model) $phones = array_merge($phones, $g['products']);
 		pg_assert_true($g['title'] !== '', "$key: title");
 	}
+
+	pg_assert_same(array(), $groups['phones']['products'], 'a phone sits in its model\'s group alone');
 
 	$want = array();
 	foreach ($d['models'] as $mk => $m) {
 		foreach ($m['storage'] as $gb) $want[call_user_func($d['sku'], $mk, $gb)] = $d['prices'][$mk][$gb];
 	}
 	$got = array();
-	foreach ($groups['phones']['products'] as $p) {
+	foreach ($phones as $p) {
 		$got[$p['sku']] = $p['price'];
 		pg_assert_true($p['title'] !== '' && $p['description'] !== '', $p['sku'] . ': title and description');
 		pg_assert_false(isset($p['shippable']), $p['sku'] . ': a phone is shipped');
@@ -100,7 +107,7 @@ function test_launch_shop_catalog_follows_the_price_table()
 	pg_assert_same($want, $got, 'a phone product for each model and size, smallest first, at its price');
 
 	$featured = array();
-	foreach ($groups['phones']['products'] as $p) {
+	foreach ($phones as $p) {
 		if (!empty($p['featured'])) $featured[] = $p['sku'];
 	}
 	pg_assert_true(count($featured) > 0, 'the most chosen model is featured');
@@ -120,7 +127,9 @@ function test_launch_buy_page_stands_without_the_shop()
 	pg_assert_true($buy !== null, 'buy page');
 	pg_assert_false(isset($buy['requires']), 'buy page without the shop');
 	$json = json_encode($buy['tree']);
-	pg_assert_contains('"templateWidget":"buy_phones"', $json, 'buy page places the phones on sale');
+	foreach (array('buy_mini', 'buy_one', 'buy_plus', 'accessory_catalog') as $wk) {
+		pg_assert_contains('"templateWidget":"' . $wk . '"', $json, "buy page places $wk");
+	}
 	foreach (array('buy-mini', 'buy-one', 'buy-plus', 'accessories') as $id) {
 		pg_assert_contains('"id":"' . $id . '"', $json, "anchor #$id the cards and the footer link to");
 	}
@@ -132,10 +141,10 @@ function test_launch_buy_page_stands_without_the_shop()
 	foreach (_test_launch_shop_keys() as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "buy page does not link to $key");
 	}
-	// The prices the page writes are the ones the products are made with.
+	// The page names the sizes; every price on it is a listing's.
 	$d = _test_launch_shop_load();
-	pg_assert_contains(json_encode(call_user_func($d['money'], $d['prices']['plus']['512'])), $json, 'a size\'s price');
-	pg_assert_contains(json_encode(call_user_func($d['money'], $d['acc']['buds']['price'])), $json, 'an accessory\'s price');
+	pg_assert_contains(json_encode('256 GB · 512 GB', JSON_UNESCAPED_UNICODE), json_encode($buy['tree'], JSON_UNESCAPED_UNICODE), 'the sizes of a model');
+	pg_assert_false(strpos($json, json_encode(call_user_func($d['money'], $d['prices']['plus']['512']))) !== false, 'no price of its own');
 }
 
 function test_launch_shop_parts_need_the_shop()
@@ -166,16 +175,23 @@ function test_launch_shop_widgets_point_at_each_other()
 		foreach ($m[1] as $k) $placed[$k] = $p['key'];
 	}
 	foreach ($w as $wk => $def) {
-		if ($def['page'] === '') continue;
+		// The "From" prices sit on the public pages (the assembly test).
+		if ($def['page'] === '' || strpos($wk, 'price_') === 0) continue;
 		pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 	}
-	foreach (array('buy_phones' => 'phones', 'accessory_catalog' => 'accessories') as $wk => $group) {
+	foreach (array('buy_mini' => 'phone_mini', 'buy_one' => 'phone_one', 'buy_plus' => 'phone_plus', 'accessory_catalog' => 'accessories') as $wk => $group) {
 		$c = $w[$wk]['config'];
 		pg_assert_same('catalog_listing', $c['regionType']);
 		pg_assert_same('{{product_group:' . $group . '}}', $c['product_group_id']);
 		pg_assert_same('{{tab:product}}', $c['detail_page_id']);
 		pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id'], "$wk: the notice names this shop's cart");
 		pg_assert_contains('"catalog_add_to_cart"', json_encode($w[$wk]['tree']), "$wk: Add to cart");
+	}
+	foreach (array('mini', 'one', 'plus') as $mk) {
+		$c = $w['price_' . $mk]['config'];
+		pg_assert_same(array('{{product_group:phone_' . $mk . '}}', 1, 'price', 'ASC'), array($c['product_group_id'], $c['max_results'], $c['order_by_field'], $c['order_by_direction']), "price_$mk: the model's cheapest size");
+		pg_assert_same('', trim($c['empty_message']), "price_$mk: no sentence with nothing on sale");
+		pg_assert_true($c['empty_message'] !== '', "price_$mk: '' would print the listing's own sentence");
 	}
 	pg_assert_same('{{tab:buy}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the buy page');
 	pg_assert_same('{{tab:checkout}}', $w['cart']['config']['next_page_id_with_shipping']);
@@ -186,6 +202,56 @@ function test_launch_shop_widgets_point_at_each_other()
 	foreach (array('__order_no', '__order_total', '__billing_address_html', '__shipping_address_html', '__item_short_description') as $t) {
 		pg_assert_contains('"' . $t . '"', $receipt, "receipt shows $t");
 	}
+}
+
+// Every price of a listing has the reference price line under it, in a box
+// that goes when the product has none.
+function test_launch_shop_cards_show_the_reference_price()
+{
+	$d = _test_launch_shop_load();
+	$listings = 0;
+	foreach ($d['shop']['widgets'] as $wk => $w) {
+		if ($w['config']['regionType'] !== 'catalog_listing') continue;
+		$listings++;
+		$json = json_encode($w['tree']);
+		pg_assert_same(1, substr_count($json, '"__price_formatted"'), "$wk: one price");
+		$nodes = array();
+		_test_launch_nodes($w['tree'], $nodes);
+		$lines = 0;
+		foreach ($nodes as $n) {
+			if (($n['props']['_label'] ?? '') !== lang('Reference Price')) continue;
+			$lines++;
+			pg_assert_contains('pg-hide-if-empty', $n['props']['cssClass'], "$wk: the line goes when empty");
+			pg_assert_same(array('__reference_label', '__reference_price'), array($n['children'][0]['props']['_bindings']['text'], $n['children'][1]['props']['_bindings']['text']), "$wk: the label, then the amount");
+		}
+		pg_assert_same(1, $lines, "$wk: the reference line");
+	}
+	pg_assert_same(7, $listings, 'the sizes and the From price of each model, the accessories');
+}
+
+// The product page takes reviews with stars and questions, each its own
+// Comments widget under the product.
+function test_launch_product_page_reviews_and_questions()
+{
+	$d = _test_launch_shop_load();
+	$p = _test_launch_shop_page('product');
+	pg_assert_true($p['comments']['rating'] && $p['comments']['login'] && $p['comments']['allow_new'], 'stars, signed in, open');
+	pg_assert_same(lang('Review'), $p['comments']['label']);
+	preg_match_all('/"templateWidget":"(product_[a-z]+)"/', json_encode($p['tree']), $m);
+	pg_assert_same(array('product_detail', 'product_reviews', 'product_questions'), $m[1], 'the product, its reviews, its questions');
+	$w = $d['shop']['widgets'];
+	pg_assert_same('questions', pg_product_question_widget_shows($w['product_questions']['config']));
+	pg_assert_true(pg_product_question_widget_shows($w['product_reviews']['config']) !== 'questions', 'the reviews are no questions');
+}
+
+// The guest parcel lookup: under the order, and in the footer while the
+// shop is on.
+function test_launch_links_the_parcel_lookup()
+{
+	$d = _test_launch_shop_load();
+	pg_assert_contains('track_shipment.php', $d['track_url']);
+	pg_assert_contains(json_encode($d['track_url']), json_encode(_test_launch_shop_page('order')['tree']), 'the order page');
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos(json_encode($d['footer']), json_encode($d['track_url'])) !== false, 'the footer only with the shop');
 }
 
 function test_launch_shop_links_name_template_pages()

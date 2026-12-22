@@ -10217,6 +10217,11 @@ function pg_design_template_prepare_from($tpl, $user)
         }
     };
     foreach ($tpl_pages as $p) $collect_shared($p['tree']);
+    // One placed on a page of the caller's own ('stood', the list a
+    // "Describe it" plan page takes from a capability) is made too.
+    foreach ($tpl_shared as $skey => $sdef) {
+        if (!empty($sdef['stood'])) $collect_shared(array('type' => 'shared_ref', 'props' => array('templateShared' => (string)$skey)));
+    }
     foreach ($tpl_widgets as $w) {
         if (isset($w['tree']) && is_array($w['tree'])) $collect_shared($w['tree']);
     }
@@ -10230,7 +10235,7 @@ function pg_design_template_prepare_from($tpl, $user)
         if (!$row) return array('ok' => false, 'error' => lang('The template\'s shared components could not be created.'));
         $shared[$skey] = $row;
         $row_trees['s:' . $skey] = $stree;
-        $shared_out[$skey] = array('id' => (int)$row['id'], 'name' => $row['name'], 'tree' => $stree);
+        $shared_out[$skey] = array('key' => (string)$skey, 'id' => (int)$row['id'], 'name' => $row['name'], 'tree' => $stree);
     }
 
     // Second pass, once every row exists: a widget or shared component
@@ -10884,9 +10889,10 @@ function _pg_tpl_preview_flag_on($flag)
 // A template tree made drawable without a site: every shared component the
 // tree names is put in its place, every widget is drawn from its own layout
 // with the words and pictures the canvas shows (its data bindings dropped),
-// a listing repeats its card three times, and a widget whose layout the
-// editor builds ('starter') is left out.
-function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
+// a listing repeats its card three times (fewer when its own limit is
+// lower: a buy box lists one product), and a widget whose layout the editor
+// builds ('starter') is left out.
+function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
 {
     if (!is_array($node) || $depth > 60) return null;
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
@@ -10902,7 +10908,8 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
             $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
                           'children' => isset($w['tree']['children']) ? $w['tree']['children'] : array());
-            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1);
+            $most = isset($w['config']['max_results']) ? (int)$w['config']['max_results'] : 0;
+            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, ($most > 0) ? min(3, $most) : 3);
         }
         return null;
     }
@@ -10914,18 +10921,18 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
     $children = array();
     foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
         if (is_array($child) && isset($child['type']) && $child['type'] === 'loop_area') {
-            // The repeated part: three sample records.
+            // The repeated part: the sample records.
             $inner = array();
             foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
-                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1);
+                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $rows);
                 if ($r !== null) $inner[] = $r;
             }
-            for ($i = 0; $i < 3; $i++) {
+            for ($i = 0; $i < $rows; $i++) {
                 foreach ($inner as $r) $children[] = $r;
             }
             continue;
         }
-        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1);
+        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $rows);
         if ($r !== null) $children[] = $r;
     }
     $node['children'] = $children;

@@ -50,14 +50,22 @@
 .pg-assistant-context-row.is-warning .pg-assistant-context-figure {
   color: var(--pg-warning-fg-emphasis);
 }
-/* "Watch my screen" while it is on: look A's pill and a quiet Stop, above
-   the Context row (pg_assistant_panel.js). */
-.pg-assistant-watching {
+/* "Watch my screen" (pg_assistant_panel.js) and "Read my plans"
+   (pg_assistant_plans.js) while on: look A's pill and a quiet Stop, above
+   the Context row. */
+.pg-assistant-watching,
+.pg-assistant-reading-plans {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 2px 0 4px;
+}
+/* "Read my plans" in a head menu: its help line wraps under the name. */
+.pg-assistant-plans-text {
+  width: 15rem;
+  min-width: 0;
+  white-space: normal;
 }
 .pg-assistant-context-open {
   padding: 4px 0 8px;

@@ -173,7 +173,7 @@ function db_q_submit_order_forms_test_function_body($name)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_db_q_submit_order_forms_values_fit_placeholders()

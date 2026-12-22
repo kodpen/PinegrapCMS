@@ -108,7 +108,7 @@ foreach (array_keys($causes) as $key) $cause_tiles[] = $cause_tile($key);
 // How a gift becomes a well or a classroom, in the order the home page and
 // the impact page tell it.
 $gift_steps = array(
-    array(lang('You give'), lang('Once, to a campaign or where it is needed most, through the site\'s secure checkout.')),
+    array(lang('You give'), lang('Once or every month, to a campaign or where it is needed most, through the site\'s secure checkout.')),
     array(lang('We plan with the village'), lang('Every project is chosen and run with the people who will use it.')),
     array(lang('Local teams build it'), lang('Builders, teachers and nurses from the area do the work, and keep it going.')),
     array(lang('You hear what it built'), lang('Photos and figures from the field in our News, and every account in our reports.')),
@@ -242,17 +242,13 @@ $public_pages[] = array(
 
 // ── Our work ────────────────────────────────────────────────────────────
 // A section for each cause (#cause-<key>, the anchor the footer and the
-// tiles open): its picture and line, its campaigns and the link to the
-// campaign list filtered to it.
+// tiles open): its picture and line, its campaigns (the work_<key> list of
+// campaigns.php) and the link to the campaign list filtered to it.
 $cause_links = array();
 $cause_sections = array();
 $band_n = 0;
 foreach ($causes as $key => $c) {
     $cause_links[] = $el('li', 'nav-item', lang('Nav Item'), array($link($c['title'], '#cause-' . $key, 'nav-link link-primary px-0')));
-    $cause_cards = array();
-    foreach ($campaigns as $campaign_key => $campaign) {
-        if ($campaign['cause'] === $key) $cause_cards[] = $campaign_card($campaign_key);
-    }
     $cause_sections[] = $el('section', 'py-5' . ($band_n % 2 === 1 ? ' bg-body-tertiary' : ''), $c['title'], array(
         $container(array(
             $row(array(
@@ -270,7 +266,7 @@ foreach ($causes as $key => $c) {
                     $link(lang('See the campaigns'), $campaigns_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
             ), '4', '', 'g-lg-5 align-items-center mb-4'),
-            $rise($row($cause_cards, '4')),
+            $el('div', '', lang('Campaigns'), array($widget('work_' . $key)), array('_fx' => $fade_in)),
         )),
     ), $searchable('cause-' . $key, $c['topics']));
     $band_n++;
@@ -392,6 +388,7 @@ $public_pages[] = array(
                     $col(array(
                         $faq_group('ch-faq-giving', lang('Giving'), array(
                             array(lang('How do I give?'), lang('From the donate page: choose a campaign or where it is needed most, type the amount in the cart and pay at the checkout. You can also give by bank transfer.'), lang('donate, give, pay, card')),
+                            array(lang('Can I give every month?'), lang('Yes: choose the monthly gift on the donate page. The same card is charged once a month until you stop it in My Account.'), lang('monthly, regular, recurring, standing order, cancel')),
                             array(lang('Will I get a receipt?'), lang('Yes: the receipt for your gift is sent by e-mail as soon as it arrives, and stays in your account.'), lang('receipt, tax, invoice')),
                             array(lang('Can I give to one campaign?'), lang('Yes. A gift to a campaign goes to that campaign; what is left when it is done goes where it is needed most.'), lang('campaign, restricted, earmark')),
                             array(lang('Can I give without an account?'), lang('Yes. An account only keeps your receipts and your volunteering in one place.'), lang('account, guest, sign in')),
@@ -413,7 +410,8 @@ $public_pages[] = array(
     )),
 );
 
-// The pages' lists (home_campaigns, home_events, home_posts, reports)
+// The pages' lists (home_campaigns, work_<cause>, home_events, home_posts,
+// reports)
 // belong to the parts that build those lists; this part places no widget
 // of its own.
 $public_widgets = array();

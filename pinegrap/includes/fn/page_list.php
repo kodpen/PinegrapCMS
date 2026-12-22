@@ -767,6 +767,11 @@ function pg_page_list_rows($view, $pages)
     foreach ($pages as $page) {
         $id = (int) $page['page_id'];
 
+        // A page or folder in the Recycle Bin is listed under its own name;
+        // the page's address stays the parked one.
+        $page['folder_name'] = pg_row_own_name($page['folder_name'], $page['page_folder']);
+        $shown_name = pg_row_shown_name($page['page_name'], $id, $page['page_folder'], pg_recycle_bin_folder_id());
+
         // These page types show their form or record only with ?from=control_panel.
         $from = in_array($page['page_type'], array('view order', 'custom form', 'custom form confirmation', 'calendar event view', 'catalog detail', 'shipping address and arrival', 'shipping method', 'logout'), true)
             ? '?from=control_panel' : '';
@@ -786,7 +791,7 @@ function pg_page_list_rows($view, $pages)
         // The name opens the page's editor: a double-click or Enter on the
         // row follows it (data-pg-open).
         $cells = array(
-            'name' => pg_list_cell($home . '<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="' . h($edit_url) . '">' . h($page['page_name']) . '</a>' . pg_experiment_chip_html($experiment_states[$id] ?? null), 'align-middle chart_label position-relative', $quick('name', pg_page_quick_edit_value('name', $page))),
+            'name' => pg_list_cell($home . '<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="' . h($edit_url) . '">' . h($shown_name) . '</a>' . pg_experiment_chip_html($experiment_states[$id] ?? null), 'align-middle chart_label position-relative', $quick('name', pg_page_quick_edit_value('name', $page))),
             'seo' => pg_list_table_seo_cell('page', $page['page_id'], $page),
         );
 
@@ -819,7 +824,7 @@ function pg_page_list_rows($view, $pages)
             'align-middle text-nowrap action-buttons');
 
         $rows[] = array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_page_list_export_figures($page)),
-            'ref' => pg_list_table_ref('page', $id, (string) $page['page_name'], 'bi-window'));
+            'ref' => pg_list_table_ref('page', $id, $shown_name, 'bi-window'));
     }
 
     return $rows;

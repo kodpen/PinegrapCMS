@@ -118,8 +118,8 @@ function test_data_tables_screen_channel_parts_left_out()
 
 	foreach (array(
 		'$with_channels = $workspace_on && ws_wtable_home_ready();'                               => 'the list\'s Channels scope',
-		'foreach ($workspace_on ? ws_channels_for($viewer) : array() as $channel) {'             => 'a channel to share with',
-		'$home_card = $workspace_on ? ws_wtable_home_drawer($viewer, $table, $self_url) : \'\';' => 'Belongs to',
+		'foreach ($workspace_on ? $channels_read() : array() as $channel) {'                   => 'a channel to share with',
+		'$home_card = $workspace_on ? ws_wtable_home_drawer($viewer, $table, $self_url, $can_manage ? $channels_read() : null) : \'\';' => 'Belongs to',
 		'if ($workspace_on && ws_wtable_card_post_check($viewer, $table)[\'ok\']) {'             => 'Show in the channel',
 		'if ($workspace_on && ws_flows_ready() && ws_can_schedule($viewer) && !empty($columns)) {' => 'Run from table',
 		'$show = $workspace_on ? pg_image_editor_data_show_check('                               => 'Show on a canvas',

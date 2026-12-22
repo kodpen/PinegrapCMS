@@ -893,3 +893,135 @@ JS
 		array(array(array('url' => '/x'))),
 	), $out['pure'], 'the pure parts');
 }
+
+/**
+ * The capabilities of a plan in the run: the menus, the place kept for the
+ * list of a page that stands for one, what came and what did not.
+ */
+function test_site_run_capabilities_pure()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+var R = window.PGSketchReader;
+var plan = {
+	pages: [{ name: 'Home', address: 'home' }, { name: 'Forum', address: 'forum' }],
+	kit: { parts: ['account'], pages: [], stands: {} },
+	capabilities: { keys: ['forum', 'booking', 'jobs'], names: { forum: 'Member posting', booking: 'Online booking', jobs: 'Jobs' }, stands: { forum: 1 }, cannot: ['Live chat'], pages: [
+		{ key: 'board', cap: 'forum', name: 'Board', address: 'board' }, { key: 'new_topic', cap: 'forum', name: 'Start', address: 'start' }, { key: 'email_topic_new', cap: 'forum', name: 'Mail', address: 'mail' },
+		{ key: 'book_online', cap: 'booking', name: 'Book online', address: 'book-online' }, { key: 'jobs', cap: 'jobs', name: 'Jobs', address: 'jobs' }
+	] }
+};
+var tabs = ['tpl0a1b2c_login', 'tpl0a1b2d_board', 'tpl0a1b2d_new_topic', 'tpl0a1b2e_book_online'];
+var made = P.capsMade(plan, tabs);
+var kinds = function (boxes, kind) { var ok = P.spotBox(boxes, kind, R); return [ok].concat(boxes.map(function (b) { return b.kind; })); };
+var spot = { props: { _siteSpot: 'forum' }, children: [] };
+var tree = { children: [{ props: {}, children: [] }, spot, { props: {}, children: [] }] };
+var form = { props: { form: 1 } };
+var placed = { children: [{ props: {}, children: [form] }, spot] };
+P.formPlace(placed, { type: 'shared_ref', props: { sharedId: 9 } }, function (n) { return n === form; }, function (k) { return { children: k }; }, 0);
+out = {
+	at: [P.capAt(plan, 0), P.capAt(plan, 1), P.capAt({ pages: plan.pages, capabilities: plan.capabilities }, 1)],
+	lists: [P.listAt(plan, 0), P.listAt(plan, 1), P.listAt({ pages: plan.pages, kit: { parts: ['shop'], pages: [], stands: { shop: 1, blog: 0 } } }, 1), P.listAt({ pages: plan.pages, kit: { parts: ['blog'], pages: [], stands: { blog: 0 } } }, 0)],
+	menu: P.capsMenu(plan), noKit: P.capsMenu({ capabilities: plan.capabilities }),
+	made: made, counted: [P.capsCounted(made), P.capsCounted(null)],
+	missed: [P.capsMissed(plan, made), P.capsMissed({}, null)],
+	cards: kinds([{ kind: 'intro' }, { kind: 'cards' }, { kind: 'text' }], 'blog'),
+	drawn: kinds([{ kind: 'intro' }, { kind: 'cards' }, { kind: 'booking' }, { kind: 'blog' }], 'booking'),
+	none: kinds([{ kind: 'intro' }, { kind: 'cta' }], 'blog'),
+	entry: [P.entryAddress(plan, 1, tabs), P.entryAddress(plan, 1, []), P.entryAddress(plan, 0, tabs)],
+	dropped: [P.dropSpots(tree), tree.children.length],
+	placed: [placed.children[1].props.sharedId, placed.children[0].children[0] === form]
+};
+JS
+	, true);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('', 'forum', ''), $out['at'], 'the plan page standing for the forum; none without the kit');
+	pg_assert_same(array('', 'blog', 'catalog', 'blog'), $out['lists'], 'the page whose list comes with the kit, and its kind');
+	pg_assert_same(array(array('name' => 'Book online', 'address' => 'book-online'), array('name' => 'Jobs', 'address' => 'jobs')), $out['menu'], 'a capability no plan page stands for is in the menu');
+	pg_assert_same(array(), $out['noKit']);
+	pg_assert_same(array('pages' => 4, 'made' => array('Member posting', 'Online booking'), 'missed' => array('Jobs')), $out['made'], 'the e-mail page counts with its capability');
+	pg_assert_same(array('And 4 pages for what your brief asks for: Member posting, Online booking.', ''), $out['counted']);
+	pg_assert_same(array('Not made: Live chat, Jobs. You can add it later in the editor.', ''), $out['missed']);
+	pg_assert_same(array(true, 'intro', 'blog', 'text'), $out['cards'], 'the drawn cards give way to the list');
+	pg_assert_same(array(true, 'intro', 'cards', 'booking', 'cards'), $out['drawn'], 'a list drawn is the place, and only one');
+	pg_assert_same(array(false, 'intro', 'cta'), $out['none']);
+	pg_assert_same(array('start', '', ''), $out['entry'], 'sample buttons lead to the form its visitors fill in');
+	pg_assert_same(array(1, 2), $out['dropped'], 'a place no list came for goes');
+	pg_assert_same(array(9, true), $out['placed'], 'the list goes in its place, before a form');
+}
+
+/**
+ * A run with a forum: the capabilities go with the kit in one request, the
+ * page keeps a place for the list, the last line counts and names.
+ */
+function test_site_run_capabilities_in_a_run()
+{
+	$out = site_run_test_node(<<<'JS'
+var log = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1, kind: 'intro' }], details: { address: 'home' } }, { id: 2, name: 'Forum', boxes: [{ id: 1, kind: 'cards' }], details: { address: 'forum' } }];
+var tabs = {};
+var placed = {};
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function (b, f) {
+	var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0];
+	if (p.id === 1) placed.header = b.site().pages.map(function (x) { return x.address; });
+	return b.widget(p.boxes[0].kind).then(function (node) {
+		b.addPage(p, p.name, [{ type: 'component', props: { componentType: 'btn', href: '#' }, children: [] }, node, { props: { foot: 1 } }]);
+		p.built = { uid: 'u' + p.id };
+		return { ok: true };
+	});
+} };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { pageOf: function (uid) { return tabs[uid] || null; }, treeOf: function (p) { return p.tree; }, drawPage: function () {} }; },
+	build: function () { return {
+		site: function () { return { name: 'S', path: '/' }; }, shared: function () { return Promise.resolve(null); },
+		node: function (type, props, kids) { return { type: type, props: props, children: kids }; },
+		widget: function (kind) { log.push('widget ' + kind); return Promise.resolve({ type: 'shared_ref', props: { sharedId: 5 } }); },
+		addPage: function (p, name, kids) { tabs['u' + p.id] = { key: 't' + p.id, page_name: p.details.address, tree: { children: kids } }; }
+	}; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	kit: function (plan) {
+		log.push('kit ' + plan.kit.parts.join(',') + ' + ' + plan.kit.capabilities.keys.join(','));
+		log.push('say ' + document.body.children[0].innerHTML.replace(/<[^>]+>/g, '|'));
+		part.pure.formPlace(tabs.u2.tree, { type: 'shared_ref', props: { sharedId: 77 } }, function () { return false; }, function (k) { return { wrapped: k }; }, 0);
+		return Promise.resolve({ ok: true, count: 5, keys: ['tplaaaaaa_login', 'tplaaaaaa_error', 'tplbbbbbb_topic', 'tplbbbbbb_new_topic'], later: [] });
+	},
+	tab: function (p) { return { key: p.key, name: p.page_name, title: p.page_name }; },
+	review: function (keys) { log.push('review ' + keys.join(',')); return Promise.resolve([]); },
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {}
+};
+part.start(host, { brief: { name: 'S' }, pages: [{ name: 'Home', address: 'home', menu: 'main' }, { name: 'Forum', address: 'forum', menu: 'main' }],
+	kit: { parts: ['account'], pages: [], stands: {} },
+	capabilities: { keys: ['forum', 'jobs'], names: { forum: 'Member posting', jobs: 'Jobs' }, stands: { forum: 1 }, cannot: [], pages: [
+		{ key: 'topic', cap: 'forum', name: 'Topic', address: 'topic' }, { key: 'new_topic', cap: 'forum', name: 'Start', address: 'start' }, { key: 'email_topic_new', cap: 'forum', name: 'Mail', address: 'mail' }, { key: 'jobs', cap: 'jobs', name: 'Jobs', address: 'jobs' }] } });
+setTimeout(function () {
+	out = { log: log, header: placed.header, forum: tabs.u2.tree.children.map(function (n) { return n.props.sharedId || n.props.href || (n.props._siteSpot ? 'spot' : 'foot'); }), line: document.body.children[0].innerHTML.replace(/<[^>]+>/g, '|') };
+	console.log(JSON.stringify(out));
+}, 30);
+JS
+	, true);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('home', 'forum', 'jobs'), $out['header'], 'the menu leads to a capability no page stands for');
+	pg_assert_same('widget intro', $out['log'][0], 'another page\'s widgets are the builder\'s');
+	pg_assert_same('kit account + forum,jobs', $out['log'][1], 'one request, and no widget of the Forum page before it');
+	pg_assert_true(strpos($out['log'][2], 'and what your brief asks for: Member posting, Jobs.') !== false, 'the work line names them');
+	pg_assert_same('review t1,t2,tplaaaaaa_login,tplaaaaaa_error,tplbbbbbb_topic,tplbbbbbb_new_topic', $out['log'][3], 'the check covers their pages');
+	pg_assert_same(array('/start', 77, 'foot'), $out['forum'], 'the list in its place, the sample button to the topic form');
+	pg_assert_true(strpos($out['line'], 'Also 2 pages the site needs to work: sign-in, account and the like. And 3 pages for what your brief asks for: Member posting.') !== false, 'counted apart: ' . $out['line']);
+	pg_assert_true(strpos($out['line'], 'Not made: Jobs. You can add it later in the editor.') !== false, 'what did not come is named');
+}

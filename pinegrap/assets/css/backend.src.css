@@ -28784,7 +28784,7 @@ button.ws-file-name {
   justify-content: center;
   border: 2px dashed var(--ws-accent);
   border-radius: var(--ws-radius);
-  background: rgba(var(--ws-accent-rgb), .1);
+  background: color-mix(in srgb, var(--ws-accent) 10%, var(--pg-wash-base, transparent));
   backdrop-filter: blur(2px);
   pointer-events: none;
 }
@@ -28819,17 +28819,17 @@ button.ws-file-name {
   gap: .5rem;
 }
 .ws-drop-overlay.ws-ref-drop.is-over {
-  background: color-mix(in srgb, var(--ws-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--ws-accent) 18%, var(--pg-wash-base, transparent));
 }
 /* The panel's Assistant column stands outside the workspace's scope: its
    writing box's accent and corners. */
 #assistant_panel .ws-drop-overlay.ws-ref-drop {
   border-color: var(--pg-accent);
   border-radius: inherit;
-  background: color-mix(in srgb, var(--pg-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--pg-accent) 10%, var(--pg-wash-base, transparent));
 }
 #assistant_panel .ws-drop-overlay.ws-ref-drop.is-over {
-  background: color-mix(in srgb, var(--pg-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--pg-accent) 18%, var(--pg-wash-base, transparent));
 }
 #assistant_panel .ws-ref-drop .ws-drop-inner .bi {
   color: var(--pg-accent);
@@ -50336,10 +50336,13 @@ html.pg-light-draw *::backdrop {
 }
 /* The floating surfaces (palettes, pickers, the save bar, popovers) were
    86 % opaque over their blur; without it the page behind would read
-   through the text. */
+   through the text. --pg-wash-base is what lies under a see-through wash
+   with words on it (a drop overlay, a wait over the page): nothing while
+   the blur is drawn, close to opaque here. */
 html.pg-light-draw,
 html.pg-light-draw [data-bs-theme] {
   --pg-surface-float: var(--pg-surface-1);
+  --pg-wash-base: color-mix(in srgb, var(--pg-surface-1) 92%, transparent);
 }
 /* The acrylic look's frosted menus and popovers: their plain surface.
    !important: the user menu thickens its own glass from #header. */

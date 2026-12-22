@@ -49,7 +49,7 @@ function ws_saved_replies_test_migration_body($source, $name)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start + 2));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start + 2));
 }
 
 function ws_saved_replies_test_routes()

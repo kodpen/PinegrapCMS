@@ -18,5 +18,4 @@ module: site_log_list
 
 ## What was left, and why?
 - `pg_error_format_line()` (`includes/fn/errors.php`) writes its date without a zone, in the zone current at the time; an error before `init.php` sets the site's zone is read hours off. Outside the hunt's files.
-- `pg_site_log_list_count()` has no caller; not a fault a user meets (clean-up is an audit proposal).
 - A description over 300 bytes is clipped even when it fits in three lines, so "Show More" opens nothing new; looks only.

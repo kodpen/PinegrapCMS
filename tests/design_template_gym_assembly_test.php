@@ -53,9 +53,9 @@ function test_gym_assembly_template_offered()
 	pg_assert_same(79, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the memberships\' catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the monthly renewal and the reviews');
-	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
+	pg_assert_same(array('commerce', 'forms', 'maps'), pg_design_template_features($tpl), 'Publish switches on the shop, the forms and the maps');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'members'), array_keys($tpl['folders']));
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'a membership opens the members folder');

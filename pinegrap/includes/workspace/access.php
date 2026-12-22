@@ -129,7 +129,7 @@ function ws_rights($user)
     $excluded = ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'") === 1);
 
     if ($role < 3) {
-        $member = !$excluded;
+        $member = ws_rights_is_member($role, 0, $excluded);
         $rights['member'] = $member;
         $rights['assign'] = $member;
         $rights['board'] = $member;
@@ -139,7 +139,7 @@ function ws_rights($user)
         return $cache[$id] = $rights;
     }
 
-    if (!empty($user['manage_workspace']) && !$excluded) {
+    if (ws_rights_is_member($role, $user['manage_workspace'] ?? 0, $excluded)) {
         $rights['member'] = true;
         $rights['assign'] = !empty($user['manage_workspace_assign']);
         $rights['board'] = !empty($user['manage_workspace_board']);
@@ -156,6 +156,53 @@ function ws_rights($user)
     }
 
     return $cache[$id] = $rights;
+}
+
+/**
+ * Is an account in the team: staff (roles 0-2), or a basic user holding
+ * user.manage_workspace, unless its profile takes it out. Pure.
+ *
+ * @param int   $role
+ * @param mixed $manage_workspace the stored column
+ * @param bool  $excluded         ws_profiles.excluded
+ * @return bool
+ */
+function ws_rights_is_member($role, $manage_workspace, $excluded)
+{
+    return !$excluded && (((int) $role < 3) || !empty($manage_workspace));
+}
+
+/**
+ * Which of these accounts are in the team, as ws_rights() answers for one,
+ * in one query however many are asked. An account that is not there is not.
+ *
+ * @param int[] $user_ids
+ * @return array user id => bool
+ */
+function ws_members_among($user_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $out = array_fill_keys($ids, false);
+
+    if (!ws_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT u.user_id, u.user_role, u.manage_workspace, p.excluded
+        FROM user u
+        LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE u.user_id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['user_id']] = ws_rights_is_member($row['user_role'], $row['manage_workspace'], (int) $row['excluded'] === 1);
+    }
+
+    return $out;
 }
 
 /**
@@ -253,9 +300,106 @@ function ws_led_people($user_id)
  */
 function ws_channel($channel_id)
 {
+    $held = &ws_channel_rows_held();
+
+    if (isset($held[(int) $channel_id])) {
+        return $held[(int) $channel_id];
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * The channel rows ws_channel() answers from for the rest of the request;
+ * empty unless a screen filled it (ws_channels_hold()).
+ *
+ * @return array id => row, by reference
+ */
+function &ws_channel_rows_held()
+{
+    static $rows = array();
+
+    return $rows;
+}
+
+/**
+ * Several channel rows in one query.
+ *
+ * @param int[] $channel_ids
+ * @return array id => row; an id with no channel is left out
+ */
+function ws_channels_by_ids($channel_ids)
+{
+    $held = &ws_channel_rows_held();
+    $out = array();
+    $wanted = array();
+
+    foreach ((array) $channel_ids as $channel_id) {
+        $channel_id = (int) $channel_id;
+
+        if (isset($held[$channel_id])) {
+            $out[$channel_id] = $held[$channel_id];
+        } elseif ($channel_id > 0) {
+            $wanted[$channel_id] = $channel_id;
+        }
+    }
+
+    if ($wanted) {
+        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $wanted) . ")") as $row) {
+            $out[(int) $row['id']] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Reads the channels a screen is about to ask one by one, and the account's
+ * membership in each, in two queries: ws_channel() and
+ * ws_channel_membership() then answer from them. Only for a request that
+ * changes no channel, since a held row is not read again.
+ *
+ * @param int[] $channel_ids
+ * @param int   $user_id
+ * @return void
+ */
+function ws_channels_hold($channel_ids, $user_id)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    if (!$rows) {
+        return;
+    }
+
+    $held = &ws_channel_rows_held();
+    $held = $rows + $held;
+
+    $members = &ws_channel_membership_rows();
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+
+    // A channel the account is not in has no row: held as none.
+    foreach (array_keys($rows) as $channel_id) {
+        $members[$prefix . $channel_id . ':' . (int) $user_id] = null;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+    }
+}
+
+/**
+ * The membership rows read in this request.
+ *
+ * @return array "generation:channel:account" => row or null, by reference
+ */
+function &ws_channel_membership_rows()
+{
+    static $rows = array();
+
+    return $rows;
 }
 
 /**
@@ -267,7 +411,7 @@ function ws_channel($channel_id)
  */
 function ws_channel_membership($channel_id, $user_id)
 {
-    static $cache = array();
+    $cache = &ws_channel_membership_rows();
 
     // The generation moves whenever the request changes a membership, so a
     // row written a moment ago is never answered from before it existed.
@@ -408,6 +552,41 @@ function ws_can_read_channel($rights, $channel)
 }
 
 /**
+ * Reads the person's membership of the private channels among these rows in
+ * one query, before ws_can_read_channel() asks it for each of them.
+ *
+ * @param array   $rights
+ * @param array[] $channels ws_channels rows
+ */
+function ws_channels_can_read_ahead($rights, $channels)
+{
+    $rows = &ws_channel_membership_rows();
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $suffix = ':' . (int) ($rights['id'] ?? 0);
+    $wanted = array();
+
+    foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
+        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+            $wanted[(int) $channel['id']] = (int) $channel['id'];
+        }
+    }
+
+    if (empty($wanted)) {
+        return;
+    }
+
+    // A channel the person is not in has no row: kept as none.
+    foreach ($wanted as $channel_id) {
+        $rows[$prefix . $channel_id . $suffix] = null;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE channel_id IN (" . implode(',', $wanted) . ") AND user_id = '" . (int) $rights['id'] . "'") as $row) {
+        $rows[$prefix . (int) $row['channel_id'] . $suffix] = $row;
+    }
+}
+
+/**
  * May this person write in the channel? Reading a private channel for
  * inspection does not make the reader a participant.
  *
@@ -448,6 +627,30 @@ function ws_can_post_channel($rights, $channel)
     }
 
     return (bool) ws_channel_membership($channel['id'], $rights['id']);
+}
+
+/**
+ * The channels among these the reader reads, each asked of
+ * ws_can_read_channel(). The rows and the reader's memberships of the private
+ * ones are read in one query each, however many channels are asked, and no
+ * row is held: safe in a request that changes a channel.
+ *
+ * @param array $viewer
+ * @param int[] $channel_ids
+ * @return array channel id => row, null for one the reader does not read; a
+ *               channel that is gone is left out
+ */
+function ws_channels_readable($viewer, $channel_ids)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    ws_channels_can_read_ahead($viewer, $rows);
+
+    foreach ($rows as $id => $row) {
+        $rows[$id] = ws_can_read_channel($viewer, $row) ? $row : null;
+    }
+
+    return $rows;
 }
 
 /**

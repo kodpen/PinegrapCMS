@@ -5,14 +5,15 @@
  * Design template "Veterinary", its public pages: home, the services and
  * one page per service, the pets the practice treats, emergencies, the new
  * clients' first visit, the pet health plans, about, the questions and
- * getting here. Included after parts.php in the same scope (its builders
+ * getting here with its map of places. Included after parts.php in the same scope (its builders
  * and the practice's data); returns array('pages' => ..., 'widgets' => ...).
  *
  * Every figure comes from parts.php ($practice, $opening_hours, $species,
  * $services, $vets, $plans, $emergency_signs, $first_visit, $figures,
- * $testimonials), so a change made there reaches every page here. No page
- * here links a shop page: the template stands on a site without the shop,
- * and a health plan is joined through the sign-up request.
+ * $testimonials), so a change made there reaches every page here. The
+ * home and the health plans page place the monthly plans on sale (shop.php);
+ * their sections stand without them on a site without the shop, where a
+ * health plan is joined through the sign-up request.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -128,8 +129,6 @@ $service_cols = array();
 foreach (array_keys($services) as $key) $service_cols[] = $service_card($key);
 $species_cols = array();
 foreach (array_keys($species) as $key) $species_cols[] = $species_card($key);
-$plan_cols = array();
-foreach (array_keys($plans) as $key) $plan_cols[] = $plan_card($key);
 $testimonial_cols = array();
 foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_card($n);
 
@@ -164,7 +163,8 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Health Plans'), array(
             $container(array(
                 $fx($section_header(lang('Health plans'), lang('Preventive care, spread over the year'), lang('Compare the plans'), '{{page:health_plans}}'), $fade_in),
-                $rise($row($plan_cols, '4')),
+                $para(lang('For puppies and kittens, grown pets, older pets, and rabbits and small pets: checks, vaccinations and parasite treatment for one price a month.'), 'lead text-body-secondary mb-4'),
+                $widget('home_plans'),
             )),
         )),
 
@@ -463,9 +463,8 @@ $public_pages[] = array(
 );
 
 // ── Health plans ────────────────────────────────────────────────────────
-// The plans, what every plan includes and how joining works. Each plan
-// opens the sign-up request with the plan chosen; the shop's plan products
-// are linked from the shop pages only.
+// The monthly plans on sale (with the shop), what every plan includes and
+// how joining works, with the way to the sign-up request.
 $public_pages[] = array(
     'key'              => 'health_plans',
     'name'             => lang('pet-health-plans'),
@@ -476,16 +475,17 @@ $public_pages[] = array(
         $page_header(lang('Health Plans'), lang('The preventive care your pet needs each year, for a small monthly payment and with ten per cent off other treatments.')),
         $el('section', 'py-5', lang('Plans'), array(
             $container(array(
-                $rise($row($plan_cols, '4')),
+                $para(lang('One plan for each pet: for puppies and kittens, grown pets, older pets, and rabbits and small pets.'), 'lead text-body-secondary mb-4'),
+                $widget('health_plan_list'),
             )),
         ), $searchable('vt-plans', lang('price, monthly, insurance, preventive care, flea, worm, vaccination'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
                         $heading('h2', lang('Every plan includes'), 'pvt-display h3 mb-3'),
                         $check_list(array(
-                            lang('A plan runs for twelve months from the first payment'),
+                            lang('A plan paid by the month renews until you cancel it; a year paid at once does not renew'),
                             lang('Reminders when a check or a vaccination is due'),
                             lang('Ten per cent off treatments the plan does not cover'),
                             lang('A health plan is not insurance: it covers planned care, not accidents'),
@@ -494,12 +494,13 @@ $public_pages[] = array(
                     $col(array(
                         $heading('h2', lang('How a plan starts'), 'pvt-display h3 mb-4'),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
-                            $step(1, lang('Choose a plan'), lang('Open the request from a plan or choose it in the form, with your pet\'s name and age.')),
+                            $step(1, lang('Choose a plan'), lang('Send the sign-up request with your pet\'s name and age, or put a plan in the cart where it is on sale online.')),
                             $step(2, lang('We check the plan fits'), lang('The reception answers within a working day and books the first check.')),
                             $step(3, lang('Care starts'), lang('The plan starts at the first check; you pay each month or the whole year at once.')),
                         )),
+                        $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary px-4 mt-4'),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5')),
             )),
         ), $searchable('vt-plan-terms', lang('terms, cancel, insurance, payment, renew'))),
     )),
@@ -605,6 +606,55 @@ $ways_here = array(
 $way_tiles = array();
 foreach ($ways_here as $w) $way_tiles[] = $feature_tile($w['icon'], $w['title'], $w['text']);
 
+// The map of the practice's places: the "Map of places" block of the palette
+// (Locations: Map of Places) drawn with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Practice Places collection, the practice_places widget): a card per place with
+// its address, hours, phone and directions, and a map once Site Settings ›
+// Features › Maps is on; until then the still picture leaves and the cards
+// take the row. The sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $practice) {
+    $p = $practice['places'][0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $p['name'], 'h6 mb-1'),
+        $para($p['address'], 'mb-1'),
+        $para($p['hours'], 'mb-1 text-body-secondary small'),
+        $link($p['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'vt-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'vt-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 $public_pages[] = array(
     'key'              => 'location',
     'name'             => lang('getting-here'),
@@ -641,6 +691,13 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('vt-address', lang('address, map, directions, opening hours, where'))),
+        $el('section', 'pb-5', lang('Map of Places'), array(
+            $container(array(
+                $section_header(lang('On the map'), lang('The practice and around it')),
+                $map_block(),
+                $widget('practice_places'),
+            )),
+        ), $searchable('vt-places-map', lang('map, directions, address, car park, bus stop'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Get Here'), array(
             $container(array(
                 $section_header(lang('On the way'), lang('How to get here')),
@@ -652,7 +709,41 @@ $public_pages[] = array(
 
 // The home page's lists: its vets (home_vets) come with the vets, its
 // articles (home_posts) and the Google reviews (google_reviews) with the
-// standard pages; this part places no widget of its own.
-$public_widgets = array();
+// standard pages, its health plans (home_plans) and the plans of the health
+// plans page (health_plan_list) with the shop. This part places the Getting
+// Here page's places.
+$public_widgets = array(
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'practice_places' => array(
+        'page'   => 'location',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places on the map yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $practice['places'][0]['name'], 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($practice['places'][0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

@@ -158,7 +158,7 @@ function test_launch_spec_rows_have_a_value_for_every_model()
 	}
 }
 
-// The cards and the shop show one amount: the base currency's figure, the
+// The products and the listings' samples show one amount: the base currency's figure, the
 // USD figure for a currency the table does not list.
 function test_launch_price_is_written_as_the_shop_writes_it()
 {
@@ -168,7 +168,7 @@ function test_launch_price_is_written_as_the_shop_writes_it()
 	$prices = $d['prices']['one']['128'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	pg_assert_same(sprintf(lang('From %s'), pg_money_text($amount, $symbol)), call_user_func($d['price_from'], 'one'), 'From the lowest size');
+	pg_assert_contains('"templateWidget":"price_one"', json_encode(call_user_func($d['price_from'], 'one', '')), 'the From line is the shop\'s listing');
 }
 
 function test_launch_page_links_name_template_pages()

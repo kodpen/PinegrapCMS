@@ -72,8 +72,8 @@ function test_workspace_task_bin_views()
 
 	pg_assert_contains("scopeList.push(['deleted', t('task_bin_view')]);", $js, 'a view of the Tasks screen');
 	pg_assert_contains("statuses.push(['deleted', t('task_bin_view')]);", $js, 'a choice of a channel\'s Tasks tab');
-	pg_assert_contains("taskBinRows(listBody, 0);", $js, 'every task the reader may bring back');
-	pg_assert_contains("taskBinRows(list, channel.id);", $js, 'the channel\'s');
+	pg_assert_contains("taskBinRows(listBody, 0, function () {", $js, 'every task the reader may bring back');
+	pg_assert_contains("taskBinRows(list, channel.id, redraw,", $js, 'the channel\'s');
 	pg_assert_contains("statuses.push(['deleted', t('task_bin_view')]);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'the Board tab\'s List view');
 	pg_assert_contains("emptyState('tasks', t('task_bin_empty'))", $js, 'the empty view');
 	pg_assert_contains("api('ws_task_purge'", $js, 'Delete for good');

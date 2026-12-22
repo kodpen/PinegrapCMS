@@ -4376,19 +4376,21 @@ function pg_page_form_designer_redirect($page_type, $posted, $current = null)
  * The link to another page in the Edit Page info line (Next Page, Skip
  * Page): the name escaped as text, its address encoded and escaped. A page
  * name may hold < > and quotes, so it is never written into the markup as
- * it is. Pure.
+ * it is. A page in the Recycle Bin is named by its own name, not the parked
+ * one its address has there.
  *
  * @param string $name The page name
  * @param string $base The site's output path (OUTPUT_PATH)
+ * @param int    $id   The page's id
  * @return string
  */
-function pg_page_subnav_link($name, $base = null)
+function pg_page_subnav_link($name, $base = null, $id = 0)
 {
     if ($base === null) {
         $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     }
 
-    return '<a href="' . h($base . encode_url_path((string) $name)) . '">' . h((string) $name) . '</a>';
+    return '<a href="' . h($base . encode_url_path((string) $name)) . '">' . h(pg_row_own_name($name, $id)) . '</a>';
 }
 
 /**
@@ -4603,6 +4605,17 @@ function pg_page_form_folder_write($posted, $current, $draft_folder)
 function pg_page_form_binned_text()
 {
     return lang('This page is in the Recycle Bin. To move it to another folder, restore it in the File Manager first.');
+}
+
+/**
+ * Why a page in the Recycle Bin takes no other name: the refusal of a save
+ * and the hint under Edit Page's Page Name field.
+ *
+ * @return string
+ */
+function pg_page_form_binned_name_text()
+{
+    return lang('This page is in the Recycle Bin. To rename it, restore it in the File Manager first.');
 }
 
 /**

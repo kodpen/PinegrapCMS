@@ -5,7 +5,7 @@ description: Music Artist template (pinegrap-music): shows and releases as colle
 
 ## What does it ship?
 - Home (`home_shows`, `home_releases`, `home_posts`), `about`, `videos`, `faq`; `discography`, `release`, `release_new`; `tour`, `past_shows`, `show`, `show_new`; `press`, `press_file_new`, `booking`, `booking_view`, `my_bookings`, `staff_bookings`, `privacy`, `email_reply`, `email_booking_*`; shop pages (`merch`, product, cart, checkout, order, `email_order`); the standard pages, blog called News, newsletter titled Mailing List ([[design-templates-standard-pages]]); account and staff pages; the e-mails.
-- Shared: account_bar, notice, header, footer, staff_bar, list_band, email_header/footer. Order 91, icon `bi-music-note-beamed`, look `bold`, palette `midnight` (e-mails `#1e3a8a`). Folders root, public, registration, private, public `press` (press files). Contact group `newsletter`. `catalog` from `merch.php`: Merch group (`MUSIC-*` SKUs) and gift cards. Built in #7544–#7784; 2.0.0: [[design-template-music-pages]]; 2.1.0: [[design-template-music-refresh]].
+- Shared: account_bar, notice, header, footer, staff_bar, list_band, email_header/footer. Order 91, icon `bi-music-note-beamed`, look `bold`, palette `midnight` (e-mails `#1e3a8a`). Folders root, public, registration, private, public `press` (press files). Contact group `newsletter`. `catalog` from `merch.php`: Merch group (`MUSIC-*` SKUs) and gift cards. 2.0.0: [[design-template-music-pages]]; 2.1.0: [[design-template-music-refresh]]; 2.1.1: [[design-template-music-theme]].
 
 ## Why a main file plus a folder?
 - As Travel ([[design-template-travel]]): `pinegrap-music.php` includes `parts.php`, `mail.php`, then `pages_public`, `releases`, `shows`, `press`, `merch`, `standard`, `account` in one scope, returns kept as `$…_part`.
@@ -19,7 +19,7 @@ description: Music Artist template (pinegrap-music): shows and releases as colle
 - Not built: ticket products, audio players, song downloads, ticket feeds, paid fan clubs.
 
 ## What is the pmu- look?
-- `pmu-brand`, `pmu-display`, `pmu-eyebrow`, `pmu-hero` (glow on the dark home band), `pmu-date` (tabular figures), `pmu-tracks` (lines kept), `pmu-quote`, `pmu-lift`; Bebas Neue headings (one weight, never bold), Inter body. Field ids `mu-`.
+- `pmu-brand`, `pmu-display`, `pmu-eyebrow`, `pmu-hero` (glow on the dark home band), `pmu-date` (tabular figures), `pmu-tracks` (lines kept), `pmu-quote`, `pmu-lift`; Bebas Neue headings, Inter body. Field ids `mu-`.
 - Turkish: "konser", "turne", "diskografi", "parça", "basın kiti", "e-posta listesi", "konser talebi". Shared keys with another meaning are avoided: `Tour` (Tur), `Tracks`, `Release` (Kaldır), `Bookings` and `Booking` (Randevu); the template uses `Tour Dates`, `Track Listing`, `Release Title`, `Show Bookings`, `Concert bookings`.
 
 ## Which tests cover it?

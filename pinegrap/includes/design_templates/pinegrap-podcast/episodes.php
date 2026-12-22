@@ -52,7 +52,7 @@ $episode_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Episodes'), lang('Every episode of every podcast, newest first. Open a podcast to hear only its own.'), array(
             $el('div', 'mt-3', lang('Links'), array(
-                $link(lang('All Podcasts'), '{{page:podcasts}}', 'btn btn-sm btn-outline-secondary rounded-pill'),
+                $link(lang('All Podcasts'), '{{page:podcasts}}', 'btn btn-sm btn-outline-secondary'),
             )),
         )),
         $el('section', 'py-4', lang('Episodes'), array(
@@ -285,7 +285,7 @@ $episode_widgets['episode_detail'] = array(
                     ), '', '4'),
                     $col(array(
                         $el('p', 'd-flex flex-wrap gap-2 mb-2', lang('Episode Facts'), array(
-                            $span($episode_podcast['title'], 'ppd-eyebrow badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Podcast'),
+                            $span($episode_podcast['title'], 'ppd-eyebrow badge bg-primary-subtle text-primary-emphasis', lang('Podcast'),
                                 $pd_podcast_ref(array('text' => 'title'))),
                             $span($episode_number_text($episode_sample_key), 'small fw-semibold text-body-secondary', lang('Episode Number'), $bind('episode_number')),
                         )),

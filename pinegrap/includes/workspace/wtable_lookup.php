@@ -208,18 +208,18 @@ function ws_wtable_lookup_person_ids($targets, $rows)
 /**
  * The columns of a linked table, read once a request for each.
  *
- * @param int $table_id
+ * @param int   $table_id
+ * @param int[] $also     the other tables the caller is about to ask, read
+ *                        in the same query
  * @return array column id => column
  */
-function ws_wtable_lookup_columns_of($table_id)
+function ws_wtable_lookup_columns_of($table_id, $also = array())
 {
     static $seen = array();
 
-    if (!isset($seen[(int) $table_id])) {
-        $seen[(int) $table_id] = ws_wtable_columns((int) $table_id);
-    }
+    $seen += ws_wtables_columns(array_diff(array_map('intval', array_merge(array($table_id), (array) $also)), array_keys($seen)));
 
-    return $seen[(int) $table_id];
+    return $seen[(int) $table_id] ?? array();
 }
 
 /**
@@ -259,9 +259,10 @@ function ws_wtable_lookup_targets($viewer, $columns)
  * @param array   $viewer  who reads (a flow's owner for a flow)
  * @param array   $columns column id => column
  * @param array[] $rows    as read (ws_wtable_row_out())
+ * @param array|null $kept the linked rows a screen keeps (ws_wtable_link_rows_kept())
  * @return array[]
  */
-function ws_wtable_lookup_fill($viewer, $columns, $rows)
+function ws_wtable_lookup_fill($viewer, $columns, $rows, &$kept = null)
 {
     $lookups = ws_wtable_lookups($columns);
 
@@ -292,14 +293,14 @@ function ws_wtable_lookup_fill($viewer, $columns, $rows)
         $bound = ws_wtable_formulas_bound($linked_columns);
         $cells = array();
 
-        foreach (ws_wtable_link_rows($table_id, array_keys($ids)) as $id => $row) {
-            $kept = ws_wtable_cells_merge($linked_columns, $row['cells'], array());
+        foreach (ws_wtable_link_rows_kept($table_id, array_keys($ids), $kept) as $id => $row) {
+            $values = ws_wtable_cells_merge($linked_columns, $row['cells'], array());
 
             if (!empty($bound)) {
-                $kept = ws_wtable_formula_values($linked_columns, $kept, $bound)['values'] + $kept;
+                $values = ws_wtable_formula_values($linked_columns, $values, $bound)['values'] + $values;
             }
 
-            $cells[(int) $id] = $kept;
+            $cells[(int) $id] = $values;
         }
 
         $linked[$table_id] = array('columns' => $linked_columns, 'cells' => $cells);

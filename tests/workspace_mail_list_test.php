@@ -361,3 +361,63 @@ function test_workspace_mail_pane_on_a_phone()
 	pg_assert_contains("if (phone()) {\n                        root.scrollIntoView({ block: 'start' });", $script, 'an opened mail starts on the first screen');
 	pg_assert_contains("window.matchMedia('(max-width: 767.98px)').matches", $script, 'the same width as the stylesheet');
 }
+
+function test_workspace_mail_list_channel_ids()
+{
+	$boxes = array(
+		array('channel_id' => '4', 'settings' => '{"routes":[{"match":"+sales","channel_id":9},{"match":"+help","channel_id":4}]}'),
+		array('channel_id' => '0', 'settings' => null),
+	);
+
+	pg_assert_same(array(7, 4, 9), ws_mail_list_channel_ids($boxes, array('7', '4', '0')), 'the conversations\', the boxes\' and the routes\' channels, each once');
+	pg_assert_same(array(), ws_mail_list_channel_ids(array(), array()));
+}
+
+// Held channels and memberships are answered without a query, with the same
+// right as rows read one by one.
+function test_workspace_mail_list_held_channels_send_no_query()
+{
+	$rows = &ws_channel_rows_held();
+	$members = &ws_channel_membership_rows();
+	$kept = array($rows, $members);
+	$generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0);
+
+	$rows = array();
+
+	foreach (array(910001 => 'public', 910002 => 'private', 910003 => 'mailbox', 910004 => 'mailbox') as $id => $kind) {
+		$rows[$id] = array('id' => $id, 'name' => 'c' . $id, 'kind' => $kind);
+		$members[$generation . ':' . $id . ':77'] = ($id === 910003) ? array('channel_id' => $id, 'user_id' => 77) : null;
+	}
+
+	$before = pg_db_stats()['count'];
+	$viewer = array('id' => 77, 'role' => 3, 'member' => true);
+	$readable = array();
+
+	foreach (array_keys($rows) as $id) {
+		if (ws_can_read_channel($viewer, ws_channel($id))) {
+			$readable[] = $id;
+		}
+	}
+
+	$channels = ws_channels_by_ids(array('910002', 910001, 910002, 0));
+	$sent = pg_db_stats()['count'] - $before;
+
+	list($rows, $members) = $kept;
+
+	pg_assert_same(array(910001, 910003), $readable, 'a public channel and the room the person is in, no other');
+	pg_assert_same(array(910002, 910001), array_keys($channels), 'each asked channel once');
+	pg_assert_same(0, $sent, 'no query a channel');
+}
+
+function test_workspace_mail_list_reads_no_row_alone()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php');
+	$list = substr($source, strpos($source, 'function ws_mail_list($viewer'), strpos($source, 'function ws_mail_list_mails(') - strpos($source, 'function ws_mail_list($viewer'));
+
+	pg_assert_same(false, strpos($list, 'ws_channel('), 'no channel read a row');
+	pg_assert_true(strpos($list, "ws_people(array_column(\$rows, 'assignee_id'))") < strpos($list, 'ws_person_name('), 'the holders are read together before a row names one');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/messages_mail.php');
+	pg_assert_true(strpos($screen, 'ws_mail_list_hold_channels($viewer);') < strpos($screen, 'ws_mail_list_visible($viewer)'), 'the screen reads its channels before the first question about one');
+	pg_assert_contains("if (!in_array(\$filters['view'], array('blocked', 'drafts'), true)) {\n    \$list = ws_mail_list(", $screen, 'no conversations are read for the views that draw none');
+}
