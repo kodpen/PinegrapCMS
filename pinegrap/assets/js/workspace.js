@@ -31760,6 +31760,69 @@
         return box;
     }
 
+    // A typed figure as a plain number ("1250.5"), '' for an empty box, null
+    // when it cannot be read. The decimal mark is a comma or a point, the
+    // other one groups thousands; a lone mark with three digits after it
+    // groups them in an amount or a whole number, as /price and /stock read
+    // it, and is the decimal mark of a measure (0,125). Pure.
+    function typedNumber(text, kind) {
+        text = String(text === null || text === undefined ? '' : text).trim();
+
+        if (text === '') {
+            return '';
+        }
+
+        if (!/^\d[\d.,]*$/.test(text)) {
+            return null;
+        }
+
+        var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
+        var mark = (at === -1) ? '' : text.charAt(at);
+        var whole = text;
+        var rest = '';
+
+        if (mark) {
+            var alone = text.indexOf(',') === -1 || text.indexOf('.') === -1;
+            var many = text.indexOf(mark) !== at;
+            var groups = alone && (many || (kind !== 'decimal' && /^[1-9]\d{0,2}.\d{3}$/.test(text)));
+
+            if (!groups) {
+                whole = text.slice(0, at);
+                rest = text.slice(at + 1);
+
+                if (many || !/^\d+$/.test(rest) || kind === 'int' || (kind === 'money' && rest.length > 2)) {
+                    return null;
+                }
+            }
+
+            if (/[.,]/.test(whole)) {
+                if (!/^[1-9]\d{0,2}([.,]\d{3})+$/.test(whole)) {
+                    return null;
+                }
+
+                whole = whole.replace(/[.,]/g, '');
+            }
+        }
+
+        return whole + (rest ? '.' + rest : '');
+    }
+
+    // Of a drawer's boxes, what the person is told about the first one that
+    // cannot be read, with the focus put in it; '' when all of them can.
+    function unreadField(inputs, metas, rows) {
+        var name = Object.keys(inputs).filter(function (key) {
+            return !(rows && rows[key].classList.contains('d-none')) && inputs[key].unread && inputs[key].unread();
+        })[0];
+
+        if (!name) {
+            return '';
+        }
+
+        inputs[name].focus();
+
+        return t('qe_unread', metas[name].label);
+    }
+
     // A value of a field, by the kind of value the field holds.
     function saValueInput(meta, value) {
         var input;
@@ -31798,16 +31861,20 @@
             if (meta.kind === 'date' || meta.kind === 'datetime') {
                 pgDateField(input, (meta.kind === 'date') ? 'date' : 'datetime-local');
             } else {
-                input.type = (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') ? 'number'
-                    : ((meta.kind === 'email') ? 'email' : 'text');
+                input.type = (meta.kind === 'email') ? 'email' : 'text';
+            }
+
+            // A figure is typed in a text box: a number box drops the comma in
+            // a browser whose language writes a point, and 12,50 became 1250.
+            if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
+                input.inputMode = (meta.kind === 'int') ? 'numeric' : 'decimal';
+                input.autocomplete = 'off';
             }
 
             if (meta.kind === 'money') {
-                input.step = '0.01';
                 input.placeholder = t('sa_money_help');
                 input.value = (value !== undefined && value !== null && value !== '') ? (parseInt(value, 10) / 100).toFixed(2) : '';
             } else if (meta.kind === 'decimal') {
-                input.step = (limit && limit.decimals) ? String(Math.pow(10, -limit.decimals)) : 'any';
                 input.placeholder = t('qe_decimal_help');
                 input.value = (value === undefined || value === null) ? '' : String(value);
             } else if (meta.kind === 'datetime') {
@@ -31830,21 +31897,13 @@
             if (limit.max_length && input.tagName !== 'SELECT') {
                 input.maxLength = limit.max_length;
             }
-
-            if (meta.kind === 'int' || meta.kind === 'decimal') {
-                if (limit.min !== undefined && limit.min !== null) { input.min = String(limit.min); }
-                if (limit.max !== undefined && limit.max !== null) { input.max = String(limit.max); }
-            }
-
-            if (meta.kind === 'money' && limit.max) {
-                input.max = (limit.max / 100).toFixed(2);
-            }
         }
 
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                return input.value === '' ? '' : Math.round(parseFloat(String(input.value).replace(',', '.')) * 100);
+                var units = typedNumber(input.value, 'money');
+                return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
             if (meta.kind === 'bool') {
@@ -31852,14 +31911,25 @@
             }
 
             if (meta.kind === 'int') {
-                return input.value === '' ? '' : parseInt(input.value, 10);
+                var whole = typedNumber(input.value, 'int');
+                return whole ? parseInt(whole, 10) : '';
             }
 
             if (meta.kind === 'decimal') {
-                return String(input.value).replace(',', '.');
+                return typedNumber(input.value, 'decimal') || '';
             }
 
             return input.value;
+        };
+
+        // Does the box hold something read() cannot give: a figure that is
+        // no number, a date typed half? Its value would read as empty.
+        input.unread = function () {
+            if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
+                return typedNumber(input.value, meta.kind) === null;
+            }
+
+            return !!(input.validity && input.validity.badInput);
         };
 
         return input;
@@ -35423,6 +35493,12 @@
             var changed = {};
             var from = {};
             var any = false;
+            var unread = unreadField(inputs, metas, rows);
+
+            if (unread) {
+                status.textContent = unread;
+                return;
+            }
 
             Object.keys(inputs).forEach(function (name) {
                 if (rows[name].classList.contains('d-none')) {
@@ -35648,6 +35724,12 @@
 
         save.addEventListener('click', function () {
             var fields = {};
+            var unread = unreadField(inputs, metas, null);
+
+            if (unread) {
+                status.textContent = unread;
+                return;
+            }
 
             Object.keys(inputs).forEach(function (name) {
                 var value = inputs[name].read();

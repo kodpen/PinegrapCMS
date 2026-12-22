@@ -165,6 +165,7 @@ function ws_quick_edit_js_strings()
         'qe_save'        => lang('Save'),
         'qe_saved'       => lang('Saved.'),
         'qe_nothing'     => lang('Nothing changed.'),
+        'qe_unread'      => ws_js_template('{var:1} cannot be read as it is typed.', 1),
         'qe_stale'       => lang('The record changed meanwhile, so nothing was written.'),
         'qe_reload'      => lang('Load it again'),
         'qe_decision'    => lang('Keep it in this channel as a decision'),

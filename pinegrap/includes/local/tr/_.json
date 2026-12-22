@@ -1093,6 +1093,7 @@
     "{var:1} cannot be imported": "{var:1} içe aktarılamaz",
     "{var:1} cannot be larger than {var:2}.": "{var:1}, {var:2} değerinden büyük olamaz.",
     "{var:1} cannot be negative.": "{var:1} eksi olamaz.",
+    "{var:1} cannot be read as it is typed.": "{var:1} yazıldığı gibi okunamıyor.",
     "{var:1} cannot be smaller than {var:2}.": "{var:1}, {var:2} değerinden küçük olamaz.",
     "{var:1} cannot be the home page while it is in the Drafts folder or the Recycle Bin.": "{var:1}, Taslaklar klasöründe ya da Geri Dönüşüm Kutusu'nda dururken ana sayfa olamaz.",
     "{var:1} cannot be uploaded here. Accepted types: {var:2}.": "{var:1} buraya yüklenemez. Kabul edilen türler: {var:2}.",

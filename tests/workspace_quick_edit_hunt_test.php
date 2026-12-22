@@ -1,0 +1,92 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the record drawer's fields (includes/workspace/quick_edit.php and
+ * their part of assets/js/workspace.js, run under node where there is one):
+ * how a typed figure is read, and what a box that cannot be read does.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+
+// The source of one function of workspace.js, '' when it is not there.
+function workspace_quick_edit_hunt_test_js($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	return preg_match('/^    function ' . preg_quote($name, '/') . '\(.*?^    }$/ms', $source, $match) ? $match[0] : '';
+}
+
+// A script's JSON output under node, null where node cannot be run.
+function workspace_quick_edit_hunt_test_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwsqe');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// "12,50" is twelve and a half whichever language the browser speaks, and
+// "1.250" typed as a price or a stock is a thousand and more, as /price and
+// /stock read them; what is no figure is null, never empty.
+function test_workspace_quick_edit_typed_number_reads_both_marks()
+{
+	$cases = array(
+		array('money', '12,50', '12.50'), array('money', '12.50', '12.50'), array('money', '1.250,50', '1250.50'),
+		array('money', '1,250.50', '1250.50'), array('money', '1.250', '1250'), array('money', '1.250.000', '1250000'),
+		array('money', '', ''), array('money', ' 7 ', '7'), array('money', '12,505', '12505'), array('money', '0,025', null),
+		array('money', '12,5,0', null), array('money', '1.25,000', null), array('money', '12 TL', null), array('money', '-5', null),
+		array('int', '1.250', '1250'), array('int', '12', '12'), array('int', '1,5', null), array('int', '1e3', null),
+		array('decimal', '0,125', '0.125'), array('decimal', '1.250', '1.250'), array('decimal', '1.250,5', '1250.5'), array('decimal', 'x', null),
+	);
+	$result = workspace_quick_edit_hunt_test_node(workspace_quick_edit_hunt_test_js('typedNumber')
+		. "\nconsole.log(JSON.stringify(" . json_encode($cases) . '.map(function (c) { return typedNumber(c[1], c[0]); })));');
+
+	if ($result === null) {
+		return;
+	}
+
+	foreach ($cases as $i => $case) {
+		pg_assert_same($case[2], array_key_exists($i, $result) ? $result[$i] : 'no answer', $case[0] . ' "' . $case[1] . '"');
+	}
+}
+
+// Both forms of the drawer stop at a box they cannot read, before anything is
+// sent: a half typed date read as empty emptied an offer's end.
+function test_workspace_quick_edit_forms_stop_at_an_unread_box()
+{
+	foreach (array('quickEditSection', 'quickCreateSection') as $name) {
+		$source = workspace_quick_edit_hunt_test_js($name);
+		$stop = strpos($source, 'unreadField(inputs');
+
+		pg_assert_true(($stop !== false) && ($stop < strpos($source, '.read();', (int) $stop)), $name . ' asks before it reads');
+	}
+
+	pg_assert_contains('badInput', workspace_quick_edit_hunt_test_js('saValueInput'), 'a half typed date counts');
+	pg_assert_true(isset(ws_quick_edit_js_strings()['qe_unread']), 'the sentence is sent to the screen');
+}
