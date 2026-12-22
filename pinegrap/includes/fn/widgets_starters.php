@@ -552,8 +552,8 @@ function _pg_st_cart_item_picture($class)
 
 function _pg_st_cart_qty($class)
 {
+    // No aria-label: the site names each row's box after its product.
     return _pg_st_el('input', $class, lang('Quantity Input'), array(), array(
-        '_attrs' => array(array('name' => 'aria-label', 'value' => lang('Quantity'))),
         '_bindings' => array('value' => 'cart_qty'),
     ));
 }
