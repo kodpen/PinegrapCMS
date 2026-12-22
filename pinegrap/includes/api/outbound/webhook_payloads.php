@@ -158,7 +158,7 @@ function api_webhook_event_payloads() {
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
 		'currency'        => array('string', 'The currency code of the amount.'),
-		'next_charge_at'  => array('string?', 'The next charge (UTC), null for none.'),
+		'next_charge_at'  => array('string?', 'The next charge (UTC), null for none. For a cancelled subscription the day it runs until; for a paused one the date it had, on which nothing is charged.'),
 		'retry_count'     => array('integer', 'How many renewal attempts failed in a row.'),
 		'product_name'    => array('string', 'The product\'s name.'),
 		'order_number'    => array('string', 'The renewal order\'s number, empty for none.')
@@ -359,7 +359,7 @@ function api_webhook_event_payloads() {
 		'subscription.renewed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'active', 'renewed', 1043, '100319', '2026-12-17T08:00:00Z', 0)),
 		'subscription.failed'    => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'active', 'renewal_failed', null, '', '2026-11-18T08:00:00Z', 1)),
 		'subscription.cancelled' => array('fields' => $subscription, 'sample' => $subscription_sample('cancelled', 'active', 'status_cancelled', null, '', '2026-12-17T08:00:00Z', 0)),
-		'subscription.paused'    => array('fields' => $subscription, 'sample' => $subscription_sample('paused', 'active', 'status_paused', null, '', null, 0)),
+		'subscription.paused'    => array('fields' => $subscription, 'sample' => $subscription_sample('paused', 'active', 'status_paused', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.resumed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'paused', 'status_active', null, '', '2026-12-17T08:00:00Z', 0)),
 
 		'credit.issued' => array('fields' => $credit, 'sample' => $credit_sample(25000)),

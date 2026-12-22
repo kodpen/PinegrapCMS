@@ -20,7 +20,7 @@ module: cart_quotes
 - Cart quotes: the state filter against `pg_cart_quote_state()`, the contact's reach for a user-role owner, products in the Recycle Bin, the link in the two answers that make it only and out of the Idempotency-Key record, cancel and new link racing the last day, the events, lines read in one query.
 
 ## What was left?
-- The shared date reader (`api_time_split()`) takes a timestamp in milliseconds as seconds on every other `datetime` parameter, gift cards' `expires_on` among them: bug #17692.
+- Nothing on dates: the shared date reader (`api_time_split()`) refuses a timestamp in milliseconds with 422 on every `datetime` parameter, gift cards' `expires_on` among them (#17692, PR #17789; `api-datetime-end-bound.md`).
 - `valid_until` past 2106-02-07 is kept as that day (the column is an unsigned 32-bit number); the answer shows the kept day.
 
 Related: docs/memory/commerce/cart-quotes-hunt.md, docs/memory/commerce/key-codes-hunt.md

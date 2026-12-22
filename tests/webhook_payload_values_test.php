@@ -65,3 +65,21 @@ function test_webhook_payload_values_order_created_number_is_a_string()
 
 	pg_assert_same(2, $calls, 'both order.created announcements are read');
 }
+
+// A sample names a next charge exactly where the code sends one for that move:
+// a paused subscription keeps its date.
+function test_webhook_payload_values_subscription_samples_name_the_date_the_code_sends()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+
+	$payloads = api_webhook_event_payloads();
+
+	foreach (array('subscription.renewed', 'subscription.cancelled', 'subscription.paused', 'subscription.resumed') as $event) {
+		$sample = $payloads[$event]['sample'];
+		$row = array('id' => 56, 'status' => $sample['status'], 'retry_count' => $sample['retry_count'], 'next_charge_at' => gmmktime(8, 0, 0, 12, 17, 2026));
+		$sent = pg_subscription_webhook_data($row, 884, $sample['kind'], $sample['previous_status'], 0);
+
+		pg_assert_same($sent['next_charge_at'], $sample['next_charge_at'], $event . ' sample');
+	}
+}

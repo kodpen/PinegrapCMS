@@ -3923,7 +3923,7 @@
     "A subscription renewal fails": "Eine Abonnementverlängerung schlägt fehl",
     "A subscription renewal payment failed: {{record}}": "Eine Zahlung zur Abonnementverlängerung ist fehlgeschlagen: {{record}}",
     "A subscription renewal was reported": "Eine Abonnementverlängerung wurde gemeldet",
-    "A subscription was cancelled; it runs until next_charge_at and is not charged again (its end that day is not announced)": "Ein Abonnement wurde gekündigt; es läuft bis next_charge_at und wird nicht erneut belastet (sein Ende an diesem Tag wird nicht gemeldet)",
+    "A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)": "Ein Abonnement wurde gekündigt und wird nicht erneut belastet; es läuft bis next_charge_at, das null ist, wenn eine Zahlung fällig war oder noch abgewickelt wurde (sein Ende wird nicht gemeldet)",
     "A subscription was charged for its next period; order_id names the renewal order": "Ein Abonnement wurde für seinen nächsten Zeitraum belastet; order_id nennt die Verlängerungsbestellung",
     "A subscription was paused: nothing is charged until it is resumed": "Ein Abonnement wurde pausiert: Bis zur Fortsetzung wird nichts belastet",
     "A subscription whose renewal payment is still being settled cannot be paused.": "Ein Abonnement, dessen Verlängerungszahlung noch abgewickelt wird, kann nicht pausiert werden.",
