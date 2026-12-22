@@ -29,8 +29,8 @@ function test_theme_screens_edit_theme_cards_and_labels()
 	pg_assert_contains("'name'=>'name', 'id'=>'name'", $source, 'name field has its id');
 	pg_assert_contains('<label for="description" class="form-label">', $source, 'description label');
 	pg_assert_contains("'name'=>'description', 'id'=>'description'", $source, 'description field has its id');
-	pg_assert_contains('<div class="switch">' . "' . \$liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_desktop_theme'", $source, 'desktop switch row');
-	pg_assert_contains('<div class="switch">' . "' . \$liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_mobile_theme'", $source, 'mobile switch row');
+	pg_assert_contains('<div class="switch">' . "' . \$switch_field('activated_desktop_theme', \$liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_desktop_theme'", $source, 'desktop switch row');
+	pg_assert_contains('<div class="switch">' . "' . \$switch_field('activated_mobile_theme', \$liveform->output_field(array('type'=>'checkbox', 'name'=>'activated_mobile_theme'", $source, 'mobile switch row');
 	pg_assert_contains('<span class="material-icons me-3" aria-hidden="true">save</span>', $source, 'save ligature silent');
 	pg_assert_contains('<span class="material-icons me-3" aria-hidden="true">delete</span>', $source, 'delete ligature silent');
 }

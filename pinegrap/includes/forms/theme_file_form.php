@@ -54,6 +54,18 @@ function pg_theme_file_form_validate($liveform)
         $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
     }
 
+    // The Recycle Bin and every folder below it is closed to visitors: a theme
+    // that stays there cannot become the one the site is drawn with. One that
+    // is active already may be switched off.
+    $stored_active = db_item("SELECT activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . (int) $liveform->get_field_value('id') . "'");
+    $posted_active = array(
+        'activated_desktop_theme' => $liveform->get_field_value('activated_desktop_theme'),
+        'activated_mobile_theme' => $liveform->get_field_value('activated_mobile_theme'));
+
+    foreach (pg_theme_file_bin_activations($posted_active, (array) $stored_active, (int) $posted_folder, pg_recycle_bin_folder_ids()) as $field) {
+        $liveform->mark_error($field, pg_theme_file_binned_activation_text());
+    }
+
     $liveform->validate_required_field('name', lang('Name is required.'));
 
     // A theme in the Recycle Bin takes no other name either, and keeps the
@@ -137,6 +149,45 @@ function pg_theme_file_binned_text()
 function pg_theme_file_binned_name_text()
 {
     return lang('This theme is in the Recycle Bin. To rename it, restore it in the File Manager first.');
+}
+
+/**
+ * Why a theme in the Recycle Bin is not activated: the refusal of a save and
+ * the hint under Edit Theme's switches.
+ *
+ * @return string
+ */
+function pg_theme_file_binned_activation_text()
+{
+    return lang('This theme is in the Recycle Bin. To activate it, restore it in the File Manager first.');
+}
+
+/**
+ * The device types a save would switch on for a theme that stays in the
+ * Recycle Bin or in a folder below it. Keeping a type or switching it off is
+ * not among them.
+ *
+ * @param array $posted         activated_desktop_theme, activated_mobile_theme as posted
+ * @param array $stored         the same columns of the record
+ * @param int   $folder_id      the folder the save puts the theme in
+ * @param array $bin_folder_ids pg_recycle_bin_folder_ids()
+ * @return string[] the refused fields
+ */
+function pg_theme_file_bin_activations(array $posted, array $stored, $folder_id, array $bin_folder_ids)
+{
+    if (!in_array((int) $folder_id, array_map('intval', $bin_folder_ids), true)) {
+        return array();
+    }
+
+    $refused = array();
+
+    foreach (array('activated_desktop_theme', 'activated_mobile_theme') as $field) {
+        if (((int) ($posted[$field] ?? 0) === 1) && ((int) ($stored[$field] ?? 0) !== 1)) {
+            $refused[] = $field;
+        }
+    }
+
+    return $refused;
 }
 
 /**
