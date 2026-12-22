@@ -545,7 +545,7 @@ $enquiry_widgets = array(
                                         $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                                         $detail(lang('Mood board or guest list'), 'text-break', lang('Documents'), array(
                                             $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                                                '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),

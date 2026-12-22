@@ -209,7 +209,7 @@ $application_request = array(
         ), true),
         $detail(lang('CV'), 'text-break', lang('CV'), array(
             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                '_bindings' => array('href' => 'cv', 'text' => 'cv'))),
+                '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
         ), true),
         $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
