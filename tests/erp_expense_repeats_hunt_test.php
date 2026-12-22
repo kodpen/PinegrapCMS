@@ -263,3 +263,30 @@ function test_erp_expense_repeats_hunt_next_run_clears_the_notice()
 
 	pg_assert_same('', $run['row']['last_error'], 'a later month written clears it');
 }
+
+// Any bracket that ended in four digits was taken for the month and cut off:
+// the phone line lost its number, a policy its year.
+function test_erp_expense_repeats_hunt_description_keeps_its_brackets()
+{
+	$words = function ($description) {
+		return erp_expense_recurring_description(array('description' => $description), '2026-12-05');
+	};
+	$month = get_month_name_from_number('12') . ' 2026';
+
+	pg_assert_same('Phone line (0532 111 2233) (' . $month . ')', $words('Phone line (0532 111 2233)'), 'a phone number');
+	pg_assert_same('Internet (subscriber 44501234) (' . $month . ')', $words('Internet (subscriber 44501234)'), 'a subscriber number');
+	pg_assert_same('Lease (Model 2024) (' . $month . ')', $words('Lease (Model 2024)'), 'a year that is no month');
+	pg_assert_same('Shop rent (' . $month . ')', $words('Shop rent (' . get_month_name_from_number('11') . ' 2026)'), 'the month of the one before is replaced');
+	pg_assert_same('Shop rent (' . $month . ')', $words('Shop rent (November 2026)'), 'in English too');
+	pg_assert_same('(' . $month . ')', $words(''), 'no words');
+}
+
+// The month came last and was cut off with the words past the column's 255.
+function test_erp_expense_repeats_hunt_long_description_keeps_its_month()
+{
+	$text = erp_expense_recurring_description(array('description' => str_repeat('ş', 255)), '2026-12-05');
+	$month = ' (' . get_month_name_from_number('12') . ' 2026)';
+
+	pg_assert_same(255, mb_strlen($text), 'as long as the column takes');
+	pg_assert_same($month, mb_substr($text, -mb_strlen($month)), 'with its month');
+}

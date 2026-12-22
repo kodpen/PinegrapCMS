@@ -707,10 +707,24 @@ function erp_expense_recurring_description($recurrence, $date)
     $words = trim((string) $recurrence['description']);
 
     // A description that already names its month (copied from the first one)
-    // loses that name rather than carrying two.
-    $words = trim(preg_replace('/\s*\([^)]*\d{4}\)\s*$/u', '', $words));
+    // loses that name rather than carrying two. Only a month's name counts:
+    // a phone or subscriber number in brackets belongs to the words.
+    $names = array('January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December');
 
-    return mb_substr((($words !== '') ? $words . ' ' : '') . '(' . $month . ')', 0, 255);
+    for ($number = 1; $number <= 12; $number++) {
+        $names[] = get_month_name_from_number(sprintf('%02d', $number));
+    }
+
+    $names = array_map(function ($name) {
+        return preg_quote((string) $name, '/');
+    }, array_unique($names));
+    $words = trim((string) preg_replace('/\s*\((?:' . implode('|', $names) . ') \d{4}\)\s*$/u', '', $words));
+
+    // The words are cut to the column, never the month.
+    $words = rtrim(mb_substr($words, 0, max(0, 255 - mb_strlen($month) - 3)));
+
+    return (($words !== '') ? $words . ' ' : '') . '(' . $month . ')';
 }
 
 /**
