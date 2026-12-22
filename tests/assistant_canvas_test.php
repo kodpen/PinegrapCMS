@@ -1154,3 +1154,57 @@ JS
 	pg_assert_same(null, $got['other'], 'a picture of another scene is not sent');
 	pg_assert_same(array('gone Scene 2'), $got['file']);
 }
+
+// A locked or hidden layer is told: the browser marks it, the block says
+// it, and a step on a locked one is refused at the call unless it was
+// unlocked before.
+function test_assistant_canvas_locked_and_hidden()
+{
+	$outline = assistant_canvas_test_outline(3);
+	$outline['layers'][0]['locked'] = true;
+	$outline['layers'][1]['hidden'] = true;
+	$checked = ws_talk_canvas_check(json_encode($outline))['outline'];
+	$text = ws_talk_canvas_text($checked);
+	pg_assert_contains('300 x 41 · [locked] · #ffffff', $text);
+	pg_assert_contains('300 x 41 · [hidden] · #ffffff', $text);
+	pg_assert_same(false, isset($checked['layers'][2]['locked']) || isset($checked['layers'][2]['hidden']));
+	pg_assert_same($checked['layers'], ws_talk_canvas_of(array('ai_state' => ws_talk_canvas_state($checked)))['layers'], 'read back from the request');
+
+	$bad = $outline;
+	$bad['layers'][0]['locked'] = 'yes';
+	pg_assert_false(ws_talk_canvas_check($bad)['ok'], 'a flag is true or false');
+
+	$asked = ws_talk_canvas_asked_of($checked);
+	pg_assert_same(array('l1'), $asked['locked']);
+	$check = function ($ops, $before = array(), $of = null) use ($asked) {
+		return ws_talk_canvas_ops_check($ops, $of === null ? $asked : $of, null, $before);
+	};
+	$move = array('op' => 'box', 'layer' => 'l1', 'x' => 5);
+	$unlock = array('op' => 'lock', 'layer' => 'Title 1', 'locked' => false);
+	$lock = array('op' => 'lock', 'layer' => 'l1', 'locked' => true);
+
+	pg_assert_contains('is locked', $check(array($move))['error']);
+	pg_assert_contains('is locked', $check(array(array('op' => 'remove', 'layer' => 'Title 1')))['error'], 'by its name too');
+	pg_assert_true($check(array($unlock, $move, $lock))['ok'], 'unlocked first');
+	pg_assert_contains('Operation 2: ', $check(array($unlock, $lock, $move))['error'], 'locked again before it');
+	pg_assert_true($check(array($move), array($unlock))['ok'], 'unlocked by an earlier call of the answer');
+	pg_assert_true($check(array(array('op' => 'box', 'layer' => 'l2', 'x' => 5)))['ok'], 'a hidden layer may be changed');
+	pg_assert_contains('[hidden]', ws_talk_canvas_ops_text());
+
+	// An outline or a work file from before the fields is taken as it was.
+	pg_assert_true($check(array($move), array(), assistant_canvas_test_asked('canvas'))['ok']);
+	$old = $asked;
+	unset($old['locked']);
+	pg_assert_true($check(array($move), array(), $old)['ok']);
+
+	$got = assistant_canvas_test_node(<<<'JS'
+var rect = function (id, more) { return Object.assign({ id: id, type: 'rect', x: 0, y: 0, w: 9, h: 9 }, more); };
+var doc = { artboard: { width: 90, height: 90 }, layers: [rect('l1', { locked: true }), rect('l2', { hidden: true }), rect('l3', { locked: false })] };
+console.log(JSON.stringify(M.assistOutline(doc, { scope: 'canvas', sel: [] }).layers.map(function (l) { return [l.locked, l.hidden, 'locked' in l]; })));
+JS
+	);
+
+	if ($got !== null) {
+		pg_assert_same(array(array(true, null, true), array(null, true, false), array(null, null, false)), $got);
+	}
+}

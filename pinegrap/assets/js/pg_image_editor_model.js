@@ -18190,7 +18190,8 @@
 
     // What a request is told of the open canvas, built from the document:
     // its name and size, its scenes, and the layers in scope, bottom first
-    // (id, kind, name, box, text cut to ASSIST_TEXT, fill), at most
+    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
+    // hidden only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
     // opts: name, scope, sel, size ({w, h}, else the document's),
     // layerName(l).
@@ -18218,10 +18219,18 @@
                     fill = (isClosed(l) && (l.fill === 'none')) ? 'none' : String(l.color || '');
                 }
 
-                return {
+                var told = {
                     id: String(l.id), kind: String(l.type || 'layer'), name: assistWords(opts.layerName ? opts.layerName(l) : (l.name || ''), 80),
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
                 };
+
+                ['locked', 'hidden'].forEach(function (k) {
+                    if (l[k]) {
+                        told[k] = true;
+                    }
+                });
+
+                return told;
             }),
             left_out: Math.max(0, layers.length - ASSIST_LAYERS),
             // A photo has no board: no background, scene, size or look.
