@@ -95,16 +95,90 @@ function pg_page_type_pane_links($page_type, $page_id)
 }
 
 /**
+ * The module a page type belongs to: 'forms', 'calendars', 'ecommerce' or
+ * 'affiliate_program', '' for a type that needs none. The same types
+ * select_page_type() leaves out of the picker while the module is off. Pure.
+ *
+ * @param string $page_type
+ * @return string
+ */
+function pg_page_type_module($page_type)
+{
+    $modules = array(
+        'custom form' => 'forms',
+        'custom form confirmation' => 'forms',
+        'form list view' => 'forms',
+        'form item view' => 'forms',
+        'form view directory' => 'forms',
+        'calendar view' => 'calendars',
+        'calendar event view' => 'calendars',
+        'catalog' => 'ecommerce',
+        'catalog detail' => 'ecommerce',
+        'express order' => 'ecommerce',
+        'order form' => 'ecommerce',
+        'shopping cart' => 'ecommerce',
+        'shipping address and arrival' => 'ecommerce',
+        'shipping method' => 'ecommerce',
+        'billing information' => 'ecommerce',
+        'order preview' => 'ecommerce',
+        'order receipt' => 'ecommerce',
+        'view order' => 'ecommerce',
+        'update address book' => 'ecommerce',
+        'affiliate sign up form' => 'affiliate_program',
+        'affiliate sign up confirmation' => 'affiliate_program',
+        'affiliate welcome' => 'affiliate_program',
+    );
+
+    return $modules[(string) $page_type] ?? '';
+}
+
+/**
+ * Whether the module a page type belongs to is switched on; true for a type
+ * that needs none.
+ *
+ * @param string     $page_type
+ * @param array|null $modules pg_page_type_module() name => on; null reads the
+ *                            site's switches, one not defined counting as on
+ * @return bool
+ */
+function pg_page_type_module_on($page_type, $modules = null)
+{
+    $module = pg_page_type_module($page_type);
+
+    if ($module === '') {
+        return true;
+    }
+
+    if ($modules === null) {
+        $constant = strtoupper($module);
+
+        return !defined($constant) || (constant($constant) == true);
+    }
+
+    return !empty($modules[$module]);
+}
+
+/**
  * Whether a user may set a page to the given type: roles above basic user may
  * set any type, a basic user needs the type's own right. edit_page.php and
  * the designer pane ask the same question.
  *
- * @param array  $user       The signed-in user (validate_user())
- * @param string $page_type
+ * Nobody sets a type whose module is switched off. The type picker does not
+ * offer it, so a page of that type opened on "Standard", and saving the page,
+ * for its title say, made it a standard page and dropped its type's settings.
+ * Edit Page now draws no picker for it, and the save keeps type and settings.
+ *
+ * @param array      $user       The signed-in user (validate_user())
+ * @param string     $page_type
+ * @param array|null $modules    See pg_page_type_module_on()
  * @return bool
  */
-function pg_page_type_user_may_set($user, $page_type)
+function pg_page_type_user_may_set($user, $page_type, $modules = null)
 {
+    if (!pg_page_type_module_on($page_type, $modules)) {
+        return false;
+    }
+
     if ((int) $user['role'] < 3) {
         return true;
     }
@@ -641,6 +715,10 @@ function pg_page_type_pane_request($user, $page_id)
     }
 
     $page_type = (string) $row['page_type'];
+
+    if (!pg_page_type_module_on($page_type)) {
+        $reply(200, array('ok' => false, 'message' => lang('This page type belongs to a module that is switched off in Site Settings › Features. Its settings are kept and can be changed once the module is on.')));
+    }
 
     if (!pg_page_type_user_may_set($user, $page_type)) {
         $reply(403, array('ok' => false, 'message' => lang('Access denied.')));
