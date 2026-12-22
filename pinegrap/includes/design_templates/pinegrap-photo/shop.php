@@ -125,12 +125,12 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border mb-4', lang('Box'), array(
                             $heading('h3', lang('Paying a deposit'), 'pph-display h5 mb-2'),
                             $para(lang('Pay the deposit of your package only after the studio confirms your date in your booking request, and name the order number in a message there. The rest is paid on the day of the shoot.'), 'text-body-secondary mb-3'),
-                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Using a voucher'), 'pph-display h5 mb-2'),
                             $para(lang('Enter the voucher\'s code at the checkout when you pay a shoot deposit, or name it in the notes of your booking request. A voucher is valid for a year from the order and may be spent on any package.'), 'text-body-secondary mb-3'),
-                            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -202,7 +202,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 $session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $gift_vouchers, $money) {
     $v = $gift_vouchers[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pph-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 pph-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($v['icon'], 'align-self-start mb-3'),
                 $el('h3', 'pph-display h5 mb-2 position-static', lang('Product Name'), array(
@@ -211,7 +211,7 @@ $session_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $ico
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($money($v['price']), 'pph-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap rounded-pill',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
