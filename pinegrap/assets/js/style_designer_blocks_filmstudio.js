@@ -178,7 +178,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.h('h2', _sdT('Night Drive'), 'display-4 fw-bold text-uppercase mb-3'),
             kit.p(_sdT('A launch spot for an electric car, shot in one night on an empty coast road with a camera car and a drone.'), 'lead text-body-secondary mb-3'),
             kit.tag('ul', 'list-unstyled d-flex flex-wrap justify-content-center gap-3 small text-body-secondary mb-0', _sdT('Facts'), [
-                fact('bi-badge-tv', _sdT('Commercials')),
+                fact('bi-tv', _sdT('Commercials')),
                 fact('bi-car-front', _sdT('Automotive')),
                 kit.tag('li', 'd-inline-flex align-items-center gap-1', _sdT('Running Time'), [
                     kit.icon('bi-clock', 'text-primary'),

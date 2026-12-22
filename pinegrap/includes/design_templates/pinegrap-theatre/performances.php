@@ -126,9 +126,9 @@ $performance_pages[] = array(
     'name'             => lang('theatre-calendar'),
     'folder'           => 'public',
     'title'            => lang('Theatre Calendar'),
-    'meta_description' => lang('Talks, readings, workshops and open rehearsals at the theatre by the month, with places to book.'),
+    'meta_description' => lang('Talks, readings, workshops and open rehearsals at the theatre by the month.'),
     'tree'             => $page(array(
-        $page_header(lang('Theatre Calendar'), lang('Talks, readings, workshops and open rehearsals by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $page_header(lang('Theatre Calendar'), lang('Talks, readings, workshops and open rehearsals by the month. Open an event for its details; where places are taken online, each comes as a ticket with its code.')),
         $el('section', 'py-5', lang('Theatre Calendar'), array(
             $container(array(
                 $widget('calendar'),
@@ -146,7 +146,7 @@ $performance_pages[] = array(
     'name'             => lang('calendar-event'),
     'folder'           => 'public',
     'title'            => lang('Event Details'),
-    'meta_description' => lang('An event at the theatre: the date, the time, the place and the way to book.'),
+    'meta_description' => lang('An event at the theatre: the date, the time, the place and what to expect.'),
     'sitemap'          => false,
     'tree'             => $page(array(
         $el('section', 'py-5', lang('Event'), array(
