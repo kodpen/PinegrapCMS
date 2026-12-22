@@ -218,6 +218,7 @@
     "Unnamed application": "Adsız uygulama",
     "Unordered List": "Sırasız Liste",
     "Unpaid": "Ödenmedi",
+    "Unpaid Transfers": "Ödenmemiş havaleler",
     "Unpaid expenses": "Ödenmemiş giderler",
     "Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.": "Ödenmeyen siparişler {var:1} gün sonra otomatik olarak iptal edilir ve bu sipariş daha eski.",
     "Unpin": "Sabitlemeden kaldır",
