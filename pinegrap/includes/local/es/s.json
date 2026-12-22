@@ -4925,7 +4925,7 @@
     "Some pages could not be taken back; the bundle stays published. Try again.": "Algunas páginas no se pudieron retirar; el paquete sigue publicado. Vuelva a intentarlo.",
     "Some pages of this bundle cannot be published as they are; nothing was published.": "Algunas páginas de este paquete no se pueden publicar tal como están; no se publicó nada.",
     "Some pages of this design are in folders you cannot reach and are not shown.": "Algunas páginas de este diseño están en carpetas a las que usted no tiene acceso y no se muestran.",
-    "Some pages were published by hand since they were copied into the bundle. Send each one in replace (Replace anyway) or leave (Leave out).": "Algunas páginas se publicaron a mano después de copiarse al paquete. Envíe cada una en replace (Sustituir de todos modos) o en leave (Dejar fuera).",
+    "Some pages were published by hand since they were copied into the bundle. Send each one in replace (Replace anyway) or leave (Leave out).": "Algunas páginas se publicaron a mano después de copiarse al paquete. Envíe cada una en replace (Reemplazar de todos modos) o en leave (Dejar fuera).",
     "Some pasted cells did not fit and were left out: a table holds at most {var:1} columns and {var:2} rows.": "Algunas celdas pegadas no cabían y se dejaron fuera: una tabla admite como máximo {var:1} columnas y {var:2} filas.",
     "Some product videos have no captions yet; a transcript is sent on request.": "Algunos videos de productos aún no tienen subtítulos; se envía una transcripción a petición.",
     "Some quick example text to build on the card title and make up the bulk of the card's content.": "Un texto breve de ejemplo que amplía el título de la tarjeta y forma la mayor parte de su contenido.",
