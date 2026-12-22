@@ -877,6 +877,7 @@ function ws_personal_plans_place($days, $plans, $reader = 0, $names = array())
                 'plan_day'    => (string) ($plan['time_day'] ?? ''),
                 // A time of a repeating plan: its rule, marked before it is opened.
                 'repeat'      => (string) ($plan['repeat_frequency'] ?? ''),
+                'repeat_label' => ws_personal_plan_repeat_label((string) ($plan['repeat_frequency'] ?? ''), (int) ($plan['repeat_interval'] ?? 1)),
                 'kind'        => 'personal',
                 'title'       => (string) $plan['title'],
                 'time'        => ((int) $plan['all_day'] === 1) ? '' : date('H:i', max((int) $plan['starts_at'], $day_start)),
@@ -891,6 +892,11 @@ function ws_personal_plans_place($days, $plans, $reader = 0, $names = array())
                 // The first day of the plan (or of this time of it): a later
                 // day of it moves by days alone.
                 'first'       => date('Y-m-d', (int) $plan['starts_at']),
+                // Its last day (one ending at midnight ends the day before),
+                // and whether it began before this day: 'time' is then the
+                // day's midnight, where it stands, not an hour to name.
+                'last'        => date('Y-m-d', max((int) $plan['starts_at'], (int) $plan['ends_at'] - 1)),
+                'continues'   => ((int) $plan['starts_at'] < $day_start),
             );
         }
     }
@@ -1065,6 +1071,9 @@ function ws_personal_plan_js_strings()
         'plan_title'     => lang('Title'),
         'plan_first_day' => lang('First day'),
         'plan_last_day'  => lang('Last day'),
+        // Under the two days of a repeating plan longer than a day.
+        'plan_lasts'     => ws_js_template('Each time lasts {var:1} days', 1),
+        'plan_lasts_one' => lang('Each time lasts 1 day'),
         'plan_from'      => lang('Start time'),
         'plan_until'     => lang('End time'),
         'plan_note'      => lang('Note'),

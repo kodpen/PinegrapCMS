@@ -413,6 +413,8 @@
     "Each template in the look it is made for.": "Chaque modèle dans le style pour lequel il est fait.",
     "Each term has its projects, its celebrations and a word home at its end, with a holiday between them.": "Chaque trimestre a ses projets, ses fêtes et un mot aux familles à la fin, avec des vacances entre les trimestres.",
     "Each time it happens a run starts, as the flow's owner, while the flow is live.": "À chaque fois, une exécution commence, au nom du propriétaire du scénario, tant que le scénario est actif.",
+    "Each time lasts 1 day": "Chaque occurrence dure 1 jour",
+    "Each time lasts {var:1} days": "Chaque occurrence dure {var:1} jours",
     "Each tool is an object of {name, rule}; rule is off, on or approve.": "Chaque outil est un objet {name, rule} ; rule vaut off, on ou approve.",
     "Each unit ordered gives a ticket with a QR code, made when the order is completed and checked in at the door.": "Chaque unité commandée donne un billet avec un QR code, créé quand la commande est terminée et contrôlé à l’entrée.",
     "Each usage window is {name, percent, resets_at}.": "Chaque fenêtre d’utilisation est {name, percent, resets_at}.",

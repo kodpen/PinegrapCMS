@@ -2871,6 +2871,27 @@ function pg_date_bare($language = null, $date_format = null)
 }
 
 /**
+ * A day and its month's full name, the day first whatever order the site's
+ * dates have, as the language writes them: "21 December", German
+ * "21. Dezember", Spanish "21 de diciembre".
+ *
+ * @param int         $timestamp
+ * @param bool        $year      with the year ("21 de diciembre de 2026")
+ * @param string|null $language  the language whose full stop and word are
+ *                               written; the active one when null
+ * @return string plain text
+ */
+function pg_date_day_month($timestamp, $year = false, $language = null)
+{
+    $of = pg_date_of_word($language, 'day_month');
+    $of = ($of !== '') ? $of . ' ' : '';
+
+    return date('j', $timestamp) . (pg_date_day_dot($language, 'day_month') ? '. ' : ' ') . $of
+        . get_month_name_from_number(date('m', $timestamp))
+        . ($year ? ' ' . $of . date('Y', $timestamp) : '');
+}
+
+/**
  * The date() pattern of a date in the site's order and the language's
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.

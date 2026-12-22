@@ -79,6 +79,34 @@
         return at.toISOString().slice(0, 10);
     }
 
+    // How many days each time of a plan covers; 0 while it is no longer than
+    // a day (a night from 22:00 to 02:00 is not two days). Days are Y-m-d,
+    // hours H:i, whole is All day.
+    function planDays(start, end, whole, from, until) {
+        var days = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000);
+
+        function minutes(time) {
+            var part = /^(\d{1,2}):(\d{2})/.exec(time || '');
+
+            return part ? part[1] * 60 + +part[2] : 0;
+        }
+
+        if (!(days > 0)) {
+            return 0;
+        }
+
+        if (whole) {
+            return days + 1;
+        }
+
+        if (days * 1440 + minutes(until || from) - minutes(from) < 1440) {
+            return 0;
+        }
+
+        // Until midnight: the last day itself is not reached.
+        return minutes(until || from) ? days + 1 : days;
+    }
+
     function screen(root, h) {
         var S = (h.cfg.my_calendar && h.cfg.my_calendar.strings) || {};
         var el = h.el;
@@ -425,6 +453,11 @@
             }
         }
 
+        // The days a plan (or this time of it) covers, '' for one day.
+        function planSpan(event) {
+            return (event.last && event.last > event.first) ? h.dmy(event.first) + ' – ' + h.dmy(event.last) : '';
+        }
+
         function eventChip(event) {
             var item = el(event.readonly && !event.url && !event.plan_id ? 'div' : 'button', 'ws-cal-event ws-kind-' + event.kind);
 
@@ -454,19 +487,20 @@
             // A time of a repeating plan, marked before it is opened.
             if (event.repeat) {
                 var repeatIcon = h.icon('bi-arrow-repeat', 'me-1');
-                repeatIcon.setAttribute('aria-label', (S.repeat_options || {})[event.repeat] || '');
+                repeatIcon.setAttribute('aria-label', event.repeat_label || '');
                 repeatIcon.setAttribute('role', 'img');
                 item.appendChild(repeatIcon);
             }
 
-            item.appendChild(document.createTextNode((event.time ? event.time + ' ' : '') + event.title));
+            item.appendChild(document.createTextNode((event.time && !event.continues ? event.time + ' ' : '') + event.title));
 
             // A plan with a roadmap: how many of its steps are done.
             if (event.steps_total && window.PGWsRoadmap) {
                 item.appendChild(el('span', 'ws-roadmap-count pg-tabular', window.PGWsRoadmap.progress(event)));
             }
 
-            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', event.owner) : '');
+            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', event.owner) : '')
+                + (planSpan(event) ? '\n' + planSpan(event) : '');
 
             if (mover) {
                 mover.lift(item, { plan: event }, function () { openEvent(event); });
@@ -484,7 +518,7 @@
 
             return items.concat([
                 { icon: 'bi-check2-square', label: h.t('new_task_here'), action: function () { h.taskDrawer(0, { due_date: day.date, assignees: [h.cfg.me] }, load); } },
-                { icon: 'bi-calendar-plus', label: h.t('add_plan_item'), action: function () { h.planItem(0, { start: day.date, people: [h.cfg.me] }, load); } }
+                { icon: 'bi-calendar-plus', label: s('add_to_board'), action: function () { h.planItem(0, { start: day.date, people: [h.cfg.me] }, load); } }
             ]);
         }
 
@@ -722,8 +756,8 @@
 
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
-                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat && S.repeat_options ? ' · ' + S.repeat_options[event.repeat] : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
-                    event.time || h.t('all_day'),
+                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
+                    event.continues && event.time ? '' : (event.time || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });
 
@@ -743,9 +777,14 @@
             var body = el('div', 'ws-mycal-list');
 
             data.days.forEach(function (day) {
-                // A task over several days is listed once, on its first day
-                // in the range; its row names the whole span.
-                var section = daySection(day, (data.spans || []).filter(function (task) {
+                // A task or a plan over several days is listed once, on its
+                // first day in the range; its row names the whole span.
+                var listed = Object.assign({}, day, {
+                    events: day.events.filter(function (event) {
+                        return !event.continues || day.date === data.from;
+                    })
+                });
+                var section = daySection(listed, (data.spans || []).filter(function (task) {
                     return (task.span_start < data.from ? data.from : task.span_start) === day.date;
                 }));
 
@@ -872,6 +911,13 @@
             var last = part.input('date', plan ? plan.end : (defaults.end || defaults.start || h.cfg.today));
             body.appendChild(part.pair(part.field(s('plan_first_day'), first), part.field(s('plan_last_day'), last)));
 
+            // "Last day" is where each time ends, not where the repeat does:
+            // a repeating plan longer than a day says how long each time lasts.
+            var lasts = part.help('');
+
+            lasts.setAttribute('role', 'status');
+            body.appendChild(lasts);
+
             first.addEventListener('change', function () {
                 if (!last.value || last.value < first.value) {
                     last.value = first.value;
@@ -951,7 +997,20 @@
 
             var roadmap = null;
 
+            function lastsView() {
+                var days = (mine && repeat.value) ? planDays(first.value, last.value, whole.checked, from.value, until.value) : 0;
+
+                lasts.textContent = days ? (days === 1 ? s('plan_lasts_one') : s('plan_lasts').replace('{1}', days)) : '';
+                lasts.classList.toggle('d-none', !days);
+            }
+
+            [first, last, from, until, whole].forEach(function (control) {
+                control.addEventListener('input', lastsView);
+                control.addEventListener('change', lastsView);
+            });
+
             function repeatView() {
+                lastsView();
                 repeatMore.classList.toggle('d-none', !repeat.value);
                 everyRow.classList.toggle('d-none', !repeat.value);
                 // "Never" leaves the second place of the row empty.

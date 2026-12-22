@@ -406,6 +406,8 @@
     "Each template in the look it is made for.": "Jede Vorlage in dem Look, für den sie gemacht ist.",
     "Each term has its projects, its celebrations and a word home at its end, with a holiday between them.": "Jedes Schulhalbjahr hat seine Projekte, seine Feiern und am Ende einen Brief nach Hause, mit Ferien dazwischen.",
     "Each time it happens a run starts, as the flow's owner, while the flow is live.": "Jedes Mal, wenn es eintritt, startet ein Lauf als Eigentümer des Ablaufs, solange der Ablauf live ist.",
+    "Each time lasts 1 day": "Jeder Termin dauert 1 Tag",
+    "Each time lasts {var:1} days": "Jeder Termin dauert {var:1} Tage",
     "Each tool is an object of {name, rule}; rule is off, on or approve.": "Jedes Werkzeug ist ein Objekt aus {name, rule}; rule ist off, on oder approve.",
     "Each unit ordered gives a ticket with a QR code, made when the order is completed and checked in at the door.": "Jede bestellte Einheit ergibt ein Ticket mit QR-Code, das beim Abschluss der Bestellung erstellt und am Eingang eingecheckt wird.",
     "Each usage window is {name, percent, resets_at}.": "Jedes Nutzungsfenster ist {name, percent, resets_at}.",
