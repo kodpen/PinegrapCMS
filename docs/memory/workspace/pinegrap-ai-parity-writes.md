@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-parity-writes
-description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
+description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5f); the test; commands as plumbing
 ---
 
 ## What does a family's writes list hold?

@@ -62,7 +62,8 @@ function test_ws_ai_tk_kinds_are_registered()
 		pg_assert_same('asks', $leave[$kind], $kind . ' is asked every time');
 	}
 
-	pg_assert_same(array('product'), array_keys(ws_change_flow_kinds(array('product' => 1, 'task_timer' => 1, 'task_repeat' => 1))), 'the canvas offers none');
+	pg_assert_same(array(), array_diff(array_merge($kinds, array('page_restore', 'bundle_publish', 'page_times')), ws_scheduled_change_skipped()), 'no flow makes one');
+	pg_assert_contains("'task_handover', 'task_time', 'task_timer'), true)", pg_test_function_source('ws_scheduled_record_types'), 'nor waits on one');
 	pg_assert_same(2, substr_count(pg_test_function_source('ws_ai_tk_kinds'), "'person_only' => true"), 'a person\'s own words and a hand-over are pressed');
 }
 

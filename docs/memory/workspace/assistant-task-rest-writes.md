@@ -24,7 +24,7 @@ description: Pinegrap AI proposes the rest of a task (PP5f): note changed or del
 ## Which are asked every time?
 - `task_note_edit` and `task_handover` are `person_only`: a person's own words, and a run that starts an assistant. No leave, tier, job or flow applies them; a held press leaves the card waiting.
 - `task_copy` (`asks`): its card tells the channel. An entry's delete, as every delete. The rest are `may`.
-- The Flows canvas offers none of the eight (`ws_change_flow_kinds()`).
+- No flow makes one or waits on one (`ws_scheduled_change_skipped()`, `ws_scheduled_record_types()`).
 
 ## Who reads what?
 - A note's and an entry's values show only to the person who asked and to whoever sees the task (`ws_ai_tk_sees()`). The decision leaves a note's words and an entry's note out, as it is never deleted.
