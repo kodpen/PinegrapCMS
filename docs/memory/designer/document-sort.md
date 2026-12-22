@@ -26,7 +26,7 @@ module: document_sort
 - Ends: "Nothing to propose", or "Pinegrap AI did not answer" with the reason and "Try again". A field being typed in keeps its focus when the answer redraws the rows.
 
 ## Which words must keep a key of their own?
-- "Keep the kind", never `lang('Leave')`: the calendar's day off ("İzin", "Urlaub"; PR #PRNUM). Likewise "Bring back", "Client quote", "Contact us" and "Value", not "Put back" (a done message), "Testimonial" (a patient's comment in Turkish), "Contact" (a person) and "Figure" (an image). `test_document_sort_words_read_right()` pins them.
+- "Keep the kind", never `lang('Leave')`: the calendar's day off ("İzin", "Urlaub"; PR #17524). Likewise "Bring back", "Client quote", "Contact us" and "Value", not "Put back" (a done message), "Testimonial" (a patient's comment in Turkish), "Contact" (a person) and "Figure" (an image). `test_document_sort_words_read_right()` pins them.
 
 ## Where is it tested?
 - `tests/document_sort_test.php` (input, prompt, proposals, texts, the rows' pure parts in Node); `tests/ai_prompt_rules_test.php` lists the builder.
