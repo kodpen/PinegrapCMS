@@ -815,27 +815,6 @@ function submit_order($type) {
 
     // if there are no items in the cart, output error
     if (count($products) == 0) {
-        // The same checkout sent once more, after its order was placed: the
-        // cart is empty because the order went through, so its receipt is
-        // shown.
-        $sent_again_order_id = (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0);
-
-        if (($sent_again_order_id > 0)
-            && !pg_payment_is_return_mode($_GET['mode'] ?? '')
-            && pg_order_sent_again(
-                db_item("SELECT status, total FROM orders WHERE id = '" . $sent_again_order_id . "'"),
-                array($liveform->get('total'), $liveform->get('total_with_surcharge'))
-            )
-        ) {
-            $liveform->remove_form($type_value);
-
-            $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array($page_id)));
-            $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name(is_array($page) ? $page['next_page_id'] : '');
-            $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&') . 'order_id=' . $sent_again_order_id;
-            header('Location: ' . $next_page_url);
-            exit();
-        }
-
         output_error(lang('There are no items. The order cannot be submitted.') . '<a href="javascript:history.go(-1)">' . lang('Go back') . '</a>');
     }
     

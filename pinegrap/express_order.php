@@ -2109,6 +2109,9 @@ if ($order_submitted == false) {
 
 // else the order has been submitted, so perform validation and then submit order
 } else {
+    // The same checkout sent once more, after its order was placed.
+    pg_order_sent_again_receipt('express_order');
+
     require(dirname(__FILE__) . '/submit_order.php');
 
     // validate billing and payment information and submit order

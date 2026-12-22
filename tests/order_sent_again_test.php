@@ -38,11 +38,13 @@ function test_order_sent_again_another_cart_or_no_order_is_not()
 	pg_assert_same(false, pg_order_sent_again(null, array('16.18')));
 }
 
-function test_order_sent_again_is_asked_before_the_error()
+function test_order_sent_again_is_asked_before_the_checkout()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$asked = strpos($source, 'pg_order_sent_again(');
+	foreach (array('express_order', 'order_preview') as $screen) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$asked = strpos($source, "pg_order_sent_again_receipt('" . $screen . "')");
 
-	pg_assert_true($asked !== false);
-	pg_assert_true($asked < strpos($source, 'There are no items. The order cannot be submitted.'));
+		pg_assert_true($asked !== false, $screen . ' asks');
+		pg_assert_true($asked < strpos($source, 'submit_order(\'' . str_replace('_', ' ', $screen) . '\')'), $screen . ' asks first');
+	}
 }

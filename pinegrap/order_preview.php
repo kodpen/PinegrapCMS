@@ -257,6 +257,9 @@ if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD ==
         }
     }
 
+    // The same checkout sent once more, after its order was placed.
+    pg_order_sent_again_receipt('order_preview');
+
     require(dirname(__FILE__) . '/submit_order.php');
     submit_order('order preview');
 }
