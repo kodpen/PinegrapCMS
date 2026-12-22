@@ -1934,6 +1934,7 @@
     "{var:1} mean": "{var:1} ortalaması",
     "{var:1} member(s)": "{var:1} üye",
     "{var:1} members": "{var:1} üye",
+    "{var:1} membership(s) ended while the membership job was not running, so no expiration warning was sent to their members.": "Üyelik görevi çalışmazken {var:1} üyelik sona erdi, bu yüzden üyelerine bitiş uyarısı gönderilmedi.",
     "{var:1} memory entr{suffix:1}": "{var:1} bellek kaydı",
     "{var:1} mentioned you": "{var:1} sizi andı",
     "{var:1} mentioned you in a discussion in {var:2}": "{var:1} sizi {var:2} kanalındaki bir tartışmada andı",
