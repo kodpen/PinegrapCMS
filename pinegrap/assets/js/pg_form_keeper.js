@@ -331,7 +331,46 @@
         });
     }
 
-    function tell(what, form, submitter) {
+    // 'send' when a save may go out now, with the token renewed if it had to
+    // be; else why not ('ended', 'other', 'offline').
+    function clear() {
+        return ask().then(function (answer) {
+            // undefined: no answer in time, or not one to read.
+            var what = (answer === undefined) ? 'send' : decide(answer, page);
+
+            if (answer && answer.texts) {
+                page.texts = answer.texts;
+            }
+
+            if (what !== 'renew') {
+                return what;
+            }
+
+            return root.pgPanelToken.renew().then(function () {
+                page.view = answer.view;
+                return 'send';
+            }, function () {
+                return 'ended';
+            });
+        });
+    }
+
+    // Who this page was drawn for, and the sentences a save may need when
+    // the server can no longer be asked.
+    function know() {
+        if (!stateUrl || page.texts) {
+            return;
+        }
+
+        ask().then(function (answer) {
+            if (answer) {
+                page.texts = answer.texts || null;
+                page.user = (answer.view === page.view) ? answer.user : 0;
+            }
+        });
+    }
+
+    function tell(what, retry) {
         var text = (page.texts && page.texts[what]) || '';
         var signIn = (what === 'ended') || (what === 'other');
 
@@ -352,7 +391,7 @@
             if (yes && signIn) {
                 root.open(stateUrl.replace(/session_state\.php.*$/, 'index.php'), '_blank');
             } else if (yes) {
-                root.pgSubmitConfirmed(form, submitter);
+                retry();
             }
         });
     }
@@ -438,21 +477,7 @@
         e.preventDefault();
         it.asking = true;
 
-        ask().then(function (answer) {
-            // undefined: no answer in time, or not one to read.
-            var what = (answer === undefined) ? 'send' : decide(answer, page);
-
-            if (what !== 'renew') {
-                return what;
-            }
-
-            return root.pgPanelToken.renew().then(function () {
-                page.view = answer.view;
-                return 'send';
-            }, function () {
-                return 'ended';
-            });
-        }).then(function (what) {
+        clear().then(function (what) {
             it.asking = false;
 
             if (what === 'send') {
@@ -465,7 +490,9 @@
                 root.pgSubmitGuardForget(form);
             }
 
-            tell(what, form, e.submitter);
+            tell(what, function () {
+                root.pgSubmitConfirmed(form, e.submitter);
+            });
         });
     });
 
@@ -535,24 +562,15 @@
             baselines();
         }
 
-        if (!list.length || !stateUrl) {
-            return;
-        }
-
         root.pgPanelToken.hold(function (token) {
             doc.querySelectorAll('form input[type="hidden"][name="token"]').forEach(function (field) {
                 field.value = token;
             });
         });
 
-        // Who this page was drawn for, and the sentences a save may need
-        // when the server can no longer be asked.
-        ask().then(function (answer) {
-            if (answer) {
-                page.texts = answer.texts || null;
-                page.user = (answer.view === page.view) ? answer.user : 0;
-            }
-        });
+        if (list.length) {
+            know();
+        }
     }
 
     if (doc.readyState === 'complete') {
@@ -592,6 +610,23 @@
     }
 
     root.pgFormKeeper = {
+        // For a screen that sends its form itself: know() when the person
+        // comes to it, maySend(retry) before the request; it resolves to
+        // whether to send, and a dialog has said why when not.
+        know: know,
+        maySend: function (retry) {
+            if (!stateUrl) {
+                return Promise.resolve(true);
+            }
+
+            return clear().then(function (what) {
+                if (what !== 'send') {
+                    tell(what, retry);
+                }
+
+                return what === 'send';
+            });
+        },
         // node: a dialog or drawer whose own buttons save it. options:
         //   ui    pgUI.dialog or pgUI.drawer
         //   ask   () => Promise of true when the text may be dropped

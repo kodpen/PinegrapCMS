@@ -98,11 +98,63 @@ function test_form_keeper_is_wired_into_every_panel_screen()
 	pg_assert_contains('assets/js/pg_form_keeper.js', form_keeper_source('includes/asset_lists/js/backend.txt'), 'in the panel bundle');
 	pg_assert_contains("root.addEventListener('beforeunload'", $keeper, 'leaving asks');
 	pg_assert_contains('window.pgSubmitGuardForget = ', $panel, 'a save held back can be pressed again at once');
-	pg_assert_contains('unsaved: function () { return dirty; }', $panel, 'the settings dialog tells its unsaved pane');
+	pg_assert_contains('unsaved: unsaved };', $panel, 'the settings dialog tells its unsaved pane');
 	pg_assert_contains('renew: renew', form_keeper_source('assets/js/pg_token_retry.js'), 'the token renewal is offered to a form');
 	pg_assert_contains("'user' => \$user", $state, 'who is signed in');
 
 	foreach (array('title', 'ended', 'other', 'offline', 'sign_in', 'again', 'stay') as $text) {
 		pg_assert_contains("'" . $text . "' => lang(", $state, 'the sentence ' . $text);
 	}
+}
+
+function test_form_keeper_workspace_drawers_ask_and_save_once()
+{
+	$source = form_keeper_source('assets/js/workspace.js');
+
+	pg_assert_contains('window.pgFormKeeper.guardWindow(node, {', $source, 'a drawer with a form asks before it drops a typed text');
+	pg_assert_contains('window.pgFormKeeper.windowDone(node);', $source, 'a drawer the screen closes after its save does not ask');
+
+	foreach (array('ws-task-drawer', 'ws-poll-form', 'ws-event-form', 'ws-mail-compose', 'ws-plan-drawer') as $id) {
+		pg_assert_contains("'" . $id . "'", substr($source, (int) strpos($source, 'var OFFCANVAS_FORMS'), 600), $id . ' is one of them');
+	}
+
+	$start = (int) strpos($source, '    var saves = {};');
+	$code = substr($source, $start, (int) strpos($source, '    function apiSend(') - $start);
+	$got = form_keeper_node('
+		var sent = [];
+		function apiSend(action, data) {
+			sent.push(action + data.t);
+			return data.fail ? Promise.reject(new Error("no")) : Promise.resolve(data.t);
+		}
+		' . $code . '
+		var quiet = function () {};
+		(async function () {
+			apiSave("a_save", { t: 1 }); apiSave("a_save", { t: 1 });
+			await apiSave("a_save", { t: 1 });
+			await apiSave("a_save", { t: 1 });
+			await apiSave("a_save", { t: 2 });
+			await apiSave("a_save", { t: 1 });
+			await apiSave("b_save", { t: 1, fail: 1 }).catch(quiet);
+			await apiSave("b_save", { t: 1, fail: 1 }).catch(quiet);
+			console.log(JSON.stringify(sent));
+			process.exit(0);
+		}());');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('a_save1', 'a_save2', 'a_save1', 'b_save1', 'b_save1'), $got, 'the same save goes out once, a different one and a refused one again');
+}
+
+function test_form_keeper_notes_and_settings_keep_a_failed_save()
+{
+	$notes = form_keeper_source('assets/js/workspace.js');
+	$panel = form_keeper_source('assets/js/backend.src.js');
+	$start = (int) strpos($panel, "url: endpoint,\n            method: 'POST'");
+	$send = substr($panel, $start, (int) strpos($panel, 'function spot(', $start) - $start);
+
+	pg_assert_contains('if (current && dirty && unreached && editable()) {', $notes, 'a note whose save failed asks before the page is left');
+	pg_assert_contains('window.pgFormKeeper.maySend(', $panel, 'the settings dialog asks whether a save can go out');
+	pg_assert_true($start > 0 && strpos($send, 'expired(xhr)') === false, 'a refused settings save does not load the page again over the typed values');
 }
