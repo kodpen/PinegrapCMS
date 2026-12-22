@@ -2582,3 +2582,24 @@ function pg_picker_field($kind_name, $name, $value, $options = array())
 
     return pg_picker_field_markup($kind_name, $name, $value, pg_picker_field_view($kind, $value, $item), $options);
 }
+
+/**
+ * The account field of the screens that open a new ERP document: the picker
+ * on the active accounts, posted as account_id. The hidden input takes the
+ * id account_id, which the screens' scripts and the "New account" dialog
+ * read; the text box the label names is account_id_search. The screen
+ * prints pg_picker_script().
+ *
+ * @param mixed $value   the chosen account id, '' for none
+ * @param bool  $invalid the form's check refused the account
+ * @return string
+ */
+function pg_picker_erp_account_field($value, $invalid = false)
+{
+    return pg_picker_field('erp_account', 'account_id', $value, array(
+        'id' => 'account_id_search',
+        'title' => lang('Choose an account'),
+        'browse' => false,
+        'invalid' => $invalid,
+        'value_attributes' => array('id' => 'account_id')));
+}

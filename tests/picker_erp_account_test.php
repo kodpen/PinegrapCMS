@@ -135,3 +135,49 @@ function test_picker_erp_account_js()
 	pg_assert_same(array('erp' => 'bi-person-vcard', 'product' => 'bi-box-seam', 'page' => 'bi-file-earmark-text', 'file' => 'bi-file-earmark-pdf'), $out);
 	pg_assert_contains('root.pgPicker = { open: open, clear: clear, set: set, pure: pure };', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_picker.js'), 'a screen may write an account opened beside the field');
 }
+
+// The screens of a new document search the account; the select stays on the
+// edit screens and on purchase orders, which list suppliers and keep a
+// passive account.
+function test_picker_erp_account_only_on_new_documents()
+{
+	$dir = PG_FUNCTIONS_DIR . '/';
+
+	foreach (array('add_erp_manual_invoice.php', 'add_erp_quote.php') as $file) {
+		$source = (string) pg_test_read_source($dir . $file);
+		pg_assert_contains("'account_picker' => true", $source, $file);
+		pg_assert_contains('pg_picker_script()', $source, $file);
+	}
+
+	foreach (array('add_erp_purchase_order.php', 'edit_erp_purchase_order.php', 'edit_erp_quote.php', 'edit_erp_invoice_draft.php') as $file) {
+		pg_assert_false(strpos((string) pg_test_read_source($dir . $file), 'account_picker') !== false, $file . ' keeps the select');
+	}
+
+	$form = (string) pg_test_read_source($dir . 'includes/erp/invoice_form.php');
+	pg_assert_contains("\$account_picker ? array() : erp_accounts(", $form, 'the accounts are not read for the picker');
+	pg_assert_contains("'type' => 'select', 'id' => 'account_id', 'name' => 'account_id',", $form, 'the select of the other screens');
+
+	$waybill = (string) pg_test_read_source($dir . 'includes/erp/waybill_form.php');
+	pg_assert_contains('pg_picker_erp_account_field(', $waybill);
+	pg_assert_false(strpos($waybill, 'erp_accounts(') !== false, 'the new delivery note reads no account list');
+	pg_assert_contains('pg_picker_script()', (string) pg_test_read_source($dir . 'add_erp_waybill.php'));
+}
+
+function test_picker_erp_account_field_of_the_screens()
+{
+	$html = pg_picker_erp_account_field('', true);
+
+	pg_assert_contains('<input type="hidden" name="account_id" value="" id="account_id" data-pg-picker-value/>', $html, 'posted as before, read by the invoice editor as before');
+	pg_assert_contains('id="account_id_search"', $html, 'the box the label names');
+	pg_assert_contains('is-error', $html, 'a refused account is marked');
+	pg_assert_contains('data-pg-picker-browse="off"', $html);
+	pg_assert_contains('window.pgPicker.set(target,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_account_quick.js'), 'New account lands in the field');
+}
+
+function test_erp_waybills_says_its_order_list_is_cut()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_waybills.php');
+
+	pg_assert_contains('LIMIT " . ($open_orders_limit + 1)', $source, 'one more is read, to know there are more');
+	pg_assert_contains('Only the newest {var:1} orders are listed', $source);
+}
