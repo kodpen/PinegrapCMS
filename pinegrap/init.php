@@ -1117,7 +1117,10 @@ if (is_array($base_currency) && isset($base_currency['id']) && $base_currency['i
 
 define('BASE_CURRENCY_EXCHANGE_RATE', 1);
 
-// If ecommerce is enabled, then check order and prepare the visitor's currency.
+$visitor_currency = array();
+$visitor_market = array();
+
+// If ecommerce is enabled, then check order and find the visitor's currency.
 if (ECOMMERCE == true) {
 
     // If there is an order in this visitor's session, then check if order is still an incomplete
@@ -1139,9 +1142,6 @@ if (ECOMMERCE == true) {
             unset($_SESSION['ecommerce']['order_id']);
         }
     }
-
-    $visitor_currency = array();
-    $visitor_market = array();
 
     // On a site with markets the visitor's country decides the currency
     // (pg_market_visitor()): the market's, and the picked currency is not
@@ -1185,28 +1185,32 @@ if (ECOMMERCE == true) {
             WHERE id = '" . escape($_SESSION['ecommerce']['currency_id']) . "'"
         ));
     }
-
-    // If a visitor currency was found, then prepare constants.
-    if (isset($visitor_currency['id']) && $visitor_currency['id'] != '') {
-        define('VISITOR_CURRENCY_ID', $visitor_currency['id']);
-        define('VISITOR_CURRENCY_CODE', $visitor_currency['code']);
-        define('VISITOR_CURRENCY_CODE_FOR_OUTPUT', ' ' . $visitor_currency['code']);
-        define('VISITOR_CURRENCY_SYMBOL', $visitor_currency['symbol']);
-        define('VISITOR_CURRENCY_EXCHANGE_RATE', $visitor_currency['exchange_rate']);
-
-        // Otherwise a visitor currency was not found, so just use base currency for visitor currency.
-    } else {
-        define('VISITOR_CURRENCY_ID', BASE_CURRENCY_ID);
-        define('VISITOR_CURRENCY_CODE', BASE_CURRENCY_CODE);
-        define('VISITOR_CURRENCY_CODE_FOR_OUTPUT', '');
-        define('VISITOR_CURRENCY_SYMBOL', BASE_CURRENCY_SYMBOL);
-        define('VISITOR_CURRENCY_EXCHANGE_RATE', BASE_CURRENCY_EXCHANGE_RATE);
-    }
-
-    // The market the visitor's prices are converted and rounded by; 0 none.
-    define('VISITOR_MARKET_ID', isset($visitor_market['id']) ? (int) $visitor_market['id'] : 0);
-    define('VISITOR_MARKET_ROUNDING', isset($visitor_market['rounding']) ? $visitor_market['rounding'] : 'none');
 }
+
+// The visitor's currency, defined whether or not the shop is switched on, as
+// the base currency is: a price is also printed without a shop (the services
+// of the booking widget), and prepare_price_for_output() reads these. With
+// the shop off they stand for the base currency at rate 1, no market.
+// If a visitor currency was found, then prepare constants.
+if (isset($visitor_currency['id']) && $visitor_currency['id'] != '') {
+    define('VISITOR_CURRENCY_ID', $visitor_currency['id']);
+    define('VISITOR_CURRENCY_CODE', $visitor_currency['code']);
+    define('VISITOR_CURRENCY_CODE_FOR_OUTPUT', ' ' . $visitor_currency['code']);
+    define('VISITOR_CURRENCY_SYMBOL', $visitor_currency['symbol']);
+    define('VISITOR_CURRENCY_EXCHANGE_RATE', $visitor_currency['exchange_rate']);
+
+    // Otherwise a visitor currency was not found, so just use base currency for visitor currency.
+} else {
+    define('VISITOR_CURRENCY_ID', BASE_CURRENCY_ID);
+    define('VISITOR_CURRENCY_CODE', BASE_CURRENCY_CODE);
+    define('VISITOR_CURRENCY_CODE_FOR_OUTPUT', '');
+    define('VISITOR_CURRENCY_SYMBOL', BASE_CURRENCY_SYMBOL);
+    define('VISITOR_CURRENCY_EXCHANGE_RATE', BASE_CURRENCY_EXCHANGE_RATE);
+}
+
+// The market the visitor's prices are converted and rounded by; 0 none.
+define('VISITOR_MARKET_ID', isset($visitor_market['id']) ? (int) $visitor_market['id'] : 0);
+define('VISITOR_MARKET_ROUNDING', isset($visitor_market['rounding']) ? $visitor_market['rounding'] : 'none');
 
 
 
