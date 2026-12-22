@@ -39,8 +39,8 @@
  * Status is an office-use-only field the staff change in the control
  * panel; the messages under it are the page's comments.
  *
- * Publish switches on what the template needs ('features'): the forms and
- * the Workspace. A mail to a support box of Workspace › Mail becomes a
+ * Publish switches on what the template needs ('features'): the shop, the
+ * forms and the Workspace. A mail to a support box of Workspace › Mail becomes a
  * request with a number and a signed page of its own; the Support by
  * E-mail page explains it and My Account lists the member's e-mail
  * requests. The template makes no support box: the maker adds one and
@@ -210,11 +210,11 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',
-    'features'    => array('forms', 'workspace'),
+    'features'    => array('commerce', 'forms', 'workspace'),
     'description' => lang('A maker\'s launch site for its new phone: three models with their features, camera, specifications and a compare table, a buy page and accessories with the shop on, trade-in and support requests by form or e-mail the customer follows from their account, the Newsroom, a launch list, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
