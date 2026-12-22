@@ -19,6 +19,9 @@ description: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages fo
 - The emergency call (the `btn-danger` button, the `text-danger` phone icon, the account bar's `link-danger` number) keeps Bootstrap's red as the urgent cue, always with the number in words; the rating stars keep `text-warning`, with the rating in words. The e-mails keep their inline colours (a mail client reads no theme).
 - Measured after: the band's text 6.15 to 11.9:1 in every pair.
 
+## Why does the footer's hours line hold only inline elements?
+- A `<div>` stood in its `<p>`; the browser closes the paragraph there, so the hours fell under the clock icon instead of beside it on every page. It is a `<span>` now (1.4.1, PR #17768; `test_veterinary_footer_paragraphs_hold_inline_elements`).
+
 ## Which test covers it?
 - `test_veterinary_assembly_follows_the_theme` in `tests/design_template_veterinary_assembly_test.php`: version at least 1.2.0, no button with `rounded-pill`, no `bg-danger-subtle`, three tinted emergency boxes, neutral portraits; `test_design_template_fit_pz_fixed_colours` asks for no `.bg-danger-subtle` rule.
 
