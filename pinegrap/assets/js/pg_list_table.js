@@ -61,6 +61,15 @@
 
     var UNDO_MS = 10000;
 
+    // A long press: how long the finger rests, and how far it may stray
+    // before the touch is a scroll.
+    var HOLD_MS = 500;
+    var HOLD_SLIP = 8;
+
+    // The line that names the long press shows this often in a browser.
+    var HOLD_HINTS = 3;
+    var HOLD_HINT_KEY = 'pg.list.hold_hint';
+
     function has(object, key) {
         return Object.prototype.hasOwnProperty.call(object, key);
     }
@@ -543,6 +552,34 @@
         });
     }
 
+    // ------------------------------------------------------------------
+    // Several rows by touch: a finger has no Ctrl key.
+    // ------------------------------------------------------------------
+
+    /**
+     * What a tap does: a finger adds or takes out its row while a long
+     * press has begun a multi-selection, any other plain click picks its
+     * row alone.
+     */
+    function tapToggles(pointer, holding) {
+        return (pointer === 'touch') && !!holding;
+    }
+
+    /** Whether a finger moved so far that its touch is a scroll. */
+    function holdSlipped(from, x, y) {
+        return (Math.abs(x - from.x) > HOLD_SLIP) || (Math.abs(y - from.y) > HOLD_SLIP);
+    }
+
+    /**
+     * Whether a tap is told of the long press: a finger outside a
+     * multi-selection that leaves its one selected row for another, not yet
+     * told on this page and fewer than HOLD_HINTS times in this browser.
+     */
+    function holdHintDue(pointer, selection, id, told, shown) {
+        return (pointer === 'touch') && !told && !selection.all && (keys(selection.ids).length === 1)
+            && !selection.has(id) && ((parseInt(shown, 10) || 0) < HOLD_HINTS);
+    }
+
     /**
      * The details panel's sections, one rule for every list: the first
      * column (the record's name) as the title, then the row's buttons, the
@@ -866,6 +903,15 @@
         this.undo = null;
         this.undoTimer = 0;
 
+        // The kind of the last pointer on the rows, the long press being
+        // timed, and whether one has begun a multi-selection.
+        this.pointer = '';
+        this.press = null;
+        this.held = false;
+        this.holding = false;
+        this.hinted = false;
+        this.hintTimer = 0;
+
         this.scroll = root.querySelector('.pg-list-table-scroll');
         this.table = root.querySelector('table');
         this.tbody = this.table.tBodies[0];
@@ -998,11 +1044,20 @@
         this.undoButton.appendChild(document.createTextNode(this.texts.undo || ''));
         this.undoButton.hidden = true;
 
+        // The line that names the long press stands where the undo does. On
+        // a phone it breaks in two inside the bar's second row.
+        this.hint = document.createElement('span');
+        this.hint.className = 'pg-list-table-undo';
+        this.hint.setAttribute('role', 'status');
+        this.hint.style.cssText = 'flex:9 1 0%;min-width:0;font-size:.75rem;line-height:1.2';
+        this.hint.hidden = true;
+
         var tools = this.bar.querySelector('.pg-list-table-tools');
 
         this.bar.insertBefore(clear, this.bar.firstChild);
         this.bar.insertBefore(this.allButton, tools);
         this.bar.insertBefore(this.undoButton, tools);
+        this.bar.insertBefore(this.hint, tools);
         this.buildSortMenu(tools);
         this.markSort();
 
@@ -1030,6 +1085,8 @@
                 self.sortBy(button.parentNode.getAttribute('data-pg-col'), event.shiftKey);
             }
         });
+
+        this.bindHold();
 
         this.tbody.addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-pg-id]');
@@ -1072,7 +1129,8 @@
         this.tbody.addEventListener('dblclick', function (event) {
             var row = event.target.closest('tr[data-pg-id]');
 
-            if (row && !event.target.closest('a, button, input, select, textarea')) {
+            // Two quick taps in a multi-selection are two picks.
+            if (row && !self.holding && !event.target.closest('a, button, input, select, textarea')) {
                 self.open(row);
             }
         });
@@ -1893,17 +1951,163 @@
         return row;
     }
 
+    /**
+     * A long press on a row, its links and buttons too, starts a
+     * multi-selection. Told by the kind of the pointer, so a mouse on a
+     * laptop with a touch screen works as ever. A field keeps its own long
+     * press (the caret and the paste menu).
+     */
+    Driver.prototype.bindHold = function () {
+        var self = this;
+        var body = this.tbody;
+
+        function drop() {
+            if (self.press) {
+                window.clearTimeout(self.press.timer);
+                self.press = null;
+            }
+        }
+
+        function hold() {
+            var row = self.press.row;
+
+            drop();
+            self.held = true;
+            self.hold(row);
+        }
+
+        // The browser's own link sheet on iOS answers to this alone.
+        body.style.setProperty('-webkit-touch-callout', 'none');
+
+        body.addEventListener('pointerdown', function (event) {
+            var touch = (event.pointerType === 'touch');
+            var row = event.target.closest('tr[data-pg-id]');
+            var field = event.target.closest('input, select, textarea, [contenteditable]');
+            var select = (touch && !field) ? 'none' : '';
+
+            drop();
+            self.pointer = event.pointerType || '';
+            self.held = false;
+            body.style.setProperty('-webkit-user-select', select);
+            body.style.setProperty('user-select', select);
+
+            // A second finger is a pinch.
+            if (touch && row && !field && event.isPrimary) {
+                self.press = { row: row, x: event.clientX, y: event.clientY, timer: window.setTimeout(hold, HOLD_MS) };
+            }
+        });
+
+        body.addEventListener('pointermove', function (event) {
+            if (self.press && holdSlipped(self.press, event.clientX, event.clientY)) {
+                drop();
+            }
+        });
+
+        ['pointerup', 'pointercancel'].forEach(function (name) {
+            window.addEventListener(name, drop);
+        });
+        window.addEventListener('scroll', drop, true);
+
+        // Some browsers call a long press sooner than HOLD_MS.
+        body.addEventListener('contextmenu', function (event) {
+            if ((self.pointer !== 'touch') || (!self.press && !self.held)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (self.press) {
+                hold();
+            }
+        });
+
+        body.addEventListener('dragstart', function (event) {
+            if ((self.pointer === 'touch') && (self.press || self.held)) {
+                event.preventDefault();
+            }
+        });
+
+        // The click a browser sends as the finger lifts is not a tap.
+        body.addEventListener('click', function (event) {
+            if (self.held) {
+                self.held = false;
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+    };
+
+    /** A long press: its row joins what is selected, and taps add rows. */
+    Driver.prototype.hold = function (row) {
+        var id = row.getAttribute('data-pg-id');
+
+        this.current = id;
+        this.holding = true;
+        this.dropUndo();
+        this.dropHint();
+
+        if (!this.selection.has(id)) {
+            this.selection.toggle(id);
+        }
+
+        row.focus();
+        this.paint();
+        this.showDetails();
+    };
+
+    /** The line that names the long press, for as long as an undo stays. */
+    Driver.prototype.showHint = function () {
+        var self = this;
+
+        this.hinted = true;
+        this.hint.hidden = false;
+        this.hint.textContent = this.texts.hold;
+        this.hintTimer = window.setTimeout(function () {
+            self.dropHint();
+            self.paint();
+        }, UNDO_MS);
+
+        try {
+            window.localStorage.setItem(HOLD_HINT_KEY, String((parseInt(window.localStorage.getItem(HOLD_HINT_KEY), 10) || 0) + 1));
+        } catch (error) {
+            // Storage is off: once on each page.
+        }
+    };
+
+    Driver.prototype.dropHint = function () {
+        window.clearTimeout(this.hintTimer);
+        this.hint.hidden = true;
+        this.hint.textContent = '';
+    };
+
     Driver.prototype.pick = function (row, event) {
         var id = row.getAttribute('data-pg-id');
+        var pointer = event.pointerType || (event.type ? this.pointer : '');
+        var shown = null;
+
+        try {
+            shown = window.localStorage.getItem(HOLD_HINT_KEY);
+        } catch (error) {
+            shown = null;
+        }
+
+        var hint = !!this.texts.hold && !this.holding && holdHintDue(pointer, this.selection, id, this.hinted, shown);
+
+        this.dropHint();
 
         this.current = id;
 
         if (event.shiftKey) {
             this.selection.range(this.order(), id, event.ctrlKey || event.metaKey);
-        } else if (event.ctrlKey || event.metaKey) {
+        } else if (event.ctrlKey || event.metaKey || tapToggles(pointer, this.holding)) {
             this.selection.toggle(id);
         } else {
+            this.holding = false;
             this.replace(function () { this.only(id); });
+        }
+
+        if (hint) {
+            this.showHint();
         }
 
         row.focus();
@@ -2036,6 +2240,11 @@
 
         var all = this.allSelected();
 
+        // The last row taken out ends a multi-selection.
+        if (count === 0) {
+            this.holding = false;
+        }
+
         this.bar.classList.toggle('is-empty', count === 0);
         this.count.textContent = (count === 0) ? '' : text(this.selection.all ? this.texts.all : this.texts.selected, count);
         this.clearButton.hidden = (count === 0);
@@ -2047,6 +2256,18 @@
         allLabel.className = 'pg-btn-label';
         allLabel.textContent = (all ? this.texts.deselectAll : this.texts.selectAll) || '';
         this.allButton.appendChild(allLabel);
+
+        // Beside the line on the long press a phone has room for the icon.
+        var iconOnly = !this.hint.hidden && this.phone();
+
+        allLabel.style.display = iconOnly ? 'none' : '';
+
+        if (iconOnly) {
+            this.allButton.setAttribute('aria-label', allLabel.textContent);
+        } else {
+            this.allButton.removeAttribute('aria-label');
+        }
+
         this.allButton.hidden = this.browser ? (this.order().length === 0) : (this.total === 0);
         this.empty.hidden = this.browser ? (this.order().length > 0) : (this.tbody.rows.length > 0);
         this.more.hidden = !this.next || this.loading || !!this.failed;
@@ -3234,6 +3455,9 @@
         sortEdit: sortEdit,
         sortMarks: sortMarks,
         allSelected: allSelected,
+        tapToggles: tapToggles,
+        holdSlipped: holdSlipped,
+        holdHintDue: holdHintDue,
         filterHas: filterHas,
         searchText: searchText,
         sortCellValue: sortCellValue,
