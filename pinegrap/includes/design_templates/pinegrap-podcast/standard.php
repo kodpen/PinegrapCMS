@@ -79,8 +79,8 @@ $standard_pages[] = array(
                             $contact_line('bi-newspaper', lang('Press'), $network['press']),
                             $heading('h3', lang('Sponsors and guests'), 'h6 fw-bold mt-4 mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -89,7 +89,7 @@ $standard_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -194,13 +194,13 @@ $standard_pages[] = array(
                                 $span(lang('A question for us?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Sponsorship enquiries and guest pitches are followed on their own pages, from your account.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -263,8 +263,8 @@ $standard_pages[] = array(
                             $heading('h2', lang('Still need help?'), 'ppd-display h4 mb-2'),
                             $para(lang('Know someone our hosts should talk to? Suggest a guest; for anything else, write to us from the contact page.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-primary rounded-pill'),
-                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Suggest a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-primary'),
+                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -569,7 +569,7 @@ $standard_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),

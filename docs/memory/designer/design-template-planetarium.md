@@ -20,7 +20,7 @@ description: Planetarium template (pinegrap-planetarium): dome shows and telesco
 - Not built: seat maps, live weather, computed moon phases, a telescope camera, member pricing in the cart, push alerts.
 
 ## What is the ppm- look?
-- `ppm-brand`, `ppm-card` (rises under the pointer, still with reduced motion), `ppm-display`, `ppm-eyebrow`, `ppm-hero` (a glow from the top), `ppm-price`, `ppm-rule`, `ppm-time` (tabular figures); field ids `plm-`. Sora headings, IBM Plex Sans body. Look `minimal`, palette `midnight`, order 145 (141 is Podcast's, 147 claimed by Bike Shop), icon `bi-stars`. Night sections `data-bs-theme="dark"` with `bg-body text-body`. No `opacity-*` on text ([[design-template-text-contrast]]).
+- `ppm-brand`, `ppm-card` (rises under the pointer, still with reduced motion), `ppm-display`, `ppm-eyebrow`, `ppm-hero` (a glow from the top), `ppm-price`, `ppm-rule`, `ppm-time` (tabular figures); field ids `plm-`. Fonts: [[design-template-planetarium-theme]]. Look `minimal`, palette `midnight`, order 145 (141 is Podcast's, 147 claimed by Bike Shop), icon `bi-stars`. Night sections `data-bs-theme="dark"` with `bg-body text-body`. No `opacity-*` on text ([[design-template-text-contrast]]).
 - Turkish: "planetaryum", "gözlemevi", "kubbe gösterisi", "seans", "teleskop gecesi", "gökbilimci", "Ay evresi", "okul ziyareti", "Haberler".
 
 ## Which tests cover it?

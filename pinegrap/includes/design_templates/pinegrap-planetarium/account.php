@@ -122,7 +122,7 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'ppm-display display-5 fw-semibold mb-3'),
                         $para(lang('The visit requests, the dome shows, the telescope nights, the conversations and the news are kept here. Open a request and press Change Status when you confirm it; what you write under it reaches the teacher by e-mail. Call a telescope night off on its own page, before the visitors set out.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(

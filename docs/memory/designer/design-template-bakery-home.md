@@ -8,9 +8,9 @@ description: Bakery template's home and celebration cakes on the Bakery blocks (
 - Motion is node interactions only (`props._fx`; the `$fx`, `$rise` and `$fade_in` builders at the top of the home section of `pages_public.php`); the template carries no script. Look `organic`, palette `coral` stay.
 
 ## What does each page hold?
-- Home: the hero (Ovens lit at badge, `h1`, two buttons, today's three batches as `<time>`, a 4:5 picture with the last-order tag hung over its corner), the counter as Menu: Tabs (a pill per kind of bake, every bake once in two columns with badges and price, a link to `{{page:bakes}}#bky-cat-<kind>`), celebration cake cards, baking classes, Order and Collect beside Hours: Card (`bky-home-order`), a slim wholesale line (`bky-home-wholesale`), customer stories with Google reviews, the Journal.
+- Home: the hero (Ovens lit at badge, `h1`, two buttons, today's three batches as `<time>`, a 4:5 picture with the last-order tag hung over its corner), the counter as Menu: Tabs (a tab per kind of bake, every bake once in two columns with badges and price, a link to `{{page:bakes}}#bky-cat-<kind>`), celebration cake cards, baking classes, Order and Collect beside Hours: Card (`bky-home-order`), a slim wholesale line (`bky-home-wholesale`), customer stories with Google reviews, the Journal.
 - The figures row and the two picture story bands left the home; the about page keeps both.
-- Cakes: header, the cake cards (`bky-cakes`), Cake Sizes (`bky-cake-options`: four sizes drawn to scale, servings, the price each starts at, sponge and filling pills, the lead-time note), How It Works (`bky-cakes-how`).
+- Cakes: header, the cake cards (`bky-cakes`), Cake Sizes (`bky-cake-options`: four sizes drawn to scale, servings, the price each starts at, sponge and filling chips, the lead-time note), How It Works (`bky-cakes-how`).
 - Daily bake: unchanged but for the kinds' cards rising one by one.
 - A section holding a column that slides in from the side (`bky-home-order`, `bky-cakes-how`) carries `overflow-hidden`: the armed column sits 24 px beside its place, and a 375 px phone scrolled sideways until it arrived (seen in the sandbox, #8715).
 

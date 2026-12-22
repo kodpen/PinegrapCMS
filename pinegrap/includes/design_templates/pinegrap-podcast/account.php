@@ -113,13 +113,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'ppd-display display-5 mb-3'),
                         $para(lang('The sponsorship enquiries, the guest pitches, the podcasts and episodes, the conversations and the news are kept here. Open an enquiry and press Change Status when you send a proposal or confirm it; what you write under it reaches the sender by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Sponsorship Enquiries'), '{{page:staff_enquiries}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('New Episode'), '{{page:episode_new}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Sponsorship Enquiries'), '{{page:staff_enquiries}}', 'btn btn-primary px-4'),
+                            $link(lang('New Episode'), '{{page:episode_new}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -347,7 +347,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -400,20 +400,20 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $request_card(lang('Enquiries Card'), 'bi-megaphone', lang('Your enquiries and pitches'),
                             lang('Sponsoring an episode or suggesting a guest? Follow each one, our proposal and the answers here.'), array(
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
+                                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Supporters Card'), 'bi-heart', lang('Supporters\' area'),
                             lang('Supporters hear the bonus episodes here. A tier ends a month after its order; buy it again to keep going, or follow the tier renewed monthly under My Subscriptions.'), array(
-                                $link(lang('Supporters\' Area'), '{{page:supporters_home}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Support Us'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Supporters\' Area'), '{{page:supporters_home}}', 'btn btn-primary px-4'),
+                                $link(lang('Support Us'), '{{page:support}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
                         $el('div', 'mb-4', lang('Subscriptions'), array(
@@ -559,7 +559,7 @@ $account_widgets = array(
             $field('pd-post-summary', lang('Summary'), pg_cf_with_role($textarea('pd-post-summary', 'summary', 3), 'description')),
             $field('pd-post-cover', lang('Cover Image'), pg_cf_with_role($file('pd-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('pd-post-content', lang('Content'), $textarea('pd-post-content', 'content', 14)),
-            $submit(lang('Publish'), 'btn btn-primary rounded-pill px-4'),
+            $submit(lang('Publish'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),
@@ -579,7 +579,7 @@ $account_widgets = array(
                 $col(array($field('pd-staff-phone', lang('Phone'), $input('pd-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('pd-staff-bio', lang('A few words'), $textarea('pd-staff-bio', 'bio', 3, false)),
-            $submit(lang('Add'), 'btn btn-primary rounded-pill px-4'),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

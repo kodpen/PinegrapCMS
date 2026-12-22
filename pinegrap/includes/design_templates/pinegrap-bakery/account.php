@@ -113,13 +113,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'pbk-display display-6 mb-3'),
                         $para(lang('The cake orders, the class place requests, the wholesale enquiries, the baking classes, the conversations and the Journal are kept here. Open a request and press Change Status when you send a quote or confirm it; what you write under it reaches the customer by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Cake Orders'), '{{page:staff_cake_orders}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Class Place Requests'), '{{page:staff_bookings}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Cake Orders'), '{{page:staff_cake_orders}}', 'btn btn-primary px-4'),
+                            $link(lang('Class Place Requests'), '{{page:staff_bookings}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -348,7 +348,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -407,18 +407,18 @@ $account_widgets = array(
                     $col(array(
                         $request_card(lang('Cakes Card'), 'bi-cake2', lang('Your cake orders'),
                             lang('Follow your custom cake from the quote to the day you collect it, and ask for the next one.'), array(
-                                $link(lang('My Cake Orders'), '{{page:my_cake_orders}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Cake Orders'), '{{page:my_cake_orders}}', 'btn btn-primary px-4'),
+                                $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Classes Card'), 'bi-mortarboard', lang('Your baking classes'),
                             lang('Follow your class place requests until the place is confirmed, and find the next class to join.'), array(
-                                $link(lang('My Class Places'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Baking Classes'), '{{page:classes}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Class Places'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
+                                $link(lang('Baking Classes'), '{{page:classes}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Wholesale Card'), 'bi-truck', lang('Wholesale'),
                             lang('Bread and pastries for your café, restaurant or shop: follow your enquiry or start a new one.'), array(
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Wholesale'), '{{page:wholesale}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
+                                $link(lang('Wholesale'), '{{page:wholesale}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

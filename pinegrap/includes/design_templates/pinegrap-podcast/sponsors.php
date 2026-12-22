@@ -194,7 +194,7 @@ $sp_steps = function () use ($el, $heading, $para, $span, $icon, $container, $ro
         $cards[] = $col(array(
             $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
-                    $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                    $span((string)($n + 1), 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                     $icon($s[0], 'text-primary fs-4'),
                 )),
                 $heading('h3', $s[1], 'h6 fw-bold mb-2'),
@@ -233,7 +233,7 @@ $sponsor_pages[] = array(
         $page_header(lang('Sponsorship'),
             lang('Our listeners chose to hear every word. Tell them about your brand in the host\'s own voice, on a podcast that fits it.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-primary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Who Listens'), array(
@@ -271,8 +271,8 @@ $sponsor_pages[] = array(
                         $para(lang('Send an enquiry and we answer with a proposal, or write to our sponsorship team.'), 'text-body-secondary mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-primary rounded-pill px-4'),
-                        $link($network['sponsorship'], 'mailto:' . $network['sponsorship'], 'btn border rounded-pill px-4 link-body-emphasis'),
+                        $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-primary px-4'),
+                        $link($network['sponsorship'], 'mailto:' . $network['sponsorship'], 'btn border px-4 link-body-emphasis'),
                     )),
                 )), $fade_in),
             )),
@@ -399,8 +399,8 @@ $sponsor_pages[] = array(
                             )),
                             $para(lang('Send another enquiry or pitch; your details are filled in for you.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Sponsor an Episode'), '{{page:sponsor_enquiry}}', 'btn btn-sm btn-primary rounded-pill px-3'),
-                                $link(lang('Be a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-secondary rounded-pill px-3'),
+                                $link(lang('Sponsor an Episode'), '{{page:sponsor_enquiry}}', 'btn btn-sm btn-primary px-3'),
+                                $link(lang('Be a Guest'), '{{page:guest_pitch}}', 'btn btn-sm btn-secondary px-3'),
                             )),
                         )),
                     ), '', '4'),
@@ -528,7 +528,7 @@ $pd_request_row = function ($staff, $title, $token, $items, $status, $name) use 
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $top,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -637,7 +637,7 @@ $pd_request_detail = function ($c) use ($el, $heading, $para, $link, $span, $ico
                                         $para($c['eyebrow'], 'ppd-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $c['title'], 'ppd-display h3 mb-0', $bind($c['title_field'])),
                                     )),
-                                    $span($c['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($c['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $c['details']),
                             )),
@@ -707,7 +707,7 @@ $pd_request_contact = function ($p, $more, $statuses, $consent, $send, $answer)
         $agree($p . '-consent', 'consent', $consent, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($send, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($send, 'btn btn-primary btn-lg px-4'),
             $para($answer, 'small text-body-secondary mb-0'),
         )),
         $loop(array()),
