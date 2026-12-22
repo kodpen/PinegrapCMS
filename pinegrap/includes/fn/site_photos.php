@@ -29,6 +29,9 @@ define('PG_SITE_PHOTOS_PAGE', 6);
 define('PG_SITE_PHOTOS_BANDS', 4);
 // Photos one band may ask for (a carousel's three slides).
 define('PG_SITE_PHOTOS_BAND', 3);
+// The longest side a photo is kept at, in pixels: a page shows it no larger,
+// and the original of a stock photo may be a camera's own size.
+define('PG_SITE_PHOTOS_EDGE', 2560);
 // Further photos one request may try in place of lost ones.
 define('PG_SITE_PHOTOS_SPARE', 3);
 // Requests a person may make in a minute: one a page of the run.
@@ -158,6 +161,64 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
 }
 
 /**
+ * A picture file brought down to PG_SITE_PHOTOS_EDGE in place; one that
+ * fits is left as it is.
+ *
+ * @param string $path
+ * @param int    $quality pg_image_settings() resize_quality
+ * @return array|null width and height as the file is shown (its Exif
+ *                    orientation applied); null for no picture
+ */
+function pg_site_photos_fit($path, $quality)
+{
+    pg_image_upload_cap_apply($path, PG_SITE_PHOTOS_EDGE, $quality);
+    clearstatcache(true, $path);
+    $size = @getimagesize($path);
+
+    if (!$size) {
+        return null;
+    }
+
+    // Orientations 5 to 8 are the quarter turns.
+    $turned = ($size[2] === IMAGETYPE_JPEG) && (pg_image_jpeg_orientation($path) >= 5);
+
+    return array('width' => (int) $size[$turned ? 1 : 0], 'height' => (int) $size[$turned ? 0 : 1]);
+}
+
+/**
+ * A found photo kept as a site file at the size a page shows
+ * (pg_site_photos_fit()), its row with it.
+ *
+ * @param array $record ws_canvas_photo_search()'s
+ * @param int   $folder
+ * @param array $user
+ * @return array|null id, url, width, height; null when it could not be kept
+ */
+function pg_site_photos_file($record, $folder, $user)
+{
+    $file = ws_canvas_photo_keep($record, $folder, $user);
+
+    if ($file === null) {
+        return null;
+    }
+
+    $path = FILE_DIRECTORY_PATH . '/' . (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file['id'] . "'");
+    $before = is_file($path) ? (int) filesize($path) : 0;
+    $fit = ($before > 0) ? pg_site_photos_fit($path, pg_image_settings()['resize_quality']) : null;
+
+    if ($fit === null) {
+        return $file;
+    }
+
+    if ((int) filesize($path) !== $before) {
+        db_q("UPDATE files SET size = ?" . (pg_schema_has('files', 'image_width') ? ", image_width = " . $fit['width'] . ", image_height = " . $fit['height'] : '') . " WHERE id = ?",
+            array((int) filesize($path), (int) $file['id']));
+    }
+
+    return $fit + $file;
+}
+
+/**
  * The editor's request (designer/site_photos): for each band, the photos
  * found and kept as the site's files, in its order: {id, url, alt, width,
  * height} (the kept file's size in pixels, 0 when unknown). A band
@@ -209,10 +270,10 @@ function pg_site_photos_request($request, $user)
     foreach ($in['asks'] as $ask) {
         $found = ($ask['n'] > 0) ? ws_canvas_photo_search('openverse', $ask['q'], 1, '') : array('error' => '', 'photos' => array());
         $out[] = ($found['error'] !== '') ? array() : pg_site_photos_gather($found['photos'], $ask['n'], $used, $spare, function ($record) use ($folder, $user) {
-            $file = ws_canvas_photo_keep($record, (int) $folder['folder'], $user);
+            $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
 
             return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
-                'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
+                'width' => (int) $file['width'], 'height' => (int) $file['height']);
         });
     }
 
@@ -249,7 +310,7 @@ function pg_site_photos_keep($id, $user)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
     $folder = pg_design_ai_attach_top_folder(lang('Photos'), $user);
-    $file = $folder['ok'] ? ws_canvas_photo_keep($found['record'], (int) $folder['folder'], $user) : null;
+    $file = $folder['ok'] ? pg_site_photos_file($found['record'], (int) $folder['folder'], $user) : null;
 
     if ($file === null) {
         return array('error' => lang('The photo could not be kept.'));

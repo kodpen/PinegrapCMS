@@ -101,3 +101,39 @@ function test_site_photos_gather_past_a_lost_photo()
 	pg_assert_same(array('a', 'b'), $used);
 	pg_assert_same(array('/c'), $urls(pg_site_photos_gather($records, 1, $used, $spare, $keep(array()))), 'the next band still asks its own');
 }
+
+/**
+ * A kept photo is no larger than a page shows, and its size is the kept
+ * file's, the way up it is shown.
+ */
+function test_site_photos_fit()
+{
+	if (!function_exists('imagejpeg')) {
+		return;
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_site_photo_');
+	$write = function ($w, $h) use ($path) {
+		$image = imagecreatetruecolor($w, $h);
+		imagefilledellipse($image, (int) ($w / 2), (int) ($h / 2), (int) ($w / 2), (int) ($h / 2), 0x88AA22);
+		imagejpeg($image, $path, 95);
+	};
+
+	$write(3000, 1500);
+	pg_assert_same(array('width' => 2560, 'height' => 1280), pg_site_photos_fit($path, 85), 'a camera\'s own size is brought down');
+	pg_assert_same(array(2560, 1280), array_slice(getimagesize($path), 0, 2), 'in the file itself');
+
+	$write(800, 600);
+	$bytes = file_get_contents($path);
+	pg_assert_same(array('width' => 800, 'height' => 600), pg_site_photos_fit($path, 85));
+	pg_assert_same($bytes, file_get_contents($path), 'a photo that fits is left as it is');
+
+	// The same photo stored on its side (Exif orientation 6).
+	$exif = "Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00";
+	file_put_contents($path, substr($bytes, 0, 2) . "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($bytes, 2));
+	pg_assert_same(array('width' => 600, 'height' => 800), pg_site_photos_fit($path, 85), 'the size it is shown at');
+
+	file_put_contents($path, 'no picture');
+	pg_assert_same(null, pg_site_photos_fit($path, 85));
+	unlink($path);
+}
