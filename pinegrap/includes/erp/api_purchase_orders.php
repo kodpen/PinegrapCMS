@@ -403,6 +403,28 @@ function erp_api_purchase_order_answer($order_id, $status = 200)
 }
 
 /**
+ * The place of the first line sent with a key the order does not carry, or
+ * -1 when there is none. Such a line would be a new one to the invoices and
+ * drafts made from the order, and what came against it would not count.
+ *
+ * @param array $lines  From erp_api_lines_in(), source_line '' for a new line
+ * @param array $kept   The order's lines, erp_purchase_order_lines()
+ * @return int
+ */
+function erp_api_purchase_order_unknown_key($lines, $kept)
+{
+    $known = array_map('strtolower', array_column($kept, 'source_line'));
+
+    foreach (array_values($lines) as $index => $line) {
+        if (($line['source_line'] !== '') && !in_array(strtolower($line['source_line']), $known, true)) {
+            return $index;
+        }
+    }
+
+    return -1;
+}
+
+/**
  * An order as erp_purchase_order_save() takes it - the shape the panel's form
  * reads - from what was sent over the order as it is kept. The day the goods
  * are expected travels as due_date, the way the form sends it.
@@ -445,6 +467,11 @@ function erp_api_purchase_order_in($params, $order)
     // A line sent back with its key stays the line it was, so the drafts made
     // from the order keep counting against it. A new order gives the keys.
     $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key') : erp_purchase_order_lines($order);
+
+    if ($sent('lines') && !empty($order) && (($unknown = erp_api_purchase_order_unknown_key($lines, erp_purchase_order_lines($order))) >= 0)) {
+        $field = 'lines[' . $unknown . '].key';
+        api_fail_validation(lang(array('string' => '{var:1} is not the key of a purchase order line.', 'vars' => $field)), $field);
+    }
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {
         api_fail_validation(lang('The goods cannot be expected before the order\'s date.'), 'expected_date');

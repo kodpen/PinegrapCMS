@@ -93,3 +93,15 @@ function test_erp_api_purchase_orders_lost_race_is_a_409()
 		pg_assert_true(($again !== false) && ($again < strpos($after, 'api_fail_validation(')), $case[1] . ' before the 422');
 	}
 }
+
+// A key the order does not carry was kept as a new line's key: the line lost
+// what had come against it, and its goods were drafted and received again.
+function test_erp_api_purchase_orders_unknown_line_key_is_found()
+{
+	$kept = array(array('source_line' => 'ab12cd34'), array('source_line' => 'ef56ab78'));
+
+	pg_assert_same(-1, erp_api_purchase_order_unknown_key(array(array('source_line' => 'AB12cd34'), array('source_line' => '')), $kept), 'its own key in any case, and a new line');
+	pg_assert_same(1, erp_api_purchase_order_unknown_key(array(array('source_line' => 'ab12cd34'), array('source_line' => 'ef56ab79')), $kept), 'the line that names another');
+	pg_assert_same(-1, erp_api_purchase_order_unknown_key(array(), $kept), 'no lines');
+	pg_assert_contains('erp_api_purchase_order_unknown_key(', erp_api_purchase_orders_hunt_body('api_purchase_orders.php', 'erp_api_purchase_order_in'), 'asked before the write');
+}
