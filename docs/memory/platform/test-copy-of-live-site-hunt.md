@@ -8,6 +8,7 @@ module: site_outside
 
 - What the site keeps outside itself and would delete there: the object store of the files, and the "Workspace tasks" and plans calendars in people's Google and Outlook accounts.
 - Symptom before: the copy's daily sweep deleted from the live site's store every file uploaded after the backup (no row in the copy's database names them), a file replaced on the copy went over the live one, and the calendar writer deleted the live site's events (their ids are made from the address) or, with Stop writing, the calendar.
+- When: only on a copy that can read the live site's sealed secrets (its `config.php` was copied too). With a new `ENCRYPTION_KEY` the store and the accounts are not connected.
 
 ## How does it know?
 
@@ -28,7 +29,6 @@ module: site_outside
 
 ## What does a copy still do?
 
-- Everything else the scheduled task does: queued e-mail, SMS, WhatsApp, push, reminders, digests, webhooks, marketplaces, Merchant feed, recurring payments, e-documents, IYS, reading mailboxes, the cloud copy of the backup. Maintenance mode holds only marketing sends. There is no general switch that holds outgoing work.
-- Nothing keeps a copy out of search engines: robots.txt and the canonical address follow the new Hostname and allow it.
+- Sender by sender, with a new key and with the live site's: `platform/test-copy-what-goes-out.md`. There is no general switch that holds outgoing work, and nothing keeps a copy out of search engines.
 
 Tests: `tests/site_outside_test.php`, `tests/workspace_calendar_sync_test.php`.
