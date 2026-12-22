@@ -5,7 +5,7 @@ module: security_scan_files
 ---
 
 ## Which rules does the file scan have?
-- `file_php_unknown` (high): a PHP file the release does not carry. Root files and `includes/` are judged by the integrity reference; elsewhere only the files of `security-scan-known-php-files.md` pass.
+- `file_php_unknown` (high): a PHP file the release does not carry. Root files and `includes/` are judged by the integrity reference; elsewhere only `security-scan-known-php-files.md` pass; unpacked update: `security-scan-update-stage.md`.
 - `file_php_retired` (medium): such a file at a place on the Cleanup tool's list (`security-scan-retired-files.md`).
 - `file_upload_executable` (critical): a PHP extension in any segment of a name under `data/files/` (`shell.php.jpg` counts), or in `data/layouts/` other than `<page id>.php` and `<page id>.bak.php`.
 - `file_picture_php` (high): `<?php` followed by a space or the end inside a picture in the upload folders. `<?=` is not looked for: it turns up by chance in large compressed pictures.
