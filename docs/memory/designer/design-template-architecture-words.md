@@ -1,0 +1,16 @@
+---
+name: design-template-architecture-words
+description: Architecture template wording (2.1.2): its own keys where a shared key's Turkish is another screen's word (Service, Setting, Landscape, Consultation Requests, On site, Feature, Interview)
+---
+
+## Which keys does the template not use, and why?
+- A shared key carries the Turkish of the screen it was written for, which reads wrong on a studio's site. The template has keys of its own instead; the shared keys keep their Turkish.
+- `Service` ("Servis") and `Services` ("Servisler"): `Studio Service` ("Hizmet") labels the field of the project, the enquiry and the consultation; `Our Services` ("Hizmetlerimiz") names the page, the menu item and the footer column.
+
+## What changes on an installed site?
+- Nothing: an installed design keeps the texts it was made with; a design opened again gets the new ones.
+
+## Which tests cover it?
+- `tests/design_template_architecture_test.php`: the `test_architecture_…` word tests read every file of the template.
+
+Related: docs/memory/designer/design-template-architecture.md, docs/memory/designer/design-template-salon-words.md

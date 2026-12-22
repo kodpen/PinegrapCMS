@@ -375,3 +375,28 @@ function test_architecture_turkish_words()
 		if ($key === 'Journal') pg_assert_same('Günce', $tr, 'the Journal is Günce');
 	}
 }
+
+// The whole source of the template, its folder included.
+function _test_ai_source()
+{
+	$text = '';
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-architecture{,/*}.php', GLOB_BRACE) as $file) {
+		$text .= file_get_contents($file);
+	}
+	return $text;
+}
+
+// What the studio does is "hizmet" in its Turkish: the shared keys Service
+// and Services are the panel's "Servis" and "Servisler".
+function test_architecture_services_are_hizmet()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Service')", "lang('Services')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Our Services')", $text);
+	pg_assert_same('Hizmetlerimiz', isset($map['Our Services']) ? $map['Our Services'] : '');
+	pg_assert_contains("lang('Studio Service')", $text);
+	pg_assert_same('Hizmet', isset($map['Studio Service']) ? $map['Studio Service'] : '');
+}

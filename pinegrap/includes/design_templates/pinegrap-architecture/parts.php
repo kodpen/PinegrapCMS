@@ -673,7 +673,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     $items = array();
     foreach (array(
         array('projects', lang('Projects')),
-        array('services', lang('Services')),
+        array('services', lang('Our Services')),
         array('studio', lang('Studio')),
         array('awards', lang('Awards and Press')),
         array('blog', lang('Journal')),
@@ -764,7 +764,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                         $social('bi-vimeo', 'Vimeo'),
                     )),
                 )),
-                $column(lang('Service Links'), lang('Services'), $service_links),
+                $column(lang('Service Links'), lang('Our Services'), $service_links),
                 $column(lang('Project Links'), lang('Projects'), array_merge($project_links, $place_links)),
                 $column(lang('Clients'), lang('For Clients'), array(
                     $link(lang('Start a Project'), '{{page:enquiry}}', $plain),
@@ -832,7 +832,7 @@ $project_facts = function ($sample_key = 'courtyard_house') use ($el, $span, $bi
         $fact(lang('Type'), $project_types[$p['type']]['title'], 'type', lang('Project Type')),
         $fact(lang('Location'), $locations[$p['location']], 'location', lang('Location')),
         $fact(lang('Setting'), $p['place'], 'place', lang('Setting')),
-        $fact(lang('Service'), $services[$p['service']]['title'], 'service', lang('Service')),
+        $fact(lang('Studio Service'), $services[$p['service']]['title'], 'service', lang('Studio Service')),
         $fact(lang('Size'), $p['size'], 'size', lang('Project Size')),
         $fact(lang('Stage'), $project_stages[$p['stage']], 'stage', lang('Stage')),
     ));

@@ -205,7 +205,7 @@ $project_widgets = array(
             $row(array(
                 $col(array($field('ai-project-type', lang('Project Type'), pg_cf_with_role($select('ai-project-type', 'type', lang('Choose a type…'), $type_titles), 'category'))), '6'),
                 $col(array($field('ai-project-location', lang('Location'), $select('ai-project-location', 'location', lang('Choose a place…'), $location_titles))), '6'),
-                $col(array($field('ai-project-service', lang('Service'), $select('ai-project-service', 'service', lang('Choose a service…'), $service_titles))), '6'),
+                $col(array($field('ai-project-service', lang('Studio Service'), $select('ai-project-service', 'service', lang('Choose a service…'), $service_titles))), '6'),
                 $col(array($field('ai-project-stage', lang('Stage'), $select('ai-project-stage', 'stage', '', $stage_titles, true, $stage_titles[0]))), '6'),
             ), '3'),
             $field('ai-project-place', lang('Setting'), $input('ai-project-place', 'text', 'place', 'off', false), 'mb-3',
