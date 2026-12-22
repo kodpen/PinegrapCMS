@@ -319,7 +319,7 @@ function pg_design_ai_site_check($op, $commerce)
             }
         }
 
-        $fields[] = array('label' => $label, 'type' => $type, 'name' => $field_name, 'required' => !empty($f['required']), 'options' => $options);
+        $fields[] = array('label' => $label, 'type' => $type, 'name' => $field_name, 'required' => is_scalar($f['required'] ?? null) && pg_design_ai_flag($f['required']), 'options' => $options);
     }
 
     $submit = _pg_dai_site_words($op['submit'] ?? '', 40);

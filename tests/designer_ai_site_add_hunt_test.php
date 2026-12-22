@@ -149,3 +149,15 @@ function test_designer_ai_site_add_hunt_addresses_keep_their_letters()
 	pg_assert_same('epikoinonia', pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία', 'address' => 'epikoinonia'), false)['add']['address']);
 	pg_assert_true(pg_design_ai_site_check(array('op' => 'add_page', 'type' => 'login', 'title' => 'Είσοδος'), false)['ok'], 'a kit page has its own');
 }
+
+function test_designer_ai_site_add_hunt_a_field_said_not_required_is_not()
+{
+	$fields = array();
+
+	foreach (array(true, 'true', 1, false, 'false', 'no', '0', null) as $i => $required) {
+		$fields[] = array('label' => 'Field ' . $i, 'required' => $required);
+	}
+
+	$add = pg_design_ai_site_check(array('op' => 'add_form', 'title' => 'X', 'fields' => $fields), false)['add'];
+	pg_assert_same(array(true, true, true, false, false, false, false, false), array_column($add['fields'], 'required'));
+}
