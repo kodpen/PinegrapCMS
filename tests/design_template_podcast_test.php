@@ -486,3 +486,15 @@ function test_podcast_turkish_show_names()
 	}
 	pg_assert_true($seen >= 8, 'the texts naming a show were read');
 }
+
+// The network's figures follow the site's language: Turkish writes 1.200,
+// where "1,200" reads as one and a fifth.
+function test_podcast_figures_follow_the_language()
+{
+	$map = pg_test_language_map('tr');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/parts.php');
+	foreach (array('180K' => '180 bin', '1,200' => '1.200') as $en => $tr) {
+		pg_assert_contains("lang('$en')", $source, "$en is translated");
+		pg_assert_same($tr, isset($map[$en]) ? $map[$en] : '', "$en in Turkish");
+	}
+}
