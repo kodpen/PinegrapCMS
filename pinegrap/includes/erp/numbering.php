@@ -136,6 +136,21 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
         return array('success' => false, 'number' => 0, 'full' => '', 'error' => lang('No invoice series is set.'), 'year' => $issue_year);
     }
 
+    // The row is opened before it is read, whether it is there or not. A
+    // locking read of a missing row locks only the gap it would go into, and
+    // two documents saved at the same moment can both hold that gap: each
+    // insert then waits for the other and the database refuses one of the two
+    // saves with a deadlock - the first two documents of a new year. The
+    // insert alone makes the second save wait on the unique key (series,
+    // doc_kind, issue_year) until the first commits, leaves a row that is
+    // there as it is, and still fails on an ENUM value the column does not
+    // know.
+    if (erp_query("INSERT INTO erp_document_series (series, doc_kind, issue_year, last_number, prefix, padding)
+        VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)
+        ON DUPLICATE KEY UPDATE id = id") === false) {
+        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
+    }
+
     $row = db_item("SELECT id, last_number, prefix, padding FROM erp_document_series
         WHERE series = '" . escape($series) . "'
           AND doc_kind = '" . escape($doc_kind) . "'
@@ -143,37 +158,16 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
         LIMIT 1 FOR UPDATE");
 
     if (!is_array($row)) {
-        // First document of the year in this series. Two documents saved at
-        // the same moment both find no row: the second insert waits on the
-        // unique key (series, doc_kind, issue_year) until the first commits,
-        // and a plain INSERT then failed with a duplicate key, refusing the
-        // second save. ON DUPLICATE KEY leaves the first row as it is, and the
-        // locking read below takes the number after it. An ENUM value the
-        // column does not know is still an error, not a silent row.
-        if (erp_query("INSERT INTO erp_document_series (series, doc_kind, issue_year, last_number, prefix, padding)
-            VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)
-            ON DUPLICATE KEY UPDATE id = id") === false) {
-            return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
-        }
+        // The insert reported no error but the row is not there. That is
+        // what a value the column will not store looks like from here, and
+        // an empty error message is the least useful thing to hand back.
+        $error = erp_db_error();
 
-        $row = db_item("SELECT id, last_number, prefix, padding FROM erp_document_series
-            WHERE series = '" . escape($series) . "'
-              AND doc_kind = '" . escape($doc_kind) . "'
-              AND issue_year = '" . $issue_year . "'
-            LIMIT 1 FOR UPDATE");
-
-        if (!is_array($row)) {
-            // The insert reported no error but the row is not there. That is
-            // what a value the column will not store looks like from here, and
-            // an empty error message is the least useful thing to hand back.
-            $error = erp_db_error();
-
-            return array('success' => false, 'number' => 0, 'full' => '', 'year' => $issue_year,
-                'error' => ($error !== '') ? $error : lang(array(
-                    'string' => 'The {var:1} number series could not be opened.',
-                    'vars' => $doc_kind,
-                )));
-        }
+        return array('success' => false, 'number' => 0, 'full' => '', 'year' => $issue_year,
+            'error' => ($error !== '') ? $error : lang(array(
+                'string' => 'The {var:1} number series could not be opened.',
+                'vars' => $doc_kind,
+            )));
     }
 
     $number = ((int) $row['last_number']) + 1;

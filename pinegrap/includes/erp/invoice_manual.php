@@ -710,15 +710,17 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     } else {
 
-        // The number is set to the row's own id right after the insert. A
-        // second draft inserted in between waits on the unique key and
-        // re-checks once this transaction has committed, so the placeholder
-        // never collides for longer than the two statements below.
+        // The number is set to the row's own id right after the insert.
+        // Until then it is a random one from the upper half of the column,
+        // above any id in use: under one placeholder for all, drafts saved at
+        // the same moment (several people, an API client, the repeats' job)
+        // waited for each other on the unique key and the database refused
+        // some of them with a deadlock.
         $ok = erp_query("INSERT INTO erp_invoices SET
             doc_type = 'invoice',
             invoice_type = '" . (((int) $totals['withholding_total'] > 0) ? 'TEVKIFAT' : 'SATIS') . "',
             series = '" . escape(ERP_DRAFT_SERIES) . "',
-            number = 0,
+            number = 2147483648 + FLOOR(RAND() * 2147483647),
             issue_year = 0,
             full_number = '',
             order_id = 0,
