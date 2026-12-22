@@ -80,50 +80,39 @@ function ws_task_status_icons()
 }
 
 /**
- * The last day of the week a day falls in (Sunday; the week starts on
- * Monday).
+ * The last day of the week a day falls in, by the language's first day
+ * (pg_list_period_week_first_day()), as ws_task_due_group() ends it: a
+ * Saturday in English, a Sunday in Turkish.
  *
  * @param string $today Y-m-d
  * @return string Y-m-d
  */
 function ws_channel_board_week_end($today)
 {
-    $noon = strtotime($today . ' 12:00:00');
+    $week = pg_list_period_week(strtotime($today . ' 12:00:00'), 0, pg_list_period_week_first_day());
 
-    return date('Y-m-d', strtotime('+' . (7 - (int) date('N', $noon)) . ' days', $noon));
+    return $week['stop_year'] . '-' . $week['stop_month'] . '-' . $week['stop_day'];
 }
 
 /**
- * The date column a due date falls in.
+ * The date column a due date falls in: the date group My Tasks puts it
+ * under, on the given day.
  *
  * @param string|null $due   Y-m-d, or empty for none
  * @param string      $today Y-m-d
- * @return string overdue | today | week (after today, to Sunday) | later | none
+ * @return string overdue | today | week (after today, to the week's last
+ *                day) | later | none
  */
 function ws_channel_board_date_bucket($due, $today)
 {
-    $due = (string) $due;
-
-    if (($due === '') || ($due === '0000-00-00')) {
-        return 'none';
-    }
-
-    if ($due < $today) {
-        return 'overdue';
-    }
-
-    if ($due === $today) {
-        return 'today';
-    }
-
-    return ($due <= ws_channel_board_week_end($today)) ? 'week' : 'later';
+    return ws_task_due_group($due, $today, pg_list_period_week_first_day());
 }
 
 /**
  * The due date a card dropped on a date column gets: today, tomorrow (while
- * tomorrow is still this week), the Monday after this week, or none. Null
- * where nothing can be dropped: the overdue column, and this week on a
- * Sunday.
+ * tomorrow is still this week), the first day after this week, or none.
+ * Null where nothing can be dropped: the overdue column, and this week on
+ * its last day.
  *
  * @param string $bucket
  * @param string $today  Y-m-d
@@ -160,7 +149,7 @@ define('WS_CHANNEL_BOARD_FIGURE_DONE_DAYS', 7);
 
 /**
  * The four figures above the board, in the order they stand: open tasks,
- * due this week (today to Sunday), overdue, done in the last seven days.
+ * due this week (today to the week's last day), overdue, done in the last seven days.
  *
  * @return string[]
  */
@@ -1416,6 +1405,9 @@ function ws_channel_board($viewer, $channel, $options = array())
         'figure'   => $figure,
         'figures'  => $figures,
         'today'    => $today,
+        // The day the week starts on, 0 (Sunday) to 6: the Timeline view's
+        // weeks on a phone end where "Due this week" does.
+        'first_day' => pg_list_period_week_first_day(),
         'columns'  => $columns,
         'counts'   => $counts,
         'members'  => $members,

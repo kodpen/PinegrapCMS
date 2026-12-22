@@ -169,6 +169,28 @@ function test_workspace_board_timeline_phone_weeks()
 	), $out, 'by the week of the due date (the start without one); a late open task in this week, a finished one in its own; weeks in time order');
 }
 
+// "This week" of the phone list ends where the figure "Due this week" does:
+// by the board's first_day, on the last day of the week too.
+function test_workspace_board_timeline_phone_weeks_by_the_language()
+{
+	$code = "function e(id, d) { var item = { id: id, due_date: d, open: true }; return { item: item, span: T.span(item) }; }\n"
+		. "function kinds(today, first) { return T.weeks([e(1, '2026-11-28'), e(2, '2026-11-29'), e(3, '2026-11-30')], T.dayNumber(today), first).map(function (x) { return [x.kind, x.rows.map(function (r) { return r.item.id; })]; }); }\n"
+		. "out = [kinds('2026-11-28', 0), kinds('2026-11-28', 1), kinds('2026-11-29', 0), kinds('2026-11-29', 1), T.weekStart(T.dayNumber('2026-11-27'), 6) === T.dayNumber('2026-11-21')];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('this', array(1)), array('next', array(2, 3))), $out[0], 'a Saturday ends the week that starts on Sunday');
+	pg_assert_same(array(array('this', array(1, 2)), array('next', array(3))), $out[1], 'and not the one that starts on Monday');
+	pg_assert_same(array(array('this', array(1, 2, 3))), $out[2], 'on a Sunday the week has only begun; a late task stands in it');
+	pg_assert_same(array(array('this', array(1, 2)), array('next', array(3))), $out[3], 'or it is its last day');
+	pg_assert_same(true, $out[4], 'a week may start on Saturday');
+	pg_assert_contains("'first_day' => pg_list_period_week_first_day(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php'), 'the board says the day');
+	pg_assert_contains('weeks(entries, ctx.today, ctx.data.first_day)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js'), 'the list reads it');
+}
+
 function test_workspace_board_timeline_links_on_cards()
 {
 	$columns = array(
