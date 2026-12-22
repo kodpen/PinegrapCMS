@@ -14715,20 +14715,29 @@ function _order_has_shipped($order_id)
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
  * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it) is left out here, not after the batch is
- * read: the sweep never cancels one, so fifty of them at the front of the
- * list kept every later order from being cancelled. A cash-on-delivery
- * order (pg_order_is_cod_sql()) is left out here too: no transfer is coming
- * for it, and one not yet shipped waits on the shop, not on the customer.
+ * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * left out here, not after the batch is read: the sweep never cancels one,
+ * so fifty of them at the front of the list kept every later order from
+ * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left
+ * out here too: no transfer is coming for it, and one not yet shipped waits
+ * on the shop, not on the customer.
+ * An order the store restored counts its days from the restore (the audit
+ * row every restore writes), or the next run would cancel it again at once.
+ * The deposit of a booking that still stands is paid on arrival, so its
+ * order is left out until the booking is cancelled or missed.
  * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
  * @param bool $on_account    orders.erp_on_account exists
  * @param int  $limit         orders a run reads, at least 1
  * @param bool $cod_event_on  pg_cod_event_on()
+ * @param array $facts        'restores' => the audit trail can be read;
+ *                            'bookings' => bookings point at their deposit
+ *                            order (pg_booking_deposit_ready());
+ *                            'order_id' => ask about this order alone
  * @return string
  */
-function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false)
+function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false, $facts = array())
 {
     return "SELECT orders.id, orders.order_number
         FROM orders
@@ -14741,6 +14750,10 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
+            AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
+            " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
+            " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
+            " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);
 }
@@ -15215,14 +15228,20 @@ function pg_erp_open_account()
  * order keeps until submit_order.php has written it, so a second checkout of
  * the same account at the same moment weighs its order with this one in.
  *
- * @param int $total  The order's total (kurus)
+ * The limit is kept in the base currency, so an order charged in another one
+ * is weighed at its own rate; one whose rate is not known is refused.
+ *
+ * @param int $total     The order's total (minor units of its currency)
+ * @param int $order_id  The order, for its currency's rate; 0 for one in the
+ *                       base currency
  * @return string
  */
-function pg_erp_open_account_refusal($total)
+function pg_erp_open_account_refusal($total, $order_id = 0)
 {
     $open = pg_erp_open_account();
+    $total = pg_order_card_to_base((int) $total, pg_order_card_rate_for((int) $order_id));
 
-    if ($open === null) {
+    if (($open === null) || ($total === null)) {
         return lang('The selected payment method is not available.');
     }
 

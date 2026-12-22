@@ -1107,7 +1107,7 @@ function submit_order($type) {
                 if ($erp_on_account_requested) {
                     $erp_on_account_refusal = ($recurring_transaction == TRUE)
                         ? lang('The selected payment method is not available.')
-                        : pg_erp_open_account_refusal($total);
+                        : pg_erp_open_account_refusal($total, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
                     if ($erp_on_account_refusal === '') {
                         $erp_on_account = true;

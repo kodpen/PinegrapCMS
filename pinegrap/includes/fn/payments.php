@@ -1248,6 +1248,52 @@ function pg_payment_method_label($method)
 }
 
 /**
+ * The name the customer reads for a placed order's payment method: "Put it
+ * on my account" for an order on the ERP account, whatever the session says;
+ * for another offline payment the name the checkout page gave it, while the
+ * session still has one and it is not the account's; else
+ * pg_payment_method_label(). Pure.
+ *
+ * @param string      $payment_method orders.payment_method
+ * @param bool|int    $on_account     orders.erp_on_account
+ * @param string|null $session_label  the checkout's offline payment label
+ * @return string plain text
+ */
+function pg_order_payment_name($payment_method, $on_account, $session_label)
+{
+    if ((string) $payment_method === 'Offline Payment') {
+        $account_label = lang('Put it on my account');
+        $session_label = (string) $session_label;
+
+        if ((bool) (int) $on_account) {
+            return $account_label;
+        }
+
+        if (($session_label !== '') && ($session_label !== $account_label)) {
+            return $session_label;
+        }
+    }
+
+    return pg_payment_method_label($payment_method);
+}
+
+/**
+ * pg_order_payment_name() of an order, with this visit's session.
+ *
+ * @param int    $order_id
+ * @param string $payment_method orders.payment_method
+ * @return string plain text
+ */
+function pg_order_payment_name_of($order_id, $payment_method)
+{
+    $on_account = ((string) $payment_method === 'Offline Payment') && pg_schema_has('orders', 'erp_on_account')
+        ? (int) db_value("SELECT erp_on_account FROM orders WHERE id = '" . (int) $order_id . "'")
+        : 0;
+
+    return pg_order_payment_name($payment_method, $on_account, $_SESSION['ecommerce']['offline_payment_label'] ?? '');
+}
+
+/**
  * Whether a card order's card_type names the method that paid rather than a
  * card's brand: the Stripe driver keeps iDEAL, Klarna, SEPA Direct Debit,
  * BLIK, Link, ... there (pg_payment_stripe_card_details()). The order has no
