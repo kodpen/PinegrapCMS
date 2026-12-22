@@ -152,17 +152,17 @@ function test_api_feedback_summary_present()
 	pg_assert_same(1, $out['total']['detractors']);
 	pg_assert_same(2, $out['open_followups']);
 
-	pg_assert_same('7', $out['rows'][0]['key']);
-	pg_assert_same('7', $out['rows'][0]['name'], 'a key without a name reads as itself');
-	pg_assert_same(true, $out['rows'][0]['few'], 'four answers are under the minimum');
-	pg_assert_same(4, $out['rows'][0]['answered']);
-	pg_assert_same(null, $out['rows'][0]['score'], 'held back');
-	pg_assert_same(null, $out['rows'][0]['promoters'], 'held back');
+	pg_assert_same('7', $out['rows'][1]['key']);
+	pg_assert_same('7', $out['rows'][1]['name'], 'a key without a name reads as itself');
+	pg_assert_same(true, $out['rows'][1]['few'], 'four answers are under the minimum');
+	pg_assert_same(4, $out['rows'][1]['answered']);
+	pg_assert_same(null, $out['rows'][1]['score'], 'held back');
+	pg_assert_same(null, $out['rows'][1]['promoters'], 'held back');
 
-	pg_assert_same('ayse', $out['rows'][1]['name']);
-	pg_assert_same(false, $out['rows'][1]['few']);
-	pg_assert_same(100, $out['rows'][1]['score']);
-	pg_assert_same(75, $out['rows'][1]['rate']);
+	pg_assert_same('ayse', $out['rows'][0]['name']);
+	pg_assert_same(false, $out['rows'][0]['few']);
+	pg_assert_same(100, $out['rows'][0]['score']);
+	pg_assert_same(75, $out['rows'][0]['rate']);
 
 	pg_assert_same(array(array('word' => 'slow', 'comments' => 4), array('word' => 'kind', 'comments' => 2)), $out['words']);
 }
@@ -221,4 +221,31 @@ function test_api_feedback_failed_read_is_an_error()
 	$report = pg_feedback_report_read(array('kind' => PG_FEEDBACK_NPS, 'survey' => 0), '', 'service', array('2026-11'));
 	db::$con = $connection;
 	pg_assert_same(false, $report['read'], 'a report without its reads says so');
+}
+
+// The rows come in the screen's order, not in the one the database counted
+// them in: months by time, any other grouping by its answers, then its name.
+function test_api_feedback_summary_rows_order()
+{
+	$keys = function ($group, array $cells, array $labels) {
+		$out = api_feedback_summary_present(array(
+			'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'year',
+			'months' => array('2025-12', '2026-11'), 'group' => $group, 'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, $cells),
+			'labels' => $labels, 'open' => 0, 'words' => array(),
+		));
+
+		return array_column($out['rows'], 'key');
+	};
+
+	pg_assert_same(array('2025-12', '2026-02', '2026-11'), $keys('month', array(
+		array('k' => '2026-11', 's' => 9, 'a' => 1, 'n' => 1),
+		array('k' => '2025-12', 's' => 9, 'a' => 1, 'n' => 2),
+		array('k' => '2026-02', 's' => 9, 'a' => 1, 'n' => 5),
+	), array()), 'months by time');
+
+	pg_assert_same(array('6', '9', '4'), $keys('service', array(
+		array('k' => '4', 's' => 9, 'a' => 1, 'n' => 1),
+		array('k' => '9', 's' => 9, 'a' => 1, 'n' => 3),
+		array('k' => '6', 's' => 9, 'a' => 1, 'n' => 3),
+	), array('4' => 'Cut', '9' => 'Shave', '6' => 'Colour')), 'most answers first, a tie by the name');
 }

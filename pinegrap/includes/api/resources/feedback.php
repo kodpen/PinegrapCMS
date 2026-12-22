@@ -493,6 +493,22 @@ function api_feedback_summary_present(array $report) {
 
 	}
 
+	// The screen's order (messages_survey_results.php): the database gives the
+	// groups in any order.
+	$by_month = ($report['group'] === 'month');
+
+	usort($rows, function ($a, $b) use ($by_month) {
+
+		if ($by_month) {
+
+			return strcmp($a['key'], $b['key']);
+
+		}
+
+		return ($b['answered'] - $a['answered']) ?: strcmp($a['name'], $b['name']);
+
+	});
+
 	$words = array();
 
 	foreach ($report['words'] as $word => $count) {
