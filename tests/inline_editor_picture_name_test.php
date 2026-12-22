@@ -5,8 +5,9 @@
  * The name a picture of a site page hands to the Artifact Canvas in edit
  * mode: software.inline_editing.picture_name() of frontend.src.js and of its
  * hand-edited twin frontend.min.js on the same addresses. Every local
- * picture of a page carries its version (?v=, pg_version_assets()). Runs in
- * Node; skipped where Node cannot run.
+ * picture of a page carries its version (?v=, pg_version_assets()), which
+ * without_versions() takes out again when a region is saved. Runs in Node;
+ * skipped where Node cannot run.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -105,4 +106,43 @@ function test_inline_editor_picture_name_in_the_served_script()
 	pg_assert_same(1, preg_match('/,picture_name:(function\(e\)\{.*?\}),regions:\[\],/s', $min, $match), 'the rule is in frontend.min.js');
 	inline_editor_picture_name_test_check(isset($match[1]) ? $match[1] : 'null', 'served');
 	pg_assert_true(strpos($min, 'software.inline_editing.picture_name(e.attr("src"))') !== false, 'the served button asks it');
+}
+
+// array(posted content, stored content, what it is).
+function inline_editor_picture_name_test_contents()
+{
+	return array(
+		array('<img alt="x" src="/a%20b.jpg?v=1766390400" width="3" />', '<img alt="x" src="/a%20b.jpg" width="3" />', 'a picture of the site'),
+		array('<a href="/a.jpg?v=1766390400"><img src="/b.png?v=1766390401" /></a>', '<a href="/a.jpg"><img src="/b.png" /></a>', 'a link and its picture'),
+		array('<img src="https://www.example.com/a.jpg?v=1766390400#x" />', '<img src="https://www.example.com/a.jpg#x" />', 'the whole address of this site, the fragment kept'),
+		array('<img src="https://images.example.org/a.jpg?v=1766390400" />', '<img src="https://images.example.org/a.jpg?v=1766390400" />', 'another host'),
+		array('<img src="/a.jpg?v=2" />', '<img src="/a.jpg?v=2" />', 'a version written by hand'),
+		array('<img src="/a.jpg?w=300&amp;v=1766390400" />', '<img src="/a.jpg?w=300&amp;v=1766390400" />', 'an address with its own parameters'),
+		array('<p>src="/a.jpg?v=1766390400</p>', '<p>src="/a.jpg?v=1766390400</p>', 'text, not an attribute'),
+		array('', '', 'an empty region'),
+	);
+}
+
+function test_inline_editor_save_leaves_the_versions_out()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js'));
+	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	pg_assert_same(1, preg_match('/\n        without_versions: (function\(content\) \{.*?\n        \}),\n/s', $source, $written), 'the rule is in frontend.src.js');
+	pg_assert_same(1, preg_match('/,without_versions:(function\(e\)\{.*?\}),save:function\(\)/s', $min, $served), 'the rule is in frontend.min.js');
+	pg_assert_true(strpos($source, 'software.inline_editing.without_versions(CKEDITOR.instances[container_id].getData())') !== false, 'the save asks it');
+	pg_assert_true(strpos($min, 'software.inline_editing.without_versions(CKEDITOR.instances[o].getData())') !== false, 'the served save asks it');
+
+	$cases = inline_editor_picture_name_test_contents();
+
+	foreach (array('source' => $written, 'served' => $served) as $which => $match) {
+		$stored = inline_editor_picture_name_test_run(isset($match[1]) ? $match[1] : 'null', array_column($cases, 0));
+
+		if ($stored === null) {
+			return;
+		}
+
+		foreach ($cases as $index => $case) {
+			pg_assert_same($case[1], $stored[$index], $which . ': ' . $case[2]);
+		}
+	}
 }

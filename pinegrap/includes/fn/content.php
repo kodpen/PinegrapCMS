@@ -4070,6 +4070,9 @@ function pg_update_image_in_content($content, $original_image_name, $new_image_n
         foreach ($image_sources as $key => $image_source) {
             // Remove {path} from the image source so that we can find the image name.
             $image_source = str_replace('{path}', '', $image_source);
+            // The version a saved region may hold (?v=) and a fragment are no
+            // part of the name; an encoded ? or # is.
+            $image_source = preg_replace('/[?#].*$/s', '', $image_source);
             // If there is a slash in the image source,
             // then get image name by looking at content after last slash.
             if (mb_strpos($image_source, '/') !== false) {

@@ -5968,6 +5968,20 @@ var software = {
 
         regions: [],
 
+        // A region's content as it is stored: without the version the page's
+        // output adds to an address of the site (?v= and the file's change
+        // time, pg_version_assets()). Stored, that version would stay when the
+        // file is replaced, and browsers would keep showing the old file.
+        without_versions: function(content) {
+            return String(content).replace(/(\s(?:src|href)=")([^"?#]+)\?v=\d{9,}(?=["#])/g, function(match, start, address) {
+                try {
+                    return (new URL(address, window.location.href).host == window.location.host) ? start + address : match;
+                } catch (error) {
+                    return match;
+                }
+            });
+        },
+
         save: function() {
             // Slide save & cancel buttons out of view, to the right.
             software_$('#software_inline_editing_buttons').hide('slide', {direction: 'up'});
@@ -6035,7 +6049,7 @@ var software = {
                             break;
                     }
 
-                    var content = CKEDITOR.instances[container_id].getData();
+                    var content = software.inline_editing.without_versions(CKEDITOR.instances[container_id].getData());
 
                     software_$.ajax({
                         type: 'POST',
