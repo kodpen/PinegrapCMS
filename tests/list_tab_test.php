@@ -114,3 +114,12 @@ function test_list_tab_contacts_list_sends_its_key()
 	pg_assert_contains("array('filter' => $" . "filter, 'list_tab' => $" . "list_tab))) . '\" />", $screen, 'the selection names them');
 	pg_assert_true(strpos($edit, 'pg_list_tab_posted(') < strpos($edit, 'pg_contact_list_selected_ids($user'), 'before the selection is read');
 }
+
+// Export takes the view its page shows, not the one opened last.
+function test_list_tab_products_export_names_its_view()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
+	$form = substr($screen, strpos($screen, '<form id="export_form"'), 260);
+
+	pg_assert_contains('name="filter" value="\' . h($filter) . \'"', $form);
+}

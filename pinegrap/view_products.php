@@ -193,7 +193,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                     'secondary' => array(
                         '<a class="btn btn-sm btn-text theme-secondary" href="view_products.php?mode=variant_sets"><i class="bi bi-grid me-2" aria-hidden="true"></i>' . lang('Variant Sets') . '</a>',
                         '<a class="btn btn-sm btn-text theme-secondary" href="import_products.php"><i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>' . lang('Import') . '</a>',
-                        '<form id="export_form" class="disable_shortcut d-inline-block" method="get"><button type="submit" name="submit_data" value="Export Products" class="btn btn-sm btn-text theme-secondary"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Export') . '</button></form>',
+                        '<form id="export_form" class="disable_shortcut d-inline-block" method="get"><input type="hidden" name="filter" value="' . h($filter) . '"><button type="submit" name="submit_data" value="Export Products" class="btn btn-sm btn-text theme-secondary"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Export') . '</button></form>',
                     ),
                     'search'    => array(
                         pg_list_table_search_box('view_products'),
