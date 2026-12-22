@@ -33,7 +33,8 @@ module: site_address_move
 
 ## What follows the address without any work?
 
-- Page and sitemap cache keys, robots.txt, canonical, share tags, structured data, webhook and callback address builders, push message links (stored as paths), calendar sync (old entries are deleted, new ones written).
+- Page and sitemap cache keys, robots.txt, canonical, share tags, structured data, webhook and callback address builders, push message links (stored as paths).
+- Not the file store and the calendars in people's own accounts: they wait for an answer (`test-copy-of-live-site-hunt.md`).
 
 ## What still carries the old address?
 
