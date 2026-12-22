@@ -266,13 +266,14 @@ function pg_a11y_statement_parts($settings, $data, $rules, $site)
 /**
  * A Y-m-d date as a visitor reads it in the statement: the month's name in
  * the page language, day and month in the site's order ("2 November 2026",
- * "November 2, 2026", "2. November 2026"). Pure but for lang().
+ * "November 2, 2026", "2. November 2026", "2 de noviembre de 2026"). Pure but for lang().
  *
  * @param string      $ymd         A Y-m-d date.
  * @param string|null $date_format 'month_day' or 'day_month'; null: the site's.
+ * @param string|null $language    A software language code; null: the active one.
  * @return string plain text; the input as it is when it is no date
  */
-function pg_a11y_statement_date_text($ymd, $date_format = null)
+function pg_a11y_statement_date_text($ymd, $date_format = null, $language = null)
 {
     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $ymd, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
         return (string) $ymd;
@@ -290,7 +291,12 @@ function pg_a11y_statement_date_text($ymd, $date_format = null)
         return $month . ' ' . $day . ', ' . $m[1];
     }
 
-    return $day . (pg_date_day_dot(null, $date_format) ? '. ' : ' ') . $month . ' ' . $m[1];
+    $of = pg_date_of_word($language, $date_format);
+    if ($of !== '') {
+        return $day . ' ' . $of . ' ' . $month . ' ' . $of . ' ' . $m[1];
+    }
+
+    return $day . (pg_date_day_dot($language, $date_format) ? '. ' : ' ') . $month . ' ' . $m[1];
 }
 
 /**

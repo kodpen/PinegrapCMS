@@ -2819,11 +2819,38 @@ function pg_date_day_dot($language = null, $date_format = null)
 }
 
 /**
+ * The word a date in $language with the $date_format order puts between the
+ * day, the month's full name and the year, as Spanish does ("1 de diciembre
+ * de 2026"): the software language catalogue's 'date_of', in the
+ * day-before-month order only. A short month name takes no word
+ * ("1 dic 2026").
+ *
+ * @param string|null $language    a software language code; the active one when null
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @return string the word, '' for a language that writes none
+ */
+function pg_date_of_word($language = null, $date_format = null)
+{
+    if ($language === null) {
+        $language = lang(array('info' => true));
+    }
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+    if ($date_format === 'month_day' || !function_exists('pg_software_language_catalog')) {
+        return '';
+    }
+    $catalog = pg_software_language_catalog();
+
+    return isset($catalog[(string) $language]['date_of']) ? $catalog[(string) $language]['date_of'] : '';
+}
+
+/**
  * The date() pattern of a date in the site's order and the language's
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y'
+ *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
  *
@@ -2839,14 +2866,18 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
         $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
     }
     $dot = pg_date_day_dot($language, $date_format);
+    // The language's word, each letter escaped for date().
+    $of = ($size === 'long') ? preg_replace('/./', '\\\\$0', pg_date_of_word($language, $date_format)) : '';
     $month = ($size === 'long') ? 'F' : 'M';
     if ($date_format === 'month_day') {
         $day_and_month = $month . ' j';
     } else {
-        $day_and_month = ($dot ? 'j. ' : 'j ') . $month;
+        $day_and_month = ($dot ? 'j. ' : 'j ') . (($of !== '') ? $of . ' ' : '') . $month;
     }
     $year_format = '';
-    if ($year) {
+    if ($year && ($of !== '')) {
+        $year_format = ' ' . $of . ' Y';
+    } elseif ($year) {
         $year_format = (($size === 'long') && !$dot) ? ', Y' : ' Y';
     }
     if ($size === 'long') {

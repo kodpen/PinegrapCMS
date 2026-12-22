@@ -305,7 +305,8 @@ function pg_list_period_range_from_dates($start, $stop)
  * @param bool   $short       the month's short name
  * @param string|null $language a software language code; the active one
  *                              when null ('31. Okt. 2026' in German,
- *                              pg_date_day_dot())
+ *                              pg_date_day_dot(); '31 de octubre de
+ *                              2026' in Spanish, pg_date_of_word())
  * @return string
  */
 function pg_list_period_date($range, $which, $date_format, $short = false, $language = null)
@@ -320,6 +321,12 @@ function pg_list_period_date($range, $which, $date_format, $short = false, $lang
 
     if ($date_format === 'month_day') {
         return $month . ' ' . $day . ', ' . $year;
+    }
+
+    // The word joins the month's full name only: '31 oct 2026'.
+    $of = $short ? '' : pg_date_of_word($language, $date_format);
+    if ($of !== '') {
+        return $day . ' ' . $of . ' ' . $month . ' ' . $of . ' ' . $year;
     }
 
     return $day . (pg_date_day_dot($language, $date_format) ? '. ' : ' ') . $month . ' ' . $year;

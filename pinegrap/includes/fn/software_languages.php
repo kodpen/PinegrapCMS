@@ -34,14 +34,16 @@ function pg_software_language_codes()
 // wording ships; English needs none, its keys are the wording. 'day_dot'
 // marks a language that writes the day before the month as an ordinal with
 // a full stop and no comma before the year ("1. Dezember 2026",
-// pg_date_pattern()).
+// pg_date_pattern()). 'date_of' is the word a language puts between the day,
+// the month's full name and the year in that order ("1 de diciembre de
+// 2026", pg_date_of_word()); a language without one leaves it out.
 function pg_software_language_catalog()
 {
     return array(
         'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0),
         'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
         'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
-        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1),
+        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_of' => 'de'),
     );
 }
 

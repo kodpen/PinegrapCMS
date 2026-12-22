@@ -1,6 +1,6 @@
 ---
 name: lang-pack-spanish
-description: The Spanish panel pack: offered since 2026.11.0 as "Español", its key count, the top-up of later keys, which word was chosen where two competed, what the screens showed, the long date still wrong
+description: The Spanish panel pack: offered since 2026.11.0 as "Español", its key count, the top-up of later keys, which word was chosen where two competed, what the screens showed
 module: software_languages
 ---
 
@@ -21,11 +21,13 @@ module: software_languages
 ## Why are "ago" and "from now" worded first?
 - `get_relative_time()` builds `{var:1} minute{suffix:1} {var:2}`; Spanish puts "hace" or "dentro de" (the second value) before the count: "hace 2 día(s)". A wording that keeps the English order prints "2 días hace".
 
+## How is a date written?
+- Day first: "martes, 1 de diciembre de 2026"; short "mar 1 dic 2026" (`date_of` in the catalogue, [[date-language-pattern]]). Day and month names are lower case.
+
 ## What did the screens show at 1440 and 390 px?
 - Opened: the dashboard, all twenty Site Settings panes, View Order, View Orders, All My Pages, the designer, a Workspace channel, offers, users, products, contacts.
 - Shortened because they broke a line or left their box: "Edit Featured & New Items", "Format code", the Google Analytics "Tag off · figures not connected" badge.
 - Left: the cookie notice's "Rechazar todo" and "Aceptar todo" stand on two lines each; the designer's three palette tabs are cut with an ellipsis, as in English.
 
 ## What is still wrong?
-- A long date reads "martes, 1 diciembre, 2026" where Spanish writes "martes, 1 de diciembre de 2026": `pg_date_pattern()` in `includes/fn/core.php` knows the English and the German punctuation only. The short form ("mar 1 dic 2026") is right.
 - "Start" is one key for a beginning ("Inicio") and for the button that starts the designer's tour; the button wants a key of its own.
