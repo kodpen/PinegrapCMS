@@ -225,7 +225,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table) { return true; }
-function ws_rights_for_id($user_id) { return array('member' => true); }
+function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
 
 $GLOBALS['statements'] = array();
 $GLOBALS['stored'] = array(

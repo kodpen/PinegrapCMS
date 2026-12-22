@@ -22,10 +22,10 @@ module: site_capability
 - "What your brief asks for" between the kit's rows and "Legal pages": a `pg-group-label` and a card a capability, each row drawn as a kit row (`drawKitRow()`: name field, `/address`, "It holds a form.", the who pill), renamed, never removed.
 - A plan page of the same kind stands for the capability's first page (forum, listings, jobs, fleet, book_online, events, courses): its row says so ("The events are listed on this page.") and the capability's row waits behind it, as the kit's do.
 - What cannot be made: one row "Describe it cannot make {list} yet." with "The rest of the site is made without it; you can add it later in the editor." and an amber "Not made yet" pill, before the run, never left out.
-- `checkCaps()` gives addresses after the plan's and the kit's; "Make my site" marks an empty name and keeps `capabilities` in `pg_site_plan` (`capsPlan()`: keys, pages key, cap, name, address, stands, cannot).
+- `checkCaps()` gives addresses after the plan's and the kit's; "Make my site" marks an empty name and keeps `capabilities` in `pg_site_plan` (`capsPlan()`: keys, names, pages key, cap, name, address, stands, cannot).
 
-## What is left for SC5b?
-- The run does not read `pg_site_plan.capabilities` yet. The builder is there: `pg_site_capability_template()` cuts a capability and `pg_site_capability_setup()` its switches, as the Studio Assistant's `add_capability` uses them (`designer/assistant-add-capability.md`). The run is to make each capability's pages with it (forms without sample records, folders, the stood-for page), and its last line names what could not be made.
+## What does the run do with them?
+- It makes their pages with the kit: `site-run-capabilities.md`.
 
 ## Tests?
 - `tests/site_capability_test.php`: every page from its template, roles, asked, needs, cannot, a forum brief and a shop brief mapped to their rows, the request's wiring, the Node twin.

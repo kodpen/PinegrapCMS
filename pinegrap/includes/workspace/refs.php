@@ -1100,6 +1100,56 @@ function ws_viewer_folder_open($viewer, $folder_id)
 }
 
 /**
+ * The rights the reader was given on folders themselves, not through a
+ * folder above.
+ *
+ * @param array $viewer
+ * @return array folder id => rights (2: edit)
+ */
+function ws_viewer_folder_rights($viewer)
+{
+    $out = array();
+
+    foreach ((array) db_items("SELECT aclfolder_folder, aclfolder_rights FROM aclfolder
+        WHERE aclfolder_user = '" . (int) $viewer['id'] . "'") as $row) {
+        // The first row of a folder counts, as in pg_folder_edit_access().
+        $out += array((int) $row['aclfolder_folder'] => (int) $row['aclfolder_rights']);
+    }
+
+    return $out;
+}
+
+/**
+ * ws_viewer_folder_open() for somebody below the managers, answered from
+ * rows already read: a folder is open when it, or a folder above it, was
+ * given to them to edit (pg_folder_edit_access()). Pure.
+ *
+ * @param array $folders   pg_folder_access_tree()'s rows
+ * @param array $rights    ws_viewer_folder_rights()
+ * @param int   $folder_id
+ * @return bool|null null when the folder is not among the rows
+ */
+function ws_folder_rights_open($folders, $rights, $folder_id)
+{
+    $folder_id = (int) $folder_id;
+
+    if (!isset($folders[$folder_id])) {
+        return null;
+    }
+
+    // A folder reached twice is a loop in the tree: nothing above is left.
+    for ($visited = array(); ($folder_id > 0) && !isset($visited[$folder_id]); $folder_id = (int) ($folders[$folder_id]['folder_parent'] ?? 0)) {
+        if (($rights[$folder_id] ?? 0) === 2) {
+            return true;
+        }
+
+        $visited[$folder_id] = true;
+    }
+
+    return false;
+}
+
+/**
  * The contacts among these the reader may open. Staff open every contact;
  * the user role opens those filed in a contact group given to the person, as
  * on the contacts screens (validate_contact_access()) and in the external API
@@ -1286,8 +1336,24 @@ function ws_refs_resolve($viewer, $tokens)
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
-    $folder_open = function ($folder_id) use ($viewer) {
-        return ws_viewer_folder_open($viewer, $folder_id);
+    // The reader's folders are read once for the set, however many files,
+    // pages and forms are tagged.
+    $folder_rights = null;
+
+    $folder_open = function ($folder_id) use ($viewer, &$folder_rights) {
+        if ((int) $viewer['role'] < 3) {
+            return true;
+        }
+
+        if ($folder_rights === null) {
+            $folder_rights = ws_viewer_folder_rights($viewer);
+        }
+
+        $open = function_exists('pg_folder_access_tree')
+            ? ws_folder_rights_open(pg_folder_access_tree()['rows'], $folder_rights, (int) $folder_id)
+            : null;
+
+        return ($open === null) ? ws_viewer_folder_open($viewer, $folder_id) : $open;
     };
 
     $date_out = function ($value) {
@@ -1794,7 +1860,11 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['channel'])) {
-        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")") as $row) {
+        $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")");
+
+        ws_channels_can_read_ahead($viewer, $rows);
+
+        foreach ($rows as $row) {
             if (ws_can_read_channel($viewer, $row)) {
                 // The icon the channel was given, with the mark of its kind in
                 // the corner, else the icon its kind gives (channel_icons.php).

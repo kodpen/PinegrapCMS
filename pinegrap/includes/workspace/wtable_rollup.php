@@ -341,14 +341,15 @@ function ws_wtable_rollup_fill($viewer, $columns, $rows)
  * Rows with their joined columns worked out for a reader: lookups, then
  * rollups.
  *
- * @param array   $viewer
- * @param array   $columns column id => column
- * @param array[] $rows    as read (ws_wtable_row_out())
+ * @param array      $viewer
+ * @param array      $columns column id => column
+ * @param array[]    $rows    as read (ws_wtable_row_out())
+ * @param array|null $kept    the linked rows a screen keeps (ws_wtable_link_rows_kept())
  * @return array[]
  */
-function ws_wtable_joined_fill($viewer, $columns, $rows)
+function ws_wtable_joined_fill($viewer, $columns, $rows, &$kept = null)
 {
-    return ws_wtable_rollup_fill($viewer, $columns, ws_wtable_lookup_fill($viewer, $columns, $rows));
+    return ws_wtable_rollup_fill($viewer, $columns, ws_wtable_lookup_fill($viewer, $columns, $rows, $kept));
 }
 
 /**
@@ -422,15 +423,18 @@ function ws_wtable_rollup_column_refusal($viewer, $table, $sets)
  * that table's number, money and formula columns: "table:link:column" =>
  * "Orders (Customer) › Amount", "table:link:0" for the rows alone.
  *
- * @param array $viewer
- * @param int   $table_id this table
+ * @param array        $viewer
+ * @param int          $table_id this table
+ * @param array[]|null $reached  ws_wtables_reached(), read when not given
  * @return array
  */
-function ws_wtable_rollup_choices($viewer, $table_id)
+function ws_wtable_rollup_choices($viewer, $table_id, $reached = null)
 {
     $out = array();
+    $reached = is_array($reached) ? $reached : ws_wtables_reached($viewer, 'all');
+    ws_wtable_lookup_columns_of($table_id, array_column($reached, 'id'));
 
-    foreach (ws_wtables_reached($viewer, 'all') as $other) {
+    foreach ($reached as $other) {
         $other_columns = ws_wtable_lookup_columns_of((int) $other['id']);
 
         foreach ($other_columns as $link_id => $link) {
@@ -463,11 +467,13 @@ function ws_wtable_rollup_column_label($viewer, $column)
 {
     $table_id = (int) ($column['options']['table'] ?? 0);
 
-    if (!ws_wtable_link_readable($viewer, $table_id)) {
+    $other = ws_wtable_link_table_read($viewer, $table_id);
+
+    if ($other === null) {
         return ws_wtable_rollup_label($column, '', null);
     }
 
-    return ws_wtable_rollup_label($column, (string) (ws_wtable($table_id)['name'] ?? ''), ws_wtable_lookup_columns_of($table_id));
+    return ws_wtable_rollup_label($column, (string) $other['name'], ws_wtable_lookup_columns_of($table_id));
 }
 
 /**
