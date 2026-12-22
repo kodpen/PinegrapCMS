@@ -14,6 +14,10 @@ description: Social Community 1.0.4 (social-2): home, post, member and photo-gri
 ## Motion?
 - `$fx`, `$rise`, `$fade_in` in parts.php (`props._fx`): section headers fade in, card rows and grids rise as the page scrolls; still under reduced motion.
 
+## Where does a visitor turn notifications on?
+- 1.1.0: the palette's Notify Me block under the newsletter form (`$notify_me` in standard.php, id `sc-notify`: every id of the template starts with `sc-`); the footer's Community column links it ("Notifications"). Hidden until `pg_site_push.js` finds the browser can take them.
+- `features`: `forms`, `site_push`, so Publish switches both on. Test: `test_social_standard_notify_me`.
+
 ## What was left out, and why?
 - The profile block's counts (Posts, Comments, Saved), the feed block's Save and Share and the tags' post counts: no record holds them and the template has no share; a static figure would be false on a live site. Saving stays the follow box under a post's comments.
 

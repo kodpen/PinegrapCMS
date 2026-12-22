@@ -13,7 +13,7 @@ module: image_editor
 - `pg_file_versions_kind()`, pure: version 1 Original upload; a `restore` row, or an `animation` row whose member has `restored`, Restored from an earlier version; then redacted, else saved.
 
 ## What does Delete version do?
-- `delete_version`: never version 1 or the newest. Both need replace rights on the file.
+- Which versions `delete_version` refuses (version 1, the newest, a base row a kept save is drawn on): docs/memory/ui/image-editor-versions-delete.md. Restore and Delete version both need replace rights on the file.
 - The drawer shows no Delete on the version the open document is drawn on (`mayDeleteVersion()`, `versionBase`): every save and copy renders from that row, and `pg_file_versions_before_save()` refuses a base that is gone, so the work could no longer be saved (2026-12-21 hunt).
 
 ## Where is it tested?

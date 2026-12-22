@@ -13,7 +13,7 @@ description: What Publish of a design template sets up and leaves undone: featur
 ## What does a booking template set up?
 - The 22 templates that place the booking widget carry a `booking` key that Publish makes while Settings › Bookings has no service, and the journey asks for "Booking hours" for each of them (`design-template-booking.md`).
 - Bookings has no on/off switch: `pg_booking_ready()` checks only the schema.
-- A request form only, no booking page: gallery, bakery, school, planetarium, zoo, library, skiresort.
+- A request form only, no booking page: bakery, school, planetarium, zoo, library.
 - Date-range trades (hotel, carrental, travel, campsite, ferry, marina) do not fit the widget as it is and get none.
 
 ## What does a template with sample events set up?

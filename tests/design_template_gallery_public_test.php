@@ -104,7 +104,7 @@ function test_gallery_public_links_name_template_pages()
 // one widget of this part.
 function test_gallery_public_home_widgets()
 {
-	pg_assert_same(array('google_reviews'), array_keys(_test_glp_load()['part']['widgets']), 'its one widget: the Google reviews');
+	pg_assert_same(array('gallery_places', 'google_reviews'), array_keys(_test_glp_load()['part']['widgets']), 'its widgets: the places of the map and the Google reviews');
 	$widgets = array();
 	foreach (_test_glp_pages() as $key => $p) {
 		$nodes = array();
@@ -113,7 +113,8 @@ function test_gallery_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_exhibitions', 'home_artists', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_exhibitions', 'home_artists', 'google_reviews', 'home_posts'),
+		'visit' => array('gallery_places')), $widgets, 'the home\'s lists and the visit page\'s places');
 }
 
 // Filter and form links use the lists' own answers: the artists by a
@@ -228,6 +229,8 @@ function test_gallery_public_no_fixed_dates()
 {
 	$json = json_encode(_test_glp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	// The map link carries the address URL-encoded ("%20" before a number).
+	// The map's still picture is an SVG: its namespace address is no date.
+	$json = str_replace('www.w3.org/2000/svg', '', $json);
 	$json = preg_replace('#https://www\.openstreetmap\.org/search\?query=[^"]*#', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');

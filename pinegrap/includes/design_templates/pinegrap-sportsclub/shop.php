@@ -200,7 +200,7 @@ $shop_pages[] = array_merge($mail_settings, array(
 // A link tile of the members' page: an icon, a title, a line, the link.
 $sh_member_tile = function ($icon_name, $title, $text, $href) use ($el, $para, $link, $col, $icon_tile) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', $title, array(
+        $el('article', 'card h-100 shadow-sm psp-lift', $title, array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'mb-3'),
                 $el('h2', 'psp-display h5 mb-2 position-static', lang('Title'), array(
@@ -260,7 +260,7 @@ $sh_button = function ($text, $variant, $class = '', $extra = array()) {
 // page), its price and Add to cart. $title and $price are the sample.
 $sh_card = function ($icon_name, $title, $price) use ($el, $link, $span, $col, $bind, $icon_tile, $sh_button) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $el('h3', 'psp-display h5 mb-2 position-static', lang('Product Name'), array(

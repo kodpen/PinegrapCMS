@@ -20,4 +20,4 @@ description: Decisions made, schema part 78 (2026-12-21): a Board card keeps the
 - A card never placed keeps today's order and stands above the placed ones, so a new or urgent card is seen first; once dropped it stays where it was put.
 - The first hand drop in a column gives that column's cards a place in the order shown; places are spaced so a drop between two takes a free number, and a column is renumbered when none is left.
 - My Tasks: only "Mine" takes a drop between cards, each person for themselves. Given by me, My departments and Everyone keep today's order: there a drag changes the status alone, since one person's order of other people's work would be nobody's.
-- Plan: `plans/board-card-order.md`.
+- Built in 2026.11.0 (#17386, #17451): `workspace/workspace-board-card-place.md`.

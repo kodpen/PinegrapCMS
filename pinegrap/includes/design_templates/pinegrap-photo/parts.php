@@ -142,6 +142,29 @@ $studio = array(
     'promise' => lang('Every photo is backed up in two places until you have downloaded your gallery'),
 );
 
+// The places the contact page's map opens with, records of the staff's
+// "Add a Place" form: the studio, and where a client with a car stops.
+$map_places = array(
+    array(
+        'name'         => lang('The studio'),
+        'address'      => $studio['address'],
+        'hours'        => $studio['hours'],
+        'phone'        => $studio['phone'],
+        'latitude'     => '40.9862',
+        'longitude'    => '29.0290',
+        'getting_here' => lang('Two minutes on foot from the Arts Quarter tram stop: through the green gate, the first door on the left of the courtyard.'),
+    ),
+    array(
+        'name'         => lang('Arts Quarter Car Park'),
+        'address'      => lang('Atelier Lane 2, Arts Quarter'),
+        'hours'        => lang('Open day and night'),
+        'phone'        => $studio['phone'],
+        'latitude'     => '40.9871',
+        'longitude'    => '29.0312',
+        'getting_here' => lang('The nearest parking. Coming with a baby or a lot of outfits? Call us and we help you carry.'),
+    ),
+);
+
 // The gallery categories, in the order the gallery list filters them.
 // Each answer's value is its own words, so a filter link (?category=)
 // reads as it shows.
@@ -565,7 +588,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                     ), array('href' => '{{page:home}}')),
                     $para($studio['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($studio['address'], '{{page:contact}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($studio['address'], '{{page:contact}}#getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($studio['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $studio['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($studio['email'], 'mailto:' . $studio['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($studio['hours'], '', lang('Text')), lang('Opening Hours')),
@@ -983,6 +1006,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_bookings', lang('Shoot Bookings')),
                 $item('staff_selections', lang('Proof Selections')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

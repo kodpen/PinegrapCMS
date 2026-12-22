@@ -13,8 +13,10 @@
  * board, the lift status, the snow report and the pass cards are drawn
  * here with the blocks' structure and classes, so the operator edits them
  * as the palette's own; their rules come with the template's styles.
- * Every figure comes from parts.php, and no page here links a shop page:
- * the template stands on a site without the shop.
+ * Every figure comes from parts.php. The prices of the passes and the
+ * rental are the shop's own listings (shop.php); no page here links a shop
+ * page, so the template stands on a site without the shop, where each
+ * section keeps its words.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -217,26 +219,16 @@ $snow_report = function ($id) use ($el, $heading, $para, $span, $container, $row
 };
 
 // The pass cards (skiresort-passes): one card per kind of pass, a price
-// line for each choice and what every choice includes. The prices come
-// from the one table the shop reads too.
-$pass_cards = function ($id, $title, $lead, $buttons)
-    use ($el, $heading, $para, $span, $link, $container, $row, $col, $searchable, $check_list, $lift_passes, $lift_pass_prices, $season_passes, $season_pass_prices, $rental, $rental_prices, $money, $rise) {
-    $lines = function ($items, $prices) use ($el, $money) {
-        $out = array();
-        foreach ($items as $key => $item) {
-            $out[] = $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Price Line'), array(
-                $el('dt', 'fw-normal', lang('Choice'), array(), array('text' => $item['title'])),
-                $el('dd', 'psk-price fw-bold mb-0 text-end', lang('Price'), array(), array('text' => $money($prices[$key]))),
-            ));
-        }
-        return $el('dl', 'mb-4', lang('Prices'), $out);
-    };
+// line for each product on sale (the listings <$lists>_lift, _season and
+// _rental of shop.php) and what every choice includes.
+$pass_cards = function ($id, $lists, $title, $lead, $buttons)
+    use ($el, $heading, $para, $span, $link, $container, $row, $col, $searchable, $check_list, $season_passes, $widget, $rise) {
     $cards = array(
-        array(lang('Lift passes'), lang('From an afternoon to a whole week, for every lift of the resort.'), $lines($lift_passes, $lift_pass_prices),
+        array(lang('Lift passes'), lang('From an afternoon to a whole week, for every lift of the resort.'), $widget($lists . '_lift'),
             array(lang('Every lift of the resort'), lang('Night skiing with a day pass or longer'), lang('Collected at the ticket office')), false),
-        array(lang('Season passes'), lang('Every day of the winter, for one skier or the whole family.'), $lines($season_passes, $season_pass_prices),
+        array(lang('Season passes'), lang('Every day of the winter, for one skier or the whole family.'), $widget($lists . '_season'),
             $season_passes['adult']['benefits'], true),
-        array(lang('Rental, per day'), lang('Fitted by our technicians at the foot of the gondola.'), $lines($rental, $rental_prices),
+        array(lang('Rental, per day'), lang('Fitted by our technicians at the foot of the gondola.'), $widget($lists . '_rental'),
             array(lang('Serviced after every day'), lang('Swap sizes at no charge'), lang('Collected at the rental shop')), false),
     );
     $cols = array();
@@ -310,7 +302,7 @@ $public_pages[] = array(
                 $widget('home_slopes'),
             )),
         ), $searchable('skr-home-slopes', lang('piste, run, beginner, expert, difficulty'))),
-        $pass_cards('skr-home-passes', lang('Passes and rental'), lang('One table of prices for the whole winter. Children under six ski free with an adult.'), array(
+        $pass_cards('skr-home-passes', 'home', lang('Passes and rental'), lang('One table of prices for the whole winter. Children under six ski free with an adult.'), array(
             array(lang('All Lift Passes'), '{{page:passes}}'),
             array(lang('Season Passes'), '{{page:passes}}#skr-season'),
             array(lang('Rental'), '{{page:rental}}'),
@@ -387,7 +379,7 @@ $public_pages[] = array(
     'meta_description' => lang('Half-day, day and multi-day lift passes, season passes for every age and the rental prices, collected at the ticket office.'),
     'tree'             => $page(array(
         $page_header(lang('Lift Passes'), lang('Every pass opens every lift of the resort. Children under six ski free with an adult.')),
-        $pass_cards('skr-passes', lang('Choose your pass'), lang('The prices of the season, from an afternoon to the whole winter.'), array(
+        $pass_cards('skr-passes', 'passes', lang('Choose your pass'), lang('The prices of the season, from an afternoon to the whole winter.'), array(
             array(lang('Ask About Groups'), '{{page:group_enquiry}}'),
             array(lang('Season Pass Benefits'), '#skr-season'),
             array(lang('Rental'), '{{page:rental}}'),
@@ -395,7 +387,8 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Season Passes'), array(
             $container(array(
                 $section_header(lang('The whole winter'), lang('Season pass benefits')),
-                $row(array_map($season_pass_card, array_keys($season_passes)), '4'),
+                $para(lang('For an adult, a young skier, a senior or the whole family: every lift on every day of the winter, and money off lessons and rental.'), 'lead text-body-secondary mb-4'),
+                $widget('season_benefits'),
             )),
         ), $searchable('skr-season', lang('season pass, family pass, senior, young, discount'))),
         $el('section', 'py-5', lang('Collecting a Pass'), array(
@@ -430,7 +423,8 @@ $public_pages[] = array(
         $page_header(lang('Rental'), lang('Everything you need for the slopes, fitted at the foot of the gondola.')),
         $el('section', 'py-5', lang('Rental Equipment'), array(
             $container(array(
-                $rise($row(array_map($rental_card, array_keys($rental)), '4')),
+                $para(lang('Ski and snowboard sets for adults, sets for children and helmets, paid by the day.'), 'lead text-body-secondary mb-4'),
+                $widget('rental_list'),
             )),
         ), $searchable('skr-rental', lang('hire, skis, boots, snowboard, helmet, price per day'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How Rental Works'), array(
@@ -482,8 +476,11 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $heading('h2', lang('How a lesson request goes'), 'psk-display h3 mb-3'),
-                        $para(lang('A request is not a booking: the ski school matches you with an instructor and writes back.'), 'text-body-secondary mb-4'),
-                        $link(lang('Request a Lesson'), '{{page:lesson_request}}', 'btn btn-primary px-4'),
+                        $para(lang('A request is not a booking: the ski school matches you with an instructor and writes back. A private lesson can be booked online at a free time.'), 'text-body-secondary mb-4'),
+                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $link(lang('Request a Lesson'), '{{page:lesson_request}}', 'btn btn-primary px-4'),
+                            $link(lang('Private Lessons Online'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
+                        )),
                     ), '', '5'),
                     $col(array(
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
@@ -605,7 +602,7 @@ $public_pages[] = array(
                         )),
                         $faq_group('skr-faq-passes', lang('Passes and lessons'), array(
                             array(lang('Do young children need a lift pass?'), lang('Children under six ski free with an adult holding a pass; ask for their free card at the ticket office.'), lang('children, free, age, kids')),
-                            array(lang('Can I book a lesson for a fixed time?'), lang('Send a lesson request with the first day you would like. The ski school writes back with the instructor and the meeting time.'), lang('lesson time, booking, instructor')),
+                            array(lang('Can I book a lesson for a fixed time?'), lang('A private lesson, yes: pick a free time on the Private Lessons Online page. For a group lesson, send a request with the first day you would like, and the ski school writes back with the meeting time.'), lang('lesson time, booking, instructor')),
                             array(lang('Can I rent equipment for one day only?'), lang('Yes, every rental is by the day, and you can swap sizes at no charge.'), lang('rental, hire, one day')),
                         )),
                         $faq_group('skr-faq-stay', lang('Staying'), array(
@@ -621,7 +618,8 @@ $public_pages[] = array(
 
 // The home's lists: its slopes (home_slopes) come with the slopes, its
 // events (home_events) with the events and its articles (home_posts) with
-// the standard pages; this part places only the Google reviews.
+// the standard pages, the prices of its pass cards with the shop; this part
+// places only the Google reviews.
 $public_widgets = array(
 
     // The resort's Google rating and its newest reviews, between the coming

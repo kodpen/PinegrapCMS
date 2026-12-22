@@ -270,6 +270,8 @@
 
         var mine = ++self.serial;
 
+        self.late = null;
+
         if (self.filter) {
             self.filter.refresh();
         }
@@ -318,21 +320,45 @@
                 return;
             }
 
-            self.data = data;
-            self.stamp = data.stamp;
-            drawFigures(self, data.figures);
-            draw(self);
-
-            if (!self.source) {
-                automations(self, data.automations);
-                boardShare(self, data.share);
-                boardTaskFields(self, data.task_fields);
+            // A card in hand is not drawn away: the answer waits for it.
+            if (self.drag || self.lifted) {
+                self.late = function () { take(self, data); };
+                return;
             }
+
+            take(self, data);
         }).catch(function (error) {
             if (self === board) {
                 k.fail(error);
             }
         });
+    }
+
+    // The board drawn as the answer has it.
+    function take(self, data) {
+        self.data = data;
+        // The cards as read, for a save that fails (asRead()).
+        self.readItems = (data.columns || []).map(function (column) { return column.items.slice(); });
+        self.stamp = data.stamp;
+        drawFigures(self, data.figures);
+        draw(self);
+
+        if (!self.source) {
+            automations(self, data.automations);
+            boardShare(self, data.share);
+            boardTaskFields(self, data.task_fields);
+        }
+    }
+
+    // The card in hand is let go: what waited for that is drawn.
+    function released(self) {
+        var late = self.late;
+
+        self.late = null;
+
+        if (late && (self === board)) {
+            late();
+        }
     }
 
     function timelineOn(self) {
@@ -751,6 +777,8 @@
         var k = kit();
         var pane = self.body;
         var hadFocus = focusedCard(pane);
+        // The columns stay scrolled sideways as they were.
+        var scrolled = (self.colsNode && pane.contains(self.colsNode)) ? self.colsNode.scrollLeft : 0;
 
         // A column menu open on the old columns goes with them.
         if (self.stageMenu) {
@@ -859,6 +887,10 @@
         }
 
         pane.appendChild(cols);
+
+        if (scrolled) {
+            cols.scrollLeft = scrolled;
+        }
 
         self.live = k.el('div', 'visually-hidden');
         self.live.setAttribute('aria-live', 'assertive');
@@ -971,7 +1003,7 @@
         }
 
         if (column.more) {
-            var more = k.button('pg-button pg-button-ghost pg-button-sm ws-cb-more', t('cb_more_done', column.more));
+            var more = k.button('pg-button pg-button-ghost pg-button-sm align-self-start mt-2', t('cb_more_done', column.more));
             more.addEventListener('click', function () {
                 self.doneAll = true;
                 load(self);
@@ -1089,6 +1121,7 @@
                 self.drag = null;
                 placeOff(self);
                 self.columnNodes.forEach(function (node) { node.classList.remove('ws-cb-drop'); });
+                released(self);
             });
         }
 
@@ -1922,14 +1955,49 @@
 
         if (!still) {
             place(self, drag.item, drag.column, toIndex, after, before);
+            // Drawn once the drag has ended (dragend), on its own card.
+            self.late = function () { draw(self); };
+        }
+    }
+
+    // Puts a card in a column's cards as the save will: under after, else
+    // above before, else first.
+    function putIn(self, item, to, after, before) {
+        self.data.columns.forEach(function (column) { column.items = others(column, item); });
+
+        var ids = to.items.map(function (entry) { return entry.id; });
+        var at = after ? ids.indexOf(after) + 1 : 0;
+
+        if (!at && before) {
+            at = Math.max(0, ids.indexOf(before));
+        }
+
+        to.items.splice(at, 0, item);
+    }
+
+    // The cards back in the order last read.
+    function asRead(self) {
+        var redraw = function () { draw(self); };
+
+        self.data.columns.forEach(function (column, index) {
+            column.items = ((self.readItems || [])[index] || column.items).slice();
+        });
+
+        if (self.drag || self.lifted) {
+            self.late = redraw;
+        } else {
+            redraw();
         }
     }
 
     // Writes a card's column and its place among the cards after and
-    // before (0: none), then reads the board again.
+    // before (0: none), then reads the board again. The card stands there at
+    // once, so the next one can be moved before the answer; the saves go one
+    // after the other, since each names its neighbours as the last left them.
     function place(self, item, fromIndex, toIndex, after, before) {
         var k = kit();
-        var to = self.data.columns[toIndex];
+        var data = self.data;
+        var to = data.columns[toIndex];
 
         if (!to || (to.drop === null) || (to.drop === undefined)) {
             k.toast(t('cb_no_drop'), 'warning');
@@ -1937,17 +2005,35 @@
             return;
         }
 
-        var written = self.source ? self.source.place(item, to.drop, after, before) : k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before });
+        var write = function () {
+            return self.source ? self.source.place(item, to.drop, after, before) : k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before });
+        };
+        var written = function () {
+            if (--self.writing === 0) {
+                reload();
+            }
+        };
 
-        written.then(function () {
+        // A reading asked before this drop does not know it.
+        ++self.serial;
+        self.late = null;
+        self.writing++;
+        putIn(self, item, to, after, before);
+
+        self.writes = self.writes.then(write).then(function () {
             if (fromIndex !== toIndex) {
                 k.toast(t('task_saved'), 'success');
             }
 
-            reload();
+            written();
         }).catch(function (error) {
             k.fail(error);
-            reload();
+
+            if ((self === board) && (self.data === data)) {
+                asRead(self);
+            }
+
+            written();
         });
     }
 
@@ -1970,6 +2056,7 @@
                 icon: 'bi-arrow-up',
                 action: function () {
                     place(self, item, columnIndex, columnIndex, (at > 1) ? items[at - 2].id : 0, items[at - 1].id);
+                    draw(self);
                 }
             });
         }
@@ -1980,6 +2067,7 @@
                 icon: 'bi-arrow-down',
                 action: function () {
                     place(self, item, columnIndex, columnIndex, items[at + 1].id, (at + 2 < items.length) ? items[at + 2].id : 0);
+                    draw(self);
                 }
             });
         }
@@ -2035,15 +2123,18 @@
                     var before = (lifted.place < rest.length) ? rest[lifted.place].id : 0;
 
                     if ((lifted.target !== columnIndex) || (lifted.place !== lifted.from)) {
-                        say(self, t('cb_dropped', columns[lifted.target].title));
                         place(self, item, columnIndex, lifted.target, after, before);
+                        draw(self);
+                        say(self, t('cb_dropped', columns[lifted.target].title));
                     } else {
+                        released(self);
                         say(self, t('cb_cancel_move'));
                     }
                 } else if (lifted.target !== columnIndex) {
                     say(self, t('cb_dropped', columns[lifted.target].title));
                     move(self, item, columnIndex, lifted.target);
                 } else {
+                    released(self);
                     say(self, t('cb_cancel_move'));
                 }
             } else if (event.key === 'Escape' || event.key === 'Tab') {
@@ -2104,6 +2195,7 @@
         card.classList.remove('ws-cb-lifted');
         markTarget(self, -1);
         placeOff(self);
+        released(self);
         say(self, t('cb_cancel_move'));
     }
 
@@ -3500,6 +3592,12 @@
             body: pane,
             drag: null,
             lifted: null,
+            // What waits for the card in hand to be let go (released()).
+            late: null,
+            // The places on their way to be saved, one after the other.
+            writes: Promise.resolve(),
+            writing: 0,
+            readItems: null,
             // Files dragged over a card (fileOver) and the cards whose
             // dropped files are on their way, by card key.
             fileOver: null,
@@ -3598,7 +3696,7 @@
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || Object.keys(board.dropping).length || board.stageMenu || board.adding || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || board.writing || Object.keys(board.dropping).length || board.stageMenu || board.adding || !document.body.contains(board.pane)) {
             return;
         }
 

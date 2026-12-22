@@ -131,6 +131,18 @@ function test_social_standard_links_and_widgets()
 	foreach (array('newsletter_band', 'home_news') as $w) pg_assert_true(isset($d['widgets'][$w]), "$w is defined");
 }
 
+// Notify Me closes the newsletter page: the push ask block with its four
+// states, hidden until the browser and the site can use it.
+function test_social_standard_notify_me()
+{
+	$tree = json_encode(_test_social_std_page('newsletter')['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $mark) {
+		pg_assert_same(1, substr_count($tree, '"name":"' . $mark . '"'), "$mark once");
+	}
+	pg_assert_contains('"id":"sc-notify"', $tree, 'the footer\'s anchor');
+	pg_assert_true(strpos($tree, '"newsletter_form"') < strpos($tree, '"data-pg-push"'), 'after the form');
+}
+
 function test_social_standard_contact_newsletter_and_threads()
 {
 	$d = _test_social_std_load();

@@ -55,11 +55,11 @@ function test_gallery_assembly_template_offered()
 	pg_assert_same(133, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the calendar, the reviews, Favourites and Google reviews');
 	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the home drawn on the Art Gallery blocks');
 	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'raised for the artists and exhibitions pages drawn on the Art Gallery blocks');
-	pg_assert_same(array('calendars', 'commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the calendars, the shop and the forms');
+	pg_assert_same(array('calendars', 'commerce', 'forms', 'maps'), pg_design_template_features($tpl), 'Publish switches on the calendars, the shop, the forms and the map');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('precision', $tpl['look']);
@@ -282,4 +282,39 @@ function test_gallery_assembly_home()
 	foreach (array('home_exhibitions', 'home_artists', 'home_posts') as $key) {
 		pg_assert_true(strpos($home, '"templateWidget":"' . $key . '"') !== false, 'the home places ' . $key);
 	}
+}
+
+// The visit page's map: the marks pg_map.js reads, the list under it over
+// the staff's Gallery Places form, the sample places with coordinates, the
+// block's styles and the Maps feature; the footer's address opens it.
+function test_gallery_assembly_places_map()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-gallery');
+	$tree = json_encode(_tpl_threads_page($tpl, 'visit')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $tree, "the map carries $mark");
+	}
+	pg_assert_contains('"id":"gl-places-map"', $tree);
+	pg_assert_contains('{{page:visit}}#gl-places-map', json_encode($tpl['shared']['footer']['tree']));
+	$list = $tpl['widgets']['gallery_places'];
+	pg_assert_same(array('visit', 'form_list_view', '{{tab:place_entry}}'), array($list['page'], $list['config']['regionType'], $list['config']['custom_form_page_id']));
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	$records = _tpl_threads_page($tpl, 'place_entry')['form']['sample_records'];
+	pg_assert_same(2, count($records), 'two sample places');
+	foreach ($records as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ' is on the map');
+		foreach (array_keys($r) as $field) pg_assert_contains('"' . $field . '"', $form, "the form asks $field");
+	}
+	pg_assert_contains('.pg-map-', $tpl['assets']['css'], 'the map\'s styles');
+}
+
+// The sample events and private viewings: free viewings within the opening
+// hours, closed on Sunday and Monday, and the calendar the page lists.
+function test_gallery_assembly_events_and_viewings()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-gallery');
+	pg_assert_same(array(2, 3, 4, 5, 6), array_keys($tpl['booking']['staff']['hours']), 'the opening days');
+	foreach ($tpl['booking']['services'] as $s) pg_assert_same(0, $s['price'], $s['name'] . ': free');
+	pg_assert_same(4, count($tpl['events']['items']));
+	pg_assert_same(array(), $tpl['widgets']['exhibition_calendar']['config']['calendar_ids'], 'the page lists every calendar, the sample one too');
 }

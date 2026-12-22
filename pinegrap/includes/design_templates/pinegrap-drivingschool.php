@@ -140,7 +140,7 @@ foreach ($pages as $i => $p) {
 // plain sans for the rest.
 $ds_fonts = array(
     array('family' => 'Barlow', 'weights' => array('500', '600', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pdr- (the
@@ -148,13 +148,16 @@ $ds_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $ds_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Barlow","Arial Narrow",Arial,sans-serif;'
+    '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Barlow","Arial Narrow",Arial,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:700;--pg-heading-tracking:0;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the firm sans, tight.
-    '.pdr-display{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.01em}',
+    '.pdr-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight);letter-spacing:var(--pg-heading-tracking)}',
+    // Their own weight and spacing go with the template's own face; another
+    // look's face keeps that look's.
+    ':is([data-pg-look="bold"],[data-pg-look=""]) .pdr-display{font-weight:700;letter-spacing:-.01em}',
     // The small line over a title: spaced capitals.
     '.pdr-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The school's name in the header and the footer.
@@ -162,11 +165,17 @@ $ds_css = implode("\n", array(
     // A price or a figure: figures of one width, in the heading font.
     '.pdr-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums}',
     // A licence class's letter as a number plate: a framed square in the
-    // heading font, on the page's own surface.
-    '.pdr-plate{min-width:2.2em;height:2.2em;padding:0 .35em;font-family:var(--pg-font-heading);line-height:1;'
+    // page's own surface.
+    '.pdr-plate{min-width:2.2em;height:2.2em;padding:0 .35em;line-height:1;'
         . 'color:var(--bs-emphasis-color);background-color:var(--bs-body-bg);border:2px solid currentColor;border-radius:.4rem}',
-    // A course's format, a story's try: the badge in the heading font.
-    '.pdr-badge{font-family:var(--pg-font-heading);font-weight:600;letter-spacing:.02em}',
+    // A course's format, a story's try.
+    '.pdr-badge{font-weight:600;letter-spacing:.02em}',
+    // Plates and these badges are signs: the template's own sans, or the body
+    // face under a look whose headings are a serif.
+    '.pdr-plate,.pdr-badge,.pdr-sign{font-family:var(--pg-font-body)}',
+    ':is([data-pg-look="bold"],[data-pg-look=""]) :is(.pdr-plate,.pdr-badge,.pdr-sign){font-family:var(--pg-font-heading)}',
+    // The minutes of the test day: one width, so the stages' titles line up.
+    '.pdr-time{min-width:5.5rem}',
     // A learner's own words.
     '.pdr-quote{font-style:italic}',
     // The home page's first section and the enrol band: a soft wash of the
@@ -195,11 +204,22 @@ $ds_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .nav{--bs-nav-link-color:var(--tpl-tinted-fg);--bs-nav-link-hover-color:var(--bs-emphasis-color)}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) :is(.text-secondary,.link-secondary){color:var(--bs-secondary-color)!important}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself, so the button keeps an edge mixed from its own
+    // text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
+    // Cards, lists and accordions have the page's own colour, and some looks
+    // give them a shadow for an edge, which a dark page swallows: there a
+    // hairline follows their corners, over whatever border the look draws.
+    '[data-bs-theme=dark] :is(.card:not(.border-0),.list-group:not(.list-group-flush),.accordion:not(.accordion-flush)):not(:focus-visible){outline:1px solid var(--bs-border-color-translucent);outline-offset:-1px}',
+    // A list's lines lie over an outline drawn inside it: there it is outside.
+    '[data-bs-theme=dark] .list-group:not(.list-group-flush):not(:focus-visible){outline-offset:0}',
+    '.accordion{border-radius:var(--bs-accordion-border-radius)}',
 ));
 
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.1.4',
+    'version'     => '1.1.5',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.

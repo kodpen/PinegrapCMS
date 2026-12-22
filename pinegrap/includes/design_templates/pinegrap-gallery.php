@@ -36,16 +36,20 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the gallery sends the newsletter to it by
- * hand. With the shop on it also gets the Signed Editions, Small Works and
- * Exhibition Catalogues groups and their products ('catalog',
- * _pg_tpl_catalog()); only the shop pages need the shop, and the shared
- * parts never link them.
+ * hand. With the shop on it also gets the Signed Editions, Small Works,
+ * Exhibition Catalogues and Gift Cards groups and their products
+ * ('catalog', _pg_tpl_catalog()); only the shop pages need the shop, and
+ * the footer links them only while it is on. A first Publish makes the
+ * sample private viewings with the opening hours ('booking') and a few
+ * events in the exhibitions calendar ('events').
  *
  * An artist, an exhibition and a work are records of the Artists,
  * Exhibitions and Works forms, collections: the staff add one on its new
  * record page and the lists show it at once; a work names its artist and
- * its exhibition by reference. An enquiry and a private viewing request
- * are records of their own forms, never a sale or a booked slot: a visitor
+ * its exhibition by reference; a place of the map is a record of the
+ * Gallery Places collection. An enquiry and a private viewing request
+ * are records of their own forms, never a sale or a booked slot (a viewing
+ * within the opening hours is booked at once on its own page): a visitor
  * without an account gets one (auto-registration), so the request's page
  * and the account's list show it at once. A request's Status and a work's
  * Availability are office-use-only fields the staff change in the control
@@ -222,7 +226,32 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
+    // The private viewings and the opening hours a first Publish makes for
+    // the booking page while Settings › Bookings has no service.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Private viewing'), 'minutes' => 45, 'price' => 0),
+            array('name' => lang('Private viewing for a small group'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('First conversation about a collection'), 'minutes' => 30, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array_fill(2, 4, array(array('11:00', '19:00'))) + array(6 => array(array('11:00', '18:00')))),
+    ),
+    // The sample events a first Publish makes while the site has none to
+    // come: days counted from that day.
+    'events'      => array(
+        'calendar' => lang('Exhibition Events'),
+        'items'    => array(
+            array('name' => lang('Tour of After Hours'), 'day' => 3, 'start' => '15:00', 'minutes' => 60,
+                'description' => lang('An hour with the curator among the paintings of empty rooms. Free, meet at the front desk.')),
+            array('name' => lang('Artist Talk: Second Life'), 'day' => 9, 'start' => '18:30', 'minutes' => 75,
+                'description' => lang('Tomás Reyes and Mira Novak on steel, stone and ash, with questions from the room.')),
+            array('name' => lang('Opening Night: Night Lines'), 'day' => 16, 'start' => '18:00', 'minutes' => 180,
+                'description' => lang('The first evening of Aiko Tanabe\'s photographs. The artist is there and everyone is welcome.')),
+            array('name' => lang('Drawing Evening in the Courtyard'), 'day' => 24, 'start' => '18:00', 'minutes' => 120,
+                'description' => lang('Paper and pencils on the tables, sculpture to draw from. For beginners and for hands out of practice.')),
+        ),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 133,
     'icon'        => 'bi-easel2',
@@ -239,9 +268,10 @@ return array(
 
     // What Publish switches on when it is off: the calendars (the
     // exhibitions calendar and its event page), the shop (its pages, the
-    // product reviews and Favourites) and the designed forms (the artists,
-    // works, exhibitions, enquiries and viewings).
-    'features'    => array('calendars', 'commerce', 'forms'),
+    // product reviews, the gift cards and Favourites), the designed forms (the
+    // artists, works, exhibitions, places, enquiries and viewings) and the map
+    // of the visit page.
+    'features'    => array('calendars', 'commerce', 'forms', 'maps'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -251,6 +281,7 @@ return array(
         lang('Enquiries about a work and private viewing requests with their own page, status and the gallery\'s answers, and art advisory.'),
         lang('Signed editions, small works and catalogues with the shop on, the Journal by topic, a newsletter, an inbox, a staff area and a help page.'),
         lang('An exhibitions calendar of opening nights, talks and tours, reviews with stars under every product, a Favourites page with the shop on, and the gallery\'s Google reviews on the home page once Google Reviews is set up.'),
+        lang('Private viewings booked online at a free time, gift cards with the shop on, and the gallery\'s places on a map.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -293,7 +324,7 @@ return array(
     // The template's own look: its pgl- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'), $gallery_css),
+        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation', 'locations-map'), $gallery_css),
         'fonts' => json_encode($gallery_fonts),
     ),
 );

@@ -923,7 +923,9 @@ function ws_channel_stage_delete($viewer, $channel, $ref)
         return array('ok' => false, 'error' => $check['error'], 'heir' => null);
     }
 
-    db_q("UPDATE ws_tasks SET stage_id = ?, updated_at = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check['heir']['id'], time(), (int) $channel['id'], (int) $check['stage']['id']));
+    // Their places counted from the deleted column's top: they stand first
+    // in the other one, as cards never placed by hand (board_place.php).
+    db_q("UPDATE ws_tasks SET stage_id = ?" . (ws_board_place_ready() ? ', board_position = 0' : '') . ", updated_at = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check['heir']['id'], time(), (int) $channel['id'], (int) $check['stage']['id']));
     db_q("DELETE FROM ws_channel_stages WHERE id = ? AND channel_id = ?", array((int) $check['stage']['id'], (int) $channel['id']));
     ws_channel_stages_forget($channel['id']);
 

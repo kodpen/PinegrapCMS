@@ -3,21 +3,22 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Ski Resort", its shop: the catalog (the Lift Passes,
- * Season Passes and Rental groups, a product for each item of
- * $lift_passes, $season_passes and $rental), the buy passes and rental shop
- * pages, the product page with its reviews, the cart, checkout and order
- * pages and the order receipt e-mail. Included after parts.php, cards.php and mail.php in the same
- * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * Season Passes, Rental and Gift Cards groups, a product for each item of
+ * $lift_passes, $season_passes, $rental and $gift_cards), the buy passes and
+ * rental shop pages, the product page with its reviews, the cart, checkout
+ * and order pages, the order receipt e-mail, and the listings the home, the
+ * passes and the rental page place. Included after parts.php, cards.php and
+ * mail.php in the same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the passes and rental pages say the prices
- * as words), so a site without the shop has none of them and no dead link.
+ * Every page and widget here needs the shop: the public pages stand
+ * without the listings, and the footer links the gift cards only while the
+ * shop is on, so a site without it has no dead link.
  *
  * The prices are parts.php's own ($lift_pass_prices, $season_pass_prices,
- * $rental_prices): the cards write them with $money(), the products are
- * made from the same figures, so the page and the cart show one amount. A
+ * $rental_prices, $gift_cards): the products are made from them and the
+ * sample cards write them with $money(). A
  * pass is collected at the ticket office and rental at the rental shop,
- * both from the receipt: nothing is shipped, so the checkout asks for no
+ * both from the receipt, and a gift card comes by e-mail: nothing is shipped, so the checkout asks for no
  * delivery address.
  *
  * @author      Erdal Güral (Kodpen)
@@ -33,7 +34,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $shop_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
-// Made once when the template is first opened (_pg_tpl_catalog()): three
+// Made once when the template is first opened (_pg_tpl_catalog()): four
 // groups under the site's top group, each product found again by its SKU,
 // in the order of the data.
 $shop_sku = function ($prefix, $key) {
@@ -63,16 +64,47 @@ foreach ($season_passes as $key => $p) {
         'keywords'    => lang('season pass, whole winter, family pass, ski, lifts'),
     );
 }
+// A rental product is one day of the item; the name says so in the cart too.
+$rental_title = function ($key) use ($rental) {
+    return sprintf(lang('%s, One Day'), $rental[$key]['title']);
+};
 $rental_products = array();
 foreach ($rental as $key => $r) {
     $rental_products[] = array(
         'sku'         => $shop_sku('SKI-RENT-', $key),
-        'title'       => sprintf(lang('Rental per day: %s'), $r['title']),
+        'title'       => $rental_title($key),
         'description' => $r['includes'] . '.',
         'price'       => $rental_prices[$key],
         'shippable'   => false,
         'featured'    => $key === 'ski_set',
         'keywords'    => lang('rental, hire, skis, snowboard, helmet, equipment'),
+    );
+}
+// A gift card ('gift_card') sends the recipient an e-mail with its code when
+// the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_amount = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8') . '^^amount^^';
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the mountain'), $card_amount),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone would like to see you on the slopes: a %s gift card for our resort.'), $card_amount),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout when you buy a lift pass or book rental on our site.'),
+    )),
+);
+$gift_card_products = array();
+foreach ($gift_cards as $key => $g) {
+    $gift_card_products[] = array(
+        'sku'         => $shop_sku('SKI-GIFT-', $key),
+        'title'       => $g['title'],
+        'description' => $g['text'],
+        'price'       => $g['price'],
+        'shippable'   => false,
+        'featured'    => $key === 'day',
+        'keywords'    => lang('gift card, gift voucher, present, lift pass, ski'),
+        'gift_card'   => $card_email,
     );
 }
 $catalog = array(
@@ -81,6 +113,7 @@ $catalog = array(
     'details' => array(
         lang('Show the order receipt at the ticket office at the foot of the gondola; your pass is loaded on a card you keep for the next visit.'),
         lang('Rental is collected at the rental shop from the receipt: one item for each day you ski, fitted by our technicians.'),
+        lang('A gift card comes by e-mail with its code as soon as the order completes.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -101,6 +134,12 @@ $catalog = array(
             'title'       => lang('Rental'),
             'description' => lang('Fitted by our technicians at the foot of the gondola.'),
             'products'    => $rental_products,
+        ),
+        'gift_cards' => array(
+            'parent'      => 'root',
+            'title'       => lang('Gift Cards'),
+            'description' => lang('An amount to spend on passes and rental, sent by e-mail.'),
+            'products'    => $gift_card_products,
         ),
     ),
 );
@@ -135,7 +174,14 @@ $shop_pages[] = array(
                 $widget('season_pass_catalog'),
             )),
         ), $searchable('skr-shop-season', lang('buy season pass, family pass, young, senior, whole winter'))),
-        $el('section', 'py-5', lang('How It Works'), array(
+        $el('section', 'py-5', lang('Gift Cards'), array(
+            $container(array(
+                $section_header(lang('For someone who skis'), lang('Gift cards')),
+                $para(lang('Choose an amount, write a few words and we send the code by e-mail; it pays for passes and rental at our checkout.'), 'text-body-secondary mb-4'),
+                $widget('gift_card_catalog'),
+            )),
+        ), $searchable('skr-shop-gifts', lang('gift card, voucher, present, birthday, code'))),
+        $el('section', 'py-5 border-top', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
@@ -263,9 +309,18 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
+// The price before an offer, or the lowest price of the last 30 days while
+// the product is on one; both words are empty otherwise and the line goes.
+$shop_reference = function ($price) use ($el, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary text-wrap', lang('Reference Price'), array(
+        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+        $span($price, '', lang('Price'), $bind('__reference_price')),
+    ));
+};
+
 // A product's card of a listing: an icon, its name (the link to its
-// page), the sample's words, its price and Add to cart.
-$shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
+// page), its description, its price and Add to cart.
+$shop_card = function ($icon_name, $title, $text, $price, $lg = '3') use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_reference) {
     return $col(array(
         $el('article', 'card h-100 psk-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
@@ -274,9 +329,12 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($who, 'small text-body-secondary mb-0'),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'psk-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $text), $bind('__description'))),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'psk-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $shop_reference($price),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -285,9 +343,25 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
     ), '6', $lg);
 };
 
+// A product as a price line of a pass card (the home and the passes page):
+// its name, the link to its page, and its price.
+$price_line = function ($title, $price) use ($el, $link, $span, $bind, $shop_reference) {
+    return $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Price Line'), array(
+        $el('dt', 'fw-normal', lang('Choice'), array(
+            $link($title, '#', 'link-body-emphasis text-decoration-none', array(),
+                array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+        )),
+        $el('dd', 'mb-0 text-end', lang('Price'), array(
+            $span($price, 'psk-price fw-bold', lang('Price'), $bind('__price_formatted')),
+            $shop_reference($price),
+        )),
+    ));
+};
+
 // The listing of one group: every product on one page, the notice after an
-// add names this shop's cart.
-$shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
+// add names this shop's cart. $wrap draws the box around the products, a
+// row of cards unless given.
+$shop_listing = function ($page_key, $slug, $group, $empty, $card, $wrap = null) use ($widget_root, $row, $loop) {
     return array(
         'page'     => $page_key,
         'requires' => 'ecommerce',
@@ -305,9 +379,15 @@ $shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_
             'empty_message'            => $empty,
         ),
         'tree'     => $widget_root(array(
-            $row(array($loop(array($card))), '4'),
+            $wrap ? $wrap(array($loop(array($card)))) : $row(array($loop(array($card))), '4'),
         )),
     );
+};
+// The price lines of one group, in a pass card.
+$price_list = function ($page_key, $slug, $group, $empty, $title, $price) use ($el, $shop_listing, $price_line) {
+    return $shop_listing($page_key, $slug, $group, $empty, $price_line($title, $price), function ($lines) use ($el) {
+        return $el('dl', 'mb-4', lang('Prices'), $lines);
+    });
 };
 
 // A line of the receipt's totals, shown while its flag holds.
@@ -318,15 +398,36 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+$pass_empty = lang('No lift passes on sale online right now: buy them at the ticket office.');
+$season_empty = lang('No season passes on sale online right now: ask at the ticket office.');
+$rental_empty = lang('No rental on sale online right now: come to the rental shop.');
+$season_card = $shop_card('bi-snow2', $season_passes['family']['title'],
+    $season_passes['family']['who'] . '. ' . implode(' · ', $season_passes['family']['benefits']) . '.', $money($season_pass_prices['family']));
+$rental_item_card = $shop_card('bi-backpack2', $rental_title('ski_set'), $rental['ski_set']['includes'] . '.', $money($rental_prices['ski_set']));
+
 $shop_widgets = array(
 
-    // The passes on sale on the buy passes page, the rental on its own.
-    'lift_pass_catalog'   => $shop_listing('buy_passes', lang('lift-pass-catalog'), 'lift_passes', lang('No lift passes on sale online right now: buy them at the ticket office.'),
-        $shop_card('bi-ticket-perforated', $lift_passes['day']['title'], $lift_passes['day']['who'], $money($lift_pass_prices['day']), '3')),
-    'season_pass_catalog' => $shop_listing('buy_passes', lang('season-pass-catalog'), 'season_passes', lang('No season passes on sale online right now: ask at the ticket office.'),
-        $shop_card('bi-snow2', $season_passes['family']['title'], $season_passes['family']['who'], $money($season_pass_prices['family']), '3')),
-    'rental_catalog'      => $shop_listing('rental_shop', lang('rental-catalog'), 'rental', lang('No rental on sale online right now: come to the rental shop.'),
-        $shop_card($rental['ski_set']['icon'], $rental['ski_set']['title'], $rental['ski_set']['includes'], $money($rental_prices['ski_set']), '3')),
+    // The passes and the gift cards on sale on the buy passes page, the
+    // rental on its own.
+    'lift_pass_catalog'   => $shop_listing('buy_passes', lang('lift-pass-catalog'), 'lift_passes', $pass_empty,
+        $shop_card('bi-ticket-perforated', $lift_passes['day']['title'], $lift_passes['day']['who'] . '. ' . $lift_passes['day']['includes'] . '.', $money($lift_pass_prices['day']))),
+    'season_pass_catalog' => $shop_listing('buy_passes', lang('season-pass-catalog'), 'season_passes', $season_empty, $season_card),
+    'gift_card_catalog'   => $shop_listing('buy_passes', lang('gift-card-catalog'), 'gift_cards', lang('No gift cards on sale right now.'),
+        $shop_card('bi-gift', $gift_cards['day']['title'], $gift_cards['day']['text'], $money($gift_cards['day']['price']), '6')),
+    'rental_catalog'      => $shop_listing('rental_shop', lang('rental-catalog'), 'rental', $rental_empty, $rental_item_card),
+
+    // The price lines of the pass cards, on the home and the passes page.
+    'home_lift'     => $price_list('home', lang('lift-pass-prices'), 'lift_passes', $pass_empty, $lift_passes['day']['title'], $money($lift_pass_prices['day'])),
+    'home_season'   => $price_list('home', lang('season-pass-prices'), 'season_passes', $season_empty, $season_passes['family']['title'], $money($season_pass_prices['family'])),
+    'home_rental'   => $price_list('home', lang('rental-prices'), 'rental', $rental_empty, $rental_title('ski_set'), $money($rental_prices['ski_set'])),
+    'passes_lift'   => $price_list('passes', lang('lift-pass-prices'), 'lift_passes', $pass_empty, $lift_passes['day']['title'], $money($lift_pass_prices['day'])),
+    'passes_season' => $price_list('passes', lang('season-pass-prices'), 'season_passes', $season_empty, $season_passes['family']['title'], $money($season_pass_prices['family'])),
+    'passes_rental' => $price_list('passes', lang('rental-prices'), 'rental', $rental_empty, $rental_title('ski_set'), $money($rental_prices['ski_set'])),
+
+    // What each season pass gives, on the passes page, and the rental on its
+    // own public page.
+    'season_benefits' => $shop_listing('passes', lang('season-pass-benefits'), 'season_passes', $season_empty, $season_card),
+    'rental_list'     => $shop_listing('rental', lang('rental-list'), 'rental', $rental_empty, $rental_item_card),
 
     // The way to the cart, beside the login region; left out without the
     // shop.
@@ -467,7 +568,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What comes next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Show this receipt at the ticket office at the foot of the gondola to collect your pass, and at the rental shop to collect your equipment. Both open at 08:00.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Show this receipt at the ticket office at the foot of the gondola to collect your pass, and at the rental shop to collect your equipment. Both open at 08:00. A gift card has already gone to its recipient by e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Today\'s Conditions'), '{{page:conditions}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

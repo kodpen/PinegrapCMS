@@ -164,6 +164,7 @@ $account_pages[] = array(
                 $row(array(
                     $staff_shortcut('bi-plus-circle', lang('New Animal'), lang('Add an animal with its habitat, class and conservation status to the Animals page.'), '{{page:animal_new}}'),
                     $staff_shortcut('bi-calendar-plus', lang('New Event'), lang('Publish a night tour, a family day, a talk or a workshop on the events page.'), '{{page:event_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map of the way here: the gate, a bus stop, a car park.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-backpack', lang('Visit Requests'), lang('Every school and group visit request. Offer a date and set the status under each.'), '{{page:staff_visits}}'),
                     $staff_shortcut('bi-map', lang('Park Map'), lang('See the park map as visitors see it; its words are edited in the designer.'), '{{page:map}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
@@ -229,7 +230,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the blog and the staff directory.
+// The staff's forms: the blog, the places on the map and the staff
+// directory.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -276,6 +278,17 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the Park Map page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Zoo Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the Park Map page.'),
+        'confirmation_page_id' => '{{tab:map}}',
+        'sample_records'       => $zoo_places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -628,6 +641,28 @@ $account_widgets = array(
                 $col(array($field('zoo-staff-phone', lang('Phone'), $input('zoo-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('zoo-staff-bio', lang('A few words'), $textarea('zoo-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the map page's map; its coordinates put the marker on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('zoo-place-name', lang('Name'), $input('zoo-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('zoo-place-phone', lang('Phone'), $input('zoo-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('zoo-place-address', lang('Address'), $input('zoo-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('zoo-place-hours', lang('Hours'), $input('zoo-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('zoo-place-lat', lang('Latitude'), $input('zoo-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('zoo-place-lng', lang('Longitude'), $input('zoo-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('zoo-place-way', lang('How to get here'), $textarea('zoo-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

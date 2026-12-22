@@ -96,7 +96,7 @@ $learning_pages[] = array(
                         )), 120),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 bg-body-tertiary', lang('Good to Know'), array(
+                        $el('div', 'p-4 bg-body-tertiary rounded-3', lang('Good to Know'), array(
                             $heading('h2', lang('Good to know'), 'pth-display h5 mb-3'),
                             $check_list(array(
                                 lang('Schools in the city pay a reduced rate for every workshop.'),

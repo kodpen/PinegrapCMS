@@ -33405,8 +33405,18 @@
 
         var dragged = null;
 
+        // Only the answer to the latest question is drawn: an older one, late,
+        // is of a week or a filter already left.
+        var loadSerial = 0;
+
         function load() {
+            var mine = ++loadSerial;
+
             api('ws_board', state).then(function (data) {
+                if (mine !== loadSerial) {
+                    return;
+                }
+
                 agents.shown(data.agent_channels || 0);
                 lastData = data;
                 // Somebody the reader may not see is not picked.
@@ -33414,7 +33424,19 @@
                 personSelect.value = String(state.person_id);
                 filter.refresh();
                 draw(data);
-            }).catch(fail);
+            }).catch(function (error) {
+                if (mine !== loadSerial) {
+                    return;
+                }
+
+                // The arrows count from the days still on the screen.
+                if (lastData && (state.from !== lastData.from)) {
+                    state.from = lastData.from;
+                    countConflicts();
+                }
+
+                fail(error);
+            });
             countConflicts();
         }
 
@@ -33440,8 +33462,10 @@
                     more.setAttribute('aria-label', number ? t('more') + ', ' + t('conflicts_count', number) : t('more'));
                 }
             }).catch(function () {
-                conflictCount.hidden = true;
-                moreCount.hidden = true;
+                if (mine === conflictSerial) {
+                    conflictCount.hidden = true;
+                    moreCount.hidden = true;
+                }
             });
         }
 
@@ -33866,14 +33890,23 @@
 
         // ── toolbar ──
 
+        // The month some months from another, as Y-m.
+        function monthText(year, month) {
+            var date = new Date(year, month - 1, 1);
+
+            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+        }
+
+        // This month: the reader's clock until the server has named its own.
+        var thisMonth = monthText(new Date().getFullYear(), new Date().getMonth() + 1);
+
+        // The arrows count from the month asked for, not from the one on the
+        // screen, so a press while an answer is awaited is not lost.
         bar.appendChild(barSteps(t('previous_month'), t('this_month'), t('next_month'), function (step) {
-            if (!step) {
-                state.month = '';
-                load();
-            } else if (data) {
-                state.month = (step < 0) ? data.prev : data.next;
-                load();
-            }
+            var from = (state.month || thisMonth).split('-');
+
+            state.month = step ? monthText(parseInt(from[0], 10), parseInt(from[1], 10) + step) : '';
+            load();
         }));
 
         var title = el('h2', 'ws-cal-title pg-title-section');
@@ -33958,11 +33991,25 @@
 
         // ── loading and drawing ──
 
+        // Only the answer to the latest question is drawn.
+        var loadSerial = 0;
+
         function load() {
+            var mine = ++loadSerial;
+            var askedMonth = state.month;
+
             api('ws_calendar', { month: state.month, person_id: state.person_id, department_id: state.department_id, agent_channels: state.agents ? 'only' : '' }).then(function (result) {
                 // The calendar read what its cell of the Workspace list counted.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
                     window.PGWsSide.notices('calendar', result.cell_notices, result.menu_notices);
+                }
+
+                if (!askedMonth) {
+                    thisMonth = result.month;
+                }
+
+                if (mine !== loadSerial) {
+                    return;
                 }
 
                 data = result;
@@ -33978,7 +34025,18 @@
 
                 draw();
                 drawSide();
-            }).catch(fail);
+            }).catch(function (error) {
+                if (mine !== loadSerial) {
+                    return;
+                }
+
+                // The arrows count from the month still on the screen.
+                if (data) {
+                    state.month = data.month;
+                }
+
+                fail(error);
+            });
         }
 
         function peopleNames(ids) {

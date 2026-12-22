@@ -9,7 +9,7 @@ description: Restaurant template 2.0.0: home, tasting menus, chef's table and re
 - `$tastings` entries carry `wines`, one wine of the list per course (the menu card prints it under the course).
 
 ## What does each page hold?
-- Home: evening hero (dark band; slip times from `$sittings['dinner']`; plate with `$dishes['lamb']`), From the Menu, the Seasons Menu card (`rt-home-tasting`), the chef's counter (`rt-home-chefs-table`, books `{{page:book_online}}`), `$private_band()` (parallax cellar picture beside the three rooms with seats, each opening the enquiry with `?room=`, `rt-home-private`), events, guest stories, journal. The figures row and both story bands left the home; `about` keeps the figures.
+- Home: evening hero (dark band; slip times from `$sittings['dinner']`; a round plate whose caption names no dish), From the Menu, the Seasons Menu card (`rt-home-tasting`), the chef's counter (`rt-home-chefs-table`, books `{{page:book_online}}`), `$private_band()` (parallax cellar picture beside the three rooms with seats, each opening the enquiry with `?room=`, `rt-home-private`), events, guest stories, journal. The figures row and both story bands left the home; `about` keeps the figures.
 - Tasting: the Seasons Menu card (`rt-tasting`), the other two menus as cards (`rt-tasting-more`), Good to Know, How the evening goes. Every menu is still one reserve link on the page.
 - Chef's table (`book_online`): the counter (`rt-chefs-evening`) whose button goes to `#rt-chefs-table`, the booking card under it.
 - Reserve: the aside's chef's table box became the sittings slip (`pg-restaurant-slip`): lunch and dinner first and last table and the kitchen's close as `<time>`s, then the chef's table link.
