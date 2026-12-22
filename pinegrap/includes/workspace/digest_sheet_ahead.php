@@ -303,12 +303,13 @@ function ws_digest_sheet_tasks_readable($asker, $channel_id)
  * or above: the folder rule of Submitted Forms (check_edit_access()) reads
  * the signed-in session, which a digest written at its hour has not.
  *
- * @param array $asker
+ * @param array  $asker
+ * @param string $agent ai or claude
  * @return bool
  */
-function ws_digest_sheet_forms_readable($asker)
+function ws_digest_sheet_forms_readable($asker, $agent = 'ai')
 {
-    return !empty($asker['forms']) && ((int) $asker['role'] < 3) && isset(ws_ai_readable_types($asker)['form']);
+    return !empty($asker['forms']) && ((int) $asker['role'] < 3) && isset(ws_digest_sheet_readable($asker, $agent)['form']);
 }
 
 /**
@@ -332,11 +333,12 @@ function ws_digest_sheet_tasks_sql($channel_id, $now)
  * Tasks and deadlines: the tasks of the digest's channel overdue or due
  * today, and the submissions of each form unread for over a day.
  *
- * @param array $asker
- * @param int   $now
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
  * @return array[]
  */
-function ws_digest_sheet_tasks($asker, $now)
+function ws_digest_sheet_tasks($asker, $now, $agent = 'ai')
 {
     $rows = array();
     $channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
@@ -345,7 +347,7 @@ function ws_digest_sheet_tasks($asker, $now)
         $rows = ws_digest_sheet_task_rows((array) db_items(ws_digest_sheet_tasks_sql($channel_id, $now)), $now);
     }
 
-    if (ws_digest_sheet_forms_readable($asker)) {
+    if (ws_digest_sheet_forms_readable($asker, $agent)) {
         $rows = array_merge($rows, ws_digest_sheet_form_rows(ws_digest_sheet_forms_unread($asker, $now), $now));
     }
 
@@ -391,13 +393,14 @@ function ws_digest_sheet_forms_unread($asker, $now)
  * whoever reads products; coupons and campaigns ending, for whoever reads
  * offers.
  *
- * @param array $asker
- * @param int   $now
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
  * @return array[]
  */
-function ws_digest_sheet_stock($asker, $now)
+function ws_digest_sheet_stock($asker, $now, $agent = 'ai')
 {
-    $readable = ws_ai_readable_types($asker);
+    $readable = ws_digest_sheet_readable($asker, $agent);
     $rows = array();
 
     if (isset($readable['product'])) {

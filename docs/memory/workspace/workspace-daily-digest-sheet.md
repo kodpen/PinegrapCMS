@@ -24,6 +24,7 @@ description: The daily digest's sheet (DG1): what the site gathers without the a
 - `ws_digest_ai_start()` gathers it again (a held request may run late); empty, it marks the day quiet and fails with "Nothing needs you today.".
 - `quiet` is kept by `ws_digest_normalize()`, ignored by `ws_digest_changed()`, kept by `ws_digest_save()` when a settings save carries none.
 - The Assistant card reads "Nothing needs you today." (`ui/dashboard-v2-ai-card-digest.md`).
+- Claude's digest reads the same sheet with its own gates and the same quiet day: `workspace-claude-daily-summary-brief.md`.
 
 ## Tests
 - `tests/workspace_digest_sheet_test.php`: rows from fixtures, the 30% rule, the brief's reads, the text, a quiet day.

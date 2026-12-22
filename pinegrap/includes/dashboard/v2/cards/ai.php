@@ -587,7 +587,7 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $facts['ready'] = isset(ws_digest_writers()[$writer]);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
-            $facts['quiet'] = ($writer === 'ai') && function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);
+            $facts['quiet'] = function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);
             $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
             $facts['yesterday'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], strtotime('-1 day', $midnight), $midnight, true);
             // Asked about only where the card's field asks its writer.

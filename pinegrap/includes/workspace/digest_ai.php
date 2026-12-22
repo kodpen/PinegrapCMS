@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
 
 /** The most lines a digest posts. */
 define('WS_DIGEST_AI_LINES', 5);
@@ -131,21 +132,29 @@ function ws_digest_ai_tools($tools, $topics)
 }
 
 /**
- * What Pinegrap AI is asked: the sheet as a data block and the rules of a
- * line. Pure.
+ * What a digest's writer is asked for and what the sheet is, the lines
+ * before the sheet; Pinegrap AI and Claude are told the same. Pure.
  *
- * @param array[] $rows     ws_digest_sheet()
- * @param string  $language ws_ai_language_name()
- * @return string
+ * @return string[]
  */
-function ws_digest_ai_instruction($rows, $language)
+function ws_digest_ai_ask_lines()
 {
-    $lines = array(
+    return array(
         'Write today\'s daily digest of this site for everybody who reads this channel: what needs somebody and why.',
         'The site gathered the sheet below. Each row is one of four kinds: waiting (something waits, and for how long), changed (something differs from a usual day), ahead (something comes), broke (something failed). Its facts are counted already; do not count again.',
-        '',
-        pg_ai_data_block('digest sheet', ws_digest_sheet_text($rows)),
-        '',
+    );
+}
+
+/**
+ * The rules of a digest's lines; Pinegrap AI and Claude are told the same.
+ * Pure.
+ *
+ * @param string $language ws_ai_language_name()
+ * @return string[]
+ */
+function ws_digest_ai_rule_lines($language)
+{
+    return array(
         'Rules:',
         '- At most ' . WS_DIGEST_AI_LINES . ' lines, the ones that matter most. Rows that are one event become one line.',
         '- A line tells what waits and how long, what changed and the likely reason, what comes, or what broke and why, and ends with what to do, in words.',
@@ -155,8 +164,23 @@ function ws_digest_ai_instruction($rows, $language)
         '- Propose nothing: no tasks, no changes, no proposal cards. Never a customer\'s name or address, a mail\'s subject or its words.',
         '- Write in ' . $language . '.',
     );
+}
 
-    return implode("\n", $lines);
+/**
+ * What Pinegrap AI is asked: the sheet as a data block and the rules of a
+ * line. Pure.
+ *
+ * @param array[] $rows     ws_digest_sheet()
+ * @param string  $language ws_ai_language_name()
+ * @return string
+ */
+function ws_digest_ai_instruction($rows, $language)
+{
+    return implode("\n", array_merge(
+        ws_digest_ai_ask_lines(),
+        array('', pg_ai_data_block('digest sheet', ws_digest_sheet_text($rows)), ''),
+        ws_digest_ai_rule_lines($language)
+    ));
 }
 
 /**
