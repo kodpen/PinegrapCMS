@@ -1242,6 +1242,13 @@ function ws_calsync_start_now($user_id, $provider)
         return ws_calsync_sync_now($user_id);
     }
 
+    // A calendar made now would wait like the others.
+    $elsewhere = ws_calsync_elsewhere();
+
+    if ($elsewhere !== '') {
+        return array('ok' => false, 'error' => $elsewhere);
+    }
+
     $provider = $state ? $state['provider'] : (string) $provider;
     $account = in_array($provider, ws_calsync_offered(), true) ? ws_calsync_connection($user_id, $provider) : null;
 
@@ -1324,6 +1331,12 @@ function ws_calsync_plans_switch($user_id, $on)
         ws_calsync_state_save($user_id, $state);
 
         return array('ok' => true, 'error' => '');
+    }
+
+    $elsewhere = ws_calsync_elsewhere();
+
+    if ($elsewhere !== '') {
+        return array('ok' => false, 'error' => $elsewhere);
     }
 
     $account = ws_calsync_plans_account($user_id, $state);
@@ -1665,6 +1678,22 @@ function ws_calsync_holder_step($user, $disabled, $member)
 }
 
 /**
+ * Why nothing is written to people's calendars now: the site's address
+ * changed, and the calendars may be those of a site that goes on at the
+ * address before (includes/fn/site_outside.php).
+ *
+ * @return string '' when they are written
+ */
+function ws_calsync_elsewhere()
+{
+    if (!function_exists('pg_outside_waits') || !pg_outside_waits()) {
+        return '';
+    }
+
+    return lang(array('string' => 'This calendar belongs to the site at {var:1}. An administrator says under Site address in Site Settings > General whether that site moved here.', 'vars' => array(pg_outside_other_site())));
+}
+
+/**
  * Writes the person's tasks to their calendar: new and changed ones, and
  * deletes those no longer carried; then their own plans when they switched
  * that on; up to WS_CALSYNC_WRITES_MAX calls together.
@@ -1718,6 +1747,21 @@ function ws_calsync_sync_now($user_id)
         $state['left'] = 0;
         ws_calsync_state_save($user_id, $state);
         $answer['error'] = $state['error'];
+
+        return $answer;
+    }
+
+    // At another address than the calendar's owner every event there would
+    // look like one no task carries any more, and be deleted. Looked at
+    // again an hour later, or at once after "Write now".
+    $elsewhere = ws_calsync_elsewhere();
+
+    if ($elsewhere !== '') {
+        $state['error'] = $elsewhere;
+        $state['synced_at'] = time();
+        $state['left'] = 0;
+        ws_calsync_state_save($user_id, $state);
+        $answer['error'] = $elsewhere;
 
         return $answer;
     }
@@ -1841,17 +1885,19 @@ function ws_calsync_sync_now($user_id)
 
 /**
  * Turns writing tasks off. The tasks calendar is deleted from the person's
- * account when it can be (best effort); the state goes with it, but for
- * the plans part when that is still written.
+ * account when it can be (best effort), unless it is another site's; the
+ * state goes with it, but for the plans part when that is still written.
  *
  * @param int $user_id
+ * @return bool false when the calendar is another site's and was left
  */
 function ws_calsync_stop($user_id)
 {
     $state = ws_calsync_state($user_id);
     $account = $state ? ws_calsync_connection($user_id, $state['provider']) : null;
+    $ours = (ws_calsync_elsewhere() === '');
 
-    if ($account && ($account['status'] === 'active') && ws_calsync_tasks_on($state)) {
+    if ($ours && $account && ($account['status'] === 'active') && ws_calsync_tasks_on($state)) {
         ws_calsync_call($state['provider'], $account['id'], 'DELETE', '/calendars/' . rawurlencode($state['calendar_id']));
     }
 
@@ -1862,6 +1908,8 @@ function ws_calsync_stop($user_id)
     } else {
         ws_calsync_state_save($user_id, $state);
     }
+
+    return $ours;
 }
 
 /**
@@ -1987,9 +2035,11 @@ function ws_calsync_post($user_id, $action, $liveform)
             $liveform->add_notice(lang('Your tasks were written to your calendar.'));
         }
     } elseif ($action === 'calsync_stop') {
-        ws_calsync_stop($user_id);
+        $removed = ws_calsync_stop($user_id);
         log_activity(lang('turned off writing their workspace tasks to their own calendar'), $username);
-        $liveform->add_notice(lang('Writing to your calendar is off and its Workspace tasks calendar was removed.'));
+        $liveform->add_notice($removed
+            ? lang('Writing to your calendar is off and its Workspace tasks calendar was removed.')
+            : lang('Writing to your calendar is off. The calendar stays in your account: it is the other site\'s.'));
     }
 
     return true;
@@ -2030,7 +2080,11 @@ function ws_calsync_card($user_id)
         $provider = $state['provider'];
         $account = ws_calsync_connection($user_id, $provider);
 
-        if ($state['error'] !== '') {
+        $elsewhere = ws_calsync_elsewhere();
+
+        if ($elsewhere !== '') {
+            $status = '<span class="fg-warning">' . h($elsewhere) . '</span>';
+        } elseif ($state['error'] !== '') {
             $status = '<span class="fg-danger">' . h($state['error']) . '</span>';
         } elseif ($state['synced_at'] > 0) {
             $status = h(lang(array('string' => '{var:1} tasks · written {var:2}', 'vars' => array(count($state['written']), pg_short_time_text($state['synced_at'])))));
@@ -2056,7 +2110,9 @@ function ws_calsync_card($user_id)
         }
 
         $body .= '
-                    ' . $form('calsync_stop', 'pg-button-danger', 'bi-x-circle', lang('Stop writing'), lang('Your tasks will no longer be written and the Workspace tasks calendar will be removed from your account. Stop?')) . '
+                    ' . $form('calsync_stop', 'pg-button-danger', 'bi-x-circle', lang('Stop writing'), ($elsewhere === '')
+                        ? lang('Your tasks will no longer be written and the Workspace tasks calendar will be removed from your account. Stop?')
+                        : lang('Your tasks will no longer be written from this site; the calendar stays in your account. Stop?')) . '
                 </div>';
     } else {
         $body .= '
@@ -2169,7 +2225,11 @@ function ws_calsync_plans_card($user_id)
     $link = ' <a href="workspace_calendar_feed.php#ws-calendar-sync">' . h(lang('Calendar subscription')) . '</a>';
     $meta = '<div class="pg-text-meta" id="ws-calsync-plans-text">';
 
-    if ($failed) {
+    $elsewhere = ws_calsync_elsewhere();
+
+    if ($elsewhere !== '') {
+        $meta .= '<span class="fg-warning">' . h($elsewhere) . '</span>';
+    } elseif ($failed) {
         // The last run for this account did not write: said in the warning
         // tone, never an old "written" time.
         $meta .= '<span class="pg-pill pg-tone-amber me-2">' . h(lang('Last write failed')) . '</span>'
@@ -2200,7 +2260,7 @@ function ws_calsync_plans_card($user_id)
                 <span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><span class="bi bi-calendar-check"></span></span>
                 <div class="ws-calsync-plans-text"><strong class="connections-row-name">' . h($title) . '</strong>' . $meta . '</div>
                 <input type="checkbox" class="pg-switch" name="plans_on" value="1" id="ws-calsync-plans-on" aria-label="' . h($title) . '" aria-describedby="ws-calsync-plans-text"'
-                    . ($on ? ' checked' : '') . ((!$account && !$on) ? ' disabled' : '') . '>
+                    . ($on ? ' checked' : '') . (((!$account || ($elsewhere !== '')) && !$on) ? ' disabled' : '') . '>
             </div>
         </form>
         <script>

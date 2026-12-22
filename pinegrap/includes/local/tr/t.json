@@ -11102,6 +11102,7 @@
     "This bundle cannot be sold until a product is added to it.": "Bu pakete bir ürün eklenene kadar paket satılamaz.",
     "This cake order could not be found, or it is not yours to see.": "Bu pasta siparişi bulunamadı ya da onu görme yetkiniz yok.",
     "This calendar address is already added.": "Bu takvim adresi zaten eklenmiş.",
+    "This calendar belongs to the site at {var:1}. An administrator says under Site address in Site Settings > General whether that site moved here.": "Bu takvim {var:1} adresindeki siteye ait. O sitenin buraya taşınıp taşınmadığını bir yönetici Site Ayarları > Genel altındaki Site adresi bölümünde belirtir.",
     "This call has ended.": "Bu görüşme sona erdi.",
     "This call is full.": "Bu görüşme dolu.",
     "This call is not open to you.": "Bu görüşme size açık değil.",
