@@ -25,6 +25,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
 
 // prepare_amount() prints the base currency's symbol: the value the other
 // tests define, as the constant is set once for the whole run.
@@ -63,7 +64,7 @@ function account_blocks_test_run($expr)
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
 		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
-		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdSentenceIsMark') as $fn) {
+		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdAccountReferralHtml', '_sdAccountReferralLinkHtml', '_sdSentenceIsMark') as $fn) {
 		$script .= account_blocks_test_function($source, $fn) . "\n";
 	}
 	$script .= 'console.log(JSON.stringify(' . $expr . '));';
@@ -541,7 +542,7 @@ function test_account_blocks_requests_filed_with_the_account_rows()
 	$view = account_blocks_test_requests();
 	pg_support_request_account_shown(71, $view);
 	$rows = pg_sw_list_account_rows('71', array(), '', 'd.m.Y');
-	pg_assert_same(array('account.orders', 'account.requests'), array_keys($rows));
+	pg_assert_same(array('account.orders', 'account.requests', 'account.referrals'), array_keys($rows));
 	pg_assert_same(pg_sw_list_account_request_rows(71, $view)['account.requests'], $rows['account.requests']);
 	pg_assert_same(array(72 => array()), pg_sw_list_account_rows(72, array(), '', 'd.m.Y')['account.requests'], 'another member sees none of them');
 	pg_support_request_account_shown(71, array());
@@ -585,6 +586,208 @@ function test_account_blocks_request_wiring()
 	pg_assert_contains("'l:account.requests': {", $js, 'found by its words');
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
 	pg_assert_contains('pg_support_request_account_shown($user_id, $view);', $account, 'the account read hands its rows on');
+}
+
+// The referral part of a member in one state; a friend's name needs escaping.
+function account_blocks_test_referral($reason, $rows = true, $smallest = '$20.00')
+{
+	$link = ($reason === 'ready') ? 'https://shop.example/?a=R7-AB&x=1' : '';
+
+	return array(
+		'reason'        => $reason,
+		'link'          => $link,
+		'share'         => pg_referral_share_links($link, 'Tea & cups'),
+		'reward_info'   => '$5.00',
+		'smallest_info' => $smallest,
+		'view'          => array('rows' => $rows ? array(
+			array('friend' => 'A. <K>', 'date' => '18.11.2026', 'state' => 'rewarded', 'state_label' => 'Rewarded', 'tone' => 'success', 'amount_info' => '$5.00'),
+			array('friend' => 'M. Y.', 'date' => '02.10.2026', 'state' => 'taken_back', 'state_label' => 'Taken back', 'tone' => 'secondary', 'amount_info' => '$5.00'),
+		) : array(), 'rewarded' => 1, 'taken_back' => 1, 'earned' => 500, 'earned_info' => '$5.00'),
+	);
+}
+
+// The referral section as development printed it.
+function account_blocks_test_referral_as_development_printed(array $part)
+{
+	$reason = (string) ($part['reason'] ?? 'hidden');
+
+	if (!in_array($reason, array('ready', 'no_order', 'affiliate'), true)) {
+		return '';
+	}
+
+	$html = '<div class="pg-sw-referral">';
+
+	if ($reason === 'ready') {
+		$html .= '<p class="mb-2">' . h(lang(array('string' => 'Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.',
+			'vars' => array((string) $part['reward_info']))));
+
+		if ((string) ($part['smallest_info'] ?? '') !== '') {
+			$html .= ' ' . h(lang(array('string' => 'The order must be at least {var:1}.', 'vars' => array((string) $part['smallest_info']))));
+		}
+
+		// Copy selects the box first, so a browser without the clipboard
+		// API still leaves the link ready to copy by hand.
+		$html .= '</p><div class="input-group mb-2">'
+			. '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($part['link']) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
+			. '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
+			. ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
+			. h(lang('Copy')) . '</button></div>';
+
+		if (!empty($part['share'])) {
+			$html .= '<div class="d-flex flex-wrap gap-2 mb-3">';
+
+			foreach ($part['share'] as $share) {
+				$html .= '<a href="' . h($share['url']) . '" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener nofollow">' . h($share['label']) . '</a>';
+			}
+
+			$html .= '</div>';
+		}
+	} elseif ($reason === 'no_order') {
+		$html .= '<p class="mb-3 text-body-secondary">' . h(lang('You can refer friends once you have a completed order.')) . '</p>';
+	} else {
+		$html .= '<p class="mb-3 text-body-secondary">' . h(lang('As an affiliate, share your affiliate link instead: it earns you commission.')) . '</p>';
+	}
+
+	$view = (array) ($part['view'] ?? array());
+
+	if (empty($view['rows'])) {
+		return $html . ($reason === 'ready' ? '<p class="small text-body-secondary mb-0">' . h(lang('No referrals yet.')) . '</p>' : '') . '</div>';
+	}
+
+	// Each total stays whole and the two wrap as items: a separator between
+	// them was left hanging at a line end on a phone.
+	$html .= '<p class="mb-2 d-flex flex-wrap column-gap-3">'
+		. '<span class="text-nowrap">' . h(lang(array('string' => 'Rewards earned: {var:1}', 'vars' => array((int) $view['rewarded'])))) . '</span>'
+		. '<span class="text-nowrap">' . h(lang(array('string' => 'Store credit earned: {var:1}', 'vars' => array((string) $view['earned_info'])))) . '</span></p>'
+		. '<div class="list-group pg-sw-referrals">';
+
+	foreach ($view['rows'] as $row) {
+		$html .= '<div class="list-group-item d-flex justify-content-between align-items-center gap-2">'
+			. '<span><span class="fw-semibold">' . h($row['friend']) . '</span>'
+			. '<span class="text-body-secondary small ms-2">' . h($row['date']) . '</span></span>'
+			. '<span><span class="me-2">' . h($row['amount_info']) . '</span>'
+			. '<span class="badge text-bg-' . h($row['tone']) . '">' . h($row['state_label']) . '</span></span>'
+			. '</div>';
+	}
+
+	return $html . '</div></div>';
+}
+
+// The opened referral part drawn as the widget draws it.
+function account_blocks_test_referral_draw($part)
+{
+	$open = pg_referral_account_open($part);
+	$values = array();
+	foreach ($open['links'] as $token => $value) {
+		$values[$token] = h($value);
+	}
+
+	return account_blocks_test_draw('referral', pg_sw_list_account_referral_rows(7, $part['view']['rows']),
+		array('has_referral' => true, 'can_refer' => ($part['reason'] === 'ready')) + $open['flags'],
+		array('referral_link' => $open['link_box']), $values);
+}
+
+// The opened referral says what the section says, in its classes, whatever
+// the member is told: the link, why there is none, no referral yet.
+function test_account_blocks_referral_part()
+{
+	foreach (array(
+		'ready'           => account_blocks_test_referral('ready'),
+		'no smallest'     => account_blocks_test_referral('ready', true, ''),
+		'ready, none yet' => account_blocks_test_referral('ready', false),
+		'no order'        => account_blocks_test_referral('no_order', false),
+		'no order, rows'  => account_blocks_test_referral('no_order'),
+		'affiliate'       => account_blocks_test_referral('affiliate', false),
+		'affiliate, rows' => account_blocks_test_referral('affiliate'),
+	) as $name => $part) {
+		$old = pg_referral_account_html($part);
+		pg_assert_same(account_blocks_test_referral_as_development_printed($part), $old, $name . ': the section unchanged');
+		$new = account_blocks_test_referral_draw($part);
+		pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), $name . ': the same words');
+		preg_match_all('/class="([^"]*)"/', $old, $m);
+		foreach (array_unique($m[1]) as $class) {
+			pg_assert_same(substr_count($old, 'class="' . $class . '"'), substr_count($new, 'class="' . $class . '"'), $name . ': class ' . $class);
+		}
+		preg_match_all('/href="[^"]*"/', $old, $m);
+		foreach ($m[0] as $href) {
+			pg_assert_contains($href, $new, $name . ': the share link, escaped once');
+		}
+		pg_assert_same(substr_count($old, 'rel="noopener nofollow"'), substr_count($new, 'rel="noopener nofollow"'), $name . ': rel');
+		pg_assert_same(substr_count($old, 'target="_blank"'), substr_count($new, 'target="_blank"'), $name . ': target');
+	}
+	$new = account_blocks_test_referral_draw(account_blocks_test_referral('ready'));
+	pg_assert_contains(pg_referral_account_link_html('https://shop.example/?a=R7-AB&x=1'), $new, 'the link box and its Copy script as the section prints them');
+	pg_assert_same(1, preg_match('#credit\.</span>\s*<span[^>]*> The order must be at least#', $new), 'a space between the two sentences');
+	pg_assert_contains('A. &lt;K&gt;', $new, 'the friend escaped once');
+	$none = account_blocks_test_referral_draw(account_blocks_test_referral('hidden', false));
+	pg_assert_same(false, strpos($none, 'pg_sw_referral_link'), 'no link box without a link');
+	pg_assert_same('', trim(account_blocks_test_draw('referral', array(), array('has_referral' => false))), 'nothing while the programme is off');
+}
+
+// The rows carry the view's words, raw, and are filed with the account's
+// other lists for the member they were read for only.
+function test_account_blocks_referral_rows()
+{
+	$part = account_blocks_test_referral('ready');
+	$rows = pg_sw_list_account_referral_rows('7', $part['view']['rows']);
+	pg_assert_same(array(7), array_keys($rows['account.referrals']), 'filed under the account');
+	$row = $rows['account.referrals'][7][0];
+	pg_assert_same(array_column(pg_sw_list_sources()['account.referrals']['tokens'], 0), array_keys($row), 'exactly the source\'s tokens');
+	pg_assert_same('A. <K>', $row['__referral_friend'], 'raw, escaped once by the pass');
+	pg_referral_account_shown(73, $part['view']['rows']);
+	$filed = pg_sw_list_account_rows(73, array(), '', 'd.m.Y');
+	pg_assert_same($rows['account.referrals'][7], $filed['account.referrals'][73]);
+	pg_assert_same(array(74 => array()), pg_sw_list_account_rows(74, array(), '', 'd.m.Y')['account.referrals'], 'another member sees none of them');
+	pg_referral_account_shown(73, array());
+}
+
+// The editor builds the same part and draws the section as the site does.
+function test_account_blocks_referral_twins()
+{
+	$part = account_blocks_test_referral('ready');
+	$labels = array_column($part['share'], 'label');
+	$drawn = account_blocks_test_run('[_sdAccountPart("referral"), _sdAccountReferralHtml(' . json_encode(array(
+		'link' => $part['link'], 'reward' => $part['reward_info'], 'smallest' => $part['smallest_info'], 'count' => '1', 'earned' => $part['view']['earned_info'],
+		'share' => array_map(function ($s) { return array($s['label'], $s['url']); }, $part['share']),
+	)) . ', ' . json_encode(pg_sw_list_account_referral_rows(7, $part['view']['rows'])['account.referrals'][7]) . ')]');
+	pg_assert_same(4, count($labels), 'the four share links');
+	if ($drawn === null) {
+		return;
+	}
+	pg_assert_true(pg_acct_part('referral') !== array(), 'the referral opens');
+	pg_assert_same(json_decode(json_encode(pg_acct_part('referral')), true), $drawn[0], 'the part');
+	// The canvas box is inert: it runs no Copy script.
+	$old = preg_replace('/ onclick="[^"]*"/', '', pg_referral_account_html($part));
+	pg_assert_same(str_replace('&#039;', "'", $old), $drawn[1], 'the section');
+}
+
+// The list, the values and the conditions are known to the editor.
+function test_account_blocks_referral_wiring()
+{
+	$js = account_blocks_test_source();
+	$from = (int) strpos($js, "\n        'account.referrals': {");
+	pg_assert_true($from > 0, 'the editor knows the list');
+	$block = substr($js, $from, (int) strpos($js, "\n        },", $from) - $from);
+	foreach (pg_sw_list_sources()['account.referrals']['tokens'] as $pair) {
+		pg_assert_contains("['" . $pair[0] . "',", $block, 'the editor offers ' . $pair[0]);
+		pg_assert_contains("\n        " . $pair[0] . ':', $js, 'a sample of ' . $pair[0]);
+	}
+	$open = pg_referral_account_open(account_blocks_test_referral('ready'));
+	foreach (array_keys($open['links']) as $token) {
+		pg_assert_contains("\n            ['" . $token . "',", $js, 'the editor offers ' . $token);
+		pg_assert_same(1, preg_match('/[\s{]' . $token . ': /', $js), 'a sample of ' . $token);
+	}
+	foreach (array_keys($open['flags']) as $flag) {
+		pg_assert_contains("\n            ['" . $flag . "',", $js, 'the editor offers ' . $flag);
+	}
+	pg_assert_contains("\n        'account.referrals': [", $js, 'a second sample row');
+	pg_assert_contains("extra: { listSource: 'account.referrals' }", $js, 'in the palette');
+	pg_assert_contains("'l:account.referrals': {", $js, 'found by its words');
+	pg_assert_contains("out.push(['referral_link',", $js, 'the link box is a section');
+	$defaults = _pg_my_account_extras(false);
+	pg_assert_same(array(), array_diff_key($open['links'], $defaults['links']), 'signed out, every value is there and empty');
+	pg_assert_same(array(), array_diff_key($open['flags'], $defaults['flags']), 'signed out, every condition is known');
+	pg_assert_same('', $defaults['sections']['referral_link']);
 }
 
 // The list rows carry the views' words, raw; the uses under their card.

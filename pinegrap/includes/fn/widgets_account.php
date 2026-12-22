@@ -2066,7 +2066,10 @@ function _pg_acct_staff_url($staff_page_id)
 // (shop sites with the referral programme on: the link, its share links,
 // the referrals and the credit they earned, or why the customer cannot
 // refer yet, pg_referral_account_html()) with flags has_referral and
-// can_refer; section requests (the member's support requests, each linking
+// can_refer; section referral_link: its link box with Copy alone; the values
+// (^^__referral_reward^^, …), share links and flags of the opened section
+// (pg_referral_account_open()), the referrals themselves feeding the list
+// account.referrals (pg_referral_account_shown()); section requests (the member's support requests, each linking
 // to its signed page, pg_support_request_account_html()) with flag
 // has_requests, the same rows feeding the list account.requests
 // (pg_support_request_account_shown()); section volunteering (the member's
@@ -2089,16 +2092,25 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         '__logout_url'              => '',
         '__staff_url'               => '',
         '__referral_url'            => '',
+        '__referral_reward'         => '',
+        '__referral_smallest'       => '',
+        '__referral_count'          => '',
+        '__referral_earned'         => '',
+        '__referral_whatsapp_url'   => '',
+        '__referral_email_url'      => '',
+        '__referral_x_url'          => '',
+        '__referral_facebook_url'   => '',
         '__privacy_request_url'     => '',
     );
     // 'orders' and 'order_view_url': the history's rows and the view order
     // page, for a list of the member's orders (pg_sw_list_account_rows()).
     $out = array('links' => $links, 'sections' => array('order_history' => '', 'subscriptions' => '', 'bookings' => '', 'store_credit' => '',
-                                                        'store_credit_convert' => '', 'tickets' => '', 'referral' => '', 'volunteering' => '', 'requests' => ''),
+                                                        'store_credit_convert' => '', 'tickets' => '', 'referral' => '', 'referral_link' => '', 'volunteering' => '', 'requests' => ''),
                  'flags' => array('has_orders' => false, 'no_orders' => true, 'is_staff' => false, 'has_bookings' => false,
                                   'has_upcoming_bookings' => false, 'has_past_bookings' => false, 'has_store_credit' => false,
                                   'has_store_credit_cards' => false, 'has_subscriptions' => false, 'has_tickets' => false,
-                                  'has_referral' => false, 'can_refer' => false, 'has_volunteering' => false, 'has_requests' => false),
+                                  'has_referral' => false, 'can_refer' => false, 'referral_no_order' => false, 'referral_affiliate' => false,
+                                  'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
                  'volunteering' => array());
@@ -2201,6 +2213,13 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $out['flags']['has_referral'] = $referral['has'];
         $out['flags']['can_refer'] = $referral['can'];
         $out['links']['__referral_url'] = $referral['link'];
+        if ($referral['has']) {
+            $open = pg_referral_account_open($referral['part']);
+            $out['links'] = $open['links'] + $out['links'];
+            $out['flags'] = $open['flags'] + $out['flags'];
+            $out['sections']['referral_link'] = $open['link_box'];
+            pg_referral_account_shown($viewer['id'], $referral['part']['view']['rows']);
+        }
     }
     return $out;
 }
@@ -2243,8 +2262,10 @@ function pg_acct_order_history_html($rows, $linked, $totals)
  * action forms drawn by the section's own builder, with the form token),
  * the store credit on account.store_credit and its orders (the points
  * conversion form stays the section's own, store_credit_convert), the
- * tickets on account.tickets and the support requests on account.requests,
- * in the markup and words the sections print. Empty for any other section.
+ * tickets on account.tickets, the support requests on account.requests and
+ * the referral programme on its values and account.referrals (the link box
+ * with its Copy script stays the section's own, referral_link), in the
+ * markup and words the sections print. Empty for any other section.
  *
  * @param string $section
  * @return array tree nodes
@@ -2422,6 +2443,52 @@ function pg_acct_part($section)
                         $when('__request_last_answer', 'empty'))),
                 ), $tones('', '__request_state_label', '__request_tone', array('success', 'warning', 'secondary'))),
             )))));
+    }
+    if ($section === 'referral') {
+        $if = function ($flag) {
+            return array('_bindings' => array('eo_visible_if' => $flag));
+        };
+        $share = function ($label, $token) {
+            return pg_sw_part_el('a', 'btn btn-sm btn-outline-secondary', $label, array('text' => $label, 'href' => '#', '_bindings' => array('href' => $token),
+                '_attrs' => array(array('name' => 'target', 'value' => '_blank'), array('name' => 'rel', 'value' => 'noopener nofollow'))));
+        };
+        return array(pg_sw_part_el('div', 'pg-sw-referral', lang('Refer a friend'), $if('has_referral'), array(
+            pg_sw_part_el('p', 'mb-2', lang('Reward'), $if('can_refer'), array(
+                pg_sw_part_sentence('span', '', lang('Reward'), lang('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.'), '__referral_reward'),
+                // Its own space before it: the canvas draws none between two elements.
+                pg_sw_part_sentence('span', '', lang('Smallest order'), ' ' . lang('The order must be at least {var:1}.'), '__referral_smallest',
+                    $when('__referral_smallest', 'not_empty')),
+            )),
+            // The link box is the section's own: its Copy button runs a script.
+            pg_sw_part_el('div', 'input-group mb-2', lang('Your referral link'), array('_bindings' => array('section' => 'referral_link'))),
+            pg_sw_part_el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Share links'), $if('can_refer'), array(
+                $share(lang('WhatsApp'), '__referral_whatsapp_url'),
+                $share(lang('E-mail'), '__referral_email_url'),
+                $share(lang('X'), '__referral_x_url'),
+                $share(lang('Facebook'), '__referral_facebook_url'),
+            )),
+            pg_sw_part_el('p', 'mb-3 text-body-secondary', lang('No completed order yet'),
+                array('text' => lang('You can refer friends once you have a completed order.')) + $if('referral_no_order')),
+            pg_sw_part_el('p', 'mb-3 text-body-secondary', lang('Affiliate'),
+                array('text' => lang('As an affiliate, share your affiliate link instead: it earns you commission.')) + $if('referral_affiliate')),
+            pg_sw_part_el('p', 'mb-2 d-flex flex-wrap column-gap-3', lang('Totals'), $if('has_referrals'), array(
+                pg_sw_part_sentence('span', 'text-nowrap', lang('Rewards earned'), lang('Rewards earned: {var:1}'), '__referral_count'),
+                pg_sw_part_sentence('span', 'text-nowrap', lang('Store credit earned'), lang('Store credit earned: {var:1}'), '__referral_earned'),
+            )),
+            pg_sw_part_el('div', 'list-group pg-sw-referrals', lang('Referrals of the member'), $if('has_referrals'), array($list('account.referrals', array(
+                pg_sw_part_el('div', 'list-group-item d-flex justify-content-between align-items-center gap-2', lang('Referral'), array(), array(
+                    pg_sw_part_el('span', '', lang('Heading'), array(), array(
+                        $bound('span', 'fw-semibold', lang('Friend (initials)'), '__referral_friend'),
+                        $bound('span', 'text-body-secondary small ms-2', lang('Date'), '__referral_date'),
+                    )),
+                    pg_sw_part_el('span', '', lang('Amount'), array(), array_merge(
+                        array($bound('span', 'me-2', lang('Amount'), '__referral_amount')),
+                        $tones('', '__referral_state_label', '__referral_tone', array('success', 'secondary'))
+                    )),
+                )),
+            )))),
+            pg_sw_part_el('p', 'small text-body-secondary mb-0', lang('No referrals yet.'), array('text' => lang('No referrals yet.')) + $if('no_referrals')),
+        )));
     }
     return array();
 }

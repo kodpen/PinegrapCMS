@@ -17,7 +17,6 @@ description: Second census (2026-12-21) of system widget parts the canvas draws 
 
 ## Which My Account parts have no rule keeping them?
 No converter; each is a per-member list, as the opened `order_history` is.
-- `referral` (`pg_referral_account_html()`): the reward sentence, the link box with Copy, share links, a reason line, two totals, the referral rows (friend, date, amount, badge), "No referrals yet.". No list source. One step.
 - `volunteering` (`pg_volunteer_page_html()`), a card a programme: name, state note, My next shifts, Shifts for you, hours, My documents, call settings, pause and leave. `account.volunteering` lists only the next shifts; every button is a form with its token, kept by rule. Several steps.
 
 ## Which shop parts have no rule keeping them?
