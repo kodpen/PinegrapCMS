@@ -194,3 +194,19 @@ function test_workspace_my_tasks_views_hunt_refused_mark_done_reads_the_list_aga
 	pg_assert_contains("if (error && (error.field !== undefined)) {\n", $refused, 'the server\'s refusal, not a lost connection');
 	pg_assert_contains('again();', $refused);
 }
+
+// Mark done by keyboard in "With a notification" put the focus on a row of
+// the list under it; a row opened there left the page with no focus at all,
+// so closing the task sent a keyboard back to the page's start.
+function test_workspace_my_tasks_views_hunt_notification_group_keeps_the_focus()
+{
+	pg_assert_contains("noticed: !!node.closest('.ws-mt-noticed')", workspace_my_tasks_views_hunt_test_function('doneMark'));
+	pg_assert_contains('restoreFocus(box, true);', workspace_my_tasks_views_hunt_test_function('noticed'));
+	pg_assert_same(2, substr_count(workspace_my_tasks_views_hunt_test_function('list'), 'restoreFocus(box, false);'));
+	pg_assert_contains('wanted.noticed !== inNoticed', workspace_my_tasks_views_hunt_test_function('restoreFocus'));
+
+	$read = workspace_my_tasks_views_hunt_test_function('read');
+
+	pg_assert_contains('passFocus(node, id);', $read);
+	pg_assert_true(strpos($read, 'passFocus(node, id);') < strpos($read, 'node.parentNode.removeChild(node);'), 'before the row goes');
+}

@@ -84,7 +84,7 @@
 
                 function again() {
                     if (focused) {
-                        refocus = { at: rowPlace(node), until: Date.now() + 10000 };
+                        refocus = { at: rowPlace(node), until: Date.now() + 10000, noticed: !!node.closest('.ws-mt-noticed') };
                     }
 
                     onChange();
@@ -133,14 +133,19 @@
 
     // After a Mark done: the focus, lost with the old rows, goes to the row
     // that took the done one's place (the last one when it was the last).
-    // Only while nothing else has taken the focus meanwhile.
-    function restoreFocus(box) {
+    // Only while nothing else has taken the focus meanwhile. inNoticed says
+    // the rows are those of "With a notification", which keep their own.
+    function restoreFocus(box, inNoticed) {
         var wanted = refocus;
         var active = document.activeElement;
 
+        if (!wanted || (wanted.noticed !== inNoticed)) {
+            return;
+        }
+
         refocus = null;
 
-        if (!wanted || (wanted.at < 0) || (Date.now() > wanted.until) || (active && (active !== document.body) && document.body.contains(active))) {
+        if ((wanted.at < 0) || (Date.now() > wanted.until) || (active && (active !== document.body) && document.body.contains(active))) {
             return;
         }
 
@@ -307,6 +312,7 @@
                 var rows = box.querySelector('.ws-mt-rows');
                 var count = box.querySelector('.pg-group-label-count');
 
+                passFocus(node, id);
                 node.parentNode.removeChild(node);
 
                 if (count) {
@@ -396,7 +402,7 @@
                 box.appendChild(row(task, h, parts, onChange));
             });
             container.appendChild(box);
-            restoreFocus(box);
+            restoreFocus(box, false);
 
             return;
         }
@@ -425,7 +431,7 @@
         });
 
         container.appendChild(box);
-        restoreFocus(box);
+        restoreFocus(box, false);
     }
 
     // The group "With a notification" over the list, in List and in Board:
@@ -444,6 +450,25 @@
 
         box.appendChild(group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed));
         pane.appendChild(box);
+        restoreFocus(box, true);
+    }
+
+    // A row of the group is about to go while it holds the focus: the next
+    // row of the group takes it, else the one before, else the task's own
+    // row or card under the group, so closing the task comes back there.
+    function passFocus(node, id) {
+        if (!node.contains(document.activeElement)) {
+            return;
+        }
+
+        var next = node.nextElementSibling || node.previousElementSibling
+            || Array.prototype.filter.call(document.querySelectorAll('.ws-mt-row[data-ws-task="' + id + '"], [data-ws-cb-card="task:' + id + '"]'), function (other) {
+                return (other !== node) && (other.offsetParent !== null);
+            })[0];
+
+        if (next) {
+            next.focus({ preventScroll: true });
+        }
     }
 
     // The line above the groups that adds a task: a title and Enter make a
