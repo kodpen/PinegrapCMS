@@ -344,6 +344,36 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
     return '';
 }
 
+/**
+ * Why a new submission may not take these rows: each Record rows field
+ * answered is laid against $refuse. Pure but for $refuse.
+ *
+ * @param array    $fields  the form's fields: id, name
+ * @param array    $answers field name => text
+ * @param array    $kinds   pg_coll_field_kinds()
+ * @param callable $refuse  (value, rows page id, field id, name) => why not, or ''
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_form_rows_refusal($fields, $answers, $kinds, $refuse)
+{
+    foreach ((array) $fields as $field) {
+        $id = (int) $field['id'];
+        $name = (string) $field['name'];
+
+        if (!array_key_exists($name, (array) $answers) || !pg_coll_is_rows_field($id, $kinds)) {
+            continue;
+        }
+
+        $refusal = (string) call_user_func($refuse, $answers[$name], (int) $kinds[$id]['reference_page_id'], $id, $name);
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+    }
+
+    return '';
+}
+
 /* ---------------------------------------------------------------------------
    Rights and checks
    --------------------------------------------------------------------------- */
@@ -681,7 +711,28 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return pg_submitted_form_field_writable($field, true);
     });
 
-    return ws_ai_agenda_form_answers_refusal($fields, (array) ($values['answers'] ?? array()), !array_key_exists('complete', $values) || !empty($values['complete']));
+    $answers = (array) ($values['answers'] ?? array());
+    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']));
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    // A rows field takes only records no other record keeps, of a form the
+    // person may edit: a new record takes over nobody's rows.
+    return ws_ai_agenda_form_rows_refusal($fields, $answers, pg_coll_field_kinds((int) $form['page_id']), function ($value, $page_id, $field_id, $name) use ($viewer) {
+        if (trim((string) $value) === '') {
+            return '';
+        }
+
+        $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
+
+        if (!is_numeric($folder) || !pg_folder_edit_access((int) $folder, (int) $viewer['id'], (int) $viewer['role'])) {
+            return lang('Access denied.');
+        }
+
+        return pg_coll_rows_outside_refusal($value, $page_id, 0, $field_id, $name);
+    });
 }
 
 /**

@@ -207,3 +207,25 @@ function test_ws_ai_agenda_booking_confirmed_needs_its_customer()
 	pg_assert_same('', ws_ai_agenda_booking_customer_refusal(array('name' => 'Ada', 'phone' => '0555') + $hold, 'confirmed'), 'a name and a phone');
 	pg_assert_contains('ws_ai_agenda_booking_customer_refusal(', pg_test_function_source('ws_ai_agenda_check'), 'asked at the proposal and the approval');
 }
+
+// A new submission takes over no row another record keeps.
+function test_ws_ai_agenda_form_rows_refusal()
+{
+	$fields = array(array('id' => 4, 'name' => 'title'), array('id' => 5, 'name' => 'lines'));
+	$kinds = array(5 => array('kind' => 'rows', 'reference_page_id' => 9));
+	$asked = array();
+	$refuse = function ($value, $page_id, $field_id, $name) use (&$asked) {
+		$asked[] = array($value, $page_id, $field_id, $name);
+
+		return 'kept elsewhere';
+	};
+
+	pg_assert_same('', ws_ai_agenda_form_rows_refusal($fields, array('title' => 'A'), $kinds, $refuse), 'a plain text');
+	pg_assert_same(array(), $asked, 'is not asked');
+	pg_assert_same('kept elsewhere', ws_ai_agenda_form_rows_refusal($fields, array('title' => 'A', 'lines' => 'ABC123'), $kinds, $refuse), 'a rows field is');
+	pg_assert_same(array(array('ABC123', 9, 5, 'lines')), $asked, 'with its rows collection');
+
+	$check = pg_test_function_source('ws_ai_agenda_form_check');
+	pg_assert_contains('ws_ai_agenda_form_rows_refusal(', $check, 'the check asks it');
+	pg_assert_contains('pg_coll_rows_outside_refusal(', $check, 'by the rule of the API');
+}
