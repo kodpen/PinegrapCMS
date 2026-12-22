@@ -1295,7 +1295,7 @@ function pg_submitted_form_store_upload($field, $user_id)
                 '0',
                 '1',
                 UNIX_TIMESTAMP())";
-    db_q($query, array((string) $file_name, (string) $field['upload_folder_id'], (string) $file_extension, (string) $file_size, (string) $user_id)) or output_error('Query failed.');
+    db_q($query, array((string) $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), (string) $file_extension, (string) $file_size, (string) $user_id)) or output_error('Query failed.');
 
     return mysqli_insert_id(db::$con);
 }

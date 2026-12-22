@@ -521,7 +521,7 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
 
             $dot = mb_strrpos($file_name, '.');
             db_q("INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp) VALUES (?, ?, ?, ?, 0, '0', '1', UNIX_TIMESTAMP())", array(
-                $file_name, (string) $field['upload_folder_id'], ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', (string) (int) ($files[$id]['size'] ?? 0)));
+                $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', (string) (int) ($files[$id]['size'] ?? 0)));
             $file_id = (int) mysqli_insert_id(db::$con);
             db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
             db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']));
