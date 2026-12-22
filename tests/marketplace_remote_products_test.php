@@ -187,3 +187,12 @@ function test_marketplace_remote_products_read_start_restarts_with_a_new_run()
 	pg_assert_contains('list($page, $run) = mp_remote_products_read_start(',
 		remote_products_test_source('marketplace_products.php'), 'the screen\'s read takes it');
 }
+
+function test_remote_products_shop_name_keeps_a_less_than_sign()
+{
+	pg_assert_same('Cable <5 m, red', mp_remote_products_shop_name(array('short_description' => 'Cable <5 m, red', 'title' => 'x', 'name' => 'C5')), 'a measure is part of the name');
+	pg_assert_same('Mocha & Chair', mp_remote_products_shop_name(array('short_description' => '<p>Mocha &amp; <b>Chair</b></p>')), 'an editor\'s markup goes, entities are read');
+	pg_assert_same('Page title', mp_remote_products_shop_name(array('short_description' => '<br>', 'title' => 'Page title', 'name' => 'C5')), 'an empty name falls to the title');
+	pg_assert_same('C5', mp_remote_products_shop_name(array('short_description' => '', 'title' => '', 'name' => 'C5')), 'then to the code');
+	pg_assert_same('', mp_remote_products_shop_name(array('name' => 'C5'), false));
+}

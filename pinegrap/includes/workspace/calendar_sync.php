@@ -906,6 +906,28 @@ function ws_calsync_read_graph($state, $connection_id, $since, $until, $timezone
 }
 
 /**
+ * A task's due date, and its time where it has one, as the Site Log keeps
+ * it: in the site's date order and clock. The line is read on later days,
+ * when "Tomorrow" (ws_task_due_label()) would name another day. Pure.
+ *
+ * @param array|null $task due_date (Y-m-d), due_time (H:i or H:i:s, may be empty)
+ * @return string
+ */
+function ws_calsync_due_text($task)
+{
+    $due = (string) ($task['due_date'] ?? '');
+    $time = (string) ($task['due_time'] ?? '');
+
+    if (($due === '') || ($due === '0000-00-00')) {
+        return lang('No due date');
+    }
+
+    return ($time !== '')
+        ? pg_short_time_text(strtotime($due . ' ' . $time))
+        : pg_short_time_text(strtotime($due . ' 12:00:00'), 'date');
+}
+
+/**
  * Writes one move made in the calendar to its task, through the task
  * drawer's own check, as the person who owns the calendar.
  *
@@ -942,7 +964,7 @@ function ws_calsync_apply_move($viewer, $user, $task_id, $when)
 
     log_activity(lang(array(
         'string' => 'moved workspace task {var:1} to {var:2} from their calendar',
-        'vars'   => array(ws_task_number($task['id']), ws_task_due_label($after)),
+        'vars'   => array(ws_task_number($task['id']), ws_calsync_due_text($after)),
     )), (string) ($user['username'] ?? ''));
 
     // The task's card in its channel is drawn again where it is open.
