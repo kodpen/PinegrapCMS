@@ -1182,7 +1182,9 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
         $asker = ws_viewer((array) pg_load_user_row((int) $approval['created_by']));
         $app_id = ws_message_app_id($approval['message_id']);
 
-        if ($asker['member'] && ws_can_post_channel($asker, $channel)) {
+        // A disabled account keeps its role and rights, so it is still a
+        // member here; nothing is written in its name.
+        if ($asker['member'] && !pg_user_id_is_disabled((int) $approval['created_by']) && ws_can_post_channel($asker, $channel)) {
             $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $approval['message_id'], 'app_id' => $app_id));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
