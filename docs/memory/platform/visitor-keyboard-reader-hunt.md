@@ -25,8 +25,8 @@ module: consent, course_blocks
 - Designed forms (names, a refused send focuses the first bad field and names its error), the date box, phone menu, search suggestions, designed calendar, knowledge base votes, likes, comment edit, saved items, password strength; booking up to the choice of a day.
 
 ## What was left?
-- `bug` issues: the starter design draws no focus ring; the classic comment form's fields and the classic calendar's lists have no name; booking drops the focus when the pressed time was taken meanwhile.
+- `bug` issues: the starter design draws no focus ring and its icon links have no name; the classic comment form's fields and the classic calendar's lists have no name; booking drops the focus when the pressed time was taken meanwhile.
 - A signature is drawn with a pointer only: no keyboard way exists.
-- Not walked: pictures enlarged from a photo gallery (no album on the sandbox), site chat, a completed booking, the account pages.
+- Not walked: pictures enlarged from a photo gallery (no album on the sandbox), site chat, a completed booking; of the account pages only My Account and the address form.
 
 Related: docs/memory/platform/cookie-consent-notice.md, docs/memory/designer/designer-save-publish-focus.md
