@@ -60,7 +60,8 @@ $ws_card = ws_mail_settings_card('', $ws_viewer, $ws_form);
 
 if ($ws_card !== '') {
     $pg_settings_cards[] = $ws_card;
-    $pg_settings_modals[] = ws_mail_eml_pane_form() . pg_settings_release_field('pgset-ws-mail-eml-form');
+    $pg_settings_modals[] = ws_mail_eml_pane_form();
+    $pg_settings_modals[count($pg_settings_modals) - 1] .= pg_settings_release_field('pgset-ws-mail-eml-form');
 
     foreach (ws_mail_settings_boxes() as $ws_box) {
         $pg_settings_modals[] = ws_settings_mail_drawer($ws_box, $ws_viewer, $ws_form, !empty($pg_settings_in_dialog));
