@@ -48,3 +48,12 @@ function test_erp_invoice_mail_answers_in_its_card()
 	pg_assert_contains('$output_mail_result . $output_mail_form', substr($page, (int) $card, 500), 'drawn above the form');
 	pg_assert_contains("((\$output_mail === '') ? \$output_mail_result : '')", $page, 'at the top when there is no card');
 }
+
+// On a phone the Recipient cell was squeezed to a few letters by the table's
+// auto layout; it keeps a width and the table scrolls sideways.
+function test_erp_invoice_mail_recipient_keeps_a_width()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+
+	pg_assert_contains('<td class="text-break" style="min-width:14rem">\' . h((string) $mail[\'to_address\'])', $page);
+}
