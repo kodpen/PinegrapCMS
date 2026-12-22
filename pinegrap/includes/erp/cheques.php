@@ -189,17 +189,13 @@ function erp_cheque_bounced_allocations($cheque)
 }
 
 /**
- * The register, soonest due first.
+ * The WHERE of the register, over erp_cheques c and its account a.
  *
  * @param array $filters  direction ('received'|'given'|''), status, search
- * @return array
+ * @return string
  */
-function erp_cheque_rows($filters = array())
+function erp_cheque_where_sql($filters)
 {
-    if (!erp_cheques_ready()) {
-        return array();
-    }
-
     $where = array('1 = 1');
 
     if (in_array((string) ($filters['direction'] ?? ''), array('received', 'given'), true)) {
@@ -219,12 +215,59 @@ function erp_cheque_rows($filters = array())
         $where[] = "(c.serial_no LIKE " . $like . " OR c.drawer LIKE " . $like . " OR c.bank_name LIKE " . $like . " OR a.title LIKE " . $like . ")";
     }
 
+    return implode(' AND ', $where);
+}
+
+/**
+ * The register's order: what is still open first, soonest due first, then
+ * the closed ones, latest due first, so a list that is cut loses the oldest.
+ * Pure.
+ *
+ * @return string
+ */
+function erp_cheque_order_sql()
+{
+    $open = "c.status IN ('portfolio', 'deposited', 'given')";
+
+    return "(" . $open . ") DESC, IF(" . $open . ", c.due_date, NULL) ASC, c.due_date DESC, c.id DESC";
+}
+
+/**
+ * The register, in erp_cheque_order_sql()'s order.
+ *
+ * @param array $filters  direction ('received'|'given'|''), status, search, limit
+ * @return array
+ */
+function erp_cheque_rows($filters = array())
+{
+    if (!erp_cheques_ready()) {
+        return array();
+    }
+
     return (array) db_items("SELECT c.*, a.title AS account_title
         FROM erp_cheques c
         LEFT JOIN erp_accounts a ON a.id = c.account_id
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY (c.status IN ('portfolio', 'deposited', 'given')) DESC, c.due_date ASC, c.id DESC
-        LIMIT 500");
+        WHERE " . erp_cheque_where_sql($filters) . "
+        ORDER BY " . erp_cheque_order_sql() . "
+        LIMIT " . max(1, (int) ($filters['limit'] ?? 500)));
+}
+
+/**
+ * How many cheques and notes the filters match, drawn or not.
+ *
+ * @param array $filters  as erp_cheque_rows()
+ * @return int
+ */
+function erp_cheque_count($filters = array())
+{
+    if (!erp_cheques_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*)
+        FROM erp_cheques c
+        LEFT JOIN erp_accounts a ON a.id = c.account_id
+        WHERE " . erp_cheque_where_sql($filters));
 }
 
 /**
