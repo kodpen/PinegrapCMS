@@ -10,7 +10,7 @@ description: Channel Board tab look (BM3 #11670): the four figures as filters, c
 - Counted on the server, pure: `ws_channel_board_figures()` and helpers (channel_board.php), `tests/workspace_channel_board_figures_test.php`; they count what the toolbar lets through.
 - A figure is a button (aria-pressed, `active` in a subtle fill): it narrows both views to its tasks (`figure` of `ws_channel_board` and `ws_channel_tasks`, `ws_channel_board_figure_filter()` / `ws_channel_board_list_figure()`) in every grouping, never switching it; a second press clears it. The other figures keep their counts.
 - "Done in the last 7 days" (`workspace-channel-board-done-figure.md`): By person / By label put its tasks in their person's / label's columns; By date draws one column "Done" in place of the date columns.
-- The List view reads them alone with `figures_only=1`. A figure looks past open / closed in the List view: `ws_channel_board_list_read()` reads the open tasks for Open, Due this week and Overdue, the done tasks changed in the last 7 days for Done, each up to the board's 500 (#12453; before, a long channel's Done list held fewer tasks than its figure).
+- The List view reads them alone with `figures_only=1`. A figure looks past open / closed in the List view: `ws_channel_board_list_read()` reads the open tasks for Open, Due this week and Overdue, the done tasks changed in the last 7 days for Done, each up to the board's 500, as the List without a figure is (#12453).
 - Under 576 px they are one row that scrolls sideways.
 
 ## How is a column drawn?

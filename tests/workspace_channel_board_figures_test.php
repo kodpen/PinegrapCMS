@@ -153,9 +153,9 @@ function test_workspace_channel_board_list_read()
 {
 	$now = ws_board_figures_test_now();
 
-	pg_assert_same(array('status' => 'open'), ws_channel_board_list_read('', 'open', $now), 'no figure: the status chosen, the list\'s own limit');
-	pg_assert_same(array('status' => 'all'), ws_channel_board_list_read('nope', 'all', $now), 'an unknown figure is none');
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('', 'open', $now), 'no figure: the status chosen, as many tasks as the board');
+	pg_assert_same(array('status' => 'all', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('nope', 'all', $now), 'an unknown figure is none');
 	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('overdue', 'closed', $now), 'an open figure reads the open tasks, past the closed chosen');
 	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('week', 'open', $now));
-	pg_assert_same(array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400)), ws_channel_board_list_read('done', 'open', $now), 'done reads the tasks done and changed within the seven days, not the 200 the list ends at');
+	pg_assert_same(array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400)), ws_channel_board_list_read('done', 'open', $now), 'done reads the tasks done and changed within the seven days');
 }

@@ -327,11 +327,10 @@ function ws_channel_board_date_columns($cards, $figure, $today)
 }
 
 /**
- * What the List view reads for a figure chosen above it: the statuses that
- * figure can hold (it looks past the open or closed chosen) and the board's
- * own limit; "done" also only the tasks changed within its days, as a task
- * is changed when it is finished. Without a figure the status chosen and
- * the list's own limit. Pure.
+ * What the List view reads, up to the board's own limit: the status chosen,
+ * or for a figure chosen above it the statuses that figure can hold (it
+ * looks past the open or closed chosen); "done" also only the tasks changed
+ * within its days, as a task is changed when it is finished. Pure.
  *
  * @param string $figure a key of ws_channel_board_figure_keys(), or ''
  * @param string $status the List view's choice: open, closed or all
@@ -341,7 +340,7 @@ function ws_channel_board_date_columns($cards, $figure, $today)
 function ws_channel_board_list_read($figure, $status, $now)
 {
     if (!in_array((string) $figure, ws_channel_board_figure_keys(), true)) {
-        return array('status' => (string) $status);
+        return array('status' => (string) $status, 'limit' => WS_CHANNEL_BOARD_READ_LIMIT);
     }
 
     if ($figure !== 'done') {
@@ -349,6 +348,32 @@ function ws_channel_board_list_read($figure, $status, $now)
     }
 
     return array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => (int) $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400));
+}
+
+/**
+ * The tasks of the Board tab's List view, and of the Tasks tab of a room
+ * without a board, narrowed as the board is. Everything but the figure
+ * narrows the read itself, so the limit counts only the tasks asked for.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $options status (open, closed or all), q, priority, person (a
+ *                       user id, -1 nobody), mine, label (a label id, -1 the
+ *                       tasks without one), figure
+ * @return array[] briefs
+ */
+function ws_channel_board_list($viewer, $channel, $options)
+{
+    $figure = (string) ($options['figure'] ?? '');
+
+    return ws_channel_board_list_figure(ws_tasks_list($viewer, ws_channel_board_list_read($figure, (string) ($options['status'] ?? 'all'), time()) + array(
+        'scope'      => 'channel',
+        'channel_id' => (int) $channel['id'],
+        'search'     => (string) ($options['q'] ?? ''),
+        'priority'   => (string) ($options['priority'] ?? ''),
+        'people'     => array((int) ($options['person'] ?? 0), !empty($options['mine']) ? (int) $viewer['id'] : 0),
+        'label'      => (int) ($options['label'] ?? 0),
+    )), $figure);
 }
 
 /**
