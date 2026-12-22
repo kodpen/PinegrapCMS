@@ -254,7 +254,8 @@ function ws_flow_variable_alone($text)
 
 /**
  * bad_reference for each box that reads a variable the flow does not
- * declare, once per box and name. Pure.
+ * declare, or puts a text variable into an address, which takes numbers
+ * only, once per box and name. Pure.
  *
  * @param array $nodes     node id => box
  * @param array $variables ws_flow_variables_normalize()
@@ -263,11 +264,17 @@ function ws_flow_variable_alone($text)
  */
 function ws_flow_variable_reference_problems($nodes, $variables, $names)
 {
-    $declared = array_flip(array_column($variables, 'name'));
+    $declared = array_column($variables, 'kind', 'name');
+    $steps = function_exists('ws_step_kinds') ? ws_step_kinds() : array();
     $problems = array();
 
     foreach ($nodes as $id => $node) {
         $read = array();
+        $in_address = array();
+
+        foreach ($steps[$node['kind']]['urls'] ?? array() as $key) {
+            $in_address = array_merge($in_address, ws_flow_variable_names_read((string) ($node['config'][$key] ?? '')));
+        }
 
         foreach (ws_flow_node_texts($node) as $text) {
             $read = array_merge($read, ws_flow_variable_names_read($text));
@@ -276,6 +283,8 @@ function ws_flow_variable_reference_problems($nodes, $variables, $names)
         foreach (array_unique($read) as $name) {
             if (!isset($declared[$name])) {
                 $problems[] = ws_flow_problem('bad_reference', (string) $id, null, lang(array('string' => 'The box {var:1} reads the variable {var:2}, which the flow does not declare.', 'vars' => array($names[(string) $id] ?? ws_flow_box_name($node), $name))));
+            } elseif (($declared[$name] === 'text') && in_array($name, $in_address, true)) {
+                $problems[] = ws_flow_problem('bad_reference', (string) $id, null, lang(array('string' => 'The box {var:1} puts {var:2} into its address, which takes only a number.', 'vars' => array($names[(string) $id] ?? ws_flow_box_name($node), lang('Variables') . ' › ' . $name))));
             }
         }
     }

@@ -1760,8 +1760,8 @@ function ws_step_url_host_refs($url)
 }
 
 /**
- * A webhook address with the values of its run filled into its path or
- * query (decision #3410): each must be digits only and goes in
+ * A webhook address with the values of its run and the flow's variables
+ * filled into its path or query (decision #3410): each must be digits only and goes in
  * URL-encoded. A value in the scheme or host, or one that is not digits
  * (a text, a negative or decimal number, a box that did not run), is the
  * error, and that reference is filled in empty. Pure.
@@ -1779,10 +1779,7 @@ function ws_step_url_fill($url, $values)
     }
 
     $error = '';
-    $filled = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, &$error) {
-        // A fallback stands in for an empty value and obeys the same rule.
-        $value = ws_step_value_of($match, $values);
-
+    $take = function ($match, $value) use (&$error) {
         if (!preg_match('/^[0-9]+$/', $value)) {
             if ($error === '') {
                 $error = lang(array('string' => 'The address takes only a whole number for {var:1}, and the run gave none.', 'vars' => $match[0]));
@@ -1792,6 +1789,18 @@ function ws_step_url_fill($url, $values)
         }
 
         return rawurlencode($value);
+    };
+
+    // A fallback stands in for an empty value and obeys the same rule. A
+    // value put in is digits only, so none is read again as a reference.
+    if (defined('WS_FLOW_VARIABLE_PATTERN')) {
+        $url = (string) preg_replace_callback(WS_FLOW_VARIABLE_PATTERN, function ($match) use ($values, $take) {
+            return $take($match, ws_flow_variables_fill($match[0], $values, ''));
+        }, $url);
+    }
+
+    $filled = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, $take) {
+        return $take($match, ws_step_value_of($match, $values));
     }, $url);
 
     return array('url' => $filled, 'error' => $error);

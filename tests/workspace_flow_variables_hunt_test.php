@@ -125,3 +125,31 @@ function test_workspace_flow_variables_hunt_typed_numbers()
 		pg_assert_same('1500', ws_flow_variable_value('number', '1,500'));
 	});
 }
+
+// A webhook's address takes a variable in its path or query as it takes a
+// value of the run: digits only, never as the braces it is written with.
+function test_workspace_flow_variables_hunt_webhook_address()
+{
+	$values = array(WS_FLOW_VARIABLES_KEY => array('page' => '12', 'rate' => '1.5', 'city' => 'Ankara'), 'post_1' => array('message_id' => '7'));
+
+	pg_assert_same(array('url' => 'https://example.com/12?m=7', 'error' => ''), ws_step_url_fill('https://example.com/{{var.page}}?m={{node.post_1.message_id}}', $values));
+	pg_assert_same(array('url' => 'https://example.com/3', 'error' => ''), ws_step_url_fill('https://example.com/{{var.gone|3}}', $values), 'its fallback');
+
+	foreach (array('rate', 'city', 'gone') as $name) {
+		pg_assert_true(ws_step_url_refusal('webhook', array('url' => 'https://example.com/{{var.' . $name . '}}'), $values) !== '', $name . ' is no whole number');
+	}
+
+	pg_assert_true(ws_step_url_fill('https://{{var.page}}.example.com/', $values)['error'] !== '', 'never in the host');
+
+	$codes = function ($name) {
+		$graph = ws_flow_graph_normalize(array(
+			'nodes'     => array(array('id' => 'call', 'kind' => 'webhook', 'config' => array('url' => 'https://example.com/{{var.' . $name . '}}', 'format' => 'generic'))),
+			'variables' => array(array('name' => 'page', 'kind' => 'number'), array('name' => 'city', 'kind' => 'text')),
+		));
+
+		return array_column(ws_flow_variable_reference_problems(array('call' => $graph['nodes'][0]), $graph['variables'], array()), 'code');
+	};
+
+	pg_assert_same(array(), $codes('page'));
+	pg_assert_same(array('bad_reference'), $codes('city'), 'a text variable is named before the flow is published');
+}
