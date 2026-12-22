@@ -7176,6 +7176,11 @@ nav.buttons.navigation .btn:is(:disabled, .disabled) {
 .dz-remove:focus-visible {
   opacity: 1;
 }
+@media (hover: none) {
+  .dz-remove {
+    opacity: 1;
+  }
+}
 
 /* A code field drawn by pg_code_editor_attach(): the facade's editor in a
    textarea's place. Without a height it grows with the text up to most of
@@ -11407,6 +11412,22 @@ button.no-popover:focus-visible {
   #button_bar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
   .pg-list-table :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
     font-size: var(--pg-text-field-touch);
+  }
+}
+/* The same for the fields of a record screen, a dialog, a drawer and the
+   settings window. The first selector outranks .pg-input-sm and a field's
+   own size under two classes, which stand later in the sheet; the second
+   outranks the 32px row fields of a settings pane, whose rule weighs an id.
+   The line stays as high as at 14px, so a field keeps its box in its row. */
+@media (pointer: coarse) {
+  :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  :is(.pg-settings-body, #pg_settings_sections) .pg-input:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
+    font-size: var(--pg-text-field-touch);
+  }
+  :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select),
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
+    line-height: 1.25;
   }
 }
 
@@ -16650,6 +16671,12 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-group-title:hover .ws-group-more,
 .ws-group-more:focus-visible {
   opacity: .85;
+}
+/* A finger cannot point at the group first. */
+@media (hover: none) {
+  .ws-group-more {
+    opacity: .85;
+  }
 }
 /* An empty group's one quiet line (.ws-group-empty-line); while a channel
    is dragged it is the drop place, the dashed frame of .ws-drop-into. */
@@ -26455,6 +26482,16 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-board-add:hover {
   background: var(--pg-bg-2);
 }
+/* A finger cannot point at the day first; the day's first item leaves the
+   corner to the "+" that now stays there. */
+@media (hover: none) {
+  .ws-board-add {
+    opacity: 1;
+  }
+  .ws-board-cell > .ws-board-item:first-child {
+    width: calc(100% - 1.3rem);
+  }
+}
 /* The plan board's legend dots. Not .ws-swatch: that is the colour picker's
    button (above), and a second rule under the same name overrode its size,
    shape and centring. */
@@ -33012,6 +33049,12 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-nb-item.is-chosen .pg-list-row-quick {
     display: flex;
 }
+/* A finger cannot point at the row first; its time is on the line below. */
+@media (hover: none) {
+    .ws-nb-item .pg-list-row-quick {
+        display: flex;
+    }
+}
 /* The head holds marks beside the title (the unread dot, the pin, the
    lock): centred rather than on the text's baseline. */
 .ws-nb-item .ws-nb-item-head {
@@ -34710,12 +34753,14 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 /* The last line keeps its faces: in a narrow card the steps' bar goes
    (its "3/8" stays) and the due date's text ends in an ellipsis, rather
    than the faces dropping to a line of their own; the notes' and the
-   clip's counts keep their numbers. */
+   clip's counts keep their numbers. The date is counted at its shortest
+   and grows to its words, so the line wraps only when its parts do not
+   fit even then (every count, an assistant's name and four faces). */
 .ws-pane-board .ws-cb-card {
     container: ws-cb-card / inline-size;
 }
 .ws-pane-board .ws-cb-meta {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: .3rem 10px;
     margin-top: 10px;
     font-size: var(--pg-text-meta);
@@ -34725,8 +34770,9 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     white-space: nowrap;
 }
 .ws-pane-board .ws-cb-meta > .ws-cb-due {
-    flex: 0 1 auto;
+    flex: 1 1 2.6rem;
     min-width: 2.6rem;
+    max-width: max-content;
     overflow: hidden;
 }
 .ws-pane-board .ws-cb-due-text {
@@ -34741,6 +34787,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     .ws-pane-board .ws-cb-progress-bar {
         display: none;
     }
+}
+.ws-pane-board .ws-cb-meta > .ws-task-delegate-tag {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .ws-pane-board .ws-cb-progress-bar {
     --bs-progress-bar-bg: var(--pg-primary);
@@ -46360,6 +46412,13 @@ textarea.pg-campaign-text {
   /* Calendars and the board: the range text yields before the line wraps. */
   .ws-bar-range {
     display: none;
+  }
+}
+/* The Planning Board's bar has no search to give way: between a phone and
+   about 900px its buttons need two rows. */
+@container ws-bar (min-width: 576px) and (max-width: 1000px) {
+  .pg-toolbar.ws-bar-board {
+    flex-wrap: wrap;
   }
 }
 /* A phone keeps the main action, "Filter" (its icon and count) and the
