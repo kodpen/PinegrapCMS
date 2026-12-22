@@ -71,6 +71,44 @@ function mp_match_text_key($text) {
 
 }
 
+// The key of the one text in $texts that is $wanted, or null.
+//
+// Letter case aside first, the first such text. Then with I, İ, ı and i read
+// as one letter: the lower case of "KIRMIZI" is "kirmizi", which never met
+// the list's "Kırmızı". That reading joins two words that differ in the
+// letter alone (Kır and Kir), so it counts only when a single text fits.
+function mp_match_text_pick($texts, $wanted) {
+
+	$lower = mb_strtolower(trim((string)$wanted));
+
+	foreach ((array)$texts as $key => $text) {
+
+		if (mb_strtolower(trim((string)$text)) === $lower) {
+
+			return $key;
+
+		}
+
+	}
+
+	$folded = pg_list_search_fold(trim((string)$wanted));
+
+	$found = array();
+
+	foreach ((array)$texts as $key => $text) {
+
+		if (pg_list_search_fold(trim((string)$text)) === $folded) {
+
+			$found[] = $key;
+
+		}
+
+	}
+
+	return (count($found) === 1) ? $found[0] : null;
+
+}
+
 // The words of a title, each once, with a number and the unit after it made
 // one word ("12 volt" and "12V" both read 12v).
 function mp_match_tokens($text) {
