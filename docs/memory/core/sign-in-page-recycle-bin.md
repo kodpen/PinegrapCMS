@@ -1,7 +1,7 @@
 ---
 name: sign-in-page-recycle-bin
-description: A legacy single-page type's page (sign-in, account, order, affiliate, error screens) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the screens it fixed (#12591, #14923)
-module: content
+description: A single-page type's page (sign-in, account, order, affiliate, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, and social sign-up (#12591, #14923)
+module: content, auth
 ---
 
 ## Which page draws the sign-in screen at /pinegrap/?
@@ -22,3 +22,8 @@ module: content
 - Since #14923 (issue #14901) every `get_*_screen()` in `includes/fn/forms.php` reads its page with `pg_page_type_live_row()`: membership entrance, registration confirmation, membership confirmation, my account profile, email preferences, view order, update address book, error (after the designed error page), affiliate sign up form, affiliate sign up confirmation and affiliate welcome. A deleted page of these types was still drawn before.
 - The screens that look the same page up themselves do too: `my_account_profile.php` and `update_address_book.php` (the path after saving), `membership_entrance.php` (the role-3 edit-access folder), `order_history_view_order.php` (the 404 when there is no page) and `email_preferences.php` (its save).
 - `forms.php` holds no `FROM page WHERE page_type = '…'` lookup any more; the test fails if one comes back.
+
+## Does an entrance page in the Recycle Bin still let Google, Microsoft or Apple open an account?
+- No. `pg_google_signup_allowed()` (`includes/fn/auth.php`) asks `pg_page_type_live_row()` for the registration and the membership entrance; one of them outside the bin, or a live page carrying the registration or membership widget, opens sign-up for every provider. Otherwise the failure screen says no account uses the address.
+- Before (issue #17556) it read both types without leaving out the bin, so a site with both pages deleted still made accounts.
+- An existing account signs in either way, by its identity or its proven address.
