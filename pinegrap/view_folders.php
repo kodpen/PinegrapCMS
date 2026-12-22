@@ -13446,7 +13446,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (!entry) {
                 clearProgress();
 
-                if (uploaded > 0) {
+                // A folder made for files that were then all refused is still
+                // a change: it is shown and can be taken back.
+                if ((uploaded > 0) || (rootFolderIds.length > 0)) {
 
                     // Undo takes back the folders that were made and the files
                     // that landed loose beside them; a file inside a new folder
@@ -13472,7 +13474,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         }).join('') + '</ul>', true, null, { html: true, tone: 'warning', sticky: true });
                     } else if (renamedUploads.length > 0) {
                         toast(doneText, true, null, { tone: 'warning', sticky: true });
-                    } else {
+                    } else if (uploaded > 0) {
                         toast(fmt(L.upload_done, [uploaded]));
                     }
 
