@@ -7916,6 +7916,8 @@
     "Another rate from an order subtotal on; a rate of 0 there is free shipping over that amount.": "Sipariş ara toplamı bir tutara ulaşınca başka bir ücret; orada 0 ücret, o tutarın üzerinde ücretsiz kargodur.",
     "Another reason": "Başka bir neden",
     "Another record has this address. Change the title or the address.": "Bu adres başka bir kayıtta. Başlığı ya da adresi değiştirin.",
+    "Another request is invoicing this delivery note. Try again in a moment.": "Bu irsaliyeyi şu anda başka bir istek faturalıyor. Birazdan yeniden deneyin.",
+    "Another request is writing this delivery note. Try again in a moment.": "Bu irsaliyeyi şu anda başka bir istek yazıyor. Birazdan yeniden deneyin.",
     "Another return is being saved for this order. Try again in a moment.": "Bu sipariş için başka bir iade kaydediliyor. Birazdan yeniden deneyin.",
     "Another role to fill?": "Doldurulacak başka bir pozisyon mu var?",
     "Another role?": "Başka bir rol mü?",
