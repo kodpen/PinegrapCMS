@@ -36,11 +36,12 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
- * Tickets, Memberships and Gifts to the Observatory groups with their products ('catalog', _pg_tpl_catalog()).
- * Only the shop pages and the listings need the shop: the tickets and
- * memberships pages stand without them, and the footer links the gifts only
- * while it is on. Publish switches on what the template needs ('features'):
- * the forms, the shop, Calendars, Tickets and Maps.
+ * Tickets, Memberships and Gifts to the Observatory groups with their
+ * products ('catalog', _pg_tpl_catalog()). Only the shop pages and the
+ * listings need the shop: the tickets and memberships pages stand without
+ * them, and the footer links the gifts only while it is on. Publish
+ * switches on what the template needs ('features'): the forms, the shop,
+ * Calendars, Tickets and Maps.
  *
  * A dome show and a telescope night are records of collection forms: the
  * staff add one on the new show or new night page and the lists show it at

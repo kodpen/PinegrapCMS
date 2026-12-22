@@ -7,7 +7,9 @@
  * and Baking Classes groups), the shop page, the listings the home, the
  * daily bake and the celebration cakes place, the product page with its
  * reviews, the customer's favourites, the cart, checkout and order pages
- * and the order receipt e-mail. Included after parts.php and mail.php in the same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * and the order receipt e-mail. Included after parts.php and mail.php in
+ * the same scope; returns array('pages' => ..., 'widgets' => ...,
+ * 'catalog' => ...).
  *
  * Every page and widget here needs the shop: the footer and the ordering
  * page link them only while it is on, so a site without the shop has none

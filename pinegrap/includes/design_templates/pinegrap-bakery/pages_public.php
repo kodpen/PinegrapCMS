@@ -397,8 +397,9 @@ $public_pages[] = array(
 
 // ── Celebration cakes ───────────────────────────────────────────────────
 // The cakes, each opening the cake order with it chosen; then Bakery: Cake
-// Sizes: each size drawn to scale with how many it serves, the sponges and the fillings a cake order chooses from, and
-// how far ahead to ask. The cakes grow in one by one, so do the sizes.
+// Sizes: each size drawn to scale with how many it serves, the sponges and
+// the fillings a cake order chooses from, and how far ahead to ask. The
+// cakes grow in one by one, so do the sizes.
 // The layers of each size's drawing, from the top down.
 $size_layers = array(
     'small'  => array('pg-bakery-d15'),

@@ -35,8 +35,9 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
  * Supporters groups with the tiers, the tier renewed monthly, the gift
- * memberships and the one-off gift ('catalog', _pg_tpl_catalog()). Only the shop pages need the shop; the shared parts
- * never link them, and the support page stands without it.
+ * memberships and the one-off gift ('catalog', _pg_tpl_catalog()). Only
+ * the shop pages need the shop; the shared parts never link them, and the
+ * support page stands without it.
  *
  * A podcast and an episode are records of collection forms: the staff add
  * one on the new podcast or new episode page and the lists show it at

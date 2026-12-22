@@ -6,19 +6,19 @@
  * with the daily bake, the cakes, the baking classes and the Journal; the
  * daily bake by kind from the shop, the celebration cakes with their
  * sizes, sponges and fillings, ordering and collecting, wholesale, the
- * visit page with the map of the bakery's places, about and the questions; custom cake orders and wholesale
- * enquiries the visitor follows from their account, with the status and
- * the bakery's answers; baking classes with a page each and a place
- * request, and the workshop calendar with a page per date; bread,
- * pastries, cakes, gift boxes and class places (tickets with a code) sold
- * in a pickup shop when the shop is on, each product with its reviews and
- * a page of favourites; a contact page whose messages become
- * conversations, the Journal with its post page, a newsletter, the sign-in
- * and account pages, a staff area (the new class, Journal, place and staff
- * directory forms, the cake orders, the class place requests and the
- * wholesale enquiries), a help page that searches the whole site and the
- * e-mails. Built on Bootstrap 5. Read by pg_design_templates()
- * (includes/fn/designer.php).
+ * visit page with the map of the bakery's places, about and the questions;
+ * custom cake orders and wholesale enquiries the visitor follows from
+ * their account, with the status and the bakery's answers; baking classes
+ * with a page each and a place request, and the workshop calendar with a
+ * page per date; bread, pastries, cakes, gift boxes and class places
+ * (tickets with a code) sold in a pickup shop when the shop is on, each
+ * product with its reviews and a page of favourites; a contact page whose
+ * messages become conversations, the Journal with its post page, a
+ * newsletter, the sign-in and account pages, a staff area (the new class,
+ * Journal, place and staff directory forms, the cake orders, the class
+ * place requests and the wholesale enquiries), a help page that searches
+ * the whole site and the e-mails. Built on Bootstrap 5. Read by
+ * pg_design_templates() (includes/fn/designer.php).
  *
  * The pages are built in includes/design_templates/pinegrap-bakery/ (not
  * read as templates of their own): parts.php holds the node builders, the

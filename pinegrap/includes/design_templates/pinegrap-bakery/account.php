@@ -6,9 +6,10 @@
  * and out, My Account and its pages, the staff directory, the staff area
  * (the way to the cake orders, the class place requests, the wholesale
  * enquiries and the new baking classes, the Journal's article form with
- * its first articles, the map's places, the directory's form), the account e-mails, and the widgets that draw them (the account bar's
- * login region and My Account included). Included after parts.php and
- * mail.php in the same scope; returns array('pages' => ..., 'widgets' => ...).
+ * its first articles, the map's places, the directory's form), the account
+ * e-mails, and the widgets that draw them (the account bar's login region
+ * and My Account included). Included after parts.php and mail.php in the
+ * same scope; returns array('pages' => ..., 'widgets' => ...).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
