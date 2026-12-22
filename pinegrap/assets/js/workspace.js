@@ -35360,6 +35360,18 @@
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
     }
 
+    // The channel a save in the drawer names and may leave its decision in: 0
+    // for a direct message or a talk with an assistant, which take messages
+    // only and refused the whole save, and where the person may not write.
+    // Pure.
+    function decisionChannelId(channel) {
+        if (!channel || !channel.can_post || channel.kind === 'direct' || channel.kind === 'assistant') {
+            return 0;
+        }
+
+        return channel.id || 0;
+    }
+
     function quickEditSection(type, id, data, open, reopen) {
         var section = el('div', 'ws-record-section ws-qe');
         var head = el('div', 'd-flex align-items-center justify-content-between');
@@ -35467,7 +35479,7 @@
 
         // Kept in the channel the drawer was opened from, as a decision.
         var decision = null;
-        var channelId = (CFG.mode === 'channels' && app.channel && app.channel.id) ? app.channel.id : 0;
+        var channelId = decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
             var tick = el('div', 'form-field mt-1 mb-3');
@@ -35699,7 +35711,7 @@
         // Kept in the channel the drawer was opened from, as a decision: the
         // card's composer when a /product card opened it, else the main view.
         var decision = null;
-        var channelId = (options.channelId > 0) ? options.channelId : ((CFG.mode === 'channels' && app.channel && app.channel.id) ? app.channel.id : 0);
+        var channelId = (options.channelId > 0) ? options.channelId : decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
             var tick = el('div', 'form-field mt-1 mb-3');

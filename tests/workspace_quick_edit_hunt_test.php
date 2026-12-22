@@ -90,3 +90,27 @@ function test_workspace_quick_edit_forms_stop_at_an_unread_box()
 	pg_assert_contains('badInput', workspace_quick_edit_hunt_test_js('saValueInput'), 'a half typed date counts');
 	pg_assert_true(isset(ws_quick_edit_js_strings()['qe_unread']), 'the sentence is sent to the screen');
 }
+
+// The drawer opened beside a direct message named it as its channel, and the
+// server refuses every item action there: no field could be saved.
+function test_workspace_quick_edit_names_only_a_channel_that_keeps_decisions()
+{
+	$cases = array(
+		array(array('id' => 4, 'kind' => 'public', 'can_post' => true), 4),
+		array(array('id' => 5, 'kind' => 'thread', 'can_post' => true), 5),
+		array(array('id' => 6, 'kind' => 'direct', 'can_post' => true), 0),
+		array(array('id' => 7, 'kind' => 'assistant', 'can_post' => true), 0),
+		array(array('id' => 8, 'kind' => 'public', 'can_post' => false), 0),
+		array(null, 0),
+	);
+	$result = workspace_quick_edit_hunt_test_node(workspace_quick_edit_hunt_test_js('decisionChannelId')
+		. "\nconsole.log(JSON.stringify(" . json_encode($cases) . '.map(function (c) { return decisionChannelId(c[0]); })));');
+
+	foreach (($result === null) ? array() : $cases as $i => $case) {
+		pg_assert_same($case[1], $result[$i] ?? null, json_encode($case[0]));
+	}
+
+	foreach (array('quickEditSection', 'quickCreateSection') as $name) {
+		pg_assert_contains('decisionChannelId(', workspace_quick_edit_hunt_test_js($name), $name . ' asks it');
+	}
+}
