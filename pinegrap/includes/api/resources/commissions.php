@@ -522,7 +522,9 @@ function api_affiliate_columns() {
 
 }
 
-function api_affiliate_present($row) {
+// $default_rate is the program's default commission rate: what an order earns
+// while the contact has no rate of its own (pg_order_affiliate_rate_of()).
+function api_affiliate_present($row, $default_rate = 0) {
 
 	$name = (string)$row['affiliate_name'];
 
@@ -536,8 +538,8 @@ function api_affiliate_present($row) {
 		// Made at the approval when the affiliate chose none.
 		'affiliate_code'  => ($code !== '') ? $code : null,
 		'approved'        => ((int)$row['affiliate_approved'] === 1),
-		// Per cent, two decimals, as the contact screen shows it.
-		'commission_rate' => round((float)$row['affiliate_commission_rate'], 2)
+		// Per cent, two decimals: the rate the affiliate's orders earn.
+		'commission_rate' => round((float)(((float)$row['affiliate_commission_rate'] == 0) ? $default_rate : $row['affiliate_commission_rate']), 2)
 	);
 
 }
@@ -602,6 +604,6 @@ function api_affiliates_approve($params) {
 
 	log_activity(lang(array('string' => 'Affiliate ({var:1}) was approved through the API by the application {var:2} (key {var:3}).', 'vars' => array($done['affiliate_code'], $app['name'], $app['api_key']))), $app['owner']['username']);
 
-	api_ok(api_affiliate_present(api_row("SELECT " . api_affiliate_columns() . " FROM contacts WHERE contacts.id = '" . $id . "' LIMIT 1")));
+	api_ok(api_affiliate_present(api_row("SELECT " . api_affiliate_columns() . " FROM contacts WHERE contacts.id = '" . $id . "' LIMIT 1"), defined('AFFILIATE_DEFAULT_COMMISSION_RATE') ? AFFILIATE_DEFAULT_COMMISSION_RATE : 0));
 
 }

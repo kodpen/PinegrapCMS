@@ -412,7 +412,9 @@ function test_api_affiliate_present()
 	pg_assert_same('Ayşe Kaya', $out['affiliate_name']);
 	pg_assert_same('AYSE', $out['affiliate_code']);
 	pg_assert_same(true, $out['approved']);
-	pg_assert_same(12.5, $out['commission_rate'], 'per cent, as the contact screen shows it');
+	pg_assert_same(12.5, $out['commission_rate'], 'per cent, the affiliate\'s own');
+	pg_assert_same(8.0, api_affiliate_present(array('affiliate_commission_rate' => '0.00') + $row, '8.00')['commission_rate'], 'none of its own: orders earn the program\'s default');
+	pg_assert_same(12.5, api_affiliate_present($row, '8.00')['commission_rate'], 'its own goes before the default');
 	pg_assert_same(array_keys(api_affiliate_schema()), array_keys($out), 'every field declared, in order');
 
 	$out = api_affiliate_present(array('affiliate_name' => '', 'affiliate_approved' => '0', 'affiliate_code' => '') + $row);
