@@ -197,15 +197,7 @@ if ($preset_refusal !== '') {
         // Every account's oldest open invoices, at most 200 each; the page's
         // script keeps only the chosen account's on the list, since an
         // invoice of another account is refused on save.
-        $open_invoices = (array) db_items("SELECT i.id, i.account_id, i.doc_type, i.full_number, i.issue_date, i.currency,
-                i.grand_total, i.paid_total, i.status, a.title AS account_title
-            FROM erp_invoices i
-            LEFT JOIN erp_accounts a ON i.account_id = a.id
-            WHERE i.direction = 'sales'
-              AND i.doc_type = 'invoice'
-              AND i.status IN ('issued', 'partially_paid')
-              AND i.grand_total > i.paid_total
-            ORDER BY i.account_id ASC, i.issue_date ASC, i.id ASC");
+        $open_invoices = (array) db_items(erp_receipt_open_invoices_sql());
 
         $invoice_options = array();
         $invoice_accounts = array();
@@ -218,18 +210,10 @@ if ($preset_refusal !== '') {
                 continue;
             }
 
-            // Goods that went back are not money still to come in, so an
-            // invoice covered by a return does not belong on this list.
-            $still_open = erp_invoice_open_amount($open_invoice);
-
-            if ($still_open <= 0) {
-                continue;
-            }
-
             $per_account[$invoice_account_id] = ($per_account[$invoice_account_id] ?? 0) + 1;
 
             $label = h($open_invoice['full_number'] . ' - ' . prepare_form_data_for_output((string) $open_invoice['issue_date'], 'date', false)
-                . ' - ' . erp_money_out_currency($still_open, (string) $open_invoice['currency']));
+                . ' - ' . erp_money_out_currency((int) $open_invoice['open_amount'], (string) $open_invoice['currency']));
             $invoice_options['invoice_' . (int) $open_invoice['id']] = array('label' => $label, 'value' => (string) (int) $open_invoice['id']);
             $invoice_accounts[(string) (int) $open_invoice['id']] = $invoice_account_id;
         }

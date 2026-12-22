@@ -87,3 +87,20 @@ function test_erp_receipt_cancelled_twice_in_its_own_words()
 	pg_assert_contains('erp_receipt_cancelled_refusal($row)', $api, 'the API asks the same rule');
 	pg_assert_false(strpos($api, "lang('That receipt has already been cancelled.')") !== false, 'the API keeps no receipt-only copy');
 }
+
+// The receipt form lists every account's open invoices. parent_invoice_id has
+// no index: asking each invoice for its returns read the whole table again
+// for each of them.
+function test_erp_receipt_open_invoices_read_the_returns_once()
+{
+	$sql = erp_receipt_open_invoices_sql();
+
+	pg_assert_same(1, substr_count($sql, 'FROM erp_invoices r'), 'the returns are read once');
+	pg_assert_same(false, strpos($sql, 'r.parent_invoice_id = i.id'), 'and not once an invoice');
+	pg_assert_contains("r.doc_type = 'return' AND r.status <> 'cancelled'", $sql, 'live returns only, as erp_invoice_returned_total()');
+	pg_assert_contains('(i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) AS open_amount', $sql, 'what is still to come in');
+	pg_assert_contains('HAVING open_amount > 0', $sql, 'an invoice covered by its return is not listed');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+	pg_assert_same(false, strpos($source, 'erp_invoice_open_amount($open_invoice)'), 'the form asks no query an invoice');
+}
