@@ -351,3 +351,153 @@ function test_image_editor_frames_one_picking()
 	pg_assert_same(1, $r['added'], 'the next picture is added as a layer');
 	pg_assert_same(array('s1', null), $r['afterSlot'], 'picking for the box ends the frame\'s picking');
 }
+
+// A picture from Files dragged from the side panel onto a frame fills the
+// frame, as a file dropped there does, instead of lying over it as a new
+// layer; dropped beside the frame it is a layer at the drop point.
+function test_image_editor_frames_tile_dropped_on_frame()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_glyph', '_elements', '_starts', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"] }; e.tool = "image";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.doc = { layers: [{ id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1 }] };' . "\n"
+		. 'e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { fn(this.doc); }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.picture = function (src) { return Promise.resolve({ naturalWidth: 800, naturalHeight: 400, src: src }); };' . "\n"
+		. 'var drops = []; Editor.prototype.addLayers = function (list, off, drop) { drops.push(drop || null); }; e.showMessage = none;' . "\n"
+		. 'e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 500 }; }; e.stickerCentre = function () { return [500, 250]; };' . "\n"
+		. 'e.dropPlace = function (spot, w, h) { return { x: spot.at[0] - w / 2, y: spot.at[1] - h / 2 }; };' . "\n"
+		. 'var out = {};' . "\n"
+		. 'e.tileDrop = { at: [250, 50] }; e.addFilePicture({ id: 5, url: "/f.jpg", name: "f.jpg" }); out.left = e.tileDrop;' . "\n"
+		. 'setTimeout(function () {' . "\n"
+		. '  out.frame = e.doc.layers[0].fileId || null; out.added = drops.length;' . "\n"
+		. '  e.tileDrop = { at: [600, 300] }; e.addFilePicture({ id: 6, url: "/g.jpg", name: "g.jpg" });' . "\n"
+		. '  setTimeout(function () { out.beside = drops; out.still = e.doc.layers[0].fileId || null; console.log(JSON.stringify(out)); }, 20);' . "\n"
+		. '}, 20);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(5, $r['frame'], 'the tile dropped on the frame fills it');
+	pg_assert_same(0, $r['added'], 'no layer over the frame');
+	pg_assert_same(null, $r['left'], 'the drop point is taken, none left for the next add');
+	pg_assert_same(array(array('at' => array(600, 300))), $r['beside'], 'beside the frame: a layer at the drop point');
+	pg_assert_same(5, $r['still'], 'the frame keeps its picture');
+}
+
+// "Move the photo" through the stage's own pointer handlers (onDown(),
+// onMove(), onUp() of the core), as a mouse drags it: the photo follows the
+// drag in one undo step and the drag ends with the button.
+function test_image_editor_frames_photo_moves_through_the_stage()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker"], mini: false }; e.tool = "select";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var l = { id: "l0", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1, src: "/p.jpg", pw: 200, ph: 100, zoom: 1, fx: 0, fy: 0 };' . "\n"
+		. 'e.doc = { layers: [l] }; e.sel = ["l0"]; e.steps = 0; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.pointers = {}; e.ready = true; e.view = { k: 1, x: 0, y: 0 }; e.stage = { setPointerCapture: none };' . "\n"
+		. 'e.cropping = function () { return false; }; e.onTap = none; e.holdSelectKey = none;' . "\n"
+		. 'e.change = function (fn, key) { if (!key || key !== this.history.key) { this.steps++; } this.history.key = key || null; fn(this.doc); };' . "\n"
+		. 'e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (o) { return o.id === id; })[0] || null; };' . "\n"
+		. 'e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. 'var ev = function (type, x, y) { return { type: type, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "mouse", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, target: {}, preventDefault: none }; };' . "\n"
+		. 'e.frameEditStart("l0");' . "\n"
+		. 'e.onDown(ev("pointerdown", 50, 50)); e.onMove(ev("pointermove", 60, 50)); e.onMove(ev("pointermove", 70, 50)); e.onUp(ev("pointerup", 70, 50));' . "\n"
+		. 'var fx = e.doc.layers[0].fx, steps = e.steps, after = !!(e.drag || e.frameDrag);' . "\n"
+		. 'e.onMove(ev("pointermove", 90, 50));' . "\n"
+		. 'console.log(JSON.stringify({ fx: fx, steps: steps, after: after, still: e.doc.layers[0].fx === fx, editing: e.frameEdit }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['fx'] > 0, 'the photo followed the drag');
+	pg_assert_same(1, $r['steps'], 'one undo step');
+	pg_assert_false($r['after'], 'the drag ended with the button');
+	pg_assert_true($r['still'], 'a move after it changes nothing');
+	pg_assert_same('l0', $r['editing'], 'the moving goes on');
+}
+
+// With a caller's own save (the Workspace), where Files cannot be listed, a
+// frame is still filled from this computer: its panel's Choose a picture and
+// Replace picture and a double press open the Image tool, whose "Choose an
+// image from this computer" fills it. Before, only a drop filled it, which a
+// touch screen cannot make.
+function test_image_editor_frames_choose_without_files()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function (s) { return { text: s, kids: [] }; },'
+		. ' createElementNS: function () { return { setAttribute: function () {}, appendChild: function () {} }; }, createElement: function (tag) {'
+		. ' return { tag: tag, kids: [], on: {}, style: { setProperty: function () {} }, classList: { add: function () {}, toggle: function () {} }, setAttribute: function () {}, appendChild: function (c) { this.kids.push(c); },'
+		. ' addEventListener: function (type, fn) { this.on[type] = fn; } }; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'window.pgImageEditorConfig = { api: "/api" };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"], mini: false }; e.tool = "select"; e.saveMode = "callback";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var empty = { id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1 };' . "\n"
+		. 'var full = { id: "f2", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1, src: "/p.jpg", pw: 200, ph: 100, zoom: 1, fx: 0, fy: 0 };' . "\n"
+		. 'e.doc = { layers: [empty, full] }; e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (o) { return o.id === id; })[0] || null; }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'var words = function (n) { return (n.text || n.textContent || "") + " " + (n.kids || []).map(words).join(" "); };' . "\n"
+		. 'var body = document.createElement("div"); e.framePanel(body, empty); var emptyPanel = words(body);' . "\n"
+		. 'body = document.createElement("div"); e.framePanel(body, full); var fullPanel = words(body);' . "\n"
+		. 'Editor.layerTypes.frame.edit.call(e, empty);' . "\n"
+		. 'console.log(JSON.stringify({ choose: emptyPanel.indexOf("frameChoose") >= 0, replace: fullPanel.indexOf("frameReplace") >= 0, tool: e.tool, target: e.frameTarget }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['choose'], 'an empty frame offers Choose a picture');
+	pg_assert_true($r['replace'], 'a filled one offers Replace picture');
+	pg_assert_same('image', $r['tool'], 'a double press opens the Image tool');
+	pg_assert_same('f1', $r['target'], 'for that frame');
+}
