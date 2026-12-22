@@ -1648,11 +1648,14 @@
     Driver.prototype.watchPhone = function () {
         var self = this;
 
+        this.headingStops();
+
         if (!this.phoneQuery || !('IntersectionObserver' in window)) {
             return;
         }
 
         var crossed = function () {
+            self.headingStops();
             self.watch();
 
             if (self.thumbWatch) {
@@ -1667,6 +1670,23 @@
         } else if (typeof this.phoneQuery.addListener === 'function') {
             this.phoneQuery.addListener(crossed);
         }
+    };
+
+    /**
+     * On a phone the heading row is drawn for screen readers only, so its
+     * sort buttons take no Tab stop there: the focus would go through a
+     * column's worth of invisible buttons. The toolbar's Sort by menu sorts.
+     */
+    Driver.prototype.headingStops = function () {
+        var phone = this.phone();
+
+        Array.prototype.forEach.call(this.table.tHead.querySelectorAll('.pg-list-table-sort'), function (button) {
+            if (phone) {
+                button.tabIndex = -1;
+            } else {
+                button.removeAttribute('tabindex');
+            }
+        });
     };
 
     /** Scrolls the rows' box until nothing that sticks covers the focused part. */
