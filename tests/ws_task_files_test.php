@@ -201,3 +201,15 @@ function test_ws_task_files_room_is_asked_before_the_file_is_kept()
 	pg_assert_same(1, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js'), "apiUpload('ws_attach', { task_id: taskId"), 'the card names it');
 	pg_assert_same(1, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js'), "api('ws_library_attach', { task_id: task.id"), 'the file manager\'s pick names it');
 }
+
+// A file whose tag was taken out of the description leaves the task's
+// records, unless a note tags it; records of another kind stay.
+function test_ws_task_refs_without_files()
+{
+	$refs = array('<#file:1>', '<#file:12>', '<#order:1>');
+
+	pg_assert_same(array('<#file:12>', '<#order:1>'), ws_task_refs_without_files($refs, array(1), array()), 'the file goes');
+	pg_assert_same($refs, ws_task_refs_without_files($refs, array(1), array('see <#file:1>')), 'a note tags it: it stays');
+	pg_assert_same(array('<#file:12>', '<#order:1>'), ws_task_refs_without_files($refs, array('1'), array('see <#file:12>')), 'another file\'s note does not hold it');
+	pg_assert_same($refs, ws_task_refs_without_files($refs, array(), array()), 'nothing taken out');
+}

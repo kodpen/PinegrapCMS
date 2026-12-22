@@ -6044,6 +6044,13 @@ function ws_handle_action($action, $request)
                 }
             }
 
+            // Files whose tags were taken out of the description leave the
+            // records the form still holds.
+            if ($current && !empty($request['files_out']) && isset($fields['refs']) && ws_task_work_ready()) {
+                $fields['refs'] = ws_task_refs_without_files($fields['refs'], $request['files_out'], (array) db_values("SELECT body FROM ws_task_notes
+                    WHERE task_id = '" . $task_id . "' AND deleted_at = 0 AND body LIKE '%<#file:%'"));
+            }
+
             // The repeat is checked before anything is written, and set once
             // the task is saved (ws_recurrence_save()).
             $recurrence = (array_key_exists('recurrence', $request) && function_exists('ws_recurrence_validate'))

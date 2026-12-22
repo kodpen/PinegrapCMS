@@ -261,7 +261,7 @@ function test_workspace_task_read_late_answer_draws_nothing()
 {
 	$parts = '';
 
-	foreach (array('redraw', 'busy', 'saveValue') as $name) {
+	foreach (array('redraw', 'filesOut', 'busy', 'saveValue') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -974,4 +974,25 @@ setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: dra
 	pg_assert_same(array('cv_file_added(T-6)', 'cv_file_added(T-7)', 'cv_file_added(T-8)'), $result['toasts'], 'elsewhere, and while something is written, a toast says it');
 	pg_assert_same(4, $result['changed'], 'the lists behind follow');
 	pg_assert_same(array('<#file:11>'), $result['refs'], 'the words saved next keep the file');
+}
+
+// A file's tag taken out of the description takes the file off "Files": the
+// form's own list of records held it, and a file has no other way off.
+function test_workspace_task_read_description_lets_a_file_go()
+{
+	$parts = workspace_task_read_test_function('filesOut');
+
+	pg_assert_true($parts !== '', 'filesOut() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($parts . '
+var old = "Text <#file:1> <#file:12> <#order:3>";
+console.log(JSON.stringify([filesOut(old, "Text <#file:12>"), filesOut(old, old), filesOut("", "<#file:1>"), filesOut(old, "")]));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(1), array(), array(), array(1, 12)), $result, 'the files taken out, records of another kind never');
+	pg_assert_true(strpos(workspace_task_read_test_function('saveValue'), 'data.files_out = filesOut(task.description, data.description)') !== false, 'the page names them with the save');
 }

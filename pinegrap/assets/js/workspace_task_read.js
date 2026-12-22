@@ -553,6 +553,15 @@
         value.appendChild(ctx.h.el('span', 'ws-tr-spin'));
     }
 
+    // The files whose tags a changed description no longer holds: named with
+    // the save, since the form's list of records still holds them and "Files"
+    // offers no other way to take one off (ws_task_refs_without_files()).
+    function filesOut(before, after) {
+        return (String(before || '').match(/<#file:\d+>/g) || []).filter(function (token) {
+            return String(after || '').indexOf(token) === -1;
+        }).map(function (token) { return parseInt(token.slice(7, -1), 10); });
+    }
+
     // Saves the hidden form as it stands, the form's way, after one of its
     // fields was written; draws the page again from the stored task.
     function saveValue(ctx, key, shown, force) {
@@ -572,6 +581,7 @@
             return;
         }
 
+        data.files_out = filesOut(task.description, data.description);
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 

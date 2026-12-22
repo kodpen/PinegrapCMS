@@ -743,6 +743,30 @@ function ws_task_files_tagged($description, $file_ids)
 }
 
 /**
+ * A task's records as its form sends them, without the files whose tags
+ * were taken out of the description; a file a note tags stays. Pure.
+ *
+ * @param string[] $refs   tokens ("<#file:12>")
+ * @param int[]    $out    the files taken out
+ * @param string[] $bodies the task's notes
+ * @return string[]
+ */
+function ws_task_refs_without_files($refs, $out, $bodies)
+{
+    $gone = array();
+
+    foreach ((array) $out as $file_id) {
+        $token = '<#file:' . (int) $file_id . '>';
+
+        if (strpos(implode("\n", (array) $bodies), $token) === false) {
+            $gone[] = $token;
+        }
+    }
+
+    return array_values(array_diff((array) $refs, $gone));
+}
+
+/**
  * Whether the tags of so many more files fit into a task's description (at
  * most 8000 characters), measured with the longest id a tag can carry. Pure.
  *
