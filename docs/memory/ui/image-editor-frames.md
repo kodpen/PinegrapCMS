@@ -13,7 +13,7 @@ module: image_editor
 
 ## What is a frame layer?
 - The one layer type the content plan adds: `{ type: 'frame', shape, d, vw, vh, x, y, w, h, rot, opacity, name }`; the shape's path `d` in its own `vw` x `vh` box is kept in the layer, so the document needs no shapes file.
-- Filled it adds `src`, `pw`, `ph` (the picture's size), `zoom` (1-4), `fx`, `fy` and `fileId`, or `fileName` for a picture from this computer (a data picture, at most 2000 px, PNG or JPEG).
+- Filled it adds `src`, `pw`, `ph` (the picture's size), `zoom` (1-4), `fx`, `fy` and `fileId`, or `fileName` for a picture from this computer (a data picture, at most 2000 px, PNG or JPEG). A free photo adds `credit` and `alt` (`image-editor-openverse.md`).
 - The photo covers the frame at zoom 1; `fx`, `fy` are -1 to 1 of the room the photo has past the frame on each axis (0 centred), so it never shows the frame's ground, and a resized (AC9) or turned frame keeps the place. A drag is taken along the frame's own axes.
 
 ## How does it save, animate, export and translate?
@@ -25,7 +25,7 @@ module: image_editor
 - `assets/js/pg_image_editor_frames.js` (part `frames`, bundled after `resize`): the layer type, `addFrame()`, `framePick()`, `frameFillFrom()`, `frameEditStart()` / `frameEditEnd()`, `frameZoomTo()`, `frameRemove()`, `framePanel()`. It wraps `addFilePicture`, `addPicture`, `bindDrop` (a capture listener notes the frame under a drop), Select's pointers (shared by Sticker), `elementTiles`, `elementsSection` and the Sticker and Image panels.
 - Hook in the elements part: `X.elementList()` gives the checked elements read so far.
 - Model section `FRAMES`: `frameShapes()`, `frameLayer()`, `frameFill()`, `frameClear()`, `frameFit()`, `frameMove()`, `frameZoom()`, `FRAME_ZOOM`. Labels `pg_image_editor_strings_frames()`; tiles are the elements' `.pgie-elb`.
-- Tests: `tests/image_editor_frames_test.php` (model, part, editor flows). Not run in a browser: the drawings, a real drop.
+- Tests: `tests/image_editor_frames_test.php` (model, part, editor flows).
 - Licence: the four shapes are the product's own; the badges the element set's.
 
 Related: docs/memory/ui/image-editor-elements.md, docs/memory/ui/image-editor-starts.md

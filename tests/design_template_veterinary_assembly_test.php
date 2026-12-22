@@ -50,7 +50,7 @@ function test_veterinary_assembly_template_offered()
 	pg_assert_true(!isset($all['parts']) && !isset($all['vets']) && !isset($all['appointments']), 'the parts folder is not read as a template');
 	$tpl = _test_vt_asm_tpl();
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the product reviews');
-	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
+	pg_assert_same(array('forms', 'commerce', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop and the map');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-heart-pulse', $tpl['icon']);

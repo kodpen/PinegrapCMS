@@ -967,8 +967,8 @@
         this.areaShow(this.areaMake('adjust', { adjust: {}, filter: 'none' }));
     };
 
-    // Keep only: the picture cropped to the selection's box and the rest of
-    // the box erased. A straightened picture or one on a canvas keeps its
+    // Keep only: the picture cropped to the selection's box (with a
+    // subject's soft edge round it) and the rest of the crop erased. A straightened picture or one on a canvas keeps its
     // crop (a new crop would move it under its layers): only the rest goes.
     Editor.prototype.areaKeep = function () {
         var rings = this.areaRings(), geo = M.areaLayer(rings), g = this.doc.geometry;
@@ -988,7 +988,16 @@
         }
 
         if (crop) {
-            frame = { x: x, y: y, w: Math.max(1, w), h: Math.max(1, h) };
+            // A subject's soft edge reaches past the selection's box: the
+            // crop keeps it, inside the old one. A feathered selection
+            // keeps its box: the rest's feather also fades at the crop's
+            // own sides, which a wider crop would show all round.
+            var pad = this.doc.selection.feather ? 0 : M.redactGrow({ shape: 'area', matte: M.selectionMatte(this.doc.selection) });
+            var x1 = Math.min(on.x + on.w, x + w + pad), y1 = Math.min(on.y + on.h, y + h + pad);
+
+            x = Math.max(on.x, x - pad);
+            y = Math.max(on.y, y - pad);
+            frame = { x: x, y: y, w: Math.max(1, x1 - x), h: Math.max(1, y1 - y) };
         }
 
         var rest = M.areaRest(rings, frame);
@@ -1033,11 +1042,14 @@
 
         // A soft edge or a feather spreads past the outline's box: the
         // piece is that much larger a side, so the spread is not cut off
-        // flat at the box's sides (three sigma of a feather's blur).
-        var feather = sel ? (sel.feather || 0) : 0, matte = given ? (soft || 0) : M.selectionMatte(sel), pad = matte + 1.5 * feather;
+        // flat at the box's sides, as a save's mask is (M.redactGrow()).
+        var feather = sel ? (sel.feather || 0) : 0, matte = given ? (soft || 0) : M.selectionMatte(sel);
+        var m = M.placedMatrix(this.doc), unit = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, k = (img.naturalWidth / src.width) / unit;
+        var pad = M.redactGrow({ shape: 'area', feather: feather, matte: matte }, k);
         var box = { x: geo.x - pad, y: geo.y - pad, w: geo.w + 2 * pad, h: geo.h + 2 * pad };
-        var m = M.placedMatrix(this.doc), unit = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-        var k = Math.min((img.naturalWidth / src.width) / unit, COPY_SIDE / Math.max(box.w, box.h));
+
+        k = Math.min(k, COPY_SIDE / Math.max(box.w, box.h));
+
         var canvas = document.createElement('canvas'), g = canvas.getContext('2d'), url = null;
         var at = function () { g.setTransform(k, 0, 0, k, -box.x * k, -box.y * k); };
 

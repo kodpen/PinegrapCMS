@@ -226,6 +226,28 @@ function test_homeservices_shop_catalog()
 	pg_assert_true(count($d['catalog']['details']) >= 2, 'the details tab');
 }
 
+// One plan renews by itself each year; the others are bought once. A card
+// reads the product's words, its price and the reference price a sale must
+// show, and My Account lists what renews.
+function test_homeservices_renewing_plan_and_plan_card()
+{
+	$d = _test_hse_load();
+	$renewing = array();
+	foreach ($d['catalog']['groups']['plans']['products'] as $p) {
+		$c = _pg_tpl_recurring_columns($p);
+		if (!empty($c['recurring'])) $renewing[$p['sku']] = $c['payment_period'];
+	}
+	pg_assert_same(array('HOMESVC-PLAN-HOME-YEARLY' => 'Yearly'), $renewing, 'the Home Care Plan renews yearly');
+	$card = json_encode($d['shop_widgets']['plan_catalog']['tree']);
+	foreach (array('__short_description', '__description', '__price_formatted', '__reference_label', '__reference_price') as $token) {
+		pg_assert_same(1, substr_count($card, '"' . $token . '"'), "a plan card reads $token");
+	}
+	$tpl = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-homeservices.php';
+	pg_assert_same(array('forms', 'commerce'), $tpl['features'], 'Publish switches on the forms and the shop');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
+	pg_assert_contains('"section":"subscriptions"', json_encode($tpl['widgets']['my_account']['tree']), 'My Account lists the subscriptions');
+}
+
 function test_homeservices_estimates_links_ids_and_classes()
 {
 	$d = _test_hse_load();

@@ -3,8 +3,8 @@
  *
  * The panel's Assistant column (#assistant_panel,
  * pg_assistant_panel_column() in includes/fn/assistant_panel.php). The top
- * bar's button [data-pg-assistant-toggle] opens and shuts it, and below
- * 576 px the account menu's item [data-pg-assistant-open] opens it; Close,
+ * bar's button [data-pg-assistant-toggle] opens and shuts it, and the
+ * account menu's item [data-pg-assistant-open] opens it; Close,
  * and the back arrow on a phone, shut it. Each change is kept for the
  * session (api.php assistant_panel_state), so the next screen prints it as
  * it was left.
@@ -632,7 +632,7 @@
                 back = (lastOutside && host().contains(lastOutside)) ? lastOutside : host();
             }
 
-            // The button is hidden below 576 px: the account menu's button.
+            // The button is hidden below 360 px: the account menu's button.
             if (back && !back.offsetParent && !host()) {
                 back = document.getElementById("user_menu_toggle") || back;
             }

@@ -770,7 +770,7 @@ function pg_explorer_viewable_formats()
 }
 
 // The language the file window's code editor (PgCodeEditor) opens a file
-// in, by extension: one of the four grammars the facade carries, or 'text'
+// in, by extension: one of the languages the facade carries, or 'text'
 // for Markdown, YAML and the rest, which are shown with the HTML colours
 // and no lint rather than named after a grammar that is not there.
 function pg_explorer_editor_language($extension)
@@ -787,6 +787,7 @@ function pg_explorer_editor_language($extension)
             return 'json';
         case 'svg':
         case 'xml':
+            return 'xml';
         case 'html':
         case 'htm':
             return 'html';

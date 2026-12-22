@@ -154,8 +154,8 @@ function test_quiet_hours_save_check_is_the_persons_own()
 	pg_assert_same(0, $bad['user_id']);
 }
 
-// The panel action and the team devices route are the only writers; the
-// route is no MCP tool and refuses a key and an OAuth connection before it
+// The panel action, the team devices route and a card the person applies in
+// their own talk with an assistant are the only writers; the route is no MCP tool and refuses a key and an OAuth connection before it
 // rehearses or writes.
 function test_quiet_hours_save_is_the_panel_action_and_the_device_route_only()
 {
@@ -171,7 +171,12 @@ function test_quiet_hours_save_is_the_panel_action_and_the_device_route_only()
 		}
 	}
 
-	pg_assert_same(array('api_quiet_hours.php'), $callers, 'only the quiet hours route writes quiet hours over the API');
+	pg_assert_same(array('ai_plan_kinds.php', 'api_quiet_hours.php'), $callers, 'only the quiet hours route writes quiet hours over the API, and the card of the own talk');
+
+	$card = new ReflectionFunction('ws_change_write_own_quiet_hours');
+	$written = implode('', array_slice(file($card->getFileName()), $card->getStartLine() - 1, $card->getEndLine() - $card->getStartLine() + 1));
+	$talk = strpos($written, 'ws_ai_pk_applied_in_talk(');
+	pg_assert_true(($talk !== false) && ($talk < strpos($written, 'ws_quiet_hours_save(')), 'the card is of the person\'s own talk before anything is written');
 
 	quiet_hours_test_load_api();
 

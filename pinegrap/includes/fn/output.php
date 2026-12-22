@@ -3640,8 +3640,8 @@ function pg_agent_guide_url($topic = '')
  *   help_url       the documentation of the screen on view, or ''
  *   tour           true when the tour of the frame can be played here
  *   workspace      ws_rights() of the signed-in user, or null
- *   ask            true when the top bar draws "Ask the assistant": below
- *                  576 px its item stands here (pg_assistant_panel_menu_row())
+ *   ask            true when the top bar draws "Ask the assistant": its
+ *                  item stands here too (pg_assistant_panel_menu_row())
  *
  * @param array $user    the signed-in user (validate_user())
  * @param array $options
@@ -3808,7 +3808,7 @@ function pg_account_menu($user, $options = array())
 
     $output .= $row($software_url . '/my_account_link.php', 'bi-person', lang('My Account'), $parent_target);
 
-    // "Ask the assistant" on a phone, where the bar has no room for it.
+    // "Ask the assistant", also where the bar has no room for its button.
     if (!empty($options['ask']) && function_exists('pg_assistant_panel_menu_row')) {
         $output .= pg_assistant_panel_menu_row();
     }

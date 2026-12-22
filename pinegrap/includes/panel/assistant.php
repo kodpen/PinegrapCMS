@@ -5,6 +5,7 @@
  * Panel actions - the panel's Assistant column (includes/fn/assistant_panel.php).
  *
  *   pg_panel_assistant_panel_state  the column open or shut for the session
+ *   pg_panel_assistant_talk_plans   "Read my plans" on or off for the session
  *   pg_panel_assistant_talk_open    the talk as the column first draws it
  *   pg_panel_assistant_talk_send    a line into the talk
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
@@ -92,6 +93,15 @@ function pg_panel_assistant_panel_state($request, $action)
     pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
 
     respond(array('status' => 'success', 'data' => $kept));
+}
+
+function pg_panel_assistant_talk_plans($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate(true);
+
+    respond(array('status' => 'success', 'data' => array('on' => ws_ai_own_plans_keep_switch(!empty($request['on']), (int) $user['id']))));
 }
 
 function pg_panel_assistant_talk_open($request, $action)
