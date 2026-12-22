@@ -105,6 +105,22 @@ function test_api_subscriptions_present_carries_the_customer()
 	pg_assert_same('string?', $schema['customer_email']);
 }
 
+// The stored date stays on a row that is never charged again: the API names no
+// next charge then, as the subscriptions screen does not.
+function test_api_subscriptions_present_names_no_charge_that_will_not_come()
+{
+	$next = function ($over) {
+		return api_subscription_present(api_subscriptions_test_row($over), true)['next_charge_at'];
+	};
+
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array()), 'active');
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1')), 'the next retry');
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'cancelled')), 'cancelled: the day it runs until');
+	pg_assert_same(null, $next(array('status' => 'cancelled', 'retry_count' => '2')), 'cancelled with a payment due');
+	pg_assert_same(null, $next(array('status' => 'ended')), 'ended');
+	pg_assert_same(null, $next(array('next_charge_at' => '0')), 'held for a renewal\'s outcome');
+}
+
 // The buyer's name and e-mail come from the first order and the card digits
 // are payment data: customers:read alone never hands them out, the key must
 // hold orders:read as well (the panel's subscriptions screen is an e-commerce
