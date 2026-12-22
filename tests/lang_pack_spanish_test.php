@@ -68,6 +68,35 @@ function test_lang_pack_spanish_one_word_for_a_term()
 	}
 }
 
+// A walk-in queue's screens call a desk by the word on their tab, and that
+// tab by its own name: Puesto, Puestos. "ask at the desk" is the reception.
+function test_lang_pack_spanish_queue_desk_has_one_word()
+{
+	$wording = lang_pack_spanish_test_wording();
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/*queue*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue*.php'), array(PG_FUNCTIONS_DIR . '/includes/api/resources/queue.php'));
+	$read = 0;
+	$found = array();
+
+	foreach ($files as $file) {
+		foreach (token_get_all((string) file_get_contents($file)) as $token) {
+			$key = (is_array($token) && ($token[0] === T_CONSTANT_ENCAPSED_STRING)) ? stripslashes(substr($token[1], 1, -1)) : '';
+
+			if (!isset($wording[$key]) || !preg_match('/\bdesks?\b/i', $key) || (strpos($key, 'ask at the desk') !== false)) {
+				continue;
+			}
+
+			$read++;
+
+			if (preg_match('/mostrador|escritorio|\bcajas?\b|oficina|ventanilla/iu', $wording[$key])) {
+				$found[] = $key;
+			}
+		}
+	}
+
+	pg_assert_true($read > 20, 'the queue screens name their desks');
+	pg_assert_same(array(), array_values(array_unique($found)));
+}
+
 function test_lang_pack_spanish_one_spelling()
 {
 	pg_assert_same(array(), lang_pack_spanish_test_found('/./', '/período/iu'), 'periodo');
