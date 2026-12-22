@@ -336,12 +336,19 @@
 
     // The board drawn as the answer has it.
     function take(self, data) {
+        // What a column holds past its cards (total): kept apart from them,
+        // so its count follows a card moved in or out.
+        (data.columns || []).forEach(function (column) {
+            column.unread = Math.max(0, (column.total || 0) - column.items.length);
+        });
+
         self.data = data;
         // The cards as read, for a save that fails (asRead()).
         self.readItems = (data.columns || []).map(function (column) { return column.items.slice(); });
         self.stamp = data.stamp;
         drawFigures(self, data.figures);
         draw(self);
+        partFocus(self, self.body);
 
         if (!self.source) {
             automations(self, data.automations);
@@ -384,7 +391,98 @@
             query[key] = extra[key];
         });
 
+        // How far "Show more" opened each column, for what it was pressed
+        // on: another filter, grouping or figure starts again.
+        var asked = JSON.stringify(query);
+
+        if (!query.figures_only) {
+            if (self.rowsOf !== asked) {
+                self.rowsOf = asked;
+                self.rows = {};
+            }
+
+            query.rows = self.rows;
+        }
+
         return query;
+    }
+
+    // ── A part of the tasks ──
+
+    // How many more cards "Show more" asks for.
+    var MORE_CARDS = 200;
+
+    // Every task of a column, its card drawn or not.
+    function held(column) {
+        return column.items.length + (column.unread || 0);
+    }
+
+    // "50 of 340 tasks" and "Show more" for columns that hold more tasks
+    // than cards; null when they show them all. key names the button, which
+    // keeps the keyboard's focus after the reading it asked for.
+    function partNode(self, columns, key) {
+        var k = kit();
+        var shown = 0;
+        var all = 0;
+
+        columns.forEach(function (column) {
+            shown += column.items.length;
+            all += held(column);
+        });
+
+        if (all <= shown) {
+            return null;
+        }
+
+        var node = k.el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-2');
+        var more = k.button('pg-button pg-button-quiet pg-button-sm', t('cb_part_more'), 'bi-chevron-down');
+
+        node.appendChild(k.el('span', 'small fg-secondary', t('cb_part', shown, all)));
+        more.setAttribute('data-ws-cb-part', key);
+        more.addEventListener('click', function () {
+            more.disabled = true;
+            self.partFocus = key;
+            columns.forEach(function (column) {
+                if (column.unread) {
+                    self.rows[column.key] = column.items.length + MORE_CARDS;
+                }
+            });
+            load(self);
+        });
+        node.appendChild(more);
+
+        return node;
+    }
+
+    // After the reading "Show more" asked for: the focus goes back to it,
+    // or, with nothing left to show, to the last card it brought.
+    function partFocus(self, pane) {
+        var key = self.partFocus;
+
+        self.partFocus = '';
+
+        if (!key || (document.activeElement && (document.activeElement !== document.body))) {
+            return;
+        }
+
+        var nodes = Array.prototype.filter.call(pane.querySelectorAll('[data-ws-cb-part]'), function (node) {
+            return node.getAttribute('data-ws-cb-part') === key;
+        });
+        var at = -1;
+
+        ((self.data && self.data.columns) || []).forEach(function (column, index) {
+            if (column.key === key) {
+                at = index;
+            }
+        });
+
+        if (!nodes.length && (at >= 0) && self.columnNodes[at]) {
+            nodes = Array.prototype.slice.call(self.columnNodes[at].querySelectorAll('[data-ws-cb-card]'), -1);
+        }
+
+        if (nodes.length) {
+            nodes[0].focus({ preventScroll: true });
+        }
     }
 
     function reload() {
@@ -809,7 +907,19 @@
             }
 
             self.timeline = self.timeline || window.PGWsTimeline.freshState();
-            window.PGWsTimeline.draw(pane, {
+
+            // The Timeline empties its own place when it draws itself again;
+            // what it does not show yet is said under it.
+            var place = k.el('div');
+            var rest = partNode(self, self.data.columns || [], 'timeline');
+
+            pane.appendChild(place);
+
+            if (rest) {
+                pane.appendChild(rest);
+            }
+
+            window.PGWsTimeline.draw(place, {
                 k: k,
                 t: t,
                 data: self.data,
@@ -854,7 +964,7 @@
         // A table's board on a phone shows one column at a time, picked
         // here; the channel's columns scroll sideways.
         var picker = k.select(columns.map(function (column, index) {
-            return [index, column.title + ' (' + column.items.length + ')'];
+            return [index, column.title + ' (' + held(column) + ')'];
         }), self.current);
         picker.classList.add('w-auto', 'ws-cb-picker', 'mb-3');
         picker.setAttribute('aria-label', t('cb_column'));
@@ -995,6 +1105,12 @@
         }
 
         node.appendChild(list);
+
+        var part = partNode(self, [column], column.key);
+
+        if (part) {
+            node.appendChild(part);
+        }
 
         if (column.add && self.data.can_post && !self.source) {
             var addFoot = k.button('pg-button pg-button-quiet pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
@@ -2116,7 +2232,7 @@
                 if ((step >= 0) && (step <= others(columns[lifted.target], item).length)) {
                     lifted.place = step;
                     keyPlace(self, lifted, card);
-                    say(self, t('cb_place_at', step + 1, others(columns[lifted.target], item).length + 1));
+                    say(self, t('cb_place_at', step + 1, others(columns[lifted.target], item).length + 1 + (columns[lifted.target].unread || 0)));
                 }
             } else if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
@@ -2243,7 +2359,7 @@
     // Nothing is refused over the limit.
     function stageCount(self, column) {
         var k = kit();
-        var count = column.items.length;
+        var count = held(column);
         var limit = (column.stage && column.stage.takes_limit) ? (column.stage.work_limit || 0) : 0;
         var pill = k.el('span', 'ws-cb-col-count' + ((limit && (count > limit)) ? ' ws-cb-over' : ''), limit ? (count + '/' + limit) : String(count));
 
@@ -3595,6 +3711,11 @@
             q: '',
             doneAll: false,
             figure: '',
+            // Column key => the cards "Show more" asked for, and the
+            // question it was asked on (boardQuery()).
+            rows: {},
+            rowsOf: '',
+            partFocus: '',
             figureNodes: null,
             current: 0,
             body: pane,
