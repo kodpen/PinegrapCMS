@@ -889,7 +889,7 @@
     "Empty means the date above.": "Leer bedeutet das Datum oben.",
     "Empty or 0 is no limit of its own; a table holds at most {var:1} rows.": "Leer oder 0 bedeutet kein eigenes Limit; eine Tabelle fasst höchstens {var:1} Zeilen.",
     "Empty or 0 turns the fee off.": "Leer oder 0 schaltet die Gebühr aus.",
-    "Empty or zero is none.": "Leer oder null bedeutet keine.",
+    "Empty or zero is none.": "Leer oder null bedeutet: kein Vergleichspreis.",
     "Empty roadmap": "Leere Roadmap",
     "Empty screen": "Leere Ansicht",
     "Empty space of a set height.": "Leerraum mit fester Höhe.",

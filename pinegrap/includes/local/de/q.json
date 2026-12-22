@@ -64,7 +64,7 @@
     "Quarantine the file at once, change every password of the site and the hosting account, and ask your host to look for other changed files.": "Verschieben Sie die Datei sofort in Quarantäne, ändern Sie alle Passwörter der Website und des Hosting-Kontos und bitten Sie Ihren Hoster, nach weiteren geänderten Dateien zu suchen.",
     "Quarantined": "In Quarantäne",
     "Quarantined {var:1}": "{var:1} in Quarantäne verschoben",
-    "Quarter": "Viertel",
+    "Quarter": "Quartal",
     "Quarter (w-25)": "Viertel (w-25)",
     "Quarterly": "Vierteljährlich",
     "Quayside Hotel": "Hotel am Kai",
