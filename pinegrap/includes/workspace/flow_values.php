@@ -523,7 +523,10 @@ function ws_flow_derived_operand($text, $written)
         return null;
     }
 
-    if (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) && is_numeric($text)) {
+    // A variable of the flow holds a machine number too.
+    $reads = (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) === 1) || (function_exists('ws_flow_variable_names_read') && !empty(ws_flow_variable_names_read((string) $written)));
+
+    if ($reads && is_numeric($text)) {
         return (float) $text;
     }
 

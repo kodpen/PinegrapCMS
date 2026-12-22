@@ -53,3 +53,31 @@ function test_workspace_flow_variables_hunt_name_a_row_and_a_cell()
 	pg_assert_same('mixed', ws_step_where_fault(array('column' => 3, 'op' => 'gt', 'value' => '{{var.sent}} {{node.a.b}}')));
 	pg_assert_same('', ws_step_where_fault(array('column' => 3, 'op' => 'gt', 'value' => '{{node.a.b}}')));
 }
+
+// The value a derived value box works out of one input, with the variables
+// given.
+function flow_variables_hunt_test_derived($config, $variables)
+{
+	$graph = array('nodes' => array(array('id' => 'sum', 'kind' => 'value', 'config' => $config + array('places' => 3))));
+
+	return ws_flow_pure_values($graph, array(WS_FLOW_VARIABLES_KEY => $variables))['sum']['value'];
+}
+
+// A variable holds a machine number: where the site writes 1.125,5 a derived
+// value reads 1.125 as one and an eighth, not as eleven hundred.
+function test_workspace_flow_variables_hunt_decimals_in_a_derived_value()
+{
+	foreach (array(true, false) as $comma) {
+		flow_variables_hunt_test_marks($comma, function () use ($comma) {
+			$mark = $comma ? 'comma' : 'dot';
+			$values = array('rate' => '1.125', 'whole' => '5', 'less' => '-0.5');
+
+			pg_assert_same('2.125', flow_variables_hunt_test_derived(array('rule' => 'add', 'a' => '{{var.rate}}', 'b' => '1'), $values), 'add, ' . $mark);
+			pg_assert_same('1.125', flow_variables_hunt_test_derived(array('rule' => 'round', 'a' => '{{var.rate}}'), $values), 'round, ' . $mark);
+			pg_assert_same('1', flow_variables_hunt_test_derived(array('rule' => 'compare', 'op' => 'lt', 'a' => '{{var.rate}}', 'b' => '2'), $values), 'compare, ' . $mark);
+			pg_assert_same('2.25', flow_variables_hunt_test_derived(array('rule' => 'calculate', 'a' => '{{var.rate}} * 2'), $values), 'calculate, ' . $mark);
+			pg_assert_same('1.5', flow_variables_hunt_test_derived(array('rule' => 'calculate', 'a' => '2 + {{var.less}}'), $values), 'calculate with a negative, ' . $mark);
+			pg_assert_same('5', flow_variables_hunt_test_derived(array('rule' => 'calculate', 'a' => 'MAX({{var.whole}},2)'), $values), 'a comma after a variable separates arguments, ' . $mark);
+		});
+	}
+}

@@ -338,8 +338,11 @@ function ws_flow_variables_around($text, $values, $target, $rest)
 
 /**
  * A formula with each {{var.<name>}} that holds a number put in as that
- * number; one that holds none is left, so the formula gives no value, as
- * for a value of a box that is not a number. Pure.
+ * number, with the decimal mark the calculator reads formulas by (1.125 is
+ * 1,125 where a comma marks decimals, else it would read 1125) and inside
+ * brackets, so a comma after it separates arguments; one that holds none is
+ * left, so the formula gives no value, as for a value of a box that is not
+ * a number. Pure but for the site's decimal mark.
  *
  * @param string $formula
  * @param array  $values the variables under WS_FLOW_VARIABLES_KEY
@@ -356,7 +359,7 @@ function ws_flow_variables_fill_numbers($formula, $values)
     return (string) preg_replace_callback(WS_FLOW_VARIABLE_PATTERN, function ($match) use ($values) {
         $number = ws_flow_variable_number($values[WS_FLOW_VARIABLES_KEY][$match[1]] ?? null);
 
-        return ($number === null) ? $match[0] : (($number[0] === '-') ? '(' . $number . ')' : $number);
+        return ($number === null) ? $match[0] : '(' . (ws_calc_decimal_comma() ? str_replace('.', ',', $number) : $number) . ')';
     }, $formula);
 }
 
