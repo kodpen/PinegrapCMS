@@ -60,3 +60,13 @@ function test_new_site_first_records_created_product_opens_the_product_view()
 
 	pg_assert_true(strpos($part, "/view_products.php?mode=products'") !== false);
 }
+
+// The programme's screen without an id goes to the list's Add programme.
+function test_new_site_first_records_programme_without_id_opens_the_list()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php');
+	$guard = strpos($source, "if (\$vp === null) {\n    go(\$vp_list . '?add=1');");
+
+	pg_assert_true($guard !== false, 'the guard');
+	pg_assert_true($guard < strpos($source, '$vp_kinds = pg_volunteer_programme_kinds($vp);'), 'before the programme is read');
+}
