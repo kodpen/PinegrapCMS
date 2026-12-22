@@ -357,6 +357,7 @@ function test_doc_head_slot_press_leaves_the_focus_on_the_more_button()
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
 
 	pg_assert_contains("holder.addEventListener('click', onSlotPress, true);", $script, 'heard before the control\'s handler');
+	pg_assert_contains('DH.slotCloses(event.target, event.currentTarget)', $script, 'from the box around the slot: a slot may be one button (Save as data)');
 	pg_assert_contains('handFocusOn(control);', $script, 'a hidden slot control hands a returned focus to "⋯"');
 }
 

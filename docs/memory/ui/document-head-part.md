@@ -5,8 +5,8 @@ module: doc_head
 ---
 
 ## What is the document head?
-- The code of the head whose rule, order and windows are in `document-head.md`. Built by #12284; every window of that file builds it.
-- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are Pinegrap Artifacts files under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once per page): the words as `window.pgDocHeadWords`, then the script.
+- The code of the head whose rule, order and windows are in `document-head.md`. Every window of that file builds it.
+- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once a page): the words as `window.pgDocHeadWords`, then the script.
 - No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, heard on ⋯ too (#14386), an outside press, a row, or Tab once the focus has left it). A row's key stops at the menu, Tab aside (#12485). Styles: block "Look A: document head" at the end of `backend.src.css`. The canvas repeats it in its own sheet.
 
 ## What does pgDocHead.build(options) take?
@@ -24,7 +24,7 @@ module: doc_head
 - A menu of one row is drawn as that row's icon button (`pgDocHead.singleRow()`); ⋯ is then drawn only for the phone.
 
 ## How does it look on a phone?
-- Under 640 px (window media query, `pgDocHead.PHONE_QUERY`): 48 px; Back (Close becomes Back when no `back` is given), the name, the state's dot (words in the tooltip), the main button, ⋯. Undo and Redo are the menu's first rows, then the slot (moved into the menu while it is open), Share and Download.
+- Under 640 px (window media query, `pgDocHead.PHONE_QUERY`): 48 px; Back (Close becomes Back when no `back` is given), the name, the state's dot (words in the tooltip), the main button, ⋯. Undo and Redo are the menu's first rows, then the slot (in the menu while it is open; which press closes it: [[document-head-slot-in-menu]]), Share and Download.
 
 ## Where is it shown and tested?
 - Design examples, pattern "Document head" (`pg_look_examples_doc_head_pattern()`, after "Copy button", also in the phone pane): six hosts `[data-pg-doc-head]` holding JSON options, built by `pgDocHead.mountAll()`.
