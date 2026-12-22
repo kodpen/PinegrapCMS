@@ -14,7 +14,7 @@ module: core, shipping_import, supplier_feed
 
 ## What does each caller do?
 - Import Products, Import Key Codes: check the handle and show the sentence; nothing is imported.
-- Import Tracking Numbers: `pg_shipping_import_read_file()` answers null with the reason, shown in the result.
+- Import Tracking Numbers: `pg_shipping_import_read_file()` answers null with the reason, shown in the result. The screen takes at most 1 MB, so only a file of mostly three-byte letters (€, curly quotes) grows past 2 MB there.
 - Supplier feeds: `pg_supplier_feed_read()` answers the error `write`; the preview shows it and a running sync stops with it.
 - A caller that does not check: `pg_csv_read_separator(false)` ends the request with the sentence (`output_error()`). Reading on would be a server error on PHP 8, and on PHP 7 `fgetcsv()` answers null, on which a loop that waits for `false` never ends.
 - Short links (`pg_short_link_csv_rows()`) are read in memory and need no temporary folder.
