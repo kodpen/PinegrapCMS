@@ -194,8 +194,7 @@ function get_order_preview_content($properties) {
                     WHERE ship_tos.id = ?";
                 
                 $result = db_q($query, array((int) $ship_to_id)) or output_error('Query failed.');
-                // Items that are not shipped sit under ship to 0, which has no row and no recipient.
-                $row = mysqli_fetch_assoc($result) ?: array_fill_keys(array_column(mysqli_fetch_fields($result), 'name'), null);
+                $row = mysqli_fetch_assoc($result);
                 $ship_to_name = $row['ship_to_name'];
                 $salutation = $row['salutation'];
                 $first_name = $row['first_name'];

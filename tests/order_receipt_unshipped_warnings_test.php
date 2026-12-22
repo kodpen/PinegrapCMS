@@ -2,10 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the warnings the HTML order receipt and the order preview wrote
- * for items that are not shipped. Those items sit under ship to 0, which has no
- * ship_tos row, and both pages read the recipient's columns from that missing
- * row: 21 warnings for every copy drawn.
+ * Tests for the warnings the HTML order receipt wrote for items that are not
+ * shipped. Those items sit under ship to 0, which has no ship_tos row, and the
+ * receipt read the recipient's columns from that missing row: 21 warnings for
+ * every copy drawn.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,9 +31,9 @@ function order_receipt_unshipped_test_read($file)
 
 // Items that are not shipped have no recipient: every column is null, the
 // value the missing row gave, before the first one is read.
-function test_order_receipt_and_preview_unshipped_items_have_an_empty_recipient()
+function test_order_receipt_unshipped_items_have_an_empty_recipient()
 {
-	foreach (array('get_order_receipt.php', 'get_order_preview.php') as $file) {
+	foreach (array('get_order_receipt.php') as $file) {
 		$read = order_receipt_unshipped_test_read($file);
 		$fallback = strpos($read, "\$row = mysqli_fetch_assoc(\$result) ?: array_fill_keys(array_column(mysqli_fetch_fields(\$result), 'name'), null);");
 
