@@ -300,6 +300,13 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
             continue;
         }
 
+        // A file in the bin waits under a parked name: it leaves by a
+        // restore, never by a folder written alone.
+        if (($target_folder_id > 0) && pg_folder_holds_binned_row($file['folder'], pg_recycle_folder_id(false))) {
+            $errors[] = pg_recycle_binned_message($file['name'], $file['id']);
+            continue;
+        }
+
         $allowed[] = (int) $file['id'];
     }
 

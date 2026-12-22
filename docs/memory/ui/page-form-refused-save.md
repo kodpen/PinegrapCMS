@@ -9,6 +9,7 @@ description: Create Page and Edit Page come back with what was typed when a save
 
 ## Which folders and styles does a save refuse?
 - `pg_page_form_folder_errors($posted[, $current])`: a folder that is not there, one in the Recycle Bin (`'missing'`) or the Workspace's folder or below it (`'workspace'`); the page's stored folder is kept for the bin and Workspace. Pure part: `pg_page_form_folder_verdict()`. Before, Create Page inserted the page into folder 999999 or 0 and then died in `get_style()` (endless recursion, 4 GB fatal); `get_style()` now returns 0 for a missing folder row.
+- A page sent to the Recycle Bin itself takes no other folder (`'binned'`, `binned-folder-kept-on-edit.md`).
 - `pg_page_form_style_errors($source[, $stored, $stored_mobile])` (role < 3): a style id that is not there or that the picker does not offer (a visual-editor design or mobile layout on desktop; on mobile, while MOBILE is on, a style that is neither custom nor `one_column_mobile`); the stored one is kept. Pure part: `pg_page_form_style_ok()`. Create Page skips regions when no style code is found.
 - Create Page stores `sitemap` 0 for a type outside `pg_page_form_sitemap_type()`, the list Edit Page and the API use.
 

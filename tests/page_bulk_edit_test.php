@@ -213,6 +213,20 @@ function test_page_bulk_draft_keeps_its_folder()
 	pg_assert_true(pg_page_bulk_folder_ok(6, $rows, 0, 0, 9), 'another folder is');
 }
 
+function test_page_bulk_binned_page_keeps_its_folder()
+{
+	$binned = page_bulk_test_page(array('page_folder' => '4', 'is_binned' => '1'));
+	$set = array('folder' => '6', 'search' => '0');
+	$decision = pg_page_bulk_decide($binned, $set, 2);
+	$tally = pg_page_bulk_tally(array(), $binned, $set, $decision);
+
+	pg_assert_same(array('page_search' => 0), $decision['columns'], 'the page stays in the bin, the rest is written');
+	pg_assert_same(0, $tally['folder'], 'no move is counted');
+	pg_assert_same(0, $tally['folder_draft'], 'it is not told as a draft');
+	pg_assert_same(1, $tally['folder_binned']);
+	pg_assert_contains('Recycle Bin', implode(' ', pg_page_bulk_left_alone($tally)), 'the notice says why');
+}
+
 // A style the page already has is no change: not written, not counted, no
 // SEO stale mark and no new Last Modified. Only where the caller read the
 // stored styles of the place it writes to (the page, or the preview).

@@ -29,6 +29,9 @@ function test_theme_file_folder_refusal()
 	pg_assert_same('bin', pg_theme_file_folder_refusal('9', 4, true, array(9, 10)), 'the Recycle Bin');
 	pg_assert_same('bin', pg_theme_file_folder_refusal('10', 4, true, array(9, 10)), 'a folder inside the Recycle Bin');
 	pg_assert_same('', pg_theme_file_folder_refusal('10', 10, true, array(9, 10)), 'a theme already in the bin keeps its folder');
+	pg_assert_same('', pg_theme_file_folder_refusal('9', 9, true, array(9, 10), 9), 'a theme sent to the bin itself keeps the bin');
+	pg_assert_same('binned', pg_theme_file_folder_refusal('7', 9, true, array(9, 10), 9), 'and takes no live folder');
+	pg_assert_same('', pg_theme_file_folder_refusal('7', 10, true, array(9, 10), 9), 'one carried in with its folder may leave it');
 }
 
 function test_theme_file_validate_reads_the_folder()
@@ -67,6 +70,7 @@ function test_theme_file_folder_options_keep_a_binned_folder()
 	pg_assert_contains(h('Old <Themes>') . ' ' . lang('(in the Recycle Bin)'), $kept, 'its name is escaped and marked');
 	pg_assert_same($offered, pg_theme_file_folder_options($offered, 4, 'Styles', array(9, 10)), 'an offered folder adds nothing');
 	pg_assert_same($offered, pg_theme_file_folder_options($offered, 7, 'Gone', array(9, 10)), 'a folder outside the bin adds nothing');
+	pg_assert_same(pg_folder_options_bin_only(9), pg_theme_file_folder_options($offered, 9, 'Bin', array(9, 10), 9), 'a theme sent to the bin itself is offered the bin alone');
 	pg_assert_same($offered, pg_theme_file_folder_options($offered, 0, '', array(9, 10)), 'no folder adds nothing');
 }
 

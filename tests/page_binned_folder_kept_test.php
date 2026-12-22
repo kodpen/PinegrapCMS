@@ -48,6 +48,51 @@ function test_page_save_keeps_a_binned_folder_and_refuses_another()
 	pg_assert_same('missing', pg_page_form_folder_verdict('4', $rows, 0, 4, 5), 'nor into the Recycle Bin itself');
 }
 
+function test_page_sent_to_the_bin_takes_no_other_folder()
+{
+	// 1 root, 2 the Workspace, 4 the Recycle Bin, 5 a folder sent to it, 6 and 7 live folders.
+	$rows = array(
+		1 => array('folder_parent' => 0),
+		2 => array('folder_parent' => 1),
+		4 => array('folder_parent' => 1),
+		5 => array('folder_parent' => 4),
+		6 => array('folder_parent' => 1),
+		7 => array('folder_parent' => 6),
+	);
+
+	pg_assert_same('', pg_page_form_folder_verdict('4', $rows, 2, 4, 4), 'a binned page keeps the bin');
+	pg_assert_same('binned', pg_page_form_folder_verdict('6', $rows, 2, 4, 4), 'it is not saved into a live folder');
+	pg_assert_same('binned', pg_page_form_folder_verdict('1', $rows, 2, 4, 4), 'nor into the root');
+	pg_assert_same('binned', pg_page_form_folder_verdict('5', $rows, 2, 4, 4), 'nor into a folder in the bin');
+	pg_assert_same('', pg_page_form_folder_verdict('7', $rows, 2, 4, 6), 'a live page moves to a live folder');
+	pg_assert_same('missing', pg_page_form_folder_verdict('4', $rows, 2, 4, 6), 'a live page is not saved into the bin');
+	pg_assert_same('', pg_page_form_folder_verdict('6', $rows, 2, 0, 4), 'no bin on the site: nothing is binned');
+	pg_assert_same('', pg_page_form_folder_verdict('6', $rows, 2, 4), 'a new page has no stored folder');
+	pg_assert_contains('restore it', pg_page_form_binned_text());
+}
+
+function test_row_sent_to_the_bin_is_told_by_its_folder()
+{
+	pg_assert_true(pg_folder_holds_binned_row('4', 4), 'in the bin itself');
+	pg_assert_false(pg_folder_holds_binned_row('5', 4), 'in a folder of the bin or elsewhere');
+	pg_assert_false(pg_folder_holds_binned_row('0', 0), 'no bin');
+}
+
+function test_refused_form_draws_the_parked_name()
+{
+	pg_assert_same('pgbin_12_about', pg_binned_row_form_name('about', 'pgbin_12_about', 12), 'the name from before the bin gives way');
+	pg_assert_same('team', pg_binned_row_form_name('team', 'pgbin_12_about', 12), 'another typed name stays');
+	pg_assert_same('about', pg_binned_row_form_name('about', 'about', 12), 'a live row');
+	pg_assert_same('about', pg_binned_row_form_name('about', 'pgbin_13_about', 12), 'the parked name of another row');
+}
+
+function test_every_folder_save_asks_for_a_binned_row()
+{
+	foreach (array('edit_page.php', 'edit_files.php', 'edit_theme_file.php', 'includes/explorer/handle_bulk_edit.php', 'includes/fn/page_bulk.php') as $file) {
+		pg_assert_contains('pg_folder_holds_binned_row(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
 function test_edit_page_offers_the_binned_folder()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php');
