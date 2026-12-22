@@ -7,7 +7,7 @@ description: A channel's customer summary (GET /workspace/channels/{id}/customer
 - CRM seams slice 2 (PR #1622): `ws_customer_identity()` and `ws_customer_summary()` in includes/workspace/customer.php, for the panel (slice 3) and the API. Tests: tests/workspace_customer_summary_test.php.
 
 ## Who is the customer?
-- The record `ws_channel_customer_of()` names, resolved for the reader by `ws_refs_resolve()`, with the ties of `ws_customer_link_tokens()` the reader may see. A record the reader may not see goes by kind and number ("Contact #12"), no detail, no url.
+- The record `ws_channel_customer_of()` names, resolved for the reader by `ws_refs_resolve()`, with the ties the reader may see (`ws_customer_links()`, [[person-records-read]]). A record the reader may not see goes by kind and number ("Contact #12"), no detail, no url.
 - Role 3: a contact outside the reader's contact groups too (`ws_viewer_contacts_open()`, rule of `validate_contact_access()`, #1657; `ws_customer_refs_narrow()`).
 - A deleted customer (or an erp_account, ERP off) is null: `ws_refs_resolve()` marks it `gone`. `ws_customer_present()` still draws "Deleted record".
 - `contact_id`, `user_ids`, `erp_account_ids` (every tie, seen or not) are what the sections read by; never shown.

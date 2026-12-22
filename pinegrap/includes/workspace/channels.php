@@ -352,7 +352,7 @@ function ws_channel_detail($viewer, $channel)
     // with the records tied to it. The ties are read once here, for the card
     // and for the sales quote lookup below.
     list($customer_type, $customer_id) = ws_channel_customer_of($channel);
-    $customer_links = ($customer_type !== '') ? ws_customer_link_tokens($customer_type, $customer_id) : array();
+    $customer_links = ($customer_type !== '') ? ws_customer_links($viewer, $customer_type, $customer_id) : array();
     $brief['customer'] = ws_channel_customer_present($viewer, $channel, $customer_links);
 
     // "New sales quote" in the channel's menu: the quote editor opened on

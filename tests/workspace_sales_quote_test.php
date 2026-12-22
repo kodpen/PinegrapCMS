@@ -35,7 +35,7 @@ function workspace_sales_quote_test_accounts()
 	);
 }
 
-// The ties ws_customer_link_tokens() gives, as tags.
+// The ties ws_customer_links() gives, as tags.
 function workspace_sales_quote_test_links(array $pairs)
 {
 	$out = array();
@@ -152,17 +152,17 @@ function test_workspace_sales_quote_channel_ties_read_once()
 {
 	$detail = workspace_sales_quote_test_compact('ws_channel_detail');
 
-	pg_assert_same(1, substr_count($detail, 'ws_customer_link_tokens('), 'the channel details read the ties once');
-	pg_assert_true((bool) preg_match('/\\$(\\w+)=[^;]*ws_customer_link_tokens\\(/', $detail, $read), 'into a variable');
+	pg_assert_same(1, substr_count($detail, 'ws_customer_links('), 'the channel details read the ties once');
+	pg_assert_true((bool) preg_match('/\\$(\\w+)=[^;]*ws_customer_links\\(/', $detail, $read), 'into a variable');
 
 	$links = '$' . ($read[1] ?? '');
 
 	pg_assert_true(strpos($detail, 'ws_channel_customer_present($viewer,$channel,' . $links . ')') !== false, 'the customer card gets them');
 	pg_assert_true((bool) preg_match('/ws_channel_sales_quote_account\\([^;]*,' . preg_quote($links, '/') . '\\);/', $detail), 'the lookup gets them');
 
-	pg_assert_false(strpos(workspace_sales_quote_test_compact('ws_channel_sales_quote_account'), 'ws_customer_link_tokens(') !== false, 'the lookup reads no ties');
+	pg_assert_false(strpos(workspace_sales_quote_test_compact('ws_channel_sales_quote_account'), 'ws_customer_links(') !== false, 'the lookup reads no ties');
 	pg_assert_true(strpos(workspace_sales_quote_test_compact('ws_channel_customer_present'), 'ws_customer_present($viewer,$type,$id,$links)') !== false, 'the channel card hands them on');
-	pg_assert_true(strpos(workspace_sales_quote_test_compact('ws_customer_present'), 'if(!is_array($links)){$links=ws_customer_link_tokens($type,$id);}') !== false, 'the card reads them only when none are given');
+	pg_assert_true(strpos(workspace_sales_quote_test_compact('ws_customer_present'), 'if(!is_array($links)){$links=ws_customer_links($viewer,$type,$id);}') !== false, 'the card reads them only when none are given');
 }
 
 // The item draws a divider below it, though a reader may be offered

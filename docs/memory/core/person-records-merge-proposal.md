@@ -9,7 +9,7 @@ A proposal for the architect, not a decision.
 ## What is the same and built more than once?
 - The ledger line (link, balance, who owes whom, "Open an Account"): `edit_contact.php` and `edit_user.php`, a near copy; only the first hides "Open an Account" from a read-only accountant (no loss: Edit User is staff only).
 - The tied contact as a card: `edit_user.php` (`pg-contact-card`) and `erp_account_form_contact_summary()`, two looks. The tied user: a line on Edit Contact, a line in the ERP card.
-- Reading the ties: `ws_customer_link_tokens()`, `erp_contact_summary()`, own queries in `edit_contact.php` and `edit_user.php`.
+- Reading the ties: `pg_person_records()` ([[person-records-read]]; the Workspace uses it), `erp_contact_summary()`, own queries in `edit_contact.php` and `edit_user.php`.
 - A contact's name: `pg_contact_heading_name()` (`includes/fn/contacts.php`), `ws_contact_ref_text()` and `ws_flow_contact_name()` with the same order (name, company, e-mail); `erp_contact_summary()` ends in "#id" instead of the e-mail, `pg_explorer_contact_name()` starts with the nickname. Reason: not found.
 - The photo: `pg_contact_form_photo_facts()` reads `file_id`, then `image`; the ERP card and Edit User differ, a fault (issue #17662).
 - The user-open rule is `pg_can_open_user()`, written again by hand in `edit_contact.php` and `ws_person_edit_url()` (`includes/workspace/people.php`).
@@ -22,7 +22,7 @@ A proposal for the architect, not a decision.
 - A guest has only a name: the link is the way in, no account is made.
 
 ## What is proposed?
-1. One read, `pg_person_records($type, $id, $viewer)`: contact, users, accounts and what the viewer may see of each, grown from `ws_customer_link_tokens()`, which already takes any of the three and more than one tie. One step.
+1. One read, `pg_person_records($type, $id, $viewer)`: contact, users, accounts and what the viewer may see of each, from any of the three and with more than one tie. Built: [[person-records-read]].
 2. One card "Connected records" on Edit Contact, Edit User, Edit Account and the ERP drawer. Look: Edit User's `pg-contact-card`, the one with photo, name and actions together; the ERP card's search and Unlink stay beside it. Two steps (contact and user; ERP).
 3. One "contact of this e-mail address" function with one pick rule. One step; it changes which record is found.
 4. One contact name: `pg_contact_heading_name()` wins, being used by most lists. Small.

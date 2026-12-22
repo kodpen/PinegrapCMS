@@ -9,7 +9,7 @@ description: "New sales quote" in a Workspace channel's menu: the quote editor o
 - A divider follows the item, but a reader may get nothing after it (a public channel they have not joined, archived, that they may not manage). `channelMenu()` therefore removes a divider left at the end of the menu, so the menu never ends on a bare line.
 
 ## Which account does it open on?
-- `ws_channel_sales_quote_account()` (includes/workspace/customer.php): the customer (`ws_channel_customer_of()`) when it is a current account, else the first account tied to it through its contact (`ws_customer_link_tokens()`, active accounts first).
+- `ws_channel_sales_quote_account()` (includes/workspace/customer.php): the customer (`ws_channel_customer_of()`) when it is a current account, else the first account tied to it through its contact (`ws_customer_links()`, active accounts first).
 - The ties are read once per channel: `ws_channel_detail()` reads them and hands the same list to the customer card (`ws_channel_customer_present()`) and to the lookup, which reads none itself. The lookup adds only its `erp_accounts` (id, kind, status) query; before, every ERP writer's channel open read the ties twice.
 - The pure `ws_sales_quote_account_pick()` takes an account only when it is active (the quote editor lists no other) and not `kind = 'supplier'` (the account screen offers a supplier alone no quote either).
 - None found: the item is not shown. `erp_account_for_contact()` is never called: it opens an account for a contact that has none.
@@ -24,6 +24,6 @@ description: "New sales quote" in a Workspace channel's menu: the quote editor o
   - the pick: customer, ties, suppliers, passive and deleted accounts, other kinds of tie;
   - the rights rule;
   - no lookup without the right, checked in the source: the lookup's first statement must be `if (!ws_sales_quote_may_start(...)) { return 0; }`, and it never names `erp_account_for_contact` or an INSERT;
-  - the ties read once, checked in the source: one `ws_customer_link_tokens()` call in `ws_channel_detail()`, its list passed to both, none in the lookup;
+  - the ties read once, checked in the source: one `ws_customer_links()` call in `ws_channel_detail()`, its list passed to both, none in the lookup;
   - the menu never ending on a divider, checked in workspace.js's source.
 - The gate cannot be tested by calling the lookup. The runner has no database and no ERP, so the lookup returns 0 for every reader before its first query, whether the reader is allowed or not. A runtime assertion passed even with the gate disabled.

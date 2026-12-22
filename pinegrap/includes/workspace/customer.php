@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
+
 /**
  * Has the database the customer of a channel as a kind and a record
  * (2026.4.5, 5.89)?
@@ -91,8 +93,8 @@ function ws_customer_exists($type, $id)
 }
 
 /**
- * The contact a customer stands for: the contact itself, the one a user
- * names, the one a current account names. 0 when there is none.
+ * The contact a customer stands for (pg_person_contact_id()). 0 when there
+ * is none.
  *
  * @param string $type
  * @param int    $id
@@ -100,58 +102,61 @@ function ws_customer_exists($type, $id)
  */
 function ws_customer_contact_of($type, $id)
 {
-    $id = (int) $id;
-
-    if ($id <= 0) {
-        return 0;
-    }
-
-    switch ($type) {
-        case 'contact':
-            return $id;
-
-        case 'user_account':
-            return (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . $id . "'");
-
-        case 'erp_account':
-            return (defined('ERP_ENABLED') && ERP_ENABLED) ? (int) db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . $id . "'") : 0;
-    }
-
-    return 0;
+    return pg_person_contact_id($type, $id);
 }
 
 /**
- * The records tied to a customer through its contact, as tags: its contact,
- * the users that name it, the current accounts that name it. Not the
- * customer itself.
+ * The records tied to a customer through its contact that the reader may see
+ * (pg_person_records()), as tags: its contact, the users that name it, the
+ * current accounts that name it. Not the customer itself.
  *
- * @param string $type
- * @param int    $id
+ * @param array      $viewer
+ * @param string     $type
+ * @param int        $id
+ * @param array|null $rows pg_person_rows() of the customer when the caller has
+ *                         read them already; null reads them
  * @return array[] sigil, type, id
  */
-function ws_customer_link_tokens($type, $id)
+function ws_customer_links($viewer, $type, $id, $rows = null)
 {
-    $contact_id = ws_customer_contact_of($type, $id);
+    $records = pg_person_records($type, $id, $viewer, $rows);
     $tokens = array();
 
-    if ($contact_id <= 0) {
+    if (!is_array($records)) {
         return $tokens;
     }
 
-    if (($type !== 'contact') && ws_customer_exists('contact', $contact_id)) {
-        $tokens[] = array('sigil' => '#', 'type' => 'contact', 'id' => $contact_id);
-    }
-
-    foreach ((array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "' ORDER BY user_id LIMIT 3") as $user_id) {
-        if (($type !== 'user_account') || ((int) $user_id !== (int) $id)) {
-            $tokens[] = array('sigil' => '#', 'type' => 'user_account', 'id' => (int) $user_id);
+    foreach (array_merge(array($records['contact']), $records['users'], $records['accounts']) as $record) {
+        if (is_array($record) && $record['known'] && !$record['own'] && ($record['id'] > 0)) {
+            $tokens[] = array('sigil' => '#', 'type' => $record['type'], 'id' => $record['id']);
         }
     }
 
-    if (defined('ERP_ENABLED') && ERP_ENABLED) {
-        foreach ((array) db_values("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY status = 'active' DESC, id LIMIT 5") as $account_id) {
-            if (($type !== 'erp_account') || ((int) $account_id !== (int) $id)) {
-                $tokens[] = array('sigil' => '#', 'type' => 'erp_account', 'id' => (int) $account_id);
+    return $tokens;
+}
+
+/**
+ * Every record tied to a customer as tags, the ones the reader may not see
+ * too: what the summary reads by, never shown. Pure.
+ *
+ * @param string $type
+ * @param int    $id
+ * @param array  $rows pg_person_rows() of the customer
+ * @return array[] sigil, type, id
+ */
+function ws_customer_tie_tokens($type, $id, $rows)
+{
+    $ids = array(
+        'contact'      => is_array($rows['contact']) ? array($rows['contact']['id']) : array(),
+        'user_account' => array_column($rows['users'], 'user_id'),
+        'erp_account'  => array_column($rows['accounts'], 'id'),
+    );
+    $tokens = array();
+
+    foreach ($ids as $tie_type => $tie_ids) {
+        foreach ($tie_ids as $tie_id) {
+            if (($tie_type !== $type) || ((int) $tie_id !== (int) $id)) {
+                $tokens[] = array('sigil' => '#', 'type' => $tie_type, 'id' => (int) $tie_id);
             }
         }
     }
@@ -167,7 +172,7 @@ function ws_customer_link_tokens($type, $id)
  * @param array      $viewer
  * @param string     $type
  * @param int        $id
- * @param array|null $links ws_customer_link_tokens() of the customer when the
+ * @param array|null $links ws_customer_links() of the customer when the
  *                          caller has read them already; null reads them
  * @return array|null customer (type, id, label, url, icon, kind, html), links (the same)
  */
@@ -180,7 +185,7 @@ function ws_customer_present($viewer, $type, $id, $links = null)
     $own = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
 
     if (!is_array($links)) {
-        $links = ws_customer_link_tokens($type, $id);
+        $links = ws_customer_links($viewer, $type, $id);
     }
 
     return ws_customer_present_build($type, $id, $links, ws_refs_resolve($viewer, array_merge(array($own), $links)));
@@ -193,7 +198,7 @@ function ws_customer_present($viewer, $type, $id, $links = null)
  *
  * @param string  $type
  * @param int     $id
- * @param array[] $links ws_customer_link_tokens() of the customer
+ * @param array[] $links ws_customer_links() of the customer
  * @param array   $refs  ws_refs_resolve() of the customer and its ties
  * @return array|null see ws_customer_present()
  */
@@ -439,13 +444,13 @@ function ws_sales_quote_may_start($viewer, $erp_readonly)
  * The current account a new sales quote on a channel is written to: the
  * channel's customer when it is an account a quote can go to, else the
  * first such account tied to the customer through its contact
- * (ws_customer_link_tokens() lists active accounts first). An account takes
+ * (ws_customer_links() lists active accounts first). An account takes
  * a quote when it is active (the quote editor lists no other) and not a
  * supplier alone (its own screen offers no quote either).
  *
  * @param string  $type     the channel's customer kind (ws_channel_customer_of())
  * @param int     $id       its record
- * @param array[] $links    ws_customer_link_tokens() of that customer
+ * @param array[] $links    ws_customer_links() of that customer
  * @param array[] $accounts erp_accounts rows (id, kind, status) of the accounts named, by id
  * @return int 0 when there is none
  */
@@ -488,7 +493,7 @@ function ws_sales_quote_account_pick($type, $id, $links, $accounts)
  * @param array   $viewer
  * @param array   $channel      a ws_channels row
  * @param bool    $erp_readonly see ws_sales_quote_may_start()
- * @param array[] $links        ws_customer_link_tokens() of the channel's customer
+ * @param array[] $links        ws_customer_links() of the channel's customer
  * @return int
  */
 function ws_channel_sales_quote_account($viewer, $channel, $erp_readonly, $links)
@@ -632,13 +637,13 @@ define('WS_CUSTOMER_SUMMARY_ROWS', 5);
  */
 function ws_customer_kind_labels()
 {
-    return array('contact' => lang('Contact'), 'user_account' => lang('User'), 'erp_account' => lang('Current account'));
+    return pg_person_kind_labels();
 }
 
 /**
  * Who a channel's customer is: the record chosen (ws_channel_customer_of()),
  * named for the reader, and the records tied to it through its contact
- * (ws_customer_link_tokens()) that the reader may see. A record the reader
+ * (ws_customer_links()) that the reader may see. A record the reader
  * may not see is named by its kind and number only; so is a contact outside
  * the contact groups given to a reader with the user role, as the address
  * book opens it (ws_customer_contacts_open()). The ids the summary reads by -
@@ -660,8 +665,13 @@ function ws_customer_identity($viewer, $channel)
         return null;
     }
 
-    $links = ws_customer_link_tokens($type, $id);
-    $tokens = array_merge(array(array('sigil' => '#', 'type' => $type, 'id' => $id)), $links);
+    $rows = pg_person_rows($type, $id);
+
+    if (!is_array($rows)) {
+        return null;
+    }
+
+    $tokens = array_merge(array(array('sigil' => '#', 'type' => $type, 'id' => $id)), ws_customer_links($viewer, $type, $id, $rows));
     $refs = ws_refs_resolve($viewer, $tokens);
 
     $contact_ids = array();
@@ -674,7 +684,7 @@ function ws_customer_identity($viewer, $channel)
 
     $refs = ws_customer_refs_narrow($refs, ws_customer_contacts_open($viewer, $contact_ids));
 
-    return ws_customer_identity_build($type, $id, ws_customer_contact_of($type, $id), $links, $refs);
+    return ws_customer_identity_build($type, $id, $rows['contact_id'], ws_customer_tie_tokens($type, $id, $rows), $refs);
 }
 
 /**
@@ -721,8 +731,8 @@ function ws_customer_refs_narrow($refs, $open_contact_ids)
  * @param string  $type       the customer's kind
  * @param int     $id         its record
  * @param int     $contact_id the contact it stands for (ws_customer_contact_of()), 0 for none
- * @param array[] $links      ws_customer_link_tokens() of the customer
- * @param array   $refs       ws_refs_resolve() of the customer and its ties
+ * @param array[] $links      every tie, seen or not (ws_customer_tie_tokens())
+ * @param array   $refs       ws_refs_resolve() of the customer and the ties the reader may see
  * @return array|null customer (ws_customer_identity_item()), links (the ties
  *                    the reader may see, the same), contact_id, user_ids,
  *                    erp_account_ids; null when the customer is not there
