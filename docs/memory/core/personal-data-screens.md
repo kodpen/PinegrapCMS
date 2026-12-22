@@ -18,6 +18,5 @@ description: Personal data erasure and export screens (PC4): a kept section's wo
 
 ## How are the tables drawn?
 - Both screens' tables are plain tables straight in a card: `table table-hover mb-0 pg-card-table pg-card-table-fit` in `card-body p-0`, the card `overflow-hidden`, so the cells' fill does not cover the card's round corners at any width (`ui/look-content-screens.md`).
-- `pg-card-table-fit` takes off the 40rem a card table keeps under 768 px: two short columns fit a phone. Without it the Records column stood outside the card and was reached only by scrolling sideways (#17732).
 
 Related: docs/memory/core/personal-data-erasure.md, docs/memory/core/personal-data-export.md, docs/memory/core/privacy-inventory.md

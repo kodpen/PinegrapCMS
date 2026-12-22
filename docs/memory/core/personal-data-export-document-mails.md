@@ -16,4 +16,7 @@ module: privacy_export
 ## Where does it stand?
 - Key `document_mails`, after `erp_documents`; the PDF summary only counts it. The answer to an information request (`privacy-requests.md`) builds the same file.
 
+## Why do the two screens' tables carry `pg-card-table-fit`?
+- It takes off the 40rem a card table keeps under 768 px: two short columns fit a phone. Without it the Records column of Personal data erasure and export stood outside the card (#17732; `personal-data-screens.md`).
+
 Related: docs/memory/core/personal-data-export.md, docs/memory/core/privacy-engine-hunt.md, docs/memory/api/ad-conversions-privacy.md

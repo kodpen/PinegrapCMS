@@ -21,7 +21,6 @@ module: privacy_export
 - Tickets (`event_tickets`), no code, `commerce/event-tickets-api.md`.
 - Subscriptions, no `card_ref`: `data/personal-data-hunt.md`.
 - Bounces (`mail_bounces`, after `mail`): by the person's addresses.
-- Accounting documents' e-mails: `personal-data-export-document-mails.md`.
 - SMS and WhatsApp: `personal-data-export-messages.md`.
 - Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags, dates; never the credential (tested).
 - Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
@@ -35,5 +34,6 @@ module: privacy_export
 
 ## What does the audit trail keep?
 - Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, Fediverse `actors`, counts of non-empty sections. The preview writes nothing.
+- Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, manager refused.
 
 Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]], [[personal-data-export-privacy-requests]]
