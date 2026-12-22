@@ -126,7 +126,7 @@ function test_ai_quota_card_html()
 	pg_assert_contains(pg_ai_quota_number(5000), pg_ai_quota_line($view), 'the limit');
 	pg_assert_contains('progress-bar bg-warning', $html, 'the bar in its tone');
 	pg_assert_contains('style="width:90%"', $html, 'the bar at its share');
-	pg_assert_contains(h(lang(array('string' => 'Starts again at {var:1}', 'vars' => date('H:i', ai_quota_test_reset())))), $html, 'when it starts again');
+	pg_assert_contains(h(lang(array('string' => 'Starts again at {var:1}', 'vars' => pg_short_time_text(ai_quota_test_reset(), 'time')))), $html, 'when it starts again');
 
 	$unlimited = pg_ai_quota_card_html(pg_ai_quota_view(ai_quota_test_quota(array('limit' => 0, 'resets_at' => 0)), 0));
 
