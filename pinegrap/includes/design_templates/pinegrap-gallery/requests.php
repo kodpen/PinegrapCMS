@@ -270,7 +270,7 @@ $request_pages[] = array(
     'title'            => lang('Private Viewings Online'),
     'meta_description' => lang('Book a private viewing at the gallery online: pick a free time, and it is yours as soon as you confirm.'),
     'tree'             => $page(array(
-        $page_header(lang('Private Viewings Online'), lang('Pick the kind of viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $page_header(lang('Private Viewings Online'), lang('Pick the kind of private viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(

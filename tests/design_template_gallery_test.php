@@ -293,6 +293,7 @@ function test_gallery_turkish_words_of_viewings_and_artists()
 		foreach (array_unique($m[1]) as $key) {
 			$key = stripslashes($key);
 			pg_assert_false(in_array($map[$key] ?? '', $wrong, true), basename($file) . ": '$key' reads '" . ($map[$key] ?? '') . "'");
+			pg_assert_false((bool)preg_match('/\bGezme\b/u', $map[$key] ?? ''), basename($file) . ": '$key' reads '" . ($map[$key] ?? '') . "'");
 		}
 	}
 	$home = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/pages_public.php');
