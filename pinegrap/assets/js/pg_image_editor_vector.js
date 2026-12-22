@@ -111,10 +111,19 @@
 
     // ---- drawing a path ----
 
+    // How far apart, in screen px, two taps of a finger still make a double
+    // tap (the core's onTap()).
+    var DOUBLE_TAP_PX = 30;
+
     // The points of the path being drawn, without a last one a double click
-    // put on top of the one before.
-    function draftKnots(draft, k) {
+    // put on top of the one before; slack (screen px) is how far the second
+    // press of the double click or tap may have landed from the first.
+    function draftKnots(draft, k, slack) {
         var ks = draft.knots.slice();
+
+        if (slack && (ks.length > 1) && (Math.hypot(ks[ks.length - 1].x - ks[ks.length - 2].x, ks[ks.length - 1].y - ks[ks.length - 2].y) * k < slack)) {
+            ks.pop();
+        }
 
         while ((ks.length > 1) && (Math.hypot(ks[ks.length - 1].x - ks[ks.length - 2].x, ks[ks.length - 1].y - ks[ks.length - 2].y) * k < 4)) {
             ks.pop();
@@ -124,9 +133,9 @@
     }
 
     // The path being drawn becomes a layer in the tool's style; fewer than
-    // two points draw nothing.
-    Editor.prototype.finishPath = function (closed, draft) {
-        var self = this, d = draft || this.vdraft, knots = d ? draftKnots(d, this.view.k) : [], id = null;
+    // two points draw nothing. slack: see draftKnots().
+    Editor.prototype.finishPath = function (closed, draft, slack) {
+        var self = this, d = draft || this.vdraft, knots = d ? draftKnots(d, this.view.k, slack) : [], id = null;
 
         this.vdraft = null;
 
@@ -179,7 +188,8 @@
                 return;
             }
 
-            if (l && M.hitLayer({ layers: [l] }, p[0], p[1], 4 / k, function (o, q, slack) { return M.hitShape(o, q, slack); })) {
+            // A finger reaches further than a mouse (M.touchReach()).
+            if (l && M.hitLayer({ layers: [l] }, p[0], p[1], M.touchReach(e.pointerType, 4) / k, function (o, q, slack) { return M.hitShape(o, q, slack); })) {
                 this.startDrag(e);
                 return;
             }
@@ -200,8 +210,9 @@
 
         var ks = this.vdraft.knots;
 
-        // A press on the first point closes the path.
-        if ((ks.length > 2) && (Math.hypot(p[0] - ks[0].x, p[1] - ks[0].y) * k < 10)) {
+        // A press on the first point closes the path; a finger reaches it
+        // further off.
+        if ((ks.length > 2) && (Math.hypot(p[0] - ks[0].x, p[1] - ks[0].y) * k < M.touchReach(e.pointerType, 10))) {
             this.finishPath(true);
             return;
         }
@@ -243,6 +254,19 @@
         }
 
         this.drag = null;
+
+        // A second finger (the core ends the press with its pointerdown)
+        // pans or pinches the view: the point this press put down goes.
+        if (e && (e.type === 'pointerdown') && this.vdraft) {
+            this.vdraft.knots.pop();
+
+            if (!this.vdraft.knots.length) {
+                this.vdraft = null;
+                this.render();
+                return;
+            }
+        }
+
         this.renderView();
     };
 
@@ -251,8 +275,10 @@
     Editor.prototype.vectorDouble = function (e) {
         var self = this, p = this.toDoc(e.clientX, e.clientY), k = this.view.k, l;
 
+        // Both presses of a double click or tap placed a point; a finger's
+        // second tap lands up to a double tap's reach from its first.
         if (this.vdraft) {
-            this.finishPath(false);
+            this.finishPath(false, null, (e.pointerType === 'touch') ? DOUBLE_TAP_PX : 0);
             return true;
         }
 
@@ -261,7 +287,7 @@
 
             var q = l ? M.drawnLocal(l, p[0], p[1]) : null, knots = l ? M.pathKnots(l) : [], near = l ? M.nearestOnPath(knots, !!l.closed, q) : null;
 
-            if (near && (near.seg >= 0) && (near.d * k < 8)) {
+            if (near && (near.seg >= 0) && (near.d * k < M.touchReach(e.pointerType, 8))) {
                 this.change(function (doc) {
                     var o = find(doc, l.id), fit = M.refitPath(o, M.splitAt(knots, !!l.closed, near.seg, near.t));
 
@@ -274,7 +300,7 @@
             return true;
         }
 
-        l = M.hitLayer(this.doc, p[0], p[1], 4 / k, function (o, q, slack) { return (o.type === 'path') && M.hitShape(o, q, slack); });
+        l = M.hitLayer(this.doc, p[0], p[1], M.touchReach(e.pointerType, 4) / k, function (o, q, slack) { return (o.type === 'path') && M.hitShape(o, q, slack); });
 
         if (l) {
             self.editPoints(l.id);
@@ -284,12 +310,19 @@
         return false;
     };
 
-    // The keys while the pen is the tool: Enter ends a path or the editing;
-    // Delete removes the chosen point (a path keeps two).
+    // The keys while the pen is the tool: Enter ends a path or the editing
+    // (a focused button, link or field that uses Enter gets pressed
+    // instead: Cancel, Smooth); Delete removes the chosen point (a path
+    // keeps two).
     Editor.prototype.vectorKey = function (e, mod, k) {
-        var self = this;
+        var self = this, tg = e.target;
 
         if ((this.tool !== 'vector') || mod) {
+            return false;
+        }
+
+        if ((k === 'Enter') && M.ownsKey((tg && tg.tagName) ? { tag: tg.tagName, type: tg.type,
+            role: tg.getAttribute ? tg.getAttribute('role') : null, editable: tg.isContentEditable } : null, k)) {
             return false;
         }
 
@@ -303,8 +336,8 @@
             return true;
         }
 
-        if ((k === 'Delete' || k === 'Backspace') && this.nodeEdit && (this.knot !== null)) {
-            var l = this.layer(this.nodeEdit), knots = l ? M.pathKnots(l) : [];
+        if ((k === 'Delete' || k === 'Backspace') && this.editedKnot()) {
+            var l = this.layer(this.nodeEdit), knots = M.pathKnots(l);
 
             if (knots.length > 2) {
                 knots.splice(this.knot, 1);
@@ -325,6 +358,23 @@
         }
 
         return false;
+    };
+
+    // Whether the points edited still have a chosen one: an undo or a redo
+    // can take the path away, turn it back into a shape or take the point,
+    // and then the editing or the choice ends.
+    Editor.prototype.editedKnot = function () {
+        var l = this.nodeEdit ? this.layer(this.nodeEdit) : null;
+
+        if (this.nodeEdit && (!l || (l.type !== 'path'))) {
+            this.nodeEdit = null;
+        }
+
+        if ((this.knot !== null) && (!l || !this.nodeEdit || !(l.knots || [])[this.knot])) {
+            this.knot = null;
+        }
+
+        return this.knot !== null;
     };
 
     // Escape drops the path being drawn, or ends the editing.
@@ -363,6 +413,8 @@
 
             return;
         }
+
+        this.editedKnot();
 
         if (this.nodeEdit) {
             this.hint.textContent = t('hintNodes');
@@ -547,7 +599,9 @@
                     return;
                 }
 
-                var frame = Object.assign({}, l, { closed: false }), fits = pieces.map(function (piece) { return M.refitPath(frame, piece.knots); });
+                // A path's other contours (outlined letters) stay with the
+                // first piece; the other pieces get none.
+                var frame = Object.assign({}, l, { closed: false }), fits = pieces.map(function (piece, i) { return M.refitPath(frame, piece.knots, i ? [] : undefined); });
 
                 SHAPE_FIELDS.forEach(function (key) { delete l[key]; });
                 l.type = 'path';
@@ -561,6 +615,7 @@
                     Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
 
                     if (i) {
+                        delete o.subs;
                         o.id = M.newId(doc);
                         doc.layers.splice(at + i, 0, o);
                     }
