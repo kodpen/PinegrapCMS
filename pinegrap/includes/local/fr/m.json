@@ -995,6 +995,8 @@
     "Members in the News": "Les membres dans l’actualité",
     "Members in the news": "Les membres dans l’actualité",
     "Members named on a data table's site access": "Membres nommés dans l’accès au site d’un tableau de données",
+    "Members of a Contact Group": "Membres d’un groupe de contacts",
+    "Members of contact group ({var:1}) were changed in the Workspace.": "Les membres du groupe de contacts ({var:1}) ont été modifiés dans l’espace de travail.",
     "Members of contact group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).": "Membres du groupe de contacts ({var:1}) modifiés via l’API par l’application {var:2} (clé {var:3}).",
     "Members of the community and the team that makes the app. Anyone with an account can contribute a guide, and a moderator reviews every guide before it is published.": "Les membres de la communauté et l’équipe qui fait l’application. Toute personne ayant un compte peut proposer un guide, et un modérateur relit chaque guide avant sa publication.",
     "Members only": "Membres uniquement",
