@@ -5,7 +5,7 @@ description: The designer's right column (Options, Design and Assistant tabs, 33
 
 ## What does the right column hold?
 - Its header's tabs: Options (the selected element's panel, `#sd-rcol-options` with the search and `#sd-properties`), Design (`#sd-rcol-design`, `initAssetsPanel()`: its inner tabs Files, the style sheets, scripts and fonts, and Themes) and, where the assistant is offered, Assistant (`#sd-rcol-assistant`, `designer-assistant-tab.md`). Each takes the whole height under the tabs; the dock toggle sits at the strip's end.
-- Built by `initRightPanel()`; `_sdRcolShow('options'|'design'|'assistant')` switches, Left and Right move between the tabs. Paths that reveal an option (`focusClassControl()`, `_sdOpenWidgetSection()`) switch to Options first.
+- Built by `initRightPanel()`; `_sdRcolShow('options'|'design'|'assistant')` switches, Left and Right move between the tabs. Paths that reveal an option (`focusClassControl()`, `_sdWidgetSwitchOpen()`) switch to Options first.
 - Why: the Options panel showed 416 px of a 1440 x 900 window with the Design block fixed at 300 px under it. Owner (2026-11-16): `options-4-whole-screen.jpg` (git history: `designer-panels-overview.md`), D1.
 - A content-level user gets no Design tab (it holds only the design's files) and no rail button for it (`_sdApplyContentChrome()`).
 

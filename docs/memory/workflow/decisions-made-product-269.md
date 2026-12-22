@@ -26,6 +26,6 @@ description: Decisions made, product part 269 (2026-12-20): Delete on a required
 - Architect (2026-12-20): the finding and the opening are the plan `plans/widget-parts-selectable.md`: a census first (WS1), then each part by its own step; a saved page keeps its output until it is converted.
 
 ## Is it built?
-- Not yet (2026-12-20).
+- The question on Delete (#17225) and the switch in the Options panel (`designer/widget-switch-in-options.md`) are. The opening of the one-piece parts is not yet: `plans/widget-parts-selectable.md`.
 
 Related: docs/memory/plans/widget-options-beside-part.md, docs/memory/plans/widget-parts-selectable.md, docs/memory/designer/bound-section-part-canvas.md

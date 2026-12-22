@@ -15,7 +15,7 @@ description: Placing the Comments widget on a page turns its comments on (pg_com
 - The site-wide switch, the other 14 page comment settings and the classic block are untouched.
 
 ## Where does the warning still show, and what does it offer?
-- Comments off (switched off later, a widget brought by a shared component, an older page): "Comments are off for this page: ..." with a "Turn comments on" button (`_sdCommentsOffWarn()`, `[data-sd-cmt-on]`, bound in `bindPropEvents()`), under the switch of the widget's settings and on the "Comment settings" bar of a node inside the widget. The fixed block's section has no warning.
+- Comments off (switched off later, a widget brought by a shared component, an older page): "Comments are off for this page: ..." with a "Turn comments on" button (`_sdCommentsOffWarn()`, `[data-sd-cmt-on]`, bound in `bindPropEvents()`), under the switch of the widget's settings and on top of the panel of a node inside the widget (`_sdCommentsOffNote()`). The fixed block's section has no warning.
 
 ## What was the reported fault?
 - Owner on dev: the widget placed on a new page drew nothing and only named the setting. Reproduced on a sandbox (2026-12-12): the switch held (`page.comments = 1`) and the site drew the thread once it was on; the fault was that placing did not turn it on.
