@@ -15935,7 +15935,8 @@ const StyleDesigner = (function () {
     // system widget kinds that belong to a site feature, with that feature.
     var _SD_WIDGET_FEATURE = {
         calendar_view: 'calendars', calendar_event_view: 'calendars',
-        catalog_listing: 'ecommerce', wishlist: 'ecommerce',
+        catalog_listing: 'ecommerce', catalog_item_view: 'ecommerce',
+        wishlist: 'ecommerce',
         shopping_cart: 'ecommerce', express_order: 'ecommerce',
         cart_link: 'ecommerce', order_view: 'ecommerce',
         billing_information: 'ecommerce', order_form: 'ecommerce',
