@@ -458,7 +458,10 @@ function ws_flow_templates($fill)
     // A day before a confirmed booking the host is told and the guest gets
     // a reminder. The booking is read again after the wait: one cancelled
     // or no longer confirmed meanwhile is not reminded, and the texts give
-    // the start it has then.
+    // the start it has then. They say "tomorrow", so they go only when the
+    // booking is on the next day: a run whose wait ended while the scheduled
+    // task stood still goes on days later, and a booking made for today does
+    // not wait at all. The box eve holds the booking's start less a day.
     $read = function () {
         return array('kind' => 'record_get', 'config' => array('record' => 'booking', 'id' => '{{trigger.record_id}}'));
     };
@@ -471,6 +474,9 @@ function ws_flow_templates($fill)
             'wait'  => array('kind' => 'delay', 'config' => array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days')),
             'again' => $read(),
             'still' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.again.status}}', 'op' => 'eq', 'value' => 'confirmed'))),
+            'ahead' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.today.value}}', 'op' => 'eq', 'value' => '1'))),
+            'eve'   => array('kind' => 'value', 'config' => array('rule' => 'add_days', 'a' => '{{node.again.start}}', 'b' => '-1')),
+            'today' => array('kind' => 'value', 'config' => array('rule' => 'compare', 'a' => '{{node.eve.value}}', 'op' => 'contains', 'b' => '{{date}}')),
             'host'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
                 'text' => lang('Tomorrow at {{node.again.start}}: {{record}}')), 'setting' => array('person', 'user_ids')),
             'guest' => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
@@ -478,7 +484,7 @@ function ws_flow_templates($fill)
                 'body' => lang('Hello {{node.again.name}},') . "\n\n" . lang('This is a reminder of your booking for {{node.again.service}} on {{node.again.start}}. We look forward to seeing you.'))),
         ),
         'edges' => array(array('start', 'read', 'next'), array('read', 'wait', 'done'), array('wait', 'again', 'done'), array('again', 'still', 'done'),
-            array('still', 'host', 'yes'), array('still', 'guest', 'yes')));
+            array('still', 'ahead', 'yes'), array('ahead', 'host', 'yes'), array('ahead', 'guest', 'yes')));
 
     // A failed run of a flow of the team's channel, said in that channel
     // with the flow, the box and what went wrong. The start is narrowed to
@@ -923,7 +929,8 @@ function ws_flow_templates_marked($templates, $fill)
  * One template from its boxes in order and its arrows: the boxes placed
  * left to right in columns of 256 canvas units (a 208 box and its gap),
  * the boxes that share a column (the follow-ups of one outcome) stacked
- * 112 apart. Pure.
+ * 112 apart. A box no arrow reaches (a value) stands under the box listed
+ * before it. Pure.
  *
  * @param array $spec key, category, icon, title, help, boxes (id => kind,
  *                    config, setting [type, key] or settings, a list of
@@ -937,6 +944,7 @@ function ws_flow_template_build($spec)
     $nodes = array();
     $edges = array();
     $settings = array();
+    $column = 0;
 
     foreach ($spec['edges'] as $edge) {
         $depth[$edge[1]] = ($depth[$edge[0]] ?? 0) + 1;
@@ -944,7 +952,7 @@ function ws_flow_template_build($spec)
     }
 
     foreach ($spec['boxes'] as $id => $box) {
-        $column = $depth[$id] ?? 0;
+        $column = $depth[$id] ?? $column;
         $row = $rows[$column] ?? 0;
         $rows[$column] = $row + 1;
         $nodes[] = array('id' => $id, 'kind' => $box['kind'], 'label' => '', 'x' => $column * 256, 'y' => $row * 112, 'config' => $box['config']);
