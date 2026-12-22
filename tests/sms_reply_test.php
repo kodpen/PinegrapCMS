@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
 
@@ -102,7 +103,7 @@ function test_sms_reply_card()
 function test_sms_reply_wiring()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	$sms = $read('includes/fn/sms.php');
@@ -129,7 +130,7 @@ function test_sms_reply_wiring()
 // reads as waiting in the queue for good.
 function test_sms_reply_stuck_row_learns_it_is_uncertain()
 {
-	$sms = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+	$sms = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 	$start = strpos($sms, 'function pg_sms_queue_run(');
 	$run = substr($sms, $start, strpos($sms, 'function pg_sms_queue_retry(') - $start);
 
@@ -154,7 +155,7 @@ function test_sms_reply_deleted_from_the_queue()
 	pg_assert_same('', pg_sms_queue_delete_outcome(null), 'no row');
 
 	$read = function ($path, $function) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 		$start = strpos($source, 'function ' . $function . '(');
 
 		return substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);

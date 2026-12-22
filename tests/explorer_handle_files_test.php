@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each handler is loaded by the explorer's functions and called from its
@@ -25,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 // person may see.
 function test_explorer_files_and_folders_handlers_live_in_their_own_files()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$files = array(
 		'handle_files.php' => array(
@@ -41,7 +42,7 @@ function test_explorer_files_and_folders_handlers_live_in_their_own_files()
 	);
 
 	foreach ($files as $file => $calls) {
-		$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
+		$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
 
 		foreach ($calls as $case => $call) {
 			$function = substr($call, 0, strpos($call, '('));
@@ -57,7 +58,7 @@ function test_explorer_files_and_folders_handlers_live_in_their_own_files()
 		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/" . $file . "');", $explorer, $file . ' loaded by the explorer');
 	}
 
-	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_folders.php');
+	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_folders.php');
 	pg_assert_contains('pg_explorer_child_folders($parent_id, $user, $folders_that_user_has_access_to)', $folders, 'the folder choices keep the folder filter');
 }
 

@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template and the shop's pages.
 require_once(__DIR__ . '/design_template_brewery_test.php');
 
@@ -182,7 +184,7 @@ function test_brewery_shop_links_ids_and_classes()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'bw-') === 0, "id $id is the template's");
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/shop.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/shop.php');
 	preg_match_all('/#[0-9a-f]{6}\b/i', $src, $colors);
 	foreach (array_unique($colors[0]) as $hex) {
 		pg_assert_true(in_array(strtolower($hex), array('#92400e', '#fde68a', '#fffbeb', '#ffffff', '#1f2937', '#4b5563'), true), "e-mail colour $hex is the template's");
@@ -197,7 +199,7 @@ function test_brewery_shop_links_ids_and_classes()
 function test_brewery_shop_turkish_words()
 {
 	$map = pg_test_language_map('tr');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/shop.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-brewery/shop.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

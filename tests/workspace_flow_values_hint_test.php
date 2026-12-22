@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 // The canvas's word kinds are the step kinds the run fills
 // (ws_step_scheduled_texts()) and the task box (ws_flow_task_texts()).
 function test_workspace_flow_values_hint_word_kinds()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('~\n    var WORD_KINDS = \[([^\]]*)\];~', $js, $list);
 	pg_assert_true(!empty($list), 'the list');
 	preg_match_all("~'([a-z_]+)'~", $list[1] ?? '', $names);
@@ -49,8 +50,8 @@ function test_workspace_flow_values_hint_word_kinds()
 // what a value is and "Always" names the words.
 function test_workspace_flow_values_hint_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$flows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$flows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 
 	pg_assert_contains("var wrap = field(label, input, help);", $js, 'the value field passes only its own help');
 	pg_assert_same(0, substr_count($js, "'fl_values_hint"), 'no hint key');
@@ -78,6 +79,6 @@ function test_workspace_flow_values_mail_words()
 		pg_assert_true($word['label'] !== '' && $word['label'] !== $word['key'], 'a label for ' . $word['key']);
 	}
 
-	$flows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$flows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	pg_assert_contains("\$steps['mail_words'] = function_exists('ws_flow_mail_words') ? ws_flow_mail_words() : array();", $flows, 'in the editor\'s settings');
 }

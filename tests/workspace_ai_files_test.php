@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_ai_file_read_as()
 {
@@ -156,4 +157,106 @@ function test_workspace_ai_files_wired()
 
 	$parity = ws_ai_parity();
 	pg_assert_true(in_array('read_file', $parity['files']['tools'], true), 'the register holds it');
+}
+
+// The brief leaves a picture out of the files to read, as the model is shown
+// it (ai_images.php), and read_file refuses one: an answer about a photo was
+// still sent back for it, with the order to say that it cannot be read.
+function test_workspace_ai_files_a_picture_is_not_to_be_read()
+{
+	$message = array('id' => 50, 'file_id' => 95, 'file_name' => 'shelf.jpg', 'file_group' => 0, 'deleted_at' => 0);
+	pg_assert_same(array(), ws_ai_files_to_read($message, array()), 'a picture alone');
+	pg_assert_same('', ws_ai_files_unread_note(ws_ai_files_to_read($message, array()), array()), 'its answer passes');
+
+	$group = array(
+		array('id' => 50, 'file_id' => 95, 'file_name' => 'shelf.jpg', 'file_group' => 50, 'deleted_at' => 0),
+		array('id' => 51, 'file_id' => 96, 'file_name' => 'offer.pdf', 'file_group' => 50, 'deleted_at' => 0),
+	);
+	$files = ws_ai_files_to_read($group[0], $group);
+	pg_assert_same(array(51), array_column($files, 'message_id'), 'of files sent together, the others');
+	pg_assert_same(array(50), array_column(ws_ai_files_to_read(array('file_name' => 'list.csv') + $message, array()), 'message_id'), 'a file is read');
+}
+
+// A .csv is read as a sheet, but changed as a text file: without its version
+// a change saved over it was always refused as changed since, and without its
+// separator a semicolon file would be written back with another one.
+function test_workspace_ai_file_csv_can_be_written_back()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_ai_csv_');
+	file_put_contents($path, "Ad;Tutar\nElma;1,50\n");
+	$read = pg_office_read($path, 'liste.csv');
+	$facts = ws_ai_file_sheet_facts($path, 'liste.csv', $read);
+
+	pg_assert_same(pg_office_version($path), $facts['version']);
+	pg_assert_same(';', $facts['separator']);
+	pg_assert_same('', ws_ai_wf_text_version_refusal(true, $facts['version'], pg_office_version($path)), 'saved over with it');
+	pg_assert_same(array(), ws_ai_file_sheet_facts($path, 'liste.xlsx', array('sheets' => array())), 'a workbook has its own (ws_ai_wf_read_extra())');
+	@unlink($path);
+
+	pg_assert_contains('ws_ai_file_sheet_facts($path, $name, $read)', pg_test_function_source('ws_ai_file_tool_run'));
+}
+
+// The reader stops at its own limits (200 columns): what it left out is not
+// a file read whole, so no change may write it back as one.
+function test_workspace_ai_file_cut_by_the_reader_is_cut()
+{
+	$answer = ws_ai_file_text_answer(array('name' => 'wide.csv', 'truncated_by_reader' => true), 'office', "1\ta\tb");
+	pg_assert_same(true, $answer['cut']);
+	pg_assert_contains('Only the first part', $answer['note']);
+	pg_assert_same("1\ta\tb", $answer['text']);
+
+	$whole = ws_ai_file_text_answer(array('name' => 'list.csv', 'truncated_by_reader' => false), 'office', "1\ta\tb");
+	pg_assert_same(false, $whole['cut']);
+}
+
+// A locked PDF, or a file that is none, sent as a document is refused by the
+// model's service with the whole request: it is said in words instead.
+function test_workspace_ai_file_pdf_refusal()
+{
+	pg_assert_same('', ws_ai_file_pdf_refusal("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"));
+	pg_assert_same('', ws_ai_file_pdf_refusal("\r\n%PDF-1.7\n<< /EncryptMetadata false >>\n(About /Encryption)"), 'a word is no lock');
+	pg_assert_contains('locked', ws_ai_file_pdf_refusal("%PDF-1.4\ntrailer\n<< /Root 1 0 R /Encrypt 9 0 R >>\n%%EOF"));
+	pg_assert_contains('locked', ws_ai_file_pdf_refusal("%PDF-1.4\ntrailer\n<</Encrypt<</Filter/Standard>>/Root 1 0 R>>"));
+	pg_assert_contains('not a PDF', ws_ai_file_pdf_refusal('<html>Sign in</html>'));
+
+	pg_assert_contains('ws_ai_file_pdf_refusal(', pg_test_function_source('ws_ai_file_tool_run'));
+}
+
+// A scanned document holds pictures alone: an empty text said nothing of
+// that, and the answer could call the file empty.
+function test_workspace_ai_file_without_text_says_so()
+{
+	$scan = ws_ai_file_text_answer(array('name' => 'scan.docx'), 'office', " \n");
+	pg_assert_contains('no text', $scan['note']);
+	pg_assert_contains('pictures', $scan['note'], 'an Office file may hold pictures');
+	pg_assert_same(false, $scan['cut']);
+
+	pg_assert_contains('no text', ws_ai_file_text_answer(array('name' => 'scan.docx'), 'office', "[p 0] \n\n[p 1] ")['note'], 'empty paragraphs are numbered, and still no text');
+
+	$empty = ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', '');
+	pg_assert_contains('empty', $empty['note']);
+	pg_assert_false(isset(ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', 'Hi')['note']));
+}
+
+// A Word file's paragraphs are changed by the [p N] numbers read_file gives
+// (the guide of message_file): read without their places, none had a number,
+// so a paragraph could only be guessed at.
+function test_workspace_ai_file_docx_paragraphs_are_numbered()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_ai_docx_');
+	unlink($path);
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::CREATE);
+	$zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+	$zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><w:p><w:r><w:t>Goodbye</w:t></w:r></w:p></w:body></w:document>');
+	$zip->close();
+
+	$read = ws_ai_file_office_read($path, 'letter.docx');
+	$extra = ws_ai_wf_read_extra($path, 'letter.docx', $read);
+	pg_assert_same("[p 0] Hello\n[p 1] Goodbye", $extra['text']);
+	@unlink($path);
+
+	$missing = ws_ai_file_office_read('', 'letter.docx');
+	pg_assert_same(false, $missing['ok'], 'a file that is gone');
+	pg_assert_contains('ws_ai_file_office_read($path, $name)', pg_test_function_source('ws_ai_file_tool_run'));
 }

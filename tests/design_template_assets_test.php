@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The CSS text of one _SD_BLOCK_CSS entry, read from the JS sources line by
 // line and decoded as JSON strings: a reading independent of the product's
 // parser. The entry is its key's line plus the lines that continue it with +.
@@ -31,7 +33,7 @@ function _test_dta_js_rule($name)
 		// first entry of a name wins, as in the product's reader.
 		$text = '';
 		foreach (pg_designer_js_sources() as $source) {
-			$text .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $source) . "\n";
+			$text .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $source) . "\n";
 		}
 		$lines = explode("\n", $text);
 	}

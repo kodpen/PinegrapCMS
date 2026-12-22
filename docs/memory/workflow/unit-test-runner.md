@@ -23,7 +23,7 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 - Peak memory is measured that way too (`backup_restore_test_copy_alone()`), never with `memory_get_peak_usage()` in the runner: before PHP 8.2 that peak still holds earlier tests' data (44.4 MB read on 7.1 for a 2 MB copy).
 
 ## What else fails only on Windows?
-- Walked paths use `\`: normalise to `/` before comparing. `chmod(0555)` sets only the read-only attribute, which folders ignore (#4028).
+- CRLF: `unit-test-crlf-checkout.md`. Walked paths use `\`: compare with `/`. `chmod(0555)` sets only the read-only attribute, which folders ignore (#4028).
 
 ## How does a test run editor JavaScript under Node?
 - It cuts functions out of the source (`assets/js/style_designer.src.js`), appends its own steps that `console.log(JSON.stringify(...))`, runs the file with `node` and decodes the output. Skip (return) only when `node --version` fails; output that is not JSON must fail with the output shown, never be treated as a skip.

@@ -544,7 +544,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
             $el('div', 'container flex-xl-wrap', lang('Navbar Container'), array(
                 $el('a', 'navbar-brand d-flex align-items-center gap-2', lang('Brand'), array(
                     $icon('bi-laptop', 'fs-4 text-primary'),
-                    $span('{{site_name}}', 'pcw-brand fs-4', lang('Name')),
+                    $span('{{site_name}}', 'pcw-brand fs-4 text-truncate', lang('Name')),
                 ), array('href' => '{{page:home}}')),
                 $el('button', 'navbar-toggler', lang('Toggler'), array(
                     $el('span', 'navbar-toggler-icon', lang('Toggler Icon')),
@@ -557,9 +557,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ms-xl-auto me-xl-3 column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pcw-nav ms-xl-auto me-xl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-calendar-check'),
                             $span(lang('Book a Tour'), '', lang('Link Text')),
                         ), array('href' => '{{page:tour}}')),
@@ -647,7 +647,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $h
                     $contact_line('bi-geo-alt', $link($hub['address'], '{{page:location}}', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($hub['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $hub['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($hub['email'], 'mailto:' . $hub['email'], $plain . ' text-break'), lang('Email')),
-                    $contact_line('bi-clock', $el('div', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
+                    $contact_line('bi-clock', $el('span', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(

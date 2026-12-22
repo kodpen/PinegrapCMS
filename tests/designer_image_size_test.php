@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The image nodes the tests draw: [props, what the page gets].
 function designer_image_size_test_cases()
 {
@@ -261,7 +263,7 @@ function designer_image_size_test_js($body, $more = array())
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code_js = '';
 
 	foreach (array_merge(array('function _sdCssLen(', 'function _sdImgDim(', 'function _sdFocusParse(', 'var _SD_FOCUS_IMAGE_KEYS', 'function _sdFocusValues(', 'function _sdFocusHasScreens(', 'function _sdFocusDecls(', 'function _sdFocusImageStyle(', 'function _sdFocusImageClass(', 'function _sdFocusStyleSplit(', 'function _sdNoImageUrl(', 'function _sdImgFallback(', 'function _sdImgSizeCss(', 'function _sdImgInRatio(', 'function _sdImgRatioClass(', 'function _sdSizingValue(', 'function _sdRatioCss(', 'function getNodeExtraStyle(', 'function getNodeExtraClasses(', 'var _SD_CONTENT_GLOBAL_ATTRS', 'function _sdContentSizingNode(', 'function _sdContentProps(', 'function _sdUniqueClasses(', 'function _sdDecodeAttr(', 'function _sdUserAttrValue(', 'function _sdFontFamilyCss(', 'function _sdNodeStyle(', 'function _sdNodeTitleAttrs(', 'function _sdFxSpec(', 'function _sdFxNormalize(', 'function _sdFxAttrs(', 'function _sdNodeExtraAttrs(', 'function addGlobalAttrs('), $more) as $start) {
@@ -545,7 +547,7 @@ function test_designer_image_size_canvas_matches_page()
 	// _sdApplyNodeAttrs() fills {path} in the style attribute. These two are
 	// cut at their closing line: a '{' in a string would mislead the brace
 	// count of designer_image_size_test_cut().
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$path_fns = '';
 
 	foreach (array('_sdPathFill', '_sdSitePath') as $name) {

@@ -6,6 +6,7 @@ description: WAF signature score bands (thresholds 15/10/6, dead zone 7-9), targ
 ## How are signature rules scored?
 - Thresholds: `low` = 15, `medium` = 10 (default), `high` = 6.
 - RULE: a rule that is conclusive alone gets 10 (blocks alone). An ambiguous one gets 4-6 (needs confirmation). 7-9 is the DEAD ZONE: it neither blocks nor can be safely ignored; do not put rules there. (`rce-ssti` = 7 is a deliberate exception: Pinegrap does not render Twig/Jinja, so it is a probe for discovery.)
+- A rule scoring 6 or less counts once a request, wherever it is met (`waf_scan_value()`); every place is still reported. Read in the parameter, the address and the referrer, one ambiguous search word added up to a refusal. A higher rule counts in each place, which Low sensitivity (15) relies on.
 - The `'targets'` key narrows a rule to targets (`ARGS` / `BODY` / `COOKIE` / `REQUEST_URI` / `REFERER` / `USER_AGENT`). `xss-jsuri` is exempt from BODY: "javascript:" in a product review is legitimate, in a redirect parameter it is not.
 
 ## What is the bot classification order?

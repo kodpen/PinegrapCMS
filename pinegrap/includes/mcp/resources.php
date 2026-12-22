@@ -46,7 +46,7 @@ function pg_mcp_resource_kinds() {
 			'route'       => 'workspace.my_day.get',
 			'name'        => 'workspace_my_day',
 			'title'       => 'My day',
-			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, and replies and mentions written to them lately.'
+			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, the questions agents asked them, and replies and mentions written to them lately. left_out names tasks:read when the connection may not read tasks; the tasks, the timer and the plan items are empty then.'
 		),
 
 		'channel_context' => array(
@@ -54,7 +54,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.channels.context',
 			'name'         => 'workspace_channel_context',
 			'title'        => 'Channel context',
-			'description'  => 'What a Workspace channel or discussion is about, in one read: its summary, latest decisions and notes, latest messages (oldest first) and open tasks. id is the channel\'s id; only channels the person may read.'
+			'description'  => 'What a Workspace channel or discussion is about, in one read: its summary, latest decisions and notes, latest messages (oldest first) and open tasks. left_out names tasks:read when the connection may not read tasks; open_tasks is empty then. id is the channel\'s id; only channels the person may read.'
 		),
 
 		'channel_customer' => array(
@@ -62,7 +62,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.channels.customer',
 			'name'         => 'workspace_channel_customer',
 			'title'        => 'Channel customer',
-			'description'  => 'Who a Workspace channel\'s customer is - the contact, user or current account chosen for the channel - and where they stand: how many orders they placed and the latest five, each current account tied to them with its balance, their open sales quotes and the latest forms their contact submitted. A section is null where the person holds no right to it or the key not the scope for it, or where it holds nothing; customer is null for a channel about nobody. id is the channel\'s id; only channels the person may read.'
+			'description'  => 'Who a Workspace channel\'s customer is - the contact, user or current account chosen for the channel - and where they stand: how many orders they placed and the latest five, each current account tied to them with its balance, their open sales quotes and cart quotes, and the latest forms their contact submitted. A section is null where the person holds no right to it or the key not the scope for it, or where it holds nothing; customer is null for a channel about nobody. id is the channel\'s id; only channels the person may read.'
 		),
 
 		'record_refs' => array(
@@ -70,7 +70,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.refs.get',
 			'name'         => 'workspace_record_refs',
 			'title'        => 'Where a record was talked about',
-			'description'  => 'The messages and tasks that point at one record, in the channels the person may read. type is order, product, product_group, offer, cart_quote, contact, user_account, erp_account, invoice, waybill, receipt, edoc, erp_quote, form, calendar_event, booking, file or page; id is the record\'s id.'
+			'description'  => 'The messages and tasks that point at one record, in the channels the person may read, the channels tied to a contact, and the notes and rows of tables that name the record, where the person may read them. The list of tasks needs tasks:read and is empty without it. type is order, product, product_group, offer, cart_quote, contact, user_account, erp_account, invoice, waybill, receipt, edoc, erp_quote, form, calendar_event, booking, file or page; id is the record\'s id.'
 		),
 
 		'form_fields' => array(

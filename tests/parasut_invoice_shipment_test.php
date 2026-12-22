@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The source of one function of includes/fn/parasut.php, from its
  * declaration to the next one.
@@ -27,7 +29,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function parasut_invoice_shipment_test_source($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/tools/look_rules.php');
 
 /**
@@ -96,7 +97,7 @@ function test_panel_stylesheets_keep_grid_columns_in_the_window()
 	$checked = 0;
 
 	foreach (pg_look_stylesheets() as $path) {
-		$css = (string) @file_get_contents($root . $path);
+		$css = (string) @pg_test_read_source($root . $path);
 		if ($css === '') {
 			continue;
 		}

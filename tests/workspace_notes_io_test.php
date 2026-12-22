@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 
@@ -316,7 +317,7 @@ function test_workspace_notes_io_vault_refuses_an_empty_export()
 		@unlink($path);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 	$start = strpos($source, 'function ws_note_export_vault(');
 	$vault = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -324,7 +325,7 @@ function test_workspace_notes_io_vault_refuses_an_empty_export()
 	pg_assert_true(strpos($vault, "lang('There are no notes to export.')") < strpos($vault, '$zip->open('), 'said before a zip is opened');
 	pg_assert_contains('!is_file($zip_path)', $vault, 'the file is checked after close()');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
 
 	pg_assert_contains('!is_file($path)', $endpoint, 'the endpoint does not stream a missing file');
 }
@@ -425,13 +426,13 @@ function test_workspace_notes_io_print_meta_names_the_application()
 // the attachments go in stored, not compressed a second time.
 function test_workspace_notes_io_vault_has_time_and_stores_attachments()
 {
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
 	$start = strpos($endpoint, "if (!empty(\$_GET['all']))");
 	$all = substr($endpoint, $start, strpos($endpoint, 'ws_note_export_vault(', $start) - $start);
 
 	pg_assert_contains('@set_time_limit(600);', $all, 'the time limit is raised before the vault is built');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 	$begin = strpos($source, 'function ws_note_export_vault(');
 	$vault = substr($source, $begin, strpos($source, "\nfunction ", $begin + 1) - $begin);
 

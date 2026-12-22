@@ -93,7 +93,7 @@ function test_record_file_ownership_doors()
 	}
 
 	// The erasure scope keeps only the form uploads the record owns.
-	$scope = pg_test_record_files_function_source('pg_privacy_erase_scope');
+	$scope = pg_test_record_files_function_source('pg_privacy_erase_form_file_ids');
 	pg_assert_contains('pg_record_files_owned(', $scope, 'erasure scope asks for form_data files');
 	pg_assert_contains('pg_record_revision_files_unnamed(', $scope, 'erasure scope takes the uploads only erased revisions name');
 }

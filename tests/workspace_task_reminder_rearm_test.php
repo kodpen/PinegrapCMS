@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminders.php');
 
@@ -38,7 +39,7 @@ function test_ws_task_reminder_skip_of_an_open_or_missing_task()
 // Every skip of the run, a task too late or with nobody to tell, takes it off.
 function test_ws_task_reminders_run_disarms_on_every_skip()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/reminders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/reminders.php');
 	$start = strpos($source, 'function ws_task_reminders_run(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -48,7 +49,7 @@ function test_ws_task_reminders_run_disarms_on_every_skip()
 // Opening a finished task again works its reminder out again.
 function test_ws_task_set_status_rearms_the_reminder_when_reopened()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 	$start = strpos($source, 'function ws_task_set_status(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

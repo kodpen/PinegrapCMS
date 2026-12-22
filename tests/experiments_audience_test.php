@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A paragraph outside any widget shown when $token passes $op ($value).
 function _aud_node($text, $token, $op = 'not_empty', $value = '')
 {
@@ -238,7 +240,7 @@ function test_experiments_audience_returning_cookie_keeps_page_cacheable()
 // The editor offers the tokens the server reads (SD_AUDIENCE_FACTS).
 function test_experiments_audience_editor_list_matches()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, "\n    var SD_AUDIENCE_FACTS = [");
 	pg_assert_true($from !== false, 'SD_AUDIENCE_FACTS is found');
 	$block = substr($js, $from, strpos($js, '];', $from) - $from);

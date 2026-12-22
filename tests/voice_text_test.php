@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/voice_text.php');
 
 function voice_text_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // Runs the script under Node with a small stub page and the given stubs,

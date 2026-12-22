@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The outbound files sit behind init.php's gate and only declare functions
 // behind it, so the gate is answered here.
 if (!defined('PG_INIT_LOADED')) {
@@ -167,11 +169,11 @@ function test_marketplace_orders_pass_applies_cancellations_first()
 
 	pg_assert_same(array('A:Cancelled', 'B:Created', 'C:Shipped'), $kept, 'each package once, in its newest copy');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 	pg_assert_contains('foreach (mp_order_cancellations_first($account, $packages) as $package)', $source,
 		'the pass imports in that order');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
 	pg_assert_contains('foreach (mp_order_cancellations_first($account, $packages) as $package)', $source,
 		'so does a webhook delivery');
 }
@@ -185,7 +187,7 @@ function test_marketplace_orders_cancellation_mails_only_the_shops_own_customers
 	pg_assert_true(pg_order_cancellation_mails_customer(array('type' => '')));
 	pg_assert_true(pg_order_cancellation_mails_customer(array()));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('if ($email_enabled && pg_order_cancellation_mails_customer($order)) {', $source);
 	pg_assert_contains("(pg_schema_has('orders', 'type') ? 'type' : \"'' AS type\")", $source,
 		'the cancellation reads the order type');
@@ -200,7 +202,7 @@ function test_marketplace_orders_case_blind_match_needs_a_single_mapping()
 	pg_assert_same(null, mp_order_single_match(array()));
 	pg_assert_same(null, mp_order_single_match(false), 'a failed query');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 
 	$exact = strpos($source, "AND (marketplace_product_map.remote_code = '\" . e(\$code) . \"')");
 	$blind = strpos($source, "AND (marketplace_product_map.remote_code COLLATE utf8mb4_unicode_ci = '\" . e(\$code) . \"')");
@@ -236,7 +238,7 @@ function test_marketplace_orders_only_a_refusal_is_kept_on_the_row()
 	pg_assert_false(mp_sync_refusal_kept(mp_ok()), 'an acceptance');
 	pg_assert_true(mp_sync_refusal_kept(array('ok' => false, 'error' => 'x')), 'no retry flag is a refusal');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 	$start = strpos($source, 'function mp_sync_approve(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);
@@ -262,7 +264,7 @@ function test_marketplace_orders_parcel_is_announced_once_shipped()
 	pg_assert_false(mp_order_tracking_announced('shipped', false, null), 'no address to keep the date on');
 	pg_assert_true(mp_order_tracking_announced('shipped', true, null));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 
 	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account, $stage);', $source);
 }
@@ -280,7 +282,7 @@ function test_marketplace_orders_an_accepted_package_reads_picking()
 	pg_assert_contains('approved = 1', $sql);
 	pg_assert_contains("WHERE id = '42'", $sql);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 
 	foreach (array('function mp_sync_approve(', 'function mp_sync_ship_pending(') as $name) {
 		$start = strpos($source, $name);

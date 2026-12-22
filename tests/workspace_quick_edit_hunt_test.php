@@ -16,13 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 
 // The source of one function of workspace.js, '' when it is not there.
 function workspace_quick_edit_hunt_test_js($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	return preg_match('/^    function ' . preg_quote($name, '/') . '\(.*?^    }$/ms', $source, $match) ? $match[0] : '';
 }

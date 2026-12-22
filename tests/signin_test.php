@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A new key pair for $arguments. OpenSSL reads a configuration file before it
 // makes a key, and a Windows PHP ships none, so the call is tried once more
 // with the file the software ships for that case (includes/openssl.cnf), as
@@ -499,7 +501,7 @@ function test_signin_email_address_matches()
 // anything is opened.
 function test_signin_match_user_source_uses_the_exact_match()
 {
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
 	$start = strpos($fn, 'function pg_signin_match_user(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
@@ -516,7 +518,7 @@ function test_signin_match_user_source_uses_the_exact_match()
 	$same = strpos($fn, 'function pg_signin_same_address_user(');
 	pg_assert_true($same !== false && strpos(substr($fn, $same, 600), 'pg_email_address_matches(') !== false, 'the rule is pg_email_address_matches()');
 
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$refusal = strpos($cb, 'pg_signin_address_refusal($email, pg_signin_address_accounts($email))');
 	$in_use = strpos($cb, "if (\$address_refusal === 'in_use')");
 	$membership = strpos($cb, '$_SESSION[\'software\'][\'google_membership_pending\'] = array(');
@@ -546,13 +548,13 @@ function test_signin_block_refuses()
 // nothing) before it applies the block list, and a Connect is still refused.
 function test_signin_block_list_source_lets_staff_through()
 {
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$check = strpos($cb, "pg_signin_block_refuses(\$blocked_address !== '', \$identity['connect_user'], (\$reached !== null) ? \$reached['role'] : null)");
 	$connect = strpos($cb, 'pg_signin_connect_finish($identity);');
 	$match = strpos($cb, '$user_id = pg_signin_match_user($identity);');
 	pg_assert_true($check !== false && $connect !== false && $match !== false && $check < $connect && $check < $match, 'the block list is decided before a Connect finishes or an identity is tied');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
 	$start = strpos($fn, 'function pg_signin_reached_account(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
@@ -572,7 +574,7 @@ function test_signin_block_addresses()
 	pg_assert_same(array('jane@example.com'), pg_signin_block_addresses('', 'jane@example.com'), 'the provider reported no address');
 	pg_assert_same(array(), pg_signin_block_addresses('', ''), 'nothing to ask');
 
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_true(strpos($cb, '$blocked_address = pg_signin_blocked_address($email, ($identity[\'connect_user\'] > 0 || $reached === null) ? \'\' : $reached[\'email\']);') !== false,
 		'the callback asks the stored address of the account it reaches, not for a Connect');
 }
@@ -583,14 +585,14 @@ function test_signin_block_addresses()
 // signed-in account, so it is sent once the session is signed in.
 function test_signin_new_account_tells_registration_address()
 {
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$opened = strpos($cb, 'pg_signin_opened_mark($user_id);');
 	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
 	$notice = strpos($cb, 'pg_signin_opened_notice($user_id);');
 	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
 		'the notice goes after the new account is signed in');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($fn, 'function pg_member_register(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
@@ -601,7 +603,7 @@ function test_signin_new_account_tells_registration_address()
 // reported none got "You signed in to Microsoft as , but ...".
 function test_signin_disabled_refusal_without_address()
 {
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	$start = strpos($cb, 'if (!$user_id && pg_signin_reaches_disabled($identity)) {');
 	$end = ($start === false) ? false : strpos($cb, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($cb, $start, $end - $start);
@@ -616,7 +618,7 @@ function test_signin_password_reset_email_is_one_address()
 	pg_assert_same('jane@example.com', pg_password_reset_email('jane@example.com'), 'an address');
 	pg_assert_same('', pg_password_reset_email(array('jane@example.com')), 'an array');
 	pg_assert_same('', pg_password_reset_email(null), 'not sent');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/forgot_password.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
 	pg_assert_true(strpos($src, "pg_password_reset_email(\$form->get_field_value('email'))") !== false, 'forgot_password.php reads through it');
 }
 
@@ -625,7 +627,7 @@ function test_signin_password_reset_email_is_one_address()
 // and a persistent cookie whatever the setting said.
 function test_signin_remembers_only_with_remember_me_on()
 {
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_true(strpos($cb, '$remember = (REMEMBER_ME == TRUE);') !== false, 'the flag follows the setting');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, true)') === false, 'no token is kept regardless');
 	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, $remember)') !== false, 'the token follows the flag');
@@ -689,7 +691,7 @@ function test_signin_address_tie_told()
 // account opened by the sign-in starts proven.
 function test_signin_address_tie_applies_plan()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
 	$start = strpos($source, "\nfunction pg_signin_match_user(");
 	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
@@ -721,7 +723,7 @@ function test_signin_address_tie_applies_plan()
 
 	pg_assert_true(strpos($body, 'pg_user_email_verified_stamp($user_id)') !== false, 'an opened account starts proven');
 
-	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$cb = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_true(strpos($cb, 'pg_signin_address_tie_notice(') !== false, 'the sign-in says it once');
 	pg_assert_true(strpos($cb, 'pg_signin_address_tie_notice(') < strpos($cb, 'pg_mfa_gate('), 'before the second step, so it survives it');
 }

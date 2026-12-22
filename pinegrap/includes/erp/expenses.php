@@ -1468,6 +1468,17 @@ function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
         return $fail(lang('Cancelling a paid expense needs the right to the tills.'));
     }
 
+    // A repeat started from this expense would go on writing it every
+    // period: it stops with the cancel, in the same transaction. Before the
+    // till is touched, the order the run of the repeats locks them in, so a
+    // cancel and a run at once wait for each other instead of deadlocking.
+    $repeats_stopped = function_exists('erp_expense_recurrences_stop_for_cancel')
+        ? erp_expense_recurrences_stop_for_cancel((int) $expense['id'], (int) $user_id) : 0;
+
+    if ($repeats_stopped === false) {
+        return $fail(erp_db_error());
+    }
+
     if ((string) $expense['status'] === 'paid') {
         $movement = $checked['movement'];
 
@@ -1509,15 +1520,6 @@ function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
             cancelled_by = '" . (int) $user_id . "',
             updated_at = '" . time() . "'
         WHERE id = '" . (int) $expense['id'] . "'") === false) {
-        return $fail(erp_db_error());
-    }
-
-    // A repeat started from this expense would go on writing it every
-    // period: it stops with the cancel, in the same transaction.
-    $repeats_stopped = function_exists('erp_expense_recurrences_stop_for_cancel')
-        ? erp_expense_recurrences_stop_for_cancel((int) $expense['id'], (int) $user_id) : 0;
-
-    if ($repeats_stopped === false) {
         return $fail(erp_db_error());
     }
 

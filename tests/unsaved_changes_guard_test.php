@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Draws an editable and a read-only field in a PHP process of its own: the
 // field's first script names the facade on OUTPUT_PATH, which the tests
 // after this one must not find defined.
@@ -101,7 +103,7 @@ function test_unsaved_guard_code_field_skips_and_submit()
 // asks before leaving while the state differs, except during its own submit.
 function test_unsaved_guard_product_builder_asks_while_changed()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 	$from = strpos($js, '    function pbState() {');
 	$state = ($from !== false) ? substr($js, $from, strpos($js, "\n    }\n", $from) - $from) : '';
 

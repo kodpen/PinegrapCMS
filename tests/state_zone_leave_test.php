@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Country 1 (United States) with states 10 (California) and 11 (Texas);
 // country 2 (Canada) with state 20 (Ontario).
 function state_zone_leave_test_zones()
@@ -110,7 +112,7 @@ function test_state_zone_leave_sentences_name_the_zones()
 // lists.
 function test_state_zone_leave_wired()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_regions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_regions.php');
 
 	foreach (array('pg_store_state_save', 'pg_store_state_delete') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
@@ -120,12 +122,12 @@ function test_state_zone_leave_wired()
 		pg_assert_contains('pg_store_state_drop_countries(', $body, $name . ' drops the countries');
 	}
 
-	pg_assert_contains('pg_store_state_zone_effect(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_state.php'), 'the Delete confirmation names the zones');
-	pg_assert_contains("'notice'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/state_list_edit.php'), 'the quick edit tells the move');
-	pg_assert_contains('zone_changes', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php'), 'the API answer carries the lists');
+	pg_assert_contains('pg_store_state_zone_effect(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_state.php'), 'the Delete confirmation names the zones');
+	pg_assert_contains("'notice'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/state_list_edit.php'), 'the quick edit tells the move');
+	pg_assert_contains('zone_changes', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php'), 'the API answer carries the lists');
 
 	// Only the state routes answer with them; a country delete does not.
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
 	$start = strpos($api, "\nfunction api_store_countries_delete(");
 	$country_delete = substr($api, $start, strpos($api, "\nfunction ", $start + 1) - $start);
 	pg_assert_false(strpos($country_delete, 'zone_changes') !== false, 'the country delete answers without zone_changes');

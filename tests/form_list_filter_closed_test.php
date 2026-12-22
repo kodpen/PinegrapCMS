@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // e() asks the connection class; without a database it falls back to
 // addslashes() once the class exists.
 function _list_closed_db_stub()
@@ -166,7 +168,7 @@ function test_list_closed_address_filter_unaffected()
 // pg_sw_filter_sql_closed(); no other code reads a list's filters itself.
 function test_list_closed_every_path_uses_the_decision()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	$render = _list_closed_function_body($widgets, 'function _render_system_widget_form_list(');
 	$call   = strpos($render, '$filter_sql   = pg_sw_form_list_filter_sql(');
@@ -181,8 +183,8 @@ function test_list_closed_every_path_uses_the_decision()
 	$feed = _list_closed_function_body($widgets, 'function pg_sw_form_feed_pick(');
 	pg_assert_contains('pg_sw_list_record_filter_clause($form_page_id, $cfg,', $feed);
 
-	pg_assert_contains('pg_sw_list_record_filter_clause($form_page_id, $cfg, $record_view[\'cfg\'], $detail_page_id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_sitemap_info.php'));
-	pg_assert_contains('pg_sw_list_record_filter_clause($form_page_id, $list_cfg, $record_view[\'cfg\'], $detail_page_id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php'));
+	pg_assert_contains('pg_sw_list_record_filter_clause($form_page_id, $cfg, $record_view[\'cfg\'], $detail_page_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_sitemap_info.php'));
+	pg_assert_contains('pg_sw_list_record_filter_clause($form_page_id, $list_cfg, $record_view[\'cfg\'], $detail_page_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_search_index.php'));
 
 	// Only those two functions turn filters into SQL.
 	$skip = array('includes/phpmailer', 'includes/stripe', 'includes/iyzipay-php', 'includes/boxpacker', 'includes/dompdf', 'assets/lib', 'data');
@@ -214,7 +216,7 @@ function test_list_closed_every_path_uses_the_decision()
 // or an unknown operator says why no record is shown.
 function test_list_closed_editor_row_warning()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, 'function _swFormListFiltersHtml(');
 	pg_assert_true($start !== false, 'the filter rows are found in style_designer.js');
 	$end = strpos($js, "\n    function ", $start + 10);

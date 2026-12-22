@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 function test_product_barcode_typed_posted_single_product()
@@ -87,7 +88,7 @@ function test_product_barcode_typed_on_another_rows_code()
 
 function test_product_barcode_typed_checked_before_anything_is_written()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$start = strpos($source, "\nfunction pg_pb_validate_product_post(");
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);

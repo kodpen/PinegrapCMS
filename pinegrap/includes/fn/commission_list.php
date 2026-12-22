@@ -236,8 +236,8 @@ function pg_commission_list_search_columns()
 }
 
 /**
- * The join of the affiliate behind a code: one contact per code, the oldest,
- * as the API finds it (api_commission_affiliates()). Contacts imported before
+ * The join of the affiliate behind a code: one contact per code, the oldest
+ * (the API's commissions use it too, api_commission_select()). Contacts imported before
  * the importer refused a taken code can share one, and a plain join on the
  * code gave a row per contact, so a commission was listed twice.
  *

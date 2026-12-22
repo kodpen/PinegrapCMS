@@ -17,11 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
 
 function ws_file_groups_fixes_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // A head deleted for one reader takes its files out of their view too:

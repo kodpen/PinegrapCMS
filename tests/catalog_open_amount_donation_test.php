@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A donation with no price is open; one with a price, or any other product,
 // is not. Values read from the database are strings.
 function test_catalog_product_open_amount()
@@ -33,7 +35,7 @@ function test_catalog_product_open_amount()
 // it reads carry the selection type.
 function test_catalog_card_strips_add_to_cart_for_open_amount()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_contains("if ((!empty(\$out_of_stock) || pg_catalog_product_open_amount(\$p))\n            && strpos(\$rendered, 'data-pg-catalog-atc=\"1\"') !== false)", $src, 'the strip covers both');
 	pg_assert_contains("products.price, products.image_name, products.timestamp,\n                 products.selection_type,", $src, 'the listing reads the selection type');
 }
@@ -42,7 +44,7 @@ function test_catalog_card_strips_add_to_cart_for_open_amount()
 // the product page before add_order_item().
 function test_catalog_detail_refuses_zero_donation()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/catalog_detail.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/catalog_detail.php');
 	$guard = strpos($src, 'if ($donation_amount <= 0) {');
 	$add = strpos($src, "\nadd_order_item(");
 	pg_assert_true($guard !== false, 'the guard is there');

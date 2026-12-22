@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Without a database the file's row cannot be read, and a file that cannot
 // be read is closed: no share image, nothing reaches the files query.
 function test_seo_share_image_closed_upload_gives_nothing()
@@ -34,7 +36,7 @@ function test_seo_share_image_closed_upload_gives_nothing()
 // the file alone; the check loads includes/record_files.php and asks it.
 function test_seo_share_image_resolver_asks_first()
 {
-	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$seo = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 
 	$start = strpos($seo, 'function pg_resolve_submitted_form_og_image(');
 	$body  = substr($seo, $start, strpos($seo, "\nfunction ", $start + 10) - $start);
@@ -57,8 +59,8 @@ function test_seo_share_image_resolver_asks_first()
 // an upload only after the open-file check; a typed address as before.
 function test_seo_share_image_classic_feed_asks_first()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	pg_assert_true(strpos($page, 'pg_sw_feed_record_pictures(') !== false, 'the classic feed reads the shared reader');
 	pg_assert_true(strpos($page, '<enclosure url=') === false, 'and writes no enclosure of its own');

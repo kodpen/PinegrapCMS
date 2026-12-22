@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -124,12 +126,12 @@ function test_data_tables_api_scopes()
 	pg_assert_same('workspace:read', $groups['workspace']['read'], 'read scope unchanged');
 	pg_assert_same('workspace:write', $groups['workspace']['write'], 'write scope unchanged');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_data_alone.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_data_alone.php');
 
 	pg_assert_true(strpos($source, "array_intersect(ws_owner_scopes(\$owner), array('workspace:read', 'workspace:write'))") !== false, 'the ceiling is the Workspace\'s, kept to the two scopes');
 
 	// The flows row, read first, names the tables while they are on.
-	$flows = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows_alone.php');
+	$flows = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows_alone.php');
 
 	pg_assert_true(strpos($flows, "lang('Automation flows and data tables')") !== false, 'the flows row names the tables');
 }
@@ -171,7 +173,7 @@ function test_data_tables_api_switch_allows()
 // Each handler that can reach a channel or the Workspace asks the switch.
 function test_data_tables_api_handlers_ask_the_switch()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
 
 	foreach (array('ws_api_wtables_create' => 'workspace.tables.create', 'ws_api_wtables_card' => 'workspace.tables.card', 'ws_api_wtables_import' => 'workspace.tables.import',
 		'ws_api_wtables_home' => 'workspace.tables.home', 'ws_api_wtable_flow' => 'workspace.tables.flow', 'ws_api_wtable_shares_set' => 'workspace.table_shares.set') as $handler => $route) {

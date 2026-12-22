@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A forgot password token is a random 16 character string.
 function test_forgot_password_link_proves_email()
 {
@@ -77,7 +79,7 @@ function test_set_password_proof_notice_text()
 // stamp, and the removal is the one the provider tie uses.
 function test_set_password_stamps_after_the_password_is_saved()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/set_password.php');
 
 	$spent = strpos($source, 'if (mysqli_affected_rows(db::$con) < 1) {');
 	$proves = strpos($source, 'pg_set_password_link_proves_email($token, $user[\'id\'], $user[\'token_timestamp\'], defined(\'ENCRYPTION_KEY\') ? (string) ENCRYPTION_KEY : \'\')');
@@ -90,7 +92,7 @@ function test_set_password_stamps_after_the_password_is_saved()
 	pg_assert_true(($signin !== false) && ($signin > $apply), 'before the sign-in, which a second step would refuse');
 	pg_assert_same(0, substr_count($source, 'pg_user_email_verified_stamp($'), 'the stamp is inside the apply');
 
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($auth, "\nfunction pg_set_password_link_proof_apply(");
 	$end = ($start === false) ? false : strpos($auth, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($auth, $start, $end - $start);

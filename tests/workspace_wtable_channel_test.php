@@ -222,7 +222,7 @@ function test_ws_wtable_channel_flows_and_events()
 // One step, its label taken once, with the decided column and index.
 function test_ws_wtable_channel_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
 	$calls = isset($entry[1]) ? $entry[1] : '';
@@ -242,7 +242,7 @@ function test_ws_wtable_channel_step()
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
-	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php'), "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_channel.php');"), 'loaded');
+	pg_assert_same(1, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php'), "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_channel.php');"), 'loaded');
 	pg_assert_contains("pg_schema_has('ws_wtables', 'channel_id')", ws_wtable_channel_test_code('ws_wtable_home_ready'), 'probed by its exact name');
 }
 
@@ -264,7 +264,7 @@ function test_ws_wtable_channel_screen()
 		pg_assert_contains($needle, $card);
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 
 	foreach (array("case 'table_home':", 'ws_wtable_home_set($viewer, $table, $field(\'channel\'))', 'ws_wtable_home_drawer($viewer, $table, $self_url, ', 'ws_wtable_home_note($home, (string) $table[\'access\'])', "'channel', 'value'") as $needle) {
 		pg_assert_contains($needle, $screen);

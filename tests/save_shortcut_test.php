@@ -21,10 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The shortcut's case for the S key, up to the end of its switch.
 function save_shortcut_test_case()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($source, "case 's':");
 
 	if ($from === false) {
@@ -58,7 +60,7 @@ function test_save_shortcut_leaves_a_handled_key_alone()
 // prevents the default and saves itself.
 function test_save_shortcut_settings_dialog_takes_the_key()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_true(
 		preg_match("/el\\.addEventListener\\('keydown', function \\(event\\) \\{\\s*if \\(\\(event\\.ctrlKey \\|\\| event\\.metaKey\\) && \\(\\(event\\.key === 's'\\) \\|\\| \\(event\\.key === 'S'\\)\\)\\) \\{\\s*event\\.preventDefault\\(\\);\\s*save\\(\\);/", $source) === 1,
@@ -72,8 +74,8 @@ function test_save_shortcut_settings_dialog_takes_the_key()
 // its code unapplied.
 function test_save_shortcut_designer_leaves_the_code_dialog_alone()
 {
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$dialog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$dialog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/codemirror_modal.js');
 
 	pg_assert_true(
 		preg_match("/ae\.closest\('[^']*#pgCodeEditorModal[^']*'\)\) return;\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);\s*_sdSaveShortcut\(\);/", $designer) === 1,
@@ -100,7 +102,7 @@ function test_save_shortcut_never_submits_a_form_without_its_button()
 // submit button of a form without one ("Create Labels", "New link").
 function test_save_shortcut_hint_only_on_the_pressed_button()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($source, "\$('form:not(.disable_shortcut)').each(function () {");
 	$hint = ($from === false) ? '' : substr($source, $from, 600);
 
@@ -113,7 +115,7 @@ function test_save_shortcut_hint_only_on_the_pressed_button()
 // the question, so a later submit cannot post it.
 function test_save_shortcut_refused_bulk_action_is_cleared()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_true(
 		preg_match("/\} else \{\s*(\/\/[^\n]*\n\s*)*if \(result == true\) \{\s*document\.form\.action\.value = '';\s*\}\s*return false;/", $source) === 1,
@@ -123,9 +125,9 @@ function test_save_shortcut_refused_bulk_action_is_cleared()
 // Forms that only act carry disable_shortcut.
 function test_save_shortcut_action_forms_are_excluded()
 {
-	$orders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
-	$subscriptions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
-	$quotes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+	$orders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$subscriptions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	$quotes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
 
 	pg_assert_true(strpos($orders, 'action="edit_orders.php" method="post" class="view_orders disable_shortcut"') !== false, 'the Orders list form');
 	pg_assert_true(strpos($subscriptions, 'method="post" class="d-inline-block disable_shortcut"') !== false, 'the subscription action forms');
@@ -137,7 +139,7 @@ function test_save_shortcut_action_forms_are_excluded()
 // User, Gift Card, ERP documents) caught the key and saved nothing.
 function test_save_shortcut_presses_create_without_save()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($source, 'function pgSaveShortcutButton($form) {');
 	$lookup = ($from === false) ? '' : substr($source, $from, 600);
 
@@ -150,7 +152,7 @@ function test_save_shortcut_presses_create_without_save()
 // submit_create too; it stays out of the shortcut.
 function test_save_shortcut_order_invoice_form_is_excluded()
 {
-	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	pg_assert_contains('<form method="post" action="add_erp_invoice.php" class="d-contents disable_shortcut">', $order, 'the Issue the Invoice form');
 }
@@ -161,7 +163,7 @@ function test_save_shortcut_order_invoice_form_is_excluded()
 // Delete, the quote's template buttons, Issue the Invoice or Delete Draft.
 function test_save_shortcut_marked_button_on_other_names()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($source, 'function pgSaveShortcutButton($form) {');
 	$lookup = ($from === false) ? '' : substr($source, $from, 900);
 	pg_assert_contains('[data-pg-save-shortcut]', $lookup, 'the lookup takes a marked button');
@@ -180,13 +182,13 @@ function test_save_shortcut_marked_button_on_other_names()
 	);
 
 	foreach ($screens as $file => $count) {
-		$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($count, substr_count($php, 'data-pg-save-shortcut'), $file . ': one marked button');
 		pg_assert_true(preg_match('/<button[^>]*data-pg-save-shortcut[^>]*(Delete|value="issue"|value="delete"|template_action)/', $php) !== 1, $file . ': not on a delete or issue button');
 	}
 
 	foreach (array('edit_erp_invoice_draft.php', 'add_erp_manual_invoice.php') as $file) {
-		$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('name="erp_action" value="draft" data-pg-save-shortcut', $php, $file . ': Save Draft is pressed');
 	}
 }

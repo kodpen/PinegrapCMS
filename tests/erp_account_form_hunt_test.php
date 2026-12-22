@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 
@@ -100,7 +101,7 @@ function test_erp_account_form_country_options_keep_empty()
 // the one the save applies, rather than as a country outside Turkey.
 function test_erp_account_form_empty_country_follows_store()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
 	pg_assert_contains("'data-erp-store-country' => erp_default_country_code()", $source);
 	pg_assert_contains('var tr = ((select.value || select.getAttribute("data-erp-store-country") || "") === "TR");', $source);
 }
@@ -113,7 +114,7 @@ function test_erp_account_amount_box_holds_cap()
 	$largest = '-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.');
 	pg_assert_true(erp_account_amount_box_width() >= strlen($largest), $largest);
 
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
 	pg_assert_contains("'id' => 'opening_amount', 'name' => 'opening_amount',\n                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_account_amount_box_width(),", $source);
 	pg_assert_contains("'class' => 'form-control', 'maxlength' => (string) erp_account_amount_box_width(), 'inputmode' => 'decimal',", $source);
 }

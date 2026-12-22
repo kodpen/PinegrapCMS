@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script after a script of assets/js loaded as $name (picture_auto.js
 // as A unless named) and answers the JSON it prints; null without Node. The
 // script goes through a file: on Windows the shell's quoting would turn the
@@ -380,7 +382,7 @@ function test_picture_auto_footer_tag()
 	pg_assert_false(strpos($tag, 'sale') !== false, 'no picture name in the page');
 
 	// The panel's footer prints it, only for a signed-in person.
-	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$footer = substr($output, strpos($output, "\nfunction output_footer("), 4000);
 	$gate = substr($output, strpos($output, "\nfunction pg_picture_tr_auto_tag("), 1200);
 
@@ -389,7 +391,7 @@ function test_picture_auto_footer_tag()
 	pg_assert_contains("'pg_picture_tr_marked', function", $gate, 'the mark first, then the user\'s queue');
 	pg_assert_contains('pg_picture_tr_queue_kinds(200)', $gate, 'with animations, marked, the ones too large to copy left out');
 	pg_assert_contains('pg_image_editor_includes()', $gate, 'with the Artifact Canvas\'s loader');
-	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'pg_picture_tr_auto_tag()', strpos($output, "\nfunction output_footer_secure(")) !== false, 'not in the secure footer of the site\'s pages');
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'pg_picture_tr_auto_tag()', strpos($output, "\nfunction output_footer_secure(")) !== false, 'not in the secure footer of the site\'s pages');
 }
 
 // The queue's drawing is one part of the Artifact Canvas's bundle, loaded by
@@ -397,9 +399,9 @@ function test_picture_auto_footer_tag()
 // in either script.
 function test_picture_auto_shared_draw()
 {
-	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_queue.js');
-	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
-	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$queue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/picture_queue.js');
+	$auto = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
+	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 
 	pg_assert_contains('X.drawWaiting = function (fileId, code, cache, opts)', $artboard, 'the queue\'s drawing in the bundle');
 	pg_assert_contains('X.drawPicture = function (fileId)', $artboard, 'a picture\'s waiting rows, for the Artifact Canvas after a Save');
@@ -416,7 +418,7 @@ function test_picture_auto_shared_draw()
 	pg_assert_contains('pgImageEditor.load()', $auto, 'the bundle loaded only when a row is drawn');
 
 	// The list says which languages have a row that waits.
-	$answer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+	$answer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 	$answer = substr($answer, strpos($answer, "\nfunction pg_picture_tr_languages_answer("), 4000);
 
 	pg_assert_contains("'queued'", $answer, 'a language with a row waiting or out of date');
@@ -429,8 +431,8 @@ function test_picture_auto_screen_words()
 {
 	require_once(__DIR__ . '/helpers/language_map.php');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
-	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
+	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 	$map = pg_test_language_map('tr');
 	$words = array(
 		'group note' => array($screen, 'The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.'),
@@ -505,8 +507,8 @@ JS
 	pg_assert_true($r['gif'] <= $a['bound'], 'a short GIF is taken in the background');
 	pg_assert_true($r['video'] <= $a['bound'], 'a 4 s video at the canvas\'s size too');
 
-	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
-	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$auto = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
+	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 
 	pg_assert_contains('{ watch: watch, bound: BOUND }', $auto, 'an animation\'s row is drawn under the bound');
 	pg_assert_contains("if (opts.bound && (M.languageAnimWork(animOpened(data), set) > opts.bound)) {\n                    return { status: 'later', message: '' };", $artboard, 'a larger one is left for later, before anything is made');
@@ -532,11 +534,11 @@ function test_picture_auto_stop_keeps_nothing()
 
 	pg_assert_same(array('after' => array('waiting', 'drawn', 'large', 'failed', 'failed'), 'left' => 1, 'edit' => array(true, false), 'end' => 'F1'), $r, 'a stopped row waits again and is left; one too large offers the Artifact Canvas once the run ends and counts as not drawn');
 
-	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
 	$copy = substr($render, strpos($render, 'Editor.prototype.makeAnimationCopy = function'), 4000);
-	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
-	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_queue.js');
-	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
+	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$queue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/picture_queue.js');
+	$auto = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
 
 	pg_assert_true(strpos($copy, "return { status: 'cancelled' };") < strpos($copy, 'self.uploadSend('), 'cancelled before the file is sent: nothing reaches the server');
 	pg_assert_contains("if (r && (r.status === 'cancelled')) {\n                    return { status: 'stopped', message: '' };", $artboard, 'the queue\'s drawing answers stopped');
@@ -595,7 +597,7 @@ function test_picture_auto_large_not_tried_again()
 	@unlink($path);
 
 	// The queue view ends such a row at once with its note and the editor.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 	pg_assert_contains('$queue = pg_picture_tr_queue_kinds();', $screen, 'the view reads the animations\' facts');
 	pg_assert_contains("lang('Too large to copy')", $screen, 'the pill');
 	pg_assert_contains("lang('Save the animation smaller in the Artifact Canvas.')", $screen, 'the note');
@@ -604,7 +606,7 @@ function test_picture_auto_large_not_tried_again()
 	pg_assert_contains('\' . $picture_server_note . \'</div>\'', $screen, 'the Pictures group\'s note says a long one waits for the queue view');
 	pg_assert_contains('$picture_server_note = pg_picture_tr_server_note(pg_picture_tr_server_makes());', $screen, 'the note follows this host');
 
-	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 	pg_assert_contains("action: 'picture_language_large'", $artboard, 'the queue\'s drawing records a copy found too large');
 	pg_assert_true(function_exists('pg_image_editor_action_picture_language_large'), 'the action is there');
 }

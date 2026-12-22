@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function chat_backend_keyboard_source($file = 'chat_backend.src.js')
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 }
 
 // The body of one function in the window's script, from its declaration to
@@ -94,7 +96,7 @@ function test_chat_min_twin_has_the_keyboard_code()
 
 function test_chat_row_has_a_focus_ring_on_panel_tokens()
 {
-	$chat = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	$chat = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 
 	pg_assert_true(
 		preg_match('/#pg-chat-root \.pg-chat-row:focus-visible \{[^}]*var\(--pg-focus-ring-width\)[^}]*var\(--pg-focus-ring-color\)/', $chat) === 1,

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The translation extractor: which fields of a crumb enter the site
 // translation.
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
@@ -246,7 +248,7 @@ function test_widget_parts_breadcrumb_tokens_retired()
 {
 	$raw = pg_sw_raw_token_keys();
 	pg_assert_false(isset($raw['__breadcrumb_html']) || isset($raw['__breadcrumb_inner_html']), 'not raw');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_true(strpos($src, "'__breadcrumb_html'") === false && strpos($src, "'__breadcrumb_inner_html'") === false, 'no renderer fills them');
 	pg_assert_true(strpos($src, 'pg-breadcrumb-placeholder') === false, 'the marker is not read');
 }
@@ -284,7 +286,7 @@ function test_widget_parts_breadcrumb_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_list.php');
 
@@ -71,7 +72,7 @@ function test_variant_set_list_cells()
 
 function test_variant_set_list_screen()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$start = strpos($source, 'function pg_pb_variant_sets_screen()');
 	$screen = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
@@ -113,7 +114,7 @@ function test_variant_set_delete_messages_refused()
 // The helpers count the bundle components they leave, for the message above.
 function test_variant_set_delete_helpers_count_kept_components()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 	foreach (array('pg_pb_delete_variant_set', 'pg_pb_bin_variant_set') as $helper) {
 		$start = strpos($source, 'function ' . $helper . '(');
@@ -123,7 +124,7 @@ function test_variant_set_delete_helpers_count_kept_components()
 		pg_assert_contains("\$result['kept']++", $body, $helper . ' counts them');
 	}
 
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/variant_set_action.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/variant_set_action.php');
 
 	pg_assert_contains('pg_variant_set_delete_messages(', $action, 'the action prints the messages');
 }
@@ -133,7 +134,7 @@ function test_variant_set_delete_helpers_count_kept_components()
 // left it alone, and Delete called it the root product group.
 function test_variant_set_action_leaves_binned_sets_out()
 {
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/variant_set_action.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/variant_set_action.php');
 	$start = strpos($action, '$is_variant_set = db_value(');
 	$check = substr($action, $start, strpos($action, ');', $start) - $start);
 

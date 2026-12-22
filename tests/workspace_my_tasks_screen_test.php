@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a top-level function of a Workspace script, or ''.
 function workspace_my_tasks_screen_test_function($file, $signature)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 	if (!preg_match('/\n    function ' . preg_quote($signature, '/') . ' \{\n(.*?)\n    \}\n/s', $source, $match)) {
 		return '';
@@ -32,7 +34,7 @@ function workspace_my_tasks_screen_test_function($file, $signature)
 
 function test_workspace_my_tasks_screen_ws_tasks_answers_the_due_count()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_true((bool) preg_match("/case 'ws_tasks':(.*?)case 'ws_board':/s", $source, $match), 'the ws_tasks case is found');
 	pg_assert_contains("'tasks_due'      => ws_tasks_due_counts((int) \$viewer['id'], ws_task_reader_today())['due']", $match[1], 'the count the side list and ws_sync use');
@@ -69,7 +71,7 @@ function test_workspace_my_tasks_screen_hands_the_count_to_the_side_list()
 
 	pg_assert_contains('window.PGWsSide.due(data.tasks_due)', $body);
 
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
 	pg_assert_true((bool) preg_match('/\n        due: function \(count\) \{\n(.*?)\n        \},\n/s', $side, $match), 'PGWsSide.due() is found');
 	pg_assert_contains('state.data.tasks_due = count;', $match[1]);
@@ -114,12 +116,12 @@ function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
 	pg_assert_contains("node.closest('[data-ws-due-group=\"noticed\"]')", $read, 'its row leaves the group');
 	pg_assert_contains("pane.hidden = true;", $read, 'the group goes with its last row');
 	pg_assert_contains("'[data-ws-cb-card=\"task:' + id + '\"] .pg-unread-dot'", $read, 'and the Board card\'s dot');
-	pg_assert_contains("var dot = k.el('span', 'pg-unread-dot ws-cb-dot');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'a Board card carries the dot after its title');
+	pg_assert_contains("var dot = k.el('span', 'pg-unread-dot ws-cb-dot');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'a Board card carries the dot after its title');
 }
 
 function test_workspace_my_tasks_screen_flow_row_carries_the_unread_dot()
 {
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_true((bool) preg_match('/\n    function flowRow\(flow\) \{\n(.*?)\n    \}\n/s', $flow, $match), 'flowRow() is found');
 	pg_assert_contains("var dot = el('span', 'pg-unread-dot wsf-flow-dot');", $match[1]);

@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one function in a source file, from its line to the next
 // top-level function.
 function member_accounts_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $function . '(');
 
 	if ($start === false) {
@@ -107,14 +109,14 @@ function test_set_password_token()
 	pg_assert_same('', pg_set_password_token(false), 'false');
 	pg_assert_same('12', pg_set_password_token(12), 'a number');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/set_password.php');
 	pg_assert_contains("\$token = pg_set_password_token(\$form->get('k'));", $source, 'set_password.php reads it so');
 }
 
 // The users list's inline change of an address clears the link too.
 function test_user_list_email_change_clears_pending_reset_link()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_list_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_list_edit.php');
 
 	pg_assert_contains("((\$change['column'] === 'user_email') ? pg_user_reset_link_clear_sql(\$change['value']) . ' ' : '')", $source, 'the inline edit clears the link');
 }
@@ -131,7 +133,7 @@ function test_user_reset_link_clear_sql_resets_proof()
 	pg_assert_true(strpos(pg_user_reset_link_clear_sql('jane@example.com', false), 'user_email_verified_at') === false, 'no column, nothing written');
 
 	foreach (array('email_preferences.php', 'affiliate_sign_up_form.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$clear = strpos($source, 'pg_user_reset_link_clear_sql(');
 		$write = strpos($source, 'user_email = ?', ($clear === false) ? 0 : $clear);
 

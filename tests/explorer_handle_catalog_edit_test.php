@@ -18,14 +18,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each sub-action has its own handler, loaded by the explorer's functions and
 // called from pg_explorer_handle().
 function test_explorer_catalog_edit_handlers_live_in_their_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
 
 	foreach (array('catalog_quick_edit', 'catalog_access_get', 'catalog_access_set') as $action) {
 		$function = 'pg_explorer_handle_' . $action;
@@ -43,7 +44,7 @@ function test_explorer_catalog_edit_handlers_live_in_their_own_file()
 // the write for roles 0-2 only.
 function test_explorer_catalog_access_checks_kept()
 {
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
 
 	pg_assert_same(3, substr_count($handlers, 'if (pg_catalog_access($user) == false)') + substr_count($handlers, 'if ((pg_catalog_access($user) == false) || ($user[\'role\'] > 2))'), 'each handler asks for the catalog right');
 	pg_assert_contains("if ((pg_catalog_access(\$user) == false) || (\$user['role'] > 2)) {", $handlers, 'write is for roles 0-2');
@@ -109,7 +110,7 @@ function test_explorer_catalog_quick_quantity_past_the_column()
 	pg_assert_true(pg_inventory_quantity_too_large(pg_explorer_catalog_quick_quantity('5000000000')), 'five billion is past it');
 	pg_assert_true(pg_inventory_quantity_too_large(pg_explorer_catalog_quick_quantity('4294967296')), 'one past the top');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog_edit.php');
 	$check = strpos($source, 'pg_inventory_quantity_too_large($quick_number)');
 
 	pg_assert_true($check !== false, 'the quick stock cell refuses it');

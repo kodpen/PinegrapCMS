@@ -17,14 +17,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/install/run.php';
 
 function installer_choice_cards_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/*.php') as $file) {
-		$source .= (string) file_get_contents($file);
+		$source .= (string) pg_test_read_source($file);
 	}
 
 	return $source;
@@ -51,7 +52,7 @@ function test_installer_backup_rows_are_a_radio_group()
 function test_installer_design_cards_are_a_radio_group()
 {
 	$php = installer_choice_cards_source();
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/design.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/design.php');
 
 	pg_assert_contains('<div role="radiogroup" aria-label="\' . h(lang(\'Templates\')) . \'">', $step, 'the design cards are one named group');
 	pg_assert_contains('<div class="pg-design-tiles" id="pg_design_tiles">\' . $args[\'tiles\'] . \'</div>', $step, 'the template tiles sit in the group');
@@ -76,7 +77,7 @@ function test_installer_choice_cards_show_focus()
 {
 	$php = installer_choice_cards_source();
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains(".pg-source:has(> .pg-choice-input:focus-visible) {\n  outline: 2px solid var(--pg-accent);\n  outline-offset: 2px;\n}", $css, 'a focused card shows the panel ring');
 	pg_assert_true(strpos($php, '<style>') === false, 'the installer has no style block of its own');
@@ -93,7 +94,7 @@ function test_installer_design_step_previews_and_tour()
 	pg_assert_contains('$install_design_look = ($install_design_selected_theme[\'look\'] !== null) ? (string) $install_design_selected_theme[\'look\'] : pg_design_default_look();', $php, 'a template that names no look keeps the default look in the pickers');
 	pg_assert_contains('$design_template_look = ($design_template_summary[\'look\'] !== null) ? (string) $design_template_summary[\'look\'] : pg_design_default_look();', $php, 'a tile of a template that names no look wears the default look');
 	pg_assert_contains('var tour = window.open(this.href, "_blank");', $php, 'the tour opens from a script, so its button can close the tab');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains("main#content.pg-install {\n  max-width: 1440px;\n}", $css, 'the installer is as wide as the widest container');
 	pg_assert_contains(".pg-install-column.pg-wide-step {\n  max-width: 1440px;\n}", $css, 'the design step takes the whole width');

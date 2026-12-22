@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function in a file under the software directory.
 function picture_translation_doors_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $function . '(');
 
 	if ($start === false) {
@@ -64,7 +66,7 @@ function test_picture_translation_doors_move_doors_follow()
 	foreach ($doors as $door) {
 		$source = $door[1]
 			? picture_translation_doors_body($door[0], $door[1])
-			: (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $door[0]);
+			: (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $door[0]);
 		$write = strpos($source, $door[2]);
 		$follow = strpos($source, 'pg_picture_tr_follow(');
 
@@ -165,7 +167,7 @@ function test_picture_translation_doors_sweep()
 // A folder copy leaves the languages' pictures out.
 function test_picture_translation_doors_folder_copy()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	$at = strpos($source, "WHERE folder = '\" . e(\$source_id) . \"'\"");
 
 	pg_assert_true($at !== false, 'the copy reads the folder files');
@@ -190,11 +192,11 @@ function test_picture_translation_doors_animation_copy()
 // its images to optimize and the Files card's newest files leave it out.
 function test_picture_translation_doors_dashboard_lists()
 {
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_18.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_18.php');
 	pg_assert_contains("WHERE \" . \$fm_where . pg_picture_tr_hidden_sql('files.id') . \"", $widget, 'the largest files');
 	pg_assert_contains("\$where .= pg_picture_tr_hidden_sql('files.id');", picture_translation_doors_body('includes/dashboard/widgets/widget_18.php', 'pg_dashboard_files_needs_optimizing'), 'the images to optimize');
 
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/files.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/files.php');
 	pg_assert_contains("WHERE \" . \$where . pg_picture_tr_hidden_sql('files.id') . \"\n         ORDER BY files.id DESC", $card, 'the newest files');
 	pg_assert_contains("GROUP BY LOWER(files.type)", $card, 'the size ring still counts it');
 }

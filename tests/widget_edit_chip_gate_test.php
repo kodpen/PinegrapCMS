@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A signed-in user's own page view draws the pencils; a visitor's does not.
 function test_widget_edit_chip_gate_signed_in()
 {
@@ -44,7 +46,7 @@ function test_widget_edit_chip_gate_email()
 // get_page_content() sets, and leaves the decision to the rule.
 function test_widget_edit_chip_gate_reads_email_context()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($source, 'function pg_sw_edit_chips_on(');
 	pg_assert_true($start !== false, 'pg_sw_edit_chips_on() found');
 
@@ -61,7 +63,7 @@ function test_widget_edit_chip_gate_reads_email_context()
 // pencil, before the function returns.
 function test_widget_edit_chip_gate_email_context_spans_render()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$start = strpos($source, 'function get_page_content(');
 	pg_assert_true($start !== false, 'get_page_content() found');
 

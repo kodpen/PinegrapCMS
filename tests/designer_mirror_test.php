@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with window.PGMirrorSchedule loaded as M; its `out`
 // comes back decoded. Null when Node cannot run.
 function mirror_test_node($code)
@@ -34,7 +36,7 @@ function mirror_test_node($code)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_mirror_schedule.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_mirror_schedule.js') . "\n"
 		. "var M = window.PGMirrorSchedule, out = null;\n"
 		. "function run(events) { var s = M.initial(); events.forEach(function (e) { s = M.step(s, e[0], e[1]); }); return M.due(s); }\n"
 		. $code . "\n"
@@ -180,7 +182,7 @@ function test_mirror_is_a_part()
 	$bundles = pg_js_bundles();
 	pg_assert_same(array('assets/js/pg_mirror_schedule.js', 'assets/js/style_designer_mirror.js'), $bundles['assets/js/style_designer_mirror.min.js'], 'mirror bundle sources');
 	pg_assert_false(in_array('assets/js/style_designer_mirror.js', $bundles['assets/js/style_designer.min.js'], true), 'not in the core bundle');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_false(strpos($core, 'PGMirrorSchedule') !== false, 'the core holds no scheduling');
 }
 
@@ -194,7 +196,7 @@ function test_mirror_is_handed_to_every_editor()
 // closing brace.
 function mirror_test_core_fn($name)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, "\n    function " . $name . '(');
 	$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
 

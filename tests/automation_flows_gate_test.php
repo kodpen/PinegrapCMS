@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // A box of a graph.
@@ -177,7 +178,7 @@ function test_automation_flows_gate_box_refusal()
 // The runner asks the refusal of every box, after the member's own.
 function test_automation_flows_gate_runner_asks_the_refusal()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
 	$member = strpos($source, 'ws_flow_member_box_refusal(ws_flow_builder_kind(');
 	$workspace = strpos($source, 'ws_flow_workspace_box_refusal(ws_enabled(), $node)');
 	$switch = strpos($source, "switch (\$node['kind']) {\n        case 'end':");
@@ -190,12 +191,12 @@ function test_automation_flows_gate_runner_asks_the_refusal()
 // loads the module only where flows are in use.
 function test_automation_flows_gate_jobs()
 {
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 
 	pg_assert_true(strpos($job, "((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) || pg_flows_in_use())") !== false, 'job.php loads the module for flows in use');
 	pg_assert_true(strpos($job, '(ws_enabled() || pg_flows_enabled()) && function_exists(\'ws_scheduled_due\') && ws_scheduled_due()') !== false, 'job.php runs the pass for flows');
 
-	$recurring = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
+	$recurring = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php');
 
 	pg_assert_true(strpos($recurring, "(ws_enabled() || pg_flows_enabled()) && function_exists('ws_scheduled_run')") !== false, 'the recurring job runs the pass');
 	pg_assert_true(strpos($recurring, "(ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_runs_sweep')") !== false, 'the recurring job sweeps old runs');

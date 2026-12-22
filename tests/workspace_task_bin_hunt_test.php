@@ -15,9 +15,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_task_bin_hunt_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -64,7 +66,7 @@ function test_workspace_task_bin_hunt_unread_lines_leave_the_badges()
 
 function test_workspace_task_bin_hunt_card_says_deleted()
 {
-	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$messages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 
 	pg_assert_contains("lang('This task was deleted.')", $messages, 'the card of a deleted task');
 	pg_assert_contains('touched_at', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'a channel open on a screen draws it again');
@@ -82,7 +84,7 @@ function test_workspace_task_bin_hunt_links_leave_out_deleted()
 
 function test_workspace_task_bin_hunt_question_closes_on_a_quick_press()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($js, '    function ask(message, okLabel, danger, details, options)');
 	$body = substr($js, $start, strpos($js, '    function askClosed()', $start) - $start);
 
@@ -92,7 +94,7 @@ function test_workspace_task_bin_hunt_question_closes_on_a_quick_press()
 
 function test_workspace_task_bin_hunt_view_follows()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('function taskBinRows(container, channelId, redraw, alive)', $js, 'a late answer asks whether the view is still shown');
 	pg_assert_contains('return mine === serial; }', $js, 'the Tasks screen');
@@ -102,6 +104,6 @@ function test_workspace_task_bin_hunt_view_follows()
 
 function test_workspace_task_bin_hunt_card_menu_deletes()
 {
-	pg_assert_contains('[\'task_can_delete\'] = ws_task_can_delete(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'who may');
-	pg_assert_contains('can_delete: canDelete', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the card\'s menu');
+	pg_assert_contains('[\'task_can_delete\'] = ws_task_can_delete(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'who may');
+	pg_assert_contains('can_delete: canDelete', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the card\'s menu');
 }

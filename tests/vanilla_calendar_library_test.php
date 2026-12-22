@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function vanilla_calendar_test_source($path)
 {
 	$file = dirname(__DIR__) . '/pinegrap/' . $path;
 
-	return is_file($file) ? (string) file_get_contents($file) : '';
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
 }
 
 function test_vanilla_calendar_library_is_the_release_file()

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/visitors.php');
 
 // Over time, by source, by landing page and by country; no date filter, the
@@ -96,7 +97,7 @@ function test_visitor_ready_report_strip()
 // keeps it open across the presets and prints the strip under the toolbar.
 function test_visitor_report_screen_opens_a_ready_report()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
 
 	pg_assert_contains("\$ready_report = isset(\$_GET['id']) ? null : pg_ready_report_requested(\$_GET['ready'] ?? null, 'visitor_report');", $source, 'read once, an id wins');
 	pg_assert_contains("\$open_settings_at_load = ((isset(\$_GET['id']) == false) && (\$ready_report === null)) || \$returned_with_error;", $source, 'a ready report shows its results');
@@ -116,9 +117,9 @@ function test_visitor_cards_see_all_open_ready_reports()
 {
 	$cards = PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/';
 
-	pg_assert_contains("'url'           => pg_ready_report_url('visitors_over_time', count(\$range['dates'])),", (string) file_get_contents($cards . 'visitors.php'));
-	pg_assert_contains("pg_ready_report_url('visitors_by_country', \$days[\$period])", (string) file_get_contents($cards . 'visitmap.php'));
-	pg_assert_contains("'url'        => pg_ready_report_url('visitors_by_page', 1),", (string) file_get_contents($cards . 'engagement.php'));
+	pg_assert_contains("'url'           => pg_ready_report_url('visitors_over_time', count(\$range['dates'])),", (string) pg_test_read_source($cards . 'visitors.php'));
+	pg_assert_contains("pg_ready_report_url('visitors_by_country', \$days[\$period])", (string) pg_test_read_source($cards . 'visitmap.php'));
+	pg_assert_contains("'url'        => pg_ready_report_url('visitors_by_page', 1),", (string) pg_test_read_source($cards . 'engagement.php'));
 
 	// The Visitor Summaries card counts 1, 7 or 30 days: each a preset.
 	foreach (array(0, 1, 2) as $period) {

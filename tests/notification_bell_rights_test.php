@@ -20,12 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 // One PHP function of a file, up to the next top-level one.
 function notification_bell_rights_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, "\nfunction " . $name . '(');
 	pg_assert_true($start !== false, 'found: ' . $name);
 	$end = strpos($source, "\nfunction ", (int) $start + 10);
@@ -74,7 +75,7 @@ function test_notification_bell_workspace_reads_reach_the_bell()
 // A marketplace order announces a product out of stock once, as a web order.
 function test_notification_bell_marketplace_out_of_stock_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 	$at = strpos($source, "'action'     => 'out_stock',");
 
 	pg_assert_true($at !== false, 'the warning is there');

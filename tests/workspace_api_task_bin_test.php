@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -42,7 +44,7 @@ function ws_api_task_bin_test_route($id)
 
 function ws_api_task_bin_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -142,7 +144,7 @@ function test_ws_api_task_bin_webhook_events()
 		pg_assert_same('tasks:read', $scopes[$event] ?? '', $event . ' is read under tasks:read');
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 	pg_assert_true(strpos($source, "pg_announce('workspace.task.deleted'") !== false, 'the delete announces it');
 	pg_assert_true(strpos($source, "pg_announce('workspace.task.restored'") !== false, 'the restore announces it');
 }

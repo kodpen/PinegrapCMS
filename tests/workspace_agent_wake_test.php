@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -159,7 +161,7 @@ function test_workspace_agent_brief_parts()
 function workspace_agent_wake_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
@@ -179,7 +181,7 @@ function test_workspace_agent_wake_wiring()
 	pg_assert_true(strpos($request, 'ws_agent_brake(') < strpos($request, 'INSERT INTO ws_ai_requests'), 'the hourly brake holds for wakes');
 	pg_assert_true(strpos($request, 'ws_agent_knock(') !== false, 'a push door is knocked');
 
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'ws_agent_wakes_run()') !== false, 'the general job makes the wakes');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'), 'ws_agent_wakes_run()') !== false, 'the general job makes the wakes');
 
 	$set = workspace_agent_wake_test_source('ws_api_agent_wake_set');
 	pg_assert_true(strpos($set, 'api_dry_run_stop(') < strpos($set, 'ws_agent_wake_save('), 'rehearsed before it is written');

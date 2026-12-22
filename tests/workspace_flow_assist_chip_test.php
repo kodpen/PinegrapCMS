@@ -16,12 +16,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // chipText() as the canvas script holds it, cut out of assistRecordsField().
 function workspace_flow_assist_chip_test_source()
 {
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$found = preg_match('/var chipText = function \(filter\) \{.*?\n        \};/s', $flow, $match);
 
 	pg_assert_same(1, $found, 'chipText() is in assistRecordsField()');

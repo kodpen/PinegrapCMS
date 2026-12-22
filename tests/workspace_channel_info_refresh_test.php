@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one method of the screen object in workspace.js.
 function workspace_channel_info_refresh_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, "\n        " . $name . ': function');
 
 	if ($start === false) {
@@ -42,7 +44,7 @@ function test_workspace_channel_info_refresh_in_place()
 	pg_assert_false(strpos($info, "ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadChannels") !== false, 'the notification choice does not reload the channel');
 	pg_assert_true(substr_count($info, 'self.refreshInfo(') >= 2, 'notify and add refresh the panel');
 	pg_assert_false(strpos($info, "t('member_remove_menu'") !== false, 'removing someone is in Channel settings, not in Channel info');
-	pg_assert_contains("t('member_more', member.name)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the row menu holding Remove names the person');
+	pg_assert_contains("t('member_more', member.name)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the row menu holding Remove names the person');
 	pg_assert_contains("t('add_people_confirm')", $info, 'the add button differs from the one that opens the picker');
 
 	$refresh = workspace_channel_info_refresh_test_method('refreshInfo');
@@ -57,7 +59,7 @@ function test_workspace_channel_info_refresh_seen_by_alone()
 
 	pg_assert_contains("t('seen_by_alone')", $seen, 'one line when nobody but the writer is in the channel');
 
-	$texts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$texts = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('seen_by_alone', 'member_more', 'member_remove_menu', 'add_people_confirm') as $key) {
 		pg_assert_contains("'" . $key . "'", $texts, $key . ' has its text');

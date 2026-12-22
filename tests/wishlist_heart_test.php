@@ -25,6 +25,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The attributes of a node as name => value.
 function wishlist_heart_test_attrs($node)
 {
@@ -61,7 +63,7 @@ function wishlist_heart_test_card($action = 'catalog_wishlist')
 function wishlist_heart_test_source($name)
 {
 	$f = new ReflectionFunction($name);
-	$lines = file($f->getFileName());
+	$lines = pg_test_read_source_lines($f->getFileName());
 
 	return implode('', array_slice($lines, $f->getStartLine() - 1, $f->getEndLine() - $f->getStartLine() + 1));
 }
@@ -261,7 +263,7 @@ function test_wishlist_heart_inject()
 	$plain = '<html><body><p>data-pg-wishlist is a word here</p></body></html>';
 	pg_assert_same($plain, pg_wishlist_inject($plain, '/s.js', '/w.php'), 'no heart, no script');
 
-	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_true(strpos($page, '$content = pg_wishlist_inject($content);') !== false, 'the page asks for it');
 }
 
@@ -269,7 +271,7 @@ function test_wishlist_heart_inject()
 // the starter cards carry a heart.
 function test_wishlist_heart_editor_offer_and_starters()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$has = function ($needle) use ($js) {
 		return strpos($js, $needle) !== false;
 	};
@@ -351,7 +353,7 @@ function test_wishlist_heart_design_templates()
 // moved with the change.
 function test_wishlist_heart_variant_event()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 
 	// One function of the script: from its name to the next function.
 	$body = function ($name) use ($js) {

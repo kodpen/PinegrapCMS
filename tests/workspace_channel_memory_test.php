@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -121,8 +123,8 @@ function test_workspace_memory_digest_bounds_the_decisions()
 // route's own default and most stay.
 function test_workspace_memory_read_more_names_the_limit()
 {
-	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$queue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	$sentence = 'ask for only as many messages as the request needs';
 
 	pg_assert_contains("'/context?limit=<n>: " . $sentence . ".'", $queue, 'the app agent\'s brief');
@@ -181,7 +183,7 @@ function test_workspace_memory_routes()
 function test_workspace_memory_panel_wiring()
 {
 	$source = function ($relative) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	};
 
 	foreach (array('ws_memory_list', 'ws_memory_save', 'ws_memory_delete', 'ws_memory_move') as $action) {
@@ -195,8 +197,8 @@ function test_workspace_memory_panel_wiring()
 
 function test_workspace_memory_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_channel_memory();"), 'called once');
 	pg_assert_same(1, substr_count($source, '// 11.0.173' . "\n"), 'its label is its own');
@@ -243,7 +245,7 @@ function test_workspace_memory_project_and_general()
 
 function test_workspace_memory_general_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
 
 	// The sweep deletes records of channels that are gone, never a general one.
 	pg_assert_true(strpos($source, 'OR (c.id IS NULL AND m.channel_id > 0)') !== false, 'the sweep leaves general records alone');
@@ -276,7 +278,7 @@ function test_workspace_memory_general_wiring()
 
 function test_workspace_memory_project_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_memory_project();"), 'called once');
 	pg_assert_same(1, substr_count($source, '// 11.0.236' . "\n"), 'its label is its own');
@@ -402,7 +404,7 @@ PHP;
 function test_workspace_agent_questions_settle_in_the_agents_name()
 {
 	$source = function ($relative) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	};
 	$function = function ($file, $name) use ($source) {
 		$text = $source($file);
@@ -516,7 +518,7 @@ function test_workspace_memory_general_routes()
 	pg_assert_true(in_array('project', $names, true) && !in_array('id', $names, true), 'a general record takes a project and no channel');
 
 	// The brief reads the general records only for an agent channel's asker who keeps them.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
 	pg_assert_contains("\$general = ws_memory_brief_general(\$viewer, \$channel) ? ws_memory_rows(0, false) : array();", $source);
 	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);', $source);
 }
@@ -551,7 +553,7 @@ function test_workspace_memory_groups()
 
 function test_workspace_memory_tab_parts_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	// The general part comes first, only in an agent channel for whoever keeps it.
 	pg_assert_contains("\$general = !ws_memory_is_general(\$channel, 'id') && ws_memory_brief_general(\$viewer, \$channel);", $actions);
@@ -560,7 +562,7 @@ function test_workspace_memory_tab_parts_wiring()
 	// Moving goes through GM2's check before the write.
 	pg_assert_true(strpos($actions, '$check = ws_memory_move_check($viewer, $row);') < strpos($actions, "ws_memory_move_general(\$row, 'user', \$viewer['id']);"), 'checked before it moves');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	pg_assert_contains("h.api('ws_memory_move', { id: entry.id })", $script, 'a row moves to the general memory');
 	pg_assert_contains("return general ? { general: 1 } : { channel_id: channel.id };", $script, 'a general record is written with general=1');
 	pg_assert_contains('fields.project = project.value;', $script, 'the form files a record under a project');
@@ -570,17 +572,17 @@ function test_workspace_memory_tab_parts_wiring()
 // listed by ws_memory_list with general=1 alone.
 function test_workspace_memory_general_drawer_wiring()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("} else if (query.panel === 'memory') {", $script, 'the More entry\'s address opens it');
 	pg_assert_contains("memory: function () { self.showMemory(); },", $script, 'the list opens it in place');
 	pg_assert_contains("window.PGWsMemory.mount(body, { general: true });", $script, 'the general part alone');
 
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	pg_assert_contains("var fields = target(!!channel.general);", $memory, 'listed with general=1');
 	pg_assert_contains("h.api('ws_memory_list', fields)", $memory);
 
-	$nav = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
+	$nav = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
 	pg_assert_contains("'memory'        => function_exists('ws_memory_general_can') && ws_memory_general_can(\$viewer),", $nav, 'under the general memory\'s gate');
 }
 
@@ -621,7 +623,7 @@ function test_workspace_memory_general_claude_needs_an_allowed_agent_channel()
 	pg_assert_true(ws_memory_general_reached($channels, $post, $claude), 'Claude, allowed in one, does');
 	pg_assert_true(!ws_memory_general_reached($channels, function ($channel) { return $channel['id'] === 1; }, $claude), 'the allowed channel must be one the owner posts in');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 	pg_assert_contains('return ws_memory_general_can($viewer, function_exists(\'ws_api_is_claude\') && ws_api_is_claude());', $api);
 	pg_assert_true(substr_count($api, 'ws_api_memory_general_can($viewer)') >= 2, 'the general list and create, and a general record by id, ask it');
 	pg_assert_true(strpos($api, '!ws_memory_general_can($viewer)') === false, 'no route asks the person\'s rule alone');
@@ -636,7 +638,7 @@ function test_workspace_memory_tag_with_dotted_capital_i()
 	pg_assert_same('iade', ws_memory_tag(" #\u{0130}ade "));
 	pg_assert_same('', ws_memory_entry_problem(array('title' => 'x', 'tags' => ws_memory_tags("\u{0130}ade \u{015E}irket")), 1000));
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 	pg_assert_same(1, substr_count($api, "\$tag = ws_memory_tag(\$params['tag'] ?? '');"), 'the lists share one filter (ws_api_memory_index()), folding the tag as it is stored');
 }
 
@@ -798,9 +800,9 @@ function test_workspace_memory_panel_expiry()
 	pg_assert_same((int) strtotime('2030-01-02 23:59:59'), ws_memory_panel_expiry('2030-01-02', true, null), 'a new entry has nothing to keep');
 	pg_assert_same(0, ws_memory_panel_expiry('', true, null));
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	pg_assert_contains('fields.expires_kept = (entry && expires.value === expiresStart) ? 1 : 0;', $js, 'the form says when the day was left as it was');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_memory_panel_expiry(\$expires, !empty(\$request['expires_kept']), \$current)", $actions, 'the save action keeps it');
 }

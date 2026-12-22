@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 
 function test_ltdr_state_new_keeps_order_once()
@@ -90,14 +91,14 @@ function test_ltdr_shared_ids_direct_only()
 
 function test_ltdr_wiring()
 {
-	$job = (string)file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_same(true, strpos($job, "'/data/temp/legacy_to_designer.json'") !== false, 'the job checks the cursor file before loading the run');
 	pg_assert_same(true, strpos($job, 'pg_ltd_job_tick(pg_cron_time_left(20))') !== false);
 	pg_assert_same(PG_FUNCTIONS_DIR . '/data/temp/legacy_to_designer.json', pg_ltd_state_path());
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	pg_assert_same(true, strpos($screen, 'session_write_close()') < strpos($screen, 'pg_ltd_run(8)'), 'the session is closed before a step');
 	pg_assert_same(true, strpos($screen, 'hash_equals(') < strpos($screen, 'pg_ltd_run(8)'), 'the token is checked before a step');
-	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_same(true, strpos($run, "GET_LOCK(CONCAT('pg_ltd_', MD5(DATABASE())), 0)") !== false);
 }
 
@@ -162,7 +163,7 @@ function test_ltdr_component_region_by_category()
 
 function test_ltdr_page_parts_wiring()
 {
-	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	$step = substr($run, strpos($run, 'function pg_ltd_run_page_parts('));
 	$step = substr($step, 0, strpos($step, "\n}\n"));
 	pg_assert_same(true, strpos($step, "pg_collab_may_edit_page('', (int)\$page['page_id'])") !== false, 'a held page keeps its nodes');
@@ -220,22 +221,22 @@ function test_ltdr_set_design_row()
 
 function test_ltdr_set_wiring()
 {
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	pg_assert_same(true, strpos($screen, 'pg_ltd_run_start(array_keys($chosen), $user, array_keys($chosen_sets), $starters)') !== false, 'Convert passes the chosen sets');
 	pg_assert_same(true, strpos($screen, '<input type="hidden" name="sets[]" value="') !== false, 'the Convert form carries the sets the dry run did not skip');
 	pg_assert_same(false, strpos($screen, 'A set is shown as a dry run only'), 'no dry-run-only note');
-	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_same(1, preg_match("/case 'set_design':.*case 'set_pages':/s", $run), 'the run step knows the set steps');
 	pg_assert_same(true, strpos($run, 'pg_classic_style_convert_folder_pages($style_id, $user, $classes, $design_id)') !== false, 'folder pages go to the design');
 	pg_assert_same(true, strpos($run, 'pg_ltd_save_page($design_id, $page, $user)') !== false, 'the pages are saved to the design');
 	pg_assert_same(false, strpos($run, 'pg_classic_style_mark_design($style_id', strpos($run, 'function pg_ltd_run_set_pages')), 'a style of a set stays classic');
-	$cs = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
+	$cs = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
 	pg_assert_same(1, preg_match('/function pg_classic_style_convert_folder_pages\(\$style_id, \$user, \$body_classes = \'\', \$to_style = 0\)/', $cs));
 }
 
 function test_ltdr_dry_run_in_toolbar()
 {
-	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$screen = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	$bar = strpos($screen, 'pg_screen_toolbar(');
 	pg_assert_same(true, $bar !== false);
 	$button = strpos($screen, '<button type="submit" form="ltd_dry_run"');
@@ -319,7 +320,7 @@ function test_ltdr_a_set_design_that_never_finishes_skips_the_set()
 
 function test_ltdr_run_counts_starts_and_survives_a_throw()
 {
-	$code = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$code = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	$body = substr($code, strpos($code, 'function pg_ltd_run($budget)'));
 	$body = substr($body, 0, strpos($body, 'function pg_ltd_job_tick('));
 	pg_assert_same(true, strpos($body, 'pg_ltd_state_give_up($state)') !== false, 'a step started too often is given up');
@@ -339,7 +340,7 @@ function test_ltdr_body_classes_missing()
 
 function test_ltdr_design_step_puts_body_classes_on_pages_that_had_a_tree()
 {
-	$code = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$code = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	$body = substr($code, strpos($code, 'function pg_ltd_run_design('));
 	$body = substr($body, 0, strpos($body, 'function pg_ltd_run_page_regions('));
 	pg_assert_same(true, strpos($body, 'pg_ltd_body_classes_missing(') !== false, 'a page with its own tree gets the classes before the column is cleared');

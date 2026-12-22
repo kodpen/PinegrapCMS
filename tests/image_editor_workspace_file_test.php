@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
 
 function test_image_editor_workspace_verdict_channel_folder()
@@ -51,7 +52,7 @@ function test_image_editor_workspace_verdict_legacy_attachment()
 
 function test_image_editor_file_gates_ask_workspace()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 
 	foreach (array('pg_image_editor_file', 'pg_image_editor_canvas_file', 'pg_image_editor_svg_file', 'pg_image_editor_animation_open', 'pg_image_editor_action_animation') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
@@ -85,7 +86,7 @@ function test_image_editor_closed_folders_of()
 
 function test_image_editor_lists_leave_out_the_workspace()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
 
 	foreach (array('pg_image_editor_action_sticker_files', 'pg_image_editor_action_sound_files', 'pg_image_editor_action_video_files') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');

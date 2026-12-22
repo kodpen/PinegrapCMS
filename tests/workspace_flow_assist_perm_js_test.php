@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The offer as ws_assist_areas_offer() gives it, without the site's list
@@ -55,7 +56,7 @@ function workspace_flow_assist_perm_js_test_run($body)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js') . "\n"
 		. "var P = window.PGWsFlowAssistPerm.pure;\n"
 		. 'var O = ' . json_encode(workspace_flow_assist_perm_js_test_offer()) . ";\n"
 		. 'process.stdout.write(JSON.stringify((function () {' . $body . '})()));';
@@ -122,14 +123,14 @@ function test_workspace_flow_assist_perm_js_never()
 // file is in the canvas's bundle after the canvas.
 function test_workspace_flow_assist_perm_js_wiring()
 {
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$bundle = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_flow.txt');
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$bundle = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_flow.txt');
 
 	pg_assert_contains("['settings', 'perm', 'limits', 'outputs', 'links']", $flow, 'Job, Permissions, Limits, Outputs');
 	pg_assert_contains('window.PGWsFlowAssistPerm.draw(panel, node', $flow);
 	pg_assert_contains('permissions: assist.permissions', $flow);
 	pg_assert_true(strpos($bundle, "assets/js/workspace_flow.js\nassets/js/workspace_flow_assist_perm.js") !== false, 'bundled after the canvas');
-	pg_assert_contains("'permissions' => ws_assist_areas_offer(\$viewer)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'));
+	pg_assert_contains("'permissions' => ws_assist_areas_offer(\$viewer)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'));
 }
 
 // A fake kit for drawing the tab in node: each element keeps its class,

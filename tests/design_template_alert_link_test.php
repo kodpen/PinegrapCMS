@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Calls $fn($node, $ancestors) for every node of the trees in $value.
 function _test_tpl_alert_link_walk($value, $fn, $ancestors = array())
 {
@@ -96,7 +98,7 @@ function test_design_template_alert_links_and_dark_quotes()
 function test_comments_default_tree_sign_in_is_an_alert_link()
 {
 	pg_assert_same(array(), _test_tpl_alert_link_problems(pg_comments_default_tree()), 'the default comments tree');
-	$js = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("contentType: 'link', text: _sdT('Sign in'), href: '#', cssClass: 'alert-link', rel: 'nofollow',\n                                    _bindings: { href: '__login_url' } })", $js, 'the starter twin');
 }
 

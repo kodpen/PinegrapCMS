@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function assistant_panel_window_test_js($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 }
 
 function test_assistant_panel_window_hosts_the_column()
@@ -58,7 +60,7 @@ function test_assistant_panel_window_is_read()
 
 function test_assistant_panel_window_docked_css()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/@media \(min-width: 1200px\) \{\s*\.dialog\.pg-assistant-host:has\(> \.pg-assistant:not\(\[hidden\]\)\):not\(\.dialog-fullscreen\) \{\s*right: clamp\(18rem, 24vw, 22\.5rem\);/', $css), 'docked, the window keeps to the left of the open column');
 }

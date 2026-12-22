@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The stars as the comments widget drew them before the part: one span,
 // the rating said once, five drawings without white space between them.
 function _parts_cs_old_html($n, $email = false)
@@ -116,7 +118,7 @@ function test_widget_parts_comment_stars_in_an_email()
 function test_widget_parts_comment_stars_css()
 {
 	pg_assert_same('', pg_sw_parts_css('<div>no stars</div>'), 'no stars, no stylesheet');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
 	pg_assert_contains('.pg-comment-stars{display:inline-flex}', $css, 'the stars side by side');
 }
 
@@ -136,7 +138,7 @@ function test_widget_parts_comment_stars_starters()
 	$walk(pg_comments_default_tree());
 	$walk(pg_comments_recent_default_tree());
 	pg_assert_same(2, $found, 'both starters');
-	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-forum.php');
+	$tpl = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-forum.php');
 	pg_assert_same(3, substr_count($tpl, 'pg_sw_part_comment_stars()'), 'the forum template');
 	pg_assert_true(strpos($tpl, '__comment_stars_html') === false, 'no old token there');
 }
@@ -150,7 +152,7 @@ function test_widget_parts_comment_stars_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));

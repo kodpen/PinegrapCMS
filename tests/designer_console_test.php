@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function of the editor, from its header to the first
 // line that closes a block at the function's indent; '' when it is not there.
 function designer_console_test_function($source, $name)
@@ -40,7 +42,7 @@ function designer_console_test_function($source, $name)
 // decoded. Null without Node.
 function designer_console_test_run($code)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$fns = '';
 	$names = array(
 		'_sdConsoleArgText', '_sdConsoleStackFrame', '_sdConsolePlace', '_sdConsoleAdd',

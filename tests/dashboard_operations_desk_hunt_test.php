@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_DASHBOARD_V2')) {
 	define('PG_DASHBOARD_V2', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ops.php');
 
 function dashboard_operations_desk_hunt_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // A week-old order cancelled an hour ago is not late; two days after the

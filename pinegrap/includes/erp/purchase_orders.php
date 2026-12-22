@@ -1242,51 +1242,16 @@ function erp_purchase_order_invoice_refusal($order, $progress)
 }
 
 /**
- * Make a purchase invoice draft from the order, for what has not come yet
- * and is not already on a draft: the order's prices, today's date, the
- * account's payment term. Repeatable, one draft per delivery. Stock and cost
- * move when the draft is issued, as with any purchase invoice.
+ * The purchase invoice draft an order becomes, as erp_invoice_draft_save()
+ * takes it: what has not come and is on no draft yet, dated today.
  *
- * @param int $order_id
- * @param int $user_id
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ * @param array $order     From erp_purchase_order()
+ * @param array $progress  erp_purchase_order_order_progress()
+ * @param int   $user_id
+ * @return array
  */
-function erp_purchase_order_to_invoice($order_id, $user_id)
+function erp_purchase_order_invoice_data($order, $progress, $user_id)
 {
-    $fail = function ($message) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => $message);
-    };
-
-    // What is left is read with the order's row locked and the draft written
-    // before the lock goes: of two presses at once the second waits, then
-    // finds the goods on the first one's draft, rather than drafting them
-    // again and receiving them twice once both are issued.
-    if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
-    }
-
-    $refuse = function ($message) use ($fail) {
-        erp_tx_rollback();
-
-        return $fail($message);
-    };
-
-    if (!is_array(db_item("SELECT id FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE"))) {
-        return $refuse(lang('The purchase order could not be found.'));
-    }
-
-    $order = erp_purchase_order($order_id);
-
-    if ($order === null) {
-        return $refuse(lang('The purchase order could not be found.'));
-    }
-
-    $progress = erp_purchase_order_order_progress($order);
-
-    if (($refusal = erp_purchase_order_invoice_refusal($order, $progress)) !== '') {
-        return $refuse($refusal);
-    }
-
     $lines = array();
 
     foreach (array_values(erp_purchase_order_lines($order)) as $index => $line) {
@@ -1337,7 +1302,56 @@ function erp_purchase_order_to_invoice($order_id, $user_id)
     $reference = lang(array('string' => 'Purchase order {var:1}', 'vars' => (string) $order['full_number']));
     $data['notes'] = trim(trim((string) $order['notes']) . "\n" . $reference);
 
-    $saved = erp_invoice_draft_save($data, 0);
+    return $data;
+}
+
+/**
+ * Make a purchase invoice draft from the order, for what has not come yet
+ * and is not already on a draft: the order's prices, today's date, the
+ * account's payment term. Repeatable, one draft per delivery. Stock and cost
+ * move when the draft is issued, as with any purchase invoice.
+ *
+ * @param int $order_id
+ * @param int $user_id
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ */
+function erp_purchase_order_to_invoice($order_id, $user_id)
+{
+    $fail = function ($message) {
+        return array('success' => false, 'invoice_id' => 0, 'error' => $message);
+    };
+
+    // What is left is read with the order's row locked and the draft written
+    // before the lock goes: of two presses at once the second waits, then
+    // finds the goods on the first one's draft, rather than drafting them
+    // again and receiving them twice once both are issued.
+    if (!erp_tx_begin()) {
+        return $fail(lang('Could not start a database transaction.'));
+    }
+
+    $refuse = function ($message) use ($fail) {
+        erp_tx_rollback();
+
+        return $fail($message);
+    };
+
+    if (!is_array(db_item("SELECT id FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE"))) {
+        return $refuse(lang('The purchase order could not be found.'));
+    }
+
+    $order = erp_purchase_order($order_id);
+
+    if ($order === null) {
+        return $refuse(lang('The purchase order could not be found.'));
+    }
+
+    $progress = erp_purchase_order_order_progress($order);
+
+    if (($refusal = erp_purchase_order_invoice_refusal($order, $progress)) !== '') {
+        return $refuse($refusal);
+    }
+
+    $saved = erp_invoice_draft_save(erp_purchase_order_invoice_data($order, $progress, $user_id), 0);
 
     if (empty($saved['success'])) {
         // A refusal inside the draft's own transaction has rolled it back.

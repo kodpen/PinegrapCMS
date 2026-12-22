@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 
 function test_theme_csv_import_columns_of_the_export_heading()
@@ -44,7 +45,7 @@ function test_theme_csv_import_columns_refused()
 
 function test_theme_csv_import_checks_before_the_record()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_theme_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_theme_file.php');
 
 	$columns = strpos($source, '$rule_columns = pg_theme_csv_import_columns($columns);');
 	$empty = strpos($source, 'if (!$rule_rows) {');

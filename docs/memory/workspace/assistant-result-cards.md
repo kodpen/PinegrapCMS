@@ -13,7 +13,7 @@ description: The video's and the document's cards in a talk (AC7): write_documen
 
 ## What is a document?
 - A text Pinegrap AI writes with its talk tool `write_document` (title, text in Markdown, at most 20,000 characters, `WS_TALK_DOCUMENT_MAX`); work row "Wrote a document". The tool tells it not to repeat the text in the answer.
-- Kept only in the request's work file as `documents` (title cut to 120, the newest 4 a request), never as a file or a row, until the person saves or sends it.
+- Kept only in the request's work file as `documents` (title cut to 120, the newest 4 a request; Pinegrap AI is told the title of one that made room, `ws_talk_document_note()`), never as a file or a row, until the person saves or sends it.
 - Claude writes one with `POST /workspace/claude/requests/{id}/document` (`claude-talk-tools.md`), into the same work file. Either assistant reads a document back whole by its handle (`assistant-talk-cards-read.md`).
 
 ## What is a document's card?

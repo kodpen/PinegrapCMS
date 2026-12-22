@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 function test_product_group_unselected_order_has_id_tie_breaker()
@@ -25,17 +26,17 @@ function test_product_group_unselected_order_has_id_tie_breaker()
 
 	$files = array('add_product_group.php', 'edit_product_group.php', 'includes/panel/commerce.php');
 	foreach ($files as $file) {
-		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_product_group_form_unselected_order_sql()', $src, $file . ' sorts the offered products with the shared order');
 	}
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	pg_assert_true(strpos($panel, "ORDER BY timestamp DESC\n             LIMIT \$limit OFFSET \$offset") === false, 'Load More no longer sorts by timestamp alone');
 }
 
 function test_product_group_load_more_skips_rows_already_shown()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 	pg_assert_contains('productBoxes().filter("[value=\\"" + id + "\\"]")', $js, 'a returned product is looked up by its tick box, not its row id');
 	pg_assert_contains('$rows = $rows.filter(function() {', $js, 'rows already in the table are dropped before they are added');

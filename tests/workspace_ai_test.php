@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
 
 // A candidate: a message's file.
@@ -262,7 +263,7 @@ function test_workspace_ai_image_named_messages_and_transparency()
 // nobody opened, or one closed on purpose, gives no picture either.
 function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
 	$start = strpos($source, "\nfunction ws_ai_image_can_open(");
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -275,7 +276,7 @@ function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
 // ended the whole request.
 function test_workspace_ai_image_too_large_to_decode_is_not_shown()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
 	$guard = strpos($source, 'pg_image_ensure_memory((int) $info[0], (int) $info[1])');
 
 	pg_assert_true($guard !== false, 'the picture engine\'s memory check is asked');

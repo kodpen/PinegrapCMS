@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Designers and managers always copy pages; a user (role 3) only with the
@@ -37,7 +38,7 @@ function test_explorer_can_copy_pages_follows_the_create_pages_right()
 // with its name; files and subfolders still come across.
 function test_explorer_folder_copy_skips_pages_without_the_right()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	$start = strpos($source, 'function pg_explorer_copy_folder(');
 	$end = strpos($source, "\n}\n", $start);
 	$body = substr($source, $start, $end - $start);
@@ -55,7 +56,7 @@ function test_explorer_folder_copy_skips_pages_without_the_right()
 // A page paste checks the right and the source folder before duplicate_page().
 function test_explorer_page_paste_checks_the_right_first()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php');
 	$start = strpos($source, "case 'page':");
 	$body = substr($source, $start, strpos($source, 'respond(', $start) - $start);
 

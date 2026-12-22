@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_list.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_view.php';
 require_once PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php';
@@ -144,7 +145,7 @@ function test_gift_card_short_one_press_records_one_payment()
 	pg_assert_same(lang('Awaiting bank transfer'), $states['payment'][0]);
 
 	// The press records the shortfall and returns before pg_order_mark_paid().
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($source, 'function pg_order_record_payment(');
 	$body = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_contains("if (\$plan === 'gift_card_short') {\n        return pg_order_gift_card_short_paid(\$order_id, \$user_id) > 0;\n    }", $body);
@@ -158,13 +159,13 @@ function test_gift_card_short_amount_in_the_order_currency()
 	$order = array('gift_card_short' => 500, 'charged_currency' => '');
 	pg_assert_contains(pg_order_money($order, 500), pg_order_gift_card_short_label($order));
 
-	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("pg_order_money(\$order, (int) (\$order['gift_card_short'] ?? 0))", $ecommerce, 'the label');
 	pg_assert_contains("pg_order_money(\$order, \$amount)", $ecommerce, 'the log line of the recorded payment');
 
-	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
+	$print = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains("pg_order_money(\$row, (int) \$row['gift_card_short'])", $print, 'the printed order');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains("pg_order_money(\$head_order, (int) \$head_order['gift_card_short'])", $screen, 'the confirm text');
 }

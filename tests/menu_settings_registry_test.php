@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function menu_settings_registry_output_menu_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$start = strpos($source, 'function output_menu(');
 	if ($start === false) {
 		return '';

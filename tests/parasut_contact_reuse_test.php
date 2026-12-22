@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 
@@ -292,7 +293,7 @@ function test_parasut_order_contact_for_reports_a_refused_create()
 // attributes a new card is opened with; it opens no card of its own.
 function test_parasut_sync_contact_looks_for_the_card_before_it_opens_one()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 	$start = strpos($source, 'function parasut_sync_contact(');
 	$body = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

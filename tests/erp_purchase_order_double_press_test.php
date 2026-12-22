@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one function in a source file, up to the next top-level function.
 function erp_purchase_order_double_press_test_body($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/purchase_orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/purchase_orders.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {

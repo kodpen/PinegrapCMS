@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Works one cart out through both doors in a PHP process of its own, where
 // ECOMMERCE_TAX can be set (the runner has no shop configuration), the store
 // stands in a 20% zone and the db layer answers nothing else. The site door
@@ -188,10 +190,10 @@ function test_local_sale_site_parity_tax_off()
 function test_local_sale_site_parity_doors_share_the_rule()
 {
 	$root = dirname(__DIR__) . '/pinegrap';
-	$submit = (string) file_get_contents($root . '/submit_order.php');
-	$ecommerce = (string) file_get_contents($root . '/includes/fn/ecommerce.php');
-	$sale = (string) file_get_contents($root . '/includes/local_sale.php');
-	$order = (string) file_get_contents($root . '/includes/fn/local_order.php');
+	$submit = (string) pg_test_read_source($root . '/submit_order.php');
+	$ecommerce = (string) pg_test_read_source($root . '/includes/fn/ecommerce.php');
+	$sale = (string) pg_test_read_source($root . '/includes/local_sale.php');
+	$order = (string) pg_test_read_source($root . '/includes/fn/local_order.php');
 
 	pg_assert_contains("if (ECOMMERCE_TAX == true) {\n        update_order_item_taxes();", $submit, 'the checkout taxes only with the tax on');
 	pg_assert_contains("'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), \$order_item['taxable'], \$order_item['tax_rate'], \$zone_rate, \$list_country, (string) (\$order_item['tax_class'] ?? 'standard'), \$today),", $ecommerce, 'the checkout\'s rate');

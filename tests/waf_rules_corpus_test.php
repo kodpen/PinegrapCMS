@@ -258,5 +258,5 @@ function test_waf_rules_corpus_scores_unchanged()
 		pg_assert_same(10, isset($scores[$id]) ? $scores[$id] : null, $id);
 	}
 
-	pg_assert_same(31, count($scores), 'no rule removed');
+	pg_assert_same(32, count($scores), 'no rule removed');
 }

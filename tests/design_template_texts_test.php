@@ -18,17 +18,19 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of a template file.
 function _test_tpl_texts_source($id)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php');
+	return (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php');
 }
 
 // The Turkish value of $key from its shard, or null.
 function _test_tpl_texts_tr($key)
 {
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
-		$map = json_decode((string)file_get_contents($file), true);
+		$map = json_decode((string)pg_test_read_source($file), true);
 		if (is_array($map) && array_key_exists($key, $map)) return $map[$key];
 	}
 	return null;
@@ -73,7 +75,7 @@ function test_design_template_page_addresses()
 
 function test_catalog_item_view_payment_table_head()
 {
-	$js = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("_ciTh(_sdT('Payment method')),", $js, 'payment table head names a payment method');
 	pg_assert_false(strpos($js, "_ciTh(_sdT('Method')),") !== false, 'not the bare Method');
 }

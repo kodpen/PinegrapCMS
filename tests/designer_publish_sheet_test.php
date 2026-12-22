@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The decoded JSON `$expr` prints after the sheet script is loaded; null
 // without Node.
 function designer_publish_sheet_test_eval($expr)
@@ -51,7 +53,7 @@ function designer_publish_sheet_test_eval($expr)
 		. '{ key: "g", name: "Old draft", state: "draft", changed: false }'
 		. '];';
 
-	file_put_contents($file, file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js')
+	file_put_contents($file, pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js')
 		. "\n" . $rows . "\nconsole.log(JSON.stringify(" . $expr . '));');
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -136,12 +138,12 @@ function test_designer_publish_sheet_plan_publish_anyway()
 	pg_assert_true($got[3]['save'], 'published with the reason');
 	pg_assert_same(array(), $got[4]['publish'], 'unchecked, it stays held');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('rec.approval_override = p._approvalOverride;', $js, 'the reason goes with the page');
 	// The editor hands the held entry's override to the sheet's row, or the
 	// button never shows.
 	pg_assert_contains('override: !!(hold && hold.override),', $js, 'the row carries the override');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'anyway'          => lang('Publish anyway'),", $screen, 'the button text');
 }
 
@@ -149,7 +151,7 @@ function test_designer_publish_sheet_plan_publish_anyway()
 // unchanged and keeps its changes after the save, Ctrl+S still saves.
 function test_designer_publish_sheet_editor_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains('publish: _pgPublishClick,', $js, 'StyleDesigner.publish');
 	pg_assert_contains("if (_pgActiveIsDraft()) { saveAjax(opts); return; }", $js, 'a draft tab\'s main button saves');
@@ -159,7 +161,7 @@ function test_designer_publish_sheet_editor_wiring()
 	pg_assert_contains("if (b && !b.disabled) saveAjax({ button: b });", $js, 'Ctrl+S saves without the sheet');
 	pg_assert_false(strpos($js, 'data-sd-status') !== false, 'the publishing menu is gone from the editor');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('StyleDesigner.publish({ button: _saveBtn });', $screen, 'the main button goes through publish');
 	pg_assert_contains('id="sdPublishSheet"', $screen, 'the sheet markup');
 	pg_assert_false(strpos($screen, 'data-sd-status') !== false, 'the publishing menu is gone from the toolbar');
@@ -167,7 +169,7 @@ function test_designer_publish_sheet_editor_wiring()
 		pg_assert_contains('data-sdp-act="' . $act . '"', $screen, 'the sheet action ' . $act);
 	}
 	// "Select all" stands in the head of "Going on the site", drawn by the sheet.
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains("all.setAttribute('data-sdp-act', 'all');", $sheet, 'the sheet action all');
 }
 
@@ -225,15 +227,15 @@ function test_designer_publish_sheet_outcome_leaves_out_unchanged()
 // not run hands the selection back.
 function test_designer_publish_sheet_save_feedback_wiring()
 {
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains('bridge.publish(p.publish, p.hold, report, p.reasons, p.checks)', $sheet, 'the sheet passes its report to the save');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('if (keys.length) _pgSetDraft(keys, false, hold, report);', $js, 'the drafts go on the site with the report');
 	pg_assert_contains('else saveAjax({ hold: hold, reportSaved: report, onError: function () { report(null); } });', $js, 'a plain save reports too');
 	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $js, 'the toast only when the sheet did not show the result');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('data-sdp-act="done"', $screen, 'the Done button');
 	pg_assert_contains('data-sdp-result', $screen, 'the result list');
 	foreach (array('busy', 'result-live', 'result-draft', 'result-kept') as $k) {
@@ -314,9 +316,9 @@ function test_designer_publish_sheet_check_reason()
 	pg_assert_same('Fixed <b>tomorrow</b> & more', pg_designer_publish_check_reason(array('publish_check_reason' => "  Fixed\n &lt;b&gt;tomorrow&lt;/b&gt; <i>&amp;</i>   more ")));
 	pg_assert_same(500, mb_strlen(pg_designer_publish_check_reason(array('publish_check_reason' => str_repeat('ş', 600))), 'UTF-8'));
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains("'page ({var:1}) was published with a blocking Publish check finding: {var:2}'", $save, 'the Site Log line');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('rec.publish_check_reason = p._publishCheckReason;', $js, 'the reason goes with the page');
 }
 
@@ -390,7 +392,7 @@ function test_designer_publish_sheet_version_not_saved()
 	pg_assert_same(array('team-copy', 'faq-copy'), $got[1]['kept']);
 	pg_assert_same(array(), $got[1]['live']);
 
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains('var vs = saved(p.versions, reply.pages);', $sheet);
 	pg_assert_contains('todo: vs.todo', $sheet);
 }
@@ -399,8 +401,8 @@ function test_designer_publish_sheet_version_not_saved()
 // a changed live page is asked in the row's place.
 function test_designer_publish_sheet_version_wiring()
 {
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains('bridge.version.publish(key, !!vrun.replace[key]', $sheet);
 	pg_assert_contains('setTimeout(versionsNext, 0)', $sheet, 'after the editor took the reply in');
@@ -425,7 +427,7 @@ function test_designer_publish_sheet_pick_view()
 		pg_assert_same(array('b', 'c', 'd', 'e', 'f', 'g', 'n', 'v'), $got, 'only the unchanged page on the site is folded');
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	foreach (array('going', 'still-n', 'still-1', 'show-all', 'show-less', 'chip-new', 'chip-version', 'publish-1', 'publish-n', 'see-them', 'count-none', 'count-1', 'count-n', 'count-held') as $k) {
 		pg_assert_contains("'" . $k . "'", $screen, 'the text ' . $k);
 	}
@@ -437,7 +439,7 @@ function test_designer_publish_sheet_pick_view()
 	pg_assert_contains('class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"', $screen, 'taking every page off the site in the danger colour');
 	pg_assert_false(strpos($screen, "lang('Publish selected')") !== false, 'one main button');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('fresh: !(p.page_id > 0),', $js, 'a never-saved page says New page');
 }
 
@@ -448,20 +450,20 @@ function test_designer_publish_sheet_pick_view()
 // shows a record gets none, and the save's toast gets "View page".
 function test_designer_publish_sheet_view_page()
 {
-	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains("a.rel = 'noopener';", $sheet);
 	pg_assert_contains("a.target = '_blank';", $sheet);
 	pg_assert_contains("var one = out.live.length === 1 && !out.draft.length && !out.kept.length;", $sheet);
 	pg_assert_contains("timer = setTimeout(function () { words.textContent = text('copy'); }, 2000);", $sheet);
 
-	$ed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$ed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("return (p && !p.page_draft && !_pgShowsRecord(p)) ? _pgPageViewUrl(p) : '';", $ed);
 	pg_assert_contains("return wrote ? _pgPageViewUrl(p) : '';", $ed);
 	$after = strpos($ed, "_pgTabsAfterSave(res.data);\n                _pgSaveHold = {};");
 	$toast = strpos($ed, 'opts.reportSaved(res.data)');
 	pg_assert_true($after !== false && $toast !== false && $toast > $after, 'the sheet and the toast hear of the save after the tabs took the reply in');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	foreach (array("'one-live'", "'copy'", "'copied'", "'view-page'", "'view'", 'data-sdp-result-count') as $needle) {
 		pg_assert_contains($needle, $screen);
 	}
@@ -494,14 +496,14 @@ function test_designer_publish_sheet_suggestions_view()
 		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0), $got[6]);
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'sug-n'           => lang('{n} suggestions · none of them blocks publishing'),", $screen, 'the counting line');
 	pg_assert_contains("'sug-block'       => lang('{b} blocking, {n} suggestions'),", $screen, 'the counting line with a blocking finding');
 	pg_assert_same(2, substr_count($screen, 'data-sdp-act="back" data-sdp-sug'), 'Back in the head and in the foot');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains('}, { all: true });', $js, 'the first blocking finding is read from every group');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('api.findings(key, retry, opts)', $core, 'the bridge hands the view\'s options to the part');
 }
 
@@ -554,7 +556,7 @@ function test_designer_publish_sheet_count_line()
 	pg_assert_same(array('text' => 'count-held', 'n' => 2, 'b' => 1), $got[4]);
 	pg_assert_same(array('text' => 'count-held-1', 'n' => 1, 'b' => 2), $got[5], 'one ticked, two held back');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'count-one'", $screen);
 	pg_assert_contains("'count-held-1'", $screen);
 }

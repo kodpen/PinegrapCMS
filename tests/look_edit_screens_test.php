@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_edit_screens_test_root()
 {
 	return dirname(__DIR__) . '/pinegrap/';
@@ -25,13 +27,13 @@ function look_edit_screens_test_root()
 /** The screen's own source and the files under includes/ it requires. */
 function look_edit_screens_test_source_with_includes($file)
 {
-	$source = (string) file_get_contents($file);
+	$source = (string) pg_test_read_source($file);
 	$all = $source;
 
 	if (preg_match_all('#(?:require|include)(?:_once)?\s*\(?[^;]*?/(includes/(?:forms|templates|fn)/[a-z0-9_]+\.php)#', $source, $matches)) {
 		foreach (array_unique($matches[1]) as $path) {
 			$included = look_edit_screens_test_root() . $path;
-			$all .= is_file($included) ? (string) file_get_contents($included) : '';
+			$all .= is_file($included) ? (string) pg_test_read_source($included) : '';
 		}
 	}
 
@@ -59,13 +61,13 @@ function test_edit_screens_take_the_edit_width()
 function test_shared_forms_title_their_cards_in_the_look()
 {
 	foreach (glob(look_edit_screens_test_root() . 'includes/forms/*.php') as $file) {
-		pg_assert_same(false, strpos((string) file_get_contents($file), 'text-uppercase h5 fg-primary fw-bold'), basename($file) . ' keeps no upper-case card title');
+		pg_assert_same(false, strpos((string) pg_test_read_source($file), 'text-uppercase h5 fg-primary fw-bold'), basename($file) . ' keeps no upper-case card title');
 	}
 }
 
 function test_edit_screen_block_sizes_columns_cards_and_save_bar()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: add and edit screens.');
 	$block = ($start === false) ? '' : substr($css, $start);
 

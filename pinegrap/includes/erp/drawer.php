@@ -420,9 +420,7 @@ function erp_drawer_waybill($waybill_id)
         trim((string) ($waybill['ship_to_state'] ?? '')),
         // A recipient abroad is named with its country, as the note's PDF
         // and full page print it; the store's own country is left out.
-        ((trim((string) $waybill['ship_to_country']) !== '') && (strtoupper(trim((string) $waybill['ship_to_country'])) !== erp_default_country_code()))
-            ? erp_country_name((string) $waybill['ship_to_country'])
-            : '',
+        erp_waybill_country_label((string) $waybill['ship_to_country']),
     ))));
 
     $output_summary = ($is_cancelled ? '<div class="mb-3"><span class="badge theme-secondary">' . lang('Cancelled') . '</span></div>' : '') . erp_drawer_facts(array(

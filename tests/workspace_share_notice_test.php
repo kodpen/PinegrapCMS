@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a method of the screen object in workspace.js, by its name
 // and its parameter list.
 function workspace_share_notice_method($name, $params)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	preg_match('/\n        ' . preg_quote($name, '/') . ': function \(' . preg_quote($params, '/') . '\) \{\n(.*?)\n        \},\n/s', $js, $match);
 
 	return $match[1] ?? '';
@@ -59,7 +61,7 @@ function test_a_change_while_open_redraws_both()
 
 function test_the_open_bar_and_the_button_have_their_look()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-share-bar-open .ws-share-bar-icon {', $css, 'the open row has its filled mark');
 	pg_assert_false((bool) preg_match('/\.ws-share-bar-open\s*\{[^}]*box-shadow/', $css), 'and no coloured edge');

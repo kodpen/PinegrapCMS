@@ -34,7 +34,7 @@ function workspace_assistant_talk_screen_test_assistants()
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_assistant_talk_screen_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -101,7 +101,7 @@ function test_workspace_assistant_talk_screen_address()
 	pg_assert_same('ai', ws_talk_side_asked(array('assistant' => array('x')), $assistants));
 	pg_assert_same('', ws_talk_side_asked(array('assistant' => 'ai'), array()), 'nobody to ask: the screen as without it');
 
-	pg_assert_contains("'assistant_talk' =>", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php'));
+	pg_assert_contains("'assistant_talk' =>", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace.php'));
 }
 
 function test_workspace_assistant_talk_screen_left_out_of_channel_lists()
@@ -147,7 +147,7 @@ function test_workspace_assistant_talk_screen_talk_view()
 	pg_assert_false(strpos($show, 'PGWsCalls') !== false, 'no call');
 	pg_assert_false(strpos($show, 'showMembers') !== false, 'no members or Channel info');
 
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$chats = strpos($side, "'ws-side-section ws-side-directs ws-side-chats'");
 	$people = strpos($side, "'ws-side-run ws-side-people'");
 	$group = strpos($side, "'ws-side-run ws-side-assistants'");

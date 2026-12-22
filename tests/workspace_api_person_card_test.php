@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -135,7 +137,7 @@ function test_ws_api_person_card_refusals()
 	pg_assert_same(false, ws_can_read_channel($outsider, array('id' => 40, 'kind' => 'public', 'owner_user_id' => 6)), 'no channel for a non-member');
 	pg_assert_same(null, ws_person_card(array('member' => true, 'id' => 5, 'role' => 0), array('id' => 40, 'kind' => 'public'), 0, time()), 'no card without a person');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_person_card.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_person_card.php');
 	$handler = substr($source, strpos($source, 'function ws_api_channel_member_card('));
 	$handler = substr($handler, 0, strpos($handler, "\n}\n"));
 

@@ -2499,13 +2499,27 @@ function waf_rules()
         array('id' => 'sqli-numeq',   'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:or|and)\b\s+\d+\s*=\s*\d+\s*(?:$|--|#|\/\*|[\'"\);(]|\b(?:and|or|xor|limit|order|group|union|having|select|into|procedure)\b)/i'),
         // The call takes a number, a string, a nested call, a variable, a
-        // comment or a subquery: "sleep (badly)" takes a word.
+        // comment or a subquery: "sleep (badly)" takes a word, and so does a
+        // number the bracket goes on from in words ("sleep (8 hours)",
+        // "Baby Sleep (0-3 months)").
         array('id' => 'sqli-timing',  'cat' => 'sqli', 'score' => 10,
-              're'  => '/\b(?:sleep|benchmark|pg_sleep)\s*\(\s*(?:\d|\(|@|-|[\'"]|\/\*|select\b|[a-z_]\w*\s*\()|\bdbms_pipe\.receive_message\s*\(|\bwaitfor\s+delay\b/i'),
+              're'  => '/\b(?:sleep|benchmark|pg_sleep)\s*\(\s*(?:\d(?![\d.\-]*\s+(?!(?:and|or|xor|div|mod|in|is|not|like|between|regexp|rlike|sounds|collate)\b)[a-z\x80-\xff]{2,}(?!\w|\s*\())|\(|@|-|[\'"]|\/\*|select\b|[a-z_]\w*\s*\()|\bdbms_pipe\.receive_message\s*\(|\bwaitfor\s+delay\b/i'),
         array('id' => 'sqli-schema',  'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:information_schema|sysobjects|syscolumns|pg_catalog|mysql\s*\.\s*user)\b/i'),
+        // The statement goes on as SQL. FROM, INTO and USER are also words of
+        // a sentence, which goes on with a second word instead: "; delete
+        // from your mailing list", "; insert into slot B", "; create user
+        // account for me".
         array('id' => 'sqli-stacked', 'cat' => 'sqli', 'score' => 10,
-              're'  => '/;\s*(?:drop|truncate|alter|create|delete|update|insert|grant|shutdown)\s+(?:table|database|schema|from|into|user)\b/i'),
+              're'  => '/;\s*(?:'
+                     . '(?:drop|truncate|alter|create|grant)\s+(?:table|database|schema)\b'
+                     . '|(?:drop|truncate|alter|create)\s+user\b(?!\s+(?!if\b)[a-z\x80-\xff]+\s+(?!(?:identified|with|default|require|account\s+(?:lock|unlock)|rename|cascade)\b)[a-z\x80-\xff])'
+                     . '|delete\s+from\b(?!\s+[a-z\x80-\xff]+\s+(?!(?:as|where|limit|order|using|partition|force)\b|\w+\s+where\b)[a-z\x80-\xff])'
+                     . '|delete\s+user\s+(?:from|where)\b'
+                     . '|insert\s+into\b(?!\s+[a-z\x80-\xff]+(?:\s+(?!(?:values?|select|set|partition|as|with|table)\b)[a-z\x80-\xff]|\s*[.!?,](?:\s|$)|\s*$))'
+                     . '|insert\s+user\s*(?:\(|(?:values?|select|set)\b)'
+                     . '|update\s[^;]{1,200}?\bset\b[^;=]{1,80}='
+                     . ')/i'),
         array('id' => 'sqli-outfile', 'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:load_file\s*\(|into\s+(?:out|dump)file\b|extractvalue\s*\(|updatexml\s*\(|group_concat\s*\()/i'),
         // Weak on purpose: a surname like O'Brien followed by a dash, or a
@@ -2533,10 +2547,13 @@ function waf_rules()
               're'  => '/<\s*(?:iframe|object|embed|applet|svg|math|isindex|marquee|frameset)\b|<(?:meta|base|link|form)\b(?:[^>]{0,200}?[\s\/][a-z:\-]+\s*=|[^>]{0,200}>\s*<[a-z!\/])/i'),
         // Scoped away from BODY: prose legitimately contains the word
         // "javascript:" (a product review, a support message about code),
-        // whereas a redirect parameter carrying it is always an attack.
+        // whereas a redirect parameter carrying it is always an attack. A
+        // space and nothing but words to the end of the value is a title
+        // someone searches for ("JavaScript: The Good Parts"): it calls and
+        // assigns nothing.
         array('id' => 'xss-jsuri',    'cat' => 'xss', 'score' => 10,
               'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER', 'USER_AGENT'),
-              're'  => '/(?:javascript|vbscript|livescript)\s*:/i'),
+              're'  => '/(?:javascript|vbscript|livescript)\s*:(?!(?:\s|\+|%20)+[a-z\x80-\xff][\w\x80-\xff\',.\-+% ]*(?:$|&[\w\[\]%.\-]+=|#))/i'),
         array('id' => 'xss-datauri',  'cat' => 'xss', 'score' => 10,
               'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER'),
               're'  => '/data\s*:\s*(?:text\/html|image\/svg\+xml)/i'),
@@ -2570,12 +2587,29 @@ function waf_rules()
 
         // ── Remote code execution ────────────────────────────────────────
         // A command in lower case after a separator: a shell has no CAT, ID
-        // or CP ("; CP 28013" is a postcode). cat and ping are also words,
-        // so they need a shell argument (an option, a path, a file name, a
-        // variable, a quote, a redirection, an address, an IP or a file the
-        // probes read): "; ping atarsaniz" and "| cat ve kopek" go on in words.
+        // or CP ("; CP 28013" is a postcode). Some commands are also words,
+        // and after a semicolon or a bar, which prose uses too, they need
+        // what only a shell gives them:
+        // - cat, ping: an option, a path, a file name, a variable, a quote, a
+        //   redirection, an address, an IP or a file the probes read ("; ping
+        //   atarsaniz" and "| cat ve kopek" go on in words);
+        // - python, perl, ruby, bash, curl, dig: an option, a path, a script or
+        //   host name, a variable or a redirection ("PHP | python | ruby" is a
+        //   list of skills, "elmas; ruby; safir" of stones); reading what a
+        //   download or an echo hands them counts by itself;
+        // - id: the end of the command, an option or an account ("; id 99812"
+        //   is an order number);
+        // - rm, cp: anything but a number ("; cp 28013 madrid", "; rm 204").
         array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10,
-              're'  => '/(?:;|\||&&|\$\(|`|%0[aA])\s*(?:(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)(?:\s|$|[;|&`)])|(?:cat|ping)\s+(?:[\-+\/~.$\'"<>|&`*]|\d+\.\d+|[a-z]+:\/\/|[\w\-]*[.\/][\w\-.\/]*|(?:passwd|shadow|hosts|group|flag\w*|index\w*|config\w*|id_rsa|\*)\b))/'),
+              're'  => '/(?:&&|\$\(|`|%0[aA])\s*(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*(?:\s|$|[;|&`)])'
+                     . '|(?:;|\|)\s*(?:'
+                     . '(?:ls|pwd|whoami|uname|wget|nc|netcat|sh|chmod|chown|mv|nslookup)(?:\s|$|[;|&`)])'
+                     . '|id(?:\s*(?:$|[;|&`)<>])|[ \t]*[\r\n]|\s+(?:\d?[<>]|#(?!\s?\d)|-[a-zA-Z]|\$|(?:root|www-data|apache|nginx|nobody|mysql)\b))'
+                     . '|(?:rm|cp)(?:\s++(?!\d+(?:[\s.,]|$))|$|[;|&`)])'
+                     . '|(?:python|perl|ruby|bash|curl|dig)[\d.]*\s+(?:--?[a-zA-Z]|[\'"]?(?:[a-z]+:\/\/|~?\/[\w.]|\.{1,2}\/|\d+\.\d+\.\d|[a-z_][\w\-\/]*\.[a-z][\w.\-\/]*|localhost\b)|\$[\w({]|<{2,}|[<>+@]\s*[\w\/(&])'
+                     . ')'
+                     . '|(?:;|\||&&|\$\(|`|%0[aA])\s*(?:cat|ping)\s+(?:[\-+\/~.$\'"<>|&`*]|\d+\.\d+|[a-z]+:\/\/|[\w\-]*[.\/][\w\-.\/]*|(?:passwd|shadow|hosts|group|flag\w*|index\w*|config\w*|id_rsa|\*)\b)'
+                     . '|\b(?:curl|wget|fetch|echo|printf|cat|base64)\s[^|;]{1,300}\|\s*(?:python|perl|ruby|bash)[\d.]*(?:\s|$|[;|&`)])/'),
         // Split by certainty: these names are never ordinary prose when
         // called with code: a quote, a variable, a backtick, a cast, another
         // call, or a bare name straight after the bracket (system(id)).
@@ -2601,7 +2635,13 @@ function waf_rules()
         array('id' => 'proto-null',   'cat' => 'protocol', 'score' => 10,
               're'  => '/\x00|%00/'),
         array('id' => 'proto-crlf',   'cat' => 'protocol', 'score' => 10,
-              're'  => '/(?:%0d%0a|%0a|\r\n)\s*(?:set-cookie|location|content-length|content-type)\s*:/i'),
+              're'  => '/(?:(?:%0d%0a|%0a)\s*(?:set-cookie|location|content-length|content-type)|\r\n\s*(?:set-cookie|content-length|content-type))\s*:/i'),
+        // Scoped away from BODY: a text area sends its line breaks as CR LF,
+        // and "Location: Ankara" on a line of its own is what a visitor
+        // writes about an event.
+        array('id' => 'proto-crlf-location', 'cat' => 'protocol', 'score' => 10,
+              'targets' => array('ARGS', 'COOKIE', 'REQUEST_URI', 'REFERER', 'USER_AGENT'),
+              're'  => '/\r\n\s*location\s*:/i'),
     );
 
     return $rules;
@@ -2659,7 +2699,7 @@ function waf_collect_targets()
     }
 
     if (!empty($_SERVER['HTTP_USER_AGENT'])) {
-        $targets['USER_AGENT'] = (string) $_SERVER['HTTP_USER_AGENT'];
+        $targets['USER_AGENT'] = waf_user_agent_scanned((string) $_SERVER['HTTP_USER_AGENT']);
     }
 
     if (!empty($_SERVER['HTTP_REFERER'])) {
@@ -2667,6 +2707,25 @@ function waf_collect_targets()
     }
 
     return $targets;
+}
+
+/**
+ * A user agent as the signature scan reads it: without the language field of
+ * its platform comment when that is also a command's name.
+ *
+ * "(Linux; U; Android 9; id; CPH1923)" is an Indonesian phone and "rm" is
+ * Romansh, but between two semicolons they read as a shell command, so every
+ * page was refused to that browser. Only a field that is the bare language,
+ * inside the parentheses, is left out.
+ *
+ * @param string $agent
+ * @return string
+ */
+function waf_user_agent_scanned($agent)
+{
+    $scanned = preg_replace('/(\([^()]*;)\s*(?:id|rm)(?=\s*[;)])/', '$1', (string) $agent);
+
+    return is_string($scanned) ? $scanned : (string) $agent;
 }
 
 /**
@@ -2785,7 +2844,14 @@ function waf_scan_value($name, $value, array &$result)
                 continue;
             }
 
-            $result['score'] += $rule['score'];
+            // An ambiguous rule corroborates another one, never itself: its
+            // score counts once a request. A search word is read again in the
+            // request line and the referrer, and a site's cookies repeat
+            // their format, so one weak signal added up to a refusal.
+            if (($rule['score'] > WAF_THRESHOLD_HIGH) || !in_array($rule['id'], array_column($result['hits'], 'id'), true)) {
+                $result['score'] += $rule['score'];
+            }
+
             $result['hits'][] = array(
                 'id'      => $rule['id'],
                 'cat'     => $rule['cat'],
@@ -2812,7 +2878,9 @@ function waf_scan_value($name, $value, array &$result)
  * invoice link guessing, privacy request spam, privacy download link
  * guessing, reorder link guessing, survey answer link guessing, queue
  * number spam and number link guessing, and the guessing of an application
- * programme's juror and correction links and of a Workspace share link.
+ * programme's juror and correction links, of a Workspace share or approval
+ * link, of an accounting pack's download link and of the signed links that
+ * confirm an address or renew a subscription's card.
  */
 function waf_sensitive_scripts()
 {
@@ -2828,6 +2896,8 @@ function waf_sensitive_scripts()
         'feedback.php', 'queue.php', 'application_juror.php', 'application_fix.php',
         'volunteer.php', 'volunteer_check_in.php', 'volunteer_certificate.php',
         'workspace_share.php', 'launch_summary.php', 'support_request.php',
+        'workspace_approval.php', 'erp_accountant_download.php',
+        'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php',
     );
 }
 
@@ -2937,6 +3007,14 @@ function waf_sensitive_request_counts($method, $script, $dest, $accept, array $q
     // (waf_handle_rate_beacon()), and so is a queue number's status read
     // (waf_handle_rate_queue_status()).
     if (in_array($script, waf_beacon_scripts(), true) || waf_queue_status_read($method, $script, $query)) {
+        return false;
+    }
+
+    // The address suggestions an address form asks for while the shopper types
+    // have a limit of their own (pg_addr_throttled(), 60 a minute) behind the
+    // session's form token. On this allowance they spent the 30 a minute the
+    // order is then sent with.
+    if ($script === 'address_suggest.php') {
         return false;
     }
 

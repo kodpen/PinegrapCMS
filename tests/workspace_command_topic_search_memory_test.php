@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
@@ -86,7 +87,7 @@ function test_workspace_command_topic_refused_as_the_settings_and_shown_alone()
 	// The refusal is ws_channel_update()'s own, from the menu's right.
 	pg_assert_contains("if (!ws_can_manage_channel(\$viewer, \$channel)) {\n        return array('ok' => false, 'error' => lang('Only the owner of the channel can change it.')", workspace_command_tsm_test_body('ws_channel_update', 'includes/workspace/channels.php'));
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_action_channel(\$viewer, \$request, 'manage')", substr($actions, strpos($actions, "case 'ws_channel_update':"), 200), 'the settings\' right is the same');
 
 	$none = ws_command_topic_html('', false);

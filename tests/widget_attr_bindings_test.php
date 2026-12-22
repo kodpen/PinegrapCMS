@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _attr_bind_in_scope($kind, $fn, $sid = 41)
 {
 	$scope = pg_sw_finish_open(array('sid' => $sid, 'kind' => $kind, 'email' => false));
@@ -286,7 +288,7 @@ function test_widget_attr_bindings_page_link_placeholder()
 
 function _attr_bind_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // A `var NAME = [ ... ];` block or a function of style_designer.js, cut out

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The box was asked: the answer is written, to a new contact and to an
 // existing one alike.
 function test_opt_in_not_asked_asked_writes_the_answer()
@@ -58,7 +60,7 @@ function test_opt_in_not_asked_only_one_is_yes()
 // The source of a function in a file, from its declaration to the next one.
 function opt_in_not_asked_test_function_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {
@@ -100,7 +102,7 @@ function test_opt_in_not_asked_provider_sign_up_uses_the_rule()
 function test_opt_in_not_asked_checkouts_use_the_rule()
 {
 	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(1, preg_match("/pg_consent_contact_opt_in\\(\\s*\\(\\\$liveform->get_field_value\\('opt_in_displayed'\\)\\s*===\\s*'true'\\)/", $source), $file . ': uses the rule');
 		pg_assert_same(0, preg_match("/\"opt_in = '\\\$opt_in', \"|^\\s*opt_in = '\\\$opt_in',\\s*\\n\\s*user = /m", $source), $file . ': the contact does not take the order\'s value');

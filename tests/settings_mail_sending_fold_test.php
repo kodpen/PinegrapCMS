@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php';
 
@@ -164,7 +165,7 @@ function test_settings_mail_sending_fold_sheet_fields()
 // The sending way is drawn once: in the sheet, not in the pane's cards.
 function test_settings_mail_sending_fold_way_drawn_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.php');
 
 	pg_assert_same(1, substr_count($source, 'pg_mail_transport_settings_fields()'), 'the service once');
 	pg_assert_same(1, substr_count($source, 'name="system_smtp_hostname"'), 'the server once');
@@ -174,10 +175,10 @@ function test_settings_mail_sending_fold_way_drawn_once()
 	pg_assert_same(1, substr_count($source, 'name="campaign_smtp_hostname"'), 'the campaign server once, under Your own mail server');
 	pg_assert_true(strpos($source, 'name="campaign_smtp_hostname"') < strpos($source, "pg_settings_drawer(\n    'pgset-mail-campaign-way'"), 'in the campaigns\' ways sheet');
 
-	$transport = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_transport.php');
+	$transport = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_transport.php');
 	pg_assert_false(strpos($transport, '<option value="smtp">') !== false, 'the service select lists services only');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
 	pg_assert_true(strpos($save, 'pg_mail_way_post(') < strpos($save, '$mail_saved = pg_mail_settings_save('), 'the way is read before anything is written');
 	pg_assert_false(strpos($save, 'mailchimp_key') !== false, 'the Sending tab writes no MailChimp column');
 }

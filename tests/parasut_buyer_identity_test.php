@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 
 // A Turkish buyer's number is its digits: spaces, dashes, dots and a TR
@@ -65,7 +66,7 @@ function test_parasut_order_contact_attributes_take_the_digits()
 // before the e-document kind is looked up.
 function test_parasut_create_invoice_refuses_a_malformed_number_before_the_lookup()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 	$identity = strpos($source, 'function _parasut_order_identity(');
 	$body = substr($source, $identity, strpos($source, "\n}\n", $identity) - $identity);

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // The source of one function, up to the next top-level function.
@@ -60,13 +61,13 @@ function test_waf_config_reload_replaces_the_row()
 // read again.
 function test_firewall_save_rewrites_the_mirror()
 {
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/firewall.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/firewall.save.php');
 	$lists = strrpos($save, 'INSERT INTO banned_ip_addresses');
 	$refresh = strpos($save, 'pg_waf_save_refresh_mirror();');
 
 	pg_assert_true($lists !== false && $refresh !== false && $refresh > $lists, 'after the list rows');
 
-	$rescue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/waf_rescue.php');
+	$rescue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/waf_rescue.php');
 	$body = waf_settings_save_test_function_source($rescue, 'pg_waf_save_refresh_mirror');
 	$reload = strpos($body, 'waf_config(null, false, true);');
 	$mirror = strpos($body, 'waf_ban_shield_refresh(true);');
@@ -87,8 +88,8 @@ function test_waf_release_return()
 // to the firewall log's release handler and asks to come back.
 function test_firewall_screen_release_buttons()
 {
-	$prep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/firewall.php');
+	$prep = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/firewall.php');
 
 	pg_assert_contains('form="pgset_waf_release" name="release_ip"', $prep);
 	pg_assert_contains('id="pgset_waf_release"', $card);
@@ -96,7 +97,7 @@ function test_firewall_screen_release_buttons()
 	pg_assert_contains('name="release_return" value="settings"', $card);
 	pg_assert_contains('get_token_field()', $card);
 
-	$log = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_waf_log.php');
+	$log = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_waf_log.php');
 	pg_assert_contains('pg_waf_release_auto_ban($release_ip)', $log);
 }
 
@@ -104,7 +105,7 @@ function test_firewall_screen_release_buttons()
 // addresses: the notice named the banned ones whichever list held it.
 function test_firewall_save_names_the_list_of_an_invalid_entry()
 {
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/firewall.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/firewall.save.php');
 
 	pg_assert_contains("lang('One or more allowed IP addresses were not added because they were invalid.')", $save);
 	pg_assert_contains("lang('One or more banned IP addresses were not added because they were invalid.')", $save);

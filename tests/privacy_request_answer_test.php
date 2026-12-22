@@ -179,7 +179,7 @@ function test_privacy_request_send_checks_the_gather()
 	pg_assert_false(pg_privacy_request_send_gathers('information', false), 'the export checks it');
 	pg_assert_false(pg_privacy_request_send_gathers('correction', true), 'a refusal sends the reason only');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 	$start = strpos($source, 'function pg_privacy_request_send(');
 	$send = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_contains("pg_privacy_request_answer_steps(\$request, pg_privacy_request_gather(\$request, \$operator))['can_send']", $send, 'the steps decide');

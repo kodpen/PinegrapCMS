@@ -20,10 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // software_ctrl_shortcut() as written in the file, or null when missing.
 function site_toolbar_ctrl_shortcut_test_function($file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$from = strpos($source, 'function software_ctrl_shortcut(');
 
 	if ($from === false) {
@@ -98,11 +100,11 @@ function test_site_toolbar_ctrl_shortcut_leaves_altgr_alone()
 
 function test_site_toolbar_ctrl_shortcut_used_by_the_handler()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	pg_assert_contains("var shortcut = software_ctrl_shortcut(event);\n\n            if (shortcut !== '') {\n                switch (shortcut) {", $src, 'the toolbar handler reads its letter through software_ctrl_shortcut()');
 	pg_assert_same(0, substr_count($src, 'switch (String.fromCharCode(event.which).toLowerCase())'), 'no letter read straight from the key code');
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	pg_assert_contains('software_$(window).bind("keydown",function(e){var k=software_ctrl_shortcut(e);if(""!==k)switch(k){', $min, 'frontend.min.js: the same');
 	pg_assert_same(0, substr_count($min, 'if(e.ctrlKey||e.metaKey)switch(String.fromCharCode(e.which)'), 'frontend.min.js: no letter read straight from the key code');
 }

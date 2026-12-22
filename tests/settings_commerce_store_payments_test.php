@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
 // part's heading comment.
 function settings_commerce_sp_test_card($id)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 	$start = strpos($source, '<div id="' . $id . '" class="pg-set-card">');
 
 	if ($start === false) {
@@ -139,7 +141,7 @@ function test_settings_commerce_sp_cards_drawn()
 		pg_assert_contains('id="' . $row . '"', $payments, $row . ' kept for the gateway script');
 	}
 
-	$redirect = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
+	$redirect = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
 	$start = strpos($redirect, 'function pg_payment_settings_redirect_rows()');
 	$body = substr($redirect, $start, strpos($redirect, "\n}\n", $start) - $start);
 	pg_assert_false(strpos($body, 'popover') !== false, 'a redirect driver opens no popover');

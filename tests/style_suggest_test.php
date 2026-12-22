@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script under Node after $prelude (which may set up `window` before
 // the file loads) with the file as S; returns what it prints as JSON, null
 // without Node.
@@ -159,7 +161,7 @@ function test_style_suggest_loads_once()
 // The reason text beside a class suggestion, for real predictor results.
 function test_style_suggest_class_hint()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _sdClassHint(');
 	pg_assert_true($from !== false, '_sdClassHint is in the designer');
 

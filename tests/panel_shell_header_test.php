@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_panel_shell_search_dialog_and_bell_are_named()
 {
 	$header = pg_test_function_source('output_header');
@@ -31,7 +33,7 @@ function test_panel_shell_search_dialog_and_bell_are_named()
 
 function test_panel_shell_search_enter_and_stale_answers()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains("\$modal.find('form.search_form').on('submit', function (e) {\n            e.preventDefault();", $js, 'Enter does not reload the screen');
 	pg_assert_contains("(String(e.key).toLowerCase() === 'k')", $js, 'Ctrl+K with Caps Lock or Shift');

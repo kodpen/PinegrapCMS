@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
@@ -161,7 +162,7 @@ function test_whatsapp_reply_template_list()
 function test_whatsapp_reply_media_wiring()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_contains("pg_whatsapp_reply_send_media(\$app, \$row['recipient'], \$payload)", $read('includes/fn/whatsapp.php'), 'a file payload goes as media');

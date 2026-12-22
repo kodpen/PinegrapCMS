@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!function_exists('pg_link_maps_fold')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/link_resolve.php');
 }
@@ -73,7 +75,7 @@ function designer_canvas_link_marks_test_node($code)
 	$script = "var window = {};\n";
 
 	foreach (array('pg_graph_canvas', 'pg_link_resolve', 'pg_proto_hotspots') as $name) {
-		$script .= file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $name . '.js') . "\n";
+		$script .= pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $name . '.js') . "\n";
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pglm');
@@ -234,7 +236,7 @@ function test_designer_canvas_link_marks_field()
 function test_designer_canvas_link_marks_wiring()
 {
 	$source = designer_canvas_link_marks_test_source();
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$render = designer_canvas_link_marks_test_function($source, 'render');
 	$state = designer_canvas_link_marks_test_function($source, '_sdProtoButtonState');
 	$draw = designer_canvas_link_marks_test_function($source, '_sdLinkMarksDraw');

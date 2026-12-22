@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_preview_menu_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // One function of style_designer.js, from its declaration to its closing
@@ -103,7 +105,7 @@ function test_designer_preview_menu_replaces_the_bar_buttons()
 		pg_assert_true((bool) preg_match('/id="' . $id . '"[^>]* role="menuitem"/', $menu), '#' . $id . ' is a row of the Preview menu');
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($screen, 'id="sd-view-page"') === false, 'View Page leaves the toolbar: Open on the site is the same thing');
 	$btn = strpos($screen, 'id="sd-preview-menu-btn"');
 	$publish = strpos($screen, 'id="sd-ajax-save"');

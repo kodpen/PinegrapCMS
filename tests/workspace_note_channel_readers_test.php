@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 /**
@@ -118,7 +119,7 @@ function test_workspace_note_channel_readers_leave_a_channel_note_out()
 // dashboard card, the API's pages, Export all.
 function test_workspace_note_channel_readers_named()
 {
-	$notes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$notes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 	foreach (array('ws_notes_list', 'ws_notes_latest', 'ws_notes_page_rows', 'ws_note_save_check', 'ws_note_deletions_since') as $function) {
 		$start = strpos($notes, 'function ' . $function . '(');
@@ -127,7 +128,7 @@ function test_workspace_note_channel_readers_named()
 		pg_assert_contains('ws_note_own_sql(', $body, $function . ' leaves a channel\'s note out');
 	}
 
-	pg_assert_contains('ws_note_own_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php'), 'Export all leaves a channel\'s note out');
+	pg_assert_contains('ws_note_own_sql(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php'), 'Export all leaves a channel\'s note out');
 }
 
 // Nobody owns a channel's note: who may post edits it (its writer too), who
@@ -165,13 +166,13 @@ function test_workspace_note_channel_of()
 // and counts it in the channel's limit; a purged channel takes its notes.
 function test_workspace_note_channel_writers_and_delete()
 {
-	$notes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$notes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 	pg_assert_contains("'body' => \$body), (int) \$channel['id']);", $notes, 'the write check counts the channel\'s notes');
 	pg_assert_contains("(int) (\$data['app_id'] ?? 0)), (int) \$channel['id']);", $notes, 'the write saves the channel\'s note');
 	pg_assert_contains("'can_edit'      => false,", $notes, 'the card\'s share row gives no edit');
 	pg_assert_contains('WS_NOTE_CHANNEL_LIMIT', $notes, 'the channel\'s limit');
-	pg_assert_contains('ws_note_channel_write(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_notes.php'), 'the API writes through it');
-	pg_assert_contains('ws_note_channel_purge($thread_id);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php'), 'a purged discussion deletes its notes');
+	pg_assert_contains('ws_note_channel_write(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_notes.php'), 'the API writes through it');
+	pg_assert_contains('ws_note_channel_purge($thread_id);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php'), 'a purged discussion deletes its notes');
 	pg_assert_contains("db_items(\"SELECT * FROM ws_notes WHERE owner_channel_id = '\"", $notes, 'the purge reads the channel\'s notes');
 }

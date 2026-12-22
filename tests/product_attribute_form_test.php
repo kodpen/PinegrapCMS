@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
 
 function test_product_attribute_form_output_options()
@@ -77,7 +78,7 @@ function test_product_attribute_form_label_taken()
 
 function test_product_attribute_edit_screen_scopes_options()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
 
 	pg_assert_contains('SET default_option_id = 0', $source, 'a removed option is no product group default any more');
 	pg_assert_contains('AND (product_attribute_id = ?)', $source, 'option updates stay on the edited attribute');
@@ -87,7 +88,7 @@ function test_product_attribute_edit_screen_scopes_options()
 function test_product_attribute_form_screens_use_shared_form()
 {
 	foreach (array('add_product_attribute.php', 'edit_product_attribute.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/product_attribute_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_product_attribute_form_cards($liveform', $source, $file . ' prints the shared cards');
@@ -98,7 +99,7 @@ function test_product_attribute_form_screens_use_shared_form()
 		pg_assert_false(strpos($source, 'init_product_attribute_options') !== false, $file . ' keeps no copy of the cards');
 	}
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
 	pg_assert_contains('db_q($query, $values)', $form, 'the name check binds its values');
 	pg_assert_false((bool) preg_match('/(?<![\w>$])e\s*\(/', $form), 'the form escapes no value into SQL');
 }
@@ -120,7 +121,7 @@ function test_product_attribute_form_layout_columns_in_order()
 function test_product_attribute_form_cards_columns()
 {
 	// The cards read the screen's liveform; the source is checked so the test needs no session.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
 	$start = strpos($source, 'function pg_product_attribute_form_cards(');
 	$cards = substr($source, $start, strpos($source, 'function pg_product_attribute_form_layout(') - $start);
 
@@ -136,7 +137,7 @@ function test_product_attribute_form_cards_columns()
 	pg_assert_contains('id="product_attribute_summary_options"', $cards, 'option count the script keeps current');
 	pg_assert_contains('is_array($usage)', $cards, 'product and group counts only on edit');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($script, 'function init_product_attribute_options(');
 	$init = substr($script, $start, strpos($script, 'function init_product_attributes(') - $start);
 
@@ -158,8 +159,8 @@ function test_product_attribute_form_long_label()
 
 function test_product_attribute_form_help_lines()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
-	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+	$builder = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$start = strpos($builder, 'function pg_pb_render_attribute_modal(');
 	$dialog = substr($builder, $start, strpos($builder, "\n}", $start) - $start);
 
@@ -174,15 +175,15 @@ function test_product_attribute_form_help_lines()
 		pg_assert_same(3, substr_count($source, 'class="form-text"'), $where . ' draws the three lines as field help');
 	}
 
-	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');
-	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
+	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');
+	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
 }
 
 // The edit screen's gate checks the id its load, delete and save act on,
 // read from one source, never $_REQUEST.
 function test_product_attribute_edit_screen_checks_handler_id()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
 
 	pg_assert_contains('$requested_product_attribute_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'the id comes from the post on a submit, the address on the form');
 	pg_assert_same(false, strpos($source, "\$_REQUEST['id']"), 'no $_REQUEST id is read');
@@ -211,7 +212,7 @@ function test_product_attribute_form_long_text()
 	pg_assert_same('label', pg_product_attribute_form_long_text('Color', str_repeat('a', 256), array()), 'a label over 255 characters');
 	pg_assert_same('option', pg_product_attribute_form_long_text('Color', '', array(array('label' => 'Red'), array('label' => str_repeat('a', 256)))), 'an option over 255 characters');
 
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_attribute_action.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_attribute_action.php');
 	pg_assert_contains('pg_product_attribute_form_long_text(', $action, 'the action checks with the form helper');
 	pg_assert_same(4, substr_count($action, 'pg_paa_check_lengths('), 'the attribute, its options and a new option are checked');
 	pg_assert_false((bool) preg_match('/trim\(\$_POST|trim\(\$option_label\)/', $action), 'no posted value is trimmed unchecked');
@@ -222,7 +223,7 @@ function test_product_attribute_form_long_text()
 // have (it is product_attribute_id), so no option label was ever offered.
 function test_product_attribute_options_reach_translation()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
 
 	pg_assert_same(false, strpos($source, "pg_tr_has_column('product_attribute_options', 'attribute_id')"), 'no check for a column the table lacks');
 	pg_assert_contains("pg_tr_has_column('product_attribute_options', 'product_attribute_id')", $source, 'the options table is checked by its own column');

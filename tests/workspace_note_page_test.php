@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_note_page_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The page's classes: none of them is drawn or styled outside My Notes.
@@ -171,7 +173,7 @@ function test_workspace_note_page_scope_is_my_notes_only()
 			continue;
 		}
 
-		$script = (string) file_get_contents($file);
+		$script = (string) pg_test_read_source($file);
 
 		pg_assert_false(strpos($script, 'PGWsNotePage') !== false, $name . ' does not fold its row');
 
@@ -185,7 +187,7 @@ function test_workspace_note_page_scope_is_my_notes_only()
 // shared rules of the row, the writing box and a channel's note stay.
 function test_workspace_note_page_rules_are_scoped()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$scoped = 0;
 
 	foreach (workspace_note_page_test_rules($css) as $rule) {

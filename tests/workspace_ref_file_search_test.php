@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
@@ -38,7 +39,7 @@ function test_workspace_ref_file_search_leaves_the_workspace_branch_out()
 
 function test_workspace_ref_file_search_uses_the_rule()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/refs.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/workspace/refs.php');
 	$start = strpos($source, "        case 'file':\n            // Files");
 
 	pg_assert_true($start !== false, 'ws_ref_search() has its file case');

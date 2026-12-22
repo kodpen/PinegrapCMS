@@ -65,7 +65,7 @@ function test_menu_header_draws_the_drawer_only_container()
 
 function test_designer_toolbar_button_opens_the_main_menu()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 	pg_assert_contains("'menu_drawer'  => true,", $screen, 'the designer asks for the drawer');
 	pg_assert_true(preg_match('/<button[^>]*id="sd-left-toggle"[^>]*>/', $screen, $m) === 1, 'the button is there');
@@ -83,7 +83,7 @@ function test_designer_toolbar_button_opens_the_main_menu()
 
 function test_menu_script_opens_the_drawer_at_every_width_on_such_a_screen()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	$flag = strpos($js, "var MENU_DRAWER_ONLY = document.querySelector('.software-container.menu-drawer-only') !== null;");
 	pg_assert_true(($flag !== false) && ($flag < strpos($js, 'initMenuToggle();')), 'read before the init calls');
@@ -100,8 +100,8 @@ function test_menu_script_opens_the_drawer_at_every_width_on_such_a_screen()
 // from the desktop cookie. The device's screen decides there.
 function test_site_bar_on_a_phone_keeps_the_menu_a_drawer()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	$call = strpos($js, "    pgSiteBarPhoneDrawer();\n    var MENU_DRAWER_ONLY");
 	pg_assert_true($call !== false, 'marked before the drawer-only flag is read');
@@ -115,8 +115,8 @@ function test_site_bar_on_a_phone_keeps_the_menu_a_drawer()
 
 function test_designer_left_panel_hide_is_gone()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	foreach (array('sd-hide-left', '_sdLeftSetHidden', '_sdLeftHideInit', 'act_left_panel', 'Hide the left panel', 'Show the left panel') as $gone) {
 		pg_assert_false(strpos($js, $gone) !== false, $gone . ' gone from the script');
@@ -182,7 +182,7 @@ function test_menu_header_prints_no_top_bar_on_the_drawer_screen()
 
 function test_menu_drawer_bar_script()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains("var MENU_BAR_IN_DRAWER = document.querySelector('.software-container.pg-bar-in-drawer') !== null;", $js, 'the flag');
 	pg_assert_contains("\$(document).on('click', '[data-pg-menu-drawer-close]', function (e) {", $js, 'the head\'s close button');
@@ -194,7 +194,7 @@ function test_menu_drawer_bar_script()
 
 function test_menu_drawer_bar_styles()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".software-container.pg-bar-in-drawer {\n  --pg-navbar-h: 0px;\n  grid-template-rows: 0 minmax(0, 1fr);\n}", $css, 'no row for the bar');
 	pg_assert_true((bool) preg_match('/\[data-pg-menu-drawer-toggle\]\.pg-menu-unread::after \{[^}]*width: 7px;[^}]*height: 7px;/', $css), 'the 7 px dot');

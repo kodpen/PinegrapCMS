@@ -186,6 +186,9 @@ $theatre_css = implode("\n", array(
     '.pth-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums}',
     // A price or a box office time: figures of one width, so they line up.
     '.pth-price{font-variant-numeric:tabular-nums}',
+    // A product's own description, which brings paragraphs of its own: no
+    // gap after the last one.
+    '.pth-words :last-child{margin-bottom:0}',
     // A performance's date and curtain-up: the serif face, figures of one
     // width, a fixed column in the rows so the productions line up.
     '.pth-date{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums}',
@@ -245,7 +248,7 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '2.1.0',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',

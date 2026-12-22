@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function stock_locations_test_locations()
 {
 	return array(
@@ -137,7 +139,7 @@ function test_stock_locations_reasons_are_unique_words()
 
 function test_stock_locations_upgrade_step_is_called_and_idempotent()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/migrations/2026.11.0.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($source, "\tupgrade_2026_11_0_stock_locations();") !== false, 'the open version calls the step');
 
@@ -156,7 +158,7 @@ function test_stock_locations_upgrade_step_is_called_and_idempotent()
 	pg_assert_true(strpos($body, 'ALTER TABLE') === false, 'no blind ALTER');
 	pg_assert_true(preg_match('/\b(INSERT|UPDATE|DELETE)\b/', $body) !== 1, 'no data moves');
 
-	$install = file_get_contents(dirname(__DIR__) . '/pinegrap/install/index.php');
+	$install = pg_test_read_source(dirname(__DIR__) . '/pinegrap/install/index.php');
 
 	foreach (array('stock_locations', 'product_stock', 'stock_moves') as $table) {
 		pg_assert_contains("\t\t'" . $table . "',\n", $install, $table . ' in get_tables()');

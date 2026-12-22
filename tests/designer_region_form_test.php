@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/designer_region_form.php');
 
 function test_designer_region_form_values_trim_the_name_only()
@@ -31,8 +32,8 @@ function test_designer_region_form_values_trim_the_name_only()
 
 function test_designer_region_form_labels_point_at_their_fields()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/designer_region_form.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/designer_region_form.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_designer_region.php');
 
 	pg_assert_same(1, substr_count($form, 'for="name"'), 'only the name label points at the name');
 	pg_assert_contains('<label for="code"', $form, 'the code snippet label points at the textarea');
@@ -48,7 +49,7 @@ function test_designer_region_form_screens_use_shared_form()
 	);
 
 	foreach ($screens as $file => $card) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/designer_region_form.php', $source, $file . ' loads the form');
 		pg_assert_contains($card, $source, $file . ' draws the shared card');
@@ -58,8 +59,8 @@ function test_designer_region_form_screens_use_shared_form()
 		pg_assert_false(strpos($source, 'HTML Code Snippet') !== false, $file . ' keeps no copy of the card');
 	}
 
-	pg_assert_contains('INSERT INTO cregion', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_designer_region.php'), 'create keeps its INSERT');
-	pg_assert_contains('UPDATE cregion', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php'), 'edit keeps its UPDATE');
+	pg_assert_contains('INSERT INTO cregion', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_designer_region.php'), 'create keeps its INSERT');
+	pg_assert_contains('UPDATE cregion', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_designer_region.php'), 'edit keeps its UPDATE');
 }
 
 function test_designer_region_form_wide_layout()
@@ -83,10 +84,10 @@ function test_designer_region_form_wide_layout()
 	pg_assert_contains('col-12 order-3 position-sticky', $bar, 'sticky save bar');
 
 	foreach (array('add_designer_region.php', 'edit_designer_region.php') as $file) {
-		pg_assert_contains('pg_common_region_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the columns and the save bar');
+		pg_assert_contains('pg_common_region_form_layout(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the columns and the save bar');
 	}
 
-	pg_assert_contains("pg_common_region_form_status_row(lang('Last Modified')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php'), 'edit shows the last change');
+	pg_assert_contains("pg_common_region_form_status_row(lang('Last Modified')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_designer_region.php'), 'edit shows the last change');
 }
 
 function test_designer_region_edit_screens_keep_the_stored_type()
@@ -103,7 +104,7 @@ function test_designer_region_edit_screens_keep_the_stored_type()
 	pg_assert_true(strpos($delete, 'if ($component_id)') < strpos($delete, 'DELETE FROM cregion'), 'a shared component region is not deleted');
 
 	foreach (array('edit_common_region.php', 'edit_designer_region.php', 'edit_dynamic_region.php', 'edit_login_region.php') as $file) {
-		pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': Delete works with a blank name');
+		pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ': Delete works with a blank name');
 	}
 }
 
@@ -170,7 +171,7 @@ function test_designer_region_send_to_is_text()
 function test_designer_region_screens_read_request_values_safely()
 {
 	$edit = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php'));
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_designer_region.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_designer_region.php');
 
 	pg_assert_false(strpos($edit, "\$_POST['send_to'] ==") !== false || strpos($edit, "\$_POST['send_to'] !=") !== false, 'send_to is read through the helper');
 	pg_assert_false(strpos($edit, "\$_POST['type']") !== false, 'the type is read through the helper');

@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The options object, as the browser gets it, passed to $(document).scannerDetection() / jQuery(document).scannerDetection().
 function barcode_scanner_fields_options($file)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	// The stock screens print their script from a single-quoted PHP string.
 	if (substr($file, -4) === '.php') {
 		$source = str_replace("\\'", "'", $source);
@@ -72,7 +74,7 @@ function test_barcode_scanner_fields_create_order()
 // the next scan went nowhere.
 function test_barcode_scanner_fields_create_order_focus_after_windows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/add_order.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/add_order.js');
 
 	pg_assert_contains('pgUI.dialog.hide(el.accountModal).then(function () { el.product.focus(); });', $source, 'after a new customer is saved');
 	pg_assert_contains("pgUI.dialog.hide(byId('pg_sale_clear')).then(function () { el.product.focus(); });", $source, 'after the cart is emptied');

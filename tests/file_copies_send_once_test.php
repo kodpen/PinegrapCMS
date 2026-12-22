@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function file_copies_send_once_source($file)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 }
 
 // The text of a JavaScript function from its header to the next function

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 
@@ -84,13 +85,13 @@ function test_design_later_setup_card_first_step()
 // asks the row only while the mode holds, before letting staff through.
 function test_design_later_doors()
 {
-	$install = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+	$install = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 	pg_assert_contains("UPDATE config SET maintenance_mode = '1', maintenance_until = '0'", $install);
 
-	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.save.php');
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.save.php');
 	pg_assert_contains("if (\$maintenance_switched) {\n            pg_config_text_save(pg_install_design_later_name(), '');", $save);
 
-	$gate = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
+	$gate = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 	$holds = strpos($gate, "if (!pg_maintenance_holds(\$settings['on'], \$settings['until'], \$now)) {");
 	$settle = strpos($gate, 'pg_design_later_settle(true)');
 	$passes = strpos($gate, "|| pg_maintenance_passes(\$settings['allow'])");

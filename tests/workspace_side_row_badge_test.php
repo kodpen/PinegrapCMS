@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The list gets the row's hover sentence among its words, with the number's
@@ -34,7 +35,7 @@ function test_workspace_side_row_badge_words()
 // adds and on the pill the server drew.
 function test_workspace_side_row_badge_title()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$start = strpos($source, "\n    function paintRowBadge(");
 	pg_assert_true($start !== false, 'paintRowBadge() is found');
 

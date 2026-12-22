@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // 2^29 - 24 characters less 1 MB, as base64: 401,866,734 bytes, written
@@ -38,8 +39,8 @@ function test_explorer_upload_max_bytes()
 // Every listing that hands the window its limit goes through the cap.
 function test_explorer_upload_limit_is_capped_everywhere()
 {
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
-	$backups = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
+	$backups = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
 
 	pg_assert_same(2, substr_count($list, "\$upload_max_bytes = pg_explorer_upload_max_bytes(\$upload_limits['json_max']);"), 'the folder and the flat listings');
 	pg_assert_false(strpos($list, "'upload_max_bytes' => \$upload_limits['json_max']") !== false, 'no raw figure in a listing');
@@ -50,7 +51,7 @@ function test_explorer_upload_limit_is_capped_everywhere()
 // An empty read is a named failure that sends nothing, on both paths.
 function test_explorer_upload_empty_read_is_not_sent()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains("function uploadReadUsable(result) {\n        return (typeof result === 'string') && (result.indexOf('base64,') !== -1);\n    }", $screen);
 	pg_assert_contains("if (!uploadReadUsable(reader.result)) {\n                    failed++;\n                    toast(entry.file.name + ': ' + L.upload_read_failed, false);\n                    next();\n                    return;\n                }\n\n                api({\n                    type: 'explorer_backup_upload',", $screen, 'backups');
@@ -65,14 +66,14 @@ function test_explorer_upload_empty_read_is_not_sent()
 // a word, while the action and Close keep their size.
 function test_explorer_toast_wraps_a_long_name()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($screen, "\n    function toast(");
 	$toast = substr($screen, $start, strpos($screen, "\n    function ", $start + 1) - $start);
 
 	pg_assert_contains('window.pgToast.make({', $toast);
 	pg_assert_contains("action: action ? { label: action.label, onClick: action.run } : null,", $toast, 'the action button stays');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_true((bool) preg_match('/\.pg-toast-text \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/', $css), 'the text breaks inside the toast');
 	pg_assert_true((bool) preg_match('/\.pg-toast-action \{[^}]*flex: none;[^}]*white-space: nowrap;/', $css), 'the action keeps its size');
 	pg_assert_true((bool) preg_match('/\.pg-toast-close \{[^}]*flex: none;/', $css), 'the close button keeps its size');

@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The matcher of backend.src.js: window.pgFoldTR, then from the Turkish fold
 // to the end of pgListTurkishMatch().
 function pg_list_turkish_search_test_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$fold_start = strpos($source, 'window.pgFoldTR = function');
 	$fold_end = strpos($source, "};\n", (int) $fold_start);
 	$start = strpos($source, 'function pgListTurkishFold(');
@@ -146,7 +148,7 @@ function test_list_turkish_client_search_matcher()
 // The list table driver's browser mode searches with the panel's matcher.
 function test_list_turkish_client_search_wiring()
 {
-	$driver = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+	$driver = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
 
 	pg_assert_contains('window.pgListTurkishMatch', $driver, 'the driver uses the matcher');
 }

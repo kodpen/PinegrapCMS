@@ -19,14 +19,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each sub-action has its own handler, loaded by the explorer's functions and
 // called from pg_explorer_handle().
 function test_explorer_catalog_handlers_live_in_their_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 
 	$actions = array(
 		'catalog_list',
@@ -106,7 +107,7 @@ function test_explorer_catalog_recycle_message()
 // told the name changed.
 function test_explorer_catalog_rename_refuses_gone_or_binned_item()
 {
-	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$handlers = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 
 	$start = strpos($handlers, 'function pg_explorer_handle_catalog_rename(');
 	pg_assert_true($start !== false, 'rename handler found');

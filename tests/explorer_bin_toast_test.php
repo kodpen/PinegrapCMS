@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_bin_toast_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 }
 
 // The helper reads the server's own count and its refusal message.

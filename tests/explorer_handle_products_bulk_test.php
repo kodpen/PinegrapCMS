@@ -26,8 +26,8 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // called from pg_explorer_handle().
 function test_explorer_products_bulk_handlers_live_in_their_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
 	foreach (array('bulk_product_options', 'products_bulk_edit') as $action) {
 		$function = 'pg_explorer_handle_' . $action;
@@ -166,7 +166,7 @@ function test_products_mass_quantity_value()
 // the count it read and never the posted text.
 function test_products_mass_change_quantity_is_read_before_the_write()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');", $screen, 'loads the reader');
 	pg_assert_true(strpos($screen, 'pg_products_mass_quantity_value(') !== false, 'reads with the shared reader');
@@ -175,7 +175,7 @@ function test_products_mass_change_quantity_is_read_before_the_write()
 	pg_assert_same(0, preg_match('/[+\-]\s*\$_POST\[\'edit_inventory_quantity\'\]/', $screen), 'no arithmetic on the posted text');
 	pg_assert_same(false, strpos($screen, "'\" . e(\$_POST['edit_inventory_quantity']"), 'the posted text is not written');
 
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_products.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_products.php');
 	$box = substr($template, (int) strpos($template, 'id="inventory_quantity"'), 400);
 
 	pg_assert_contains('data-inputmask-alias="integer"', $box, 'the box is an integer field');
@@ -207,26 +207,26 @@ function test_bulk_quantity_value_past_the_column()
 // and the barcode increase.
 function test_stock_writers_refuse_a_count_past_the_column()
 {
-	$bulk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$bulk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
 	pg_assert_contains('pg_inventory_quantity_too_large($bulk_quantity_value)', $bulk, 'Catalog Manager: the typed figure');
 	pg_assert_contains('pg_inventory_quantity_too_large($new_quantity)', $bulk, 'Catalog Manager: each product\'s new count');
 	pg_assert_contains('$quantity_too_large++', $bulk, 'skipped and counted');
 	pg_assert_contains("'quantity_too_large' => \$quantity_too_large", $bulk, 'in the answer');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_products.php');
 	$loop = strpos($screen, 'foreach ($product_ids as $product_id)');
 
 	pg_assert_true(strpos($screen, 'pg_inventory_quantity_too_large($quantity_value)') < $loop, 'Edit Selected: the typed figure, before any product is touched');
 	pg_assert_true(strpos($screen, 'pg_inventory_quantity_too_large($new_inventory_quantity)') > $loop, 'Edit Selected: each product\'s new count');
 	pg_assert_contains('$number_of_too_large_quantity_products', $screen, 'skipped and counted');
 
-	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 
 	pg_assert_contains('pg_inventory_quantity_too_large($row_quantity)', $import, 'import: the row is left out');
 	pg_assert_contains('$rows_quantity_too_large[] = $row_label', $import, 'named by its number');
 
-	$scan = (string) file_get_contents(PG_FUNCTIONS_DIR . '/barcode_increase_inventory.php');
+	$scan = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/barcode_increase_inventory.php');
 
 	pg_assert_true(strpos($scan, 'pg_inventory_quantity_too_large($new_inventory_quantity)') !== false, 'barcode increase: refused');
 	pg_assert_true(strpos($scan, 'pg_inventory_quantity_too_large($new_inventory_quantity)') < strpos($scan, 'UPDATE products'), 'before the write');

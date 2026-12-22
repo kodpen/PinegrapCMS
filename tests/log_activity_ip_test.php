@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
 // pg_auth_request_address() as a request would see it, in a PHP process of
@@ -96,17 +97,17 @@ function test_log_activity_ip_peer_without_the_firewall()
 // counts by the same address in the WAF rate store.
 function test_log_activity_ip_both_copies_and_the_limit_share_the_helper()
 {
-	$forms = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$forms = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$body = log_activity_ip_test_function_source($forms, 'log_activity');
 	pg_assert_contains('$ip = pg_auth_request_address();', $body, 'includes/fn/forms.php');
 	pg_assert_same(false, strpos($body, 'REMOTE_ADDR'), 'includes/fn/forms.php reads no REMOTE_ADDR');
 
-	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$copy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 	$body = log_activity_ip_test_function_source($copy, 'log_activity');
 	pg_assert_contains('escape(pg_auth_request_address())', $body, 'get_file.php');
 	pg_assert_same(false, strpos($body, 'REMOTE_ADDR'), 'get_file.php reads no REMOTE_ADDR');
 
-	$limit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_a_friend.php');
+	$limit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_a_friend.php');
 	pg_assert_contains('pg_eaf_limit_take(pg_auth_request_address())', $limit, 'the limit counts by the logged address');
 	pg_assert_same(false, strpos($limit, 'REMOTE_ADDR'), 'email_a_friend.php reads no REMOTE_ADDR');
 }

@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/design_template_planetarium_public_test.php');
 
 // parts.php, cards.php, the public pages and shows.php in one scope, as
@@ -258,7 +259,7 @@ function test_planetarium_shows_no_fixed_dates()
 function test_planetarium_shows_turkish_words()
 {
 	$map = pg_test_language_map('tr');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-planetarium/shows.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-planetarium/shows.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

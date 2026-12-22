@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function, for the checks that read how it is written.
 function wishlist_widget_test_function_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -31,7 +33,7 @@ function wishlist_widget_test_function_source($name)
 // The text of style_designer.js from $from to the next $to.
 function wishlist_widget_test_js_between($from, $to)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, $from);
 
 	if ($start === false) {
@@ -586,10 +588,10 @@ function test_wishlist_widget_signed_in()
 
 function test_wishlist_widget_registered_in_php()
 {
-	$functions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php');
+	$functions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_wishlist.php');", $functions, 'loaded');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_same(1, preg_match("/\\\$account_renderers = array\\((?:[^;]*?)'wishlist'\\s*=>\\s*'_render_system_widget_wishlist'/s", $designer), 'dispatched');
 
 	$labels = pg_sw_type_labels();

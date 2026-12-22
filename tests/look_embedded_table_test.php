@@ -16,11 +16,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 function look_embedded_table_css_block()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: a list table inside an edit screen.');
 	pg_assert_true($start !== false, 'the block is in backend.src.css');
 	$end = strpos($css, '/* ====', $start + 10);
@@ -92,7 +93,7 @@ function test_child_group_row_keeps_its_fixed_mark()
 
 function test_products_card_takes_the_embedded_table()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 	pg_assert_contains('<input class="pg-checkbox no-popover"', $src, 'Select All is a look tick box');
 	pg_assert_contains('class="pg-embedded-table-foot"', $src);

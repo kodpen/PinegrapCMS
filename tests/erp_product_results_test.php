@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_product_results_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
 }
 
 // The body of resultsPlacement(), cut from the editor script.
@@ -160,7 +162,7 @@ function test_erp_product_results_menu_moves_to_the_overlay_host()
 function test_erp_product_results_menus_have_ids()
 {
 	foreach (array('includes/erp/invoice_form.php', 'includes/erp/waybill_form.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, '<div class="menu shadow-sm" id="\' . h($id(\'product_results\')) . \'" data-erp-product-results') !== false, $file . ': the results menu has an id');
 	}

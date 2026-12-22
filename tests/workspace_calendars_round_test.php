@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_calendars_round_body($name)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($js, 'function ' . $name . '(root) {');
 
 	pg_assert_true($start !== false, $name . ' is there');
@@ -52,7 +54,7 @@ function test_workspace_calendars_round_board_bar()
 function test_workspace_calendars_round_work_calendar_bar()
 {
 	$body = workspace_calendars_round_body('startCalendar');
-	$cells = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calendar_cells.js');
+	$cells = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calendar_cells.js');
 
 	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $body, 'the bar takes the rounder look');
 	pg_assert_contains("filter.slot.querySelector('.ws-bar-filter-button').title = t('bar_filter');", $body, '"Filter" is named by its title');
@@ -62,7 +64,7 @@ function test_workspace_calendars_round_work_calendar_bar()
 
 function test_workspace_calendars_round_my_calendar_bar()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
 
 	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $js, 'the bar takes the rounder look');
 	pg_assert_contains("h.button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none d-none', '', 'bi-plus-lg', s('new_plan'))", $js, 'New plan is the round filled icon button on a phone');
@@ -72,7 +74,7 @@ function test_workspace_calendars_round_my_calendar_bar()
 
 function test_workspace_calendars_round_css()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains(".ws-bar-frame.pg-round .ws-bar .ws-cal-title {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}", $css, 'the month\'s name is cut before a control is');
 	pg_assert_contains("  min-width: var(--pg-icon-button-round);\n  height: var(--pg-icon-button-round);", $css, 'the calendar\'s "Filter" is the round size');

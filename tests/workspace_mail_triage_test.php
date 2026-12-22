@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
@@ -30,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 function workspace_mail_triage_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -142,7 +143,7 @@ function test_workspace_mail_triage_takes_no_action()
 	pg_assert_same(1, substr_count($run, 'ws_message_send('), 'one message, the assistant\'s own');
 	pg_assert_contains("'app_id'    => (int) \$app['id']", $run);
 	pg_assert_contains('return false;', $run, 'a failure posts nothing');
-	pg_assert_contains("formPost(h, 'ws_mail_reply'", file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'), 'the draft is sent only by the drawer\'s Send');
+	pg_assert_contains("formPost(h, 'ws_mail_reply'", pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'), 'the draft is sent only by the drawer\'s Send');
 }
 
 // The suggestion asks through pg_ai_chat(): a direct gateway call left a

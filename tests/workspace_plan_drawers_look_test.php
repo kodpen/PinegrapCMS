@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_plan_drawers_look_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // eventForm()'s own source: from its line to the next function of the kit.
@@ -164,7 +166,7 @@ function test_workspace_plan_drawers_share_the_wording()
 // the meeting row wraps, Repeat every keeps its unit on its line.
 function test_workspace_event_form_fits_a_phone()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$form = workspace_plan_drawers_look_test_event_form();
 	$drawer = workspace_plan_drawers_look_test_source('assets/js/workspace_my_calendar.js');
 

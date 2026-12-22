@@ -16,12 +16,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
 // The body of a top-level function of a Workspace script, or ''.
 function workspace_my_tasks_hunt_test_function($file, $signature)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 	if (!preg_match('/\n    function ' . preg_quote($signature, '/') . ' \{\n(.*?)\n    \}\n/s', $source, $match)) {
 		return '';
@@ -33,7 +34,7 @@ function workspace_my_tasks_hunt_test_function($file, $signature)
 // The ws_tasks case of the panel's Workspace actions, or ''.
 function workspace_my_tasks_hunt_test_ws_tasks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	return preg_match("/case 'ws_tasks':(.*?)case 'ws_board':/s", $source, $match) ? $match[1] : '';
 }

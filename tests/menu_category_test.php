@@ -117,7 +117,7 @@ function test_menu_categories_list_every_row_once()
 function pg_test_menu_label_translated($label)
 {
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
-		$shard = json_decode((string) file_get_contents($file), true);
+		$shard = json_decode((string) pg_test_read_source($file), true);
 
 		if (is_array($shard) && isset($shard[$label]) && ($shard[$label] !== '')) {
 			return true;
@@ -191,7 +191,7 @@ function test_menu_explorer_views_refresh_the_menu_mark()
 {
 	// The explorer changes its view in place; every address it writes goes
 	// through setAddress(), which asks the menu to mark the view again.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains("function setAddress(url) {\n        window.history.replaceState(null, '', url);\n\n        if (window.pgMenu && (typeof window.pgMenu.refreshCurrent === 'function')) {\n            window.pgMenu.refreshCurrent();", $source, 'the one place that writes the address');
 	pg_assert_same(1, substr_count($source, 'history.replaceState('), 'no other address write');

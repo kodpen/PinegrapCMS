@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of the screen's script, up to the next one at the same indent.
 function explorer_bin_word_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($source, "\n    function " . $name . '(');
 
 	if ($start === false) {

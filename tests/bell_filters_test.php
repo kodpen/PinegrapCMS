@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 // The part of the script from one marker to the next top-level function.
@@ -44,7 +45,7 @@ function test_bell_filters_asked_of_me_rows()
 	pg_assert_false(pg_notification_asks('new_comment', 'mention'), 'a site row never asks');
 	pg_assert_false(pg_notification_asks('', ''), 'an empty row');
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
 	pg_assert_contains("'ask' => (pg_notification_asks(\$display['action'], \$display['kind']) ? 1 : 0)", $endpoint);
 }
 
@@ -54,7 +55,7 @@ function test_bell_filters_asked_of_me_rows()
 // head.
 function test_bell_filters_markup()
 {
-	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$at = strpos($output, "\$output_bell_filters = '<div class=\"pg-bell-filters\">");
 	pg_assert_true($at !== false, 'the filters are printed');
 	$part = (string) substr($output, (int) $at, (int) strpos($output, '$output_bell_drawer = ', (int) $at) - (int) $at);
@@ -77,7 +78,7 @@ function test_bell_filters_markup()
 // row carries its module and ask.
 function test_bell_filters_kept_choice()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$name = bell_filters_js_part($js, 'function pg_bell_filter_name(');
 	$open = bell_filters_js_part($js, 'window.pgBellOpen = function');
 	$row = bell_filters_js_part($js, 'function pg_bell_row(');
@@ -130,7 +131,7 @@ function test_bell_filters_kept_choice()
 // found letter by letter as the search reads the Turkish i.
 function test_bell_filters_search_marks()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$mark = bell_filters_js_part($js, 'function pg_bell_search_mark(');
 
 	pg_assert_contains("box.querySelectorAll('mark.pg-bell-mark')", $mark, 'old marks go first');
@@ -144,6 +145,6 @@ function test_bell_filters_search_marks()
 // items.
 function test_bell_filters_hidden_chip_rule()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("#notifications .pg-bell-chips[hidden],\n#notifications .pg-bell-filter[hidden] {\n  display: none;\n}", $css);
 }

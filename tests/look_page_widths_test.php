@@ -16,16 +16,18 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_page_widths_test_source($path)
 {
 	$file = dirname(__DIR__) . '/pinegrap/' . $path;
 
-	return is_file($file) ? (string) file_get_contents($file) : '';
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
 }
 
 function look_page_widths_test_block()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: page widths.');
 
 	return $start === false ? '' : substr($css, $start);
@@ -50,7 +52,7 @@ function test_page_width_rules_read_the_tokens()
 	pg_assert_contains('min-width: min(100%, max(var(--pg-list-held, 0px), var(--pg-measure-list-min) + 2rem));', $block, 'a list is at least the list measure (or its held width) or the window');
 	pg_assert_contains('body.pg-measure-list #content:has(.pg-list-table-details:not([hidden])) {', $block, 'an open details panel widens the list');
 	pg_assert_contains('min-width: min(100%, max(var(--pg-list-held, 0px), var(--pg-measure-list-min) + 2rem) + var(--pg-measure-details));', $block, 'the panel is added to the closed width, up to the window');
-	pg_assert_contains('flex: 0 0 var(--pg-measure-details);', pg_css_bundle_text('assets/css/backend.min.css'), 'the panel takes its width from the token');
+	pg_assert_contains('flex: 0 0 var(--pg-measure-details);', pg_test_css_bundle_text('assets/css/backend.min.css'), 'the panel takes its width from the token');
 	pg_assert_contains('body.pg-measure-list .pg-list-table-grid > thead > tr > th:first-child {', $block, 'the name column takes the slack');
 }
 
@@ -98,13 +100,13 @@ function test_settings_tool_and_import_pages_take_the_edit_measure()
 	}
 	// The Accountant screen holds tabs of figures and tables: a list's width.
 	pg_assert_true((bool) preg_match("/'extra classes'\\s*=>\\s*'[^']*\\bpg-measure-list\\b/", look_page_widths_test_source('erp_accountant.php')), 'erp_accountant takes the list measure');
-	pg_assert_true(strpos(pg_css_bundle_text('assets/css/backend.min.css'), 'pg-chat-clearance') === false, 'the save bar buttons keep clear of no chat launcher');
+	pg_assert_true(strpos(pg_test_css_bundle_text('assets/css/backend.min.css'), 'pg-chat-clearance') === false, 'the save bar buttons keep clear of no chat launcher');
 	pg_assert_contains("body.pg-measure-edit.pg-measure-single #content {\n  max-width: calc(var(--pg-measure-form) + 2rem);", look_page_widths_test_block(), 'a one-column page is the form column wide');
 }
 
 function test_communication_tab_strip_sits_centred_in_the_window()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".pg-area-tabs {\n  display: flex;", $css, 'the strip is a flex row');
 	pg_assert_contains(".pg-area-tabs > .pg-seg {\n  margin-inline: auto;\n}", $css, 'the segmented control is centred in it, still scrollable from its first tab');
@@ -128,7 +130,7 @@ function test_communication_tab_strip_sits_centred_in_the_window()
 
 function test_area_tab_strips_share_one_class()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// The place is the shared class's alone: no area strip centres itself.
 	pg_assert_true(strpos($css, '.pg-messages-tabs > .pg-seg {') === false, 'Communication has no rule of its own for the place');

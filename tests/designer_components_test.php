@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // kind => English key of SW_TYPES in style_designer.js.
 function _test_components_js_types()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, 'var SW_TYPES = [');
 	$end = $start === false ? false : strpos($js, '];', $start);
 	if ($start === false || $end === false) {
@@ -39,7 +41,7 @@ function _test_components_js_types()
 // kind => English key of pg_sw_type_labels() in includes/fn/widgets.php.
 function _test_components_php_types()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($php, 'function pg_sw_type_labels()');
 	$end = $start === false ? false : strpos($php, "\n}", $start);
 	if ($start === false || $end === false) {
@@ -119,9 +121,9 @@ function test_designer_components_delete_split_takes_thousands()
 
 function test_designer_components_home_sends_no_cap()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_false(strpos($php, 'Select at most 500') !== false, 'delete_many refuses no number of rows');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
 	pg_assert_true(strpos($js, "sub_action: 'delete_many', ids: ids") !== false, 'the home sends every ticked id in one request');
 }
 
@@ -159,7 +161,7 @@ function test_designer_components_reach_follows_nesting()
 
 function test_designer_components_custom_form_page_reads_nested_widgets()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains('$pg_cf_sids = pg_shared_component_reach_read($pg_cf_sids, \'db_items\');', $src,
 		'a form widget inside a placed shared component keeps the classic form from drawing a second time');
 }
@@ -167,7 +169,7 @@ function test_designer_components_custom_form_page_reads_nested_widgets()
 // The body of one `case '<sub>':` of the shared component panel handler.
 function _test_components_panel_case($sub)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	$start = strpos($src, "case '" . $sub . "':");
 	if ($start === false) return '';
 	$end = strpos($src, "\n        case '", $start + 1);

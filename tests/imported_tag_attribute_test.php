@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/update_imported_items.php');
 
 function test_imported_tag_pattern_reads_the_attribute_itself()
@@ -62,7 +63,7 @@ function test_imported_tag_set_attribute_rewrites_one_attribute()
 // Every tag the crawl rewrites goes through the helpers.
 function test_imported_tag_crawl_uses_helpers()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_imported_items.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_imported_items.php');
 
 	pg_assert_same(0, preg_match_all("/preg_replace\\('\\/(src|href|data)\\\\\\\\s\\*=/", $source), 'no global attribute replace');
 	pg_assert_same(0, preg_match_all("/preg_match_all\\('\\/<\\\\\\\\s\\*[a-z]+\\\\\\\\s\\+\\[\\^>\\]\\*/", $source), 'no greedy tag pattern');

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One four-space function of a designer script, from its declaration to its
 // closing brace.
 function designer_a11y_view_fn($js, $name)
@@ -144,7 +146,7 @@ function test_designer_a11y_view_mark_words()
 // reader's six rules.
 function test_designer_a11y_view_uses_the_audits_sentences()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
 
 	foreach (array('a11y_heading_order', 'a11y_img_alt', 'a11y_link_name', 'a11y_button_name', 'a11y_form_label', 'a11y_frame_title') as $code) {
 		$label = pg_a11y_issue_label($code);
@@ -173,7 +175,7 @@ function test_designer_a11y_view_kept_state()
 
 function test_designer_a11y_view_core_hooks()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true(strpos($core, 'id="sd-vb-a11y" role="menuitemcheckbox"') !== false, 'a switch row of the View menu');
 	pg_assert_true(strpos($core, "'sd-vb-motion', 'sd-vb-a11y'") !== false, 'counted in the View button\'s badge');
@@ -184,7 +186,7 @@ function test_designer_a11y_view_core_hooks()
 
 function test_designer_a11y_view_draws_outside_the_page()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
 
 	pg_assert_true(strpos($js, "StyleDesigner.definePart('accessview', function (K) {") !== false, 'registers the part');
 	pg_assert_true(strpos($js, "closest('.sd-canvas-wrapper')") !== false, 'the layers go into the canvas wrapper of the editor');
@@ -217,7 +219,7 @@ function test_designer_a11y_view_see_as_values()
 // goes into the canvas's page, and it is never kept.
 function test_designer_a11y_view_see_as_is_style_only()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_accessview.js');
 
 	pg_assert_true(strpos($js, 'frame.style.filter = f;') !== false, 'laid on the canvas frame');
 	pg_assert_true(strpos($js, "V.seeFrame.style.filter = '';") !== false, 'taken off with the view');

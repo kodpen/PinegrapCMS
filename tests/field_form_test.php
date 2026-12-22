@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 
 function test_field_form_page_form_type()
@@ -42,11 +43,11 @@ function test_field_form_page_type_filter()
 
 function test_checkout_form_readers_pin_form_type()
 {
-	$billing = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_billing_information.php');
+	$billing = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_billing_information.php');
 	pg_assert_contains("pg_field_form_page_type_filter('billing information')", $billing, 'billing reader pins billing rows');
-	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
+	$shipping = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
 	pg_assert_contains("pg_field_form_page_type_filter('shipping address and arrival')", $shipping, 'shipping reader pins shipping rows');
-	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_fields.php');
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_fields.php');
 	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $view, 'the field list pins the form type');
 }
 
@@ -56,11 +57,11 @@ function test_form_info_and_form_save_pin_form_type()
 	// shipping form views and the save of a submitted billing or shipping form
 	// take only the rows of their own form_type on every billing or shipping
 	// page, not only on an Express Order page.
-	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$content = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	pg_assert_contains('pg_field_form_page_type_filter($page_type, $express_order_form_type)', $content, 'get_form_info() pins the form type');
 	pg_assert_same(2, substr_count($content, "pg_field_form_page_type_filter(\$page_type, (\$type == 'custom_shipping_form') ? 'shipping' : 'billing')"), 'both submitted form views pin the form type');
 	pg_assert_same(false, strpos($content, "if (\$page_type == 'express order') {\n            \$sql_where .= \" AND (form_type = '\""), 'no reader pins the form type on an Express Order page only');
-	$custom_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$custom_form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $custom_form, 'submit_custom_form() pins the form type');
 }
 
@@ -161,7 +162,7 @@ function test_field_form_new_field_defaults()
 
 function test_field_form_add_screen_uses_shared_form()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_field.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_field.php');
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php')", $source, 'loads the shared form');
 	pg_assert_contains('pg_field_form_cards(', $source, 'draws the shared cards');
@@ -199,7 +200,7 @@ function test_field_form_option_line_round_trip()
 
 function test_field_form_edit_screen_uses_shared_form()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_field.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_field.php');
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php')", $source, 'loads the shared form');
 	pg_assert_contains('pg_field_form_cards(', $source, 'draws the shared cards');
@@ -351,18 +352,18 @@ function test_field_form_wide_layout()
 	pg_assert_contains('col-12 order-3 position-sticky', $layout, 'sticky save bar column');
 	pg_assert_contains('<button>Save</button>', $layout, 'save bar holds the buttons');
 
-	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	$form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 	pg_assert_contains('col-12 lg:col-8 2xl:col-9 order-1', $form, 'form column');
 	pg_assert_contains('col-12 lg:col-4 2xl:col-3 order-2', $form, 'status column after the form column');
 	pg_assert_contains('<div class="card mb-7 collapse" id="options_field_row">', $form, 'the settings card waits for a type, straight in the form column');
 
 	foreach (array('add_field.php', 'edit_field.php') as $file) {
-		$screen = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_field_form_layout(', $screen, $file . ' draws the shared layout');
 		pg_assert_contains("'form_label' =>", $screen, $file . ' names the form in the Summary');
 	}
 
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_field.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_field.php');
 	pg_assert_contains("lang('Last Modified')", $edit, 'edit shows Last Modified');
 	pg_assert_contains('theme-danger" formnovalidate', $edit, 'an emptied box does not block Delete');
 }
@@ -380,7 +381,7 @@ function test_field_form_name_attributes_raw_value()
 	pg_assert_true(!isset($attributes['value']), 'a new field takes its sent-back name from the liveform');
 	pg_assert_same('required', $attributes['required'], 'a new field name is required');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 	pg_assert_true(strpos($source, "\$name_attributes['value'] = h(") === false, 'the cards do not escape the name before output_field()');
 }
 

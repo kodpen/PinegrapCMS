@@ -200,3 +200,15 @@ function test_agent_guide_areas_say_the_rules_of_their_writes()
 		pg_assert_contains($needle, $store, 'store says ' . $needle);
 	}
 }
+
+// A form without a status field, or with one its record page does not filter
+// on, answers publishes null on every option: its record can be on the site the
+// moment it is sent, so the person is asked before that send.
+function test_agent_guide_forms_asks_first_where_there_is_no_draft()
+{
+	$forms = (string)agent_guide_areas_test_text('forms');
+
+	pg_assert_contains('If no option has publishes false, the form has no draft', $forms, 'what a missing draft option means');
+	pg_assert_contains('ask before you send it without dry_run', $forms, 'the person is asked first');
+	pg_assert_true(strlen($forms) <= pg_agent_guide_sizes()['topic'], 'forms is ' . strlen($forms) . ' bytes');
+}

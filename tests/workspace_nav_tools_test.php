@@ -158,8 +158,8 @@ function test_workspace_nav_tools_due_count_is_shared()
 // asks for after something changed there (ws_sync's due flag).
 function test_workspace_nav_tools_due_count_follows_the_channel_screen()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$app = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$app = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("\$out['tasks_due'] = ws_tasks_due_counts(", $actions, 'ws_sync answers the count when asked');
 	pg_assert_contains('BOOT.tasks_due = data.tasks_due;', $app, 'the screen keeps it');
@@ -170,8 +170,8 @@ function test_workspace_nav_tools_due_count_follows_the_channel_screen()
 // More as a card that keeps the widened rail open.
 function test_workspace_nav_tools_dock_never_folds()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($script, "'ws-side-closed', 'tools'") !== false, 'the old fold is not written');
 	pg_assert_false(strpos($script, "group(titles.tools") !== false, 'Tools is no closing section');

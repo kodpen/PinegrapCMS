@@ -10,7 +10,8 @@ description: Accounting › Accountant (erp_accountant.php), the accountant's ow
 ## How is the screen put together?
 - Menu and title "Accountant", list width (`pg-measure-list`). Toolbar: the period at the left, the one filled button "Build the pack" at the right; its dialog asks only "With the documents".
 - The period: a select of the last eighteen months, last month first, "From - to" its last choice (two dates and Show). The tab and the period stay in the address (`tab`, `month` or `range=dates&from&to`); every action goes back to its tab with the period kept.
-- Tabs (`pg-seg` links): Summary, Sales, Purchases, Packs, Settings. Settings only for whoever may change ERP settings and is not read-only; the read-only accountant sees the other four, with no Send link button.
+- Tabs (`#erp_accountant_tabs`, `pg-seg pg-list-seg` links: one row that scrolls in itself on a phone, a script bringing the open tab into it): Summary, Sales, Purchases, Packs, Settings. Settings only for whoever may change ERP settings and is not read-only; the read-only accountant sees the other four, with no Send link button.
+- A plain `pg-seg` there widened the page past 390 px (#17670).
 
 ## What does Summary show?
 - `erp_accountant_screen_summary()` (`includes/erp/accountant.php`, pure, `tests/erp_accountant_screen_test.php`): a card a kind the pack's Summary sheet has (sales, sales returns, purchases, returns to suppliers, expenses when there), its count, Taxable Amount, VAT, a second tax when any card has one, Total.

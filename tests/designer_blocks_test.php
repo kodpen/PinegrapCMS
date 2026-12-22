@@ -33,11 +33,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_blocks_js()
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	return $js;
 }
@@ -1046,7 +1048,7 @@ function test_designer_blocks_builder_classes_are_needed()
 	$rules = _test_blocks_css_rules();
 	$needs = _test_blocks_css_needs();
 	$hooks = array('pg-active-icon', 'pg-check');
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_theme_switcher.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_theme_switcher.js');
 	foreach ($hooks as $hook) {
 		pg_assert_true(strpos($script, $hook) !== false, $hook . ' is still read by pg_theme_switcher.js');
 	}
@@ -1116,7 +1118,7 @@ function test_designer_blocks_scroller_buttons()
 	pg_assert_true(strpos($body, '_crScRow.props.id = _crScRowId;') !== false, 'the row carries that id');
 
 	// The script reads what the builder writes; the canvas and the preview load it.
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_scroller.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_scroller.js');
 	foreach (array('[data-pg-scroller]', '[data-pg-scroll]', "'prev'", 'aria-controls', 'prefers-reduced-motion', 'pgScrollerBind', 'pgScrollerEditing') as $hook) {
 		pg_assert_true(strpos($script, $hook) !== false, 'pg_scroller.js reads ' . $hook);
 	}
@@ -1213,7 +1215,7 @@ function _test_blocks_family_files()
 {
 	$out = array();
 	foreach (array_slice(pg_designer_js_sources(), 1) as $relative) {
-		$out[$relative] = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+		$out[$relative] = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	}
 	$out['tests/fixtures/designer/style_designer_blocks_sample.js'] = (string) file_get_contents(dirname(__FILE__) . '/fixtures/designer/style_designer_blocks_sample.js');
 	return $out;

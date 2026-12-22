@@ -33,7 +33,7 @@ function workspace_variant_set_change_test_limit()
 // The source of one function of a Workspace file.
 function workspace_variant_set_change_test_source($name, $file = 'changes.php')
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($start !== false, $name . ' is in ' . $file);
@@ -75,7 +75,7 @@ function test_workspace_variant_set_kind_in_the_catalogue()
 // The kinds a scheduled action leaves alone, read from scheduled.php.
 function workspace_variant_set_change_test_skipped()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 
 	pg_assert_true((bool) preg_match('/function ws_scheduled_change_skipped\(\)\s*\{\s*return array\(([^)]*)\);/', $source, $match), 'ws_scheduled_change_skipped() is one list');
 
@@ -303,7 +303,7 @@ function test_workspace_variant_set_card_draws_the_matrix()
 	pg_assert_contains("'price' => ws_money_out(\$variant['price'])", $map, 'prices shown from minor units');
 	pg_assert_contains("if (\$field[0] === 'price_rules') {\n                continue;", $map, 'the rules shown in the prices');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('if (field.matrix) {', $script, 'workspace.js draws the matrix');
 	pg_assert_contains('field.matrix.rows.forEach(', $script, 'a row per variant');

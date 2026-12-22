@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one top-level function in backend.src.js.
 function list_selection_test_js_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	pg_assert_true($start !== false, $name . '() exists');
@@ -32,7 +34,7 @@ function list_selection_test_js_function($name)
 
 function list_selection_test_product_group_sync()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 	$start = strpos($source, 'function syncSelectAll() {');
 
 	pg_assert_true($start !== false, 'the product group form syncs its select-all box');
@@ -61,7 +63,7 @@ function test_every_checkbox_list_switch_shows_the_mixed_state()
 
 	pg_assert_contains('.multiselect-checkbox-container', $body, 'every multiselect list, not only the permission lists');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_true((bool) preg_match("/\\\$\\(document\\)\\.on\\('change', '\\.multiselect-checkbox-container'/", $source), 'one delegated change listener keeps the switches in step');
 }

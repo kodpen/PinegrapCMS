@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/tools/bs6_rules.php');
 
 // The text of each range, for short assertions.
@@ -37,8 +38,8 @@ function bs6_so_test_texts($source)
 // the module, and inside the code part cut out of it) as array(name => array('marked' => bool, 'body' => string)).
 function bs6_so_test_members()
 {
-	$lines = explode("\n", (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js')
-		. "\n" . (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer_code.js'));
+	$lines = explode("\n", (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js')
+		. "\n" . (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer_code.js'));
 	$starts = array();
 
 	foreach ($lines as $i => $line) {
@@ -179,7 +180,7 @@ function test_bs6_site_called_functions_are_listed()
 			continue;
 		}
 
-		$source = (string) file_get_contents($root . '/' . $path);
+		$source = (string) pg_test_read_source($root . '/' . $path);
 
 		if ($kind === 'site') {
 			preg_match_all('/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/', $source, $m);
@@ -213,7 +214,7 @@ function test_bs6_site_called_functions_are_listed()
 
 	// After the switch a class Bootstrap 6 defines is not a v5 one.
 	if (bs6_panel_head_is_v6($root)) {
-		bs6_converted_tree_classes(bs6_dist_classes((string) file_get_contents($root . '/assets/lib/bootstrap-6/css/bootstrap.css')));
+		bs6_converted_tree_classes(bs6_dist_classes((string) pg_test_read_source($root . '/assets/lib/bootstrap-6/css/bootstrap.css')));
 	}
 
 	foreach (array_keys($used) as $name) {
@@ -253,7 +254,7 @@ function test_bs6_shared_panel_functions_exist()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	foreach (bs6_shared_panel_functions() as $path => $names) {
 		pg_assert_same('shared', bs6_scope_kind($path), $path);
-		$source = (string) file_get_contents($root . $path);
+		$source = (string) pg_test_read_source($root . $path);
 		pg_assert_same(count($names), count(bs6_function_ranges($source, $names)), $path);
 	}
 }
@@ -263,7 +264,7 @@ function test_bs6_shared_panel_blocks_exist()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	foreach (bs6_shared_panel_blocks() as $path => $blocks) {
 		pg_assert_same('shared', bs6_scope_kind($path), $path);
-		$source = (string) file_get_contents($root . $path);
+		$source = (string) pg_test_read_source($root . $path);
 		foreach ($blocks as $function => $anchor) {
 			pg_assert_true(count(bs6_block_ranges($source, $function, $anchor)) > 0, "$path $function");
 		}
@@ -321,7 +322,7 @@ function test_bs6_sign_in_screens_on_card()
 		pg_assert_same('shared', bs6_scope_kind($path), $path);
 		pg_assert_same('if ((int)$page_id <= 0) {', $blocks[$path][$name] ?? '', "$path default screen block");
 
-		$source = (string) file_get_contents($root . $path);
+		$source = (string) pg_test_read_source($root . $path);
 		$ranges = bs6_block_ranges($source, $name, 'if ((int)$page_id <= 0) {');
 		pg_assert_same(1, count($ranges), "$path default screen block");
 		$block = $ranges ? substr($source, $ranges[0][0], $ranges[0][1] - $ranges[0][0]) : '';
@@ -333,13 +334,13 @@ function test_bs6_sign_in_screens_on_card()
 	pg_assert_true(in_array('get_logout_screen', $functions['includes/fn/forms.php'] ?? array(), true), 'get_logout_screen() is panel markup');
 	pg_assert_true(in_array('pg_secure_card', $functions['includes/fn/auth.php'] ?? array(), true), 'pg_secure_card() is panel markup');
 
-	$forms = (string) file_get_contents($root . 'includes/fn/forms.php');
+	$forms = (string) pg_test_read_source($root . 'includes/fn/forms.php');
 	$logout = bs6_function_ranges($forms, array('get_logout_screen'));
 	pg_assert_contains('pg_secure_card(', $logout ? substr($forms, $logout[0][0], $logout[0][1] - $logout[0][0]) : '', 'default logout screen');
 
 	foreach (array('device_limit.php', 'confirm_subscription.php') as $path) {
 		pg_assert_same('panel', bs6_scope_kind($path), $path);
-		$source = (string) file_get_contents($root . $path);
+		$source = (string) pg_test_read_source($root . $path);
 		pg_assert_contains('pg_secure_card(', $source, $path);
 		pg_assert_contains('btn btn-solid theme-primary', $source, $path);
 		foreach (array('#dadce0', 'Roboto', 'software_input') as $old) {

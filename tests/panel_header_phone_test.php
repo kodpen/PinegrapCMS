@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of every @media block whose query is exactly $query.
 function panel_header_phone_test_media_bodies($css, $query)
 {
@@ -52,7 +54,7 @@ function panel_header_phone_test_media_bodies($css, $query)
 
 function test_panel_header_phone_keeps_the_mascot()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$narrow = false;
 	$account = false;
 	$chevron = false;
@@ -87,15 +89,15 @@ function test_panel_header_phone_keeps_the_mascot()
 
 function test_panel_header_phone_brand_item_markup()
 {
-	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 
 	pg_assert_true((bool) preg_match('/<li class="nav-item pg-brand-item">\s*<a href="[^"]*welcome\.php"/', $php), 'the logo link sits in li.pg-brand-item');
 }
 
 function test_panel_header_nothing_over_the_logo()
 {
-	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($php, 'pinegrap-version') !== false, 'no version pill in the header');
 	pg_assert_false(strpos($css, '.pinegrap-version') !== false, 'no rule left for it');
@@ -105,8 +107,8 @@ function test_panel_header_nothing_over_the_logo()
 // phone's bar (#11187).
 function test_panel_header_phone_quick_note_gives_way()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
-	$notes = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/frame.php');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+	$notes = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/workspace/frame.php');
 	$hidden = false;
 
 	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 575.98px)') as $body) {
@@ -125,7 +127,7 @@ function test_panel_header_phone_quick_note_gives_way()
 // opens the Assistant column there (includes/fn/assistant_panel.php).
 function test_panel_header_phone_ask_button_from_360()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$hidden = false;
 	$room = false;
 
@@ -154,8 +156,8 @@ function test_panel_header_phone_ask_button_from_360()
 // reach them there.
 function test_panel_header_phone_rules_skip_the_drawer()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
-	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 
 	pg_assert_true((bool) preg_match('/\.pg-bar-in-drawer #header \.pg-quick-note-nav,\s*\.pg-bar-in-drawer #header \.pinegrap-logo-word\s*\{[^}]*display: flex;/', $css), 'the quick note and the wordmark show in the drawer at every width');
 	pg_assert_contains("\$help_nav_class = \$bar_in_drawer ? 'navbar-nav' : 'navbar-nav d-none sm:d-flex';", $php, 'help is not hidden on a phone in the drawer');
@@ -185,13 +187,13 @@ function test_panel_header_phone_name_trail()
 	pg_assert_same('', pg_header_phone_name('Edit Product', array(array('label' => 'Products'), array('label' => 'Edit Product'), 'junk')), 'the last real crumb is compared');
 	pg_assert_same('<h1 class="pg-phone-name pg-print-none">Edit product</h1>', pg_header_phone_name('Edit product', $trail), 'a plain text compare: other letters, other words');
 
-	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 	pg_assert_true((bool) preg_match('/\. \$output_breadcrumb \. \'\s*\' \. \$output_phone_name \. \'/', $php), 'the line follows the breadcrumb strip');
 }
 
 function test_panel_header_phone_name_media_rules()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$shown = false;
 
 	pg_assert_true((bool) preg_match('/(?:^|[}\/])\s*\.pg-phone-name\s*\{\s*display: none;\s*\}/', $css), 'from 768px the line is not drawn');
@@ -223,7 +225,7 @@ function test_panel_header_phone_name_carries_the_back_arrow()
 
 function test_panel_header_phone_strip_gives_the_arrow_up()
 {
-	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 
 	pg_assert_contains("pg_header_phone_name(\$properties['heading'] ?? '', \$properties['breadcrumb'] ?? array(), \$bar_in_drawer, \$output_cancel_button);", $php, 'the name line is handed the arrow');
 	pg_assert_contains("'class=\"pg-backbtn pg-backbtn-wide no-popover\"'", $php, 'the strip\'s copy is marked for wide screens');
@@ -233,7 +235,7 @@ function test_panel_header_phone_strip_gives_the_arrow_up()
 
 function test_panel_header_phone_head_media_rules()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$row = false;
 	$target = false;
 	$wide = false;
@@ -265,7 +267,7 @@ function test_panel_header_phone_head_media_rules()
 // The Workspace's own arrow (viewBack()) takes the same place below 768px.
 function test_panel_header_phone_workspace_view_back_on_the_name_line()
 {
-	$js = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+	$js = pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 
 	pg_assert_contains("var VIEW_BACK_PHONE = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;", $js, 'the same width as the stylesheet');
 	pg_assert_contains("document.querySelector('h1.pg-phone-name')", $js, 'it looks for the name line');

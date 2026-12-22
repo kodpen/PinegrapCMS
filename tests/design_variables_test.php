@@ -323,3 +323,16 @@ function test_design_variables_font_quotes_are_closed()
 	$m = pg_design_variables_normalize($in, $d);
 	pg_assert_same("Inter, 'Segoe UI', \"Noto Sans\", sans-serif", $m['values']['font_body'], 'closed quotes kept');
 }
+
+// A changed brand takes the palette's shade for its soft band back, or gives
+// its own: the old palette's would colour the links of the new brand's bands.
+function test_design_variables_changed_brand_resets_the_shade_of_its_soft_band()
+{
+	$d = pg_design_variables_defaults('modern-sharp', 'coral');
+	foreach (array('#111827' => 'initial', '#0062ff' => '0, 83, 217') as $brand => $want) {
+		$m = $d;
+		$m['values']['brand'] = array('light' => $brand, 'dark' => $brand);
+		$light = design_variables_test_block(pg_design_variables_css($m, $d), ":root,\n[data-bs-theme=light]");
+		pg_assert_same($want, isset($light['--pg-primary-on-subtle-rgb']) ? $light['--pg-primary-on-subtle-rgb'] : null, $brand . ': the shade for the band');
+	}
+}

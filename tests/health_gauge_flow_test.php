@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The loader prints the script's address.
 foreach (array('OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as $health_gauge_flow_test_name => $health_gauge_flow_test_value) {
 	if (!defined($health_gauge_flow_test_name)) {
@@ -162,7 +164,7 @@ function test_health_gauge_flow_stylesheet_is_a_source_of_the_panel_sheet()
 	$lists = pg_asset_lists('css');
 
 	pg_assert_true(in_array('assets/css/backend_health_flow.src.css', $lists['backend'], true), 'listed in css/backend.txt');
-	pg_assert_contains('.pg-health-dial.is-flowing', pg_css_bundle_text('assets/css/backend.min.css'), 'its rules are in the sheet that is built');
+	pg_assert_contains('.pg-health-dial.is-flowing', pg_test_css_bundle_text('assets/css/backend.min.css'), 'its rules are in the sheet that is built');
 
 	$css = health_gauge_flow_css();
 

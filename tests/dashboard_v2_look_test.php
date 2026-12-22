@@ -15,9 +15,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_dashboard_v2_look_css()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
 }
 
 // The greeting's since chips and the activity filters share .pg-dash-chip;
@@ -31,7 +33,7 @@ function test_dashboard_v2_activity_pills_stay_in_cards()
 	pg_assert_same(1, preg_match_all('/^\s*\.pg-dash-chip\s*\{/m', $css), 'one unscoped .pg-dash-chip rule, the greeting\'s');
 	pg_assert_false((bool) preg_match('/^\s*\.pg-dash-chip\[aria-pressed/m', $css), 'no unscoped pressed rule');
 
-	$greeting = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_greeting.php');
+	$greeting = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_greeting.php');
 	pg_assert_false(strpos($greeting, 'pg-dash-cardbox') !== false, 'the greeting is no grid card');
 }
 
@@ -48,7 +50,7 @@ function test_dashboard_v2_line_area_keeps_its_fill()
 // Two charts on one page with the same gradient id would share one.
 function test_dashboard_v2_line_gradient_ids_are_unique()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash.js');
 
 	pg_assert_contains('"pg_dash_line_" + (++lineCount)', $js);
 	pg_assert_contains('fill: "url(#" + id + "_area)"', $js);
@@ -64,16 +66,16 @@ function test_dashboard_v2_stylesheet_variables_are_defined()
 	$css = pg_test_dashboard_v2_look_css();
 	preg_match_all('/var\((--[a-z0-9-]+)/', $css, $used);
 
-	$defined = pg_css_bundle_text('assets/css/backend.min.css');
+	$defined = pg_test_css_bundle_text('assets/css/backend.min.css');
 	foreach (array('/assets/lib/bootstrap-6/css/bootstrap.css', '/assets/css/pg_dash.src.css') as $file) {
-		$defined .= (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$defined .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 	}
 	preg_match_all('/(--[a-z0-9-]+)\s*:/', $defined, $names);
 	$names = array_flip($names[1]);
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/assets/js/pg_dash*.js') as $file) {
 		if (substr($file, -7) !== '.min.js') {
-			preg_match_all('/setProperty\("(--[a-z0-9-]+)"/', (string) file_get_contents($file), $set);
+			preg_match_all('/setProperty\("(--[a-z0-9-]+)"/', (string) pg_test_read_source($file), $set);
 			$names += array_flip($set[1]);
 		}
 	}
@@ -129,8 +131,8 @@ function test_dashboard_v2_figure_box_keeps_line_breaks()
 function test_dashboard_v2_edit_panel_look()
 {
 	$css = pg_test_dashboard_v2_look_css();
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_edit.js');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_edit.js');
 
 	pg_assert_contains('el("aside", "card pg-dash-card pg-dash-side")', $panel, 'the panel is a dashboard card');
 	pg_assert_true(preg_match('/\.pg-dash-side \.pg-dash-segment \{[^}]*align-self: flex-start;/', $css) === 1, 'panel segments are not stretched');

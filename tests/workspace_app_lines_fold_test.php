@@ -16,13 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 
 // Runs appLineRuns() of workspace.js under node over the messages; false
 // when node is missing, null when the functions are not found.
 function workspace_app_lines_fold_test_runs($messages, $pin_id = 0, $days = false)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function appLine\(message, pinId\) \{.*?^    \}$/ms', $source, $line)
 		|| !preg_match('/^    function appLineRuns\(messages, pinId, dayOf\) \{.*?^    \}$/ms', $source, $runs)) {
@@ -166,8 +167,8 @@ function test_workspace_app_lines_fold_payload_flags()
 // folds after each drawing and keeps the choice per channel.
 function test_workspace_app_lines_fold_wiring()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("'agent'    => ws_app_is_agent(\$app_id),", $php, 'an application sender says whether it is a registered agent');
 	pg_assert_contains("'one_line'    => false,", $php, 'the payload carries one_line');

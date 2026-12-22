@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function list_edit_focus_function($name)
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 	$found = preg_match('/^( *)function ' . preg_quote($name, '/') . '\(state, direction, refocus\).*?\n\1\}\n|^( *)function ' . preg_quote($name, '/') . '\(cell, direction\).*?\n\2\}\n/ms', $source, $match);
 	pg_assert_true((bool) $found, $name . '() not found');
 

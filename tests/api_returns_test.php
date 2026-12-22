@@ -207,6 +207,55 @@ function test_api_returns_approve_takes_the_screens_suggestion()
 	pg_assert_same('X-9', $checked['options']['carrier_code']);
 }
 
+// The route takes a carrier by its key or its name: the name is kept as the
+// key, so the customer's mail carries that carrier's return code.
+function test_api_returns_carrier_name_is_kept_as_its_key()
+{
+	$context = array(
+		'suggested' => array('carrier' => '', 'carrier_code' => ''),
+		'codes'     => array('yurtici' => 'Y-100'),
+	);
+
+	foreach (array('Yurtiçi Kargo', 'YURTİÇİ KARGO', 'yurtici', 'Yurtici') as $sent) {
+		$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => $sent), $context);
+
+		pg_assert_same('yurtici', $checked['options']['carrier'], $sent);
+		pg_assert_same('Y-100', $checked['options']['carrier_code'], $sent . ': its latest code');
+	}
+
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'carrier' => 'MNG Kargo'), array());
+
+	pg_assert_same('mng', $checked['options']['carrier'], 'ship reads the name too');
+
+	foreach (pg_shipping_carriers() as $key => $entry) {
+		pg_assert_same($key, api_return_carrier($entry['name']), $entry['name']);
+	}
+
+	pg_assert_same('Aras Ekspres', api_return_carrier('Aras Ekspres'), 'a carrier the site does not know stays as typed');
+	pg_assert_same('', api_return_carrier(''));
+}
+
+// A carrier the site does not know has the code of its earlier approvals in
+// any letter case, as the screen's suggestion does.
+function test_api_returns_typed_carrier_finds_its_code_in_any_case()
+{
+	$context = array(
+		'suggested' => array('carrier' => '', 'carrier_code' => ''),
+		'codes'     => array('City Couriers' => 'C-7', 'Other' => 'O-1'),
+	);
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => 'CITY couriers'), $context);
+
+	pg_assert_same('CITY couriers', $checked['options']['carrier'], 'the carrier as sent');
+	pg_assert_same('C-7', $checked['options']['carrier_code']);
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => 'Nobody'), $context);
+	pg_assert_same('', $checked['options']['carrier_code'], 'a carrier without a code has none');
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => ''), $context);
+	pg_assert_same('', $checked['options']['carrier_code'], 'no carrier, no code');
+}
+
 function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 {
 	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'tracking_number' => 'YK55', 'carrier' => ''), array());
@@ -244,6 +293,26 @@ function test_api_returns_refund_checks()
 	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 5000, 'method' => 'driver', 'reference' => 'X'), array('plan' => $plan));
 	pg_assert_same('', $checked['options']['reference'], 'a driver refund keeps the service\'s own id');
 	pg_assert_false(array_key_exists('status_was', $checked['options']), 'the refund re-reads under its lock itself');
+}
+
+// An order partly paid with a gift card: the payment service gives back the
+// payment money alone, and the refusal says so and how much that is, as the
+// screen's does.
+function test_api_returns_driver_refund_names_what_the_service_can_give_back()
+{
+	$plan = array('driver' => 'iyzico', 'remaining' => 5000, 'gift_card_owed' => 3000);
+	$row = api_returns_test_row('received');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 8000, 'method' => 'driver'), array('plan' => $plan));
+	pg_assert_same(422, $checked['http']);
+	pg_assert_same('amount', $checked['field']);
+	pg_assert_contains(pg_return_money_text(5000), $checked['message']);
+
+	$over = api_return_action_check($row, array('action' => 'refund', 'amount' => 8001, 'method' => 'driver'), array('plan' => $plan));
+	pg_assert_same(lang('The refund amount exceeds the remaining refundable amount.'), $over['message'], 'more than everything left');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 8000, 'method' => 'manual'), array('plan' => $plan));
+	pg_assert_true($checked['ok'], 'a recorded refund gives both parts back');
 }
 
 // The handler writes only through the screen's functions, after the check

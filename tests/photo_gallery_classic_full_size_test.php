@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_photo_gallery_classic_full_size_mobile_cells()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
 
 	pg_assert_same(0, substr_count($source, "if (\$device_type == 'mobile') {\n"), 'a mobile cell is sized whatever the thumbnail size');
 	pg_assert_same(2, substr_count($source, "if ((\$device_type == 'mobile') && (intval(\$thumbnail_max_size) > 0)) {"), 'album and photo cells are sized only for a thumbnail size');

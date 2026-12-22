@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The outbound webhook module's gate asks for init.php. Behind the gate the
 // file only declares functions, so the gate is answered here.
 if (!defined('PG_INIT_LOADED')) {
@@ -48,7 +50,7 @@ function returns_events_test_row($changes = array())
 
 function returns_events_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // The source of one top-level function, up to the next one.

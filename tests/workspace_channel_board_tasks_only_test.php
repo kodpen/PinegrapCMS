@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -36,8 +38,8 @@ function test_workspace_channel_board_tasks_only_groupings()
 
 function test_workspace_channel_board_tasks_only_sources()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 
 	pg_assert_contains("\$group_by = 'status';", $php, 'an unknown grouping, the former "type" too, is read as by status');
 	pg_assert_false(strpos($php, "case 'type':") !== false, 'no column of decisions, files, the pin or the summary');
@@ -49,11 +51,11 @@ function test_workspace_channel_board_tasks_only_sources()
 
 function test_workspace_channel_board_tasks_only_summary_shows_the_pin()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($js, '        drawSummary: function () {');
 	$body = substr($js, $start, strpos($js, "\n        },\n", $start) - $start);
 
 	pg_assert_contains('side.appendChild(self.summaryPinCard(channel));', $body, 'the Summary tab draws the pinned message');
 	pg_assert_contains("t('pin_card')", $js, 'under its own heading');
-	pg_assert_contains("'pin_card'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/pins.php'), 'whose words the screen is given');
+	pg_assert_contains("'pin_card'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/pins.php'), 'whose words the screen is given');
 }

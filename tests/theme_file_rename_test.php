@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_theme_file_rename_before_record_update()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
 
 	$rename = strpos($source, "!@rename(FILE_DIRECTORY_PATH . '/' . \$original_name, FILE_DIRECTORY_PATH . '/' . \$name)");
 	$deactivate = strpos($source, "SET activated_desktop_theme = '0'");

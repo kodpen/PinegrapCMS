@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_decisions.php');
 
 function test_application_decisions_codes_and_keys()
@@ -125,7 +126,7 @@ function test_application_decisions_posted_ids_keep_only_the_programme_s()
 
 function test_application_decisions_tab_markup_follows_the_description()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 	$start = strpos($source, '// The Decisions tab');
 	$tab = substr($source, $start, strpos($source, 'echo pg_page_shell(') - $start);
 
@@ -157,7 +158,7 @@ function test_application_decisions_waitlist_call_runs_under_the_declined_entry_
 	pg_assert_true($name !== pg_application_waitlist_lock_name(13), 'each declined entry has its own lock');
 	pg_assert_true(strlen($name) <= 64, 'GET_LOCK takes at most 64 characters');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/application_decisions.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/application_decisions.php');
 	$call = substr($module, strpos($module, 'function pg_application_waitlist_call('));
 	$call = substr($call, 0, strpos($call, "\n}\n"));
 	pg_assert_contains('GET_LOCK', $call);
@@ -193,7 +194,7 @@ function test_application_decision_save_changes_only_what_the_screen_changed()
 	pg_assert_same(array(), pg_application_decision_changes(array(2 => 'bogus'), array(2 => '0'), $listed), 'an unknown word changes nothing');
 	pg_assert_same(array(), pg_application_decision_changes('x', null, $listed));
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 	pg_assert_contains('pg_application_decision_changes($_POST[\'decision\'] ?? null, $_POST[\'shown\'] ?? null, $ap_listed)', $screen, 'the screen saves through it');
 	pg_assert_contains('name="shown[\' . $ap_eid . \']"', $screen, 'each row posts the decision it showed');
 }

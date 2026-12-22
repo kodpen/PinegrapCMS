@@ -20,6 +20,8 @@ if (!defined('PG_ERP_ENTRY')) {
 
 // The unit list and the line editor's conventions are the invoice form's.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+// The country select's options are the account card's.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 
 /** Empty rows a fresh form opens with. */
 if (!defined('ERP_WAYBILL_FORM_BLANK_ROWS')) {
@@ -151,23 +153,26 @@ function erp_waybill_form_line_row($liveform, $index, $line)
 }
 
 /**
- * The store's country list as select options, code-keyed.
+ * The recipient's country select, label => code: the options of the account
+ * card's select (erp_account_form_country_options(): named and sorted in the
+ * panel's language) with the store's own country first.
  *
- * @return array  label => code
+ * @param array  $rows          countries rows (code, name)
+ * @param string $default_code  The store's country, '' when it chose none
+ * @return array  h()'d label => code; Turkey alone when the store lists none
  */
-function erp_waybill_country_options()
+function erp_waybill_country_options(array $rows, $default_code)
 {
-    $options = array();
+    $options = erp_account_form_country_options($rows, $default_code);
+    unset($options['—']);
 
-    foreach ((array) db_items("SELECT name, code FROM countries ORDER BY default_selected DESC, name ASC") as $row) {
-        $options[h((string) $row['name'])] = strtoupper((string) $row['code']);
+    $label = array_search(strtoupper((string) $default_code), $options, true);
+
+    if ($label !== false) {
+        $options = array($label => $options[$label]) + $options;
     }
 
-    if (empty($options)) {
-        $options['TR'] = 'TR';
-    }
-
-    return $options;
+    return !empty($options) ? $options : array('TR' => 'TR');
 }
 
 /**
@@ -353,7 +358,8 @@ function erp_waybill_form_cards($liveform, $options = array())
                     <label for="ship_to_country" class="form-label">' . lang('Country') . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'select', 'id' => 'ship_to_country', 'name' => 'ship_to_country',
-                        'class' => 'form-control', 'options' => erp_waybill_country_options())) . '
+                        'class' => 'form-control', 'options' => erp_waybill_country_options(
+                            (array) db_items("SELECT code, name FROM countries WHERE code <> '' ORDER BY id"), erp_default_country_code()))) . '
                     <script>
                     (function () {
                         // A Turkish address has no state: the province is the

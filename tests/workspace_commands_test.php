@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_MCP_ENTRY')) {
 	define('PG_MCP_ENTRY', true);
 }
@@ -392,7 +394,7 @@ function test_workspace_command_group_fields()
 	pg_assert_same(array('name' => 'Kupa 149,90', 'short_description' => 'Kupa 149,90'), ws_command_group_fields('Kupa 149,90'), 'a group takes no price');
 	pg_assert_same(array('name' => '', 'short_description' => ''), ws_command_group_fields(''), 'nothing');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
 	pg_assert_contains("return ws_command_product(\$viewer, \$channel, \$parsed['rest'], \$options);", $source, '/create product is /product');
 	pg_assert_contains("return ws_command_create_card(\$viewer, \$channel, 'product_group', \$fields, \$options);", $source, 'a group goes through the same card');
@@ -425,7 +427,7 @@ function test_workspace_command_product_several_lines()
 
 	pg_assert_false(ws_bulk_text_is_list("Mavi kupa 129,90\n"), 'one line is not a list');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$product = substr($source, strpos($source, 'function ws_command_product('));
 	pg_assert_true(strpos($product, 'ws_bulk_text_is_list($text)') < strpos($product, 'ws_command_create_card('), 'a list is told apart before the single card');
 	pg_assert_contains("\$options + array('typed' => (string) \$body)", $source, 'the typed text goes along as the card\'s message');
@@ -445,7 +447,7 @@ function test_workspace_command_product_from_a_file()
 	pg_assert_false(ws_command_is_product_file('/oluştur grup') || ws_command_is_product_file('/oluştur'), 'another kind, or none');
 	pg_assert_false(ws_command_is_product_file('ürün') || ws_command_is_product_file('//ürün') || ws_command_is_product_file(''), 'no command');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$product = substr($source, strpos($source, 'function ws_command_product('));
 	$product = substr($product, 0, strpos($product, "\n}\n"));
 	pg_assert_true(strpos($product, "(trim((string) \$text) === '') && ((int) (\$options['parent_id'] ?? 0) > 0)") < strpos($product, 'ws_command_parse_product('), 'an empty answer reads the file before a name is asked for');
@@ -454,7 +456,7 @@ function test_workspace_command_product_from_a_file()
 	pg_assert_contains("((int) \$message['channel_id'] !== (int) \$channel['id'])", $file, 'a file of this channel only');
 	pg_assert_contains('ws_bulk_create_propose($viewer, (int) $channel[\'id\']', $file, 'through the file\'s card');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$send = substr($actions, strpos($actions, "case 'ws_send':"), 2000);
 	pg_assert_contains("'parent_id' => (int) (\$request['parent_id'] ?? 0),", substr($send, strpos($send, 'ws_command_run('), 900), 'the reply reaches the command');
 
@@ -473,7 +475,7 @@ function test_workspace_command_group_one_line()
 
 	pg_assert_false(ws_bulk_text_is_list("Kupalar\n\n"), 'one line and empty ones is a single name');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$group = substr($source, strpos($source, 'function ws_command_group('));
 	pg_assert_true(strpos($group, 'ws_bulk_text_is_list($text)') < strpos($group, 'ws_command_group_fields($text)'), 'told before the lines are joined into a name');
 }

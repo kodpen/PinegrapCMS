@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The printed page for the template and data; null when Node cannot run.
 function barcode_label_print_escape_run($template, $data)
 {
@@ -34,7 +36,7 @@ function barcode_label_print_escape_run($template, $data)
 		return null;
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$found = preg_match('/\n        buildPrintHTML\(data\) \{.*?\n    \};\n/s', $source, $match);
 
 	pg_assert_same(1, $found, 'backend.src.js defines LabelEditor buildPrintHTML(data)');

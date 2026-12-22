@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
 
 function test_auto_dialog_form_page_drops_one_leading_slash()
@@ -62,7 +63,7 @@ function test_auto_dialog_form_values_keep_the_insert_and_update_order()
 function test_auto_dialog_form_screens_use_shared_helpers()
 {
 	foreach (array('add_auto_dialog.php' => 'null', 'edit_auto_dialog.php' => '(string) $id') as $file => $id) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/auto_dialog_form.php', $source, $file . ' loads the helpers');
 		pg_assert_contains('pg_auto_dialog_form_validate($liveform, ' . $id . ')', $source, $file . ' checks the shared way');
@@ -101,24 +102,24 @@ function test_auto_dialog_form_limits_keep_the_delay_inside_settimeout()
 	pg_assert_same(array('width', 'height', 'delay', 'frequency'), array_keys($limits), 'the four number fields');
 	pg_assert_true($limits['delay'] * 1000 <= 2147483647, 'the delay in milliseconds fits setTimeout');
 
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
 	pg_assert_false(strpos($template, "'data-inputmask-alias'=>'decimal'") !== false, 'no decimal mask on the number fields');
 	pg_assert_contains("'maxlength' => '100'", $template, 'the name is as long as its column');
 }
 
 function test_auto_dialog_list_enabled_cell_is_read_as_a_word()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php');
 
 	// The shared check cell: a mark with role img and the label Yes, sorted by 1/0,
 	// carrying on or off for the toolbar's Enabled / Disabled filter.
 	pg_assert_contains("'enabled' => pg_auto_dialog_list_enabled_cell(!empty(\$auto_dialog['enabled']))", $screen, 'an enabled dialog reads Yes');
-	pg_assert_contains('$cell = pg_list_table_check_cell($on);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auto_dialogs.php'), 'on the shared check cell');
+	pg_assert_contains('$cell = pg_list_table_check_cell($on);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auto_dialogs.php'), 'on the shared check cell');
 }
 
 function test_auto_dialog_template_lays_out_form_status_and_save_bar()
 {
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
 
 	$form = strpos($template, 'class="col-12 lg:col-8 2xl:col-9 order-1"');
 	$status = strpos($template, 'class="col-12 lg:col-4 2xl:col-3 order-2"');
@@ -137,7 +138,7 @@ function test_auto_dialog_template_lays_out_form_status_and_save_bar()
 
 function test_auto_dialog_edit_loads_the_last_change()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_auto_dialog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_auto_dialog.php');
 
 	pg_assert_contains('LEFT JOIN user ON auto_dialogs.last_modified_user_id = user.user_id', $source, 'the user of the last change');
 	pg_assert_contains('auto_dialogs.last_modified_timestamp', $source, 'the time of the last change');
@@ -221,7 +222,7 @@ function test_auto_dialog_page_leaves_out_an_address_that_runs_script()
 
 function test_auto_dialog_page_and_api_use_the_address_checks()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$start = strpos($page, 'if (AUTO_DIALOGS) {');
 	$block = substr($page, $start, strpos($page, '// If there is JS to output', $start) - $start);
 
@@ -237,7 +238,7 @@ function test_auto_dialog_page_and_api_use_the_address_checks()
 		}
 	}
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
 	$prepare = substr($api, strpos($api, 'function api_design_auto_dialog_prepare('), 3000);
 
 	pg_assert_contains("pg_auto_dialog_url_problem(\$values['url'])", $prepare, 'the API asks the screen\'s address check');
@@ -274,7 +275,7 @@ function test_auto_dialog_page_rows_are_the_same_for_every_visitor()
 
 function test_auto_dialog_page_keeps_nothing_in_the_session()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$start = strpos($page, 'if (AUTO_DIALOGS) {');
 	$block = substr($page, $start, strpos($page, '// If there is JS to output', $start) - $start);
 
@@ -290,7 +291,7 @@ function test_auto_dialog_page_keeps_nothing_in_the_session()
 
 function test_auto_dialog_script_picks_in_the_browser_and_opens_the_browsers_dialog()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	$from = strpos($src, 'init_auto_dialogs: function(');
 	$init = substr($src, $from, strpos($src, '// Used by express order', $from) - $from);
 	$open = substr($src, strpos($src, 'open_dialog: function('), 9000);
@@ -311,7 +312,7 @@ function test_auto_dialog_script_picks_in_the_browser_and_opens_the_browsers_dia
 	auto_dialog_test_lacks('ui-', $open, 'no ui- classes');
 	pg_assert_contains('dialog_style: function(', $src, 'the frame\'s rules');
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	pg_assert_contains('sessionStorage.getItem("pg_visit_start")', $min, 'the served script picks in the browser');
 	pg_assert_contains('createElement("dialog")', $min, 'the served script opens the browser\'s dialog');
 	pg_assert_contains('"pg-dialog-style"', $min, 'the served script has the frame\'s rules');
@@ -363,14 +364,14 @@ function test_auto_dialog_form_open_values_and_fields()
 		}
 	}
 
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
 	pg_assert_contains('pg_auto_dialog_form_open_fields()', $template, 'the form draws the fields');
-	pg_assert_contains('pg_auto_dialog_form_open_problems($liveform)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php'), 'the save checks them');
+	pg_assert_contains('pg_auto_dialog_form_open_problems($liveform)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php'), 'the save checks them');
 }
 
 function test_auto_dialog_script_scroll_leave_and_place()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	$from = strpos($src, 'init_auto_dialogs: function(');
 	$init = substr($src, $from, strpos($src, '// Used by express order', $from) - $from);
 
@@ -382,7 +383,7 @@ function test_auto_dialog_script_scroll_leave_and_place()
 	pg_assert_contains('dialog.modal = false;', $src, 'a bar or a corner card leaves the page usable (show())');
 	pg_assert_contains("'dialog.pg-dialog-corner{", $src, 'the corner card\'s rule');
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	foreach (array('show_auto_dialog:function(', 'when_scrolled:function(', 'when_leaving:function(', 'is_touch_screen:function(', 'dialog.pg-dialog-top{', 'software.when_scrolled(parseInt(a.open_scroll,10)||50,d)') as $needle) {
 		pg_assert_contains($needle, $min, 'the served script: ' . $needle);
 	}
@@ -390,7 +391,7 @@ function test_auto_dialog_script_scroll_leave_and_place()
 
 function test_auto_dialogs_wait_for_the_cookie_notice_and_keep_one_cookie()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	$from = strpos($src, 'init_auto_dialogs: function(');
 	$init = substr($src, $from, strpos($src, '// Used by express order', $from) - $from);
 
@@ -403,7 +404,7 @@ function test_auto_dialogs_wait_for_the_cookie_notice_and_keep_one_cookie()
 	pg_assert_contains('Max-Age=31536000', $init, 'kept for a year');
 	pg_assert_contains("window.sessionStorage.setItem(name, parts.join('|'))", $init, 'without consent, sessionStorage for the visit');
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	pg_assert_contains('addEventListener("pg:consent"', $min, 'the served script waits for the notice');
 	pg_assert_contains('"pg_popup"', $min, 'the served script keeps the one cookie');
 	auto_dialog_test_lacks('expires=Tue, 01 Jan 2030', $min, 'the served script no longer writes the per-row cookie');
@@ -425,13 +426,13 @@ function test_auto_dialog_screens_in_look_a()
 	pg_assert_same('off', pg_auto_dialog_list_enabled_cell(false)['attributes']['data-pg-filter'], 'a disabled row for the filter');
 	pg_assert_same(array('shown' => 43, 'closed' => 31, 'taken' => 1), pg_auto_dialog_count_total(array(2 => array('shown' => 40, 'closed' => 30, 'taken' => 0), 5 => array('shown' => 3, 'closed' => 1, 'taken' => 1))), 'the figure row sums every pop-up');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/view_auto_dialogs.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/view_auto_dialogs.php');
 	pg_assert_false(strpos($list, '<h2') !== false, 'the list draws no title of its own: the header holds it with the count');
 	pg_assert_contains('<div class="pg-figures"', $list, 'the figure row');
 	pg_assert_contains("'search'  => array(\$output_filters,", $list, 'the segmented filter in the toolbar');
-	pg_assert_contains("pg_list_seg_filters('view_auto_dialogs', 'enabled',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php'), 'over the Enabled column');
+	pg_assert_contains("pg_list_seg_filters('view_auto_dialogs', 'enabled',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php'), 'over the Enabled column');
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
 	pg_assert_false(strpos($form, 'breadcrumb') !== false, 'the breadcrumb is the shell\'s');
 	pg_assert_false(strpos($form, 'material-icons') !== false, 'bi icons on the save bar');
 	pg_assert_contains('<div class="col-12 md:col-6 my-3">', $form, 'the page name at 6, its help line under it in its own column');
@@ -441,7 +442,7 @@ function test_auto_dialog_screens_in_look_a()
 	pg_assert_contains('<div class="pg-figures mb-0" style="--pg-figures: 3;">', $form, 'the 30-day figures in the status column');
 
 	foreach (array('add_auto_dialog.php', 'edit_auto_dialog.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains("'breadcrumb' => array(", $source, $screen . ' passes its breadcrumb to the shell');
 		pg_assert_contains("'heading_description' =>", $source, $screen . ' and its description');
 	}
@@ -449,7 +450,7 @@ function test_auto_dialog_screens_in_look_a()
 
 function test_auto_dialog_list_keeps_hidden_columns()
 {
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_auto_dialogs.php');
 
 	foreach (array("'created' => array('heading' => lang('Created'), 'kind' => 'date', 'hidden' => true)", "'closed' => array('heading' => lang('Closed (30 days)'), 'kind' => 'number', 'hidden' => true)", "'taken' => array('heading' => lang('Taken (30 days)'), 'kind' => 'number', 'hidden' => true)") as $column) {
 		pg_assert_contains($column, $list, 'defined and hidden at first: ' . $column);

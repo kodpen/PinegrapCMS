@@ -259,10 +259,9 @@ $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary')
 // Favourites: the products saved with the hearts of the shop and the
 // product page. Every visitor can open it: one who is not signed in keeps a
 // list in this browser until they sign in, and the footer's link is their
-// way in.
+// way in. The widget brings its own title and container.
 $shop_pages[] = $shop_page('favourites', lang('favourites'), lang('Favourites'), array(
-    $page_header(lang('Favourites'), lang('The products you saved with the heart, together for your next order.')),
-    $el('section', 'py-5', lang('Favourites'), array($container(array($widget('wishlist'))))),
+    $el('section', 'py-4', lang('Favourites'), array($widget('wishlist'))),
 ));
 
 // The order receipt, sent to the billing address when an order is placed.

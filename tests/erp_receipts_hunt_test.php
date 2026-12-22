@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
 function erp_receipts_hunt_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	pg_assert_true($start !== false, $function . '() is found');
 
@@ -66,7 +67,7 @@ function test_erp_payment_refusals_say_payment()
 // cancel and allocate refusals beside it do.
 function test_erp_receipt_screen_escapes_the_removal_refusal()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_receipt.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_receipt.php');
 
 	pg_assert_false(strpos($source, "\$liveform->mark_error('_error', \$result['error']);") !== false, 'no raw refusal');
 }

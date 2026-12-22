@@ -16,11 +16,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once dirname(__DIR__) . '/pinegrap/includes/fn/output.php';
 
 function erp_list_look_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_erp_list_look_pill_tones()
@@ -56,7 +57,7 @@ function test_erp_list_look_tables()
 		pg_assert_same($count, substr_count($source, '<table class="table erp-list-table '), $file . ': its list tables take the list recipe');
 	}
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.erp-list-table > thead > tr > th {', $css);
 	pg_assert_contains("  font-size: var(--pg-text-meta);\n  font-weight: var(--pg-weight-strong);\n  color: var(--pg-fg-3);", $css, 'the heading: 12 px, 550, third text');
 }

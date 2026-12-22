@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of calls.php, or ''.
 function workspace_calls_hand_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -104,7 +105,7 @@ function workspace_calls_hand_test_node($script)
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pghand');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	file_put_contents($file, "var window = { addEventListener: function () {} };\nvar navigator = {};\n" . $source . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = (string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1');
@@ -142,7 +143,7 @@ function test_workspace_calls_hand_browser_parts()
 
 function test_workspace_calls_hand_browser_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, "makeButton('pg-icon-button', '', 'bi-hand-index', t('call_hand_raise'))") !== false, 'Raise hand is an icon button in the window\'s tools (look A)');
 	pg_assert_true(strpos($js, "mine.handButton.classList.toggle('is-active', on);") !== false && strpos($js, "mine.handButton.setAttribute('aria-pressed', state.pressed);") !== false, 'a raised hand presses the button');
@@ -154,7 +155,7 @@ function test_workspace_calls_hand_browser_wiring()
 	pg_assert_true(strpos($js, "notice.appendChild(el('span', '', t('call_muted_talk')));") !== false, '"You are muted" is said in the window');
 
 	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {
-		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_css_bundle_text('assets/css/' . $sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
+		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_test_css_bundle_text('assets/css/' . $sheet) : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call-tile-marks {') !== false && strpos($css, '.ws-call-tile-mark[hidden] {') !== false, $sheet . ' draws the tile\'s marks');
 	}

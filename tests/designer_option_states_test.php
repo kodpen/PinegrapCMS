@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as S; returns what it prints as JSON, null
 // without Node.
 function designer_option_states_run($script)
@@ -201,7 +203,7 @@ function test_designer_option_states_new_rule_before_the_sizes()
 // Options states' pure helpers).
 function test_designer_option_states_for()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($src, '// ── Options states: pure helpers ──');
 	$to = strpos($src, '// ── end of the Options states pure helpers');
 	pg_assert_true($from !== false && $to !== false && $to > $from, 'the editor has the block of the Options states');
@@ -229,7 +231,7 @@ function test_designer_option_states_for()
 // nor one in a comment.
 function test_designer_option_states_held()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($src, '// ── Options states: pure helpers ──');
 	$to = strpos($src, '// ── end of the Options states pure helpers');
 	pg_assert_true($from !== false && $to !== false && $to > $from, 'the editor has the block of the Options states');
@@ -723,7 +725,7 @@ JS;
 // (_sdStatesForAll()): those every element takes, in the row's order.
 function test_designer_option_states_for_all()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($src, '// ── Options states: pure helpers ──');
 	$to = strpos($src, '// ── end of the Options states pure helpers');
 	pg_assert_true($from !== false && $to !== false && $to > $from, 'the editor has the block of the Options states');

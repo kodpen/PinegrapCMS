@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/team.php');
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/mytasks.php');
 // into "Last scan {var:1}" as plain text, never as a <time> element.
 function test_dashboard_v2_firewall_scan_line_is_plain_text()
 {
-	$card = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
+	$card = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
 	pg_assert_true((bool) preg_match("/'Last scan \\{var:1\\}',\\s*'vars' => get_relative_time\\(array\\([^\\n]*'format' => 'plain_text'/", $card), 'Last scan takes a plain text time');
 }
 

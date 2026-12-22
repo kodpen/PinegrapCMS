@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -61,7 +63,7 @@ function test_workspace_notes_page_filters_are_in_the_query()
 	pg_assert_same(" AND (n.updated_at >= '1800000000' OR s.created_at >= '1800000000')", ws_notes_filter_sql('', 1800000000, 's.created_at'), 'a note shared since counts as changed');
 	pg_assert_same('', ws_notes_filter_sql('', 0, 's.created_at'), 'no share time without a moment');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 	$start = strpos($source, 'function ws_notes_page_rows(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -81,7 +83,7 @@ function test_workspace_notes_page_search_leaves_locked_text_out()
 	pg_assert_same('', ws_notes_filter_sql('', 0, '', "(n.user_id = '7' AND n.locked = 1)"), 'no words, no lock condition');
 	pg_assert_same(" AND n.updated_at >= '1800000000'", ws_notes_filter_sql('  ', 1800000000, '', "(n.user_id = '7' AND n.locked = 1)"), 'a locked note still comes with the changes');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 	$start = strpos($source, 'function ws_notes_filter_sql(');
 	$filter = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
@@ -115,7 +117,7 @@ function test_workspace_notes_page_after_keeps_the_rest_of_the_order()
 // added to ws_notes has to be added to the list as well.
 function test_workspace_notes_page_list_reads_every_column()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.4.4.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.4.4.php');
 
 	pg_assert_true(preg_match('/CREATE TABLE ws_notes \((.*?)PRIMARY KEY/s', $migration, $match) === 1, 'the table is found');
 	preg_match_all('/^\s*([a-z_]+)\s+(?:INT|VARCHAR|MEDIUMTEXT|TINYINT)/m', $match[1], $columns);
@@ -156,7 +158,7 @@ function test_workspace_notes_page_route_pages()
 	pg_assert_same(WS_NOTES_PAGE_MAX, $params['limit']['max'], 'limit stops where the function does');
 	pg_assert_true(isset($params['updated_since']), 'updated_since');
 
-	$resources = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$resources = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 	pg_assert_contains("'created_at'  => api_time(\$note['created_at'])", $resources, 'the object carries created_at');
 	pg_assert_contains("'created_at'  => 'datetime?'", $resources, 'and declares it');

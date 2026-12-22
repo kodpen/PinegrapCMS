@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
 
 function workspace_ai_runs_tools_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
 }
@@ -195,7 +197,7 @@ function test_workspace_ai_runs_tools_waiting_reach()
 // skipped or cancelled.
 function test_workspace_ai_runs_tools_read_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 	$code = preg_replace('#/\*.*?\*/#s', '', $source);
 	$code = preg_replace('#//[^\n]*#', '', $code);
 

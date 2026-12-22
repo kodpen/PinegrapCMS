@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The manifest carries the site's name: a renamed site is a new validator,
 // or a browser's revalidation gets 304 and keeps the old name.
 function test_site_icon_etag_follows_the_name()
@@ -30,7 +32,7 @@ function test_site_icon_etag_follows_the_name()
 	pg_assert_same('"' . substr($stamp, 0, 16) . '-48"', pg_site_icon_etag($stamp, 48, 'browser', 'Any'), 'a picture does not carry the name');
 	pg_assert_same(pg_site_icon_etag($stamp, 192, 'browser', 'A'), pg_site_icon_etag($stamp, 192, 'browser', 'B'));
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_site_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_site_icon.php');
 	pg_assert_contains('pg_site_icon_etag($site_icon_stamp, $site_icon_size, $site_icon_display, $site_icon_title)', $php);
 }
 
@@ -43,7 +45,7 @@ function test_site_icon_notification_icon()
 	pg_assert_same('', pg_site_icon_notification_icon('svg', '/'), 'no PNG for an SVG');
 	pg_assert_same('', pg_site_icon_notification_icon('', '/'));
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push_sw.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/site_push_sw.php');
 	pg_assert_contains('pg_site_icon_notification_icon(', $php);
 	pg_assert_false(strpos($php, "PATH . 'apple-touch-icon.png'") !== false, 'no fixed address for any kind');
 }
@@ -54,7 +56,7 @@ function test_app_manifest_name()
 	pg_assert_same('Pinegrap Kodpen', pg_app_manifest_name(' Kodpen '));
 	pg_assert_same('Pinegrap', pg_app_manifest_name(''));
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest.php');
 	pg_assert_false(strpos($php, "'PineGrap '") !== false);
 	pg_assert_contains('pg_app_manifest_name(TITLE)', $php);
 }
@@ -78,7 +80,7 @@ function test_app_manifest_icons()
 	pg_assert_same('', pg_app_icon_version('', ''));
 	pg_assert_same('', pg_app_icon_version('logo.png', ''), 'no file, no version');
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest.php');
 	pg_assert_contains('pg_app_manifest_icons(', $php);
 	pg_assert_false(strpos($php, 'function pg_app_manifest_icons') !== false, 'one definition, in the module');
 }
@@ -97,7 +99,7 @@ function test_file_rename_setting_changes()
 	pg_assert_same(array('og_default_image', 'organization_logo', 'app_icon'), pg_file_rename_setting_columns());
 
 	foreach (array('includes/explorer/handle_items.php', 'includes/explorer/handle_file_window.php', 'includes/forms/design_file_form.php') as $door) {
-		pg_assert_contains('pg_file_rename_follow_settings(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $door), $door . ' keeps the settings');
+		pg_assert_contains('pg_file_rename_follow_settings(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $door), $door . ' keeps the settings');
 	}
 }
 
@@ -117,7 +119,7 @@ function test_app_icon_gd_loader()
 
 	pg_assert_true(in_array('avif', pg_public_image_file_types(), true), 'the picker offers AVIF');
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest_icon.php');
 	pg_assert_contains('pg_app_icon_gd_loader($type)', $php);
 }
 
@@ -126,7 +128,7 @@ function test_app_icon_gd_loader()
 // found the file half written and sent it, cached for a week.
 function test_app_icon_cache_written_whole()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest_icon.php');
 	pg_assert_contains('pg_app_icon_render($source, $cache_temporary, $size, $maskable)', $php);
 	pg_assert_contains('@rename($cache_temporary, $cache_file)', $php);
 }
@@ -139,7 +141,7 @@ function site_identity_test_load_icon_drawing()
 		return;
 	}
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest_icon.php');
 
 	foreach (array('pg_app_icon_render', 'pg_app_icon_background', 'pg_app_icon_gd_colour') as $name) {
 		$start = strpos($php, "\nfunction " . $name . '(');
@@ -206,7 +208,7 @@ function test_app_icon_of_a_phone_photo_is_drawn_upright()
 // is not found in the cache again.
 function test_app_icon_orientation_in_both_libraries()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/manifest_icon.php');
 	$order = array(
 		'pg_image_apply_imagick_orientation($image);',
 		'$image->thumbnailImage(',
