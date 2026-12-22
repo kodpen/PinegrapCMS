@@ -45,6 +45,9 @@ function pg_explorer_handle_paste($type, $request, $user)
     $created = array();
     // Items whose copy took another name than the original: [old, new].
     $renamed = array();
+    // Other people's direct-message folders: not shown to this person, so
+    // neither one nor a file in it is copied when named by id.
+    $hidden_folders = pg_explorer_direct_folders_hidden();
 
     foreach ($items as $item) {
 
@@ -64,7 +67,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                     FROM files
                     WHERE id = '" . e($item_id) . "'");
 
-                if (!$file) {
+                if (!$file || in_array((int) $file['folder'], $hidden_folders, true)) {
                     $errors[] = lang('Sorry, the file could not be found.');
                     break;
                 }
@@ -164,7 +167,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                     break;
                 }
 
-                if (pg_recycle_is_inside($item_id)) {
+                if (pg_recycle_is_inside($item_id) || in_array($item_id, $hidden_folders, true)) {
                     $errors[] = lang('Sorry, the folder could not be found.');
                     break;
                 }

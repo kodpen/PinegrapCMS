@@ -594,13 +594,21 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     // Sub-folders, bottom of the recursion.
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
-    if ($children) {
-        foreach ($children as $child) {
-            $copied += pg_explorer_copy_folder((int) $child['folder_id'], $new_folder_id, $user, $errors, $created, $depth + 1);
-        }
+    foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
+        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1);
     }
 
     return $copied;
+}
+
+// The ids of the subfolder rows a folder copy takes along: all but $hidden,
+// other people's direct-message folders. They stay behind without a word,
+// as the listing does not show that they exist. Pure.
+function pg_explorer_copy_child_ids($children, $hidden)
+{
+    $ids = is_array($children) ? array_map('intval', array_column($children, 'folder_id')) : array();
+
+    return array_values(array_diff($ids, $hidden));
 }
 
 // Archives: the backup browser, zip creation and zip extraction.
