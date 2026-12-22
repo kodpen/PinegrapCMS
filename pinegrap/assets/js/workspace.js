@@ -1283,6 +1283,48 @@
     // with the session's current token (assets/js/pg_token_retry.js); a refusal of the session itself
     // reaches the caller, which keeps what was typed.
     function api(action, data, options) {
+        if (/_save$/.test(action) && !(options && options.keepalive)) {
+            return apiSave(action, data);
+        }
+
+        return apiSend(action, data, options);
+    }
+
+    // The latest save of each action, while on its way and for a moment after
+    // it was stored: {body, answer}.
+    var saves = {};
+    var SAVE_AGAIN_MS = 1000;
+
+    // The second press of a double click takes the first one's answer: sent
+    // again, it would make a second record. The answer can come between the
+    // two, before the window has closed. A save that differs is a new one,
+    // and a refused one can be sent again at once.
+    function apiSave(action, data) {
+        var body = JSON.stringify(data || {});
+        var last = saves[action];
+
+        if (last && (last.body === body)) {
+            return last.answer;
+        }
+
+        var mine = { body: body, answer: null };
+
+        function done() {
+            if (saves[action] === mine) {
+                delete saves[action];
+            }
+        }
+
+        saves[action] = mine;
+        mine.answer = apiSend(action, data);
+        mine.answer.then(function () {
+            setTimeout(done, SAVE_AGAIN_MS);
+        }, done);
+
+        return mine.answer;
+    }
+
+    function apiSend(action, data, options) {
         var panelToken = window.pgPanelToken;
 
         if (!panelToken) {
@@ -7958,6 +8000,10 @@
         });
     }
 
+    var OFFCANVAS_FORMS = ['ws-task-drawer', 'ws-channel-form', 'ws-guest-form', 'ws-share-form', 'ws-forward', 'ws-forward-note',
+        'ws-group-form', 'ws-poll-form', 'ws-thread-edit', 'ws-event-form', 'ws-meeting-transfer', 'ws-approval-form',
+        'ws-mail-reply', 'ws-wa-reply', 'ws-mail-compose', 'ws-mail-my-settings', 'ws-plan-drawer', 'ws-status-form'];
+
     function offcanvas(id, title) {
         var existing = document.getElementById(id);
 
@@ -7985,7 +8031,29 @@
         });
         pgUI.drawer.on(node, 'hidden', function () {
             document.body.classList.remove('ws-drawer-open');
+            node.inert = false;
         });
+
+        // On its way out it takes no more presses: a double click on a
+        // button that saves and closes would save again.
+        pgUI.drawer.on(node, 'hide', function (event) {
+            Promise.resolve().then(function () {
+                node.inert = !event.defaultPrevented && node.open;
+            });
+        });
+
+        // A drawer that makes or changes something with its own button asks
+        // before its cross, Escape or a press beside it drops a typed text.
+        // The task page saves its fields one by one; only New task is a form.
+        if (window.pgFormKeeper && (OFFCANVAS_FORMS.indexOf(id) !== -1)) {
+            window.pgFormKeeper.guardWindow(node, {
+                ui: pgUI.drawer,
+                ask: function () {
+                    return ask(t('window_close_unsaved'), t('window_close_discard'), true);
+                },
+                when: (id === 'ws-task-drawer') ? function () { return node.classList.contains('ws-tr-new'); } : null
+            });
+        }
 
         return node;
     }
@@ -8007,6 +8075,10 @@
             }
 
             return;
+        }
+
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.windowDone(node);
         }
 
         if (then) {
@@ -37448,6 +37520,10 @@
             return current && (current.access === 'owner' || current.access === 'edit' || !current.id);
         }
 
+        // The last save did not reach the server or was refused: the one sent
+        // as the page is left would fare no better.
+        var unreached = false;
+
         function save(force) {
             clearTimeout(saveTimer);
 
@@ -37467,6 +37543,7 @@
 
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
+                unreached = false;
 
                 var wasNew = !note.id;
 
@@ -37502,6 +37579,7 @@
                 return (dirty && note === current) ? save() : null;
             }).catch(function (error) {
                 saving = null;
+                unreached = true;
 
                 if (note === current) {
                     dirty = true;
@@ -37568,8 +37646,13 @@
         }
 
         // What was typed in the last second still reaches the server when the
-        // page is left.
-        window.addEventListener('beforeunload', function () {
+        // page is left; after a save that failed, leaving asks first.
+        window.addEventListener('beforeunload', function (event) {
+            if (current && dirty && unreached && editable()) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+
             if (current && dirty && editable() && navigator.sendBeacon) {
                 var data = payload(false);
                 data.action = 'ws_note_save';

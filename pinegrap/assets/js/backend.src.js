@@ -1629,6 +1629,12 @@ $(document).ready(function () {
             }
         });
 
+        // A send another script stopped after this guard counted it
+        // (pg_form_keeper.js): the next press is a first one.
+        window.pgSubmitGuardForget = function (el) {
+            pg_sent.delete(el);
+        };
+
         // Back to this page from the history: everything on it can be sent
         // again.
         window.addEventListener('pageshow', function (e) {
@@ -13668,6 +13674,9 @@ var pgSettingsModal = (function () {
 
     function working() { return busy > 0; }
 
+    // For the page's leave question (assets/js/pg_form_keeper.js).
+    function unsaved() { return dirty; }
+
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
     // descendants only, so asking the dialog for .pg-sm found nothing.
@@ -15352,6 +15361,10 @@ var pgSettingsModal = (function () {
      */
     function load(key, place, after) {
 
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.know();
+        }
+
         // Tapping a second category before the first arrives is a normal
         // thing to do on a slow link. Both requests run, but only the newest
         // one is allowed to paint -- otherwise the pane can end up showing a
@@ -15818,13 +15831,39 @@ window.pgCodeEditorReady = function (markup, done) {
         if (asking) {
             asking.then(function (yes) {
                 if (yes) {
-                    send(button);
+                    sendSignedIn(button);
                 }
             });
             return;
         }
 
-        send(button);
+        sendSignedIn(button);
+    }
+
+
+    /**
+     * Sends the pane once the person is known to be signed in still, with
+     * the form token of the sign-in in force. Signed out, or cut off, the
+     * pane stays as it is and a dialog says why.
+     */
+    function sendSignedIn(button) {
+
+        if (!window.pgFormKeeper || working()) {
+            send(button);
+            return;
+        }
+
+        busy++;
+        setDirty(dirty);
+
+        window.pgFormKeeper.maySend(function () { save(button); }).then(function (yes) {
+            busy--;
+            setDirty(dirty);
+
+            if (yes) {
+                send(button);
+            }
+        });
     }
 
 
@@ -15951,8 +15990,9 @@ window.pgCodeEditorReady = function (markup, done) {
 
         }).fail(function (xhr) {
 
+            // What was typed is only in this pane: the page is not loaded
+            // again over it.
             notice(complaint(xhr), true);
-            expired(xhr);
 
         }).always(function () {
 
@@ -16599,7 +16639,7 @@ window.pgCodeEditorReady = function (markup, done) {
     }
 
 
-    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
+    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh, unsaved: unsaved };
 })();
 
 

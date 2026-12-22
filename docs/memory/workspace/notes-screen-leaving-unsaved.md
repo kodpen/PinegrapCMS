@@ -15,6 +15,9 @@ description: My Notes keeps the open note while its save fails (savedToLeave() b
 ## And deleting another note?
 - `removeNote()` stops the pending save timer only when the deleted note is the open one; deleting another note from its row's ⋯ leaves the open note's save to run.
 
+## And leaving the page?
+- What was typed in the last second is sent as the page goes (`sendBeacon`). After a save that failed (`unreached`) the browser asks first.
+
 ## Why?
 - Typed words were lost: `save()` resolved on a failure, so the caller opened the next note and the first one showed its old text again (issue #13140, hunt #13138); fixed by #13154.
 
