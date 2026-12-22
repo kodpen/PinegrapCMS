@@ -1,6 +1,6 @@
 ---
 name: import-contacts-hunt
-description: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean, what is open
+description: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
 module: contact_import
 ---
 
@@ -25,8 +25,4 @@ module: contact_import
 ## What was left as it is?
 - An export brought back warns that `mail_status` is not a known heading: true, the bounce state is not imported.
 
-## What is open?
-- A file without an Opt In column makes contacts opted in (the column's default). Decision parts 136 and 239 leave import out: issue #17746.
-- A row that says no does not opt out the other contacts with the same address, which the contact form and the API do: issue #17747.
-
-Related: docs/memory/core/contact-import-cells.md, docs/memory/core/csv-import-feedback.md, docs/memory/core/contact-import-group-joins.md
+Related: docs/memory/core/contact-import-opt-in.md, docs/memory/core/contact-import-cells.md, docs/memory/core/csv-import-feedback.md, docs/memory/core/contact-import-group-joins.md

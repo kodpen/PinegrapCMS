@@ -10696,6 +10696,7 @@
     "These columns name no field of the form and were left out: {var:1}": "Bu sütunlar formun hiçbir alanına karşılık gelmiyor ve dışarıda bırakıldı: {var:1}",
     "These columns were not recognised and were left out: {var:1}": "Şu sütunlar tanınmadı ve dışarıda bırakıldı: {var:1}",
     "These connections stopped working; the features that use them wait until they are connected again.": "Bu bağlantılar çalışmayı durdurdu; kullanan özellikler yeniden bağlanana kadar bekler.",
+    "These contacts agreed to receive commercial messages": "Bu kişiler ticari ileti almayı kabul etti",
     "These could not be deleted (the web server may not remove them, or they are in use): {var:1}": "Şunlar silinemedi (web sunucusunun silme izni yok ya da kullanımdalar): {var:1}",
     "These days shape the nightly plan of when each product runs out and how many to order.": "Bu günler, her ürünün ne zaman biteceğini ve kaç adet sipariş edileceğini hesaplayan gece planını belirler.",
     "These design files were not copied because this site already uses their names: {var:1}.": "Bu sitede adları zaten kullanıldığı için şu tasarım dosyaları kopyalanmadı: {var:1}.",
