@@ -2870,6 +2870,7 @@ function pg_order_charged_discount($discount, $subtotal)
 // if product no longer exists or is disabled and also updating order item prices.
 function update_order_item_prices()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
     // The order follows the visitor's market; its lines are priced in it.
     pg_market_cart_sync();
     // get all order items for this order
@@ -2878,6 +2879,10 @@ function update_order_item_prices()
                 order_items.id as id,
 
                 order_items.offer_id,
+
+                order_items.product_name,
+
+                products.short_description,
 
                 products.id as product_id,
 
@@ -2922,6 +2927,7 @@ function update_order_item_prices()
             // Otherwise a product was not found for order item (an admin recently deleted product),
             // or product is now disabled, so remove order item from cart.
         } else {
+            pg_cart_gone_line_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_items[$key]);
             remove_order_item($order_items[$key]['id']);
         }
     }
@@ -10749,6 +10755,14 @@ function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_of
 
 function check_quantity($liveform)
 {
+    // Every cart and checkout page comes here first: the shopper reads which
+    // lines left the cart because their product can no longer be sold, now or
+    // in an earlier request that priced the cart.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    pg_cart_take_gone_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    foreach (pg_cart_gone_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $gone_notice) {
+        $liveform->add_notice($gone_notice);
+    }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
 

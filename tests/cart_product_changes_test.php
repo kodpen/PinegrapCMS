@@ -1,0 +1,70 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A product that changed while it was in a cart
+ * (includes/fn/cart_product_changes.php, its callers in
+ * includes/fn/ecommerce.php, submit_order.php and shopping_cart.php): taken
+ * off sale, deleted, its minimum quantity, its shipping, its item code or the
+ * product it requires changed before the order was placed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+}
+
+// The body of a function, or the part of a file between two markers.
+function cart_product_changes_test_between($file, $from, $to)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	$start = strpos($source, $from);
+	$end = ($start !== false) ? strpos($source, $to, $start + strlen($from)) : false;
+
+	return ($end !== false) ? substr($source, $start, $end - $start) : '';
+}
+
+// The pricing of the cart dropped the line of a product taken off sale
+// without a word, often in a request that shows no page. Its name waits for
+// the next cart or checkout page, which says it once.
+function test_cart_product_changes_gone_line_is_named_once()
+{
+	$session = $_SESSION ?? null;
+	$_SESSION = array('ecommerce' => array('order_id' => 7));
+
+	pg_cart_gone_line_keep(7, array('product_name' => '20G', 'short_description' => 'Chair <b>'));
+	pg_cart_gone_line_keep(7, array('product_name' => '20G', 'short_description' => 'Chair <b>'));
+	pg_cart_gone_line_keep(7, array('product_name' => 'OLD-1', 'short_description' => null));
+	pg_cart_gone_line_keep(7, array('product_name' => '', 'short_description' => null));
+
+	$notices = pg_cart_gone_line_notices(7);
+	pg_assert_same(3, count($notices), 'each product once');
+	pg_assert_contains('Chair &lt;b&gt;', $notices[0], 'by its name, escaped');
+	pg_assert_contains('OLD-1', $notices[1], 'a deleted product by the name the line kept');
+	pg_assert_contains(lang('an item'), $notices[2], 'a line without a name');
+	pg_assert_same(array(), pg_cart_gone_line_notices(7), 'told once');
+
+	pg_cart_gone_line_keep(7, array('product_name' => '20G'));
+	pg_assert_same(array(), pg_cart_gone_line_notices(8), 'not on another cart');
+
+	$_SESSION = $session;
+}
+
+function test_cart_product_changes_gone_line_callers()
+{
+	$prices = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function update_order_item_prices()', "\n}\n");
+	$keep = strpos($prices, 'pg_cart_gone_line_keep(');
+	pg_assert_true($keep !== false && $keep < strpos($prices, 'remove_order_item('), 'the pricing keeps the name first');
+
+	$check = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function check_quantity($liveform)', '$order_items = db_items(');
+	pg_assert_contains('pg_cart_take_gone_lines(', $check, 'the check every cart page starts with takes gone lines off');
+	pg_assert_contains('$liveform->add_notice($gone_notice);', $check, 'and says so');
+}
