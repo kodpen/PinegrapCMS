@@ -8,7 +8,7 @@ module: software_languages
 - `includes/fn/software_languages.php` (2026.11.0). `pg_software_language_catalog()` is the shipped list: code => own name (`English`, `Türkçe`, `Deutsch`, `Español`), direction (`ltr`/`rtl`), first day of the week (0 Sunday, 1 Monday).
 - `pg_software_languages()` gives the offered ones: the catalogue cut to codes the ENUM can store and whose wording is on disk (`includes/local/<code>/*.json` or `<code>.json`; English needs none). A folder outside the catalogue is not offered.
 - A new panel language is one catalogue line plus its wording; nothing else names a language one by one.
-- German (`de`, #12200) and Spanish (`es`, PRNUM) joined in 2026.11.0; wording, figures, top-up: [[lang-pack-german]], [[lang-pack-spanish]].
+- German (`de`, #12200) and Spanish (`es`, #17547) joined in 2026.11.0; wording, figures, top-up: [[lang-pack-german]], [[lang-pack-spanish]].
 
 ## What did the owner decide, and what comes next?
 - Owner (2026-11-27, poll 247): "Önce düzenek ve Almanca": first this mechanism, then German; his yes covered the ENUM's widening and nothing else in the schema (`workflow/decisions-made-product-118.md`).

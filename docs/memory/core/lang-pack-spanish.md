@@ -5,7 +5,7 @@ module: software_languages
 ---
 
 ## Since when is Spanish offered?
-- 2026.11.0 (PRNUM): `es` is a line of `pg_software_language_catalog()` with its own name "Español", left to right, week from Monday ([[software-languages]]).
+- 2026.11.0 (#17547): `es` is a line of `pg_software_language_catalog()` with its own name "Español", left to right, week from Monday ([[software-languages]]).
 - Its wording is `includes/local/es/<shard>.json`, written in eight steps (#17478 to #17490), terms from [[lang-pack-spanish-terms]].
 
 ## How complete is it, and how are later keys added?
