@@ -56,22 +56,36 @@ function dark_card_edge_test_seen_without()
 	return array();
 }
 
-function dark_card_edge_test_shadows()
+// The ring in front of each shadow of a look in dark mode. A list's rows
+// cover an inner ring: Pill and Layered, whose list lines are transparent,
+// draw it around the list. The lists of the others have a line that shows
+// (Playful's reads the card's shadow, ring and all).
+function dark_card_edge_test_rings($key)
 {
-	return array('--pg-card-shadow', '--pg-card-shadow-hover', '--pg-list-shadow', '--pg-menu-shadow');
+	$line  = '0 0 0 1px var(--bs-border-color-translucent), ';
+	$lists = array('pill' => $line, 'layered' => $line, 'playful' => 'inset ' . $line);
+	return array(
+		'--pg-card-shadow'       => 'inset ' . $line,
+		'--pg-card-shadow-hover' => 'inset ' . $line,
+		'--pg-menu-shadow'       => 'inset ' . $line,
+		'--pg-list-shadow'       => isset($lists[$key]) ? $lists[$key] : '',
+	);
 }
 
 function test_dark_card_edge_borderless_looks_draw_a_ring_in_dark_mode()
 {
-	$ring = 'inset 0 0 0 1px var(--bs-border-color-translucent), ';
 	foreach (dark_card_edge_test_looks() as $key) {
 		$own  = dark_card_edge_test_block($key, ":root,\n[data-bs-theme]");
 		$dark = array_merge($own, dark_card_edge_test_block($key, '[data-bs-theme=dark]'));
-		foreach (dark_card_edge_test_shadows() as $name) {
-			pg_assert_same($ring . dark_card_edge_test_value($own, $name), dark_card_edge_test_value($dark, $name), $key . ': the ring stands once in front of ' . $name . ' in dark mode');
-			unset($own[$name], $dark[$name]);
+		foreach (dark_card_edge_test_rings($key) as $name => $ring) {
+			pg_assert_same($ring . dark_card_edge_test_value($own, $name), dark_card_edge_test_value($dark, $name), $key . ': ' . $name . ' in dark mode');
 		}
+		$own  = array_diff_key($own, dark_card_edge_test_rings($key));
+		$dark = array_diff_key($dark, dark_card_edge_test_rings($key));
 		pg_assert_same($own, $dark, $key . ': the dark block changes nothing beside the four shadows');
+		if (dark_card_edge_test_rings($key)['--pg-list-shadow'] === '') {
+			pg_assert_true(strpos($own['--pg-card-border-color'], 'rgba(var(--bs-emphasis-color-rgb)') === 0, $key . ': a list without a ring has a line of its own');
+		}
 	}
 }
 
@@ -82,7 +96,10 @@ function test_dark_card_edge_a_light_section_keeps_the_looks_own_shadows()
 		$dark = dark_card_edge_test_block($key, '[data-bs-theme=dark]', $dark_at);
 		$light = dark_card_edge_test_block($key, '[data-bs-theme=light]', $light_at);
 		pg_assert_same(array_keys($dark), array_keys($light), $key . ': the light block restores what the dark block sets');
-		pg_assert_same(array_intersect_key($own, $dark), $light, $key . ': the light block holds the look\'s own shadows');
+		ksort($light);
+		$kept = array_intersect_key($own, $dark);
+		ksort($kept);
+		pg_assert_same($kept, $light, $key . ': the light block holds the look\'s own shadows');
 		pg_assert_true($own_at < $dark_at && $dark_at < $light_at, $key . ': the light block stands last');
 	}
 }
