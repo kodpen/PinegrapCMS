@@ -37,25 +37,25 @@
 
 [data-bs-theme=dark] {
     --bs-primary-text-emphasis: #7ca1f3;
-    --bs-primary-bg-subtle: #07142f;
-    --bs-primary-border-subtle: #163b8d;
-    --pg-primary-fg: #6e97f2;
-    --pg-primary-fg-rgb: 110, 151, 242;
-    --pg-primary-hover-rgb: 139, 172, 244;
+    --bs-primary-bg-subtle: #263550;
+    --bs-primary-border-subtle: #2b4477;
+    --pg-primary-fg: #769df2;
+    --pg-primary-fg-rgb: 118, 157, 242;
+    --pg-primary-hover-rgb: 145, 177, 245;
     --pg-primary-line: #3b73ed;
     --pg-primary-line-rgb: 59, 115, 237;
-    --bs-link-color: #6e97f2;
-    --bs-link-color-rgb: 110, 151, 242;
-    --bs-link-hover-color: #8bacf4;
-    --bs-link-hover-color-rgb: 139, 172, 244;
+    --bs-link-color: #769df2;
+    --bs-link-color-rgb: 118, 157, 242;
+    --bs-link-hover-color: #91b1f5;
+    --bs-link-hover-color-rgb: 145, 177, 245;
     --bs-focus-ring-color: rgba(81, 130, 239, 0.3);
     --pg-primary-focus-border: #6692f1;
-    --bs-secondary-text-emphasis: #9199a5;
-    --bs-secondary-bg-subtle: #0e1115;
-    --bs-secondary-border-subtle: #2b333f;
-    --pg-secondary-fg: #929aa6;
-    --pg-secondary-fg-rgb: 146, 154, 166;
-    --pg-secondary-hover-rgb: 167, 174, 184;
+    --bs-secondary-text-emphasis: #9ca3ae;
+    --bs-secondary-bg-subtle: #32373d;
+    --bs-secondary-border-subtle: #434952;
+    --pg-secondary-fg: #98a0ab;
+    --pg-secondary-fg-rgb: 152, 160, 171;
+    --pg-secondary-hover-rgb: 173, 179, 188;
     --pg-secondary-line: #75808f;
     --pg-secondary-line-rgb: 117, 128, 143;
 }

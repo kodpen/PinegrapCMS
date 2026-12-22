@@ -760,11 +760,14 @@ function pg_readable_ink_on($hex)
     return (_pg_theme_contrast($rgb, array(255, 255, 255)) >= 4.5) ? '#fff' : '#18181b';
 }
 
-// $c moved toward white (or black) until it reads at $ratio on $bg.
-function _pg_theme_readable($c, $bg, $ratio, $toward_white)
+// $c moved toward white (or black) until it reads at $ratio on $bg. With
+// $written the shade is measured as the stylesheet writes it, in whole
+// numbers: rounding alone can take a shade just at the ratio below it.
+function _pg_theme_readable($c, $bg, $ratio, $toward_white, $written = false)
 {
     for ($i = 0; $i <= 20; $i++) {
         $try = $toward_white ? _pg_theme_tint($c, $i * 0.05) : _pg_theme_shade($c, $i * 0.05);
+        if ($written) $try = _pg_theme_rgb(_pg_theme_hex($try));
         if (_pg_theme_contrast($try, $bg) >= $ratio) return $try;
     }
     return $toward_white ? array(255, 255, 255) : array(0, 0, 0);
@@ -780,10 +783,11 @@ function _pg_theme_role($role, $c)
 {
     $white   = array(255, 255, 255);
     $ink     = array(17, 24, 39);
-    // Bootstrap's dark body-tertiary surface, the lighter of the two dark
-    // surfaces a design puts text and buttons on (the body is #212529): what
-    // reads on it reads on the body too.
-    $dark_bg = array(43, 48, 53);
+    // Bootstrap's dark body, and its dark body-tertiary surface, the lighter
+    // of the two dark surfaces a design puts text and buttons on: what reads
+    // on it reads on the body too.
+    $dark_body = array(33, 37, 41);
+    $dark_bg   = array(43, 48, 53);
 
     // Text on the colour: white wherever it reads at 4.5:1, else whichever
     // of white and ink reads better.
@@ -795,12 +799,11 @@ function _pg_theme_role($role, $c)
     $very_dark = _pg_theme_luminance($c) < 0.02;
     $hover  = ($on_white && !$very_dark) ? _pg_theme_shade($c, 0.15) : _pg_theme_tint($c, $very_dark ? 0.12 : 0.15);
     $active = ($on_white && !$very_dark) ? _pg_theme_shade($c, 0.2)  : _pg_theme_tint($c, $very_dark ? 0.18 : 0.2);
-    // The dark-mode shades of a near-black colour are worked out from a
-    // lifted copy, or they vanish into the dark background.
+    // The dark-mode emphasis text of a near-black colour is worked out from a
+    // lifted copy, or it takes many steps to leave the dark background.
     $cd = $very_dark ? _pg_theme_tint($c, 0.3) : $c;
 
     $fg_light = _pg_theme_readable($c, $white, 4.5, false);
-    $fg_dark  = _pg_theme_readable(_pg_theme_tint($c, 0.3), $dark_bg, 4.5, true);
     // A colour under 3:1 on white is too pale to be seen there as a line: the
     // outline of an outline button, the ring of a focused control and the
     // range thumb are drawn in its readable shade on a white page. On the
@@ -811,6 +814,16 @@ function _pg_theme_role($role, $c)
     // dark to be seen there as a line, and an outline button read as loose
     // text. Such a colour draws its lines lifted toward white to 3:1.
     $line_dark = (_pg_theme_contrast($c, $dark_bg) >= 3) ? $c : _pg_theme_readable($c, $dark_bg, 3, true);
+    // The subtle background is a fifth of that line in the dark body, so it is
+    // lighter than the page: a shade of the colour itself was darker than the
+    // body and read as a hole. Its border is two fifths of the same line.
+    $subtle_dark = _pg_theme_rgb(_pg_theme_hex(_pg_theme_mix($dark_body, $line_dark, 0.2)));
+    $border_dark = _pg_theme_mix($dark_body, $line_dark, 0.4);
+    // The colour as text (links, .text-primary) stands on that background and
+    // on the tertiary surface: it is lifted for whichever of them is lighter.
+    $fg_bg    = (_pg_theme_luminance($subtle_dark) > _pg_theme_luminance($dark_bg)) ? $subtle_dark : $dark_bg;
+    $fg_dark  = _pg_theme_readable(_pg_theme_tint($c, 0.3), $fg_bg, 4.5, true, true);
+    $emphasis_dark = _pg_theme_readable(_pg_theme_tint($cd, 0.4), $subtle_dark, 4.5, true, true);
 
     $light = array(
         '--bs-' . $role                     => _pg_theme_hex($c),
@@ -826,9 +839,9 @@ function _pg_theme_role($role, $c)
         '--pg-' . $role . '-active'         => _pg_theme_hex($active),
     );
     $dark = array(
-        '--bs-' . $role . '-text-emphasis'  => _pg_theme_hex(_pg_theme_tint($cd, 0.4)),
-        '--bs-' . $role . '-bg-subtle'      => _pg_theme_hex(_pg_theme_shade($cd, 0.8)),
-        '--bs-' . $role . '-border-subtle'  => _pg_theme_hex(_pg_theme_shade($cd, 0.4)),
+        '--bs-' . $role . '-text-emphasis'  => _pg_theme_hex($emphasis_dark),
+        '--bs-' . $role . '-bg-subtle'      => _pg_theme_hex($subtle_dark),
+        '--bs-' . $role . '-border-subtle'  => _pg_theme_hex($border_dark),
         '--pg-' . $role . '-fg'             => _pg_theme_hex($fg_dark),
         '--pg-' . $role . '-fg-rgb'         => _pg_theme_rgb_list($fg_dark),
         '--pg-' . $role . '-hover-rgb'      => _pg_theme_rgb_list(_pg_theme_tint($fg_dark, 0.2)),

@@ -17,8 +17,8 @@ module: design_themes
 
 ## What was left as it is?
 - `.text-bg-primary` on anything but a badge (a card, a band) gets no edge.
-- `--bs-<role>-bg-subtle` is darker than the dark body for 67 of the 68 built-in colours (Ink & Sand #06080a): alerts and `.bg-primary-subtle` read as a hole.
-- Pill and Layered cards have no border, and their shadow is 1 to 3 of 255 levels on the dark body: no edge there.
+- The subtle backgrounds (alerts, `.bg-primary-subtle`) take no edge: they are lighter than the dark page (`design-theme-dark-subtle.md`).
+- A card's edge on a dark page is drawn by the looks (`looks/*.css`).
 
 ## What guards it?
 - `tests/design_themes_catalog_test.php`: the fill stays the brand colour, each border and ring of `bridge.css` reads the edge, and no ring has a fallback.
