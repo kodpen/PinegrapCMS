@@ -118,11 +118,26 @@
         });
     }
 
-    // The one selected layer Follow may move: as Record's, and not a video.
+    // The group a run's id names ('group:<gid>', keyTarget()); '' for a layer.
+    function groupOfKey(id) {
+        return (String(id).indexOf('group:') === 0) ? String(id).slice(6) : '';
+    }
+
+    // What Follow may move: as Record's (one layer or a picked group, whose
+    // keys are the group's own), never a video, and never a group holding
+    // a video: the clip being followed would move with it.
     Editor.prototype.followLayer = function () {
         var l = this.recLayer();
 
-        return (l && (l.type !== 'video')) ? l : null;
+        if (!l || (l.type === 'video')) {
+            return null;
+        }
+
+        if (groupOfKey(l.id) && this.selected().some(function (m) { return m.type === 'video'; })) {
+            return null;
+        }
+
+        return l;
     };
 
     // Whether Follow is offered over the object: the Animate tool, a layer
@@ -528,18 +543,23 @@
 
     // The samples so far as the layer's keys, unthinned; the pill's share.
     Editor.prototype.followShow = function (f) {
-        var l = this.layer(f.id), samples = M.followSamples(f.start, f.clip, f.from, f.points, f.size.k), old = M.keyList(f.start), last;
+        var samples = M.followSamples(f.start, f.clip, f.from, f.points, f.size.k), old = M.keyList(f.start), last;
 
-        if (!l || !samples.length) {
+        if (!samples.length) {
             return;
         }
 
         last = samples[samples.length - 1].t;
-        l.anim = Object.assign({}, l.anim || {}, { keys: old.filter(function (k) { return (k.t < f.from - 5) || (k.t > last + 5); }).concat(samples.map(function (s) {
+
+        // The layer's keys, or a picked group's (recPut()).
+        if (!this.recPut(f.id, old.filter(function (k) { return (k.t < f.from - 5) || (k.t > last + 5); }).concat(samples.map(function (s) {
             var was = M.keyAt({ anim: { keys: old } }, s.t) || { scale: 1, rot: 0, opacity: 1 };
 
             return { t: s.t, x: s.x, y: s.y, scale: was.scale, rot: was.rot, opacity: was.opacity, ease: 'linear' };
-        })).sort(function (a, b) { return a.t - b.t; }) });
+        })).sort(function (a, b) { return a.t - b.t; }))) {
+            return;
+        }
+
         this.layersDirty = true;
         this.time = this.motionStart() + last;
         this.applyMotion();
@@ -553,7 +573,7 @@
     // time the patch was lost at, or null when the span was read through;
     // why the tracker's reason.
     Editor.prototype.followFinish = function (f, lostAt, why) {
-        var res, l, samples = M.followSamples(f.start, f.clip, f.from, f.points, f.size.k);
+        var res, l, gid = groupOfKey(f.id), samples = M.followSamples(f.start, f.clip, f.from, f.points, f.size.k);
 
         f.stats.total = now() - f.stats.started;
         this.followStats = f.stats;
@@ -563,17 +583,28 @@
         // the thinned keys when there is a move to keep.
         this.doc = (samples.length > 1) ? M.clone(f.before) : f.before;
         this.layersDirty = true;
-        l = this.layer(f.id);
+        l = gid ? null : this.layer(f.id);
 
-        if (l && (samples.length > 1)) {
-            res = M.followApply(f.start, samples, f.end, f.px);
-            l.anim = Object.assign({}, f.start.anim || {}, { keys: res.keys });
+        if ((gid || l) && (samples.length > 1)) {
+            if (gid) {
+                // One motion for every member: the group's own keys.
+                this.doc.layers = M.groupRecordApply(this.doc.layers, gid, samples, f.end, f.px).layers;
+            } else {
+                res = M.followApply(f.start, samples, f.end, f.px);
+                l.anim = Object.assign({}, f.start.anim || {}, { keys: res.keys });
+            }
+
             this.history.push(f.before, null);
             this.settleDirty();
         }
 
         this.time = this.motionStart() + f.from;
-        this.sel = [f.id];
+
+        // A group's members stay picked.
+        if (!gid) {
+            this.sel = [f.id];
+        }
+
         this.motionTab = 'keys';
         this.render();
 
