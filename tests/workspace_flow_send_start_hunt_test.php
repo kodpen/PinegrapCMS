@@ -49,3 +49,17 @@ function test_workspace_flow_send_start_hunt_event_number_is_not_kept()
 	pg_assert_contains("\$payload + array('_event' => (int) \$event_id . '-' . \$now)", pg_test_function_source('ws_events_start'));
 	pg_assert_contains('ws_flow_anchor_start_key($row, ', pg_test_function_source('ws_flow_anchor_start'));
 }
+
+// A merged customer's last order moved to the contact that stays: the run
+// that order started counts, whichever contact its key names.
+function test_workspace_flow_send_start_hunt_no_order_after_a_merge()
+{
+	$now = 100 * 86400;
+	$last = array(4 => array('id' => 50, 'order_number' => 'A1', 'order_date' => $now - 31 * 86400));
+
+	pg_assert_same(1, count(ws_flow_no_order_pick($last, array(), array(), 30, $now, 10)));
+	pg_assert_same(array(), ws_flow_no_order_pick($last, array(), array('noorder:9:50'), 30, $now, 10), 'started for the contact merged away');
+	pg_assert_same(1, count(ws_flow_no_order_pick($last, array(), array('noorder:4:49', 'noorder:50:7'), 30, $now, 10)), 'another order starts again');
+	pg_assert_contains('ws_flow_no_order_started_where(', pg_test_function_source('ws_flow_no_order_scan'));
+	pg_assert_same("start_key LIKE 'noorder:%' AND SUBSTRING_INDEX(start_key, ':', -1) IN ('50','7')", ws_flow_no_order_started_where(array(50, 7)));
+}

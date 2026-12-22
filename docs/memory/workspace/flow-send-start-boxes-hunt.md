@@ -5,6 +5,7 @@ description: Bug hunt of the boxes a flow starts and reaches people with (2026-1
 
 ## What was fixed?
 - One start, two runs: a request that died after its flow started left the start to be carried out again by a new anchor run, whose number was the key, so a second run sent everything twice. `ws_flow_anchor_start_key()`: `event:<number>-<second queued>` (the payload's `_event`, given by `ws_events_start()`, never kept in the run), `at:<anchor>:<time due>`, else `sched:<anchor run>` (a join, by hand, a chain).
+- A customer who stopped ordering was started again after their contact was merged: the key names the contact, and a merge gives the order to the one that stays. The scan now looks for the last order in the keys (`ws_flow_no_order_started_where()`).
 - Tests: `tests/workspace_flow_send_start_hunt_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-overview.md
