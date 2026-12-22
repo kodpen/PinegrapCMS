@@ -697,7 +697,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'h-100 p-4 rounded-4 border text-center', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'mx-auto mb-3',
-                            $portrait(lang('Can Öztürk'), 128), lang('Photo')),
+                            $portrait(lang('Can Öztürk'), 128), lang('Photo'), array('width' => '64', 'height' => '64')),
                         $heading('h2', lang('Can Öztürk'), 'h6 mb-0', $bind('full_name')),
                         $para(lang('Mountain Operations Manager'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(
