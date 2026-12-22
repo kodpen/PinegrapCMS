@@ -28,6 +28,7 @@ pg_cron_start_wait(dirname(__FILE__));
 require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
 // must come from a signed-in manager, the same gate the scheduled jobs
@@ -53,8 +54,9 @@ if (email_campaign_job_enabled() == false) {
 }
 
 // While maintenance mode holds, campaigns wait (pg_cron_waits()): no
-// recipient is claimed and no run recorded, and a campaign that fell due
-// meanwhile goes out on the first run after it.
+// recipient is claimed and no run recorded. A campaign that fell due
+// meanwhile goes out on the first run after it, a bulk one more than a day
+// late is held (pg_email_campaigns_hold_late()).
 pg_cron_wait_for_maintenance('email_campaign_job');
 
 // if the number of e-mails to be sent is defined, then use that value
@@ -91,6 +93,11 @@ db(
             OR
             NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");
+
+// After a standstill: a bulk campaign more than a day late waits for a
+// person, and a message set to go before an event that has begun is closed.
+pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
+pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
 // Mail merge and footer for one recipient: everything that happens between
 // reading the recipient and handing the message to email(). Returns the
