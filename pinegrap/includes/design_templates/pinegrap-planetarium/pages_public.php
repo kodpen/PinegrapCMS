@@ -384,7 +384,7 @@ $map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $a
         $el('div', 'mb-4', lang('Search'), array(
             $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
                 array('_attrs' => array($attr('for', 'plm-map-q')))),
-            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'plm-map-q', '_attrs' => array(
+            $el('input', 'form-control mb-2', lang('Search Box'), array(), array('id' => 'plm-map-q', '_attrs' => array(
                 $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
             ))),
         )),
