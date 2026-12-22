@@ -181,12 +181,12 @@ function test_workspace_overview_due_reads_today_apart_from_the_overdue()
 	$filters = ws_home_due_filters('2026-03-01', 6);
 
 	pg_assert_same(
-		array('scope' => 'mine', 'status' => 'open', 'from' => '2026-03-01', 'to' => '2026-03-01', 'limit' => 6),
+		array('scope' => 'mine', 'status' => 'open', 'today' => '2026-03-01', 'from' => '2026-03-01', 'to' => '2026-03-01', 'limit' => 6),
 		$filters['today'],
 		'the ones due today are read on their own, so overdue ones never take their places'
 	);
 	pg_assert_same(
-		array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'to' => '2026-02-28', 'limit' => 6),
+		array('scope' => 'mine', 'status' => 'open', 'today' => '2026-03-01', 'from' => '0001-01-01', 'to' => '2026-02-28', 'limit' => 6),
 		$filters['overdue'],
 		'the overdue ones up to yesterday, an undated 0000-00-00 task left out by the first day'
 	);
@@ -248,11 +248,11 @@ function test_workspace_overview_coming_up_reads_dated_tasks_first()
 
 	pg_assert_same(
 		array(
-			array('scope' => 'mine', 'status' => 'open', 'priority' => 'hot', 'soon' => 7, 'limit' => 5),
-			array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'limit' => 10),
-			array('scope' => 'mine', 'status' => 'open', 'limit' => 10),
+			array('scope' => 'mine', 'status' => 'open', 'today' => '2026-03-01', 'priority' => 'hot', 'soon' => 7, 'limit' => 5),
+			array('scope' => 'mine', 'status' => 'open', 'today' => '2026-03-01', 'from' => '0001-01-01', 'limit' => 10),
+			array('scope' => 'mine', 'status' => 'open', 'today' => '2026-03-01', 'limit' => 10),
 		),
-		ws_home_coming_filters(),
+		ws_home_coming_filters('2026-03-01'),
 		'the pressing ones, then the dated ones by their day (an undated 0000-00-00 task sorts before every date), then any'
 	);
 }

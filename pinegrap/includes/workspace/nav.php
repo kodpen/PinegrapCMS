@@ -340,7 +340,7 @@ function ws_side_payload($viewer, $screen)
         'draft'    => array('site' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php', 'me' => (int) $viewer['id']),
         // The reader's open tasks due today or before, on My Tasks (the
         // number Today's "Today and overdue" card counts).
-        'tasks_due' => ws_tasks_due_counts((int) $viewer['id'])['due'],
+        'tasks_due' => ws_tasks_due_counts((int) $viewer['id'], ws_task_reader_today())['due'],
         'nav'      => $nav,
         'titles'   => ws_nav_group_titles(),
         'notices'  => $places['sum'],

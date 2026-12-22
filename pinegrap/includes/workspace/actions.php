@@ -2930,7 +2930,7 @@ function ws_handle_action($action, $request)
                 // after something changed there (a task made, finished or
                 // moved) and every half minute.
                 if (!empty($request['due']) && ws_enabled()) {
-                    $out['tasks_due'] = ws_tasks_due_counts((int) $viewer['id'])['due'];
+                    $out['tasks_due'] = ws_tasks_due_counts((int) $viewer['id'], ws_task_reader_today())['due'];
                 }
 
                 // The person's new inbox lines, for the sound when one is
@@ -6593,7 +6593,7 @@ function ws_handle_action($action, $request)
                 // The Workspace list's count of tasks due today or before
                 // (as ws_side_payload() and ws_sync count it), so a task
                 // finished on My Tasks no longer counts there.
-                'tasks_due'      => ws_tasks_due_counts((int) $viewer['id'])['due'],
+                'tasks_due'      => ws_tasks_due_counts((int) $viewer['id'], ws_task_reader_today())['due'],
             ));
 
         case 'ws_board':

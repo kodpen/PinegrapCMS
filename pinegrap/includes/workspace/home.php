@@ -40,7 +40,9 @@ function ws_home($viewer, $table_ids = array())
     $person = ws_people(array($me));
     $today = date('Y-m-d');
 
-    $counts = ws_tasks_due_counts($me, $today);
+    // The tasks read the person's own day, as My Tasks does.
+    $tasks_day = ws_task_reader_today();
+    $counts = ws_tasks_due_counts($me, $tasks_day);
 
     $timeline = ws_timeline($viewer, ws_timeline_filters(array()), null, 5);
 
@@ -50,7 +52,7 @@ function ws_home($viewer, $table_ids = array())
 
     // Coming up, the pressing first: urgent and high tasks due within a week
     // (or overdue) lead, the rest follow by their due date, the undated last.
-    $coming = ws_home_coming_filters();
+    $coming = ws_home_coming_filters($tasks_day);
     $hot = ws_tasks_list($viewer, $coming[0]);
     $tasks = array();
     $shown = array();
@@ -65,8 +67,8 @@ function ws_home($viewer, $table_ids = array())
     // Due today or before, as the my-day route reads them (api_day.php):
     // the ones due today always among the six shown, the card tells how
     // many more there are.
-    $due_filters = ws_home_due_filters($today, 6);
-    $due = ws_home_due_pick(array_merge(ws_tasks_list($viewer, $due_filters['today']), ws_tasks_list($viewer, $due_filters['overdue'])), $today, 6);
+    $due_filters = ws_home_due_filters($tasks_day, 6);
+    $due = ws_home_due_pick(array_merge(ws_tasks_list($viewer, $due_filters['today']), ws_tasks_list($viewer, $due_filters['overdue'])), $tasks_day, 6);
 
     // The pressing ones as the urgent list of My Tasks counts them (urgent
     // and high, due within a week or overdue), not only the five shown.
@@ -74,7 +76,7 @@ function ws_home($viewer, $table_ids = array())
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
         WHERE t.status IN ('todo', 'doing', 'waiting') AND t.priority IN ('urgent', 'high') AND " . ws_task_live_sql('t') . "
         AND t.due_date IS NOT NULL AND t.due_date > '0000-00-00'
-        AND t.due_date <= '" . e(date('Y-m-d', strtotime('+7 days'))) . "'");
+        AND t.due_date <= '" . e(ws_tasks_soon_last_day(7, $tasks_day)) . "'");
 
     // The unread messages and mentions of the joined channels, as the
     // sidebar counts them.
@@ -138,11 +140,12 @@ function ws_home($viewer, $table_ids = array())
  * An undated task stored as 0000-00-00 sorts before every date, so the
  * dated read starts at the first day, or such tasks took the five places.
  *
+ * @param string $today Y-m-d, the reader's day; '' is the site's
  * @return array[] ws_tasks_list() filters
  */
-function ws_home_coming_filters()
+function ws_home_coming_filters($today = '')
 {
-    $base = array('scope' => 'mine', 'status' => 'open');
+    $base = array('scope' => 'mine', 'status' => 'open', 'today' => (string) $today);
 
     return array(
         $base + array('priority' => 'hot', 'soon' => 7, 'limit' => 5),
@@ -164,7 +167,7 @@ function ws_home_coming_filters()
  */
 function ws_home_due_filters($today, $max)
 {
-    $base = array('scope' => 'mine', 'status' => 'open');
+    $base = array('scope' => 'mine', 'status' => 'open', 'today' => (string) $today);
     $limit = max(1, (int) $max);
     // Noon UTC keeps the day arithmetic off any daylight saving change.
     $yesterday = gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') - 86400);

@@ -35,7 +35,7 @@ function test_workspace_my_tasks_screen_ws_tasks_answers_the_due_count()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_true((bool) preg_match("/case 'ws_tasks':(.*?)case 'ws_board':/s", $source, $match), 'the ws_tasks case is found');
-	pg_assert_contains("'tasks_due'      => ws_tasks_due_counts((int) \$viewer['id'])['due']", $match[1], 'the count the side list and ws_sync use');
+	pg_assert_contains("'tasks_due'      => ws_tasks_due_counts((int) \$viewer['id'], ws_task_reader_today())['due']", $match[1], 'the count the side list and ws_sync use');
 }
 
 function test_workspace_my_tasks_screen_hands_the_count_to_the_side_list()

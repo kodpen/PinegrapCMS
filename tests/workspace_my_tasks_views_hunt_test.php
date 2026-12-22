@@ -53,3 +53,29 @@ function test_workspace_my_tasks_views_hunt_list_reads_as_many_as_a_board()
 {
 	pg_assert_contains("'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,", workspace_my_tasks_views_hunt_test_ws_tasks());
 }
+
+// The count beside My Tasks' name and Today's "Today and overdue" card read
+// the site's day while the list's groups read the reader's own: a person in
+// another time zone saw "Today 1" and no count.
+function test_workspace_my_tasks_views_hunt_due_count_reads_the_readers_day()
+{
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	pg_assert_same(2, substr_count($actions, "ws_tasks_due_counts((int) \$viewer['id'], ws_task_reader_today())['due']"), 'ws_sync and ws_tasks');
+	pg_assert_same(2, substr_count($actions, 'ws_tasks_due_counts('), 'and no other');
+	pg_assert_contains("ws_tasks_due_counts((int) \$viewer['id'], ws_task_reader_today())['due']", pg_test_function_source('ws_side_payload'));
+
+	$home = pg_test_function_source('ws_home');
+
+	pg_assert_contains('$tasks_day = ws_task_reader_today();', $home);
+	pg_assert_contains('ws_tasks_due_counts($me, $tasks_day)', $home);
+	pg_assert_contains('ws_home_due_filters($tasks_day, 6)', $home);
+	pg_assert_contains('ws_home_coming_filters($tasks_day)', $home);
+	pg_assert_contains('ws_tasks_soon_last_day(7, $tasks_day)', $home, 'the pressing ones, as My Tasks counts them');
+
+	foreach (array(ws_home_due_filters('2026-12-22', 6), ws_home_coming_filters('2026-12-22')) as $reads) {
+		foreach ($reads as $filters) {
+			pg_assert_same('2026-12-22', $filters['today'] ?? null, 'the rows say Today and overdue on the same day');
+		}
+	}
+}
