@@ -201,6 +201,28 @@ function test_assistant_own_plans_times_left_out_are_said()
 	pg_assert_same(array('', array()), ws_ai_own_plans_coming(array('repeat_frequency' => '') + $row, array(), time()), 'a plan that does not repeat');
 }
 
+// The tool's answer is cut at 12,000 characters: the plans that fit are
+// told whole and the rest counted, never one cut in its middle.
+function test_assistant_own_plans_list_fits_the_answer()
+{
+	$lines = array();
+
+	for ($i = 1; $i <= 40; $i++) {
+		$lines[] = array('id' => $i, 'title' => 'Plan "' . $i . '"', 'note' => str_repeat("\"a\"\n", 60));
+	}
+
+	$kept = ws_ai_own_plans_fit($lines);
+	pg_assert_true((count($kept) > 5) && (count($kept) < 40), 'some of them');
+	pg_assert_same(array_slice($lines, 0, count($kept)), $kept, 'the first ones, whole');
+
+	$message = ws_ai_tool_message('c1', array('note' => str_repeat('n', 250), 'days' => '2026-12-22 to 2027-03-22', 'more' => '33 more: read fewer days.',
+		'plans' => pg_ai_data_block('my_plans', (string) json_encode($kept, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))));
+	pg_assert_false(strpos($message['content'], '[cut]') !== false, 'the answer holds them');
+
+	pg_assert_same(WS_AI_OWN_PLANS_MAX, count(ws_ai_own_plans_fit(array_fill(0, 70, array('id' => 1)))), 'never more than the most');
+	pg_assert_same(1, count(ws_ai_own_plans_fit(array(array('note' => str_repeat('x', 20000))))), 'the first one always');
+}
+
 // "Remember": a channel reading the talk gets no answer from the first
 // one given after a plan was read on; the person's own lines stay.
 function test_assistant_own_plans_left_out_of_a_channel_read()

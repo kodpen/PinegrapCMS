@@ -41,6 +41,12 @@ if (!defined('WS_AI_OWN_PLANS_MAX')) {
     define('WS_AI_OWN_PLANS_MAX', 60);
 }
 
+// The most characters the plans of one answer take, as they are sent: a
+// tool's answer is cut at 12,000 (ws_ai_tool_message()).
+if (!defined('WS_AI_OWN_PLANS_CHARS')) {
+    define('WS_AI_OWN_PLANS_CHARS', 11000);
+}
+
 if (!defined('WS_AI_OWN_PLANS_NOTE')) {
     define('WS_AI_OWN_PLANS_NOTE', 300);
 }
@@ -318,6 +324,32 @@ function ws_ai_own_plans_coming($plan, $skips, $now)
 }
 
 /**
+ * The first of these lines that one answer holds, at least one. Pure.
+ *
+ * @param array[] $lines ws_ai_own_plans_line()
+ * @return array[]
+ */
+function ws_ai_own_plans_fit($lines)
+{
+    $kept = array();
+    $size = 0;
+
+    foreach (array_slice((array) $lines, 0, WS_AI_OWN_PLANS_MAX) as $line) {
+        // The list is a text inside the answer's JSON: written twice.
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $size += mb_strlen((string) json_encode((string) json_encode($line, $flags), $flags));
+
+        if ($kept && ($size > WS_AI_OWN_PLANS_CHARS)) {
+            break;
+        }
+
+        $kept[] = $line;
+    }
+
+    return $kept;
+}
+
+/**
  * Runs the tool: the asker's own plans as a data block, or why they cannot
  * be read. A request that got one keeps the mark own_plans_read.
  *
@@ -380,9 +412,11 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
 
         $told['days'] = date('Y-m-d', $span[0]) . ' to ' . date('Y-m-d', $span[1] - 1);
 
-        if (count($lines) > WS_AI_OWN_PLANS_MAX) {
-            $told['more'] = (count($lines) - WS_AI_OWN_PLANS_MAX) . ' more: read fewer days.';
-            $lines = array_slice($lines, 0, WS_AI_OWN_PLANS_MAX);
+        $kept = ws_ai_own_plans_fit($lines);
+
+        if (count($lines) > count($kept)) {
+            $told['more'] = (count($lines) - count($kept)) . ' more plans on these days are not here: read fewer days.';
+            $lines = $kept;
         }
     }
 
