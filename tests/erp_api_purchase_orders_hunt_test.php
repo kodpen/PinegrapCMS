@@ -77,3 +77,19 @@ function test_erp_api_purchase_orders_invoice_data_holds_what_is_left()
 	pg_assert_same(9, $data['purchase_order_id']);
 	pg_assert_same(0, strpos($data['notes'], "Ring first\n"), 'the order\'s notes, then its number');
 }
+
+// The loser of the order's row lock answered 422 with the writer's words,
+// which a client reads as its own data being wrong.
+function test_erp_api_purchase_orders_lost_race_is_a_409()
+{
+	$update = erp_api_purchase_orders_hunt_body('api_purchase_orders.php', 'erp_api_purchase_orders_update');
+	$invoice = erp_api_purchase_orders_hunt_body('api_purchase_orders.php', 'erp_api_purchase_orders_invoice');
+
+	foreach (array(array($update, 'purchase_order_not_editable'), array($invoice, 'purchase_order_not_invoiceable')) as $case) {
+		$after = (string) strstr($case[0], 'api_dry_run_stop(');
+		$again = strpos($after, "'" . $case[1] . "'");
+
+		pg_assert_true($again !== false, $case[1] . ' is asked again after a refused write');
+		pg_assert_true(($again !== false) && ($again < strpos($after, 'api_fail_validation(')), $case[1] . ' before the 422');
+	}
+}

@@ -509,6 +509,11 @@ function erp_api_purchase_orders_update($params)
     $saved = erp_purchase_order_save($data, (int) $order['id'], erp_api_owner()['id']);
 
     if (empty($saved['success'])) {
+        // Goods came in against it, or it was cancelled, meanwhile.
+        if (!erp_purchase_order_editable(erp_api_purchase_order_for_write((int) $order['id']))) {
+            api_fail(409, 'purchase_order_not_editable', lang('Only an open or sent purchase order can be changed.'));
+        }
+
         api_fail_validation((string) $saved['error'], erp_api_document_field((string) $saved['field'], array('due_date' => 'expected_date')));
     }
 
@@ -575,6 +580,13 @@ function erp_api_purchase_orders_invoice($params)
     $made = erp_purchase_order_to_invoice((int) $order['id'], erp_api_owner()['id']);
 
     if (empty($made['success'])) {
+        // Another request drafted what was left, or cancelled it, meanwhile.
+        $now = erp_api_purchase_order_for_write((int) $order['id']);
+
+        if (($refusal = erp_purchase_order_invoice_refusal($now, erp_purchase_order_order_progress($now))) !== '') {
+            api_fail(409, 'purchase_order_not_invoiceable', $refusal);
+        }
+
         api_fail_validation((string) $made['error'], 'id');
     }
 
