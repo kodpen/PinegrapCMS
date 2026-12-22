@@ -27,4 +27,4 @@ description: add_calendar_event.php and edit_calendar_event.php draw and check t
 
 ## How are repeating instances dated?
 - `pg_calendar_event_recurrence_dates($start_date, $n, $type, $days, $month_type)` is pure (tests in `tests/calendar_event_form_test.php`): instance number => 'Y-m-d'. Day repeats run only on the chosen weekdays and stop when none is chosen; a missing day of the month becomes the month's last day; a monthly "day of the week" on the fifth week means the last week.
-- `includes/fn/calendar.php` still carries three older copies of the same walk (calendar output, location availability, event lookup); they were left as they are.
+- The function is in `includes/fn/calendar.php`, where the calendar and the room check use it too (`calendar-repeat-walk.md`).
