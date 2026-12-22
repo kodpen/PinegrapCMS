@@ -86,7 +86,10 @@ function test_starter_twitter_footer_is_social_icons()
 		pg_assert_true(strpos($footer, 'http') === false && strpos($footer, '<script') === false, $dump . ': no outside request');
 
 		$sql = (string) pg_test_read_source(pg_test_starter_path($dump, 'sql.sql'));
-		pg_assert_true(strpos($sql, "(205,'twitter-feed','" . starter_twitter_sql_escape($footer) . "','yes',") !== false, $dump . ': the dump ships the step\'s footer byte for byte');
+
+		// The shipped dump names its icon links as well (starter_focus_names_test.php).
+		$sql = (string) preg_replace('/ aria-label=\\\\"[^"]*"/', '', $sql);
+		pg_assert_true(strpos($sql, "(205,'twitter-feed','" . starter_twitter_sql_escape($footer) . "','yes',") !== false, $dump . ': the dump ships the step\'s footer byte for byte, the names aside');
 	}
 }
 
