@@ -674,6 +674,7 @@ function test_returns_carrier_with_code()
 	pg_assert_same(array('carrier' => 'yurtici', 'carrier_code' => 'YK-123'), pg_return_carrier_with_code('Yurtiçi Kargo', $codes));
 	pg_assert_same(array('carrier' => 'CITY couriers', 'carrier_code' => 'C-7'), pg_return_carrier_with_code('CITY couriers', $codes), 'the text as sent, the code in any letter case');
 	pg_assert_same(array('carrier' => 'ÖZEL İŞ KARGO', 'carrier_code' => 'OZ-1'), pg_return_carrier_with_code('ÖZEL İŞ KARGO', array('Özel iş Kargo' => 'OZ-1')), 'Turkish capitals');
+	pg_assert_same(array('carrier' => 'Öz Kargo', 'carrier_code' => 'OZ-OWN'), pg_return_carrier_with_code('Öz Kargo', array('Oz Kargo' => 'OZ-NEW', 'Öz Kargo' => 'OZ-OWN')), 'its own spelling before one that only reads the same');
 	pg_assert_same(array('carrier' => 'aras', 'carrier_code' => ''), pg_return_carrier_with_code('aras', $codes), 'never another carrier\'s code');
 	pg_assert_same(array('carrier' => '', 'carrier_code' => ''), pg_return_carrier_with_code('', array('' => 'X')), 'no carrier, no code');
 	pg_assert_same(array('carrier' => 'aras', 'carrier_code' => ''), pg_return_carrier_with_code('aras', null));
