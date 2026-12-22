@@ -62,7 +62,7 @@ function test_auto_dialog_form_values_keep_the_insert_and_update_order()
 
 function test_auto_dialog_form_screens_use_shared_helpers()
 {
-	foreach (array('add_auto_dialog.php' => 'null', 'edit_auto_dialog.php' => '(string) $id') as $file => $id) {
+	foreach (array('add_auto_dialog.php' => 'null', 'edit_auto_dialog.php' => '(string) $id, $auto_dialog') as $file => $id) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/auto_dialog_form.php', $source, $file . ' loads the helpers');
