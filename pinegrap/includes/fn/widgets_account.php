@@ -2068,8 +2068,10 @@ function _pg_acct_staff_url($staff_page_id)
 // refer yet, pg_referral_account_html()) with flags has_referral and
 // can_refer; section requests (the member's support requests, each linking
 // to its signed page, pg_support_request_account_html()) with flag
-// has_requests; section volunteering (the member's volunteer programmes:
-// next shifts, shifts for them, documents, pg_volunteer_account_html()) with
+// has_requests, the same rows feeding the list account.requests
+// (pg_support_request_account_shown()); section volunteering (the member's
+// volunteer programmes: next shifts, shifts for them, documents,
+// pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
 // the account.volunteering list's rows). 'bookings': the booking lists' rows
 // (pg_booking_customer_view_rows()); 'subscriptions'
@@ -2392,13 +2394,19 @@ function pg_acct_part($section)
                 )),
             ), $badges));
     };
+    // Between two parts of the small line, its own spaces in it.
+    $sep = function () {
+        return pg_sw_part_el('span', '', lang('Separator'), array('text' => ' · '));
+    };
     if ($section === 'tickets') {
         return array(pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
             array('_bindings' => array('eo_visible_if' => 'has_tickets')), array($list('account.tickets', array(
                 $row(lang('Order'), '__tickets_url', $bound('span', 'fw-semibold', lang('Events and products'), '__tickets_events'), array(
                     pg_sw_part_sentence('span', '', lang('Order number'), '#{var:1}', '__tickets_order_no'),
-                    pg_sw_part_sentence('span', '', lang('Order date'), '· {var:1}', '__tickets_order_date'),
-                    pg_sw_part_sentence('span', '', lang('Number of tickets'), '· {var:1}', '__tickets_count_label'),
+                    $sep(),
+                    $bound('span', '', lang('Order date'), '__tickets_order_date'),
+                    $sep(),
+                    $bound('span', '', lang('Number of tickets'), '__tickets_count_label'),
                 ), $tones('', '__tickets_state_label', '__tickets_tone', array('success', 'secondary'))),
             )))));
     }
@@ -2407,9 +2415,10 @@ function pg_acct_part($section)
             array('_bindings' => array('eo_visible_if' => 'has_requests')), array($list('account.requests', array(
                 $row(lang('Request'), '__request_url', $bound('span', 'fw-semibold', lang('Subject'), '__request_subject'), array(
                     $bound('span', '', lang('Request number'), '__request_number'),
-                    pg_sw_part_sentence('span', '', lang('Date of the last answer'), '· ' . lang('Last answer {var:1}'), '__request_last_answer',
+                    $sep(),
+                    pg_sw_part_sentence('span', '', lang('Date of the last answer'), lang('Last answer {var:1}'), '__request_last_answer',
                         $when('__request_last_answer', 'not_empty')),
-                    pg_sw_part_el('span', '', lang('Not answered yet'), array_merge(array('text' => '· ' . lang('Not answered yet')),
+                    pg_sw_part_el('span', '', lang('Not answered yet'), array_merge(array('text' => lang('Not answered yet')),
                         $when('__request_last_answer', 'empty'))),
                 ), $tones('', '__request_state_label', '__request_tone', array('success', 'warning', 'secondary'))),
             )))));

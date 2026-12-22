@@ -55888,13 +55888,17 @@ const StyleDesigner = (function () {
                     ])
                 ].concat(badges));
         };
+        // Between two parts of the small line, its own spaces in it.
+        var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
         if (section === 'tickets') {
             return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
                 list('account.tickets', [
                     row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
                         _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
-                        _sdPartSentence('span', '', _sdT('Order date'), '· {var:1}', '__tickets_order_date'),
-                        _sdPartSentence('span', '', _sdT('Number of tickets'), '· {var:1}', '__tickets_count_label')
+                        sep(),
+                        bound('span', '', _sdT('Order date'), '__tickets_order_date'),
+                        sep(),
+                        bound('span', '', _sdT('Number of tickets'), '__tickets_count_label')
                     ], tones('', '__tickets_state_label', '__tickets_tone', ['success', 'secondary']))
                 ])
             ])];
@@ -55904,9 +55908,10 @@ const StyleDesigner = (function () {
                 list('account.requests', [
                     row(_sdT('Request'), '__request_url', bound('span', 'fw-semibold', _sdT('Subject'), '__request_subject'), [
                         bound('span', '', _sdT('Request number'), '__request_number'),
-                        _sdPartSentence('span', '', _sdT('Date of the last answer'), '· ' + _sdT('Last answer {var:1}'), '__request_last_answer',
+                        sep(),
+                        _sdPartSentence('span', '', _sdT('Date of the last answer'), _sdT('Last answer {var:1}'), '__request_last_answer',
                             _sdPartWhen('__request_last_answer', 'not_empty')),
-                        _sdPartEl('span', '', _sdT('Not answered yet'), Object.assign({ text: '· ' + _sdT('Not answered yet') },
+                        _sdPartEl('span', '', _sdT('Not answered yet'), Object.assign({ text: _sdT('Not answered yet') },
                             _sdPartWhen('__request_last_answer', 'empty')))
                     ], tones('', '__request_state_label', '__request_tone', ['success', 'warning', 'secondary']))
                 ])
