@@ -323,3 +323,54 @@ function test_panel_open_overnight_dashboard_turns_the_day()
 		'zone' => '2026-12-22',
 	), $r, 'what is asked when the day turns');
 }
+
+// Screens that held a copy of the token they were drawn with: an offer, the
+// product screen's photos and options, a file picker's upload and a Data
+// table's cell go out once more with the session's token.
+function test_panel_open_overnight_screens_with_a_copy_of_the_token()
+{
+	$offer = panel_overnight_function(panel_overnight_source('assets/js/offer_editor.js'), 'api', '    ');
+	$product = panel_overnight_source('assets/js/product_builder.js');
+	$with = panel_overnight_function($product, 'formToken', '    ') . panel_overnight_function($product, 'withToken', '    ') . panel_overnight_function($product, 'postAction', '    ');
+	$cell = panel_overnight_function(panel_overnight_source('assets/js/workspace_wtable_grid.js'), 'post', '    ');
+	$picker = panel_overnight_source('assets/js/pg_picker.js');
+	$upload = substr($picker, (int) strpos($picker, '    Picker.prototype.sendFile = '));
+	$upload = substr($upload, 0, (int) strpos($upload, "    // A stored file joins its folder's tiles"));
+
+	$r = panel_overnight_node('window.pgPanelToken.hold(function (token) { window.software_token = token; }); window.software_token = "old"; var root = window, t = function (k) { return k; };'
+		. 'var D = { token: "old" }, C = { api_url: "api.php" }, cfg = { token: "old" }, config = { token: "old", url: "w", table: 1 }, texts = { error: "failed" };'
+		. 'var FormData = function () { var d = this.d = {}; this.append = this.set = function (k, v) { d[k] = String(v); }; };'
+		// The Data tables screen answers a stale token with an error page.
+		. 'var fetch = function (url, options) { var b = (typeof options.body === "string") ? JSON.parse(options.body) : options.body.d; sent.push(url + ":" + b.token);'
+		. '  return Promise.resolve({ json: function () { return (b.token === "new") ? Promise.resolve({ status: "success", ok: true }) : ((url === "w") ? Promise.reject(new Error("html")) : Promise.resolve({ status: "error", code: "token", message: "stale" })); } }); };'
+		. 'var $ = { Deferred: function () { var res, rej, p = new Promise(function (a, b) { res = a; rej = b; }); return { resolve: res, reject: function (e) { rej(e); return { promise: function () { return p; } }; }, promise: function () { return p; } }; },'
+		. '  post: function (url, b) { sent.push(url + ":" + b.token); return Promise.resolve((b.token === "new") ? { id: 7 } : { error: "stale", code: "token" }); } }, label = t;'
+		. 'root.FormData = FormData; root.XMLHttpRequest = function () { var self = this, on = {}; this.upload = { addEventListener: function () {} }; this.open = this.setRequestHeader = function () {}; this.addEventListener = function (n, f) { on[n] = f; };'
+		. '  this.send = function (form) { sent.push("picker:" + form.d.token); var ok = form.d.token === "new"; self.status = ok ? 200 : 403; self.responseText = JSON.stringify(ok ? { item: { id: 3 } } : { error: "stale", code: "token" }); setTimeout(on.load, 1); }; };'
+		. 'var conf = function () { return { token: "old", endpoint: "picker.php" }; }, queryString = function () { return ""; }, refused = [];'
+		. 'var Picker = function () { this.rowRefused = function (row, message) { refused.push(message); }; };'
+		. 'var grid = { querySelector: function () { return null; } }, row = { dataset: { wsWtRow: "4" } }, state = { cell: { dataset: { wsWtCol: "2" } } };' . "\n"
+		. $offer . $with . $cell . "\n" . $upload . "\n"
+		. 'var old = function () { window.software_token = "old"; }, picker = new Picker(), out = {}, file = { name: "a.png" };'
+		. 'var said = function (p) { return p.then(function (a) { return a; }, function (e) { return { failed: String((e && e.message) || e) }; }); };'
+		. '(async function () { out.offer = (await said(api({ type: "offer_save" }))).status; old(); out.option = (await said(postAction({ action: "add" }))).id; old();'
+		. ' out.cell = (await said(post(row, state, "x"))).ok; old(); out.file = (await said(picker.sendFile(file, 1, {}))) ; out.sent = sent.slice(); signedIn = false; old();'
+		. ' out.ended = [(await said(api({ type: "offer_save" }))).code, (await said(postAction({}))).failed, (await said(post(row, state, "x"))).message, await said(picker.sendFile(file, 1, {})), refused]; console.log(JSON.stringify(out)); })();');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'offer' => 'success',
+		'option' => 7,
+		'cell' => true,
+		'file' => array('id' => 3),
+		'sent' => array('api.php:old', 'api.php:new', 'product_attribute_action.php:old', 'product_attribute_action.php:new', 'w:old', 'w:new', 'picker:old', 'picker:new'),
+		'ended' => array('session', 'ended', 'ended', null, array('ended')),
+	), $r, 'each is sent again with the renewed token, and says why when the sign-in ended');
+
+	pg_assert_contains("'code'  => 'token'", panel_overnight_source('product_attribute_action.php'), 'the options\' endpoint names the refusal');
+	pg_assert_contains("Reload the page and try again.'), 'code' => 'token')", panel_overnight_source('picker.php'), 'the picker\'s endpoint names the refusal');
+	pg_assert_same(0, preg_match('/token(?:\'|\"|):? ?[:,] ?cfg\.token/', $product), 'the product screen sends no copy');
+}

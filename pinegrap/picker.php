@@ -100,7 +100,7 @@ if ($request['request'] === 'upload') {
     }
 
     if (!pg_picker_token_valid($_SESSION['software']['token'] ?? '', $_POST['token'] ?? '')) {
-        pg_picker_respond(array('error' => lang('Your session expired. Reload the page and try again.')), 403);
+        pg_picker_respond(array('error' => lang('Your session expired. Reload the page and try again.'), 'code' => 'token'), 403);
     }
 }
 
