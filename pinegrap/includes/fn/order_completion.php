@@ -2257,7 +2257,9 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
     $rights = $row['rights'] ?? '';
     $expiration_date = $row['expiration_date'] ?? '';
 
-    if (pg_order_folder_access_extends($rights, $expiration_date)) {
+    // A product that only sets the start page names no folder: a row for
+    // folder 0 opened nothing and listed the buyer under My Private Users.
+    if (($private_folder > 0) && pg_order_folder_access_extends($rights, $expiration_date)) {
         // The row is replaced, not updated: there may be none.
         db(
             "DELETE FROM aclfolder

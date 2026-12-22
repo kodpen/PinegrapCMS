@@ -46,3 +46,14 @@ function test_product_access_membership_goes_to_the_account_s_contact()
 	pg_assert_same(7, pg_order_rights_contact_id('', '7'), 'a guest order renews its own contact');
 	pg_assert_same(0, pg_order_rights_contact_id(0, 0), 'a walk-in sale has none');
 }
+
+// A product that grants private access with only a start page has no folder:
+// it wrote an access row for folder 0, which opened nothing and put the
+// buyer among the private users of the Users list.
+function test_product_access_without_a_folder_writes_no_row()
+{
+	$source = pg_test_access_grants_function('pg_order_complete_line_folder_access');
+
+	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date)) {", $source);
+	pg_assert_true(strpos($source, "if (\$line['send_to_page'])") > strpos($source, 'INSERT INTO aclfolder'), 'the start page is still set');
+}
