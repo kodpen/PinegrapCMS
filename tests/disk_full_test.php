@@ -64,3 +64,35 @@ function test_disk_full_write_in_place()
 
 	pg_assert_same(array('rules.txt'), array_keys(pg_test_full_disk_clean($folder)), 'no cut-off new file is left');
 }
+
+// Web Server Rules on a full disk: the server's own rules stay as they were,
+// and a file that could not be created whole is not left there. The rules file
+// is one of the test's own (HTACCESS_FILE_PATH).
+function test_disk_full_server_rules_are_kept()
+{
+	$folder = pg_test_full_disk_folder();
+	$file = $folder . '/.htaccess';
+	$old = "# the site's own rules\nOptions -Indexes\n" . str_repeat("# a line kept by hand\n", 40);
+	$code = '$_SERVER["SERVER_SOFTWARE"] = "Apache"; define("PATH", "/"); define("SOFTWARE_DIRECTORY", "pinegrap"); define("HTACCESS_FILE_PATH", $argv[1]);'
+		. ' echo json_encode(pg_server_config_repair());';
+
+	file_put_contents($file, $old);
+	$answer = pg_test_full_disk_run($code, array($file), 2);
+
+	if ($answer !== null) {
+		pg_assert_same('error', is_array($answer) ? $answer['status'] : $answer, 'the operator is told');
+		pg_assert_true(file_get_contents($file) === $old, 'the stored rules are whole');
+
+		if (is_array($answer) && ($answer['backup'] !== '')) {
+			@unlink($answer['backup']);
+			@rmdir(dirname($answer['backup']));
+		}
+
+		unlink($file);
+		$answer = pg_test_full_disk_run($code, array($file), 2);
+		pg_assert_same('error', is_array($answer) ? $answer['status'] : $answer, 'a new file: the operator is told');
+		pg_assert_false(file_exists($file), 'no cut-off rules file is left');
+	}
+
+	pg_test_full_disk_clean($folder);
+}
