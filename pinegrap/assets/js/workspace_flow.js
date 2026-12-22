@@ -1018,7 +1018,7 @@
         }
 
         if (node.kind === 'schedule') {
-            return config.date ? config.date + ' ' + (config.time || '') + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
+            return config.date ? config.date.split('-').reverse().join('.') + ' ' + (config.time || '') + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
         }
 
         if (node.kind === 'event') {

@@ -247,7 +247,7 @@ function pg_visitors_sources_stack(array $rows, array $labels)
  */
 function pg_visitors_sources_channel_table(array $rows, array $labels, $compare)
 {
-    $headings = array(lang('Channel'), array('label' => lang('Visits'), 'end' => true), array('label' => lang('Share'), 'end' => true));
+    $headings = array(lang('Channel'), array('label' => lang('Visits'), 'end' => true), array('label' => lang('Share of visits'), 'end' => true));
 
     if ($compare) {
         $headings[] = pg_visitors_change_heading();
