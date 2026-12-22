@@ -502,7 +502,7 @@ function ws_approval_guest_mail($approval, $guest, $url, $expires)
             : lang(array('string' => '{var:1} asks you to approve:', 'vars' => $asker_name)),
         (string) $approval['title'] . (($details !== '') ? "\n\n" . $details : ''),
         lang('To approve or reject it, open this link:') . "\n" . $url,
-        lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => date('d.m.Y H:i', (int) $expires))),
+        lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
     );
 
     $properties = array(
@@ -591,12 +591,12 @@ function ws_approval_guest_view($token, $count = true)
         'title'    => (string) $approval['title'],
         'details'  => ws_approval_guest_details_html($message['body']),
         'asker'    => ws_person_name($approval['created_by']),
-        'closes'   => ((int) $approval['closes_at'] > 0) ? date('d.m.Y H:i', (int) $approval['closes_at']) : '',
-        'expires'  => date('d.m.Y H:i', (int) $guest['expires_at']),
+        'closes'   => ((int) $approval['closes_at'] > 0) ? pg_short_time_text($approval['closes_at']) : '',
+        'expires'  => pg_short_time_text($guest['expires_at']),
         'name'     => (string) $guest['name'],
         'decision' => (string) $guest['decision'],
         'note'     => (string) $guest['note'],
-        'decided'  => ((int) $guest['decided_at'] > 0) ? date('d.m.Y H:i', (int) $guest['decided_at']) : '',
+        'decided'  => ((int) $guest['decided_at'] > 0) ? pg_short_time_text($guest['decided_at']) : '',
         'outcome'  => $outcomes[(string) $approval['outcome']] ?? '',
     );
 }

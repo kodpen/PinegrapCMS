@@ -1219,7 +1219,7 @@ function ws_polls_map($message_ids, $viewer)
             'anonymous'  => $anonymous,
             'closed'     => $closed,
             'closes_at'  => (int) $poll['closes_at'],
-            'closes'     => ((int) $poll['closes_at'] > 0) ? date('d.m.Y H:i', (int) $poll['closes_at']) : '',
+            'closes'     => ((int) $poll['closes_at'] > 0) ? pg_short_time_text($poll['closes_at']) : '',
             'closed_on'  => $closed ? ws_time_label($poll['closed_at']) : '',
             'closed_at'  => (int) $poll['closed_at'],
             'voters'     => count($people_voted),

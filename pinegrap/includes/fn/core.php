@@ -3864,6 +3864,43 @@ function pg_time_format_code($time_format = null)
 
     return ($time_format === 'twenty_four_hours') ? 'H:i' : 'g:i A';
 }
+
+/**
+ * A stored time in digits, short enough for a row or a line of small print,
+ * in the site's date order and clock (Site Settings > General > Date and
+ * Time) and the site's time zone: '24.12.2026 16:00' with the day first and
+ * the 24-hour clock, '12/24/2026 4:00 PM' with the month first and the
+ * 12-hour clock. Plain text; get_absolute_time() writes the long form with
+ * the names of the day and the month.
+ *
+ * @param int         $timestamp
+ * @param string      $parts       'date_and_time', 'date_and_seconds', 'date',
+ *                                 'day' (no year), 'day_and_time' or 'time'
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format = null, $time_format = null)
+{
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
+    $day = ($date_format === 'month_day') ? 'm/d' : 'd.m';
+    $date = ($date_format === 'month_day') ? 'm/d/Y' : 'd.m.Y';
+    $clock = pg_time_format_code($time_format);
+
+    $patterns = array(
+        'date_and_time'    => $date . ' ' . $clock,
+        'date_and_seconds' => $date . ' ' . (($clock === 'H:i') ? 'H:i:s' : 'g:i:s A'),
+        'date'             => $date,
+        'day'              => $day,
+        'day_and_time'     => $day . ' ' . $clock,
+        'time'             => $clock,
+    );
+
+    return date($patterns[$parts] ?? $patterns['date_and_time'], (int) $timestamp);
+}
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.
 function pg_time_format_help($time_format = null)

@@ -122,7 +122,7 @@ function ws_agent_card_usage_high($windows, $report_at, $now)
 /**
  * The windows of a report as the card draws them: label, percent, reset
  * time in words, and the mark (ws_agent_card_window_high()). Pure but for
- * lang() and date().
+ * lang() and the site's date order and clock.
  *
  * @param array[] $windows ws_agent_report_windows()
  * @param int     $now     0 leaves the reset time out of the mark
@@ -139,7 +139,7 @@ function ws_agent_card_windows($windows, $now = 0)
             'label'     => (string) ($labels[$window['name']] ?? $window['name']),
             'percent'   => (int) $window['percent'],
             'resets_at' => (int) $window['resets_at'],
-            'resets'    => lang(array('string' => 'resets {var:1}', 'vars' => date('d.m H:i', (int) $window['resets_at']))),
+            'resets'    => lang(array('string' => 'resets {var:1}', 'vars' => pg_short_time_text($window['resets_at'], 'day_and_time'))),
             'high'      => ws_agent_card_window_high($window, $now),
         );
     }

@@ -106,7 +106,7 @@ foreach ($rows as $row) {
 
     // The last day the link works, as the screen shows it, is a date in an
     // Excel export; a quote with no end keeps its words.
-    $valid_until = pg_list_cell(h(((int) $row['valid_until'] > 0) ? date('d.m.Y', (int) $row['valid_until']) : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until']));
+    $valid_until = pg_list_cell(h(((int) $row['valid_until'] > 0) ? pg_short_time_text($row['valid_until'], 'date') : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until']));
     $valid_until = ((int) $row['valid_until'] > 0) ? pg_list_cell_export($valid_until, 'date', (int) $row['valid_until']) : $valid_until;
 
     // The quote's number opens it; Cancel and New link post the page's form.
@@ -120,7 +120,7 @@ foreach ($rows as $row) {
             'valid_until' => $valid_until,
             // The moment the quote was made carries its value for "Export
             // this view to Excel"; the maker's name is a column's subline.
-            'created' => pg_list_cell_export(pg_list_cell(h(date('d.m.Y H:i', (int) $row['created_at'])) . '<div class="small fg-secondary">' . h((string) $row['creator']) . '</div>', 'align-middle', array('data-pg-sort-value' => (int) $row['created_at'])), 'datetime', (int) $row['created_at'] ?: null),
+            'created' => pg_list_cell_export(pg_list_cell(h(pg_short_time_text($row['created_at'])) . '<div class="small fg-secondary">' . h((string) $row['creator']) . '</div>', 'align-middle', array('data-pg-sort-value' => (int) $row['created_at'])), 'datetime', (int) $row['created_at'] ?: null),
             'actions' => pg_list_cell($actions, 'align-middle text-end'),
         ),
     );

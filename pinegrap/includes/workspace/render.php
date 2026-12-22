@@ -1378,7 +1378,8 @@ function ws_plain_excerpt($viewer, $body, $length = 120, $neutral = false)
 }
 
 /**
- * A moment as the lists say it: the time today, "yesterday", the date after.
+ * A moment as the lists say it: the time today, "yesterday", the date after,
+ * in the site's date order and clock.
  *
  * @param int $timestamp
  * @return string
@@ -1395,27 +1396,29 @@ function ws_time_label($timestamp)
     $day = date('Y-m-d', $timestamp);
 
     if ($day === $today) {
-        return date('H:i', $timestamp);
+        return pg_short_time_text($timestamp, 'time');
     }
 
     if ($day === date('Y-m-d', strtotime('-1 day'))) {
-        return lang('Yesterday') . ' ' . date('H:i', $timestamp);
+        return lang('Yesterday') . ' ' . pg_short_time_text($timestamp, 'time');
     }
 
     if (date('Y', $timestamp) === date('Y')) {
-        return date('d.m H:i', $timestamp);
+        return pg_short_time_text($timestamp, 'day_and_time');
     }
 
-    return date('d.m.Y', $timestamp);
+    return pg_short_time_text($timestamp, 'date');
 }
 
 /**
- * A day as the planning screens say it: "Fri 26.09".
+ * A day as the planning screens say it, in the site's date order: "Fri 26.09"
+ * or "Fri 09/26", with the year "Fri 26.09.2025" or "Fri 09/26/2025".
  *
- * @param string $date Y-m-d
+ * @param string $date      Y-m-d
+ * @param bool   $with_year
  * @return string
  */
-function ws_day_label($date)
+function ws_day_label($date, $with_year = false)
 {
     $timestamp = strtotime((string) $date);
 
@@ -1425,7 +1428,7 @@ function ws_day_label($date)
 
     $names = ws_weekday_short_names();
 
-    return $names[(int) date('N', $timestamp)] . ' ' . date('d.m', $timestamp);
+    return $names[(int) date('N', $timestamp)] . ' ' . pg_short_time_text($timestamp, $with_year ? 'date' : 'day');
 }
 
 /**

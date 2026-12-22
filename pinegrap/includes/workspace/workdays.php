@@ -1727,7 +1727,7 @@ function ws_holidays_next_html($departments)
     $next = '';
 
     foreach (ws_holidays_next(8) as $item) {
-        $next .= '<li class="d-flex align-items-center gap-3"><span class="text-nowrap">' . h(ws_day_label($item[0])) . '.' . h(date('Y', strtotime($item[0]))) . '</span>'
+        $next .= '<li class="d-flex align-items-center gap-3"><span class="text-nowrap">' . h(ws_day_label($item[0], true)) . '</span>'
             . '<span class="ws-grow">' . h($item[1]) . '</span>'
             . ((int) $item[2] > 0 ? '<span class="pg-pill pg-tone-gray"><span class="text-truncate">' . ws_holidays_whom($departments, $item[2]) . '</span></span>' : '') . '</li>';
     }

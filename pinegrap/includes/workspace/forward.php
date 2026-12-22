@@ -480,7 +480,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
 
         $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
         $sender = $words['sender'];
-        $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . date('d.m.Y H:i', (int) $copy['source_created_at']) . $places[$place];
+        $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . pg_short_time_text($copy['source_created_at']) . $places[$place];
         $text = trim($words['text']);
 
         if ((string) $copy['file_name'] !== '') {
