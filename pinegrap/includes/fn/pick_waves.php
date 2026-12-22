@@ -116,10 +116,32 @@ function pg_pick_location_of($stored)
 }
 
 /**
+ * The condition that an order's money does not keep it from being picked and
+ * packed: it is paid, or it is cash on delivery and paid at the door
+ * (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
+ * (orders.gift_card_short). The waves, Pack and the units Pack counts as
+ * held all read it. Each argument is read from the site when null.
+ *
+ * @param bool|null $cod_on           pg_cod_event_on()
+ * @param bool|null $on_account_known orders.erp_on_account exists
+ * @param bool|null $short_known      pg_order_gift_card_short_ready()
+ * @return string
+ */
+function pg_pick_payment_ready_sql($cod_on = null, $on_account_known = null, $short_known = null)
+{
+    $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+    $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
+    $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
+
+    return ($cod_on ? 'NOT (' . pg_order_payment_waits_sql(true, $on_account_known) . ')' : 'orders.paid_at > 0')
+        . pg_order_gift_card_short_none_sql('orders', $short_known);
+}
+
+/**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
- * is complete or exported and paid (no part its gift cards left unpaid,
- * orders.gift_card_short), with a unit to send. Shipped, packed
+ * is complete or exported and paid or cash on delivery
+ * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here.
  *
  * @param array|null $ship_to_ids only these addresses, null for all
@@ -144,13 +166,21 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         ? "(SELECT MIN(map.account_id) FROM marketplace_order_map AS map WHERE map.order_id = orders.id)"
         : "0";
 
+    // An unpaid cash-on-delivery order counts its ship-by day from the day
+    // it was placed.
+    $cod_on = pg_cod_event_on();
+    $on_account_known = pg_schema_has('orders', 'erp_on_account');
+    $cod_columns = $cod_on ? "
+            orders.order_date,
+            " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
+
     $rows = db_items(
         "SELECT
             ship_tos.id AS ship_to_id,
             ship_tos.order_id,
             ship_tos.ship_date,
             orders.status,
-            orders.paid_at,
+            orders.paid_at," . $cod_columns . "
             orders.stock_location_id,
             shipping_methods.handle_days,
             shipping_methods.carrier,
@@ -170,7 +200,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         WHERE
             orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
             AND orders.status IN ('complete', 'exported')
-            AND orders.paid_at > 0" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . $where . "
+            AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where . "
         ORDER BY ship_tos.id");
 
     $out = array();
@@ -180,20 +210,21 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             continue;
         }
 
+        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'] ?? 0, !empty($row['cod']));
         $ship_date = ((string) $row['ship_date'] !== '' && (string) $row['ship_date'] !== '0000-00-00') ? (int) strtotime((string) $row['ship_date']) : 0;
 
         $out[] = array(
             'order_id' => (int) $row['order_id'],
             'ship_to_id' => (int) $row['ship_to_id'],
             'status' => (string) $row['status'],
-            'paid' => (int) $row['paid_at'] > 0,
+            'paid' => $payable_from > 0,
             'shipped' => !empty($row['tracked']) || (int) $row['shipped_units'] > 0,
             'packed' => !empty($row['packed']),
             'in_wave' => !empty($row['in_wave']),
             'carrier' => (string) $row['carrier'],
             'marketplace' => ((int) $row['marketplace'] > 0) ? (string) (int) $row['marketplace'] : '',
             'location_id' => pg_pick_location_of($row['stock_location_id']),
-            'ship_by' => pg_pick_ship_by($ship_date, (int) $row['paid_at'], (int) $row['handle_days']),
+            'ship_by' => pg_pick_ship_by($ship_date, $payable_from, (int) $row['handle_days']),
             'units' => (int) $row['units'],
         );
     }

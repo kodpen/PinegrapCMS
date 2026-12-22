@@ -99,3 +99,35 @@ function test_erp_overdue_slot_ordinary_days()
 		pg_assert_same('2026-11-01 09:00', date('Y-m-d H:i', erp_overdue_calendar_slot(strtotime('2026-11-02 08:00:00'), 9, false)), 'yesterday across a month');
 	});
 }
+
+// The job sends from midnight on, before the hour the dashboard's attempt
+// waits for: its digest is this period's, so the dashboard sends no second one.
+function test_erp_overdue_period_sent_by_the_job_before_the_hour()
+{
+	erp_overdue_notify_slot_test_in_berlin(function () {
+		$sent_at = strtotime('2026-11-02 00:05:00');
+
+		$tuesday = erp_overdue_calendar_slot(strtotime('2026-11-03 10:00:00'), 9, true);
+		pg_assert_true(erp_overdue_period_sent($sent_at, $tuesday), 'weekly: the job\'s Monday digest covers the week');
+
+		$monday = erp_overdue_calendar_slot(strtotime('2026-11-09 08:00:00'), 9, true);
+		pg_assert_true(erp_overdue_period_sent($sent_at, $monday), 'weekly: and still does next Monday before the hour');
+
+		$next = erp_overdue_calendar_slot(strtotime('2026-11-09 09:30:00'), 9, true);
+		pg_assert_false(erp_overdue_period_sent($sent_at, $next), 'weekly: the next week owes its own');
+
+		$today = erp_overdue_calendar_slot(strtotime('2026-11-02 10:00:00'), 9, false);
+		pg_assert_true(erp_overdue_period_sent($sent_at, $today), 'daily: the job\'s digest is the day\'s');
+	});
+}
+
+// A digest of the day before, however late, is the period before.
+function test_erp_overdue_period_not_sent_yet()
+{
+	erp_overdue_notify_slot_test_in_berlin(function () {
+		$slot = erp_overdue_calendar_slot(strtotime('2026-11-02 10:00:00'), 9, false);
+
+		pg_assert_false(erp_overdue_period_sent(strtotime('2026-11-01 23:50:00'), $slot), 'yesterday');
+		pg_assert_false(erp_overdue_period_sent(0, $slot), 'never sent');
+	});
+}

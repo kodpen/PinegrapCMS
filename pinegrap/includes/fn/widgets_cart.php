@@ -3175,7 +3175,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                     address_1, address_2, city, state, zip_code, country, phone_number,
                     address_type, arrival_date_id
              FROM ship_tos
-             WHERE order_id = '" . (int)$order_id . "'
+             WHERE order_id = '" . (int)$order_id . "'" . pg_ship_to_active_sql() . "
              ORDER BY id ASC"
         );
         if (!is_array($_eo_ship_tos)) $_eo_ship_tos = array();
@@ -3368,14 +3368,15 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // there's just one implicit "no recipient" group of items.
     $recipients = array();
     if ($needs_shipping) {
-        // Pull every recipient already stamped on this order's items.
+        // Pull every recipient the lines in the cart go to; one whose lines
+        // are all saved for later gets no address block.
         $recipients = db_items(
             "SELECT id, ship_to_name, salutation, first_name, last_name, company,
                     address_1, address_2, city, state, zip_code, country, phone_number,
                     address_type, arrival_date_id, arrival_date,
                     shipping_method_id, shipping_cost, complete
              FROM ship_tos
-             WHERE order_id = '" . (int)$order_id . "'
+             WHERE order_id = '" . (int)$order_id . "'" . pg_ship_to_active_sql() . "
              ORDER BY id ASC"
         );
     }

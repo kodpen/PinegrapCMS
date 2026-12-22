@@ -271,6 +271,26 @@ function erp_overdue_calendar_slot($now, $hour, $weekly)
 }
 
 /**
+ * Whether the digest of the period a slot opens has gone out (pure).
+ *
+ * Counted from the midnight of the slot's day, not from its hour: the
+ * scheduled job sends from midnight on, so its digest came before the hour
+ * the dashboard's attempt waits for, read as the period before, and a weekly
+ * store got a second digest on the first visit that found a newly late
+ * invoice.
+ *
+ * @param int $sent_at  config.erp_overdue_notify_sent_at, 0 for never
+ * @param int $slot     erp_overdue_notify_slot()
+ * @return bool
+ */
+function erp_overdue_period_sent($sent_at, $slot)
+{
+    $slot = (int) $slot;
+
+    return (int) $sent_at >= mktime(0, 0, 0, (int) date('n', $slot), (int) date('j', $slot), (int) date('Y', $slot));
+}
+
+/**
  * The reminder threshold in days for one account: its own when it has one,
  * the store's otherwise - a customer who always pays at sixty days is not
  * late at thirty.
@@ -702,6 +722,7 @@ function erp_overdue_notify_customers($rows, $now)
             'format'             => 'html',
             'body'               => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
             'type'               => 'system',
+            'queue'              => true,
         ));
 
         if ($sent) {
@@ -1095,6 +1116,22 @@ function erp_overdue_snooze($invoice_id, $until)
 }
 
 /**
+ * The part of an UPDATE that starts an invoice's reminders again, after its
+ * due date has moved ahead (pure). A document is announced once and once
+ * more a month later; with the stamps of its old date it would pass its new
+ * one without a word to the store or the customer.
+ *
+ * @param bool $announced  erp_overdue_notify_schema_ready()
+ * @param bool $followups  erp_overdue_notify_followups_ready()
+ * @return string  starts with a comma; '' before the columns
+ */
+function erp_overdue_restart_sql($announced, $followups)
+{
+    return ($announced ? ', overdue_notified_at = 0' : '')
+        . ($followups ? ', overdue_second_notified_at = 0, customer_notified_at = 0' : '');
+}
+
+/**
  * Lets the reminders for one invoice resume.
  *
  * @param int $invoice_id
@@ -1117,8 +1154,9 @@ function erp_overdue_unsnooze($invoice_id)
  * and from the ERP dashboard on every load, throttled to one attempt an hour
  * so a site without a cron entry still gets its digest on the first visit
  * after the reminder hour. The attempt is recorded before the work, the way
- * the other panel piggybacks do, so a failing mail server is retried a few
- * times a day rather than on every page view.
+ * the other panel piggybacks do, so a digest whose e-mail could not leave is
+ * tried again hourly rather than on every page view. The e-mails go through
+ * the mail queue, which tries again on its own, while the general job runs.
  *
  * @param bool $force     Skip the period and throttle checks (the CLI test
  *                        and a manual run); the once-per-document rule holds.
@@ -1172,7 +1210,7 @@ function erp_overdue_check($force = false, $from_job = false)
         $checked = $config ? (int) $config['erp_overdue_notify_checked'] : 0;
         $sent_at = $config ? (int) $config['erp_overdue_notify_sent_at'] : 0;
 
-        if ($sent_at >= erp_overdue_notify_slot($now, !$from_job)) {
+        if (erp_overdue_period_sent($sent_at, erp_overdue_notify_slot($now, !$from_job))) {
             $result['reason'] = 'sent';
             return $result;
         }
@@ -1207,6 +1245,23 @@ function erp_overdue_check($force = false, $from_job = false)
             pg_cron_release('erp_overdue_job');
         }
     }
+}
+
+/**
+ * Whether a digest reached nobody because its e-mail was refused and it had
+ * no other channel (pure). Stamping its documents then would drop them for
+ * good: a document is listed once.
+ *
+ * @param bool      $panel       The bell carries it
+ * @param bool      $push        The devices carry it
+ * @param bool|null $email       What email() answered, null when none was sent
+ * @param array     $recipients  The addresses it went to; with none, trying
+ *                               again changes nothing
+ * @return bool
+ */
+function erp_overdue_digest_undelivered($panel, $push, $email, $recipients)
+{
+    return !$panel && !$push && ($email === false) && !empty($recipients);
 }
 
 /**
@@ -1290,11 +1345,13 @@ function erp_overdue_send($result, $now)
         }
 
         // The panel switch off and the push switch on: the row exists only to
-        // carry the banner, so the bell should not show it. Reading it for
-        // everybody who could see it is what hides it there.
+        // carry the banner, so the bell should not count it. It is read for
+        // everybody from the start, by a mark with no time: the push queue
+        // drops a row its person has read, but not one read only by such a
+        // mark (pg_notification_banner_only()).
         if (!ERP_OVERDUE_NOTIFY_PANEL && ($notification_id > 0) && pg_notification_reads_available()) {
             db("INSERT IGNORE INTO notification_reads (notification_id, user_id, timestamp)
-                SELECT '" . (int) $notification_id . "', user_id, '" . $now . "' FROM user");
+                SELECT '" . (int) $notification_id . "', user_id, 0 FROM user");
         }
     }
 
@@ -1312,10 +1369,21 @@ function erp_overdue_send($result, $now)
                 'format'             => 'html',
                 'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted']),
                 'type'               => 'system',
+                'queue'              => true,
             ));
         } else {
             $result['email'] = false;
         }
+    }
+
+    // Nobody was told: the documents stay unannounced and the period unsent,
+    // so the next attempt lists them again. The customers mailed above carry
+    // their own stamp and are not mailed twice.
+    if (erp_overdue_digest_undelivered((bool) ERP_OVERDUE_NOTIFY_PANEL, (bool) ERP_OVERDUE_NOTIFY_PUSH, $result['email'], $result['recipients'])) {
+        $result['ran'] = false;
+        $result['reason'] = 'mail_failed';
+
+        return $result;
     }
 
     $ids = array();

@@ -983,6 +983,15 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         return $fail(lang('Could not start a database transaction.'));
     }
 
+    // A return's own invoice too, before the account (erp_lock_rows()): its
+    // paid state is worked out again below, and another return against it
+    // holds it while it waits for the account.
+    if (!erp_lock_rows('erp_invoices', array($invoice_id, ((string) $invoice['doc_type'] === 'return') ? (int) $invoice['parent_invoice_id'] : 0))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     // Locked, then asked again: two presses of Cancel (two tabs, a resent
     // form) both passed the checks above before either wrote, and each
     // posted its own reversal - the account moved back twice and a return's

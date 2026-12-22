@@ -239,6 +239,7 @@ function test_workspace_command_create_contact_decision_is_the_tag()
 	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	$save = workspace_command_create_contact_test_body($quick, 'ws_quick_create_save');
 
-	pg_assert_contains("(\$type === 'contact')\n            ? lang(array('string' => '{var:1} was added.', 'vars' => array(\$tag)))", $save, 'the tag alone for a contact');
+	pg_assert_true(ws_quick_edit_private('contact'), 'a contact is a private kind');
+	pg_assert_contains("ws_quick_edit_private(\$type)\n            ? lang(array('string' => '{var:1} was added.', 'vars' => array(\$tag)))", $save, 'the tag alone for a contact');
 	pg_assert_same('New contact', ws_quick_create_title('contact'), 'the drawer\'s title');
 }

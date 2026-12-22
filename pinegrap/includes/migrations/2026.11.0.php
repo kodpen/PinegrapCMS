@@ -327,6 +327,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_deleted_at();     // 11.0.338
 	upgrade_2026_11_0_ws_board_card_order();    // 11.0.339
 	upgrade_2026_11_0_block_rule_fixes();       // 11.0.340
+	upgrade_2026_11_0_perf_stats_key();         // 11.0.341
 
 }
 
@@ -11608,5 +11609,72 @@ function upgrade_2026_11_0_block_rule_fixes() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
 	pg_designer_block_rule_fixes_run();
+
+}
+
+// 11.0.341 - The primary key of perf_stats starts with the hour:
+// (hour_start, bucket_key) in place of (bucket_key, hour_start). bucket_key is
+// a hash, so one hour's buckets lay all over the table and a report of the
+// last day read most of its pages; now they lie together. idx_hour goes, the
+// key covers it. Both changes are one ALTER, so the table (up to
+// PERF_MONITOR_MAX_ROWS rows) is rebuilt once. The two columns are unique
+// together as before: no row is changed or lost. The key's present order is
+// read first, so a table that already has the new key is not rebuilt.
+function upgrade_2026_11_0_perf_stats_key() {
+
+	if (!install_table_exists('perf_stats')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'perf_stats')));
+
+		return;
+
+	}
+
+	$key = array();
+
+	foreach ((array) db_items("SHOW INDEX FROM perf_stats WHERE Key_name = 'PRIMARY'") as $row) {
+
+		$key[(int) $row['Seq_in_index']] = (string) $row['Column_name'];
+
+	}
+
+	if (isset($key[1]) && ($key[1] === 'hour_start')) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'perf_stats PRIMARY (hour_start)')));
+
+		// Left behind only where the key was changed by hand.
+		install_drop_index('perf_stats', 'idx_hour');
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang('perf_stats: the new key of the performance statistics follows in the next pass'));
+
+	}
+
+	$changes = array();
+
+	if (count($key) > 0) {
+
+		$changes[] = 'DROP PRIMARY KEY';
+
+	}
+
+	$changes[] = 'ADD PRIMARY KEY (hour_start, bucket_key)';
+
+	if (install_index_exists('perf_stats', 'idx_hour')) {
+
+		$changes[] = 'DROP INDEX idx_hour';
+
+	}
+
+	db("ALTER TABLE perf_stats " . implode(', ', $changes));
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'perf_stats PRIMARY')));
+
+	install_note(lang('Performance statistics are stored in the order of their hours, so the last days are read from fewer places on the disk. No record is changed.'));
 
 }

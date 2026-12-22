@@ -215,6 +215,35 @@ function test_update_backup_build_in_manifest_and_rollback()
 	@rmdir($folder);
 }
 
+// The update turned the update notice off; a rollback asks the update server
+// anew, or the tile would call the old version up to date for days.
+function test_update_rollback_asks_for_the_update_again()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$body = substr($source, strpos($source, 'function pg_update_rollback('));
+
+	$failed = strpos($body, "if (!\$extract['ok'])");
+	$reset = strpos($body, 'UPDATE config SET last_software_update_check_timestamp = 0');
+
+	pg_assert_true(($failed !== false) && ($reset !== false) && ($reset > $failed));
+}
+
+// Files of the running version the package no longer carries: Clean Up deletes
+// them after the update, and the old files a rollback puts back require them.
+function test_update_backup_saves_the_files_the_new_version_retired()
+{
+	$entries = array('pinegrap/init.php', 'pinegrap/includes/fn/a.php');
+	$reference = array('init.php' => 'x', 'includes/fn/a.php' => 'x', 'includes/fn/retired.php' => 'x', 'settings.php' => 'x', '../outside.php' => 'x', 'includes/' => 'x');
+
+	pg_assert_same(array('pinegrap/includes/fn/retired.php', 'pinegrap/settings.php'), pg_update_backup_retired($entries, $reference));
+	pg_assert_same(array(), pg_update_backup_retired($entries, array()));
+	pg_assert_same(array(), pg_update_backup_retired($entries, array('init.php' => 'x')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$start = strpos($source, 'function pg_update_backup_begin(');
+	pg_assert_true(strpos(substr($source, $start, 6000), 'pg_update_backup_retired(') !== false);
+}
+
 // The installation screen offers only recorded archives of a version the
 // database has reached, newest first: their files match the database again.
 function test_update_rollback_offers()

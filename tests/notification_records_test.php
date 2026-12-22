@@ -289,3 +289,15 @@ function test_notification_record_reference_step()
 
 	pg_assert_true(strpos($source, 'upgrade_2026_11_0_bell_rows_reference_gone(); // 11.0.335') !== false, 'the step is called');
 }
+
+// "An order was not invoiced automatically" opens the order: it goes with it.
+// The other accounting notices' columns hold no order.
+function test_notification_record_order_takes_its_invoice_notice()
+{
+	$db = _notification_records_db();
+	$db->exec("INSERT INTO notifications VALUES (30, 'erp_auto_invoice', '', '9', '', '')");
+	$db->exec("INSERT INTO notifications VALUES (31, 'erp_auto_invoice', '', '2', '', '')");
+	$db->exec("INSERT INTO notifications VALUES (32, 'erp_money', '9', '', '', '')");
+
+	pg_assert_same(array(14, 30), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('order_id', 9) . ' ORDER BY id'));
+}

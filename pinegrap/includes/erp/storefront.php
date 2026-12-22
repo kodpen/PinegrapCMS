@@ -158,14 +158,16 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
 
 /**
  * What the account's orders put on it at checkout and not invoiced yet come
- * to (kurus): the ledger holds an order only once it is invoiced.
+ * to (kurus, base currency): the ledger holds an order only once it is
+ * invoiced. An order charged in a market's currency counts at its own rate,
+ * since the limit and the balance are kept in the base currency.
  *
  * @param int $account_id
  * @return int
  */
 function erp_storefront_on_account_pending($account_id)
 {
-    return (int) db_value("SELECT COALESCE(SUM(total), 0) FROM orders
+    return (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders
         WHERE erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0

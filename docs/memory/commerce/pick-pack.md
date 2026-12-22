@@ -30,6 +30,6 @@ description: Pick and pack start file: shelf address, Orders › Pick waves, Ord
 - Left out by the plan, each a later yes: weighing scales, box size choice, photos of the box, robot or conveyor links, cycle counting as a screen, putaway of incoming goods; Trendyol's `agreedDeliveryDate` as the ship-by day.
 
 ## How was it checked?
-- Unit tests: `pick_pack_test.php`, `pick_waves_test.php`, `pick_pack_schema_test.php`, `product_bins_test.php`, `pack_screen_test.php`, `pack_before_label_test.php`, `pack_short_test.php`, `api_pick_waves_test.php`. The screens were not opened in a browser.
+- Unit tests: `pick_pack_test.php`, `pick_waves_test.php`, `pick_pack_schema_test.php`, `product_bins_test.php`, `pack_screen_test.php`, `pack_before_label_test.php`, `pack_short_test.php`, `api_pick_waves_test.php`. `cod_pick_pack_test.php`. Pick waves, Pack and Short… were walked in a browser on a sandbox with a cash-on-delivery order (#17598).
 
 Related: docs/memory/commerce/stock-locations-model.md, docs/memory/commerce/shipment-labels.md, docs/memory/workflow/decisions-made-product-90.md

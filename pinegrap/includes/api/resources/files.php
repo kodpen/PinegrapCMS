@@ -866,6 +866,15 @@ function api_files_delete($params) {
 
 	}
 
+	// A document the ERP keeps (an issued invoice's PDF, an expense's receipt)
+	// is a file with no folder, which the folder right below lets staff edit.
+	// It is read-only wherever a file is named by id.
+	if (pg_files_include_erp_document(array($id))) {
+
+		api_fail(403, 'forbidden', lang('ERP documents are read-only in the file manager.'));
+
+	}
+
 	// A design file is part of the theme. The file manager only lets a designer
 	// or an administrator remove one, and an application never does more than
 	// the account that owns it.

@@ -9,8 +9,8 @@ module: pick_waves
 - Nothing on them reads a price, a total or an e-mail. The order number links to the order screen only for those who see orders (`pg_pick_user_sees_orders()`).
 
 ## Which addresses wait to be picked?
-- `pg_pick_waiting_addresses()`: an address (`ship_tos`) of an order placed in the last 90 days (`PG_PICK_WAITING_DAYS`; `order_date` is indexed), `complete` or `exported`, `paid_at` > 0, with an active line. The rule (`pick-pack-rules.md`) then leaves out shipped (a tracking number or a shipped unit), packed and in an open wave.
-- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day plus `handle_days`.
+- `pg_pick_waiting_addresses()`: an address (`ship_tos`) of an order placed in the last 90 days (`PG_PICK_WAITING_DAYS`; `order_date` is indexed), `complete` or `exported`, paid or unpaid cash on delivery (`cash-on-delivery-pick-pack.md`), with an active line. The rule (`pick-pack-rules.md`) then leaves out shipped (a tracking number or a shipped unit), packed and in an open wave.
+- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day (unpaid COD: order date) plus `handle_days`.
 
 ## How is a wave made?
 - "Make a wave" drawer: Carrier, Marketplace, Stock location (each only when there is a choice), Ship-by day (Due today or late, Due by tomorrow), "Single-item addresses only". Live line "N addresses, M units match" from `view_pick_waves.php?preview=1`; "Make the wave" waits while nothing matches.
@@ -22,7 +22,6 @@ module: pick_waves
 - Picking list (`pg_pick_wave_lines()`): a row per product and location: shelf, picture, name, code, options ("Size: M", `pg_product_attribute_choice_text()`), units, "for N addresses". Shelf at the order's location; the location-0 address only at the default one (#11341). A wave of two locations names each line's location. The row is the tick's label; a tick posts `ajax=1`, greys the row (`.is-read`) and moves it last; bar "3 of 8 picked".
 - Ticks: `pick_waves.picked` (line keys), per-wave lock; all ticked is All picked, an untick Open.
 - Addresses: order, ship-by day (amber pill today, rose when late), units, pack pill (Waiting, Packed, Short); an order cancelled since reads "Cancelled, taken out" in a grey row.
-- "Picking list" and "All picked": "Pick list" and "Picked" were other keys ("Açılır liste", "Seçildi").
 
 ## When does an address leave a wave?
 - `pg_pick_waves_sync_leavers()` on reading the list or a wave's addresses: a cancelled order gets `removed_at`, leaves the pick list and counts; `pg_pick_wave_status_sync()` redoes the status (rest all ticked: All picked; none left: Open; #11341).
@@ -31,8 +30,5 @@ module: pick_waves
 ## What is printed?
 - `print_pick_list.php`: light paper, the rows with a box to tick, then the wave's orders as order codes. The packing slip (`print_packing_slip.php`) prints the order code under the order date.
 - Order code: Code 128 of `orders.order_number`, drawn by `assets/lib/JsBarcode` before the print dialog; the Pack screen (PP4) scans it.
-
-## What was not checked?
-- Run on a MariaDB with sample orders (make, ticks, a leaver, close, delete); no browser.
 
 Related: docs/memory/commerce/pick-pack-rules.md, docs/memory/commerce/pick-pack-tables.md, docs/memory/commerce/pick-pack.md

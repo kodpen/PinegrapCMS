@@ -9,16 +9,16 @@ description: ERP overdue receivable reminders (erp_overdue_check): thresholds, o
 - Threshold `ERP_OVERDUE_NOTIFY_DAYS` (0 = off); the account's `erp_accounts.overdue_notify_days` wins when > 0.
 
 ## How are reminders delivered?
-- No new delivery channel is written; existing ones are called: panel `create_notification(action 'erp_overdue')`; device push `pg_push_enqueue_notification()` for the same row (same call as the order one in core.php); e-mail `email(type 'system', format 'html')`.
+- Existing channels are called: panel `create_notification(action 'erp_overdue')`; device push `pg_push_enqueue_notification()` for the same row (same call as the order one in core.php); e-mail `email(type 'system', format 'html')`.
 - A new notification type = one branch in `pg_notification_visible()` + one in `pg_notification_display()`; write text nowhere else (service worker and bell read from the same function).
 - Only one summary sits in the bell: a previous unread `erp_overdue` row is deleted.
-- Panel switch off but device on: the row is still written and marked read for everyone (the banner feeds from the row).
+- Panel switch off but device on: the row carries the banner only, read for everyone by a timeless mark (`erp-overdue-hunt.md`).
 - Recipient list empty → `ECOMMERCE_EMAIL_ADDRESS`, if empty → `EMAIL_ADDRESS`; the two fallbacks are alternatives, never both.
 
 ## How is it scheduled?
 - Two ways: registry job `erp_overdue_job` (86400) plus an hourly attempt from the dashboard that calls `erp_overdue_check()` (WAF bot list pattern, `config.erp_overdue_notify_checked`). The job script does not wait for the hour.
-- One run at a time: the job holds `pg_cron_claim('erp_overdue_job')` (its script or the dispatcher); the dashboard's attempt takes the same lock in `erp_overdue_check()` and ends with reason `busy` when it is held; the run itself is `erp_overdue_send()`. Before PR #13182 two runs side by side mailed every customer twice (stamps are written at the end).
-- The period is computed from "now" (`erp_overdue_notify_slot`): a late check does not skip a period, an early one does not send twice.
+- One run at a time: the job holds `pg_cron_claim('erp_overdue_job')` (its script or the dispatcher); the dashboard's attempt takes the same lock in `erp_overdue_check()` and ends with reason `busy` when it is held; the run itself is `erp_overdue_send()`. Before PR #13182 two runs side by side mailed customers twice.
+- The period is computed from "now" (`erp_overdue_notify_slot`), a late check does not skip one; it counts as sent from its day's midnight (`erp_overdue_period_sent()`).
 - `erp_overdue_calendar_slot()` steps back by calendar days with `mktime()`, never `86400` seconds: across a clock change the slot sat an hour late, so a digest sent at the hour counted as unsent and went out twice on the autumn change (PR #7029, tests/erp_overdue_notify_slot_test.php).
 
 ## How does an overdue invoice become a Workspace task? (#1860)
@@ -32,4 +32,4 @@ description: ERP overdue receivable reminders (erp_overdue_check): thresholds, o
 ## Where is the `config` column rule?
 - New config fields for this feature must be TEXT, never VARCHAR: see docs/memory/data/config-table-no-varchar.md.
 
-Related: docs/memory/erp/erp-overdue-second-notice.md
+Related: docs/memory/erp/erp-overdue-second-notice.md, docs/memory/erp/erp-overdue-hunt.md

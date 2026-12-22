@@ -10,6 +10,7 @@ description: Pinegrap AI sees the pictures attached in a channel (#17190): which
 ## How are they sent?
 - As `image_url` parts with `data:` URLs (`ws_ai_image_content()`): a site address would need a signed-in session. The gateway's router turns them into Claude image blocks.
 - Scaled with GD to 1568 px on the long side (`WS_AI_IMAGE_EDGE`), sent as JPEG, or PNG when the file says it has transparency (`ws_ai_image_has_alpha()`). Without GD only a picture already small enough (3 MB at most) goes as it is. One whose pixels do not fit in memory (`pg_image_ensure_memory()`) is "not shown".
+- A JPEG with an EXIF orientation (a phone held upright) is turned with `pg_image_apply_gd_orientation()` before its size is worked out: GD drops the tag, and until #17554 the model saw such a photo on its side. Without GD the file goes with its tag and its pixels unturned.
 - A 1568 px picture costs about 1,600 prompt tokens; the daily allowance counts it like any other prompt.
 
 ## What does the conversation keep?
