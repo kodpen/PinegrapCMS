@@ -779,8 +779,13 @@ function ws_talk_canvas_style_fields($kind)
         return array_merge(array('font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'opacity'), $looks);
     }
 
-    // The Draw tool's kinds (M.DRAW_KINDS) and the Pen tool's path.
-    if (in_array($kind, array('rect', 'ellipse', 'triangle', 'polygon', 'star', 'bubble', 'arrow', 'line', 'pen', 'path'), true)) {
+    // A line, an arrow and a pen stroke have no inside to fill.
+    if (in_array($kind, array('line', 'arrow', 'pen'), true)) {
+        return array_merge(array('color', 'stroke', 'opacity'), $looks);
+    }
+
+    // The Draw tool's other kinds (M.DRAW_KINDS) and the Pen tool's path.
+    if (in_array($kind, array('rect', 'ellipse', 'triangle', 'polygon', 'star', 'bubble', 'path'), true)) {
         return array_merge(in_array($kind, array('rect', 'bubble'), true) ? array('color', 'fill', 'stroke', 'radius', 'opacity') : array('color', 'fill', 'stroke', 'opacity'), $looks);
     }
 
@@ -1237,6 +1242,10 @@ function ws_talk_canvas_add_fault($op)
 
     if (($shape === 'line') && (!isset($op['x'], $op['y'], $op['x2'], $op['y2']))) {
         return 'a line takes x, y, x2 and y2 for its two ends.';
+    }
+
+    if (($shape === 'line') && isset($op['fill'])) {
+        return 'a line has no fill: give it a color.';
     }
 
     if (isset($op['radius']) && (($type !== 'shape') || !in_array($shape, array('', 'rectangle'), true))) {

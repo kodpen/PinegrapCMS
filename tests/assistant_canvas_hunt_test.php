@@ -189,3 +189,23 @@ function test_assistant_canvas_hunt_font_align()
 	preg_match_all('/^\s+([a-z]+):/m', $list[1] ?? '', $names);
 	pg_assert_same($names[1], ws_canvas_write_stacks());
 }
+
+// A line, an arrow and a pen stroke have no inside: a fill on them changes
+// nothing on the canvas, so the assistant is sent to the colour.
+function test_assistant_canvas_hunt_fill_on_line()
+{
+	$asked = assistant_canvas_hunt_asked(array(array('l1', 'line', 'Rule'), array('l2', 'arrow', 'Arrow'), array('l3', 'pen', 'Pen'), array('l4', 'path', 'Path'), array('l5', 'star', 'Star')));
+
+	foreach (array('l1', 'l2', 'l3') as $layer) {
+		pg_assert_false(ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => $layer, 'fill' => '#ff0000', 'stroke' => 4)), $asked)['ok'], $layer);
+		pg_assert_same('', ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => $layer, 'color' => '#ff0000')), $asked)['error'], $layer);
+	}
+
+	foreach (array('l4', 'l5') as $layer) {
+		pg_assert_same('', ws_talk_canvas_ops_check(array(array('op' => 'style', 'layer' => $layer, 'fill' => '#ff0000')), $asked)['error'], $layer);
+	}
+
+	$line = array('op' => 'add', 'type' => 'shape', 'shape' => 'line', 'x' => 0, 'y' => 0, 'x2' => 90, 'y2' => 0);
+	pg_assert_false(ws_talk_canvas_ops_check(array($line + array('fill' => '#ff0000')), $asked)['ok']);
+	pg_assert_same('', ws_talk_canvas_ops_check(array($line + array('color' => '#ff0000')), $asked)['error']);
+}
