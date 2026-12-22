@@ -254,6 +254,7 @@
 - erp-settlement-allocation-refusals.md: What an allocation of money to an invoice refuses beyond the amounts: a receipt cancelled meanwhile (till row lock) and a draft invoice (no open amount).
 - erp-shared-prices-api.md: An ERP account's "Uses the prices of" over the API (wholesale J11, WS6): price_account_id in the account answer, written by the account update with the panel's one-hop check
 - erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public [decision: here]
+- erp-statement-on-paper.md: Ctrl+P on ERP Edit Account prints the Statement alone, and on Edit Till the Cash Book alone: the printed head, the print rule block, what it hides, how another edit screen takes it
 - erp-stock-count-scan-stock.md: A stock count line keeps the store's stock at its last scan (scan_stock), so applying the count keeps sales and purchases made while it was open (#13161) [decision: here]
 - erp-stock-count.md: ERP stock count (4.100): scanning and corrections, applying it to products in one transaction, why it writes no stock move and carries no cost, what is kept, the event and the marketplace hook. [decision: decisions-made-schema-65.md]
 - erp-stock-days.md: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249): which sales count, bundles as components, sparse rows, night pass, 14-day recount, 420-day fill

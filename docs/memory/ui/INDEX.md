@@ -677,7 +677,7 @@
 - list-label-sort.md: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); pg_list_sort_items() is left without a caller
 - list-modern-drawing.md: Drawing of the lists and the Details panel on the real screens (2026-12-08): 14 px rows, the name leading, quiet row buttons, the panel's actions under the name, SEO its last section [decision: decisions-made-product-185.md]
 - list-page-number.md: How a panel list screen reads its ?screen= page number (pg_list_page_number()), and why 1e400 no longer breaks the offset
-- list-period-navigator-and-clock.md: List screens: the month arrows step from the last shown month, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting (#2039, #2040, #2058)
+- list-period-navigator-and-clock.md: List screens: the month and year arrows step from the last one shown, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting
 - list-period-order.md: List date ranges: default a month ago to today on every request (pg_list_period_state(), PR #4463), reversed range swapped; Site Log presets in calendar days
 - list-period-week.md: Week's first day (pg_software_language_first_day()): the list screens' period navigator, the get_calendar() grids and the whole weeks of the Workspace's calendars (pg_list_period_whole_weeks())
 - list-quick-edit-keyboard.md: List quick edit keys (backend.src.js cells, the list table driver): Enter, Escape, Tab to the next row, textarea and multiselect, focus past the last row, the old editor's style scope
@@ -994,6 +994,8 @@
 - panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
 - panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
 - panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
+- panel-touch-fields-and-hover-controls.md: Panel on a touch screen: native fields 16px in an unchanged box, hover controls drawn at rest; when the Planning Board bar and a Board card last line wrap
+- panel-touch-only.md: The panel by touch only (phone, tablet, no mouse): picking several list rows by a long press, the File Manager's selection circle, why the two differ, what a touch hunt of the panel found working [decision: decisions-made-product-288.md]
 - panel-unsaved-work-hunt.md: Bug hunt of work left unsaved in the panel and the Workspace (2026-12-22): leaving, an ended session, a refused save, a double press; what was fixed, what read clean, what was not tried
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
@@ -1093,6 +1095,7 @@
 - row-end-switch-feedback.md: Where the error sentence of a switch at the end of a list row goes: in the row's text column the switch names with data-pg-feedback-in (#16503)
 - save-bar-helper.md: pg_save_bar() (SH6a): the framed bar's markup, options, .pg-savebar frame, screens that took it; the buttons' order ghost, quiet, filled and the hidden Return button (SH6b)
 - save-bar-phone.md: The save bar below 576 px (SH6c): three actions share one row with their icons hidden, others two per row, .pg-bar-rows keeps kept screens on two per row
+- save-shortcut-outside-form.md: Ctrl+S with a save bar outside its form (form="..."): how pgSaveShortcutButton() finds the button, View Source and a stock count, the screens the lookup reaches and leaves
 - save-shortcut-screens-left.md: Panel save bars Ctrl+S did not find (Edit and Add Submitted Form, New quote link, Create File, expense categories, Theme Designer), the check that finds them, and the screens left
 - screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first [decision: here]
 - screen-composition-rules.md: How a settings pane, a form drawer and a connect row are put together in look A: folded rows, one line of help, tabs, a remove button, one state everywhere; each rule's pattern [decision: decisions-made-product-118.md, decisions-made-product-209.md]
@@ -1235,6 +1238,7 @@
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
+- site-chat-text-size.md: The site chat window (#pg-chat-site, chat.php) follows the browser's text size with max(px, rem); which boxes grow, the message box's ceiling, how to try it on a sandbox
 - site-date-required-marks.md: A required or refused date, date-and-time or time field with a hidden store: the box takes its marks and its focus, is drawn refused, and a designed form's text goes after it
 - site-datetime-loader.md: The date-and-time control on site pages, loaded on demand (pg_site_datetime_inject()): the hooks that bring it, what it prints, site mode in pg_datetime.js and pg_fields.js, the library's own CSS
 - site-datetime-popup-in-modal.md: On a site page the date popup of a field in a Bootstrap 5 modal or offcanvas goes into that modal or offcanvas, because their focus trap made a popup under <body> lose its day click and its hour box

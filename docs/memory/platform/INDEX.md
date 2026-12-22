@@ -629,7 +629,7 @@
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
-- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); what is not moved, Excel's day 60, what is left
+- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60, what is left
 - xlsx-export-hunt.md: Second bug hunt of the Excel (xlsx) exports (2026-12-18, PR #16228): the shared writer and its callers; six faults fixed, what read clean, what was opened in LibreOffice
 - xlsx-sheet-names.md: The sheet names the shared xlsx writer gives (pg_xlsx_sheet_title()): what Excel refuses and how each is changed, PR #13277
 - xlsx-workbook-part.md: Where .xlsx readers and editors find the workbook part: through _rels/.rels (pg_sheet_xlsx_workbook(), PR #10905), else xl/workbook.xml; which editor refuses one kept elsewhere
