@@ -59,7 +59,7 @@ function test_form_saved_once_keeps_the_last_ones_only()
 
 function test_form_saved_once_screens_print_ask_and_keep()
 {
-	foreach (array('add_gift_card', 'add_erp_till', 'add_erp_transfer', 'add_erp_expense', 'add_erp_purchase_order', 'add_contact', 'add_email_campaign', 'add_calendar_event') as $screen) {
+	foreach (array('add_gift_card', 'add_erp_receipt', 'add_erp_till', 'add_erp_transfer', 'add_erp_expense', 'add_erp_purchase_order', 'add_contact', 'add_email_campaign', 'add_calendar_event') as $screen) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_true(strpos($source, 'pg_form_saved_once_field()') !== false, $screen . ' prints the key');
