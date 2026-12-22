@@ -5401,6 +5401,7 @@
     "Sorry, your updates could not be saved. Please try again later.": "Maalesef güncellemeleriniz kaydedilemedi. Lütfen daha sonra tekrar deneyiniz.",
     "Sorry, {var:1} cannot be changed here.": "Üzgünüz, {var:1} burada değiştirilemez.",
     "Sorry, {var:1} cannot be optimized: its file type ({var:2}) is not supported. The following types are supported: {var:3}.": "Maalesef {var:1} optimize edilemiyor: dosya türü ({var:2}) desteklenmiyor. Şu türler desteklenir: {var:3}.",
+    "Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.": "Üzgünüz, {var:1} şu anda sipariş edilemiyor, çünkü birlikte alınması gereken bir ürün şu anda mevcut değil. Devam etmek için lütfen onu siparişinizden kaldırın.",
     "Sorry, {var:1} could not be optimized, so it was left alone.": "Üzgünüz, {var:1} optimize edilemedi; bu yüzden dosyaya dokunulmadı.",
     "Sorry, {var:1} could not be read as a picture. It may be damaged, or not the type its name says, so it was left alone.": "Üzgünüz, {var:1} bir görsel olarak okunamadı. Bozuk olabilir ya da adının gösterdiği türde olmayabilir; bu yüzden dosyaya dokunulmadı.",
     "Sorry, {var:1} did not confirm the e-mail address of this account, so it cannot be used to sign in here. Please sign in with your account details.": "Üzgünüz, {var:1} bu hesabın e-posta adresini doğrulamadı; bu yüzden burada girişte kullanılamaz. Lütfen hesap bilgilerinizle giriş yapın.",

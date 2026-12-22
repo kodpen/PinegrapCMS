@@ -91,3 +91,41 @@ function pg_cart_take_gone_lines($order_id)
         remove_order_item($line['id']);
     }
 }
+
+/**
+ * Whether a required product can be put in the cart now: it is there, on
+ * sale and in stock. Pure.
+ *
+ * @param array|null $product enabled, selection_type, inventory,
+ *                            inventory_quantity, backorder; null when deleted
+ * @return bool
+ */
+function pg_required_product_sold($product)
+{
+    return is_array($product) && ((int) ($product['enabled'] ?? 0) === 1) && (pg_cart_add_stock_refusal($product, 1) === '');
+}
+
+/**
+ * Puts the product another one requires in the cart. False when it cannot be
+ * bought now; the caller then shows pg_required_product_error().
+ *
+ * @param int $product_id
+ * @return bool
+ */
+function pg_required_product_add($product_id)
+{
+    $product = db_item("SELECT enabled, selection_type, inventory, inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
+
+    return pg_required_product_sold($product ? $product : null) && (add_order_item($product_id, 1, 0, '', '') !== false);
+}
+
+/**
+ * Why a product whose required product cannot be bought holds the order. HTML.
+ *
+ * @param string $name the product in the cart
+ * @return string
+ */
+function pg_required_product_error($name)
+{
+    return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
+}

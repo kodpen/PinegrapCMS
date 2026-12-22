@@ -1447,8 +1447,14 @@ function submit_order($type) {
     // check reservations for calendar events in order to make sure they are still valid and available
     check_reservations($liveform);
     
-    // loop through all order items in order to determine if all required products are in order
+    // loop through all order items in order to determine if all required products are in order;
+    // a line the checks above took off requires nothing
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    $lines_in_order = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'" . pg_order_item_active_sql()));
     foreach ($products as $product) {
+        if (!in_array((int) $product['order_item_id'], $lines_in_order, true)) {
+            continue;
+        }
         // if product has a required product, then make sure required product is in cart
         if ($product['required_product']) {
             // find out if required product is in cart
@@ -1468,8 +1474,13 @@ function submit_order($type) {
                 $row = mysqli_fetch_assoc($result);
                 $required_product_name = $row['name'];
 
-                // add required product to cart
-                add_order_item($product['required_product'], 1, 0, '', '');
+                // add required product to cart; one that cannot be bought now
+                // holds the order, which was sent back for ever with the
+                // notice that it had been added
+                if (!pg_required_product_add($product['required_product'])) {
+                    $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
+                    continue;
+                }
 
                 $liveform->add_notice(lang(array(
                     'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',

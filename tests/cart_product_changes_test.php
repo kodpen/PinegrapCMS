@@ -91,3 +91,28 @@ function test_cart_product_changes_quantity_limit_charges_shipping_again()
 	pg_assert_true($update !== false && strpos($check, 'update_shipping_cost_for_ship_to($order_item[\'ship_to_id\'])') > $update, 'worked out for the new quantity');
 	pg_assert_contains("\$order_item['ship_to_complete'] == 1", $check, 'only where a method is chosen');
 }
+
+// A required product that was off sale, sold out or deleted was "added to
+// your order" on every submit, never was, and the order never went through.
+function test_cart_product_changes_required_product_sold()
+{
+	$product = array('enabled' => '1', 'selection_type' => 'checkbox', 'inventory' => '1', 'inventory_quantity' => '2', 'backorder' => '0');
+	pg_assert_same(true, pg_required_product_sold($product), 'in stock');
+	pg_assert_same(true, pg_required_product_sold(array('inventory_quantity' => '0', 'backorder' => '1') + $product), 'back order');
+	pg_assert_same(false, pg_required_product_sold(array('inventory_quantity' => '0') + $product), 'sold out');
+	pg_assert_same(false, pg_required_product_sold(array('enabled' => '0') + $product), 'off sale');
+	pg_assert_same(false, pg_required_product_sold(null), 'deleted');
+	pg_assert_contains('Chair &lt;b&gt;', pg_required_product_error('Chair <b>'), 'the product that needs it is named, escaped');
+}
+
+function test_cart_product_changes_required_product_callers()
+{
+	foreach (array('submit_order.php', 'shopping_cart.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('if (!pg_required_product_add(', $source, $file . ' asks whether it went in');
+		pg_assert_same(false, strpos($source, "['required_product'], 1, 0, '', '')") !== false, $file . ' does not add it unasked');
+	}
+
+	$loop = cart_product_changes_test_between('submit_order.php', '// loop through all order items in order to determine if all required products', "\$product['required_product']");
+	pg_assert_contains('$lines_in_order, true)', $loop, 'a line just taken off requires nothing');
+}
