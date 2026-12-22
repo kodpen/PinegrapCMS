@@ -72,3 +72,12 @@ function test_erp_archive_unreachable_copy_is_not_replaced()
 	$asked = strpos($body, 'erp_archive_copy_away(');
 	pg_assert_true(($asked !== false) && ($asked < strpos($body, 'INSERT INTO files')), 'asked before a copy is written');
 }
+
+// The public address of an invoice whose copy cannot be kept or fetched.
+function test_erp_archive_public_link_answers_without_a_kept_copy()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoice.php'));
+
+	pg_assert_contains('erp_invoice_html((int) $invoice[\'id\'])', $source, 'drawn for the request');
+	pg_assert_true(strpos($source, 'erp_archive_invoice(') < strpos($source, 'erp_invoice_html('), 'only once no kept copy is had');
+}
