@@ -1263,8 +1263,30 @@ function pg_signin_identities($user_id)
 }
 
 /**
+ * Whether a way to sign in is left without one provider: the account's own
+ * password (algorithm 3 means none), or another connected provider that is
+ * on. One that is turned off or whose application is incomplete signs nobody
+ * in, so it does not count. Pure.
+ *
+ * @param int    $password_algo user.user_password_algo
+ * @param array  $connected     provider keys the account is connected to
+ * @param array  $enabled       provider keys that sign people in now
+ * @param string $without       the provider key left out
+ * @return bool
+ */
+function pg_signin_other_way_in($password_algo, $connected, $enabled, $without)
+{
+    if ((int) $password_algo !== 3) {
+        return true;
+    }
+
+    return count(array_diff(array_intersect((array) $connected, (array) $enabled), array((string) $without))) > 0;
+}
+
+/**
  * Whether an account keeps a way to sign in without one of its sign-in
- * methods: its own password, Google, or another provider.
+ * methods: its own password, Google, or another provider, each only while it
+ * works on this site (pg_signin_other_way_in()).
  *
  * @param int    $user_id
  * @param string $without 'google' or a provider key
@@ -1278,22 +1300,14 @@ function pg_signin_can_remove($user_id, $without)
         return false;
     }
 
-    if ((int) $row['user_password_algo'] !== 3) {
-        return true;
-    }
+    $connected = array_map('strval', array_keys(pg_signin_identities($user_id)));
 
     // A Google link 10.75 has not moved yet is a way in too.
-    if (($without !== 'google') && ((string) $row['user_google_id'] !== '')) {
-        return true;
+    if ((string) $row['user_google_id'] !== '') {
+        $connected[] = 'google';
     }
 
-    foreach (array_keys(pg_signin_identities($user_id)) as $provider_key) {
-        if ($provider_key !== $without) {
-            return true;
-        }
-    }
-
-    return false;
+    return pg_signin_other_way_in($row['user_password_algo'], $connected, array_filter($connected, 'pg_signin_enabled'), $without);
 }
 
 /**
