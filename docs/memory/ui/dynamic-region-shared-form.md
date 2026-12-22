@@ -13,6 +13,7 @@ description: The dynamic region create and edit screens share includes/forms/dyn
 
 ## Why is the code not checked for syntax errors?
 - A region's code is bare PHP and the editor colours it with the HTML grammar, which read `$a<b` and `echo "<input type=\"text\">"` as tags: valid code got red "Syntax error" marks (issue #17428). The form passes `'lint' => false`. A page layout (`edit_page_layout.php`, `generate_layout.php`) has the same `code_type` but holds HTML, so it keeps the check: the switch is the property, not the type. Test: `tests/code_field_lint_test.php`.
+- PHP inside a layout's tags, scripts and branches is no fault to that check (`core/code-editor-lint-php-xml.md`).
 
 ## What does a save share?
 - `pg_dynamic_region_form_values($_POST)`: the trimmed name and the code (an array or missing field saves `''`), in INSERT/UPDATE order. The screens append the user and the id; the create and modify log lines name the trimmed name.

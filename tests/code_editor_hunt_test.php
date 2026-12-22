@@ -232,3 +232,166 @@ function test_code_editor_file_window_opens_xml_as_xml()
 
 	pg_assert_same(array('xml', 'xml', 'html', 'html', 'css', 'json', 'text'), array_map($language, array('xml', 'svg', 'html', 'htm', 'css', 'json', 'md')), 'the languages by extension');
 }
+
+// A script printed by PHP is read as JavaScript with its PHP blocks taken
+// out: an echo stands for the value it prints, a block that prints nothing
+// for white space.
+function test_code_editor_lint_takes_php_inside_a_script()
+{
+	$texts = array(
+		'<script>var a = <?=$a?>;</script>',
+		'<script>var a = <?php echo json_encode($a) ?>, b = {id: <?=$b["id"]?>};</script>',
+		'<script>var a = "<?=h("x")?>", b = \'<?php echo t(\'x\') ?>\';</script>',
+		'<script>var item_<?=$n?> = 1<?=$n?>; go<?=$n?>(<?=$a?>, <?=$b?>);</script>',
+		'<script>var a = <?php print_value($a) ?>; if (<?php test() ?>) { b(); }</script>',
+		'<script><?php foreach ($a as $b): ?> go(<?=$b?>); <?php endforeach ?></script>',
+		'<script><?=$code?> var a = 1; <?=$code?></script>',
+		'<script>var o = {<?=$key?>: 1, <?php if ($a): ?>b: 2,<?php endif ?> c: 3};</script>',
+		"<script>\n// <?php // two\n// lines ?> of a comment\nvar a = <?=\n\t\$a\n?>;\n</script>",
+		'<script>var a = <?php if ($a): ?>1<?php else: ?>2<?php endif ?>;</script>',
+		'<script>var a = <?php if ($a) { ?>1<?php } elseif ($b) { ?>2<?php } else { ?>3<?php } ?>;</script>',
+		'<script>document.write("<?="</script>"?>");</script><p>x</p>',
+		'<script type="application/ld+json">{"name": <?=json_encode($a)?>, "url": "<?=$b?>", "price": <?=$c?>.<?=$d?>}</script>',
+		'<script type="application/json"><?=$json?></script>',
+	);
+	$result = code_editor_hunt_lint(array_map(function ($text) { return array('html', $text); }, $texts));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+
+	foreach ($texts as $i => $text) {
+		pg_assert_same(array(), $result[$i], $text);
+	}
+}
+
+// Of an "if" and its "else" one is printed, so an element may open in one
+// pair of branches and close in another, and two branches may each open it.
+function test_code_editor_lint_reads_php_branches_one_at_a_time()
+{
+	$texts = array(
+		'<?php if ($a): ?><ul><?php else: ?><div><?php endif ?>x<?php if ($a): ?></ul><?php else: ?></div><?php endif ?>',
+		'<section><?php if ($a) { ?><a href="1"><?php } else { ?><a href="2"><?php } ?>x</a></section>',
+		'<section><?php // if ($x): {
+			if ($a == "}"): ?><b class="1"><?php elseif ($b): ?><b class="2"><?php else: ?><b><?php endif ?>x</b></section>',
+		'<?php if ($a): ?><div><?php else: ?><p>y</p><?php endif ?>x<?php if ($a and $b): ?></div><?php endif ?>'
+			. '<?php if ($a): ?><ul><?php else: ?><ol><?php endif ?>x<?php if ($a): ?></ul><?php else: ?></ol><?php endif ?>',
+		'<section><?php if ($a): ?><b><?php if ($c): ?>y<?php else: ?>z<?php endif ?><?php else: ?><b class="2"><?php endif ?>x</b></section>',
+	);
+	$result = code_editor_hunt_lint(array_map(function ($text) { return array('html', $text); }, $texts));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+
+	foreach ($texts as $i => $text) {
+		pg_assert_same(array(), $result[$i], $text);
+	}
+}
+
+// A fault in a script, in any branch, or in an element no branch closes
+// keeps its mark, at its own place.
+function test_code_editor_lint_marks_a_real_fault_beside_php_in_scripts_and_branches()
+{
+	$texts = array(
+		'<script>var a = <?=$a?>; go(;</script>' => 'go(;',
+		'<script>var a = ; var b = <?=$b?>;</script>' => '; var b',
+		'<script>if (<?=$a?>) { go(); </script>' => '</script>',
+		'<script>var a = <?php if ($a): ?>1<?php else: ?>2 = = 3<?php endif ?>;</script>' => '= 3',
+		'<section><?php if ($a): ?><b><?php else: ?><i><?php endif ?>x</section>' => '</section>',
+		'<section><?php if ($a): ?><b>x<?php endif ?></section>' => '</section>',
+		'<section><?php if ($a): ?>x<?php elseif ($b): ?>y<?php else: ?><p <i>z</p><?php endif ?></section>' => '<i>',
+		'<section><?php if ($a): ?>x<?php else: ?><?php if ($b): ?><p <i>z</p><?php else: ?>y<?php endif ?><?php endif ?></section>' => '<i>',
+		'<script type="application/json">{"a": <?=$a?>, "b" 2}</script>' => '2}',
+	);
+	$docs = array();
+
+	foreach ($texts as $text => $at) {
+		$docs[] = array('html', $text);
+	}
+
+	$result = code_editor_hunt_lint($docs);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+
+	$i = 0;
+
+	foreach ($texts as $text => $at) {
+		$from = array_map(function ($mark) { return $mark[0]; }, $result[$i++]);
+		$place = strpos($text, $at);
+		$near = array_filter($from, function ($mark) use ($place, $at) { return $mark >= $place - 1 && $mark <= $place + strlen($at); });
+		pg_assert_true(count($near) > 0, $text . ' is marked at ' . $at . ': ' . json_encode($from));
+	}
+}
+
+// The layouts the installer brings are valid: none of them has a mark.
+function test_code_editor_lint_leaves_the_starter_layouts_unmarked()
+{
+	$names = array();
+	$docs = array();
+
+	foreach ((array) glob(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/*.php') as $file) {
+		$names[] = basename($file);
+		$docs[] = array('html', (string) file_get_contents($file));
+	}
+
+	pg_assert_true(count($docs) > 50, 'the layouts are found');
+	$result = code_editor_hunt_lint($docs);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+
+	foreach ($names as $i => $name) {
+		pg_assert_same(array(), $result[$i], $name);
+	}
+}
+
+// A CDATA section is text in XML, whatever it holds. HTML has none, and one
+// left open is a fault.
+function test_code_editor_lint_takes_cdata_in_xml()
+{
+	$result = code_editor_hunt_lint(array(
+		array('xml', '<item><title><![CDATA[a < b & <b>c]]></title><x/></item>'),
+		array('xml', "<item><![CDATA[\n<p <i>\n]]><![CDATA[]]></item>"),
+		array('xml', '<svg><script href="a.js"/><style><![CDATA[a > b {}]]></style><desc><![CDATA[<a>]]></desc></svg>'),
+		array('xml', '<item><!-- <![CDATA[ --><b>x</b><!-- ]]> --></item>'),
+		array('xml', '<item><![CDATA[a]]><b>x</item>'),
+		array('xml', '<item><!-- <![CDATA[ --><b>x</item><!-- ]]> -->'),
+		array('xml', '<item><![CDATA[a</item>'),
+		array('html', '<p><![CDATA[a < b <b>]]></p>'),
+		array('xml', '<svg><script><![CDATA[if (a < b) { c(); }]]></script><style><![CDATA[a { b: c; } }]]></style></svg>'),
+	));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+	pg_assert_same(array(), $result[0], 'markup inside a section');
+	pg_assert_same(array(), $result[1], 'several lines, and an empty section');
+	pg_assert_same(array(), $result[2], 'sections in a style and beside it');
+	pg_assert_same(array(), $result[3], 'a section named in a comment');
+	pg_assert_same(23, $result[4][0][0] ?? null, 'an element left open after a section');
+	pg_assert_true(count($result[5]) > 0, 'an element left open between comments');
+	pg_assert_true(count($result[6]) > 0, 'a section left open');
+	pg_assert_true(count($result[7]) > 0, 'HTML has no sections');
+	pg_assert_same(array(array(81, 82)), $result[8], 'only the fault inside a style');
+}
+
+// The Create File screen opens .xml and .svg as XML too, checked.
+function test_code_editor_create_file_opens_xml_as_xml()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/create_file.php');
+	pg_assert_true(preg_match('/case "xml":\s*case "svg": language = "xml"; lint = true; break;/', $source) === 1, 'the XML types');
+}

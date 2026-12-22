@@ -410,7 +410,8 @@
     // block would go unseen. A block that is an unquoted value becomes a
     // word; anywhere else it becomes space. Blocks outside a tag, those in a
     // quoted value and one that is the tag's name are read well as they are.
-    // Tags in comments and in <script>, <style> and <textarea> are no tags.
+    // Tags in comments and in <script>, <style> and <textarea> are no tags;
+    // the blocks in a <script> are taken out by _blankPhpInScript.
     function _blankPhpInTags(text) {
         if (text.indexOf('<?') === -1) return text;
         var len = text.length, out = [], kept = 0, pos = 0;
@@ -424,6 +425,7 @@
             var name = /^<\/?([a-z][^\s<>\/]*)/i.exec(text.slice(pos, pos + 100));
             if (!name) { pos++; continue; }
             pos += name[0].length;
+            var opened = pos;
             var value = false;       // right after an attribute's "="
             while (pos < len && text.charAt(pos) !== '>') {
                 var ch = text.charAt(pos);
@@ -445,12 +447,188 @@
                 }
             }
             var raw = /^<(script|style|textarea)$/i.exec(name[0]);
-            if (raw) {
+            if (raw && raw[1].toLowerCase() === 'script') {
+                var body = Math.min(len, pos + 1), stop = body;
+                while (stop < len && !/^<\/script/i.test(text.slice(stop, stop + 8))) {
+                    stop = text.startsWith('<?', stop) ? after('?>', stop + 2) : stop + 1;
+                    stop = _indexOrEnd(text, '<', stop);
+                }
+                var code = text.slice(body, stop);
+                var blanked = _blankPhpInScript(code, /\bjson\b/i.test(text.slice(opened, pos)));
+                if (blanked !== code) {
+                    out.push(text.slice(kept, body), blanked);
+                    kept = stop;
+                }
+                pos = stop;
+            } else if (raw) {
                 var close = text.slice(pos).search(new RegExp('</' + raw[1], 'i'));
                 pos = (close === -1) ? len : pos + close;
             }
         }
         return out.length ? out.join('') + text.slice(kept) : text;
+    }
+
+    function _indexOrEnd(text, what, from) {
+        var at = text.indexOf(what, from);
+        return at === -1 ? text.length : at;
+    }
+
+    // A <script>'s code with its closed "<?…?>" blocks taken out, character
+    // for character. What a block prints is not known, so its place says how
+    // it is read: an echo is a value (a word, digits in JSON or after a
+    // digit), or space where a statement or a property starts and another
+    // follows it; any other block is space, or a value where one has to stand
+    // ("= <?php show() ?>;"). A line break inside a block is none of the
+    // script's.
+    function _blankPhpInScript(code, json) {
+        var out = '', pos = 0, at;
+        while ((at = code.indexOf('<?', pos)) !== -1) {
+            var end = code.indexOf('?>', at + 2);
+            if (end === -1) break;
+            end += 2;
+            out += code.slice(pos, at);
+            var before = (/(\S)\s*$/.exec(out.slice(-200)) || ['', ''])[1];
+            var next = (/^\s*(\S)/.exec(code.slice(end, end + 200)) || ['', ''])[1];
+            var value;
+            if (/^<\?(=|php\s+(echo|print)\b)/i.test(code.slice(at, at + 40))) {
+                value = !(before === '' || /[;{}]/.test(before)) || !(/[\w$"'`{<]/.test(next) || (json && before === '{'));
+            } else {
+                value = (/[=:?+\-*%&|!~^<>(]/.test(before) && /[;,)\]}]/.test(next)) || (/[,\[]/.test(before) && next === ',');
+            }
+            out += new Array(end - at + 1).join(!value ? ' ' : (json || /\d$/.test(out)) ? '1' : 'x');
+            pos = end;
+        }
+        return pos ? out + code.slice(pos) : code;
+    }
+
+    // The PHP "if"s whose branches span "?>…<?": the condition of each, as
+    // written but for white space, and the [from, to] ranges of its branches
+    // in `text`. Comments and strings of the PHP are no code.
+    function _phpBranches(text) {
+        var found = [], open = [], pos = 0;
+        var space = function (part) { return part.replace(/[\s\S]/g, ' '); };
+        var quiet = /\/\*[\s\S]*?\*\/|(?:\/\/|#(?!\[))[^\n]*|'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"/g;
+        var ends = function (top, at) {
+            open.pop();
+            if (!top.chain.branches.length) found.push(top.chain);
+            top.chain.branches.push([top.from, at]);
+            return top.chain;
+        };
+        while ((pos = text.indexOf('<?', pos)) !== -1) {
+            var end = text.indexOf('?>', pos + 2);
+            if (end === -1) break;
+            var plain = text.slice(pos + 2, end).replace(quiet, function (part) { return /^['"]/.test(part) ? part : space(part); });
+            var code = plain.replace(quiet, space);
+            var tokens = /\$\w+|->\s*\w+|\w+|[{}():;]/g, match;
+            var waits = null;       // the "if" whose "{" or ":" comes next
+            var closed = null;      // the "if" whose branch a "}" just ended
+            var depth = 0, from = 0;
+            while ((match = tokens.exec(code)) !== null) {
+                var token = match[0].toLowerCase(), top = open[open.length - 1];
+                if (token === '(') { if (depth++ === 0) from = match.index; continue; }
+                if (token === ')') {
+                    if (--depth === 0 && waits && waits.cond === null) waits.cond = plain.slice(from, match.index).replace(/\s+/g, '');
+                    continue;
+                }
+                if (depth > 0) continue;
+                if (token === 'if') {
+                    // "else if" goes on with the "if" the "else" belongs to.
+                    if (!waits) waits = { cond: null, branches: [] };
+                } else if (token === 'else' || token === 'elseif') {
+                    waits = closed || (top && top.chain && !top.brace ? ends(top, pos) : null);
+                } else if (token === 'endif') {
+                    if (top && top.chain && !top.brace) ends(top, pos);
+                } else if (token === '{' || (token === ':' && waits)) {
+                    open.push({ chain: waits, brace: token === '{', from: end + 2 });
+                    waits = null;
+                } else if (token === '}') {
+                    if (top && top.brace) {
+                        if (top.chain) { closed = ends(top, pos); continue; }
+                        open.pop();
+                    }
+                } else {
+                    waits = null;
+                }
+                closed = null;
+            }
+            pos = end + 2;
+        }
+        return found;
+    }
+
+    // Texts PHP can print of `text`, as far as its "if"s go, the branches not
+    // taken blanked out. "if"s on one condition go together: one opens an
+    // element, the next closes it. The first text has the first branch of
+    // each, the next ones every branch in turn beside the first of the others,
+    // and the second, third… of all. An "if" without "else" is taken, but
+    // where another on its condition takes its "else". None when no "if" has
+    // an "else", or when it would take more than forty.
+    function _phpReadings(text) {
+        var chains = _phpBranches(text), choices = {}, readings = [], most = 0;
+        var add = function (choice) {
+            var key = JSON.stringify(Object.keys(choice).sort().map(function (cond) { return [cond, choice[cond]]; }));
+            choices[key] = choice;
+        };
+        // The way to a branch: the branches it stands in, chosen as well.
+        var way = function (range) {
+            var choice = {};
+            chains.forEach(function (chain) {
+                chain.branches.forEach(function (outer, j) {
+                    if (j && outer[0] <= range[0] && range[1] <= outer[1]) choice[chain.cond] = j;
+                });
+            });
+            return choice;
+        };
+        chains.forEach(function (chain) {
+            most = Math.max(most, chain.branches.length);
+            if (chain.branches.length > 1) chain.branches.forEach(function (range) { add(way(range)); });
+        });
+        for (var n = 1; n < most; n++) {
+            var all = {};
+            chains.forEach(function (chain) {
+                if (chain.branches.length > 1) all[chain.cond] = Math.max(all[chain.cond] || 0, Math.min(n, chain.branches.length - 1));
+            });
+            add(all);
+        }
+        var keys = Object.keys(choices);
+        if (keys.length > 40) return [];
+        keys.forEach(function (key) {
+            var drop = [], out = [], kept = 0;
+            chains.forEach(function (chain) {
+                var take = choices[key][chain.cond] || 0, last = chain.branches.length - 1;
+                if (last) take = Math.min(take, last);
+                chain.branches.forEach(function (range, j) { if (j !== take) drop.push(range); });
+            });
+            drop.sort(function (x, y) { return x[0] - y[0]; });
+            drop.forEach(function (range) {
+                if (range[1] <= Math.max(kept, range[0])) return;       // empty, or inside a dropped one
+                out.push(text.slice(kept, range[0]), text.slice(range[0], range[1]).replace(/[^\n]/g, ' '));
+                kept = range[1];
+            });
+            readings.push(out.join('') + text.slice(kept));
+        });
+        return readings;
+    }
+
+    // XML with its CDATA sections blanked out, character for character: they
+    // are text whatever they hold, and the HTML grammar does not know them.
+    // In a <style> or <script> only the section's own marks go, so its code is
+    // still checked. Comments stay, as does a section left open, which is
+    // marked.
+    function _blankCdata(text) {
+        var parts = /<!--[\s\S]*?-->|<(style|script)(?=[\s>\/])(?:"[^"]*"|'[^']*'|[^"'>])*?(?:\/>|>[\s\S]*?<\/\1\s*>)|<!\[CDATA\[[\s\S]*?\]\]>/g;
+        return text.replace(parts, function (part, raw) {
+            if (raw) return part.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '         $1   ');
+            return part.startsWith('<!--') ? part : part.replace(/[^\n]/g, ' ');
+        });
+    }
+
+    // Whether a node of the tree stands in JavaScript or JSON inside HTML.
+    function _inScript(node) {
+        for (var n = node.node; n; n = n.parent) {
+            if (/^(Script|ScriptText|JsonText)$/.test(n.name)) return true;
+        }
+        return false;
     }
 
     // Syntax errors as diagnostics: the parser leaves an error node where a
@@ -469,7 +647,16 @@
     // on from where the last slice stopped, and an edit reuses the tree
     // outside the changed part. A result for a text that has changed since
     // is dropped (by the lint extension as well). HTML that has PHP inside a
-    // tag (_blankPhpInTags) is parsed beside the editor, in a state of its own.
+    // tag or a script (_blankPhpInTags) and XML with CDATA sections are parsed
+    // beside the editor, in a state of their own.
+    //
+    // Marks in HTML whose PHP has an "else" may come from reading both
+    // branches one after the other, so such a text is read again one branch at
+    // a time (_phpReadings), and what is marked in no reading is not a fault.
+    // Markup needs its mark both ways: a reading may choose branches that
+    // never go together, their conditions being written apart. In a script the
+    // readings alone say, as the first fault moves the marks after it. A text
+    // the first check finds clean is not read again.
     //
     // `alive()` says whether this linter is still the editor's current one.
     // When it was replaced (setLanguage, setLint) or the editor was closed,
@@ -488,32 +675,59 @@
         return cm.lint.linter(function (view) {
             var state = view.state, len = state.doc.length;
             if (len === 0) return [];
-            var checked = state;
-            if (lang === 'html') {
-                var text = state.doc.toString(), blanked = _blankPhpInTags(text);
-                if (blanked !== text) {
-                    checked = cm.state.EditorState.create({ doc: blanked, extensions: [state.facet(cm.language.language).extension] });
-                }
-            }
+            var text = state.doc.toString();
+            var blank = (lang === 'html') ? _blankPhpInTags : (lang === 'xml') ? _blankCdata : null;
+            var stateOf = function (source) {
+                var blanked = blank ? blank(source) : source;
+                return (blanked === text) ? state
+                    : cm.state.EditorState.create({ doc: blanked, extensions: [state.facet(cm.language.language).extension] });
+            };
+            var scripts = {};       // where a mark stands in a script
             return new Promise(function (resolve) {
-                (function slice() {
-                    if (alive && !alive()) return;
-                    if (view.state.doc !== state.doc) { resolve([]); return; }
-                    var tree = cm.language.ensureSyntaxTree(checked, len, 50);
-                    if (!tree) { setTimeout(slice, 0); return; }
-                    var out = [];
-                    tree.iterate({
-                        enter: function (node) {
-                            if (out.length >= 200) return false;
-                            if (!node.type.isError) return;
-                            var from = node.from, to = node.to;
-                            if (_phpOpenToEnd(state, from)) return;
-                            if (from === to) { to = Math.min(len, from + 1); }
-                            out.push({ from: from, to: to, severity: 'error', message: message });
+                // Hands the marks of `checked` to `done`.
+                function marksOf(checked, done) {
+                    (function slice() {
+                        if (alive && !alive()) return;
+                        if (view.state.doc !== state.doc) { resolve([]); return; }
+                        var tree = cm.language.ensureSyntaxTree(checked, len, 50);
+                        if (!tree) { setTimeout(slice, 0); return; }
+                        var out = [];
+                        tree.iterate({
+                            enter: function (node) {
+                                if (out.length >= 200) return false;
+                                if (!node.type.isError) return;
+                                var from = node.from, to = node.to;
+                                if (_phpOpenToEnd(state, from)) return;
+                                if (from === to) { to = Math.min(len, from + 1); }
+                                out.push({ from: from, to: to, severity: 'error', message: message });
+                                if (_inScript(node)) scripts[from] = true;
+                            }
+                        });
+                        done(out);
+                    })();
+                }
+                marksOf(stateOf(text), function (marks) {
+                    var readings = (marks.length && lang === 'html') ? _phpReadings(text) : [];
+                    if (!readings.length) { resolve(marks); return; }
+                    var first = {}, seen = {}, found = [];
+                    var scriptMarked = marks.some(function (mark) { return scripts[mark.from]; });
+                    marks.forEach(function (mark) { first[mark.from] = true; });
+                    (function next() {
+                        if (!readings.length) {
+                            found.sort(function (a, b) { return a.from - b.from; });
+                            resolve(found.slice(0, 200));
+                            return;
                         }
-                    });
-                    resolve(out);
-                })();
+                        marksOf(stateOf(readings.shift()), function (more) {
+                            more.forEach(function (mark) {
+                                if (seen[mark.from] || !(scripts[mark.from] ? scriptMarked : first[mark.from])) return;
+                                seen[mark.from] = true;
+                                found.push(mark);
+                            });
+                            setTimeout(next, 0);
+                        });
+                    })();
+                });
             });
         }, { delay: 500 });
     }
