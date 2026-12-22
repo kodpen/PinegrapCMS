@@ -6,7 +6,8 @@ module: product_attribute_write
 
 ## What does product_attribute do?
 - A kind of `ws_change_types()` from `ws_ai_store_kinds()` (`includes/workspace/ai_store_kinds.php`), where the shop runs: create, update, delete. Fields `name` (unique code), `label`, `options`, `remove_options` (lines).
-- `options` as the route's options: "XL" adds an option, "12: Medium" renames option 12; options not named stay. `remove_options` names an option by id or label (folded as the attribute screen folds it), as `remove_option_ids` does.
+- `options` as the route's options: "XL" adds an option, "12: Medium" renames option 12; options not named stay. `remove_options` names an option by its label (folded as the attribute screen folds it) or as "12: M": the label is looked for first (a size 38 is no id), an id alone or one whose option has another label by now is refused, so the card always says what goes.
+- Both lists have a column of the record that is always empty (`__options_sent`, `__options_removed`, `ws_ai_store_record_of()`): a field with no column is a remark, and `ws_changes_input()` refuses an update of remarks alone.
 - Checked by `ws_ai_store_attribute_plan()`: the name not taken, the option problems and plan of the route, in the route's words.
 
 ## Where do its writes live?

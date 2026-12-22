@@ -6,6 +6,7 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 ## What do they add?
 - Two kinds of `ws_change_types()`, added by `ws_ai_store_kinds()` in `includes/workspace/ai_store_kinds.php` (loaded at the end of `ai.php`), only where the shop runs and the tables exist.
 - `return` (update): `status` approved, rejected, shipped, received, closed or refunded, with the fields each move reads (`ws_ai_store_return_refusal()`), as the return's screen moves it. Written by `pg_return_staff_move()` (status_was: the status read) or `pg_return_refund()` (method driver or manual, amount in minor units).
+- An approval that names a carrier sends that carrier's latest return code with it, an empty carrier on a parcel sent back keeps the approval's (`ws_ai_store_return_options()`), as `POST /returns/{id}`. A refund the payment service left unclear answers not ok with the return screen's words, though the return stays refunded.
 - `gift_card` (create, delete): amount, expiration_date, notes; a new code from `generate_gift_card_code()`. Delete only one not spent from and no store credit, as `DELETE /gift-cards/{id}` refuses.
 - Each kind's model text is its `guide` key, which `ws_ai_changes_guide()` appends to its line.
 
@@ -17,6 +18,10 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 ## Are they ever applied without asking?
 - No. Owner (2026-12-14, `workflow/decisions-made-product-234.md`): a refund asks every time. Both are classed asks in `ws_talk_leave_kinds()`, every field is tier 3 (no undo on the card), and `ask_always` keeps `ws_agent_applies_at_once()` from applying one for a channel agent of any tier.
 - A gift card is never named by its code on a card or to the model: `names` is empty.
+
+## What does its card name?
+- `ws_ai_store_card_type()` and `ws_ai_store_record_label()`, asked by `ws_assist_up_change_label()` and `ws_assist_up_record_label()`: every store kind changed or deleted is headed by its record's name, a return by its number and order, a gift card or cart quote by its number.
+- A refund goes back in the order's currency. Where a return is of an order in another currency, amounts are bare and the return's name carries the currency (`ws_ai_store_returns_foreign()`).
 
 ## What is left?
 - A commission's status, a cart quote made or cancelled, and gift cards, commissions and cart quotes read by search_records (so a gift card is deleted by Pinegrap AI too): `pinegrap-ai-store-writes-more.md` (PP4d).

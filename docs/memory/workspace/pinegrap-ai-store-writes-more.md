@@ -6,7 +6,9 @@ description: Change kinds commission (status) and cart_quote (made, cancelled) o
 ## What do they add?
 - Two kinds of `ws_change_types()` from `ws_ai_store_kinds()` (`includes/workspace/ai_store_kinds.php`), only where the shop runs and the tables exist.
 - `commission` (update): `status` pending, payable, ineligible or paid, written by `pg_commission_status_save()`, the save Edit Commission and `PATCH /commissions/{id}` share. A referral's reward is refused (`ws_ai_store_commission_refusal()`).
-- `cart_quote` (create, update): a new one takes `lines` (each "product_id x quantity", "12:3" or "12" for one), `contact_id`, `valid_until`, checked by `pg_cart_quote_create_check()` and made by `pg_cart_quote_create()`, as Add Cart Quote and `POST /cart-quotes`. The only update is `status` cancelled on an open quote (`pg_cart_quote_cancel()`).
+- `cart_quote` (create, update): a new one takes `lines` (each "product_id x quantity", "12:3" or "12" for one), `contact_id`, `valid_until`, checked by `pg_cart_quote_create_check()` and made by `pg_cart_quote_create()`, as Add Cart Quote and `POST /cart-quotes`.
+- A new quote's card names each product (`ws_ai_store_cart_quote_text()`); the contact stays a number, since a channel's members without the contacts right read the decision.
+- A quote's only update is `status` cancelled on an open one (`pg_cart_quote_cancel()`).
 - A new quote's link is kept only as its hash, so the person who applied it gives it out with New link on the Cart Quotes screen; the guide tells the model so.
 
 ## How does Pinegrap AI find the ids?
