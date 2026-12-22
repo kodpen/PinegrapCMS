@@ -162,6 +162,41 @@ function test_sms_codes_cod_remainder()
 	pg_assert_same(0, pg_order_cod_remainder(array()));
 }
 
+// A part the customer paid ahead (a receipt on the order's ERP invoice) is
+// not collected a second time at the door.
+function test_sms_codes_cod_remainder_less_what_was_received()
+{
+	pg_assert_same(10000, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 0, 'received' => 5000)));
+	pg_assert_same(12550, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 0, 'gift_card_short' => 2550, 'received' => 5000)), 'with the gift cards\' short part');
+	pg_assert_same(0, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 0, 'received' => 16000)), 'never below 0');
+	pg_assert_same(2550, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 1765000000, 'gift_card_short' => 2550, 'received' => 15000)), 'a recorded payment: the receipts are that payment');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	pg_assert_contains("\$order['received'] = pg_order_erp_received((int) \$order_id);", $source, 'the label reads the receipts');
+}
+
+// Only money: the gift card's own settlement is off orders.total already.
+function test_sms_codes_cod_received_sql()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		pg_assert_true(true, 'no SQLite here');
+		return;
+	}
+
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec("CREATE TABLE orders (id INTEGER, erp_invoice_id INTEGER)");
+	$pdo->exec("CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)");
+	$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT)");
+	$pdo->exec("INSERT INTO orders VALUES (1, 9), (2, 0), (3, 10)");
+	$pdo->exec("INSERT INTO erp_account_transactions VALUES (1, 'gift_card'), (2, 'receipt'), (3, 'receipt')");
+	$pdo->exec("INSERT INTO erp_settlements VALUES (9, 1, 2000), (9, 2, 3000), (9, 3, 500), (0, 3, 700)");
+
+	pg_assert_same(3500, (int) $pdo->query(pg_order_erp_received_sql(1))->fetchColumn());
+	pg_assert_same(0, (int) $pdo->query(pg_order_erp_received_sql(2))->fetchColumn(), 'no invoice');
+	pg_assert_same(0, (int) $pdo->query(pg_order_erp_received_sql(3))->fetchColumn(), 'nothing received');
+}
+
 // A request without the session's token sends nothing.
 function test_sms_codes_token()
 {

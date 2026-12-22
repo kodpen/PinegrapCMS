@@ -316,6 +316,14 @@ function ws_ai_image_data_url($path)
         return '';
     }
 
+    // GD reads the pixels alone and the picture written below carries no EXIF:
+    // a phone photo stored on its side is turned here, and a quarter turn
+    // swaps the sides the size is worked out from.
+    if ($type === IMAGETYPE_JPEG) {
+        $source = pg_image_apply_gd_orientation($source, $path);
+        list($width, $height) = ws_ai_image_fit(imagesx($source), imagesy($source));
+    }
+
     $canvas = imagecreatetruecolor($width, $height);
 
     if ($alpha) {

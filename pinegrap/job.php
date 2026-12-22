@@ -604,7 +604,7 @@ try {
 // because cancelling them would leave a document with no order behind it and
 // the accountant decides those, and those that have shipped, because a
 // dispatched parcel means the operator saw the money somewhere this software
-// did not. The shipped check is done here because the admin flag passed to
+// did not. The query leaves them out because the admin flag passed to
 // process_order_cancellation() bypasses its own shipment guard.
 //
 // Idempotent: a cancelled order leaves the WHERE clause, and
@@ -627,14 +627,19 @@ if (
     // payment too, but no transfer is coming: it is paid by the account's
     // due date, once it is invoiced. It is never cancelled here. A shipped
     // order is left out by the query, so it never takes a place in the batch,
-    // and so is a cash-on-delivery order: it expects no transfer.
-    $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on()));
+    // and so is a cash-on-delivery order: it expects no transfer. A restored
+    // order counts its days from the restore, and a booking's deposit is paid
+    // on arrival.
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready());
+    $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
 
     foreach ((array) $unpaid_orders as $unpaid_order) {
 
-        if (_order_has_shipped($unpaid_order['id'])) {
+        // The orders before it took their time (each cancellation mails the
+        // customer): one paid, shipped or invoiced meanwhile is left alone.
+        if (!db_item(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 1, pg_cod_event_on(), array('order_id' => (int) $unpaid_order['id']) + $cancel_facts))) {
             continue;
         }
 

@@ -29,7 +29,8 @@
  *
  * A Bootstrap 6 modal dialog or drawer shown without focus inside gets it
  * here, for every screen (focusShown()); an open dialog whose body scrolls
- * carries pg-dialog-scrolls (watchScrolls()).
+ * carries pg-dialog-scrolls (watchScrolls()). A file input's cancel event
+ * never reaches the <dialog> around it (foreignCancel()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -443,6 +444,30 @@
 
     // The close event does not bubble, hence the capture phase.
     document.addEventListener('close', closedByBrowser, true);
+
+    // Cancel in the computer's file chooser sends the file input a cancel
+    // event that bubbles, unlike a dialog's own, and every <dialog> around the
+    // input took it for Escape. It is stopped one step below the dialog: the
+    // input and what stands between still hear it. The step is found in the
+    // capture phase, so no window has to be prepared for it.
+    function stopAtWindow(event) {
+        event.stopPropagation();
+    }
+
+    function foreignCancel(event) {
+        var el = event.target;
+        if (!event.bubbles || !el || el.nodeType !== 1) {
+            return;
+        }
+        while (el.parentElement && el.parentElement.tagName !== 'DIALOG') {
+            el = el.parentElement;
+        }
+        if (el.parentElement) {
+            el.addEventListener('cancel', stopAtWindow, { once: true });
+        }
+    }
+
+    document.addEventListener('cancel', foreignCancel, true);
 
     // Settles on the first of the events named, or after SETTLE_AFTER.
     function settleOn(el, kind, events) {

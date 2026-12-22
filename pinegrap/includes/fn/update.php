@@ -23,6 +23,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // replacement that died half way is checked again within the hour.
 define('PG_UPDATE_REPLACING_MAX', 900);
 
+// What pg_extract_archive_beside() adds to a target's name for the new file
+// waiting next to it. Not random, so a later run finds what a killed one left.
+define('PG_UPDATE_BESIDE_SUFFIX', '.pg-new');
+
 // ----------------------------------------------------------------------------
 // Performance monitor
 // ----------------------------------------------------------------------------
@@ -1538,16 +1542,16 @@ function pg_looks_like_zip($bytes)
  *      changed by hand is rewritten.
  *   5. Every file of the changed set can be replaced. A file that exists and
  *      cannot be written to - left behind by another system user, or made
- *      read-only - is removed first when its folder takes new files, since
- *      deleting needs only the directory; but only once no entry is left
- *      that cannot be replaced, and through pg_extract_archive_clear(), which
- *      puts every file back when one of them refuses. What cannot go is
- *      reported BEFORE anything is placed or deleted, so the site is left
- *      whole rather than half-updated.
- *   6. The files are placed in pg_update_write_order() (added files first,
- *      entry points last; $options['reverse'] for a rollback). Where a rename
- *      is refused (a file held open on Windows) the file is copied over the
- *      target instead and counted in 'copied'.
+ *      read-only - is taken over when its folder takes new files
+ *      (pg_extract_archive_take_over()), since replacing it needs only the
+ *      directory; it is never missing on the way. What cannot be replaced is
+ *      reported BEFORE anything is placed, so the site is left whole rather
+ *      than half-updated.
+ *   6. The files are brought next to their targets, all or none
+ *      (pg_extract_archive_beside()), then placed in pg_update_write_order()
+ *      (added files first, entry points last; $options['reverse'] for a
+ *      rollback). Where a rename is refused (a file held open on Windows)
+ *      the file is copied over the target instead and counted in 'copied'.
  *   7. Every placed file is on disk with the archive's size and CRC-32.
  *      Existence alone was the old check, and existence is exactly what an
  *      old copy satisfies: a migration file the extraction did not overwrite
@@ -1655,6 +1659,8 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     $destination = rtrim($destination, '/\\') . '/';
     $staging_parent = rtrim(isset($options['staging']) ? (string) $options['staging'] : PG_FUNCTIONS_DIR . '/data/temp', '/\\');
 
+    pg_extract_archive_sweep($staging_parent, $destination, array_keys($entries));
+
     if (!is_dir($staging_parent)) {
         @mkdir($staging_parent, 0755, true);
     }
@@ -1747,18 +1753,15 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
     // Anything that cannot be replaced is found before a file is placed. A
     // target that refuses - another owner, mode 0444 - would stop the run
-    // partway. Deleting needs only write access to the folder, so a file in
-    // a folder that takes new files is removed instead; a file that can be
-    // neither is named and nothing is placed, because a package applied
-    // around one file is the incident this function exists to prevent. The
-    // removal waits until every entry has been looked at: a file deleted
-    // before a later one is refused would be missing from a site that is
-    // told nothing was changed.
+    // partway. Replacing needs only write access to the folder, so a file in
+    // a folder that takes new files is taken over instead; a file that can
+    // be neither is named and nothing is placed, because a package applied
+    // around one file is the incident this function exists to prevent.
     $blocked = array();
 
     // Entries that exist, refuse writing and sit in a folder that takes new
-    // files: removed before placing, once nothing is blocked.
-    $remove_first = array();
+    // files: taken over before placing, once nothing is blocked.
+    $take_over = array();
 
     // whether a file can be created in a directory: the directory, or the
     // nearest ancestor that exists, must be writable. Asked once per directory,
@@ -1805,7 +1808,7 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
             if (!is_writable($target)) {
                 if ($can_create_in(dirname($target))) {
-                    $remove_first[] = $entry;
+                    $take_over[] = $entry;
                 } else {
                     $blocked[] = $entry;
                 }
@@ -1817,8 +1820,8 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
         }
     }
 
-    if (!$blocked && $remove_first) {
-        $blocked = pg_extract_archive_clear($destination, $remove_first);
+    if (!$blocked && $take_over) {
+        $blocked = pg_extract_archive_take_over($destination, $take_over);
     }
 
     if ($blocked) {
@@ -1831,7 +1834,12 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     }
 
     $order = pg_update_write_order($changed, !empty($options['reverse']));
-    $failure['copied'] = pg_extract_archive_place($staging, $destination, $order);
+
+    if (!pg_extract_archive_beside($staging, $destination, $order)) {
+        return $fail(lang('The update could not be unpacked into its working folder. The disk may be full. Nothing was changed.'));
+    }
+
+    $failure['copied'] = pg_extract_archive_place($destination, $order);
 
     pg_backup_delete_tree($staging);
 
@@ -1897,78 +1905,185 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 }
 
 /**
- * Moves the staged files over the live tree in the given order, each by
- * rename(): a request reads the whole old file or the whole new one, never
- * one cut mid-write. Where the rename is refused (a file held open on
- * Windows, a staging folder on another disk) the file is copied over the
- * target, as extraction did before; a file neither moves is left for the
- * proof after this to name.
+ * Removes what a killed update or rollback left: its working folder in the
+ * staging parent, which holds the whole unpacked package, and the new files
+ * still waiting next to their targets. A folder younger than
+ * PG_UPDATE_REPLACING_MAX may belong to a run going on and stays.
+ *
+ * @param string $staging_parent no trailing slash
+ * @param string $destination    ends with a slash
+ * @param array  $entries        the package's entry names
+ * @return void
+ */
+function pg_extract_archive_sweep($staging_parent, $destination, array $entries)
+{
+    foreach ((array) @scandir($staging_parent) as $name) {
+        $path = $staging_parent . '/' . $name;
+
+        if (preg_match('/^(update_stage_[0-9a-f]{12}|rollback_\d{14}_[0-9a-f]{8})$/', (string) $name)
+            && is_dir($path) && !is_link($path) && ((int) @filemtime($path) < time() - PG_UPDATE_REPLACING_MAX)) {
+            pg_backup_delete_tree($path);
+        }
+    }
+
+    foreach ($entries as $entry) {
+        if (is_file($destination . $entry . PG_UPDATE_BESIDE_SUFFIX)) {
+            @unlink($destination . $entry . PG_UPDATE_BESIDE_SUFFIX);
+        }
+    }
+}
+
+/**
+ * Brings the staged files next to the files they replace, each under its
+ * target's name with PG_UPDATE_BESIDE_SUFFIX. The staging folder may be on
+ * another filesystem than the web root (data/ on its own volume), and PHP's
+ * rename() then copies: over the live file that would truncate it and write
+ * it piece by piece. Here the copy lands in a file nothing reads yet, and a
+ * full disk is found before a live file is touched. All or none: when one
+ * does not arrive whole, every file and folder made here is removed again.
  *
  * @param string $staging     the staging folder, no trailing slash
  * @param string $destination ends with a slash
- * @param array  $order       entry names, pg_update_write_order()
- * @return int the files copied instead of renamed
+ * @param array  $order       entry names
+ * @return bool
  */
-function pg_extract_archive_place($staging, $destination, array $order)
+function pg_extract_archive_beside($staging, $destination, array $order)
 {
-    $copied = 0;
+    $brought = array();
+    $folders = array();
+    $whole = true;
 
     foreach ($order as $entry) {
         $source = $staging . '/' . $entry;
         $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+        $missing = array();
 
-        if (!is_dir(dirname($target))) {
-            @mkdir(dirname($target), 0755, true);
+        for ($folder = dirname($target); !is_dir($folder) && ($folder !== dirname($folder)); $folder = dirname($folder)) {
+            $missing[] = $folder;
         }
 
-        if (@rename($source, $target)) {
+        foreach (array_reverse($missing) as $folder) {
+            if (@mkdir($folder, 0755)) {
+                $folders[] = $folder;
+            }
+        }
+
+        $size = @filesize($source);
+        $brought[] = $beside;
+
+        if (!@rename($source, $beside)) {
+            $whole = false;
+            break;
+        }
+
+        clearstatcache(true, $beside);
+
+        if (@filesize($beside) !== $size) {
+            $whole = false;
+            break;
+        }
+
+        // The new file takes the mode of the one it replaces, which writing
+        // into that one kept: PHP's umask may be stricter than what the web
+        // server's user or the FTP group needs.
+        $mode = is_file($target) ? @fileperms($target) : false;
+
+        if ($mode !== false) {
+            @chmod($beside, ($mode & 0777) | 0600);
+        }
+    }
+
+    if (!$whole) {
+        foreach ($brought as $beside) {
+            if (is_file($beside)) {
+                @unlink($beside);
+            }
+        }
+
+        foreach (array_reverse($folders) as $folder) {
+            @rmdir($folder);
+        }
+    }
+
+    return $whole;
+}
+
+/**
+ * Puts the files pg_extract_archive_beside() brought in place in the given
+ * order, each by a rename() inside its own folder: a request reads the whole
+ * old file or the whole new one, never one cut mid-write. Where the rename
+ * is refused (a file held open on Windows) the file is copied over the
+ * target, as extraction did before; a file neither moves is left for the
+ * proof after this to name.
+ *
+ * @param string $destination ends with a slash
+ * @param array  $order       entry names, pg_update_write_order()
+ * @return int the files copied instead of renamed
+ */
+function pg_extract_archive_place($destination, array $order)
+{
+    $copied = 0;
+
+    foreach ($order as $entry) {
+        $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+
+        if (@rename($beside, $target)) {
             continue;
         }
 
-        if (@copy($source, $target)) {
+        if (@copy($beside, $target)) {
             $copied++;
         }
+
+        @unlink($beside);
     }
 
     return $copied;
 }
 
 /**
- * Removes the files pg_extract_archive() may delete but not write, all or
- * none: each is first renamed aside in its own folder, and when one refuses,
- * the ones already moved are renamed back, so a refusal leaves the tree as
- * it was. Only once all are aside are they deleted.
+ * Makes the files pg_extract_archive() may replace but not write the web
+ * server's own: each is copied next to itself with its mode and the copy is
+ * renamed over it, so a request always finds the file, with the content it
+ * had. This proves before anything is placed that the folder lets the file
+ * be replaced (a sticky folder or an immutable file does not). A file that
+ * cannot be read is renamed aside and back instead, which proves the same.
+ * It ends at the first file that refuses; those taken over before it hold
+ * what they held.
  *
  * @param string $destination ends with a slash
  * @param array  $entries     entry names under it
- * @return array the entries that could not be removed; empty when all were
+ * @return array the entry that refused; empty when none did
  */
-function pg_extract_archive_clear($destination, array $entries)
+function pg_extract_archive_take_over($destination, array $entries)
 {
-    $moved = array();
-    $suffix = '.pg-replace-' . bin2hex(random_bytes(4));
-
     foreach ($entries as $entry) {
         $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+        $mode = @fileperms($target);
+        $taken = false;
 
-        if (!@rename($target, $target . $suffix)) {
-            foreach ($moved as $back) {
-                @rename($back . $suffix, $back);
+        if (is_file($target) && is_readable($target)) {
+            if (@copy($target, $beside) && (@filesize($beside) === @filesize($target))) {
+                @chmod($beside, ($mode & 0777) | 0600);
+                $taken = @rename($beside, $target);
             }
 
-            clearstatcache();
-
-            return array($entry);
+            if (!$taken) {
+                @unlink($beside);
+            }
+        } elseif (@rename($target, $beside)) {
+            $taken = @rename($beside, $target);
         }
 
-        $moved[] = $target;
-    }
+        clearstatcache();
 
-    foreach ($moved as $target) {
-        @unlink($target . $suffix);
+        if (!$taken) {
+            return array($entry);
+        }
     }
-
-    clearstatcache();
 
     return array();
 }
@@ -2027,7 +2142,16 @@ function pg_update_changed_set(array $staged, array $live)
  * file a request requires is there before the file that requires it. Reverse
  * (a rollback): the same states walked back, entry points first, then the
  * other files; pg_update_rollback_delete_order() removes the added ones after
- * that. Package order within each group.
+ * that. A file missing on the disk goes before both there too: nothing
+ * running requires it yet, and the old entry points may. Package order within
+ * each group.
+ *
+ * The version list, includes/migrations/versions.php, is last both ways.
+ * While it is ahead of the database the panel sends every screen to the
+ * installer (pg_schema_upgrade_pending()): an update cut before its end
+ * keeps the panel, where it is run again, and is not offered the upgrade
+ * over a mixed tree; a rollback cut before its end keeps the installer,
+ * which offers it again.
  *
  * @param array $changed entry => 'added'|'changed', pg_update_changed_set()
  * @param bool  $reverse
@@ -2035,12 +2159,14 @@ function pg_update_changed_set(array $staged, array $live)
  */
 function pg_update_write_order(array $changed, $reverse = false)
 {
-    $groups = array('added' => array(), 'changed' => array(), 'entry' => array());
+    $groups = array('added' => array(), 'changed' => array(), 'entry' => array(), 'versions' => array());
 
     foreach ($changed as $entry => $kind) {
         $entry = (string) $entry;
 
-        if (pg_update_entry_is_entry_point($entry)) {
+        if ($entry === 'pinegrap/includes/migrations/versions.php') {
+            $groups['versions'][] = $entry;
+        } elseif (pg_update_entry_is_entry_point($entry)) {
             $groups['entry'][] = $entry;
         } else {
             $groups[($kind === 'added') ? 'added' : 'changed'][] = $entry;
@@ -2048,8 +2174,8 @@ function pg_update_write_order(array $changed, $reverse = false)
     }
 
     return $reverse
-        ? array_merge($groups['entry'], $groups['changed'], $groups['added'])
-        : array_merge($groups['added'], $groups['changed'], $groups['entry']);
+        ? array_merge($groups['added'], $groups['entry'], $groups['changed'], $groups['versions'])
+        : array_merge($groups['added'], $groups['changed'], $groups['entry'], $groups['versions']);
 }
 
 /**
@@ -5253,6 +5379,33 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
 }
 
 /**
+ * The files of the running version that a package does not carry, under the
+ * package's names: the new version retired them. The update leaves them on
+ * the disk, but the Clean Up tool deletes them, so the backup keeps them or
+ * a rollback after it would put back files that require missing ones. Pure.
+ *
+ * @param array $entries   entry names of the package
+ * @param array $reference path below the software folder => hash, the files
+ *                         of the integrity reference
+ * @return array entry names
+ */
+function pg_update_backup_retired(array $entries, array $reference)
+{
+    $carried = array_fill_keys($entries, true);
+    $retired = array();
+
+    foreach (array_keys($reference) as $path) {
+        $entry = pg_update_safe_entry('pinegrap/' . $path);
+
+        if (($entry !== '') && !isset($carried[$entry])) {
+            $retired[] = $entry;
+        }
+    }
+
+    return $retired;
+}
+
+/**
  * The first call of a backup: clears what earlier calls left, reuses the
  * archive of a retry, or lists what to save and writes the starting state.
  *
@@ -5321,6 +5474,18 @@ function pg_update_backup_begin($package)
             $sources[] = $entry;
         } elseif (!file_exists($path)) {
             $added[] = $entry;
+        }
+    }
+
+    // The release tree the integrity check keeps, when it is this build's.
+    $build = pg_update_build_read();
+    $reference = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_github.json'), true);
+
+    if (pg_integrity_reference_current($reference, (string) VERSION, $build['git_ref'])) {
+        foreach (pg_update_backup_retired($listed['entries'], $reference['files']) as $entry) {
+            if (is_file($root . '/' . $entry) && is_readable($root . '/' . $entry)) {
+                $sources[] = $entry;
+            }
         }
     }
 
@@ -5623,6 +5788,10 @@ function pg_update_rollback($name)
     if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'], $code_version)) {
         db("UPDATE config SET version = '" . e($result['version']) . "'");
     }
+
+    // The update turned the update notice off. The version left behind is on
+    // offer again, so the next check asks at once.
+    db("UPDATE config SET last_software_update_check_timestamp = 0");
 
     // The build the files belong to, or none for a stable install.
     pg_update_build_restore($manifest);

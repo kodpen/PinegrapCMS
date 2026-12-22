@@ -26,5 +26,5 @@ description: ERP invoice closing by settlement (erp_settlements): why it posts n
 Related: docs/memory/erp/erp-receipt-corrections-and-gift-card.md, docs/memory/erp/erp-settlement-allocation-refusals.md
 
 ## How are two allocations at once kept apart?
-`erp_settlement_allocate()` opens its transaction, locks the receipt's till row, its ledger row and then the invoice (`FOR UPDATE`, that fixed order) before any other read, and checks the amounts again with `erp_settlement_amount_refusal()`. Before (bug-hunt PR), both requests passed the unlocked check and over-allocated the invoice or the receipt. `erp_post_receipt()` (`cash.php`) reads the invoice it closes with `FOR UPDATE` too. Test: `tests/erp_settlement_allocate_lock_test.php`.
+`erp_settlement_allocate()` opens its transaction, locks the till, the receipt's till movement, the invoice, the account and the ledger row (`erp-lock-order.md`) before any other read, and checks the amounts again with `erp_settlement_amount_refusal()`. Before (bug-hunt PR), both requests passed the unlocked check and over-allocated the invoice or the receipt. `erp_post_receipt()` (`cash.php`) reads the invoice it closes with `FOR UPDATE` too. Test: `tests/erp_settlement_allocate_lock_test.php`.
 

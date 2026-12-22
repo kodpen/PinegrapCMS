@@ -7,7 +7,8 @@
  * only once between two clicks: the next Escape closes the <dialog> without
  * a cancel event, past Bootstrap. Runs under Node against stand-ins that
  * keep that rule and DialogBase's (nothing is refused or done while a
- * transition runs).
+ * transition runs). A file input's cancel event, which bubbles, is not the
+ * window's own.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,10 +68,10 @@ function target() {
     var on = {};
     return {
         on: on,
-        add: function (t, f, o) { (on[t] = on[t] || []).push({ f: f, capture: o === true }); },
+        add: function (t, f, o) { (on[t] = on[t] || []).push({ f: f, capture: o === true || !!(o && o.capture), once: !!(o && o.once) }); },
         remove: function (t, f) { on[t] = (on[t] || []).filter(function (x) { return x.f !== f; }); },
         run: function (ev, capture, self) {
-            (on[ev.type] || []).slice().forEach(function (x) { if (capture === null || x.capture === capture) { x.f.call(self, ev); } });
+            (on[ev.type] || []).slice().forEach(function (x) { if (capture === null || x.capture === capture) { x.f.call(self, ev); if (x.once) { on[ev.type].splice(on[ev.type].indexOf(x), 1); } } });
         }
     };
 }
@@ -82,6 +83,7 @@ function Ev(type, init) {
     this.defaultPrevented = false;
 }
 Ev.prototype.preventDefault = function () { if (this.cancelable) { this.defaultPrevented = true; } };
+Ev.prototype.stopPropagation = function () { this.stopped = true; };
 
 // A page: its dialogs in the order they were opened, and Escape as Chromium
 // answers it. `held` is the one refusal a click gives.
@@ -91,6 +93,7 @@ function load() {
     function El(tag) {
         var self = this, list = [];
         this.tagName = tag;
+        this.nodeType = 1;
         this.isConnected = true;
         this.open = false;
         this.modal = false;
@@ -107,7 +110,7 @@ function load() {
         this.hasAttribute = this.contains = function () { return false; };
         this.setAttribute = this.removeAttribute = this.focus = function () {};
         this.querySelectorAll = function () { return []; };
-        this.closest = function () { return self.tagName === 'DIALOG' ? self : (self.inside || null); };
+        this.closest = function () { return self.tagName === 'DIALOG' ? self : (self.inside || (self.parentElement ? self.parentElement.closest() : null)); };
         this.matches = function (s) { return s === ':modal' ? (self.open && self.modal) : false; };
     }
     El.prototype.dispatchEvent = function (ev) {
@@ -115,7 +118,8 @@ function load() {
         this.log.push(ev.type);
         docT.run(ev, true, doc);
         this.t.run(ev, null, this);
-        if (ev.bubbles) { docT.run(ev, false, doc); winT.run(ev, null, win); }
+        for (var up = this.parentElement; ev.bubbles && !ev.stopped && up; up = up.parentElement) { up.t.run(ev, false, up); }
+        if (ev.bubbles && !ev.stopped) { docT.run(ev, false, doc); winT.run(ev, null, win); }
         return !ev.defaultPrevented;
     };
     El.prototype.fire = function (type) {
@@ -280,6 +284,38 @@ function count(el, type) { return el.log.filter(function (x) { return x === type
     await wait(20);
     out.disposed = [p.covered(), count(a, 'hidden.bs.dialog')];
 
+    // Cancel in the computer's file chooser: the event of a file input
+    // bubbles to the window it stands in. Its own listeners hear it, the
+    // window does not, however deep the input stands and however often.
+    out.chooser = {};
+    for (var kind of ['dialog', 'drawer']) {
+        for (var deep of [false, true]) {
+            p = load(); a = new p.El('DIALOG'); b = new p.El('INPUT'); b.type = 'file'; b.heard = 0;
+            b.parentElement = a;
+            if (deep) { b.parentElement = new p.El('DIV'); b.parentElement.parentElement = a; }
+            b.addEventListener('cancel', function () { this.heard++; });
+            p.ui[kind].show(a); await wait(40);
+            b.dispatchEvent(new Ev('cancel', { bubbles: true }));
+            b.dispatchEvent(new Ev('cancel', { bubbles: true }));
+            await wait(60);
+            out.chooser[kind + (deep ? ' deep' : '')] = [a.open, b.heard, count(a, 'hide.bs.' + kind)];
+            p.escape(); await wait(60);
+            out.chooser[kind + (deep ? ' deep' : '')].push(a.open);
+        }
+    }
+
+    // The browser's own request to the window still closes it.
+    p = load(); a = new p.El('DIALOG');
+    p.ui.dialog.show(a); await wait(40);
+    a.dispatchEvent(new Ev('cancel', { cancelable: true })); await wait(60);
+    out.ownCancel = [a.open, count(a, 'hidden.bs.dialog')];
+
+    // A file input that stands in no window: the page hears it.
+    p = load(); b = new p.El('INPUT'); a = 0;
+    p.doc.addEventListener('cancel', function () { a++; });
+    b.dispatchEvent(new Ev('cancel', { bubbles: true }));
+    out.pageCancel = a;
+
     // A window beside the page, and one that said show and never opened.
     p = load(); a = new p.El('DIALOG');
     p.ui.dialog.show(a, { modal: false }); await wait(40);
@@ -339,6 +375,22 @@ function test_pg_ui_dialog_closed_by_the_browser_is_told()
 	pg_assert_same(array(2, false), $r['ordinary'], 'an ordinary close gives hidden once, Bootstrap\'s own');
 	pg_assert_same(array('show.bs.drawer shown.bs.drawer hidden.bs.drawer', false), $r['nativeOpening'], 'closed while it opened: hidden comes after shown');
 	pg_assert_same(array(false, 0), $r['disposed'], 'a window disposed while open frees the page and gives no event');
+}
+
+function test_pg_ui_file_chooser_cancel_leaves_the_window_open()
+{
+	$r = pg_ui_dialog_escape_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	foreach (array('dialog', 'dialog deep', 'drawer', 'drawer deep') as $case) {
+		pg_assert_same(array(true, 2, 0, false), $r['chooser'][$case], $case . ': Cancel in the file chooser reaches the input, never the window; Escape still closes it');
+	}
+
+	pg_assert_same(array(false, 1), $r['ownCancel'], 'a cancel sent to the window itself closes it');
+	pg_assert_same(1, $r['pageCancel'], 'a file input outside a window keeps its event');
 }
 
 function test_pg_ui_only_a_window_over_the_page_covers_it()

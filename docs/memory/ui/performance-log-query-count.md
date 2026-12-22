@@ -1,6 +1,6 @@
 ---
 name: performance-log-query-count
-description: Cost of opening the Performance Log (view_performance_log.php): 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the two keys that would cut it
+description: Cost of opening the Performance Log: 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the hour-first key (11.0.341), its warm cost and the cure
 ---
 
 ## How many queries does the Performance Log run?
@@ -19,14 +19,15 @@ description: Cost of opening the Performance Log (view_performance_log.php): 33 
 | 30 days, a search | 0.24 s | 0.46 s | 4,741 |
 
 - An estimate, not a measurement: at 5 ms a page 3,778 pages are 19 s, the size of the reported 18 s.
-- Why so many: the primary key of `perf_stats` starts with `bucket_key`, a hash, so the buckets of one hour lie all over the table. Seven days read the whole table; 24 hours (a thirtieth of the rows) still touch three quarters of its pages through `idx_hour`.
-- No rewrite of the query helps: every view needs the sums of its period.
+- Measured with the old primary key (`bucket_key`, `hour_start`): it began with a hash, so the buckets of one hour lay all over the table. Seven days read the whole table; 24 hours (a thirtieth of the rows) still touched three quarters of its pages through `idx_hour`.
+- No rewrite of the query lowers the pages: every view needs the sums of its period.
 
-## Which keys would cut it?
-- Not added: a schema change is asked of the architect. Tried on copies of the tables, same answers.
-- `perf_stats`: PRIMARY KEY (`hour_start`, `bucket_key`) in place of (`bucket_key`, `hour_start`); `idx_hour` is then not needed. No statement looks a bucket up without its hour. The grouped read: 24 hours 2,656 pages to 138, 7 days 3,465 to 952; 30 days no better (3,465 to 3,733).
-- `perf_log`: KEY (`duration_ms`) for the 50 slowest: 7 days 286 pages to 56, 30 days 1,246 to 48; 24 hours worse (42 to 171). An index of that name was dropped in 2026.3.1 while no report used it (`platform/performance-monitor-cost.md`).
-- Both together, the whole screen cold: 24 hours 2,714 to 321 pages, 7 days 3,778 to 1,034, 30 days 4,741 to 3,814.
+## Which key does `perf_stats` have now, and what did it change?
+- PRIMARY KEY (`hour_start`, `bucket_key`), no `idx_hour`: step 11.0.341 (`upgrade_2026_11_0_perf_stats_key()`), one ALTER, about 1 s for 200,000 buckets; a new site gets it from the same step. Decision: `workflow/decisions-made-schema-79.md`.
+- Pages of the grouped read, cold: 24 hours 2,656 to 138, 7 days 3,465 to 952, 30 days no better.
+- With the table in memory (200,000 buckets, 6,000 pages) 24 hours went from 109 to 61 ms, but 7 days from 195 to 402 ms and 30 days from 0.39 to 1.6 s: rows come hour by hour, so each one looks up another long label in the temporary table; before, a page's buckets came together.
+- The cure, measured, same sums: group by `bucket_key` first (`MIN(label)`, `MIN(area)` and the sums), then the outer query by `label, area`: 7 days 0.19 s, 30 days 0.58 s. A larger `tmp_table_size` does not help.
+- `perf_log` KEY (`duration_ms`) was refused: 24 hours read more pages (42 to 171) and every slow request pays for it (`platform/performance-monitor-cost.md`).
 
 ## Were the reported 18 s today's screen?
 - Probably not: the reports run to 2026-12-21, and the one grouped read in place of three (`performance-log-screen.md`) landed that evening. Reports of later builds show what is left.

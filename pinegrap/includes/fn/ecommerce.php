@@ -2629,12 +2629,130 @@ function pg_order_item_active_sql($table = 'order_items')
     return " AND (" . $table . ".saved_for_later = 0)";
 }
 
+// The condition that keeps a query of ship_tos to the recipients something is
+// sent to. One whose every line is saved for later stays on the order for the
+// line's return, but is asked for no address or shipping method and holds up
+// no checkout. Appended to a WHERE clause; empty while the column does not
+// exist yet, as pg_order_item_active_sql().
+function pg_ship_to_active_sql()
+{
+    $active = pg_order_item_active_sql('active_items');
+
+    if ($active === '') {
+        return '';
+    }
+
+    return " AND EXISTS (SELECT 1 FROM order_items AS active_items WHERE (active_items.ship_to_id = ship_tos.id)" . $active . ")";
+}
+
+// Whether a line coming back from "saved for later" joins the line the cart
+// already holds of the same product, as a second add does. A line with
+// answers of its own (a product form, gift card recipients, a payment
+// schedule) and an offer's gift stay lines of their own. Pure.
+function pg_cart_restore_joins($line)
+{
+    foreach (array('added_by_offer', 'form', 'gift_card', 'recurring') as $own) {
+        if ((int) ($line[$own] ?? 0) !== 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// The name of a saved line's product when the stock left beside the lines in
+// the cart cannot cover it, '' when the line can come back.
+function pg_cart_restore_unavailable($order_item_id)
+{
+    $line = db_item("SELECT order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity,
+            products.id AS found, products.short_description, products.enabled,
+            products.inventory, products.inventory_quantity, products.backorder, products.minimum_quantity
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.id = '" . (int) $order_item_id . "') AND (order_items.saved_for_later = 1)");
+
+    if (!$line) {
+        return '';
+    }
+
+    $name = trim((string) $line['short_description']);
+    if ($name === '') {
+        $name = trim((string) $line['product_name']);
+    }
+    if ($name === '') {
+        $name = lang('an item');
+    }
+
+    if (!$line['found'] || ((int) $line['enabled'] !== 1)) {
+        return $name;
+    }
+
+    if (((int) $line['inventory'] !== 1) || ((int) $line['backorder'] === 1)) {
+        return '';
+    }
+
+    $at_location = pg_stock_quantity_at($line['product_id'], pg_stock_order_location((int) $line['order_id']), $line['inventory_quantity']);
+    $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
+    $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
+        WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
+    $left = pg_cart_line_stock_allowance($line['quantity'], $stock - $in_cart, $stock - $in_cart, ($in_cart > 0) ? 1 : $line['minimum_quantity']);
+
+    return $left['remove'] ? $name : '';
+}
+
+// Brings a saved line back into the cart. When the cart holds the same
+// product for the same recipient (and event date), its quantity, or a
+// donation's amount, is added to that line: as a line beside it the product's
+// maximum quantity, checked line by line, was passed.
+function pg_cart_restore_line($order_item_id)
+{
+    $order_item_id = (int) $order_item_id;
+    $line = db_item("SELECT order_items.*, products.form, products.gift_card, products.recurring, products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.id = '" . $order_item_id . "') AND (order_items.saved_for_later = 1)");
+
+    if (!$line) {
+        return;
+    }
+
+    $into = 0;
+
+    if (pg_cart_restore_joins($line)) {
+        $into = (int) db_value("SELECT id FROM order_items
+            WHERE
+                (order_id = '" . (int) $line['order_id'] . "')
+                AND (id != '" . $order_item_id . "')
+                AND (product_id = '" . (int) $line['product_id'] . "')
+                AND (ship_to_id = '" . (int) $line['ship_to_id'] . "')
+                AND (calendar_event_id = '" . (int) $line['calendar_event_id'] . "')
+                AND (recurrence_number = '" . (int) $line['recurrence_number'] . "')
+                AND (added_by_offer = '0')" . pg_order_item_active_sql() . "
+            ORDER BY id LIMIT 1");
+    }
+
+    if ($into > 0) {
+        if ($line['selection_type'] == 'donation') {
+            db_q("UPDATE order_items SET price = price + ? WHERE id = ?", array((int) $line['price'], $into));
+        } else {
+            db_q("UPDATE order_items SET quantity = quantity + ? WHERE id = ?", array((int) $line['quantity'], $into));
+        }
+
+        remove_order_item($order_item_id);
+        return;
+    }
+
+    db_q("UPDATE order_items SET saved_for_later = 0, saved_at = NULL WHERE id = ?", array($order_item_id));
+}
+
 // Takes the saved-for-later lines off an order that has just been placed,
 // with their gift card and product form rows. They were not charged, and the
 // shopper cannot reach them once the order has left the session, so the
 // placed order holds what was bought: receipts, print-outs, the API, reorders
-// and reviews read its lines without knowing about the flag. Recipients and
-// shipping stay as they were charged.
+// and reviews read its lines without knowing about the flag. A recipient that
+// held nothing else was charged nothing and is sent nothing: it goes too, or
+// the order would wait for a parcel to it. The others, and the shipping, stay
+// as they were charged.
 function pg_order_drop_saved_lines($order_id)
 {
     $order_id = (int) $order_id;
@@ -2646,11 +2764,23 @@ function pg_order_drop_saved_lines($order_id)
         return;
     }
     $list = implode(', ', $ids);
+    $ship_to_ids = array_filter(array_map('intval', (array) db_values("SELECT DISTINCT ship_to_id FROM order_items WHERE id IN (" . $list . ")")));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id IN (" . $list . ")");
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+
+    foreach ($ship_to_ids as $ship_to_id) {
+        $empty = db_value("SELECT id FROM ship_tos
+            WHERE (id = '" . $ship_to_id . "') AND (order_id = '" . $order_id . "') AND (shipping_cost = 0)
+                AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.ship_to_id = ship_tos.id)");
+
+        if ($empty) {
+            db("DELETE FROM form_data WHERE (ship_to_id = '" . $ship_to_id . "') AND (ship_to_id != '0')");
+            db("DELETE FROM ship_tos WHERE id = '" . $ship_to_id . "'");
+        }
+    }
 }
 
 function get_order_subtotal()
@@ -14585,20 +14715,29 @@ function _order_has_shipped($order_id)
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
  * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it) is left out here, not after the batch is
- * read: the sweep never cancels one, so fifty of them at the front of the
- * list kept every later order from being cancelled. A cash-on-delivery
- * order (pg_order_is_cod_sql()) is left out here too: no transfer is coming
- * for it, and one not yet shipped waits on the shop, not on the customer.
+ * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * left out here, not after the batch is read: the sweep never cancels one,
+ * so fifty of them at the front of the list kept every later order from
+ * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left
+ * out here too: no transfer is coming for it, and one not yet shipped waits
+ * on the shop, not on the customer.
+ * An order the store restored counts its days from the restore (the audit
+ * row every restore writes), or the next run would cancel it again at once.
+ * The deposit of a booking that still stands is paid on arrival, so its
+ * order is left out until the booking is cancelled or missed.
  * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
  * @param bool $on_account    orders.erp_on_account exists
  * @param int  $limit         orders a run reads, at least 1
  * @param bool $cod_event_on  pg_cod_event_on()
+ * @param array $facts        'restores' => the audit trail can be read;
+ *                            'bookings' => bookings point at their deposit
+ *                            order (pg_booking_deposit_ready());
+ *                            'order_id' => ask about this order alone
  * @return string
  */
-function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false)
+function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false, $facts = array())
 {
     return "SELECT orders.id, orders.order_number
         FROM orders
@@ -14611,6 +14750,10 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
+            AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
+            " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
+            " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
+            " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);
 }
@@ -15085,14 +15228,20 @@ function pg_erp_open_account()
  * order keeps until submit_order.php has written it, so a second checkout of
  * the same account at the same moment weighs its order with this one in.
  *
- * @param int $total  The order's total (kurus)
+ * The limit is kept in the base currency, so an order charged in another one
+ * is weighed at its own rate; one whose rate is not known is refused.
+ *
+ * @param int $total     The order's total (minor units of its currency)
+ * @param int $order_id  The order, for its currency's rate; 0 for one in the
+ *                       base currency
  * @return string
  */
-function pg_erp_open_account_refusal($total)
+function pg_erp_open_account_refusal($total, $order_id = 0)
 {
     $open = pg_erp_open_account();
+    $total = pg_order_card_to_base((int) $total, pg_order_card_rate_for((int) $order_id));
 
-    if ($open === null) {
+    if (($open === null) || ($total === null)) {
         return lang('The selected payment method is not available.');
     }
 
