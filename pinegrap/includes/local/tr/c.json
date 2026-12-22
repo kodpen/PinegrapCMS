@@ -4352,6 +4352,7 @@
     "Contact: Map": "İletişim: Harita",
     "Contacted": "İletişime geçildi",
     "Contacts": "Rehber",
+    "Contacts already on file that were opted out, because the file says no for their e-mail address: {var:1}": "Dosyada e-posta adresi için hayır yazdığı için izni kapatılan kayıtlı kişi sayısı: {var:1}",
     "Contacts and Campaigns": "Rehber ve Kampanyalar",
     "Contacts and Submitted Forms offer a button that deletes every item their filters match, and everyone who can open the site log or the performance log may clear it. Off, items are deleted one at a time and only administrators clear the logs.": "Kişiler ve Gönderilen Formlar, filtrelerine uyan her kaydı silen bir düğme sunar; site günlüğünü ya da performans günlüğünü açabilen herkes onu temizleyebilir. Kapalıyken kayıtlar tek tek silinir ve günlükleri yalnızca yöneticiler temizler.",
     "Contacts are added by forms, orders and sign-ups; their consent decides what may be sent to them.": "Kişiler formlar, siparişler ve kayıtlarla eklenir; onlara ne gönderilebileceğine izinleri karar verir.",

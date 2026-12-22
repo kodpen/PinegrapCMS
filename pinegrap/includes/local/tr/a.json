@@ -9155,6 +9155,7 @@
     "Ask, share and learn with the people who use the app every day.": "Uygulamayı her gün kullananlarla birlikte sorun, paylaşın ve öğrenin.",
     "Asked": "Talep",
     "Asked again": "Yeniden soruldu",
+    "Asked because the file has no Opt In column. While this is off, new contacts are added as not opted in. Contacts already on file keep their status.": "Dosyada İleti İzni sütunu olmadığı için sorulur. Kapalıyken yeni kişiler izinsiz eklenir. Kayıtlı kişilerin izin durumu değişmez.",
     "Asked by": "İsteyen",
     "Asked by {var:1}": "İsteyen: {var:1}",
     "Asked for a page change": "Sayfa değişikliği istendi",
