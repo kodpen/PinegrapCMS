@@ -318,18 +318,16 @@ function pg_ad_conversion_log_read($service, $limit = PG_AD_CONVERSION_LOG_ROWS)
  */
 function pg_ad_conversion_groups_read($now, $days)
 {
-    $offset = (int) date('Z', (int) $now);
-    $last = pg_ad_conversion_log_day($now, $offset);
-    $since = (($last - max(1, (int) $days) + 1) * 86400) - $offset;
+    $last = pg_ad_conversion_log_day($now, (int) date('Z', (int) $now));
+    $since = pg_site_day_number_start($last - max(1, (int) $days) + 1);
     $groups = array('' => $last);
 
     if (!pg_ad_conversions_ready()) {
         return $groups;
     }
 
-    // The (service, created_at) key reads the window; the offset is a whole
-    // number written into the expression, never a value from outside.
-    $result = db_q("SELECT service, FLOOR((created_at + " . $offset . ") / 86400) AS day, status, person, COUNT(*) AS n
+    // The (service, created_at) key reads the window.
+    $result = db_q("SELECT service, " . pg_site_day_number_sql('created_at', $since, (int) $now) . " AS day, status, person, COUNT(*) AS n
         FROM ad_conversion_events WHERE created_at >= ? AND status IN (2, 3)
         GROUP BY service, day, status, person", array($since));
 

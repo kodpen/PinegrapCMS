@@ -133,7 +133,10 @@ function test_accounting_sync_log_reads_leave_settlement_pairings_out()
 	pg_assert_true(strpos(pg_accounting_sync_log_sql(0), 'LIMIT 1') !== false, 'at least one row');
 	pg_assert_same(2, substr_count($log, '?'));
 
-	$counts = pg_accounting_sync_counts_sql(10800);
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$counts = pg_accounting_sync_counts_sql(strtotime('2026-12-01 00:00:00'), strtotime('2026-12-22 12:00:00'));
+	date_default_timezone_set($zone);
 
 	pg_assert_true(strpos($counts, "local_table <> 'erp_settlements'") !== false, 'the daily counts leave the settlement pairings out');
 	pg_assert_true(strpos($counts, "kind IN ('sale', 'payment', 'refund')") !== false, 'the queued kinds only');

@@ -134,3 +134,16 @@ function test_site_other_time_zone_orders_figures_follow_a_clock_change()
 {
 	pg_assert_contains("pg_site_time_sql('f.order_date', \$spark_monthly ? '%Y-%m' : '%Y-%m-%d', \$period_start,", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
 }
+
+// The daily counts of an accounting or ad service, over a change.
+function test_site_other_time_zone_daily_counts_follow_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	$counts = pg_accounting_sync_counts_sql(strtotime('2026-10-15 00:00:00'), strtotime('2026-10-28 12:00:00'));
+	pg_assert_contains("THEN IF(status = 'sent', sent_at, updated_at) + 7200 ELSE", $counts);
+
+	date_default_timezone_set($zone);
+	pg_assert_contains("pg_site_day_number_sql('created_at', \$since, (int) \$now)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions_log.php'));
+}
