@@ -20,4 +20,4 @@ module: agent_guide_panel, panel_screens
 ## Tests?
 - `tests/assistant_screen_links_test.php` with `tests/helpers/assistant_screens_run.php`: each role and each single right against the signed-in person's list; `tests/agent_guide_panel_test.php`: a missing role.
 
-Related: assistant-screen-links.md, api/agent-guide-panel.md
+Related: assistant-screen-links.md, api/agent-guide-panel.md, core/load-user-row-rights.md
