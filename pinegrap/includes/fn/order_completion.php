@@ -1967,7 +1967,12 @@ function pg_order_extended_until($end, $days, $quantity, $today)
 
     // Counted in calendar days: a day the clocks go back has 25 hours, so
     // whole 86400-second days from midnight would end on the day before.
-    return date('Y-m-d', strtotime('+' . ((int) $days * (int) $quantity) . ' day', strtotime($from)));
+    // Three million days reach past the year 9999 from any date.
+    $until = strtotime('+' . min((int) $days * (int) $quantity, 3000000) . ' day', strtotime($from));
+
+    // A DATE column ends with the year 9999: a later end was stored as
+    // 0000-00-00, an access no refund could take back.
+    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-31' : date('Y-m-d', $until);
 }
 
 /**

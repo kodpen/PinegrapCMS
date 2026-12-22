@@ -68,3 +68,14 @@ function test_product_access_taken_away_adds_no_days_to_a_new_purchase()
 	pg_assert_same('2027-01-21', pg_order_extended_until(pg_order_folder_access_running_end('0', '2027-03-01'), 30, 1, '2026-12-22'), 'thirty days from today');
 	pg_assert_contains('pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date),', pg_test_access_grants_function('pg_order_complete_line_folder_access'));
 }
+
+// The product screen takes seven digits of days, so "9999999" for "as good as
+// for ever" is a figure people type. Its end lies past the last year a DATE
+// column holds and was stored as 0000-00-00; a refund then left the access.
+function test_product_access_end_stays_inside_the_date_column()
+{
+	pg_assert_same('9999-12-31', pg_order_extended_until('', 9999999, 1, '2026-12-22'), 'past the year 9999');
+	pg_assert_same('9999-12-31', pg_order_extended_until('9999-12-31', 30, 1, '2026-12-22'), 'days added to the last date');
+	pg_assert_same('9999-12-31', pg_order_extended_until('', 4294967295, 4294967295, '2026-12-22'), 'a figure no date reader takes');
+	pg_assert_same(array('action' => 'delete', 'expiration_date' => ''), pg_order_folder_access_revoked('1', '9999-12-31', 9999999, 1, '2026-12-22'), 'the refund takes it back');
+}
