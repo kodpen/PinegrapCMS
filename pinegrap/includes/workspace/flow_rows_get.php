@@ -109,7 +109,11 @@ function ws_step_where_fault($condition)
         return 'value';
     }
 
-    return ((preg_match(WS_STEP_VALUE_PATTERN, $value, $match) === 1) && ($match[0] !== $value)) ? 'mixed' : '';
+    if (ws_flow_variable_alone($value)) {
+        return '';
+    }
+
+    return (!empty(ws_flow_variable_names_read($value)) || ((preg_match(WS_STEP_VALUE_PATTERN, $value, $match) === 1) && ($match[0] !== $value))) ? 'mixed' : '';
 }
 
 /**
@@ -253,7 +257,7 @@ function ws_step_where_column_refusal($columns, $condition)
 
     $value = trim((string) $condition['value']);
 
-    if (preg_match(WS_STEP_VALUE_PATTERN, $value) === 1) {
+    if ((preg_match(WS_STEP_VALUE_PATTERN, $value) === 1) || ws_flow_variable_alone($value)) {
         return '';
     }
 

@@ -18,7 +18,10 @@ description: Phone Launch Site template 2.1.0 (TR33): Support by E-mail page, My
 ## What is left to the maker?
 - The template makes no support box: the maker adds one in Workspace › Mail and writes its address on the page in place of the sample. The Repair and Support form's requests stay form records.
 
+## Why is the support form's order number field `phone_order`?
+- `order_number` is a field a record has of its own, which wins over the form's (`pg_sw_form_field_wins()`): the number the visitor typed was stored, and the request page and both e-mails printed nothing. A template's form field never takes a record's own name; the shared cause is issue #17751.
+
 ## Tests?
-- `test_launch_support_by_email_page` (requests test) and `test_launch_account_email_requests` (account test).
+- `test_launch_support_by_email_page` (requests test) and `test_launch_account_email_requests` (account test); `test_launch_requests_field_names_are_not_the_records_own` (requests test).
 
 Related: docs/memory/designer/design-template-launch.md, docs/memory/designer/design-template-appstudio-support-email.md, docs/memory/workspace/support-requests.md

@@ -1,0 +1,106 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for who may open a private folder (pg_folder_private_access() in
+ * includes/authentication.php): a valid row on the folder or on a folder
+ * above it opens it, an ended row counts as no row, and "expired" is the
+ * answer only when nothing gives access and a row has ended.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _folder_private_access_run()
+{
+	static $result = null;
+
+	if ($result === null) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/folder_private_access_run.php') . ' 2>&1');
+		$parts = explode('@@RESULT@@', $output);
+		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+		if (!is_array($result) || (trim($parts[0]) !== '')) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+	}
+
+	return $result;
+}
+
+function _folder_private_access_answer($access, $expired)
+{
+	return array('access' => $access, 'expired' => $expired);
+}
+
+// The reported case: the 30 days of the course ended, the parent is held.
+function test_folder_private_access_ended_row_leaves_the_parent_open()
+{
+	$chains = _folder_private_access_run()['chains'];
+
+	foreach (array('today', 'future', 'forever', 'edit') as $parent) {
+		pg_assert_same(_folder_private_access_answer(true, false), $chains['ended ' . $parent . ' none']['folder'], 'parent row: ' . $parent);
+		pg_assert_same(_folder_private_access_answer(true, false), $chains['ended none ' . $parent]['folder'], 'root row: ' . $parent);
+	}
+}
+
+// Nothing valid above: still refused, still told that the access ended.
+function test_folder_private_access_ended_row_alone_is_expired()
+{
+	$chains = _folder_private_access_run()['chains'];
+
+	foreach (array('ended none none', 'ended blank none', 'ended ended none', 'ended ended ended', 'none ended none', 'none none ended') as $chain) {
+		pg_assert_same(_folder_private_access_answer(false, true), $chains[$chain]['folder'], $chain);
+	}
+
+	pg_assert_same(_folder_private_access_answer(false, false), $chains['none none none']['folder'], 'no row at all');
+	pg_assert_same(_folder_private_access_answer(false, false), $chains['blank blank blank']['folder'], 'rows without rights');
+}
+
+// The end date is the last day of access.
+function test_folder_private_access_last_day_counts()
+{
+	$chains = _folder_private_access_run()['chains'];
+
+	pg_assert_same(_folder_private_access_answer(true, false), $chains['today none none']['folder'], 'ends today');
+	pg_assert_same(_folder_private_access_answer(false, true), $chains['ended none none']['folder'], 'ended yesterday');
+}
+
+// Every combination of rows over three folders: access exactly when one of
+// them is valid, "expired" exactly when none is and one has ended. A folder
+// below without a row, and check_view_access(), answer the same.
+function test_folder_private_access_every_chain()
+{
+	$chains = _folder_private_access_run()['chains'];
+	$wrong = array();
+
+	pg_assert_same(343, count($chains), 'combinations');
+
+	foreach ($chains as $chain => $answer) {
+		$held = explode(' ', $chain);
+		$access = (count(array_intersect($held, array('today', 'future', 'forever', 'edit'))) > 0);
+		$expected = _folder_private_access_answer($access, !$access && in_array('ended', $held, true));
+
+		if (($answer['folder'] !== $expected) || ($answer['below'] !== $expected) || ($answer['view'] !== $access)) {
+			$wrong[] = $chain;
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'chains answered wrongly');
+}
+
+// Rows below, beside or of somebody else open nothing.
+function test_folder_private_access_unrelated_rows_open_nothing()
+{
+	$other = _folder_private_access_run()['other'];
+
+	pg_assert_same(_folder_private_access_answer(false, true), $other['rows below and beside'], 'child and sister folders');
+	pg_assert_same(_folder_private_access_answer(false, false), $other['another user'], 'another user');
+	pg_assert_same(_folder_private_access_answer(true, false), $other['manager'], 'a manager needs no row');
+}

@@ -75,3 +75,82 @@ function test_update_currency_keeps_only_a_usable_choice()
 	pg_assert_contains('pg_currency_choice_shown()', $source, 'the site must offer the picker');
 	pg_assert_true(strpos($source, "\$_SESSION['ecommerce']['currency_id'] = \$_REQUEST['currency_id'];") === false, 'the posted id is not stored unchecked');
 }
+
+// Runs init.php's currency part and prints prices in a fresh PHP (it defines
+// constants a test run cannot define twice) with the shop off and a picked
+// currency left in the session; null when PHP cannot be started again.
+function visitor_currency_shop_off_run()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$start = strpos($source, "define('BASE_CURRENCY_ID', \$base_currency['id']);");
+	$end = strpos($source, '//initialize the developer security page redirect');
+	$start = ($start === false) ? false : strrpos(substr($source, 0, $start), 'if (is_array($base_currency)');
+
+	if (($start === false) || ($end === false) || ($end < $start)) {
+		return array('error' => 'the currency part of init.php was not found');
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgcurrency');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('SOFTWARE_LANGUAGE', 'en');
+define('ECOMMERCE', false);
+define('ECOMMERCE_MULTICURRENCY', true);
+require $pg_dir . '/functions.php';
+
+$_SESSION['ecommerce']['currency_id'] = '3';
+$base_currency = array('id' => '7', 'code' => 'TRY', 'symbol' => '&#8378;', 'exchange_rate' => '1');
+PHP;
+
+	$print = <<<'PHP'
+echo json_encode(array(
+	'id' => VISITOR_CURRENCY_ID,
+	'code' => VISITOR_CURRENCY_CODE,
+	'rate' => (float) VISITOR_CURRENCY_EXCHANGE_RATE,
+	'market' => VISITOR_MARKET_ID,
+	'price' => prepare_price_for_output(125000, false, 0, 'plain_text'),
+	'text' => pg_visitor_money_text(1250),
+));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. $script . "\n" . substr($source, $start, $end - $start) . "\n" . $print . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($result)) ? $result : array('error' => implode("\n", $lines));
+}
+
+// With the shop off the visitor currency constants were left undefined, and
+// a page that prints a price (the booking widget's services) was a 500.
+function test_visitor_currency_is_the_base_with_the_shop_off()
+{
+	$result = visitor_currency_shop_off_run();
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_same('', isset($result['error']) ? $result['error'] : '', 'a price is printed');
+	pg_assert_same('7', (string) $result['id']);
+	pg_assert_same('TRY', $result['code']);
+	pg_assert_same(1.0, (float) $result['rate']);
+	pg_assert_same(0, $result['market']);
+	pg_assert_same('&#8378;1,250.00', $result['price'], 'the base currency, no code after it');
+	pg_assert_same("\u{20BA}1,250.00", $result['text']);
+}

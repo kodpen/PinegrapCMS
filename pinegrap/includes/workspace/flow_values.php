@@ -523,7 +523,10 @@ function ws_flow_derived_operand($text, $written)
         return null;
     }
 
-    if (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) && is_numeric($text)) {
+    // A variable of the flow holds a machine number too.
+    $reads = (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) === 1) || (function_exists('ws_flow_variable_names_read') && !empty(ws_flow_variable_names_read((string) $written)));
+
+    if ($reads && is_numeric($text)) {
         return (float) $text;
     }
 
@@ -616,6 +619,11 @@ function ws_flow_derived_bind($formula)
  */
 function ws_flow_derived_formula_reads($formula)
 {
+    // A variable of the flow goes in as a number (ws_flow_variables_fill_numbers()).
+    if (defined('WS_FLOW_VARIABLE_PATTERN')) {
+        $formula = (string) preg_replace(WS_FLOW_VARIABLE_PATTERN, '(1)', (string) $formula);
+    }
+
     list($bound, $slots) = ws_flow_derived_bind($formula);
     $result = ws_calc_evaluate($bound, function ($token) use ($slots) {
         return (($token[0] === 'var') && isset($slots[$token[1]])) ? 1.0 : 'ref';

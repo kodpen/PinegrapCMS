@@ -9,19 +9,48 @@
 # overwritten unseen. The file keeps its header and its key order; only the
 # listed values change.
 #
-# Usage: python3 apply_house_texts.py <built lang dir> <house-texts.json>
+# An entry list is named by a language code ("de": lang/de.js) or by the path
+# of a plugin's own language file ("plugins/.../es.js"). Such a file is a
+# script object and no JSON, so its entries carry no key: "from" and "to" are
+# pieces of the file's text, and "from" must stand there once.
+#
+# Usage: python3 apply_house_texts.py <built package dir> <house-texts.json>
 
 import json
 import sys
 
 
-def main(lang_dir, texts_path):
+def write_plugin_file(path, entries):
+    with open(path, encoding="utf-8", newline="") as handle:
+        source = handle.read()
+
+    failed = False
+    changed = 0
+    for entry in entries:
+        if source.count(entry["from"]) == 1:
+            source = source.replace(entry["from"], entry["to"])
+            changed += 1
+        elif source.count(entry["to"]) != 1:
+            print("%s: %s: not in the build once" % (path, entry["from"]))
+            failed = True
+
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(source)
+    print("%s: %d of %d house texts written" % (path, changed, len(entries)))
+    return failed
+
+
+def main(package_dir, texts_path):
     with open(texts_path, encoding="utf-8") as handle:
         wanted = json.load(handle)
 
     failed = False
     for language, entries in wanted.items():
-        path = "%s/%s.js" % (lang_dir, language)
+        if "/" in language:
+            failed = write_plugin_file("%s/%s" % (package_dir, language), entries) or failed
+            continue
+
+        path = "%s/lang/%s.js" % (package_dir, language)
         with open(path, encoding="utf-8") as handle:
             source = handle.read()
         marker = "CKEDITOR.lang['%s']=" % language
@@ -60,6 +89,6 @@ def main(lang_dir, texts_path):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("Usage: python3 apply_house_texts.py <built lang dir> <house-texts.json>")
+        print("Usage: python3 apply_house_texts.py <built package dir> <house-texts.json>")
         sys.exit(2)
     sys.exit(main(sys.argv[1], sys.argv[2]))

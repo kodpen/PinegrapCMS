@@ -18891,7 +18891,9 @@
             return node;
         },
 
-        plain: function (markup) {
+        // A message as drawn, in a box of its own, without the parts nobody
+        // wrote.
+        written: function (markup) {
             var box = document.createElement('div');
             box.innerHTML = markup || '';
 
@@ -18899,12 +18901,19 @@
             // (includes/workspace/watch.php); it is not part of what was written.
             // Neither are a mail card's quiet line (address, status), its
             // warning line, its whole text again behind Show all, and the
-            // files not taken in (ws_mail_card_html() in includes/workspace/mail.php).
-            Array.prototype.forEach.call(box.querySelectorAll('.ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
+            // files not taken in (ws_mail_card_html() in includes/workspace/mail.php),
+            // and the status and details of a record's card (ws_tag_card_html()).
+            Array.prototype.forEach.call(box.querySelectorAll('.ws-tag-card-status, .ws-tag-card-meta, .ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
                 if (part.parentNode) {
                     part.parentNode.removeChild(part);
                 }
             });
+
+            return box;
+        },
+
+        plain: function (markup) {
+            var box = this.written(markup);
 
             // Blocks read one after another, as they are seen: a mail's
             // subject and its text are two blocks with nothing between them.
@@ -18914,6 +18923,19 @@
 
             var text = (box.textContent || '').replace(/\s+/g, ' ').trim();
             return (text.length > 90) ? text.slice(0, 89) + '…' : text;
+        },
+
+        // The message's words as the description of a task, its tags with
+        // their names. Only its writer is sent the stored text (raw); for
+        // anybody else it is read back from the message as they see it.
+        taskWords: function (message) {
+            if (message.raw) {
+                return { description: message.raw, description_labels: message.labels || {} };
+            }
+
+            var read = window.PGWsEditor ? window.PGWsEditor.fromDrawn(this.written(message.html).innerHTML) : { markup: '', labels: {} };
+
+            return { description: read.markup, description_labels: read.labels };
         },
 
         // What a quote of a message says: its words, or for a file alone its
@@ -19303,9 +19325,8 @@
             if (self.channel.can_post && message.kind !== 'task') {
                 items.push({ icon: 'bi-check2-square', label: t('task_from_message'), tool: 3, group: 'make', rank: 10, action: function () {
                     taskDrawer.open(0, Object.assign(self.taskDefaults(), {
-                        title: self.plain(message.html).slice(0, 200),
-                        description: message.raw || ''
-                    }), function () { self.sync(); });
+                        title: self.plain(message.html).slice(0, 200)
+                    }, self.taskWords(message)), function () { self.sync(); });
                 } });
             }
 

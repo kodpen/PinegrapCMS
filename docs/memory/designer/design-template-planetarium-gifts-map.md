@@ -13,11 +13,15 @@ module: designer
 
 ## How does the map work?
 - The visit page's `#plm-places-map` holds the palette's Locations: Map of Places block over the `planetarium_places` form list. The places are records of the Planetarium Places form (`place_entry`, Add a Place, staff only); two samples come from `$planetarium['places']`. The footer's address opens it.
+- The search box carries `mb-2`: `pg_map.js` puts the "Near me" row straight under it and the two touched.
 - The map is drawn once Site Settings › Features › Maps is on; until then the cards stand alone.
 
 ## What else did 1.2.0 change?
 - `events`: four sample sky events, only while the site has no event ahead ([[design-template-events-key]]). `features`: forms, commerce, calendars, tickets, maps.
 - No link to `track_shipment.php`: nothing is shipped.
+
+## Why does the staff photo carry 64 x 64?
+- `$optional_image()` takes a last argument `$size` for a round photo, which has no ratio frame: without a width and a height an uploaded photo was drawn at its file's size and pushed the name out of the card (#17766).
 
 ## Which tests cover it?
 - `design_template_planetarium_refresh_test.php` (map, features), `…_public_test.php` and `…_shop_test.php` (listings, gifts).

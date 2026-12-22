@@ -220,7 +220,7 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // Publish switches these on in Site Settings, Features: the request
     // forms and the volunteer form, the event calendar, the shop (tickets,
     // membership, gifts), the dated tickets an admission gives and the map

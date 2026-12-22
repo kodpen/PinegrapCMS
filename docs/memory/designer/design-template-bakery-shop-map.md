@@ -18,6 +18,7 @@ module: designer
 
 ## How does the map work?
 - The visit page's `#bky-places-map` holds the palette's Locations: Map of Places block over the `bakery_places` form list. The places are records of the Bakery Places form (`place_entry`, Add a Place, staff only); two samples come from `$bakery['places']`. The footer's address opens it.
+- The search box carries `mb-2`: `pg_map.js` puts the "Near me" row straight under it and the two touched.
 - The map itself is drawn once Site Settings › Features › Maps is on; until then the cards stand alone.
 
 ## What else did 1.3.0 change?

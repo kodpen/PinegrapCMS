@@ -338,9 +338,9 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
 /**
  * The stamp CKEditor adds to the address of each file it loads after
  * ckeditor.js (the language file, the skin, plugin dialogs): the newest
- * modification time of the two language files, in base 36, or the bundle's
- * own stamp when neither can be read. The bundle's stamp never changes, so
- * a browser kept a corrected lang/tr.js from its cache.
+ * modification time of the shipped language files, in base 36, or the
+ * bundle's own stamp when none can be read. The bundle's stamp never changes, so
+ * a browser kept a corrected language file from its cache.
  *
  * @return string
  */
@@ -348,8 +348,8 @@ function pg_ckeditor_timestamp()
 {
     $newest = 0;
 
-    foreach (array('en', 'tr') as $language) {
-        $newest = max($newest, (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/ckeditor_4_20/lang/' . $language . '.js'));
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/assets/lib/ckeditor_4_20/lang/*.js') as $file) {
+        $newest = max($newest, (int) @filemtime($file));
     }
 
     return ($newest > 0) ? strtoupper(base_convert((string) $newest, 10, 36)) : 'M8SC';

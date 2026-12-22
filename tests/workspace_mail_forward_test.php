@@ -277,3 +277,76 @@ function test_workspace_mail_forward_never_a_phone_conversation()
 	$source = workspace_mail_forward_test_source('includes/workspace/mail_forward.php');
 	pg_assert_contains("|| ws_mail_box_is_phone(ws_mail_box((int) \$item['box_id']))", $source, 'the form and the send refuse a phone message');
 }
+
+// One copy as ws_forward_copies() gives it.
+function workspace_mail_forward_test_copy($id, $body = '', $file_name = '', $sender_id = 9)
+{
+	return array('source_message_id' => $id, 'source_channel_id' => 3, 'source_sender_kind' => 'user', 'source_sender_id' => $sender_id,
+		'source_created_at' => 1800000000 + $id, 'body' => $body, 'file_name' => $file_name);
+}
+
+// A forward has no words of its own: the quote was its sender and time over
+// nothing. It is taken apart as the channel's own forward takes it apart.
+function test_workspace_mail_forward_quotes_what_a_forward_carries()
+{
+	$viewer = array('id' => 1, 'role' => 0);
+	$people = array(9 => array('id' => 9, 'name' => 'Ada'), 4 => array('id' => 4, 'name' => 'Grace'));
+	$row = array('id' => 2, 'channel_id' => 3, 'sender_kind' => 'user', 'sender_id' => 9, 'created_at' => 1800000500, 'body' => '', 'file_name' => '');
+	$copies = ws_forward_copies(array($row), array(2 => array(workspace_mail_forward_test_copy(71, "first\nline", '', 4), workspace_mail_forward_test_copy(72, '', 'plan.pdf', 4))));
+	$quoted = ws_mail_forward_quoted($viewer, $copies, $people, array(), array(), array());
+
+	pg_assert_same(array(
+		array('name' => 'Grace', 'time' => 1800000071, 'text' => "first\nline", 'file_name' => ''),
+		array('name' => 'Grace', 'time' => 1800000072, 'text' => '', 'file_name' => 'plan.pdf'),
+	), $quoted, 'each message it carries, by who wrote it and when');
+
+	$source = pg_test_function_source('ws_mail_forward_source');
+	pg_assert_contains('ws_forward_copies(', $source, 'taken apart as the channel does');
+	pg_assert_contains('ws_forward_carried(', $source);
+	pg_assert_contains('WS_FORWARD_COPIES_MAX', $source, 'and bounded as there');
+	pg_assert_contains('ws_forward_answers(', $source, 'which of them agents gave');
+
+	$words = pg_test_function_source('ws_mail_forward_quoted');
+	pg_assert_contains('ws_forward_words($answers', $words, 'an agent\'s answer is the agent\'s');
+	pg_assert_false(strpos($source . $words, 'ws_forward_sender(') !== false, 'nobody is named past it');
+}
+
+// A poll's message holds its question alone; the answers are its card's.
+function test_workspace_mail_forward_no_message_is_left_empty()
+{
+	$viewer = array('id' => 1, 'role' => 0);
+	$people = array(9 => array('id' => 9, 'name' => 'Ada'));
+	$polls = array(5 => array('closed' => false, 'options' => array(array('label' => 'Red', 'count' => 2), array('label' => 'Blue', 'count' => 0))));
+	$quoted = ws_mail_forward_quoted($viewer, array(workspace_mail_forward_test_copy(5, 'Which **colour**?'), workspace_mail_forward_test_copy(6), workspace_mail_forward_test_copy(7, '---')), $people, array(), $polls, array());
+
+	pg_assert_same(lang(array('string' => 'Poll: {var:1} — {var:2}', 'vars' => array('Which colour?', 'Red 2 · Blue 0'))), $quoted[0]['text'], 'the question with its answers');
+	pg_assert_same(lang('(no text)'), $quoted[1]['text'], 'nothing left says so');
+	pg_assert_same(lang('(no text)'), $quoted[2]['text'], 'and so do marks alone');
+}
+
+// A carried message's file goes only from where the person reads it now.
+function test_workspace_mail_forward_files_of_carried_messages()
+{
+	$chosen = array(array('id' => 1, 'channel_id' => 3, 'deleted_at' => 0, 'file_id' => 11, 'file_name' => 'own.pdf'));
+	$originals = array(
+		array('id' => 71, 'channel_id' => 8, 'deleted_at' => 0, 'file_id' => 21, 'file_name' => 'plan.pdf'),
+		array('id' => 72, 'channel_id' => 9, 'deleted_at' => 0, 'file_id' => 22, 'file_name' => 'secret.pdf'),
+		array('id' => 73, 'channel_id' => 8, 'deleted_at' => 5, 'file_id' => 23, 'file_name' => 'gone.pdf'),
+		array('id' => 74, 'channel_id' => 8, 'deleted_at' => 0, 'file_id' => 24, 'file_name' => 'other.pdf'),
+	);
+	$copies = array(workspace_mail_forward_test_copy(71, '', 'plan.pdf'), workspace_mail_forward_test_copy(1, '', 'own.pdf'), workspace_mail_forward_test_copy(72, '', 'secret.pdf'),
+		workspace_mail_forward_test_copy(73, '', 'gone.pdf'), workspace_mail_forward_test_copy(74, '', 'before.pdf'), workspace_mail_forward_test_copy(71, '', 'plan.pdf'));
+
+	pg_assert_same(array(21, 11), array_column(ws_mail_forward_file_rows($copies, array_merge($chosen, $originals), array(3 => true, 8 => true, 9 => false)), 'file_id'),
+		'in the quote\'s order, each once; not from a channel the person cannot open, a deleted message or a message that holds another file now');
+}
+
+// A direct message and a talk with an assistant have no name: the heading
+// was "A message from #".
+function test_workspace_mail_forward_heading()
+{
+	pg_assert_same(lang(array('string' => 'A message from #{var:1}', 'vars' => 'sales')), ws_mail_forward_heading(array('kind' => 'public', 'name' => 'sales'), 1));
+	pg_assert_same(lang(array('string' => 'Messages from #{var:1}', 'vars' => 'sales')), ws_mail_forward_heading(array('kind' => 'public', 'name' => 'sales'), 2));
+	pg_assert_same(lang('From a direct message'), ws_mail_forward_heading(array('kind' => 'direct', 'name' => ''), 1));
+	pg_assert_same(lang('From a talk with an assistant'), ws_mail_forward_heading(array('kind' => 'assistant', 'name' => ''), 2));
+}

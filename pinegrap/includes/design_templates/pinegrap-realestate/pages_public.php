@@ -536,7 +536,7 @@ $public_pages[] = array(
     'title'            => lang('Questions and Answers'),
     'meta_description' => lang('Answers to what buyers, tenants and owners ask: viewings, offers, deposits, fees and valuations.'),
     'tree'             => $page(array(
-        $page_header(lang('Questions and Answers'), lang('What clients ask before they come to us. Anything else? Write to us and the answer comes to your inbox.')),
+        $page_header(lang('Questions and Answers'), lang('What buyers, sellers and tenants ask before they come to us. Anything else? Write to us and the answer comes to your inbox.')),
         $el('section', 'py-5', lang('FAQ'), array(
             $container(array(
                 $row(array(

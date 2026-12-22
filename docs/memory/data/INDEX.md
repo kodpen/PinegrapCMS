@@ -58,6 +58,7 @@
 - orders-table-write-traps.md: Traps when INSERTing into orders, the next_order_number lock and where it is taken, when the Commerce settings save writes the next number, and the orders.type values.
 - personal-data-hunt.md: Bug hunt of the personal data export and erasure (2026-12-17): store subscriptions were neither erased nor exported; what read clean, what was left
 - products-images-xref-columns.md: products_images_xref has only product and file_name; how a product's further pictures are read, in which order, and the ORDER BY id failure it caused
+- screen-read-indexes.md: Step 11.0.342: idx_conversation_direction and idx_box_blocked on ws_mail_items, idx_user_folder on aclfolder; what each serves, the figures before and after, the write cost, the step's time [decision: decisions-made-schema-79.md]
 - slug-generation.md: Which function builds address/slug names for forms, products, files and pages, the two transliteration tables, the lowercase-order rule, and the files.name invariant.
 - sql-mysql8-reserved-words.md: A column or table alias that MySQL 8 reserves (stored, rank, row, groups…) runs on MariaDB and is a syntax error on MySQL 8; the guard test, the two Workspace queries it broke.
 - sql-silent-wrong-results.md: SQL that runs without an error but reads or writes the wrong thing: an INT or DATE compared to '', GREATEST() of a number and '', SET order, SELECT * vs a column list, migration columns, table traps.

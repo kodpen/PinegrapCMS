@@ -148,7 +148,7 @@ function test_workspace_flow_variables_filled()
 	pg_assert_same('', ws_step_fill_nodes('{{var.gone}}', $values));
 	pg_assert_same('<b>', ws_flow_variables_fill('{{var.city}}', $values, ''));
 	pg_assert_same('7', ws_flow_derived_fill('{{var.sent}}', $values));
-	pg_assert_same('7 * 2', ws_flow_variables_fill_numbers('{{var.sent}} * 2', $values));
+	pg_assert_same('(7) * 2', ws_flow_variables_fill_numbers('{{var.sent}} * 2', $values));
 	pg_assert_same('{{var.city}} * 2', ws_flow_variables_fill_numbers('{{var.city}} * 2', $values));
 	pg_assert_same('(-1) + 1', ws_flow_variables_fill_numbers('{{var.n}} + 1', array(WS_FLOW_VARIABLES_KEY => array('n' => '-1'))));
 }

@@ -339,6 +339,7 @@ function test_music_cards_read_their_records()
 		if (($n['props']['_bindings']['href'] ?? '') !== 'ticket_url') continue;
 		$found = true;
 		pg_assert_same('_blank', $n['props']['target'] ?? '', 'the ticket link opens a new window');
+		pg_assert_same('ticket_url', $n['props']['_bindings']['show_if'] ?? '', 'a show with no ticket address has no ticket button');
 	}
 	pg_assert_true($found, 'a ticket link');
 }

@@ -439,3 +439,45 @@ function test_realestate_assembly_pages_on_the_realestate_blocks()
 	}
 	pg_assert_true($moving >= 10, 'the home moves where it fits');
 }
+
+// The key "viewing" is the presence word ("is viewing this record"): named
+// with it, the page's address said "görüntülüyor" on a Turkish site.
+function test_realestate_assembly_viewing_page_address()
+{
+	$names = array();
+	foreach (_test_re_asm_tpl()['pages'] as $page) $names[$page['key']] = $page['name'];
+	pg_assert_same('viewing-request', $names['viewing_view'], 'a key of its own');
+
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/v.json'), true);
+	pg_assert_same('gezme-talebi', $tr['viewing-request'], 'the address says what the page is');
+}
+
+// The Law template's sentence about its clients reads "Müvekkillerin…" in
+// Turkish, a lawyer's word: the estate agency has a sentence of its own.
+function test_realestate_assembly_faq_lead_is_not_the_lawyers()
+{
+	$json = json_encode(_test_re_asm_tpl()['pages']);
+	pg_assert_true(strpos($json, 'What clients ask before they come to us') === false, 'the lawyer\'s sentence');
+	pg_assert_contains('What buyers, sellers and tenants ask', $json, 'its own sentence');
+}
+
+// "Received" reads "Alınan" in Turkish, the word over a column of what came
+// in; as the state of a viewing or a valuation it said nothing.
+function test_realestate_assembly_first_status_is_a_sentence()
+{
+	$json = json_encode(_test_re_asm_tpl()['widgets']);
+	pg_assert_true(strpos($json, '"Received"') === false, 'the bare word');
+	pg_assert_contains('"Request received"', $json, 'the state of a new request');
+}
+
+// The sale prices were plain text, so a Turkish page wrote "$385,000" beside
+// "Aylık 1.500 $", the figures' marks read two ways.
+function test_realestate_assembly_sale_prices_are_translated()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-realestate/parts.php');
+	pg_assert_same(0, preg_match("/'price_label'\s*=>\s*'/", $source), 'no price written without lang()');
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true);
+	foreach (array('$385,000', '$520,000', '$890,000') as $price) {
+		pg_assert_true(isset($tr[$price]) && strpos($tr[$price], ',') === false, "$price has its Turkish form");
+	}
+}

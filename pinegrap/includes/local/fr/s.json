@@ -2992,7 +2992,6 @@
     "Sets your notifications of this conversation: all or never. Without a word it says the one in force.": "Définit vos notifications de cette conversation : all ou never. Sans mot, indique celle en vigueur.",
     "Sets your own status: busy, out, sleeping and the like, when it ends (1h, today, 18:00), then a note. Alone it shows yours; clear clears it.": "Définit votre propre statut : busy, out, sleeping et autres, l’heure de fin (1h, today, 18:00), puis une note. Seule, la commande affiche le vôtre ; clear l’efface.",
     "Sets: {var:1}. Styles that load the same stylesheets and scripts in the same order, with the same theme file and collection, form a set and move as one Legacy design.": "Ensembles : {var:1}. Les styles qui chargent les mêmes feuilles de style et scripts dans le même ordre, avec le même fichier de thème et la même collection, forment un ensemble et se déplacent comme un seul design Legacy.",
-    "Setting": "Paramètre",
     "Setting a quantity and adjusting it - reading is under Products": "Définir une quantité et l’ajuster - la lecture se trouve sous Produits",
     "Setting up the Google application": "Configuration de l’application Google",
     "Setting up the system widgets": "Configuration des widgets système",

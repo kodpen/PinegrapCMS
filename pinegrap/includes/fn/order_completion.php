@@ -1219,12 +1219,10 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     // The reward points, and the membership and e-mail of an order that
     // reaches the program's goal.
-    if (
-        pg_order_complete_rewards($user_id, $contact_id, $collected['reward_points'], $order_number, $billing_email_address)
-        && (MEMBERSHIP_CONTACT_GROUP_ID != 0)
-        && (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false)
-    ) {
-        $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+    $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
+
+    if (pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address)) {
+        $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
     }
 
     // The contact groups the lines and the rewards collected.
@@ -1304,6 +1302,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     $order_id = (int) $order_id;
     $user_id = $order['user_id'];
     $contact_id = $order['contact_id'];
+    $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
     $actor = $order['actor'];
 
     // initialize array that will be used to store all of the contact groups that the contact should be added to
@@ -1357,12 +1356,8 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
         // A membership renewal adds the contact to the membership contact
         // group, when one is selected.
-        if (
-            pg_order_complete_line_membership($product, $contact_id, $order['reference_code'])
-            && (MEMBERSHIP_CONTACT_GROUP_ID != 0)
-            && (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false)
-        ) {
-            $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+        if (pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
+            $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
         }
 
         // Private folder access and the send-to page.
@@ -1972,7 +1967,12 @@ function pg_order_extended_until($end, $days, $quantity, $today)
 
     // Counted in calendar days: a day the clocks go back has 25 hours, so
     // whole 86400-second days from midnight would end on the day before.
-    return date('Y-m-d', strtotime('+' . ((int) $days * (int) $quantity) . ' day', strtotime($from)));
+    // Three million days reach past the year 9999 from any date.
+    $until = strtotime('+' . min((int) $days * (int) $quantity, 3000000) . ' day', strtotime($from));
+
+    // A DATE column ends with the year 9999: a later end was stored as
+    // 0000-00-00, an access no refund could take back.
+    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-31' : date('Y-m-d', $until);
 }
 
 /**
@@ -1986,6 +1986,21 @@ function pg_order_extended_until($end, $days, $quantity, $today)
 function pg_order_folder_access_extends($rights, $expiration_date)
 {
     return ($rights != 2) && (($rights != 1) || ($expiration_date != '0000-00-00'));
+}
+
+/**
+ * The end a new purchase adds its days to: the row's own only while the row
+ * gives private access (1). A row whose access was taken away (rights 0,
+ * a recurring profile that ended) keeps its old date, and days counted from
+ * it gave back what was taken. Pure.
+ *
+ * @param string $rights          aclfolder_rights, '' for no row
+ * @param string $expiration_date the row's expiration date, '' for no row
+ * @return string
+ */
+function pg_order_folder_access_running_end($rights, $expiration_date)
+{
+    return ((string) $rights === '1') ? (string) $expiration_date : '';
 }
 
 /**
@@ -2220,7 +2235,9 @@ function pg_order_complete_line_membership(array $line, $contact_id, $reference_
     $new_expiration_date = pg_order_membership_renewal_until($row['member_id'], $row['expiration_date'], $line['membership_renewal'], $line['quantity'], date('Y-m-d'));
 
     $audit_members = pg_audit_fetch_by('contacts', 'member_id', $member_id);
-    db_q("UPDATE contacts SET expiration_date = ? WHERE member_id = ?", array((string) $new_expiration_date, (string) $member_id)) or output_error('Query failed');
+    $others = pg_order_membership_others_sql($new_expiration_date);
+    db_q("UPDATE contacts SET expiration_date = ? WHERE member_id = ? AND (id = ?" . $others['sql'] . ")",
+        array_merge(array((string) $new_expiration_date, (string) $member_id, (string) $contact_id), $others['params'])) or output_error('Query failed');
     pg_audit_site_record_many('update', 'contacts', $audit_members);
 
     return true;
@@ -2262,7 +2279,9 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
     $rights = $row['rights'] ?? '';
     $expiration_date = $row['expiration_date'] ?? '';
 
-    if (pg_order_folder_access_extends($rights, $expiration_date)) {
+    // A product that only sets the start page names no folder: a row for
+    // folder 0 opened nothing and listed the buyer under My Private Users.
+    if (($private_folder > 0) && pg_order_folder_access_extends($rights, $expiration_date)) {
         // The row is replaced, not updated: there may be none.
         db(
             "DELETE FROM aclfolder
@@ -2270,7 +2289,7 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
                 (aclfolder_user = '$user_id')
                 AND (aclfolder_folder = '$private_folder')");
 
-        $new_expiration_date = $line['private_days'] ? pg_order_extended_until($expiration_date, $line['private_days'], $line['quantity'], date('Y-m-d')) : '';
+        $new_expiration_date = $line['private_days'] ? pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date), $line['private_days'], $line['quantity'], date('Y-m-d')) : '';
 
         db(
             "INSERT INTO aclfolder (
@@ -2384,82 +2403,132 @@ function pg_order_folder_access_held(array $lines, array $returned)
 }
 
 /**
- * Whether any of these purchase lines still holds its units once the
- * refunded returns of its order are taken off (pg_order_folder_access_held()).
- * Pure.
+ * How far the purchases of these lines reach on their own: each line's days
+ * x quantity added in the order of the sales, as the completion added them
+ * (pg_order_extended_until()). A line with no units left adds nothing. Pure.
  *
- * @param array $lines    rows: order_id, order_item_id, quantity
- * @param array $returned order id => (order item id => quantity refunded)
- * @return bool
+ * @param array $lines rows, oldest sale first: day (Y-m-d of the sale),
+ *                     private_days, quantity (the units still held)
+ * @return string Y-m-d, '0000-00-00' when one of them never ends, '' for none
  */
-function pg_order_folder_access_still_held(array $lines, array $returned)
+function pg_order_folder_access_bought_until(array $lines)
 {
-    foreach ($lines as $line) {
-        $held = pg_order_folder_access_held(array($line), $returned[(int) $line['order_id']] ?? array());
+    $end = '';
 
-        if ((int) $held[0]['quantity'] > 0) {
-            return true;
+    foreach ($lines as $line) {
+        if ((int) $line['quantity'] <= 0) {
+            continue;
         }
+
+        if ((int) $line['private_days'] <= 0) {
+            return '0000-00-00';
+        }
+
+        $end = pg_order_extended_until($end, $line['private_days'], $line['quantity'], $line['day']);
     }
 
-    return false;
+    return $end;
 }
 
 /**
- * Whether another order of the user, not cancelled or incomplete, still
- * holds a never-ending access to this folder. Such access shares the one
- * access row, so taking back this order's purchase must leave it.
+ * What taking back a purchase leaves once the access other purchases still
+ * give is counted: the access row is shared, and days another order paid for
+ * must stay. The end never moves past the one the row has. Pure.
+ *
+ * @param array  $plan            pg_order_folder_access_revoked()
+ * @param string $expiration_date the row's expiration date
+ * @param string $bought          pg_order_folder_access_bought_until() of the
+ *                                purchases that stay
+ * @param string $today           Y-m-d
+ * @return array action, expiration_date, as $plan
+ */
+function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $today)
+{
+    $keep = array('action' => 'keep', 'expiration_date' => '');
+
+    if (($plan['action'] === 'keep') || ($bought === '0000-00-00')) {
+        return $keep;
+    }
+
+    if (($bought === '') || ($bought < (string) $today)) {
+        return $plan;
+    }
+
+    if (($plan['action'] === 'update') && ($plan['expiration_date'] >= $bought)) {
+        return $plan;
+    }
+
+    $limited = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $expiration_date) && ($expiration_date !== '0000-00-00');
+
+    return ($limited && ($bought >= $expiration_date)) ? $keep : array('action' => 'update', 'expiration_date' => $bought);
+}
+
+/**
+ * The lines of the user's orders, not cancelled or incomplete, that grant
+ * this folder, oldest sale first, each with the units its refunded returns
+ * left (pg_order_folder_access_bought_until()). A line whose recurring
+ * profile ended and took its access back gives nothing any more.
  *
  * @param int $user_id
  * @param int $folder
- * @param int $order_id the order whose access is taken back
- * @return bool
+ * @param int $except_order_id an order left out, 0 for none
+ * @return array rows: order_id, order_item_id, quantity, private_days, day
  */
-function pg_order_folder_access_other_order_holds($user_id, $folder, $order_id)
+function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id = 0)
 {
     $lines = db_items(
         "SELECT
             order_items.order_id,
             order_items.id AS order_item_id,
-            order_items.quantity
+            order_items.quantity,
+            products.private_days,
+            orders.order_date
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             " . pg_order_rights_orders_sql($user_id) . "
-            AND (orders.id <> '" . (int) $order_id . "')
+            AND (orders.id <> '" . (int) $except_order_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND (products.grant_private_access = '1')
             AND (products.private_folder = '" . (int) $folder . "')
-            AND (COALESCE(products.private_days, 0) <= 0)" . pg_order_item_active_sql());
-    $lines = is_array($lines) ? $lines : array();
+            AND NOT ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_order_item_active_sql() . "
+        ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
+    $bought = array();
 
-    foreach ($lines as $line) {
+    foreach (is_array($lines) ? $lines : array() as $line) {
         $id = (int) $line['order_id'];
 
         if (!isset($returned[$id])) {
             $returned[$id] = pg_credit_points_order_refunded($id)['returned'];
         }
+
+        $held = pg_order_folder_access_held(array($line), $returned[$id]);
+        $bought[] = array('day' => date('Y-m-d', (int) $line['order_date'])) + $held[0];
     }
 
-    return pg_order_folder_access_still_held($lines, $returned);
+    return $bought;
 }
 
 /**
  * Takes back the folder access of an order's lines from its customer
- * (pg_order_folder_access_revoked()), for the units given. A never-ending
- * access stays while units of this order (held, any line on the folder) or
- * another order of the customer still grant it.
+ * (pg_order_folder_access_revoked()), for the units given. What the
+ * customer's purchases that stay still give is left
+ * (pg_order_folder_access_left()), and so is a never-ending access to the
+ * store's private folder, which every order gives.
  *
- * @param array $lines    rows: quantity (the units taken back), held (the
- *                        units this order keeps on the folder, 0 when absent),
+ * @param array $lines    rows: quantity (the units taken back),
  *                        grant_private_access, private_folder, private_days
  * @param int   $user_id
- * @param int   $order_id the order whose access is taken back
+ * @param int   $except_order_id an order that keeps nothing (a cancelled
+ *                               one), 0 when what the order keeps counts
  * @return int the access rows changed or removed
  */
-function pg_order_folder_access_take_back(array $lines, $user_id, $order_id = 0)
+function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_id = 0)
 {
     $user_id = (int) $user_id;
     $changed = 0;
@@ -2482,9 +2551,13 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $order_id = 0)
 
         $plan = pg_order_folder_access_revoked($row['rights'] ?? '', $row['expiration_date'] ?? '', $line['private_days'], $line['quantity'], date('Y-m-d'));
 
-        if (($plan['action'] === 'delete') && ((int) $line['private_days'] <= 0)
-            && (((int) ($line['held'] ?? 0) > 0) || pg_order_folder_access_other_order_holds($user_id, $folder, $order_id))) {
+        if (($plan['action'] === 'delete') && ((int) $line['private_days'] <= 0) && ($folder === (int) ECOMMERCE_PRIVATE_FOLDER_ID)) {
             continue;
+        }
+
+        if ($plan['action'] !== 'keep') {
+            $bought = pg_order_folder_access_bought_until(pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id));
+            $plan = pg_order_folder_access_left($plan, (string) $row['expiration_date'], $bought, date('Y-m-d'));
         }
 
         if ($plan['action'] === 'delete') {
@@ -2498,6 +2571,45 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $order_id = 0)
     }
 
     return $changed;
+}
+
+/**
+ * Takes a folder back from the buyer of a recurring profile that ended: the
+ * row keeps no rights, unless the buyer's other orders still give the folder
+ * (pg_order_folder_access_left()), which then ends with them. Edit rights
+ * are left alone.
+ *
+ * @param int $user_id
+ * @param int $folder
+ * @param int $order_id the profile's order
+ * @return bool true when the access was taken or shortened
+ */
+function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
+{
+    $user_id = (int) $user_id;
+    $folder = (int) $folder;
+    $where = "(aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')";
+    $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
+
+    if (!is_array($row)) {
+        return false;
+    }
+
+    $plan = pg_order_folder_access_left(
+        array('action' => 'delete', 'expiration_date' => ''),
+        (string) $row['expiration_date'],
+        pg_order_folder_access_bought_until(pg_order_folder_access_bought_lines($user_id, $folder, $order_id)),
+        date('Y-m-d'));
+
+    if ($plan['action'] === 'keep') {
+        return false;
+    }
+
+    db("UPDATE aclfolder
+        SET " . (($plan['action'] === 'update') ? "expiration_date = '" . e($plan['expiration_date']) . "'" : "aclfolder_rights = '0'") . "
+        WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')");
+
+    return mysqli_affected_rows(db::$con) > 0;
 }
 
 /**
@@ -2557,31 +2669,21 @@ function pg_order_folder_access_restored(array $order)
 
 /**
  * The lines a refunded return takes folder access back from, each with the
- * units returned (quantity) and the units the order keeps on the same folder
- * (held): its own and those of every other line of the order granting that
- * folder, since they share the one access row. The return is already counted
- * as refunded, so the lines' quantities are what the order keeps. Pure.
+ * units returned as its quantity. Pure.
  *
  * @param array $lines      the order's lines (pg_order_folder_access_lines())
  * @param array $quantities order item id => quantity refunded
- * @return array rows: the line's fields, quantity (returned), held
+ * @return array rows: the line's fields, quantity (returned)
  */
 function pg_order_folder_access_return_lines(array $lines, array $quantities)
 {
-    $held = array();
-
-    foreach ($lines as $line) {
-        $folder = (int) $line['private_folder'];
-        $held[$folder] = ($held[$folder] ?? 0) + max(0, (int) $line['quantity']);
-    }
-
     $back = array();
 
     foreach ($lines as $line) {
         $units = (int) ($quantities[(int) $line['order_item_id']] ?? 0);
 
         if ($units > 0) {
-            $back[] = array('quantity' => $units, 'held' => $held[(int) $line['private_folder']]) + $line;
+            $back[] = array('quantity' => $units) + $line;
         }
     }
 
@@ -2606,7 +2708,9 @@ function pg_order_folder_access_lines_refunded($order_id, array $quantities)
     }
 
     $lines = pg_order_folder_access_return_lines(pg_order_folder_access_lines($order['id']), $quantities);
-    $changed = pg_order_folder_access_take_back($lines, $user_id, $order['id']);
+    // The return is already counted as refunded, so the order's own lines
+    // tell what it keeps, beside the customer's other orders.
+    $changed = pg_order_folder_access_take_back($lines, $user_id);
 
     if ($changed > 0) {
         log_activity(pg_log_lang(array(
@@ -4134,6 +4238,51 @@ function pg_order_rights_user_id(array $order)
 }
 
 /**
+ * The contact an order's membership belongs to: the one of the account the
+ * order went to, which decides what a signed-in member may open. A guest's
+ * order that auto-registration linked to an account by its e-mail address
+ * keeps the contact made at checkout, so its days would never reach the
+ * member. Without an account, or one without a contact, the order's own.
+ *
+ * @param int|string $user_id    the order's account, 0 or '' for none
+ * @param int|string $contact_id the order's contact
+ * @return int
+ */
+function pg_order_rights_contact_id($user_id, $contact_id)
+{
+    $account_contact_id = ((int) $user_id > 0)
+        ? (int) db_value("SELECT contacts.id FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $user_id . "' LIMIT 1")
+        : 0;
+
+    return ($account_contact_id > 0) ? $account_contact_id : (int) $contact_id;
+}
+
+/**
+ * Puts the contact whose membership an order renewed into the membership
+ * contact group, when one is selected: the order's own contact with the
+ * groups its lines collected, another one (the account's) at once.
+ *
+ * @param int        $member_contact_id pg_order_rights_contact_id()
+ * @param int|string $contact_id        the order's contact
+ * @param array      $contact_groups    the groups collected for the order's contact
+ * @return array the groups to join the order's contact to
+ */
+function pg_order_membership_group_join($member_contact_id, $contact_id, array $contact_groups)
+{
+    if (MEMBERSHIP_CONTACT_GROUP_ID == 0) {
+        return $contact_groups;
+    }
+
+    if ((int) $member_contact_id !== (int) $contact_id) {
+        pg_audience_door_join($member_contact_id, (int) MEMBERSHIP_CONTACT_GROUP_ID);
+    } elseif (in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups) == false) {
+        $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+    }
+
+    return $contact_groups;
+}
+
+/**
  * The SQL condition on orders matching every order whose rights belong to
  * the account (pg_order_rights_user_id()): its site orders, and the counter
  * sales made to its contact.
@@ -4287,6 +4436,24 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
     }
 
     return pg_order_extended_until((string) $end, $days, $quantity, $today);
+}
+
+/**
+ * Which other contacts with the buyer's member id a renewal moves: every one
+ * when the membership never ends, else those whose own end comes sooner. A
+ * renewal never shortens what a member had, so a lifetime one and a later
+ * end stay. Pure.
+ *
+ * @param string $until pg_order_membership_renewal_until()
+ * @return array sql (joined to the buyer's own condition with OR), params
+ */
+function pg_order_membership_others_sql($until)
+{
+    if ($until === '0000-00-00') {
+        return array('sql' => ' OR 1 = 1', 'params' => array());
+    }
+
+    return array('sql' => " OR (expiration_date <> '0000-00-00' AND expiration_date < ?)", 'params' => array((string) $until));
 }
 
 /**

@@ -85,7 +85,7 @@ function test_workspace_flow_anchor_settings()
 }
 
 // What a run started on its own keeps: the box, the anchor's run, the event
-// and its record or the newcomer; a payload over 8 KB is left out.
+// and its record or the newcomer.
 function test_workspace_flow_anchor_context()
 {
 	$flow = array('channel_id' => 4, 'name' => 'Welcome');
@@ -97,7 +97,6 @@ function test_workspace_flow_anchor_context()
 	$event = ws_flow_anchor_context($flow, array('id' => 'e', 'kind' => 'event'), array('run_id' => 3, 'event' => 'order.created', 'event_payload' => array('id' => 5)));
 
 	pg_assert_same(array('id' => 5), $event['event_payload']);
-	pg_assert_false(isset(ws_flow_anchor_context($flow, $trigger, array('event' => 'x', 'event_payload' => array('t' => str_repeat('a', 9000))))['event_payload']));
 }
 
 // Written as the flow is published, paused and cancelled with it; a start
@@ -111,8 +110,8 @@ function test_workspace_flow_anchor_wiring()
 
 	$start = ws_flow_anchors_test_source('ws_flow_anchor_start');
 
-	pg_assert_contains("'sched:' . (int) (\$fill['run_id'] ?? 0)", $start);
-	pg_assert_contains("(string) \$fill['start_key']", $start, 'a Run now names its own key');
+	pg_assert_contains('ws_flow_anchor_start_key($row, ', $start);
+	pg_assert_contains("(string) \$fill['start_key']", ws_flow_anchors_test_source('ws_flow_anchor_start_key'), 'a Run now names its own key');
 	pg_assert_contains('ws_flow_start_refusal($open, $recent)', $start);
 	pg_assert_contains("AND status = 'live'", $start);
 	pg_assert_contains("ws_flow_anchor_start(\$viewer, \$row, \$fill + array('by_hand' => \$by_hand, 'start_key' => (string) (\$context['start_key'] ?? '')))", ws_flow_anchors_test_source('ws_scheduled_execute'));

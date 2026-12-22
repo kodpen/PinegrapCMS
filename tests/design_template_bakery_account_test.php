@@ -244,3 +244,15 @@ function test_bakery_account_turkish_words()
 		pg_assert_false(strpos($src, "lang('" . $k . "')") !== false, "the part does not use lang('$k')");
 	}
 }
+
+// A staff photo keeps its small round size whatever the file's own size is:
+// without a width and a height an uploaded photo was drawn at full size.
+function test_bakery_staff_photo_has_a_size()
+{
+	$tree = json_encode(_test_bka_load()['account']['widgets']['staff_directory']['tree']);
+	$picture = strstr($tree, '"cssClass":"rounded-circle object-fit-cover"');
+	pg_assert_true($picture !== false, 'the photo is there');
+	$picture = substr($picture, 0, strpos($picture, '"children"'));
+	pg_assert_contains('"width":"64"', $picture, 'a width');
+	pg_assert_contains('"height":"64"', $picture, 'a height');
+}

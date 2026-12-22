@@ -27,6 +27,14 @@ include('init.php');
 // as express_order.php does.
 $is_gateway_return = pg_payment_is_return_mode($_GET['mode'] ?? '');
 
+// Nothing is sold while the shop is switched off. A visitor coming back from
+// a payment started before that still finishes the order.
+if ($is_gateway_return) {
+    pg_shop_off_refuse_return('order_preview', $_GET['mode'] ?? '');
+} else {
+    pg_shop_off_refuse();
+}
+
 if (!$is_gateway_return) {
     validate_token_field();
 

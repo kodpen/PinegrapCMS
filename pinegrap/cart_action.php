@@ -33,6 +33,9 @@
 
 include('init.php');
 
+// Nothing is sold while the shop is switched off.
+pg_shop_off_refuse();
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 

@@ -18,5 +18,8 @@ Lists drawn by a screen's own script, not `pg_fields.js`: the ERP account Linked
 - Create Order: the existing `announce()` / `#pg_sale_live`.
 - ERP lines: a status div the script appends to `[data-erp-editor]`; the popup itself still moves to `pgUI.overlayHost()` (#2968).
 
+## Why is an ERP contact result `d-block text-wrap text-break`?
+A Bootstrap 6 `.menu-item` is a flex row: it drops the spaces between a name and the spans after it ("Ayşe YılmazMavi Tasarım Ltd") and `text-truncate` cut long names and the "already linked" mark. The name and the mark are on the first line, company and e-mail under them.
+
 ## When was it done?
 PR "[iş] Own suggestion lists: ERP contact search from the keyboard…" (October 2026), pinned by `tests/suggestion_lists_test.php`.

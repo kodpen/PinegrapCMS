@@ -1,6 +1,6 @@
 ---
 name: mail-screen-load-cost
-description: What messages_mail.php (Incoming e-mail) costs on load, measured on a sandbox: no wait for the mail server, 219 queries to 84, and the two queries that need an index
+description: What messages_mail.php (Incoming e-mail) costs on load, measured on a sandbox: no wait for the mail server, 219 queries to 84, and the two queries served by indexes since 11.0.342
 ---
 
 ## Does opening the screen wait for the mail server?
@@ -28,9 +28,9 @@ description: What messages_mail.php (Incoming e-mail) costs on load, measured on
 - Only in a request that changes no channel: a held row is not read again. Elsewhere use `ws_channels_by_ids()`, which holds nothing. Memberships follow `ws_channel_membership_forget()` as before.
 
 ## What is left?
-- The unread count of the menu (`ws_mail_unread_count()`, on every panel page of a mail reader): 320 ms of the 390, one query that reads every mail of the open conversations. Rewriting `MAX(id)` as `EXISTS` gained nothing; an index on `ws_mail_items (conversation_id, direction, id)` brought it to 32 ms.
-- The Blocked view's own query: 1,319 ms, for want of an index on `ws_mail_items (box_id, blocked_at)`; with it 0.2 ms.
-- Both are schema changes, asked of the architect in the PR; neither is there yet.
+- The unread count of the menu (`ws_mail_unread_count()`, on every panel page of a mail reader): 320 ms of the 390 in the table above, one query that read every mail of the open conversations. Rewriting `MAX(id)` as `EXISTS` gained nothing; `idx_conversation_direction` brought it to 32 ms.
+- The Blocked view's own query: 1,319 ms, with `idx_box_blocked` 0.2 ms.
+- Step 11.0.342 adds both (`data/screen-read-indexes.md`); the table above was measured without them.
 - Sent (about 360 ms) and a search (about 1.2 s, `LIKE` over the mails' text) read many mails by what they do.
 - On other panel pages the menu's count still sends a query or two a channel (`ws_mail_list_channels()`, `ws_mail_list_visible()` in `frame.php`); `ws_channels_by_ids()` is there for them.
 

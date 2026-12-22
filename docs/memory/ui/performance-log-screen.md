@@ -18,7 +18,7 @@ description: Performance Log screen (view_performance_log.php): who may clear it
 - Its time is `prepare_form_data_for_output(…, 'date and time')`, the site's format as on the audit trail, not a fixed `Y-m-d H:i:s` (#5840).
 
 ## How does the screen read its summary and page tables?
-- One grouped read of `perf_stats` for the period (`GROUP BY label, area ORDER BY NULL`, unbuffered); `pg_perf_report()` (`includes/fn/seo.php`) makes the summary cards, Slowest Pages and Most Memory-Intensive Pages from it, keeping the best 25 of each while the rows stream in (`tests/performance_log_screen_test.php`).
+- One grouped read of `perf_stats` for the period (`pg_perf_report_sql()`, a row per page and area, unbuffered; its two forms: `performance-log-query-count.md`); `pg_perf_report()` (`includes/fn/seo.php`) makes the summary cards, Slowest Pages and Most Memory-Intensive Pages from it, keeping the best 25 of each while the rows stream in (`tests/performance_log_screen_test.php`).
 - `pg_perf_report_read()` answers null when the read failed or ended among its rows: a notice above the cards says "The database did not finish reading these records.", cards and tables show a dash, never zeros or part sums.
 - Each table keeps the order it had in SQL: the chosen column, then its default key (average time, top memory) descending, then page and area ascending, page compared without case as the collation did.
 - Why: the screen grouped `perf_stats` three times, twice sorted by an aggregate; on a site with 60 MB tables it hit the server's 60 s limit (plan `database-answer-time`, DA3).

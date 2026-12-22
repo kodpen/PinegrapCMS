@@ -171,8 +171,27 @@
 
     var TOKEN = /<([@#])([a-z_]+):([0-9]{1,10})>/g;
 
-    function chipNode(token, shown, iconName) {
+    // The names of the tags the boxes of this page were given, token → name:
+    // a card (a checklist, a table) keeps its text as markup, and its summary
+    // and its window name the tags in it from here.
+    var tagNames = {};
+
+    // A tag's words: its name behind the sigil, the tag itself when nothing
+    // named it. A message pointed at reads as the channel draws it ("Message
+    // #5"), without a sigil in front.
+    function tagWords(token, shown) {
         var sigil = token.charAt(1);
+
+        if (shown && shown !== token) {
+            tagNames[token] = shown;
+        } else {
+            shown = tagNames[token] || '';
+        }
+
+        return ((token.slice(2, 10) === 'message:') && shown) || ((String(shown || '').charAt(0) === sigil) ? shown : sigil + (shown || token));
+    }
+
+    function chipNode(token, shown, iconName) {
         var type = token.slice(2, token.indexOf(':'));
         var chip = el('span', 'ws-chip ws-rich-chip ws-chip-' + type);
 
@@ -183,9 +202,7 @@
             chip.appendChild(icon(iconName));
         }
 
-        // A message pointed at reads as the channel draws it ("Message #5"),
-        // without a sigil in front.
-        chip.appendChild(document.createTextNode(((type === 'message') && shown) || ((String(shown || '').charAt(0) === sigil) ? shown : sigil + (shown || token))));
+        chip.appendChild(document.createTextNode(tagWords(token, shown)));
 
         return chip;
     }
@@ -1519,6 +1536,8 @@
     function markupNodes(blocks, labels, removeLabel) {
         var fragment = document.createDocumentFragment();
 
+        Object.keys(labels || {}).forEach(function (token) { tagWords(token, labels[token]); });
+
         blocks.forEach(function (block, index) {
             if (block.kind === 'text') {
                 inlineNodes(block.markup, labels, fragment);
@@ -1945,7 +1964,9 @@
         words.appendChild(el('b', '', summary.label));
 
         if (summary.preview) {
-            words.appendChild(el('span', '', summary.preview));
+            words.appendChild(el('span', '', summary.preview.replace(TOKEN, function (token) {
+                return tagNames[token] ? tagWords(token, '') : token;
+            })));
         }
 
         card.appendChild(words);
@@ -4559,6 +4580,104 @@
             return (doc && doc.body) ? pasteMarkup(doc.body, headings) : '';
         } catch (error) {
             return '';
+        }
+    }
+
+    // What the screen adds to a drawn message and its writer did not write:
+    // who ticked an item and the task made of it, a code block's head, the
+    // status and details of a record's card, the card of a submitted form.
+    var DRAWN_ONLY = /(?:^|\s)(?:ws-check-who|ws-check-task|ws-check-make|ws-code-head|ws-tag-card-status|ws-tag-card-meta|ws-form-card)(?:\s|$)/;
+
+    // The tag a chip or a tag card's head stands for (data-ws-ref, "kind:id"),
+    // '' for any other node. People, departments and applications are
+    // mentioned with @, every record with # (ws_tokens_normalise()).
+    function drawnTag(node) {
+        var ref = (node.nodeType === 1) ? String(node.getAttribute('data-ws-ref') || '') : '';
+
+        if (!/^[a-z_]+:[0-9]{1,10}$/.test(ref)) {
+            return '';
+        }
+
+        return '<' + (/^(?:user|dept|app):/.test(ref) ? '@' : '#') + ref + '>';
+    }
+
+    // A node of a drawn message as the paste walk reads it: a chip becomes
+    // its tag, whose name goes into labels, and what only the screen adds is
+    // left out (null). Words that spell a tag lose their brackets: only a
+    // chip is a tag, so a mail's or a guest's text cannot mention anybody.
+    function drawnNode(node, labels) {
+        var text = function (value) {
+            return { nodeType: 3, nodeName: '#text', nodeValue: value, childNodes: [] };
+        };
+
+        if (node.nodeType === 3) {
+            return text(String(node.nodeValue || '').replace(/<([@#][a-z_]+:[0-9]{1,10})>/g, '$1'));
+        }
+
+        if (node.nodeType !== 1) {
+            return null;
+        }
+
+        var name = String(node.nodeName).toUpperCase();
+        var kind = String(node.getAttribute('class') || '');
+        var token = drawnTag(node);
+
+        if (token) {
+            labels[token] = pasteWords(node).replace(/\s+/g, ' ').trim();
+
+            return text(token);
+        }
+
+        if (DRAWN_ONLY.test(kind)) {
+            return null;
+        }
+
+        var children = [];
+
+        Array.prototype.forEach.call(node.childNodes || [], function (child) {
+            var read = drawnNode(child, labels);
+
+            if (read) {
+                children.push(read);
+            }
+        });
+
+        // A block's title is written on a line of its own above it.
+        if (/(?:^|\s)ws-block-title(?:\s|$)/.test(kind)) {
+            children.unshift(text('::: '));
+        }
+
+        // An address linked as itself was written as the address alone.
+        if (name === 'A' && children.length === 1 && children[0].nodeValue === node.getAttribute('href')) {
+            return children[0];
+        }
+
+        return {
+            nodeType: 1,
+            nodeName: name,
+            nodeValue: null,
+            childNodes: children,
+            getAttribute: function (key) { return node.getAttribute(key); }
+        };
+    }
+
+    // A message as it is drawn for this reader (ws_render_body()), back as
+    // stored markup with the names of its tags: nothing the reader does not
+    // see already.
+    function drawnMarkup(root) {
+        var labels = {};
+        var tree = drawnNode(root, labels);
+
+        return { markup: tree ? pasteMarkup(tree, false) : '', labels: labels };
+    }
+
+    function fromDrawn(html) {
+        try {
+            var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+
+            return (doc && doc.body) ? drawnMarkup(doc.body) : { markup: '', labels: {} };
+        } catch (error) {
+            return { markup: '', labels: {} };
         }
     }
 
@@ -9625,6 +9744,7 @@
         openCode: openCode,
         openCalc: openCalc,
         serialize: serialize,
+        fromDrawn: fromDrawn,
         mediaLine: mediaLine,
         hideFloating: function () { hideBar(); hideTip(); }
     };

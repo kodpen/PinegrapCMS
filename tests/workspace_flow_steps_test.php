@@ -656,7 +656,7 @@ function test_workspace_flow_steps_trigger_values()
 		array('event' => 'form.submitted', 'event_payload' => array('id' => 9)),
 		ws_step_trigger_context(array('trigger' => 'event', 'event' => 'form.submitted', 'event_payload' => array('id' => 9), 'sched_run' => 4))
 	);
-	pg_assert_same(array('event' => 'order.created'), ws_step_trigger_context(array('event' => 'order.created')), 'a payload over 8 KB was left out');
+	pg_assert_same(array('event' => 'order.created'), ws_step_trigger_context(array('event' => 'order.created')), 'a run kept without its payload');
 	pg_assert_same(
 		array('newcomer' => 12, 'join_channel_id' => 5),
 		ws_step_trigger_context(array('trigger' => 'join', 'newcomer' => '12', 'join_channel_id' => '5'))

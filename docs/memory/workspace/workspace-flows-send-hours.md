@@ -14,7 +14,7 @@ description: Sending hours of a flow's sending boxes (post, email, sms, whatsapp
 ## What does a run do outside them?
 - `ws_flow_hours_hold()` runs at the top of `ws_step_run()`, after the approved MCP/change branches and before the box writes that it began, so nothing is sent.
 - `skip`: the box settles done/done with `sent` 0 and "Outside its sending hours, so nothing was sent.", as a person without consent does.
-- `wait`: one conditional write to waiting, `wait_key` `hours:<until>`, `wake_at` = until, result "Outside its sending hours: sends at …"; the claim's `attempt` and the run's `boxes_run` are given back, so the send that follows is its first try and retries count as before.
+- `wait`: one conditional write to waiting, `wait_key` `hours:<until>`, `wake_at` = until, result "Outside its sending hours: sends at 24.12.2026 09:00." (always the date: it is read on later days); the claim's `attempt` and the run's `boxes_run` are given back, so the send that follows is its first try and retries count as before.
 - `ws_flow_step_recheck()` hands an `hours:` key to `ws_flow_retry_recheck($step, $until)`, which makes the box ready when the moment comes; the claim then sends.
 - Hours that never open (a graph published before the check) fail the box (the failed arrow when drawn).
 - An e-mail to a contact group goes through the same hold, so its campaign starts inside the hours.

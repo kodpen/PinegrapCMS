@@ -217,3 +217,15 @@ function test_zoo_account_ids_dates_and_turkish()
 		if (preg_match('/\badopt/i', $key)) pg_assert_true(mb_stripos($tr, 'sahiplen', 0, 'UTF-8') !== false, "'$key' says sahiplenme");
 	}
 }
+
+// A staff photo keeps its small round size whatever the file's own size is:
+// without a width and a height an uploaded photo was drawn at full size.
+function test_zoo_staff_photo_has_a_size()
+{
+	$tree = json_encode(_test_zooac_load()['widgets']['staff_directory']['tree']);
+	$picture = strstr($tree, '"cssClass":"rounded-circle object-fit-cover"');
+	pg_assert_true($picture !== false, 'the photo is there');
+	$picture = substr($picture, 0, strpos($picture, '"children"'));
+	pg_assert_contains('"width":"64"', $picture, 'a width');
+	pg_assert_contains('"height":"64"', $picture, 'a height');
+}

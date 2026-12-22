@@ -1375,6 +1375,78 @@ function pg_sw_list_passkey_rows($user_id, $passkeys, $date_format)
     return array('security.passkeys' => array((int)$user_id => $rows));
 }
 
+// The flags of Google, Microsoft and Apple: connected, connected and
+// removable (another way to sign in remains), connected and the only way in.
+// $connected: the account's provider keys. $removable: those that
+// pg_signin_can_remove() lets go, the rule account_security.php holds a
+// Disconnect to.
+function pg_sw_account_signin_flags($connected, $removable)
+{
+    $has = function ($key) use ($connected) { return in_array($key, (array)$connected, true); };
+    $can = function ($key) use ($has, $removable) { return $has($key) && in_array($key, (array)$removable, true); };
+    return array(
+        'has_google'          => $has('google'),
+        'google_removable'    => $can('google'),
+        'google_only'         => $has('google') && !$can('google'),
+        'has_microsoft'       => $has('microsoft'),
+        'microsoft_removable' => $can('microsoft'),
+        'microsoft_only'      => $has('microsoft') && !$can('microsoft'),
+        'has_apple'           => $has('apple'),
+        'apple_removable'     => $can('apple'),
+        'apple_only'          => $has('apple') && !$can('apple'),
+    );
+}
+
+// The nodes under $node (itself left out) for which $test is true.
+function _pg_sec_nodes_where($node, $test)
+{
+    $out = array();
+    foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+        if (!is_array($child)) continue;
+        if ($test($child)) $out[] = $child;
+        $out = array_merge($out, _pg_sec_nodes_where($child, $test));
+    }
+    return $out;
+}
+
+// A Google block saved with the conditions it once shipped with: the form of
+// Disconnect Google under has_password and its note under password_not_set,
+// which ask only for a password. Such a block takes google_removable and
+// google_only, so another connected provider counts too. Only the shipped
+// arrangement is read so: a block under has_google whose own children hold
+// that form, with no other action in it, and that note, and nothing else
+// under either condition. Any other arrangement is its designer's and stays.
+function pg_sw_fit_google_disconnect(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+    $bound = function ($n, $key) {
+        return (isset($n['props']['_bindings'][$key]) && is_string($n['props']['_bindings'][$key])) ? $n['props']['_bindings'][$key] : '';
+    };
+    if ($bound($node, 'eo_visible_if') !== 'has_google') {
+        foreach ($node['children'] as &$child) pg_sw_fit_google_disconnect($child);
+        unset($child);
+        return;
+    }
+
+    $forms = $notes = array();
+    foreach ($node['children'] as $i => $child) {
+        $flag = $bound($child, 'eo_visible_if');
+        if ($flag === 'has_password' && $bound($child, 'action') === 'account_security_form') {
+            $actions = _pg_sec_nodes_where($child, function ($n) use ($bound) { return $bound($n, 'action') !== ''; });
+            if (count($actions) === 1 && $bound($actions[0], 'action') === 'unlink_google') $forms[] = $i;
+        } elseif ($flag === 'password_not_set' && empty($child['children'])) {
+            $notes[] = $i;
+        }
+    }
+    $asking = _pg_sec_nodes_where($node, function ($n) use ($bound) {
+        return in_array($bound($n, 'eo_visible_if'), array('has_password', 'password_not_set'), true);
+    });
+    if (count($forms) !== 1 || count($notes) !== 1 || count($asking) !== 2) return;
+
+    $node['children'][$forms[0]]['props']['_bindings']['eo_visible_if'] = 'google_removable';
+    $node['children'][$notes[0]]['props']['_bindings']['eo_visible_if'] = 'google_only';
+}
+
 // Whether the widget's tree holds the field of the code e-mailed for adding
 // a passkey (a control named email_code in the add a passkey form). An
 // account without two-step verification adds one only with that code; a
@@ -1561,8 +1633,10 @@ function _pg_sec_apply_action_bindings(&$node, $ctx, &$found)
 // ^^__passkey_is_synced^^ (1 or empty, for a condition).
 //
 // Visibility flags: is_signed_in, is_signed_out, is_impersonated, has_google,
-// has_microsoft, microsoft_removable, microsoft_only, has_apple,
-// apple_removable, apple_only (removable: another way in remains),
+// google_removable, google_only, has_microsoft, microsoft_removable,
+// microsoft_only, has_apple, apple_removable, apple_only (removable: another
+// way in remains; pg_sw_fit_google_disconnect() gives a Google block saved
+// before its pair existed the same rule),
 // signin_connectable (a provider that is on can still be connected),
 // has_password, password_not_set, has_devices, no_devices, mfa_ready,
 // mfa_off, mfa_no_key, mfa_pending, mfa_codes, mfa_on, mfa_key_unreadable,
@@ -1604,7 +1678,8 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     if (!_pg_acct_signed_in() || $user_id <= 0) {
         $sec_no_state = array(
             'is_signed_in' => false, 'is_signed_out' => true, 'is_impersonated' => false,
-            'has_google' => false, 'has_password' => false, 'password_not_set' => false,
+            'has_google' => false, 'google_removable' => false, 'google_only' => false,
+            'has_password' => false, 'password_not_set' => false,
             'has_microsoft' => false, 'microsoft_removable' => false, 'microsoft_only' => false,
             'has_apple' => false, 'apple_removable' => false, 'apple_only' => false,
             'signin_connectable' => false,
@@ -1622,12 +1697,11 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $user         = db_item("SELECT user_username, user_email, user_password_algo FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
     if (!is_array($user)) $user = array('user_username' => '', 'user_email' => '', 'user_password_algo' => 0);
     $algo       = (int)$user['user_password_algo'];
-    $identities = pg_signin_identities($user_id);
-    $has_google = isset($identities['google']);
-    $has_microsoft       = isset($identities['microsoft']);
-    $microsoft_removable = $has_microsoft && pg_signin_can_remove($user_id, 'microsoft');
-    $has_apple           = isset($identities['apple']);
-    $apple_removable     = $has_apple && pg_signin_can_remove($user_id, 'apple');
+    $connected  = array_map('strval', array_keys(pg_signin_identities($user_id)));
+    $removable  = array();
+    foreach ($connected as $provider) {
+        if (pg_signin_can_remove($user_id, $provider)) $removable[] = $provider;
+    }
     // Providers that are on and not connected yet, connected from here
     // whatever their e-mail address (signin.php, &connect=).
     $connect_buttons     = pg_signin_connect_buttons($user_id, $self);
@@ -1704,6 +1778,8 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $codes_text = implode("\n", $codes);
     $codes_download = $show_codes ? 'data:text/plain;charset=utf-8,' . rawurlencode($codes_text . "\n") : '';
 
+    pg_sw_fit_google_disconnect($tree);
+
     $found = 0;
     _pg_sec_apply_action_bindings($tree, array(
         'action_url'  => _pg_acct_software_path() . '/account_security.php',
@@ -1719,13 +1795,6 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         'is_signed_in'        => true,
         'is_signed_out'       => false,
         'is_impersonated'     => $impersonated,
-        'has_google'          => $has_google,
-        'has_microsoft'       => $has_microsoft,
-        'microsoft_removable' => $microsoft_removable,
-        'microsoft_only'      => $has_microsoft && !$microsoft_removable,
-        'has_apple'           => $has_apple,
-        'apple_removable'     => $apple_removable,
-        'apple_only'          => $has_apple && !$apple_removable,
         'signin_connectable'  => $connect_buttons !== '',
         'has_password'        => $algo !== 3,
         'password_not_set'    => $algo === 3,
@@ -1752,7 +1821,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         'passkey_asks_code'     => $pk_proofs['code'],
         'passkey_asks_email_code' => $pk_proofs['email'],
         'mfa_email_recovery'    => $email_recovery,
-    ));
+    ) + pg_sw_account_signin_flags($connected, $removable));
 
     // Device rows see the passkey flags too: a Remove button beside a
     // session opened with a passkey asks for the same proofs as in the list.

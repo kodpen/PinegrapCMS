@@ -75,6 +75,19 @@ function ws_flow_no_order_start_key($contact_id, $order_id)
 }
 
 /**
+ * The condition on ws_flow_runs.start_key for the runs these last orders
+ * started, whichever contact their key names: a merge gives a customer's
+ * orders to the contact that stays, and an order starts the flow once. Pure.
+ *
+ * @param int[] $order_ids at least one
+ * @return string
+ */
+function ws_flow_no_order_started_where($order_ids)
+{
+    return "start_key LIKE 'noorder:%' AND SUBSTRING_INDEX(start_key, ':', -1) IN ('" . implode("','", array_map('intval', (array) $order_ids)) . "')";
+}
+
+/**
  * Has a customer whose last order was placed then crossed the threshold
  * now, within the window it is looked at? Never for one who has not
  * ordered. Pure.
@@ -123,8 +136,8 @@ function ws_flow_no_order_last($orders)
 /**
  * The customers to start runs for: their last order crossed the threshold
  * (ws_flow_no_order_crossed()), they placed none since ($later), no run
- * has their key yet ($started); the longest waiting first, at most $budget.
- * Pure.
+ * was started by that order yet ($started); the longest waiting first, at
+ * most $budget. Pure.
  *
  * @param array    $last    ws_flow_no_order_last()
  * @param int[]    $later   customers with an order after the threshold
@@ -137,13 +150,19 @@ function ws_flow_no_order_last($orders)
 function ws_flow_no_order_pick($last, $later, $started, $days, $now, $budget)
 {
     $later = array_flip(array_map('intval', (array) $later));
-    $started = array_flip(array_map('strval', (array) $started));
+    $orders = array();
     $out = array();
+
+    foreach ((array) $started as $key) {
+        if (preg_match('/^noorder:[0-9]+:([0-9]+)$/', (string) $key, $match)) {
+            $orders[(int) $match[1]] = true;
+        }
+    }
 
     foreach ((array) $last as $contact_id => $order) {
         $key = ws_flow_no_order_start_key($contact_id, $order['id']);
 
-        if (!isset($later[(int) $contact_id]) && !isset($started[$key]) && ws_flow_no_order_crossed($order['order_date'], $days, $now)) {
+        if (!isset($later[(int) $contact_id]) && !isset($orders[(int) $order['id']]) && ws_flow_no_order_crossed($order['order_date'], $days, $now)) {
             $out[] = array(
                 'contact_id'   => (int) $contact_id,
                 'order_id'     => (int) $order['id'],
@@ -267,13 +286,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
             $later = db_values("SELECT DISTINCT contact_id FROM orders WHERE " . $placed . " AND contact_id IN (" . $in . ") AND order_date > '" . $cut . "'");
             $last = ws_flow_no_order_last(db_items("SELECT contact_id, id, order_number, order_date FROM orders
                 WHERE " . $placed . " AND contact_id IN (" . $in . ") AND order_date > '" . $from . "' AND order_date <= '" . $cut . "'"));
-            $keys = array();
-
-            foreach ($last as $contact_id => $order) {
-                $keys[] = e(ws_flow_no_order_start_key($contact_id, $order['id']));
-            }
-
-            $known = empty($keys) ? array() : db_values("SELECT start_key FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND start_key IN ('" . implode("','", $keys) . "')");
+            $known = empty($last) ? array() : db_values("SELECT start_key FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND " . ws_flow_no_order_started_where(array_column($last, 'id')));
 
             foreach (ws_flow_no_order_pick($last, (array) $later, (array) $known, $days, $now, $budget - $started) as $pick) {
                 if (ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick) > 0) {

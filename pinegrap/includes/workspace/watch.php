@@ -1236,7 +1236,14 @@ function ws_events_start($event_id, $event, $payload)
     $own = ws_events_checks_creator($event);
     $now = time();
     $queued = 0;
-    $context = json_encode(array('event' => (string) $event, 'payload' => $payload, 'event_id' => (int) $event_id), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $context = function ($payload) use ($event, $event_id) {
+        return json_encode(array('event' => (string) $event, 'payload' => $payload, 'event_id' => (int) $event_id), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    };
+
+    // A flow's start is named by its event and the second it was queued, so
+    // one carried out twice makes one run (ws_flow_anchor_start_key()); the
+    // number alone may come again once the table was emptied.
+    $flow_payload = $payload + array('_event' => (int) $event_id . '-' . $now);
 
     foreach ($waiting as $action_id => $item) {
         if (!ws_events_rule_matches($item['rule'], $event, $payload)) {
@@ -1274,7 +1281,7 @@ function ws_events_start($event_id, $event, $payload)
         }
 
         db("INSERT INTO ws_scheduled_queue (action_id, due_at, source_action_id, source_run_id, depth, status, created_at, taken_at, context)
-            VALUES ('" . (int) $action_id . "', '" . $now . "', 0, 0, '" . $depth . "', 'waiting', '" . $now . "', 0, '" . e((string) $context) . "')");
+            VALUES ('" . (int) $action_id . "', '" . $now . "', 0, 0, '" . $depth . "', 'waiting', '" . $now . "', 0, '" . e((string) $context(((int) $item['flow_id'] > 0) ? $flow_payload : $payload)) . "')");
         $queued++;
     }
 

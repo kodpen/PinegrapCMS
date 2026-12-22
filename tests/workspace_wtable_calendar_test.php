@@ -146,6 +146,26 @@ function test_workspace_wtable_calendar_grid_html()
 	pg_assert_contains('<span class="ws-cal-task ws-wt-cal-chip', $html);
 }
 
+// A phone draws only the days of the month that hold a row, and today: a
+// month with neither says so instead of being blank.
+function test_workspace_wtable_calendar_empty_month_says_so_on_a_phone()
+{
+	$chip = array('id' => 1, 'title' => 'Item', 'time' => '', 'revision' => 1);
+	$draw = function ($placed, $today) {
+		return ws_wtable_calendar_grid_html(ws_wtable_calendar_days('2026-04', $today), array('days' => $placed, 'undated' => 0), '', '');
+	};
+	$line = 'class="ws-wt-cal-none pg-text-meta">' . h(lang('No row in this month.'));
+
+	pg_assert_contains($line, $draw(array(), '2026-02-10'));
+	pg_assert_contains($line, $draw(array('2026-05-01' => array($chip)), '2026-02-10'), 'a day of the next month is not drawn on a phone');
+	pg_assert_contains($line, $draw(array(), '2026-05-01'), 'nor is today outside the month');
+	pg_assert_false(strpos($draw(array('2026-04-30' => array($chip)), '2026-02-10'), 'ws-wt-cal-none'), 'a day with a row');
+	pg_assert_false(strpos($draw(array(), '2026-04-10'), 'ws-wt-cal-none'), 'today is drawn');
+
+	$style = ws_wtable_calendar_style();
+	pg_assert_true(strpos($style, '.ws-wt-cal-none {') < strpos($style, '@media (max-width: 767.98px)'), 'hidden beside the drawn grid of a wide window');
+}
+
 function test_workspace_wtable_calendar_new_value()
 {
 	$columns = ws_wtable_calendar_test_columns();

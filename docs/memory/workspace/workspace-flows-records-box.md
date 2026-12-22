@@ -18,7 +18,7 @@ description: A list's new posts mailed by themselves to a contact group (records
 - D3 "Only records new since the last run", for a flow that starts at a time; a record's date is the later of `submitted_timestamp` and the list's one "at most now" date field, else the left-out sentence (`ws_flow_records_left_out_note()`): #9978, the field counted once #10095.
 - D4 the window from the earlier counted run's `ws_scheduled_runs.started_at` (in) to this run's (out) (`ws_flow_records_window()`): #9978.
 - D5 the first window opens at the live version's `published_at`: #9978.
-- D6 a start that fires twice sends once: the start's claim and `ws_flow_runs` key `uq_start` (flow_id, start_key `sched:<id>`), taken before any box runs; nothing added.
+- D6 a start that fires twice sends once: the start's claim and `ws_flow_runs` key `uq_start` (flow_id, start_key `at:<anchor>:<time due>`), taken before any box runs; nothing added.
 - D7 recipient `group`: one campaign through `pg_email_campaign_pick_recipients()` and `pg_email_campaign_insert()` (`ws_flow_mail_group_do()`): #10026.
 - D8 the box's text and the records block, every text escaped, http(s) pictures and links only (`ws_flow_mail_digest_html()`): #10026.
 - D9 no record, no mail: the e-mail box sends nothing at count 0, and the ready flow's Condition ends first: #10026, #10491.
