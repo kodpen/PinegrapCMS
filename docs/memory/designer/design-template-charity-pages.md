@@ -24,6 +24,9 @@ description: Charity template 1.2.0 (charity-2): home and signature pages on the
 ## What stayed as it was?
 - Campaigns collection and its filters, donations as donation products, pledges, events, volunteer offers and shifts, account and staff pages, e-mails. The spending bars keep `pch-progress` (`$progress` takes a class); a campaign's bar is `pg-charity-progress`.
 
+## Why did a report without a file show a Download button?
+- Its `pg-hide-if-empty` box took its value from an element holding only the link, and `pg_sw_has_content()` counts a link as content even without an address (issue #17743). The file is bound as text in a hidden `pg-field-value d-none` span before the link, and that span decides (PR #17777, `test_charity_report_no_button_without_file`).
+
 ## Which tests cover it?
 - `test_charity_assembly_pages_on_the_charity_blocks` (`tests/design_template_charity_assembly_test.php`): version, labels, one `h1`, motion kept by `pg_fx_normalize()`, every `pg-charity-` class ruled, the appeal's links and bar, four amounts and one marked, the record cards' and campaign page's donate links.
 
