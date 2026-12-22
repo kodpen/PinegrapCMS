@@ -651,7 +651,7 @@ function pg_lead_sources_totals(array $groups)
  *   purged) or was not read, is read as written with no revenue.
  * - An order the Customers report counts (pg_customer_value_order_counts())
  *   is the customer, worth its total less any refund
- *   (pg_customer_value_order_amount()).
+ *   (pg_customer_value_order_base(): in the base currency).
  * - An order it does not count (cancelled, refunded in full) is no
  *   customer: the contact's next counting order after it takes the row over,
  *   with that order's time and amount; with none, no customer.
@@ -668,7 +668,7 @@ function pg_lead_customer_read(array $row, $order, array $others)
     }
 
     if (pg_customer_value_order_counts($order)) {
-        return array('at' => (int) $row['at'], 'revenue' => pg_customer_value_order_amount($order));
+        return array('at' => (int) $row['at'], 'revenue' => pg_customer_value_order_base($order));
     }
 
     $own = array((int) $order['order_date'], (int) $order['id']);
@@ -686,7 +686,7 @@ function pg_lead_customer_read(array $row, $order, array $others)
         }
     }
 
-    return ($next === null) ? null : array('at' => (int) $next['order_date'], 'revenue' => pg_customer_value_order_amount($next));
+    return ($next === null) ? null : array('at' => (int) $next['order_date'], 'revenue' => pg_customer_value_order_base($next));
 }
 
 /**
@@ -714,7 +714,8 @@ function pg_lead_customer_orders(array $rows)
 
     $columns = 'id, contact_id, status, total, order_date, '
         . (pg_schema_has('orders', 'cancelled_at') ? 'cancelled_at' : '0 AS cancelled_at') . ', '
-        . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount');
+        . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ', '
+        . (pg_order_charged_ready() ? 'charged_currency, charged_rate' : "'' AS charged_currency, 0 AS charged_rate");
     $contacts = array();
 
     foreach (array_chunk(array_keys($ids), 500) as $chunk) {

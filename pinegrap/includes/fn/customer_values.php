@@ -11,7 +11,8 @@
  * path; a figure is never repaired in place, only rebuilt.
  *
  * One rule says which orders count (pg_customer_value_order_counts()), one
- * says for how much (pg_customer_value_order_amount()), one in which unit
+ * says for how much (pg_customer_value_order_amount(), in base units
+ * pg_customer_value_order_base()), one in which unit
  * (pg_customer_value_order_unit()) and one who the customer is
  * (pg_customer_value_key()). Every figure goes through them.
  *
@@ -81,7 +82,22 @@ function pg_customer_value_order_amount($order)
 }
 
 /**
- * The unit an order's amounts are in: the base currency, except for a
+ * What an order is worth in base minor units: a web order charged in
+ * another currency (a market's) keeps its amounts in that currency and
+ * counts at its own rate, as in the other sums over orders; 0 when the rate
+ * is not known. Pure.
+ *
+ * @param array       $order  total, refunded_amount, charged_currency, charged_rate
+ * @param string|null $base   BASE_CURRENCY_CODE when omitted
+ * @return int
+ */
+function pg_customer_value_order_base($order, $base = null)
+{
+    return pg_order_base_amount(pg_customer_value_order_amount($order), $order, $base);
+}
+
+/**
+ * The unit an order is counted in: the base currency, except for a
  * marketplace order whose currency code names another unit. A web order's
  * currency_code is only what the visitor was shown. Pure.
  *
@@ -198,8 +214,8 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
             continue;
         }
 
-        $amount = pg_customer_value_order_amount($order);
         $unit = pg_customer_value_order_unit($order, $base);
+        $amount = ($unit === $base) ? pg_customer_value_order_base($order, $base) : pg_customer_value_order_amount($order);
 
         if ($unit !== $base) {
             if (!isset($state['apart'][$unit])) {
@@ -564,7 +580,7 @@ function pg_customer_value_summary()
  */
 function pg_customer_value_page_query($until, $date, $id, $limit, $present)
 {
-    $optional = array('refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL');
+    $optional = array('refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
     $columns = array('id', 'order_date', 'order_number', 'billing_email_address', 'contact_id', 'total', 'currency_code', 'status');
 
     foreach ($optional as $column => $default) {
@@ -689,7 +705,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $present = array();
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at') as $column) {
+    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $present[] = $column;
         }
