@@ -972,7 +972,11 @@
     // Reduced motion turned on while the page is open: every node back to
     // its own state, entrances shown.
     function still() {
-        if (!reduced()) return;
+        if (reduced()) settled();
+    }
+
+    // Every node in its own state, whatever the motion setting.
+    function settled() {
         bound.forEach(function (rec) {
             if (rec.o.video) {
                 if (rec.el.tagName === 'VIDEO') videoPause(rec.el);
@@ -990,6 +994,23 @@
             finish(rec);
             if (rec.o.effect !== 'sticky') rec.targets.forEach(function (t) { restore(t); unboxed(t); });
         });
+    }
+
+    // A page sent to the printer shows what the visitor has not scrolled to
+    // yet, a counted number at its end, a scene's layers one under the
+    // other and the page in its own colours. What was shown stays shown
+    // afterwards; the scroll-linked effects take their places again.
+    function paper() {
+        settled();
+        if (painted) {
+            cut = true;
+            paint(null);
+        }
+    }
+
+    function screen() {
+        floating.forEach(function (rec) { if (rec.o.scene && !reduced()) sceneSet(rec, 1); });
+        floatSoon();
     }
 
     // Plays a node's interaction once: an entrance from its start, a hover
@@ -1046,6 +1067,8 @@
     window.addEventListener('scroll', floatSoon, { passive: true });
     window.addEventListener('resize', floatSoon);
     document.addEventListener('click', videoToggle, true);
+    window.addEventListener('beforeprint', paper);
+    window.addEventListener('afterprint', screen);
     // Pictures that arrive late move the boxes under them.
     window.addEventListener('load', floatSoon);
     if (reduce) {
