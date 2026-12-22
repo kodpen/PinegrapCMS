@@ -10,7 +10,7 @@ description: How a run writes a repeating invoice: date and invoice in one trans
 - A refused invoice rolls all back; the date stays and `last_error` says why. A row that cannot be locked is only reported in the run's `errors`.
 
 ## Why one transaction?
-- Symptom (issue #17704, PR #PRNO): the date was moved on in a statement of its own before the invoice was written. A run that ended in between (killed, time limit, a failed query ends the request) lost that month with no reason shown, and a repeat on its last date read as stopped without its last invoice.
+- Symptom (issue #17704, PR #17769): the date was moved on in a statement of its own before the invoice was written. A run that ended in between (killed, time limit, a failed query ends the request) lost that month with no reason shown, and a repeat on its last date read as stopped without its last invoice.
 
 ## What does last_error say after a skipped date?
 - "… was not written: the books are locked up to …" names every date the run skipped and stays beside the invoices written after them in the same run; the next month's write used to empty it. A failure's reason comes first, the skipped dates after it. The next run that writes clears it.
