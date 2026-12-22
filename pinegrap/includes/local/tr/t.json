@@ -13178,6 +13178,7 @@
     "Too many items for one return.": "Tek bir iade için çok fazla ürün var.",
     "Too many keywords": "Anahtar kelime sayısı fazla",
     "Too many messages were sent; you can send again after {var:1}.": "Çok fazla mesaj gönderildi; {var:1} sonrasında yeniden gönderebilirsiniz.",
+    "Too many orders are selected. Select fewer orders and try again.": "Çok fazla sipariş seçildi. Daha az sipariş seçip tekrar deneyin.",
     "Too many pages are selected. Select fewer pages and try again.": "Çok fazla sayfa seçildi. Daha az sayfa seçip yeniden deneyin.",
     "Too many pairing codes were made in the last hour. Please wait and try again.": "Son bir saatte çok fazla eşleştirme kodu oluşturuldu. Lütfen bekleyip tekrar deneyin.",
     "Too many paragraphs were changed at once. Save at most {var:1} paragraphs at a time.": "Bir seferde çok fazla paragraf değişti. Her seferinde en çok {var:1} paragraf kaydedin.",

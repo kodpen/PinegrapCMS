@@ -324,7 +324,6 @@ function test_list_view_export_screens_are_found()
 	// module's function (All Countries through country_list_edit.php).
 	pg_assert_true(count($places) >= 60, 'the screens printing a list whole are found: ' . count($places));
 	pg_assert_true(isset($places['view_short_links.php']), 'All Short Links is found');
-	pg_assert_true(isset($places['view_orders.php']), 'All Orders, whose list is built in a branch, is found');
 	pg_assert_true(isset($places['view_countries.php']), 'All Countries is found through its module');
 	pg_assert_true(isset($places['erp_account_sync.php']), 'the ERP account matching screen is found');
 }

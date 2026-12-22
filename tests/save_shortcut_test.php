@@ -129,7 +129,7 @@ function test_save_shortcut_action_forms_are_excluded()
 	$subscriptions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	$quotes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
 
-	pg_assert_true(strpos($orders, 'action="edit_orders.php" method="post" class="view_orders disable_shortcut"') !== false, 'the Orders list form');
+	pg_assert_true(strpos($orders, 'action="view_orders.php" method="post" class="view_orders disable_shortcut"') !== false, 'the Orders list form');
 	pg_assert_true(strpos($subscriptions, 'method="post" class="d-inline-block disable_shortcut"') !== false, 'the subscription action forms');
 	pg_assert_true(preg_match('/<form name="form" action="\' \. h\(\$self\) \. \'" method="post" class="disable_shortcut">/', $quotes) === 1, 'the cart quotes list form');
 }

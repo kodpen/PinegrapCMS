@@ -17,8 +17,6 @@
  */
 
 include('init.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
@@ -46,6 +44,32 @@ validate_ecommerce_access($user);
 // The column an operator can change on the list without opening the order:
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
+
+// A bulk action of the list: the selected orders are read from the list's
+// selection, which can be its whole range, then handed to the action as
+// orders[]. Answered before anything below runs, so nothing of it is kept as
+// a filter of the list.
+if (isset($_POST['selection'])) {
+    validate_token_field();
+
+    // Labels are made for at most 500 orders at a time (shipment_label.php).
+    $bulk_file = isset($_POST['label_request']) ? 'shipment_label.php' : 'edit_orders.php';
+    $_POST['orders'] = pg_order_page_list_selected_ids($user, $_POST['selection'], ($bulk_file === 'shipment_label.php') ? 500 : 10000);
+
+    if ($_POST['orders'] === false) {
+        output_error(lang('Query failed.'));
+    }
+
+    if ($_POST['orders'] === null) {
+        output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
+
+    require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
+    exit;
+}
+
+// The last opening ended in an error: its filters are not opened again.
+$_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
 
 // If the reset parameter was sent in the query string,
 // then clear all session values for this screen.
@@ -211,7 +235,7 @@ if (!empty($_SESSION['software']['ecommerce']['view_orders']['advanced_filters']
 }
 
 // Every filter of the screen as SQL (pg_order_page_list_filter()): the
-// figures, the exports and the list read the same orders.
+// figures, the exports and each batch of the list read the same orders.
 $orders_filter = pg_order_page_list_filter($_SESSION['software']['ecommerce']['view_orders'], $user);
 
 list(
@@ -281,9 +305,9 @@ if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_la
         ? lang('A shipment is opened and its label bought at the carrier label service for every address of the selected orders that has no label yet, 20 at a time. Continue?')
         : lang('A Trendyol common label is fetched for every qualifying package of the selected orders that has no label yet, 20 at a time. Continue?');
     $output_shipment_label_buttons =
-        '<button type="submit" formaction="shipment_label.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
-        <button type="submit" formaction="shipment_label.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
-        <button type="submit" formaction="shipment_label.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
+        '<button type="submit" formaction="view_orders.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
+        <button type="submit" formaction="view_orders.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
+        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
 }
 
 // A carrier pickup for the active labels of the selected orders: a dialog
@@ -293,7 +317,7 @@ $output_shipment_pickup_dialog = '';
 if ($output_shipment_label_buttons !== '' && pg_shipment_label_pickup_drivers()) {
     $output_shipment_label_buttons .= '
         <button type="button" class="no-submit btn btn-sm btn-solid theme-secondary" data-bs-toggle="dialog" data-bs-target="#shipment_pickup_dialog" title="' . h(lang('Request Pickup')) . '"><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Request Pickup') . '</span></button>';
-    $output_shipment_pickup_dialog = pg_shipment_label_pickup_dialog('shipment_pickup_dialog', '', 'bulk_pickup');
+    $output_shipment_pickup_dialog = str_replace('formaction="shipment_label.php"', 'formaction="view_orders.php"', pg_shipment_label_pickup_dialog('shipment_pickup_dialog', '', 'bulk_pickup'));
 }
 $output_xlsl_setup_modal = '';
 if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
@@ -2148,6 +2172,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
 // else user did not request to export orders, so view orders
 } else {
+    // Taken off again once the screen is ready (pg_order_page_list_drop_failed()).
+    $_SESSION['software']['view_orders_opening'] = true;
+
     $statuses = array();
 
     $statuses[] = array('label' => lang('All statuses'), 'value' => 'any');
@@ -2218,77 +2245,22 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $years[] = $i;
     }
 
-    // The page asked for, a whole number of 1 or more (pg_list_page_number()).
-    $screen = pg_list_page_number($_REQUEST['screen'] ?? '');
+    // The columns this list sorts by and the choice kept in the session
+    // (pg_list_state()).
+    $sort_columns = pg_order_page_list_sort_columns();
+    $sort_default = pg_order_page_list_sort_default();
+    $sort_levels = pg_list_state('view_orders', $sort_columns, $sort_default)['sorts'];
 
-    // The columns this list sorts by, in the order the table shows them.
-    // pg_list_state() keeps the choice in the session as a code, so it
-    // survives a language change, and falls back to the default for anything
-    // else. Affiliate Code is a column only while the affiliate program is on.
-    $sort_columns = array(
-        'order_number'  => lang('Order Number'),
-        'order_date'    => lang('Order Date'),
-        'customer'      => lang('Customer'),
-        'status'        => lang('Status'),
-        'total'         => lang('Total'),
-        'first_name'    => lang('First Name'),
-        'last_name'     => lang('Last Name'),
-        'type'          => lang('Type'),
-        'user'          => lang('User'),
-        'tracking_code' => lang('Tracking Code'),
-        'member_id'     => MEMBER_ID_LABEL,
-    );
+    // The figures of the whole range, whatever part of it has been read:
+    // its orders and their total in base units.
+    $filter_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_filtered_sql) AS f");
 
-    if (AFFILIATE_PROGRAM == true) {
-        $sort_columns['affiliate_code'] = lang('Affiliate Code');
+    if (!$filter_figures) {
+        output_error(lang('Query failed.'));
     }
 
-    $sort_default = array('sort' => 'order_date', 'order' => 'desc');
-
-    $list_state = pg_list_state('view_orders', $sort_columns, $sort_default);
-    $sort_levels = $list_state['sorts'];
-
-    // What each sort code orders by. Only codes pg_list_state() let through
-    // reach pg_list_order_by(), and it writes nothing but these.
-    $order_by = pg_list_order_by($sort_levels, array(
-        'customer'       => "IF(TRIM(CONCAT(orders.billing_first_name, orders.billing_last_name)) = '', orders.billing_company, TRIM(CONCAT(orders.billing_first_name, ' ', orders.billing_last_name)))",
-        'first_name'     => 'orders.billing_first_name',
-        'last_name'      => 'orders.billing_last_name',
-        'status'         => 'orders.status',
-        'type'           => 'orders.type',
-        'order_number'   => 'orders.order_number',
-        'total'          => 'orders.total',
-        'user'           => 'user.user_username',
-        'tracking_code'  => 'orders.tracking_code',
-        'member_id'      => 'contacts.member_id',
-        'affiliate_code' => 'orders.affiliate_code',
-        'order_date'     => 'orders.order_date',
-    ));
-
-    // Get all orders
-    $query = "SELECT count(distinct(orders.id)) as count
-             FROM orders";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $all_orders = $row['count'];
-
-    // get total number of results for all screens, so that we can output links to different screens
-    $query = "SELECT count(distinct(orders.id)) as count
-             FROM orders
-             LEFT JOIN user ON orders.user_id = user.user_id
-             LEFT JOIN contacts on orders.contact_id = contacts.id
-             $join_order_items
-             $join_ship_tos
-             $join_billing_states
-             $join_billing_countries
-             $join_shipping_states
-             $join_shipping_countries
-             $where
-             $sql_status
-             $sql_type";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $number_of_results = $row['count'];
+    $number_of_results = (int) $filter_figures['n'];
+    $filter_totals_minor = (int) $filter_figures['t'];
 
     // What the Type and Status filters hide: one count over the same joins,
     // dates and search, the other filters kept (pg_order_list_hidden_note()).
@@ -2312,258 +2284,16 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
     $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
 
-  
-    
+    // The first rows of the list; the browser asks for the rest as the
+    // person scrolls (includes/panel/lists.php).
+    $list_source = pg_order_page_list_source($user, $_SESSION['software']['ecommerce']['view_orders']);
+    $list_page = pg_list_table_page($list_source, array());
 
-    /* get results for just this screen*/
-    $query = "SELECT
-                orders.id,
-                orders.billing_first_name,
-                orders.billing_last_name,
-                orders.billing_company,
-                contacts.first_name AS contact_first_name,
-                contacts.last_name AS contact_last_name,
-                orders.status,
-                orders.payment_method,
-                orders.transaction_id,
-                " . (pg_order_charged_ready() ? "orders.charged_currency, orders.charged_rate," : "") . "
-                " . ($paid_at_column_exists ? "orders.paid_at" : "0 AS paid_at") . ",
-                " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
-                " . (pg_schema_has('orders', 'refunded_amount') ? "orders.refunded_amount" : "0 AS refunded_amount") . ",
-                " . (pg_schema_has('orders', 'erp_on_account') ? "orders.erp_on_account" : "0 AS erp_on_account") . ",
-                orders.parasut_exported,
-                orders.parasut_invoice_id,
-                orders.order_number,
-                user.user_username as username,
-                orders.tracking_code,
-                contacts.member_id,
-                orders.affiliate_code,
-                orders.card_number,
-                orders.card_verification_number,
-                orders.total,
-                orders.order_date,
-                orders.type
-             FROM orders
-             LEFT JOIN user ON orders.user_id = user.user_id
-             LEFT JOIN contacts on orders.contact_id = contacts.id
-             $join_order_items
-             $join_ship_tos
-             $join_billing_states
-             $join_billing_countries
-             $join_shipping_states
-             $join_shipping_countries
-             $where
-             $sql_status
-             $sql_type
-             GROUP BY orders.id
-             ORDER BY $order_by";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    $order_rows = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $order_rows[] = $row;
+    if (!$list_page) {
+        output_error(lang('Query failed.'));
     }
 
-    // An incomplete order has no total yet: the cell shows its cart instead
-    // (includes/fn/order_list.php), one query for the whole page.
-    $cart_totals = pg_order_list_cart_totals($order_rows);
-
-    // The Payment, Shipping and Items cells: View Order's pills and the
-    // first line, read for the page's rows in one query each.
-    $row_states = pg_order_list_row_states($order_rows, $paid_at_column_exists, date('Y-m-d'));
-
-    // The page's profit rows, one read for the whole list.
-    $order_profits = $order_profit_on ? erp_order_profit_for_orders(array_column($order_rows, 'id')) : array();
-
-    // Every order of the filter is printed: the list table driver sorts and
-    // searches them in the browser (browser mode).
-    $list_rows = array();
-
-    $filter_totals = 0;
-    $filter_totals_minor = 0;
-    // The amounts are written to an Excel export as numbers only while
-    // every order is in the base currency; else each keeps its shown text.
-    $orders_one_currency = pg_order_list_one_currency($order_rows, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
-    foreach ($order_rows as $row) {
-        $id = $row['id'];
-        $billing_first_name = $row['billing_first_name'];
-        $billing_last_name = $row['billing_last_name'];
-        $status = $row['status'];
-        $order_number = $row['order_number'];
-        $username = $row['username'];
-        $tracking_code = $row['tracking_code'];
-        $member_id = $row['member_id'] ?? '';
-        $affiliate_code = $row['affiliate_code'];
-        $card_number = $row['card_number'];
-        $order_type = $row['type'];
-            
-        // Three now, and the marketplace one has to be nameable: an order that
-        // came from n11 and one that came from the shop's own checkout are the
-        // same row otherwise, and they are not the same order - the marketplace
-        // has its own dispatch clock and its own customer.
-        $output_order_type = '';
-        if ($order_type == 'local') {
-            $output_order_type = lang('Local');
-        } elseif ($order_type == 'marketplace') {
-            $output_order_type = lang('Marketplace');
-        } else {
-            $output_order_type = lang('Online');
-        }
-        $card_verification_number = $row['card_verification_number'];
-        // The filter's sum is in base units; the row prints the order's own.
-        $total_base = pg_order_base_amount((int) $row['total'], $row);
-        $filter_totals = $filter_totals + ($total_base / 100);
-        $filter_totals_minor += $total_base;
-        $order_date = get_relative_time(array('timestamp' => $row['order_date']));
-        
-        $output_link_url = 'view_order.php?id=' . $id . '&send_to=' . h(escape_javascript(PATH . SOFTWARE_DIRECTORY)) . '/view_orders.php';
-
-        // set checkmark image for columns to use
-        $output_checkmark = '<span class="material-icons" aria-hidden="true">task_alt</span><span class="visually-hidden">' . h(lang('Yes')) . '</span>';
-
-        $output_card_data_check_mark = '';
-        
-        // if there is a credit card number and the credit card number is not protected or there is a card verification number and it is not protected, then output check mark
-        if (
-            (($card_number != '') && (mb_substr($card_number, 0, 1) != '*'))
-            || (($card_verification_number != '') && (mb_substr($card_verification_number, 0, 1) != '*'))
-        ) {
-            $output_card_data_check_mark = $output_checkmark;
-        }
-
-        $output_shipping_tracking_cell = '';
-
-        // If shipping is enabled, then get shipping tracking numbers and output a icon for each one.
-        if (ECOMMERCE_SHIPPING == true) {
-            $output_shipping_tracking_icons = '';
-
-            // If the order is complete, then continue to get shipping tracking info.
-            if ($status != 'incomplete') {
-                $shipping_tracking_numbers = db_values(
-                    "SELECT number
-                    FROM shipping_tracking_numbers
-                    WHERE order_id = '" . $id . "'
-                    ORDER BY
-                        ship_to_id ASC,
-                        id ASC");
-                
-                // Loop through the shipping tracking numbers in order to output icons for them.
-                $i = 0;
-                foreach ($shipping_tracking_numbers as $shipping_tracking_number) {
-                        $i++;
-                        $output_shipping_tracking_icons = '
-                        <a class="pg-icon-button pg-icon-button-sm position-relative" href="' . h($output_link_url . '#trackin_number_from_view_orders') . '" title="' . h(lang('Shipment Tracking')) . '">
-                            <i class="bi bi-truck" aria-hidden="true"></i>
-                            <span class="visually-hidden">' . h(lang('Shipment Tracking')) . '</span>
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-subtle theme-success">
-                                ' . $i . '
-                            </span>
-                        </a>';
-                }
-            }
-            
-            $output_shipping_tracking_cell = $output_shipping_tracking_icons;
-        }
-
-
-        
-        // The status badge, "Awaiting Payment" and the Parasut mark, drawn by
-        // the same function that draws them again in the answer to a quick
-        // edit. Only a complete or exported order's status changes here.
-        $output_status = pg_order_list_status_html($row, $paid_at_column_exists);
-        $output_status_edit = isset($quick_edit['status']['options'][$status])
-            ? pg_list_edit_cell_attributes($quick_edit, 'status', $id, $status)
-            : array();
-        
-
-
-
-        // Per-row "Cancel Order" item of the row's menu, offered when the order is not already
-        // cancelled. The 2026.1.26 cancel feature lives on a separate POST
-        // endpoint (cancel_order.php) rather than the bulk edit_orders.php
-        // dispatch so the visitor-facing endpoint and the admin per-row
-        // action share one code path.
-        //
-        // IMPORTANT: this MUST NOT be a <form>. Every row is rendered inside
-        // the page-wide <form action="edit_orders.php">, and HTML forbids
-        // nested forms — the parser silently DROPS the inner <form> start tag,
-        // which (a) leaves the button submitting the OUTER form to
-        // edit_orders.php with an empty action, (b) makes the row's hidden
-        // inputs and a duplicate CSRF token leak into every bulk submit, and
-        // (c) makes querySelectorAll('.pg-admin-cancel-form') match nothing so
-        // the confirm handler never binds. That is exactly why the per-row
-        // cancel button did nothing. Instead we emit a plain menu button carrying
-        // the order id, and JS posts a single shared form that lives OUTSIDE
-        // the page form (see #pg-admin-cancel-form near the bottom).
-        $output_cancel_button = '';
-        if ($status !== 'cancelled' && $status !== 'canceled' && $status !== 'incomplete') {
-            $output_cancel_button =
-                '<li><button type="button" class="menu-item fg-emphasis-danger pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '"><i class="bi bi-x-octagon me-3" aria-hidden="true"></i>' . h(lang('Cancel Order')) . '</button></li>';
-        }
-
-        $output_customer = pg_order_list_customer_text($billing_first_name, $billing_last_name, $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
-
-        // An incomplete order has no number yet: the row's link is named by
-        // the customer, else by the id.
-        $output_row_name = (trim((string) $order_number) !== '') ? $order_number : $output_customer;
-
-        if ($output_row_name === '') {
-            $output_row_name = '#' . $id;
-        }
-
-        $list_rows[] = array(
-            'id' => (int) $id,
-            'cells' => array(
-                'order_number' => pg_list_cell(pg_commerce_list_open_link('view_order.php?id=' . (int) $id . '&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_orders.php'), h($output_row_name)), 'align-middle', array('data-pg-sort-value' => (string) $order_number)),
-                'customer' => pg_list_cell(pg_order_list_customer_html($output_customer), 'align-middle', array('data-pg-sort-value' => $output_customer)),
-                'payment' => pg_list_cell(pg_order_list_pill_html($row_states[(int) $id]['payment'] ?? null), 'align-middle text-nowrap'),
-                'shipping' => pg_list_cell(pg_order_list_pill_html($row_states[(int) $id]['shipping'] ?? null), 'align-middle text-nowrap'),
-                'items' => pg_list_cell(pg_order_list_items_html($row_states[(int) $id]['items'] ?? null)),
-                'first_name' => pg_list_cell(h($billing_first_name)),
-                'last_name' => pg_list_cell(h($billing_last_name)),
-                'status' => pg_list_cell($output_status, 'align-middle', $output_status_edit + array('data-pg-sort-value' => (string) $status)),
-                'type' => pg_list_cell(h($output_order_type)),
-                'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_totals[(int) $id] ?? null, $row), 'align-middle', array('data-pg-sort-value' => (string) pg_order_list_amount_minor($status, $row['total'], $cart_totals[(int) $id] ?? null))),
-                'user' => pg_list_cell(h($username)),
-                'tracking_code' => pg_list_cell(h($tracking_code)),
-                'member_id' => pg_list_cell(h($member_id)),
-                'affiliate_code' => pg_list_cell(h($affiliate_code)),
-                'card_data' => pg_list_cell($output_card_data_check_mark),
-                'order_date' => pg_list_cell($order_date, 'align-middle', array('data-pg-sort-value' => (string) (int) $row['order_date'])),
-                // Shipment Tracking, then the row's menu: Cancel Order and
-                // "Ask the assistant" (the row's tag, below).
-                'actions' => pg_list_cell($output_shipping_tracking_cell . ' ' . pg_list_row_ask_menu($output_cancel_button), 'align-middle text-nowrap'),
-            ),
-            // The row drags into the Assistant column's field as the order's tag.
-            'ref' => pg_list_table_ref('order', (int) $id, $output_row_name, 'bi-bag-check'),
-        );
-
-        $last = count($list_rows) - 1;
-        $list_rows[$last]['cells']['order_date'] = pg_list_cell_export($list_rows[$last]['cells']['order_date'], 'datetime', (int) $row['order_date'] ?: null);
-
-        if ($orders_one_currency) {
-            $list_rows[$last]['cells']['total'] = pg_list_cell_export($list_rows[$last]['cells']['total'], 'money', pg_order_list_amount_minor($status, $row['total'], $cart_totals[(int) $id] ?? null));
-        }
-
-        if ($order_profit_on) {
-            // The profit is counted in the base currency whatever the order's.
-            $list_rows[$last]['cells']['profit'] = pg_list_cell(erp_order_profit_list_cell($order_profits[(int) $id] ?? null), 'align-middle', array('data-pg-sort-value' => isset($order_profits[(int) $id]) ? (string) (int) $order_profits[(int) $id]['net'] : ''));
-
-            if (isset($order_profits[(int) $id])) {
-                $list_rows[$last]['cells']['profit'] = pg_list_cell_export($list_rows[$last]['cells']['profit'], 'money', (int) $order_profits[(int) $id]['net']);
-            }
-        }
-    }
-
-    $list = pg_list_table_printed(array(
-        'list' => 'view_orders',
-        'columns' => pg_commerce_list_specs(pg_order_list_columns(AFFILIATE_PROGRAM == true, MEMBER_ID_LABEL, $order_profit_on), $sort_columns, $quick_edit),
-        'levels' => $sort_levels,
-        'rows' => $list_rows,
-        'edit' => array('url' => 'view_orders.php', 'columns' => $quick_edit),
-    ));
-
-    $filter_totals = prepare_amount($filter_totals);
+    $filter_totals = prepare_amount($filter_totals_minor / 100);
 
     // if the advanced filters are off
     if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? '') == false) {
@@ -3158,11 +2888,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $output_product_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
-                <form name="form" action="edit_orders.php" method="post" class="view_orders disable_shortcut">
+                <form name="form" action="view_orders.php" method="post" class="view_orders disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="action">
-                    <span id="pg_orders_selected" hidden></span>
-                    ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list['source'], $list['page'], lang('View Orders'), '
+                    <input type="hidden" name="selection">
+                    ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
@@ -3188,26 +2918,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             </div>
         </div>
         <script>
-        // The bulk actions (edit_orders.php, shipment_label.php) read the
-        // selected orders as orders[]: the list is printed whole, so its
-        // selection is always a list of ids.
+        // The bulk actions read the selection of the list: the rows picked one by
+        // one, or the whole range by its condition.
         (function () {
             var root = document.querySelector(".pg-list-table[data-pg-list-table=\"view_orders\"]");
-            var holder = document.getElementById("pg_orders_selected");
 
-            if (!root || !holder) { return; }
+            if (!root) { return; }
 
             root.addEventListener("pg-list-table:selection", function (event) {
-                var ids = (event.detail.payload && event.detail.payload.ids) || [];
-
-                holder.textContent = "";
-                ids.forEach(function (id) {
-                    var input = document.createElement("input");
-                    input.type = "hidden";
-                    input.name = "orders[]";
-                    input.value = id;
-                    holder.appendChild(input);
-                });
+                document.form.selection.value = event.detail.count ? JSON.stringify(event.detail.payload) : "";
             });
         })();
 
@@ -3216,7 +2935,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // comment where the button markup is built).
         //
         // The listener is delegated from document rather than bound per button:
-        // the list table driver moves rows when it sorts and searches, so
+        // the list table driver adds rows as the person scrolls, so
         // delegation keeps the button of every row working.
         //
         // The buttons carry class "no-submit" so the global click handler in
@@ -3367,6 +3086,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 </main>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
     output_footer();
+
+    unset($_SESSION['software']['view_orders_opening']);
 
     print $output;
     
