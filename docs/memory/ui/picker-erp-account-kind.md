@@ -25,7 +25,7 @@ module: picker
 - A screen script that read the select by its id keeps working when the hidden input takes that id (`value_attributes` with `id`) and the text box another one (`id`).
 
 ## Which screens use it?
-- New Invoice, New quote and New Delivery Note, through `pg_picker_erp_account_field()`; hidden input `account_id`, text box `account_id_search`. `erp_invoice_form_cards()` draws it only with `'account_picker' => true`.
+- New Invoice, New quote, New Delivery Note and Cheques and Notes, through `pg_picker_erp_account_field()`; hidden input `account_id`, text box `account_id_search`. `erp_invoice_form_cards()` draws it only with `'account_picker' => true`.
 - The edit screens and purchase orders keep the select: they keep a passive account, or list suppliers only, which this kind does not.
 - "New account" (`erp_account_quick.js`) writes into a select or a picker field.
 

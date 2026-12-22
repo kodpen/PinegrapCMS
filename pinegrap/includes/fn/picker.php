@@ -2478,7 +2478,9 @@ function pg_picker_field_view($kind, $value, $item)
  *                          placeholder, describedby (ids of the help text),
  *                          invalid (a form's check refused the value: a red
  *                          box until another is chosen; the form shows the
- *                          message), value_attributes (name => value,
+ *                          message), required (the browser refuses to send
+ *                          the form while nothing is chosen),
+ *                          value_attributes (name => value,
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
  *                          (false: no Browse button nor row, for a kind
@@ -2521,7 +2523,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-box">'
         . '<span class="pg-pfield-thumb" aria-hidden="true">' . $thumb . '</span>'
         . '<span class="pg-pfield-text">'
-        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . ' autocomplete="off" spellcheck="false"/>'
+        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . ' autocomplete="off" spellcheck="false"/>'
         . '<span class="pg-pfield-meta" id="' . h($id) . '_meta">' . h($view['meta']) . '</span>'
         . '</span>'
         . '<button type="button" class="pg-pfield-clear" aria-label="' . h(lang('Clear the choice')) . '" title="' . h(lang('Clear the choice')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'
@@ -2592,14 +2594,64 @@ function pg_picker_field($kind_name, $name, $value, $options = array())
  *
  * @param mixed $value   the chosen account id, '' for none
  * @param bool  $invalid the form's check refused the account
+ * @param bool  $required the browser asks for an account before it sends
  * @return string
  */
-function pg_picker_erp_account_field($value, $invalid = false)
+function pg_picker_erp_account_field($value, $invalid = false, $required = false)
 {
     return pg_picker_field('erp_account', 'account_id', $value, array(
         'id' => 'account_id_search',
         'title' => lang('Choose an account'),
         'browse' => false,
         'invalid' => $invalid,
+        'required' => $required,
         'value_attributes' => array('id' => 'account_id')));
+}
+
+/**
+ * The product id a product field shows and posts: a product there, or one
+ * in the Recycle Bin when the record already has it. A deleted product
+ * leaves the field empty, so the form asks for another. Pure.
+ *
+ * @param mixed  $value   the stored or posted id
+ * @param string $state   pg_picker_product_state()
+ * @param mixed  $keep_id the product the record already has, 0 for none
+ * @return string '' for none
+ */
+function pg_picker_product_field_value($value, $state, $keep_id)
+{
+    $id = pg_picker_values(array($value), 'id')[0] ?? 0;
+    $keep_id = is_scalar($keep_id) ? (int) $keep_id : 0;
+
+    if (($id < 1) || ($state === 'missing') || (($state === 'binned') && ($id !== $keep_id))) {
+        return '';
+    }
+
+    return (string) $id;
+}
+
+/**
+ * The product field of a form that points at one product: the picker on the
+ * products outside the Recycle Bin, disabled ones included, and the one the
+ * record already has. The screen prints pg_picker_script().
+ *
+ * @param string $name    the posted name, also the text box's id
+ * @param mixed  $value   the chosen product id, '' for none
+ * @param mixed  $keep_id the product the record already has, 0 for none
+ * @param array  $options pg_picker_field_markup()
+ * @return string
+ */
+function pg_picker_product_field($name, $value, $keep_id, $options = array())
+{
+    $values = pg_picker_values(array($value), 'id');
+    $state = 'missing';
+
+    if ($values) {
+        $answer = pg_picker_product_resolve_answer(array('values' => $values), array());
+        $state = (string) ($answer['items'][0]['state'] ?? 'missing');
+    }
+
+    return pg_picker_field('product', $name, pg_picker_product_field_value($value, $state, $keep_id), $options + array(
+        'title' => lang('Choose a product'),
+        'browse' => false));
 }

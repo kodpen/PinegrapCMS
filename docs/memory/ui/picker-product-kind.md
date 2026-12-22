@@ -1,6 +1,6 @@
 ---
 name: picker-product-kind
-description: The picker's product kind (ES11), a catalog product by id without a tree, and the two screens that search through it, Product Group and Featured & New Items
+description: The picker's product kind (ES11), a catalog product by id without a tree, and the screens that search through it
 module: picker_products
 ---
 
@@ -20,6 +20,7 @@ module: picker_products
 - Create and Edit Product Group, "Products to Include": while products are still unloaded, the search asks `picker.php?kind=product&request=search` (100 at most) and then `get_unselected_products` with `ids` for the rows the table lacks; the action no longer takes a text (`pg_product_group_form_ids_sql()`). Before, it had its own name `LIKE` (`q`), which missed "Işık" for "isik".
 - The card's in-browser filter folds the same way (case, the Turkish i, accents): before, it hid the "Işık" row the search had brought.
 - Edit Featured & New Items: the "Feature a product" field above the search. A pick (or ×) sends the GET form `#pg_fn_product_form` with `product`; the screen then lists that product's rows in each of its groups with the groups above (`pg_featured_new_product_rows()`); the save and the pager keep `product` in the address (`pg_featured_new_product_query()`). The field's value never goes to the save form; the field is at most 32rem wide (`.pg-fn-product`).
+- The short link and campaign profile forms: `picker-long-selects.md`.
 - A product that is only a select group's choice has no row in "Feature a product"; the empty state names that group (`commerce/featured-new-items-hunt.md`).
 
 ## What pins it?
