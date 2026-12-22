@@ -1420,7 +1420,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'runsSide'),
+		array('loadRuns', 'runsSide', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1469,6 +1469,166 @@ JS
 	pg_assert_contains('loading', $result['again'], 'loading again shows at once');
 	pg_assert_contains('fl_run_name 31', $result['loaded'], 'then the runs');
 	pg_assert_same(2, $result['calls'], 'read twice');
+}
+
+// The two lists of runs in the side panel, the flow's and a count's, are read
+// and drawn by the same part: loading until the first answer, a page after
+// the other, a failed load told with its reason and a way to do the same load
+// again (the older page too, with the runs read before kept), and the late
+// answer of a list replaced meanwhile left aside. Each keeps its rows' words.
+function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
+{
+	$result = ws_flows_canvas_test_node(
+		array('loadRuns', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		<<<'JS'
+var asked = [];
+K.api = function (action, query) {
+    return new Promise(function (resolve, reject) { asked.push({ query: query, resolve: resolve, reject: reject }); });
+};
+function openRun() {}
+function closeCount() {}
+function openCountInRuns() {}
+function nodeById() { return null; }
+function run(id) { return { id: id, flow_id: 7, status: 'done', version: 2, started_by: 4, started_at: 'a', finished_at: 'b', at: { status: 'done', finished_at: 'c' } }; }
+function empty() { return { flow: 7, items: [], next: null, loading: false, error: '' }; }
+var LISTS = {
+    runs: { load: loadRuns, side: runsSide, renew: function () { state.runs = empty(); } },
+    counts: { load: loadCountRuns, side: countsSide, renew: function () { state.counts.list = empty(); state.counts.chosen = { node: 'box_1', state: 'passed', n: 3, label: '3 passed', days: 7 }; } }
+};
+var current;
+function drawSettings() { K.clear(ui.side); current.side(); }
+function button(word) { return buttonsOf(ui.side).filter(function (node) { return textOf(node).indexOf(word) === 0; })[0] || null; }
+async function go(name) {
+    var out = {};
+
+    current = LISTS[name];
+    asked = [];
+    failed = [];
+    state = { flow: { id: 7 }, panel: name, run: null, selected: null, outline: false, opening: {}, refocus: '', runs: empty(), counts: { flow: 7, days: 7 } };
+    current.renew();
+
+    drawSettings();
+    out.before = textOf(ui.side);
+    current.load(false);
+    current.load(false);
+    out.once = asked.length;
+    out.first = asked[0].query;
+    asked[0].reject(new Error('No answer.'));
+    await settle();
+    out.failed = { text: textOf(ui.side), told: failed.length, retry: !!button('fl_retry') };
+    button('fl_retry').click();
+    out.again = textOf(ui.side);
+    asked[1].resolve({ runs: [run(9), run(8)], next: 8 });
+    await settle();
+    out.loaded = textOf(ui.side);
+
+    button('fl_runs_more').click();
+    out.more = asked[2].query.before_id;
+    asked[2].reject(new Error('Gone away.'));
+    await settle();
+    out.moreFailed = { text: textOf(ui.side), more: !!button('fl_runs_more'), focus: state.refocus };
+    button('fl_retry').click();
+    out.moreAgain = { text: textOf(ui.side), waits: !!button('fl_runs_more') && button('fl_runs_more').disabled, before: asked[3].query.before_id };
+    asked[3].resolve({ runs: [run(7)], next: null });
+    await settle();
+    out.all = { text: textOf(ui.side), more: !!button('fl_runs_more'), focus: state.refocus, items: (name === 'runs' ? state.runs : state.counts.list).items.map(function (item) { return item.id; }) };
+
+    // Two loads of lists replaced since: one answers late, one fails late.
+    current.renew();
+    current.load(false);
+    current.renew();
+    current.load(false);
+    current.renew();
+    current.load(false);
+    asked[6].resolve({ runs: [run(20)], next: null });
+    await settle();
+    state.refocus = '';
+    failed = [];
+    asked[4].resolve({ runs: [run(5)], next: null });
+    asked[5].reject(new Error('Too late.'));
+    await settle();
+    out.lateDrawn = textOf(ui.side);
+    drawSettings();
+    out.late = { text: textOf(ui.side), told: failed.length, focus: state.refocus };
+
+    // A box chosen while the list loads: its settings are left alone.
+    current.renew();
+    current.load(false);
+    drawSettings();
+    state.selected = { type: 'node', id: 'box_1' };
+    K.clear(ui.side);
+    asked[7].reject(new Error('Covered.'));
+    await settle();
+    out.covered = [textOf(ui.side), failed.length];
+    state.selected = null;
+    drawSettings();
+    out.uncovered = textOf(ui.side);
+
+    current.renew();
+    current.load(false);
+    asked[8].resolve({ runs: [], next: null });
+    await settle();
+    out.none = textOf(ui.side);
+
+    return out;
+}
+(async function () {
+    console.log(JSON.stringify({ runs: await go('runs'), counts: await go('counts') }));
+})();
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(is_array($result), 'the script printed its result');
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	$none = array('runs' => 'fl_runs_none', 'counts' => 'fl_counts_none');
+	$line = array('runs' => 'fl_run_ended b', 'counts' => 'fl_counts_passed_at c');
+
+	foreach ($result as $name => $list) {
+		$has = function ($text, $word) {
+			return strpos($text, $word) !== false;
+		};
+
+		pg_assert_contains('loading', $list['before'], $name . ': loading before the first answer');
+		pg_assert_false($has($list['before'], $none[$name]), $name . ': not "none" before it');
+		pg_assert_same(1, $list['once'], $name . ': one load at a time');
+		pg_assert_same(array(7, 0), array($list['first']['flow_id'], $list['first']['before_id']), $name . ': the first page');
+		pg_assert_contains('fl_runs_failed No answer.', $list['failed']['text'], $name . ': a failed load says so and why');
+		pg_assert_false($has($list['failed']['text'], $none[$name]), $name . ': a failed load is not "none"');
+		pg_assert_same(1, $list['failed']['told'], $name . ': and is told once');
+		pg_assert_true($list['failed']['retry'], $name . ': with a retry');
+		pg_assert_contains('loading', $list['again'], $name . ': the retry shows it loads');
+		pg_assert_contains('fl_run_name 9', $list['loaded'], $name . ': then the runs');
+		pg_assert_contains($line[$name], $list['loaded'], $name . ': in the words of its own rows');
+		pg_assert_same(8, $list['more'], $name . ': more asks for the runs before the last');
+		pg_assert_contains('fl_run_name 9', $list['moreFailed']['text'], $name . ': an older page that failed keeps the runs read');
+		pg_assert_contains('fl_runs_failed Gone away.', $list['moreFailed']['text'], $name . ': and says so');
+		pg_assert_false($list['moreFailed']['more'], $name . ': its retry stands for the button');
+		pg_assert_same('runs-retry', $list['moreFailed']['focus'], $name . ': and takes the focus');
+		pg_assert_same(8, $list['moreAgain']['before'], $name . ': the retry asks for the same page');
+		pg_assert_true($list['moreAgain']['waits'], $name . ': the button waits meanwhile');
+		pg_assert_false($has($list['moreAgain']['text'], 'fl_runs_failed'), $name . ': the failure goes');
+		pg_assert_same(array(9, 8, 7), $list['all']['items'], $name . ': the older page follows');
+		pg_assert_false($list['all']['more'], $name . ': no more after the last page');
+		pg_assert_same('run-7', $list['all']['focus'], $name . ': its first run takes the focus');
+		pg_assert_contains('fl_run_name 20', $list['lateDrawn'], $name . ': the newest list stays drawn');
+		pg_assert_contains('fl_run_name 20', $list['late']['text'], $name . ': a late answer does not replace it');
+		pg_assert_false($has($list['late']['text'], 'fl_run_name 5'), $name . ': nor adds to it');
+		pg_assert_same(array(0, ''), array($list['late']['told'], $list['late']['focus']), $name . ': nor says anything or takes the focus');
+		pg_assert_same(array('', 0), $list['covered'], $name . ': a box chosen meanwhile keeps the panel');
+		pg_assert_contains('fl_runs_failed Covered.', $list['uncovered'], $name . ': the list back says what failed');
+		pg_assert_contains($none[$name], $list['none'], $name . ': no run, in its own words');
+	}
+
+	pg_assert_same(array('box_1', 'passed', 7), array($result['counts']['first']['node'], $result['counts']['first']['state'], $result['counts']['first']['days']), 'the count\'s own runs');
+	pg_assert_false(isset($result['runs']['first']['node']), 'the flow\'s runs are not narrowed');
 }
 
 // The value a condition box compares a record's field with is kept as the

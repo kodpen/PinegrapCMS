@@ -9,7 +9,7 @@ description: The run view of the flow canvas (workspace_flow.js, PR #1555): Run,
 
 ## How are the runs listed?
 - "Flow runs" lists them (`ws_flow_runs_list`, 20 a page) while nothing is selected; pressed only while the list or a run shows (`runsShown()`).
-- A failed load keeps its reason (`state.runs.error`): with nothing listed, the panel shows it and Try again.
+- Loading, more, a failed load and Try again: [[workspace-flows-run-lists]].
 - A counts pill lists the runs at one box (`node`, `state` of `ws_flow_runs_list`, `workspace-flows-counts-canvas.md`).
 
 ## How is a run shown?
