@@ -190,7 +190,7 @@ function test_image_editor_area_cutout_keeps_soft_edge()
 }
 
 // A save's mask of an area with a subject's soft edge holds the whole edge:
-// drawn over its own box it is the same as drawn over the whole picture.
+// drawn over its own box it covers all it does drawn over the whole picture.
 // The canvas is a small one of its own (alpha only, a disc's outline filled
 // by the even-odd rule) and the picture one flat colour, where the guided
 // filter spreads farthest. At full size and at a small output, where the
@@ -216,7 +216,7 @@ function test_image_editor_area_mask_keeps_soft_edge()
 		. ' M.redactRegion = function (x, box, w, h) { return { x: 0, y: 0, w: w, h: h }; }; made = []; e.areaMasks(); M.redactRegion = region;' . "\n"
 		. ' var full = made[0], most = 0;' . "\n"
 		. ' for (var y = 0; y < full.height; y++) { for (var x = 0; x < full.width; x++) { var i = x - at.x, j = y - at.y, in_ = i >= 0 && j >= 0 && i < c.width && j < c.height;' . "\n"
-		. '  most = Math.max(most, Math.abs(full.px[(y * full.width + x) * 4 + 3] - (in_ ? c.px[(j * c.width + i) * 4 + 3] : 0))); } }' . "\n"
+		. '  most = Math.max(most, full.px[(y * full.width + x) * 4 + 3] - (in_ ? c.px[(j * c.width + i) * 4 + 3] : 0)); } }' . "\n"
 		. ' return { most: most, small: c.width < full.width }; }' . "\n"
 		. 'console.log(JSON.stringify({ erase: worst("erase", null, 4), adjust: worst("adjust", null, 4), large: worst("erase", { w: 400, h: 200 }, 4), tiny: worst("erase", { w: 50, h: 25 }, 1), hard: worst("erase", null, 0) }));'
 	);
@@ -229,7 +229,7 @@ function test_image_editor_area_mask_keeps_soft_edge()
 
 	foreach (array('erase', 'adjust', 'large', 'tiny', 'hard') as $case) {
 		pg_assert_true($r[$case]['small'], $case . ': the mask is still only the area\'s box');
-		pg_assert_true($r[$case]['most'] <= 4, $case . ': no pixel of the edge is lost at the box (of 255: ' . $r[$case]['most'] . ')');
+		pg_assert_true($r[$case]['most'] <= 1, $case . ': no pixel of the edge is lost at the box (of 255: ' . $r[$case]['most'] . ')');
 	}
 }
 

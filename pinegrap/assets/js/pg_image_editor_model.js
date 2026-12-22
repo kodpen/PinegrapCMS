@@ -2882,17 +2882,26 @@
             return (l.trace || []).map(function (p) { return apply(m, p[0] * l.w, p[1] * l.h); });
         },
 
-        // How far a feathered area's soft edge reaches past its outline:
-        // three sigma of a blur of half the feather.
-        redactGrow: function (l) {
-            return ((l.shape === 'area') && l.feather) ? 1.5 * l.feather : 0;
+        // How far an area's soft edge reaches past its outline, in the
+        // turned space's units: three sigma of a feather's blur (of half
+        // the feather), and twice the radius of a subject's soft edge (the
+        // guided filter averages twice; matteMask() works in whole pixels,
+        // at least one). k is the mask's pixels per unit.
+        redactGrow: function (l, k) {
+            if (l.shape !== 'area') {
+                return 0;
+            }
+
+            k = k || 1;
+
+            return (l.feather ? 1.5 * l.feather : 0) + (l.matte ? 2 * Math.max(1, Math.round(l.matte * k)) / k : 0);
         },
 
         // The output pixels an area covers: its corners (a brush grown by
         // half its width) carried by the crop box to w x h, whole pixels,
         // inside the output; null when it lies outside.
         redactRegion: function (l, box, w, h) {
-            var sx = w / box.w, sy = h / box.h, grow = (l.shape === 'brush') ? (l.size || 0) / 2 : REDACT.redactGrow(l);
+            var sx = w / box.w, sy = h / box.h, grow = (l.shape === 'brush') ? (l.size || 0) / 2 : REDACT.redactGrow(l, Math.min(sx, sy));
             var pts = (l.shape === 'brush') ? REDACT.brushPoints(l) : corners(l);
             var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
             var x0 = Math.max(0, Math.floor((Math.min.apply(null, xs) - grow - box.x) * sx));
@@ -12371,20 +12380,25 @@
     // byte) guided by the picture under it (guide, RGBA bytes of the same
     // size) with radius r pixels, in place. The work goes tile by tile and
     // skips a tile whose alpha is one value 2r round it, where the filter
-    // changes nothing, so a large mask costs only its edge.
+    // changes nothing, so a large mask costs only its edge. Every tile reads
+    // the alpha as it came: a neighbour already softened would leave a seam.
     function matteMask(mask, guide, w, h, r) {
         r = Math.max(1, Math.round(r));
 
-        var T = 256, halo = 2 * r, tx, ty;
+        var T = 256, halo = 2 * r, tx, ty, alpha = new Uint8Array(w * h);
+
+        for (tx = 0; tx < alpha.length; tx++) {
+            alpha[tx] = mask[tx * 4 + 3];
+        }
 
         for (ty = 0; ty < h; ty += T) {
             for (tx = 0; tx < w; tx += T) {
                 var x0 = Math.max(0, tx - halo), y0 = Math.max(0, ty - halo), x1 = Math.min(w, tx + T + halo), y1 = Math.min(h, ty + T + halo);
-                var tw = x1 - x0, th = y1 - y0, first = mask[(y0 * w + x0) * 4 + 3], flat = true, x, y;
+                var tw = x1 - x0, th = y1 - y0, first = alpha[y0 * w + x0], flat = true, x, y;
 
                 for (y = y0; (y < y1) && flat; y++) {
                     for (x = x0; x < x1; x++) {
-                        if (mask[(y * w + x) * 4 + 3] !== first) {
+                        if (alpha[y * w + x] !== first) {
                             flat = false;
                             break;
                         }
@@ -12401,7 +12415,7 @@
                     for (x = 0; x < tw; x++) {
                         var at = ((y0 + y) * w + x0 + x) * 4, k = y * tw + x;
 
-                        p[k] = mask[at + 3] / 255;
+                        p[k] = alpha[at / 4] / 255;
                         g[k * 4] = guide[at];
                         g[k * 4 + 1] = guide[at + 1];
                         g[k * 4 + 2] = guide[at + 2];
