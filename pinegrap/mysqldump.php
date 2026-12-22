@@ -1454,7 +1454,8 @@ class CompressNone extends CompressManagerFactory
     public function write($str)
     {
         $bytesWritten = fwrite($this->fileHandler, $str);
-        if (false === $bytesWritten) {
+        // A full disk gives a short count, not false.
+        if ($bytesWritten !== strlen($str)) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
         return $bytesWritten;
