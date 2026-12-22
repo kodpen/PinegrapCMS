@@ -99,3 +99,15 @@ function test_mail_html_to_text_decodes_other_entities()
 	pg_assert_same('x y', convert_html_to_text('x &nosuchentity;y'), 'an unknown entity is dropped');
 	pg_assert_same('x <b> y', convert_html_to_text('x &#60;b&#62; y'), 'an escaped tag outside the fixed list stays as text');
 }
+
+// Text the sender typed with angle brackets is no tag: it is decoded once,
+// after the tags are gone.
+function test_mail_html_to_text_keeps_escaped_angle_brackets()
+{
+	$name = 'Ali\'s "Çay & Kahve" <Şişli> 100%';
+
+	pg_assert_same("\n\n" . $name, convert_html_to_text('<p>' . htmlspecialchars($name, ENT_QUOTES) . '</p>'), 'a name');
+	pg_assert_same("Cable <5 m, red\nnext", convert_html_to_text('Cable &lt;5 m, red<br><b></b>next'), 'a lone bracket keeps what follows it');
+	pg_assert_same('&copy; &lt; &nosuch; a&b;', convert_html_to_text('&amp;copy; &#38;lt; &amp;nosuch; a&amp;b;'), 'an entity typed as text is text');
+	pg_assert_same('go (https://e.com/?a=1&b=2)', convert_html_to_text('<a href="https://e.com/?a=1&amp;b=2">go</a>'), 'a link\'s address');
+}
