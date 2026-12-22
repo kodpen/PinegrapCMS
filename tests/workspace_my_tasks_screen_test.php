@@ -113,7 +113,7 @@ function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
 
 	pg_assert_contains("node.closest('[data-ws-due-group=\"noticed\"]')", $read, 'its row leaves the group');
 	pg_assert_contains("pane.hidden = true;", $read, 'the group goes with its last row');
-	pg_assert_contains("'[data-ws-cb-card=\"task:' + id + '\"] .ws-cb-dot'", $read, 'and the Board card\'s dot');
+	pg_assert_contains("'[data-ws-cb-card=\"task:' + id + '\"] .pg-unread-dot'", $read, 'and the Board card\'s dot');
 	pg_assert_contains("var dot = k.el('span', 'pg-unread-dot ws-cb-dot');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'a Board card carries the dot after its title');
 }
 
