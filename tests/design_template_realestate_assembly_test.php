@@ -469,3 +469,15 @@ function test_realestate_assembly_first_status_is_a_sentence()
 	pg_assert_true(strpos($json, '"Received"') === false, 'the bare word');
 	pg_assert_contains('"Request received"', $json, 'the state of a new request');
 }
+
+// The sale prices were plain text, so a Turkish page wrote "$385,000" beside
+// "Aylık 1.500 $", the figures' marks read two ways.
+function test_realestate_assembly_sale_prices_are_translated()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-realestate/parts.php');
+	pg_assert_same(0, preg_match("/'price_label'\s*=>\s*'/", $source), 'no price written without lang()');
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true);
+	foreach (array('$385,000', '$520,000', '$890,000') as $price) {
+		pg_assert_true(isset($tr[$price]) && strpos($tr[$price], ',') === false, "$price has its Turkish form");
+	}
+}
