@@ -306,7 +306,7 @@ function api_feedback_response_schema() {
 		'score'         => 'integer?',
 		'band'          => 'string?',
 		'comment'       => 'string?',
-		'answers'       => 'object?',
+		'answers'       => 'array?',
 		'stopped'       => 'boolean',
 		'owner_user_id' => 'integer?',
 		'task_id'       => 'integer?',

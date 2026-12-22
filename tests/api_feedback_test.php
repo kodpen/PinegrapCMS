@@ -41,7 +41,7 @@ function _api_feedback_test_row(array $more = array())
 		'id' => 41, 'survey_id' => 3, 'survey' => 'After a visit', 'kind' => 1, 'touchpoint' => 'booking',
 		'contact_id' => 9, 'record_type' => 'booking', 'record_id' => 120, 'subject_id' => 5, 'staff_user_id' => 7,
 		'channel' => 'email', 'status' => 2, 'sent_at' => 1764000000, 'reminded_at' => 0, 'answered_at' => 1764003600,
-		'score' => 0, 'band' => 1, 'comment' => ' Too slow ', 'answers' => '{"q1":"No"}', 'stopped' => 0,
+		'score' => 0, 'band' => 1, 'comment' => ' Too slow ', 'answers' => '[{"question":"Would you come again?","answer":"No"}]', 'stopped' => 0,
 		'owner_user_id' => 7, 'task_id' => 88, 'escalated_at' => 0, 'outcome' => 2, 'contact_ok' => 1,
 	), $more);
 }
@@ -89,7 +89,8 @@ function test_api_feedback_response_present()
 	pg_assert_same(0, $out['score'], 'an NPS 0 is an answer');
 	pg_assert_same('low', $out['band']);
 	pg_assert_same('Too slow', $out['comment']);
-	pg_assert_same(array('q1' => 'No'), $out['answers']);
+	pg_assert_same(array(array('question' => 'Would you come again?', 'answer' => 'No')), $out['answers']);
+	pg_assert_same('array?', api_feedback_response_schema()['answers'], 'a list, as the answer page keeps it');
 	pg_assert_same('solved', $out['outcome']);
 	pg_assert_same(7, $out['staff_user_id']);
 	pg_assert_same(7, $out['owner_user_id']);
