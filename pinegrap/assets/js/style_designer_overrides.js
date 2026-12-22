@@ -1325,7 +1325,7 @@ StyleDesigner.definePart('overrides', function (K) {
         e.preventDefault();
         e.stopPropagation();
         var menu = document.getElementById('sd-tree-ctx-menu');
-        if (menu) { menu.remove(); return; }
+        if (menu) { if (menu._sdBack) menu._sdBack(); menu.remove(); return; }
         variantDone();
     }
 

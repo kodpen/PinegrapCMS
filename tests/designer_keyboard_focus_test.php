@@ -187,6 +187,36 @@ JS
 	pg_assert_true(strpos(designer_overview_move_fn($js, 'openNotesPopup'), 'setTimeout(') === false, 'the note takes the focus at once, or a key right after N acts on the element');
 }
 
+// The keys of an open menu.
+function test_designer_keyboard_focus_menu_keys()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdCtxMenuEnd', '_sdCtxMenuKey'), designer_keyboard_focus_stubs() . <<<'JS'
+
+var a = E('a', { tagName: 'DIV' }), b = E('b', { tagName: 'DIV' }), back = 0;
+var menu = E('menu', { kids: [a, b], _sdBack: function () { back++; } });
+function key(k, more) { var e = K(k, document.activeElement, more); _sdCtxMenuKey.call(menu, e); return e; }
+a.focus();
+var seen = [];
+['ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'End'].forEach(function (k) { key(k); seen.push(at()); });
+seen.push(key('Delete').stopped);
+key('Enter'); seen.push(b.clicked);
+key('Escape'); seen.push(back, menu.isConnected);
+out(seen);
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('b', 'a', 'b', 'a', 'b', true, 1, 1, false), $got[0], 'arrows, Home, End, Delete kept from the page, Enter, Escape');
+
+	$open = designer_overview_move_fn(designer_overview_move_js('style_designer.src.js'), 'showCtxMenu');
+	pg_assert_contains("menu.setAttribute('role', 'menu')", $open, 'a menu by role');
+	pg_assert_contains("el.setAttribute('role', 'menuitem')", $open, 'entries by role');
+	pg_assert_contains('_sdWinKeep(menu, true)', $open, 'the focus goes in and comes back');
+}
+
 // "?" opens the studio's Help and is taken from the panel's own list of
 // shortcuts; typed in a text it is a letter.
 function test_designer_keyboard_focus_help_key_opens_one_window()

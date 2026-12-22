@@ -2761,6 +2761,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     transition: background .1s;
 }
 .sd-tree-ctx-item:hover { background: rgba(var(--sd-accent-rgb), .1); }
+.sd-tree-ctx-item:focus-visible { background: rgba(var(--sd-accent-rgb), .1); outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 .sd-tree-ctx-item .bi { font-size: .78rem; opacity: .8; }
 /* The Artifact Canvas's own icon in one colour (pgImageEditorConfig.canvasIcon)
    on the buttons that open it: this screen has no backend.css, so it sizes it

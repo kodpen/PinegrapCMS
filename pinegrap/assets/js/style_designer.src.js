@@ -39671,11 +39671,15 @@ const StyleDesigner = (function () {
         var menu = document.createElement('div');
         menu.id = 'sd-tree-ctx-menu';
         menu.className = 'sd-tree-ctx-menu';
+        menu.setAttribute('role', 'menu');
         items.forEach(function(item) {
             if (item.sep) {
-                var s = document.createElement('div'); s.className = 'sd-tree-ctx-sep'; menu.appendChild(s); return;
+                var s = document.createElement('div'); s.className = 'sd-tree-ctx-sep'; s.setAttribute('role', 'separator'); menu.appendChild(s); return;
             }
             var el = document.createElement('div');
+            el.setAttribute('role', 'menuitem');
+            if (item.disabled) el.setAttribute('aria-disabled', 'true');
+            else el.tabIndex = -1;
             el.className = 'sd-tree-ctx-item' +
                 (item.danger   ? ' sd-tree-ctx-danger'   : '') +
                 (item.disabled ? ' sd-tree-ctx-disabled' : '');
@@ -39683,7 +39687,7 @@ const StyleDesigner = (function () {
                 (item.key ? '<kbd class="sd-tree-ctx-key">' + esc(item.key) + '</kbd>' : '');
             if (item.key) el.setAttribute('aria-keyshortcuts', item.key);
             if (item.title) el.title = item.title;
-            if (!item.disabled) el.addEventListener('click', function() { menu.remove(); item.handler(); });
+            if (!item.disabled) el.addEventListener('click', function() { _sdCtxMenuEnd(menu); item.handler(); });
             menu.appendChild(el);
         });
         document.body.appendChild(menu);
@@ -39694,7 +39698,43 @@ const StyleDesigner = (function () {
             if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('mousedown', onOutside); }
         }
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
+        menu.addEventListener('keydown', _sdCtxMenuKey);
+        // Opened by a key, the menu takes the focus and gives it back.
+        if (_sdFocusByKey) {
+            menu._sdBack = _sdWinKeep(menu, true);
+            var first = menu.querySelector('[role="menuitem"][tabindex]');
+            (first || menu).focus({ preventScroll: true });
+        }
         return menu;
+    }
+
+    // Closes a menu of showCtxMenu(), the focus back where it came from.
+    function _sdCtxMenuEnd(menu) {
+        menu._sdEnded = true;
+        if (menu._sdBack) menu._sdBack();
+        menu.remove();
+    }
+
+    // The arrows, Home and End walk the entries, Enter and Space press one,
+    // Escape closes. None of these keys goes on to the element behind.
+    function _sdCtxMenuKey(e) {
+        var menu = this;
+        if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        e.stopPropagation();
+        var all = Array.prototype.slice.call(menu.querySelectorAll('[role="menuitem"][tabindex]'));
+        var i = all.indexOf(document.activeElement);
+        if (e.key === 'Tab') {
+            var field = e.shiftKey ? null : menu.querySelector('input');
+            e.preventDefault();
+            if (field) field.focus(); else _sdCtxMenuEnd(menu);
+            return;
+        }
+        if (e.key === 'Escape') { e.preventDefault(); _sdCtxMenuEnd(menu); return; }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (i !== -1) all[i].click(); return; }
+        var to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i <= 0 ? all.length : i) - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (to === undefined || !all.length) return;
+        e.preventDefault();
+        all[to].focus();
     }
 
     // ── Overview Right-Click Context Menu ─────────────────────────────────────────
@@ -39862,16 +39902,18 @@ const StyleDesigner = (function () {
         inp.addEventListener('click', function(e) { e.stopPropagation(); });
         inp.addEventListener('keydown', function(e) {
             e.stopPropagation();
-            if (e.key === 'Enter') { node.props._label = this.value.trim() || undefined; menu.remove(); renderTree(); }
-            else if (e.key === 'Escape') { menu.remove(); }
+            if (e.key === 'Enter') { node.props._label = this.value.trim() || undefined; _sdCtxMenuEnd(menu); renderTree(); }
+            else if (e.key === 'Escape') { _sdCtxMenuEnd(menu); }
         });
         inp.addEventListener('blur', function() {
+            if (menu._sdEnded) return;
             node.props._label = this.value.trim() || undefined;
             renderTree();
             setTimeout(function() { if (document.getElementById('sd-tree-ctx-menu')) menu.remove(); }, 120);
         });
         menu.appendChild(labelWrap);
-        setTimeout(function() { inp.focus(); inp.select(); }, 30);
+        // By a key the entries come first; Tab goes to the label.
+        if (!menu._sdBack) setTimeout(function() { inp.focus(); inp.select(); }, 30);
     }
 
     // ── Scroll overview tree to reveal a node ─────────────────────────────────────
