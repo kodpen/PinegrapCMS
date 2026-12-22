@@ -58,7 +58,8 @@ function test_update_changed_set()
 }
 
 // Added files first, changed ones next, entry points last; package order
-// inside each group. The reverse walks the same states back.
+// inside each group. The reverse walks the same states back, except that a
+// file missing on the disk still goes first: the old entry points require it.
 function test_update_write_order()
 {
 	$changed = array(
@@ -84,14 +85,14 @@ function test_update_write_order()
 	), pg_update_write_order($changed));
 
 	pg_assert_same(array(
+		'pinegrap/includes/workspace/flow_change_events.php',
+		'pinegrap/includes/fn/clean_up_tool.php',
 		'pinegrap/functions.php',
 		'index.php',
 		'pinegrap/new_script.php',
 		'pinegrap/init.php',
 		'pinegrap/includes/workspace/bootstrap.php',
 		'pinegrap/includes/fn/development_mode.php',
-		'pinegrap/includes/workspace/flow_change_events.php',
-		'pinegrap/includes/fn/clean_up_tool.php',
 	), pg_update_write_order($changed, true));
 }
 
@@ -256,9 +257,9 @@ function test_update_write_order_version_list_last()
 	), pg_update_write_order($changed));
 
 	pg_assert_same(array(
+		'pinegrap/includes/fn/new.php',
 		'pinegrap/init.php',
 		'pinegrap/includes/fn/update.php',
-		'pinegrap/includes/fn/new.php',
 		'pinegrap/includes/migrations/versions.php',
 	), pg_update_write_order($changed, true));
 }

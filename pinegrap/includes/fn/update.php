@@ -2142,7 +2142,9 @@ function pg_update_changed_set(array $staged, array $live)
  * file a request requires is there before the file that requires it. Reverse
  * (a rollback): the same states walked back, entry points first, then the
  * other files; pg_update_rollback_delete_order() removes the added ones after
- * that. Package order within each group.
+ * that. A file missing on the disk goes before both there too: nothing
+ * running requires it yet, and the old entry points may. Package order within
+ * each group.
  *
  * The version list, includes/migrations/versions.php, is last both ways.
  * While it is ahead of the database the panel sends every screen to the
@@ -2172,7 +2174,7 @@ function pg_update_write_order(array $changed, $reverse = false)
     }
 
     return $reverse
-        ? array_merge($groups['entry'], $groups['changed'], $groups['added'], $groups['versions'])
+        ? array_merge($groups['added'], $groups['entry'], $groups['changed'], $groups['versions'])
         : array_merge($groups['added'], $groups['changed'], $groups['entry'], $groups['versions']);
 }
 
@@ -5377,6 +5379,33 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
 }
 
 /**
+ * The files of the running version that a package does not carry, under the
+ * package's names: the new version retired them. The update leaves them on
+ * the disk, but the Clean Up tool deletes them, so the backup keeps them or
+ * a rollback after it would put back files that require missing ones. Pure.
+ *
+ * @param array $entries   entry names of the package
+ * @param array $reference path below the software folder => hash, the files
+ *                         of the integrity reference
+ * @return array entry names
+ */
+function pg_update_backup_retired(array $entries, array $reference)
+{
+    $carried = array_fill_keys($entries, true);
+    $retired = array();
+
+    foreach (array_keys($reference) as $path) {
+        $entry = pg_update_safe_entry('pinegrap/' . $path);
+
+        if (($entry !== '') && !isset($carried[$entry])) {
+            $retired[] = $entry;
+        }
+    }
+
+    return $retired;
+}
+
+/**
  * The first call of a backup: clears what earlier calls left, reuses the
  * archive of a retry, or lists what to save and writes the starting state.
  *
@@ -5445,6 +5474,18 @@ function pg_update_backup_begin($package)
             $sources[] = $entry;
         } elseif (!file_exists($path)) {
             $added[] = $entry;
+        }
+    }
+
+    // The release tree the integrity check keeps, when it is this build's.
+    $build = pg_update_build_read();
+    $reference = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_github.json'), true);
+
+    if (pg_integrity_reference_current($reference, (string) VERSION, $build['git_ref'])) {
+        foreach (pg_update_backup_retired($listed['entries'], $reference['files']) as $entry) {
+            if (is_file($root . '/' . $entry) && is_readable($root . '/' . $entry)) {
+                $sources[] = $entry;
+            }
         }
     }
 
