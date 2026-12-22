@@ -124,6 +124,35 @@ JS
 	}
 }
 
+// Enter and Space select the row the focus is on; the selected row leaves
+// them to the page.
+function test_designer_keyboard_focus_enter_selects_an_overview_row()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdTreeRowKeydown'), designer_keyboard_focus_stubs() . <<<'JS'
+
+var went = [], selectedNode = { id: 1 }, other = { id: 2 }, _sdTreeCut = null;
+function _sdTreeRowGo(li) { went.push(li._sdNode.id); }
+function _sdTreeRowKey() { return ''; }
+[['Enter', other], [' ', other], ['Enter', selectedNode]].forEach(function (p) {
+    var e = K(p[0], E('row', { tagName: 'LI', _sdNode: p[1] }));
+    _sdTreeRowKeydown(e);
+    went.push(e.defaultPrevented);
+});
+out(went);
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(2, true, 2, true, false), $got[0], 'an unselected row is selected, the selected one is not');
+
+	$tree = designer_overview_move_fn(designer_overview_move_js('style_designer.src.js'), 'renderTree');
+	$hold = strpos($tree, '_sdFocusHold(list,');
+	pg_assert_true($hold !== false && $hold < strpos($tree, "list.innerHTML = ''"), 'the Overview holds it before its rows go');
+}
+
 // A window keeps Tab in itself and gives the focus back.
 function test_designer_keyboard_focus_windows_keep_and_return_it()
 {

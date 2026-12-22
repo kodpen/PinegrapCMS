@@ -33970,7 +33970,10 @@ const StyleDesigner = (function () {
                     e.preventDefault();
                     e.stopPropagation();
                     clearTimeout(_ovSearchT);
-                    if (this.value) { this.value = ''; _sdTreeSearchSet(''); } else this.blur();
+                    if (this.value) { this.value = ''; _sdTreeSearchSet(''); return; }
+                    // To the tree under it, never to the page's top.
+                    var stop = document.querySelector('#sd-tree-list li[tabindex="0"]');
+                    if (_sdFocusSeen(stop)) stop.focus(); else this.blur();
                     return;
                 }
                 if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
@@ -38334,6 +38337,7 @@ const StyleDesigner = (function () {
         _sdTreeNames = _sdTreeCountNames();
         _sdTreeChainShown = [];
         _sdTreeLongPark(list);
+        _sdFocusHold(list, _sdTreeFocusTake, _sdTreeFocusFind);
         list.innerHTML = '';
 
         // Refresh notes tab (count badge + list) whenever tree re-renders
@@ -38345,6 +38349,7 @@ const StyleDesigner = (function () {
         var bodyLi = document.createElement('li');
         bodyLi.className = 'sd-tree-locked-root sd-tree-body-row';
         if (selectedNode && selectedNode.type === 'root') bodyLi.classList.add('sd-tree-selected');
+        bodyLi.tabIndex = -1;
         bodyLi.style.setProperty('--depth', '0');
         bodyLi.style.cursor = 'pointer';
         bodyLi.innerHTML =
@@ -38360,6 +38365,13 @@ const StyleDesigner = (function () {
             selectedNode = tree;
             selectedNodes = [];
             renderSelectionOnly();
+        });
+        bodyLi.addEventListener('keydown', function (e) {
+            if (e.target !== bodyLi || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            e.stopPropagation();
+            _sdTreeRowGo(_sdTreeRowsSeen(list)[0]);
         });
         list.appendChild(bodyLi);
 
@@ -41091,12 +41103,22 @@ const StyleDesigner = (function () {
     // The selected element's row takes the keyboard focus and shows; the
     // other rows leave the tab order (one tab stop for the tree).
     function _sdTreeFocusSel() {
-        var list = document.getElementById('sd-tree-list');
-        if (!list || !selectedNode || selectedNode === tree) return;
-        var row = _sdTreeRowOf(list, selectedNode);
-        if (!row) return;
+        if (selectedNode) _sdTreeFocusNode(selectedNode);
+    }
+
+    // The tree's one tab stop.
+    function _sdTreeFocusStop(list, row) {
         list.querySelectorAll('li[tabindex="0"]').forEach(function (x) { if (x !== row) x.tabIndex = -1; });
         row.tabIndex = 0;
+    }
+
+    // The same for any element's row; the page's root has the <body> row.
+    function _sdTreeFocusNode(node) {
+        var list = document.getElementById('sd-tree-list');
+        if (!list) return;
+        var row = (node === tree) ? list.querySelector(':scope > .sd-tree-body-row') : _sdTreeRowOf(list, node);
+        if (!row) return;
+        _sdTreeFocusStop(list, row);
         try { row.focus({ preventScroll: true }); } catch (fe) { row.focus(); }
         var wrap = document.getElementById('sd-overview-tree-wrap');
         if (wrap) _sdTreeScrollRow(wrap, row);
@@ -41115,10 +41137,26 @@ const StyleDesigner = (function () {
         _sdTreeFocusSel();
     }
 
-    // A key on a focused row (_sdTreeRowKey()).
+    // The same for the <body> row, above the first element.
+    function _sdTreeBodyGo() {
+        selectedNodes = [];
+        _sdInner = null;
+        selectedNode = tree;
+        renderSelectionOnly();
+        _sdTreeFocusSel();
+    }
+
+    // A key on a focused row (_sdTreeRowKey()); Enter and Space select the
+    // element of a row that Tab, or a deletion, brought the focus to.
     function _sdTreeRowKeydown(e) {
         var li = e.target;
         if (!li || li.tagName !== 'LI' || !li._sdNode) return;
+        if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && li._sdNode !== selectedNode) {
+            e.preventDefault();
+            e.stopPropagation();
+            _sdTreeRowGo(li);
+            return;
+        }
         var act = _sdTreeRowKey(e);
         if (!act || ((act === 'paste' || act === 'uncut') && !_sdTreeCut)) {
             // A copy drops a cut: Ctrl+V pastes the copy again.
@@ -41129,20 +41167,19 @@ const StyleDesigner = (function () {
         e.stopPropagation();
         var node = li._sdNode, list = li.closest('#sd-tree-list');
         if (act === 'prev' || act === 'next') {
-            var rows = Array.prototype.filter.call(list.querySelectorAll('li[data-nid]'), function (r) {
-                return r._sdNode && r.getClientRects().length;
-            });
-            _sdTreeRowGo(rows[rows.indexOf(li) + (act === 'next' ? 1 : -1)]);
+            var rows = _sdTreeRowsSeen(list), to = rows.indexOf(li) + (act === 'next' ? 1 : -1);
+            if (to < 0) _sdTreeBodyGo(); else _sdTreeRowGo(rows[to]);
         } else if (act === 'close' || act === 'open') {
             var branch = li.nextElementSibling;
             var isOpen = !!(branch && branch.tagName === 'UL');
             var hasKids = !!li.querySelector('.sd-tree-chev');
-            if (act === 'close' && isOpen) { node._expanded = false; renderTree(); _sdTreeFocusSel(); }
-            else if (act === 'open' && hasKids && !isOpen) { node._expanded = true; renderTree(); _sdTreeFocusSel(); }
+            if (act === 'close' && isOpen) { node._expanded = false; renderTree(); _sdTreeFocusNode(node); }
+            else if (act === 'open' && hasKids && !isOpen) { node._expanded = true; renderTree(); _sdTreeFocusNode(node); }
             else if (act === 'open' && isOpen) _sdTreeRowGo(branch.querySelector('li[data-nid]'));
             else if (act === 'close') {
                 var up = _sdTreeParentOf(node);
                 if (up && up !== tree) _sdTreeRowGo(_sdTreeRowOf(list, up));
+                else if (up) _sdTreeBodyGo();
             }
         } else if (act === 'cut') {
             var picked = (selectedNodes.length > 1 && selectedNodes.indexOf(node) !== -1) ? selectedNodes : [node];
