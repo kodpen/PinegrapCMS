@@ -149,8 +149,12 @@ function test_newsroom_comments_no_fixed_block()
 			}
 		}
 		ksort($kinds);
-		pg_assert_same(array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments'),
-			$kinds, $id . ': the four comments widgets');
+		$threads = array('conversation_replies' => 'comments', 'desk_messages' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments');
+		// The news front page also lists the newest comments.
+		if ($id === 'pinegrap-news') {
+			$threads['recent_comments'] = 'comments_recent';
+		}
+		pg_assert_same($threads, $kinds, $id . ': its comments widgets');
 	}
 }
 

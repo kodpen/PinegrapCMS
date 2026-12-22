@@ -1805,6 +1805,7 @@ $pages[] = array(
         $band(lang('News (Category Columns)'), array(
             $rise($row($grid_tiles, '4', '', 'g-lg-5'), 80),
         ), 'pt-4 pt-lg-5'),
+        $widget('ad_zone'),
         $band(lang('Latest news'), array(
             $row(array(
                 $col(array(
@@ -1812,6 +1813,7 @@ $pages[] = array(
                     $list_in($widget('home_posts')),
                 ), '', '8'),
                 $col(array(
+                    $widget('recent_comments'),
                     $side_card(lang('Follow Us'), lang('Follow us'), array(
                         $para(lang('Read us the way that suits you.'), 'small text-body-secondary mb-3'),
                         $el('ul', 'list-unstyled mb-0', lang('Links'), array(
@@ -3517,6 +3519,8 @@ $widgets = array(
                             $link(lang('Inbox'), '{{page:inbox}}', 'btn btn-primary'),
                             $link(lang('Newsletter'), '{{page:newsletter}}', 'btn btn-secondary'),
                         )),
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-bold mb-3', $show_when('has_subscriptions')),
+                        $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
                         $heading('h2', lang('My Orders'), 'h5 fw-bold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -3754,6 +3758,82 @@ $widgets['most_read'] = array(
                 )),
             ), array('_attrs' => array($attr('role', 'list')))),
         ), array('_attrs' => array($attr('aria-labelledby', 'pn-most-read')))),
+    )),
+);
+
+// The front page's recent comments: the five newest published ones of the
+// articles a reader may open, each opening its article at the comment. A
+// comment waiting for approval is not listed.
+$widgets['recent_comments'] = array(
+    'page'   => 'home',
+    'slug'   => lang('recent-comments'),
+    'config' => array(
+        'regionType'      => 'comments',
+        'mode'            => 'recent',
+        'recent_show'     => 'published',
+        'recent_page_ids' => array('{{tab:blog_post}}'),
+        'recent_limit'    => '5',
+    ),
+    'tree'   => $widget_root(array(
+        $el('aside', 'p-4 border bg-body mb-4', lang('Recent comments'), array(
+            $el('h2', 'h5 pn-sec-title mb-2', lang('Title'), array(), array('id' => 'pn-recent-comments', 'text' => lang('Recent comments'))),
+            $el('ul', 'list-unstyled mb-0 pg-hide-if-empty', lang('Comment List'), array(
+                $loop(array(
+                    $el('li', 'pn-story py-3 border-top position-relative', lang('Comment'), array(
+                        $el('p', 'small text-body-secondary mb-1', lang('Name Line'), array(
+                            $span(lang('Jane Cooper'), 'fw-bold text-body me-2', lang('Name'), $bind('__comment_name')),
+                            $span(lang('2 hours ago'), '', lang('Date'), $bind('__comment_date')),
+                        )),
+                        $el('p', 'mb-1', lang('Excerpt'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_excerpt'))),
+                        $el('h3', 'h6 mb-0', lang('Title'), array(
+                            $link($sample_articles[0]['title'], '#', 'stretched-link link-body-emphasis', array(),
+                                array('_bindings' => array('href' => '__comment_url', 'text' => '__comment_thread_title'))),
+                        )),
+                    )),
+                )),
+            )),
+            $para(lang('No comments yet.'), 'small text-body-secondary mb-0', $show_when('no_comments')),
+        ), array('_attrs' => array($attr('aria-labelledby', 'pn-recent-comments')))),
+    )),
+);
+
+// The front page's ad zone: the ads of the region picked in the widget's
+// settings, one after another when there are several. The band is part of
+// the widget, so without an ad the page keeps no empty space for it.
+$ad_arrow = function ($dir, $label) use ($el, $span, $attr) {
+    return $el('button', 'carousel-control-' . $dir, $label, array(
+        $span('', 'carousel-control-' . $dir . '-icon', lang('Icon'), array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $span($label, 'visually-hidden', lang('Label')),
+    ), array(
+        '_attrs'    => array($attr('type', 'button'), $attr('data-bs-target', '#pn-ads'), $attr('data-bs-slide', $dir)),
+        '_bindings' => array('eo_visible_if' => 'has_several_ads'),
+    ));
+};
+$widgets['ad_zone'] = array(
+    'page'   => 'home',
+    'slug'   => lang('ad-region'),
+    'config' => array('regionType' => 'ad_region', 'ad_region_name' => ''),
+    'tree'   => $widget_root(array(
+        $el('aside', 'pt-4 pt-lg-5', lang('Ad Region'), array(
+            $container(array(
+                $para(lang('Advertisement'), 'small text-body-secondary mb-2'),
+                $el('div', 'carousel slide', lang('Ads'), array(
+                    $el('div', 'carousel-inner', lang('Slides'), array(
+                        $loop(array(
+                            $el('div', 'carousel-item', lang('Ad'), array(
+                                $el('div', '', lang('Ad Content'), array(), array('text' => lang('Ad content (HTML)'), '_bindings' => array('text' => '__ad_content_html'))),
+                                $el('div', 'small text-body-secondary mt-2', lang('Caption'), array(),
+                                    array('text' => lang('Ad caption (HTML)'), '_bindings' => array('text' => '__ad_caption_html', 'eo_visible_if' => 'ad_has_caption'))),
+                            )),
+                        )),
+                    )),
+                    $ad_arrow('prev', lang('Previous')),
+                    $ad_arrow('next', lang('Next')),
+                ), array('id' => 'pn-ads', '_attrs' => array(
+                    $attr('data-bs-ride', '{{__ad_ride}}'), $attr('data-bs-interval', '{{__ad_interval}}'), $attr('data-bs-wrap', '{{__ad_wrap}}'),
+                ))),
+            )),
+        ), array('_attrs' => array($attr('aria-label', lang('Advertisement'))), '_bindings' => array('eo_visible_if' => 'has_ads'))),
     )),
 );
 
@@ -4462,7 +4542,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.4.1',
+    'version'     => '1.5.0',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',
@@ -4509,8 +4589,9 @@ return array(
     ),
 
     // Switched on at the first Publish: the article forms, the shop that
-    // sells the subscription and the visitor notifications of Notify Me.
-    'features'    => array('forms', 'commerce', 'site_push'),
+    // sells the subscription, the visitor notifications of Notify Me and the
+    // ads of the front page's ad zone.
+    'features'    => array('forms', 'commerce', 'site_push', 'ads'),
 
     'pages'       => $pages,
 

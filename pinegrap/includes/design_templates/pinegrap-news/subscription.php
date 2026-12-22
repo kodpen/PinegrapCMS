@@ -195,7 +195,8 @@ $sub_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 // A plan's card: its name (the link to its page), the renewal line, the
-// price and Subscribe, which the listing wraps in the form that adds it.
+// price with the reference price line under it (left out for a plan without
+// one) and Subscribe, which the listing wraps in the form that adds it.
 $sub_card = function ($key) use ($el, $link, $span, $col, $para, $bind, $icon, $sub_plans, $sub_price, $sub_fx) {
     $p = $sub_plans[$key];
     return $col(array($sub_fx($el('article', 'card h-100 border-0 shadow-sm', lang('Product Card'), array(
@@ -207,7 +208,13 @@ $sub_card = function ($key) use ($el, $link, $span, $col, $para, $bind, $icon, $
             )),
             $para(lang('Renews until you cancel.'), 'small text-body-secondary mb-0'),
             $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-4', lang('Buy Line'), array(
-                $span($sub_price($key), 'fw-bold fs-4', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'fw-bold fs-4', lang('Price'), array(
+                    $span($sub_price($key), '', lang('Price'), $bind('__price_formatted')),
+                    $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                        $span($sub_price($key), '', lang('Price'), $bind('__reference_price')),
+                    )),
+                )),
                 array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                     'variant' => 'primary', 'text' => lang('Subscribe'), 'cssClass' => 'position-relative z-2 text-nowrap px-4',
                     '_bindings' => array('action' => 'catalog_add_to_cart')), 'children' => array()),
