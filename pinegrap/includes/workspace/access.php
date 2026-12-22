@@ -630,6 +630,30 @@ function ws_can_post_channel($rights, $channel)
 }
 
 /**
+ * The channels among these the reader reads, each asked of
+ * ws_can_read_channel(). The rows and the reader's memberships of the private
+ * ones are read in one query each, however many channels are asked, and no
+ * row is held: safe in a request that changes a channel.
+ *
+ * @param array $viewer
+ * @param int[] $channel_ids
+ * @return array channel id => row, null for one the reader does not read; a
+ *               channel that is gone is left out
+ */
+function ws_channels_readable($viewer, $channel_ids)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    ws_channels_can_read_ahead($viewer, $rows);
+
+    foreach ($rows as $id => $row) {
+        $rows[$id] = ws_can_read_channel($viewer, $row) ? $row : null;
+    }
+
+    return $rows;
+}
+
+/**
  * May this person rename, archive, convert and manage the members of the
  * channel? Its owner, and staff - of a private channel only while they are
  * in it.
