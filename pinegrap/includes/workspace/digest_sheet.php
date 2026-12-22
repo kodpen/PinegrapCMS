@@ -149,7 +149,7 @@ function ws_digest_sheet_mail_rows($boxes, $now)
  * The order rows of one kind: the oldest WS_DIGEST_SHEET_NAMED, each with
  * its tag and how long it waits, then how many more. Pure.
  *
- * @param string  $kind   shipping, refund or payment
+ * @param string  $kind   shipping, cod, refund or payment
  * @param array[] $orders id, since (the time it waits from), oldest first
  * @param int     $now
  * @return array[]
@@ -158,6 +158,7 @@ function ws_digest_sheet_order_rows($kind, $orders, $now)
 {
     $about = array(
         'shipping' => 'Paid and not shipped for over two working days',
+        'cod'      => 'To be paid on delivery and not shipped for over two working days',
         'refund'   => 'A refund asked for and not answered',
         'payment'  => 'A payment waited for over a day',
     );
@@ -607,6 +608,82 @@ function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
 }
 
 /**
+ * The parcels not shipped for over two working days, once an order, the
+ * longest wait first. A paid order waits from the later of its day and its
+ * payment's: a transfer that came today has waited for no one. An order
+ * whose money is still waited for is not paid and is left to the payment
+ * rows, but for cash on delivery, which ships unpaid. Pure.
+ *
+ * @param array[] $parcels pg_dashboard_ops_shipments(): order_id, order_date
+ * @param array[] $states  order id => paid_at, awaiting, cod
+ * @param int     $now
+ * @return array shipping, cod (each id, since), cod_ids (the cash on
+ *               delivery orders not shipped yet, however short the wait)
+ */
+function ws_digest_sheet_shipping_waits($parcels, $states, $now)
+{
+    $out = array('shipping' => array(), 'cod' => array(), 'cod_ids' => array());
+    $seen = array();
+
+    foreach ((array) $parcels as $parcel) {
+        $id = (int) $parcel['order_id'];
+
+        if (isset($seen[$id])) {
+            continue;
+        }
+
+        $seen[$id] = true;
+        $state = (array) ($states[$id] ?? array());
+        $awaiting = !empty($state['awaiting']);
+        $cod = $awaiting && !empty($state['cod']);
+
+        if ($cod) {
+            $out['cod_ids'][] = $id;
+        }
+
+        $since = max((int) $parcel['order_date'], (int) ($state['paid_at'] ?? 0));
+
+        if (($awaiting && !$cod) || (ws_digest_sheet_working_days($since, $now) <= 2)) {
+            continue;
+        }
+
+        $out[$cod ? 'cod' : 'shipping'][] = array('id' => $id, 'since' => $since);
+    }
+
+    foreach (array('shipping', 'cod') as $kind) {
+        usort($out[$kind], function ($a, $b) {
+            return ($a['since'] - $b['since']) ?: ($a['id'] - $b['id']);
+        });
+    }
+
+    return $out;
+}
+
+/**
+ * How the orders of parcels stand on their money: when it came, whether it
+ * is waited for as the orders list says, whether it comes with the parcel.
+ *
+ * @param int[] $ids
+ * @param int   $now
+ * @return array order id => paid_at, awaiting, cod
+ */
+function ws_digest_sheet_order_states($ids, $now)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    if (!$ids || !pg_schema_has('orders', 'paid_at')) {
+        return array();
+    }
+
+    $found = (array) db_items("SELECT id, paid_at,
+            " . pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), true, false) . " AS awaiting,
+            " . pg_order_is_cod_sql(pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account')) . " AS cod
+        FROM orders WHERE id IN (" . implode(',', $ids) . ")");
+
+    return array_column($found, null, 'id');
+}
+
+/**
  * The query of the orders whose payment is waited for over a day, 30 days
  * back: the orders list's Awaiting payment (pg_order_list_quick_sql()), so
  * the sheet names what that filter lists. Pure.
@@ -646,20 +723,14 @@ function ws_digest_sheet_orders($asker, $now)
         require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
     }
 
-    $rows = array();
-    $shipping = array();
+    $waits = array('shipping' => array(), 'cod' => array(), 'cod_ids' => array());
 
     if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) {
-        foreach ((array) pg_dashboard_ops_shipments(100) as $parcel) {
-            $id = (int) $parcel['order_id'];
-
-            if (!isset($shipping[$id]) && (ws_digest_sheet_working_days((int) $parcel['order_date'], $now) > 2)) {
-                $shipping[$id] = array('id' => $id, 'since' => (int) $parcel['order_date']);
-            }
-        }
+        $parcels = (array) pg_dashboard_ops_shipments(100);
+        $waits = ws_digest_sheet_shipping_waits($parcels, ws_digest_sheet_order_states(array_column($parcels, 'order_id'), $now), $now);
     }
 
-    $rows = array_merge($rows, ws_digest_sheet_order_rows('shipping', $shipping, $now));
+    $rows = array_merge(ws_digest_sheet_order_rows('shipping', $waits['shipping'], $now), ws_digest_sheet_order_rows('cod', $waits['cod'], $now));
     $refunds = array();
 
     if (pg_schema_has('orders', 'refund_status')) {
@@ -674,7 +745,10 @@ function ws_digest_sheet_orders($asker, $now)
     $sql = ws_digest_sheet_payments_sql($now, pg_schema_has('orders', 'paid_at'), pg_order_gift_card_short_ready());
 
     foreach (($sql !== '') ? (array) db_items($sql) : array() as $order) {
-        $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
+        // Cash on delivery comes with its parcel, not before.
+        if (!in_array((int) $order['id'], $waits['cod_ids'], true)) {
+            $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
+        }
     }
 
     return array_merge($rows, ws_digest_sheet_order_rows('payment', $payments, $now));

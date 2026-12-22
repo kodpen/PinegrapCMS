@@ -107,3 +107,40 @@ function test_workspace_digest_sheet_payments_as_the_orders_list()
 	pg_assert_same(array(1, 3, 7), $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : array(), 'over a day, within a month, money owed');
 	pg_assert_same('', ws_digest_sheet_payments_sql($now, false, false), 'nothing known to be unpaid before the columns');
 }
+
+// "Paid and not shipped" is told of paid orders alone, from the day the
+// money came.
+function test_workspace_digest_sheet_shipping_waits_from_the_payment()
+{
+	$now = mktime(10, 0, 0, 12, 21, 2026); // a Monday
+	$old = mktime(9, 0, 0, 12, 10, 2026);
+	$parcels = array();
+
+	foreach (array(1, 2, 2, 3, 4, 5, 6) as $id) {
+		$parcels[] = array('order_id' => $id, 'order_date' => ($id === 6) ? $now - 3600 : $old);
+	}
+
+	$waits = ws_digest_sheet_shipping_waits($parcels, array(
+		1 => array('paid_at' => $old, 'awaiting' => 0, 'cod' => 0),
+		2 => array('paid_at' => mktime(9, 0, 0, 12, 15, 2026), 'awaiting' => 0, 'cod' => 0),
+		3 => array('paid_at' => $now - 3600, 'awaiting' => 0, 'cod' => 0),
+		4 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 0),
+		5 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 1),
+		6 => array('paid_at' => 0, 'awaiting' => 1, 'cod' => 1),
+	), $now);
+
+	pg_assert_same(array(1, 2), array_column($waits['shipping'], 'id'), 'not the transfer that came today, nor the one not paid');
+	pg_assert_same(mktime(9, 0, 0, 12, 15, 2026), $waits['shipping'][1]['since'], 'it waits from its payment');
+	pg_assert_same(array(5), array_column($waits['cod'], 'id'), 'paid at the door: not shipped, never "paid"');
+	pg_assert_same(array(5, 6), $waits['cod_ids'], 'its payment comes with the parcel');
+	pg_assert_contains('To be paid on delivery and not shipped', ws_digest_sheet_order_rows('cod', $waits['cod'], $now)[0]['facts'], 'in its own words');
+
+	$waits = ws_digest_sheet_shipping_waits($parcels, array(), $now);
+	pg_assert_same(array(1, 2, 3, 4, 5), array_column($waits['shipping'], 'id'), 'before the columns: from the order\'s day');
+
+	$waits = ws_digest_sheet_shipping_waits(array(array('order_id' => 1, 'order_date' => $old), array('order_id' => 2, 'order_date' => $old + 60)), array(
+		1 => array('paid_at' => mktime(9, 0, 0, 12, 15, 2026), 'awaiting' => 0, 'cod' => 0),
+		2 => array('paid_at' => $old + 60, 'awaiting' => 0, 'cod' => 0),
+	), $now);
+	pg_assert_same(array(2, 1), array_column($waits['shipping'], 'id'), 'the longest wait first');
+}
