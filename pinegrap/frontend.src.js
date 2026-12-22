@@ -2644,6 +2644,40 @@ var software = {
         return true;
     },
 
+    // Safari on an iPhone or iPad zooms the page in when a field drawn under
+    // 16px takes the focus, and leaves it zoomed. Such a field is drawn at
+    // 16px there; on a page whose viewport starts below 1 everything is
+    // drawn smaller, so it needs more. A field a script adds later is seen
+    // when the finger lands on it, before it takes the focus.
+    keep_fields_from_zooming: function() {
+        var agent = navigator.userAgent;
+
+        if (!/iPhone|iPad|iPod/.test(agent) && !((navigator.platform === 'MacIntel') && (navigator.maxTouchPoints > 1))) {
+            return;
+        }
+
+        var scale = window.visualViewport ? Math.min(1, window.visualViewport.scale) : 1;
+        var least = 16 / (scale || 1);
+
+        function enlarge(field) {
+            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type)) {
+                return;
+            }
+
+            if (parseFloat(window.getComputedStyle(field).fontSize) < least) {
+                field.style.setProperty('font-size', least + 'px', 'important');
+            }
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll('input, select, textarea'), enlarge);
+
+        document.addEventListener('touchstart', function(event) {
+            if (event.target.matches && event.target.matches('input, select, textarea')) {
+                enlarge(event.target);
+            }
+        }, {capture: true, passive: true});
+    },
+
     // Whether the screen is touched rather than pointed at: no pointer
     // there can leave the window.
     is_touch_screen: function() {
@@ -7193,4 +7227,5 @@ software.load = function(request) {
 software_$(document).ready(function() {
     software.init_comment_forms();
     software.init_comment_actions();
+    software.keep_fields_from_zooming();
 });

@@ -46,6 +46,57 @@ function visitor_phone_test_node($code)
 	return json_decode(implode("\n", $out), true);
 }
 
+// Safari on an iPhone zooms the page in on a field drawn under 16px and
+// leaves it zoomed. A page whose viewport starts at 0.9 draws 16px as 14.4.
+function test_visitor_phone_fields_are_large_enough_for_an_iphone()
+{
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$body = auto_dialog_script_test_method((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $script), 'keep_fields_from_zooming');
+		pg_assert_true($body !== '', 'keep_fields_from_zooming is found in ' . $script);
+		pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $script), 'keep_fields_from_zooming'), $script . ': it is defined and called');
+
+		$out = visitor_phone_test_node(str_replace('METHOD', $body, <<<'JS'
+function field(tag, type, size) {
+    return { tagName: tag, type: type, size: size, set: null, style: { setProperty: function (n, v) { this.owner.set = v; } },
+        matches: function (s) { return s.indexOf(tag.toLowerCase()) !== -1; } };
+}
+function run(agent, platform, points, scale) {
+    var fields = [field('INPUT', 'text', 14), field('SELECT', 'select-one', 11), field('TEXTAREA', 'textarea', 16), field('INPUT', 'checkbox', 13), field('INPUT', 'email', 20)];
+    fields.forEach(function (f) { f.style.owner = f; });
+    var touched = null, late = field('INPUT', 'text', 12);
+    late.style.owner = late;
+    var document = { querySelectorAll: function () { return fields; }, addEventListener: function (n, f) { touched = f; } };
+    var window = { navigator: { userAgent: agent, platform: platform, maxTouchPoints: points }, visualViewport: { scale: scale },
+        getComputedStyle: function (f) { return { fontSize: (f.set ? parseFloat(f.set) : f.size) + 'px' }; } };
+    var navigator = window.navigator, getComputedStyle = window.getComputedStyle;
+    (METHOD)();
+    if (touched) { touched({ target: late }); touched({ target: { tagName: 'P', matches: function () { return false; } } }); }
+    return fields.map(function (f) { return f.set; }).concat([late.set]);
+}
+out = {
+    phone: run('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', 'iPhone', 5, 1),
+    pad: run('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5, 1),
+    mac: run('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0, 1),
+    android: run('Mozilla/5.0 (Linux; Android 16)', 'Linux armv8l', 5, 1),
+    small: run('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', 'iPhone', 5, 0.8),
+    zoomed: run('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', 'iPhone', 5, 3)
+};
+JS
+		));
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array('16px', '16px', null, null, null, '16px'), $out['phone'], $script . ': fields under 16px grow, one added later when it is touched');
+		pg_assert_same($out['phone'], $out['pad'], $script . ': an iPad that calls itself a Mac too');
+		pg_assert_same(array_fill(0, 6, null), $out['mac'], $script . ': a Mac keeps its sizes');
+		pg_assert_same(array_fill(0, 6, null), $out['android'], $script . ': Android does not zoom and keeps its sizes');
+		pg_assert_same(array('20px', '20px', '20px', null, null, '20px'), $out['small'], $script . ': a page drawn at 0.8 needs 20px');
+		pg_assert_same($out['phone'], $out['zoomed'], $script . ': a page the visitor zoomed in still gets 16px');
+	}
+}
+
 // A pop-up menu opens on hover; a tap on an item that has sub-items and a
 // page of its own left for that page before the sub-items showed.
 function test_visitor_phone_first_tap_opens_the_sub_items()
