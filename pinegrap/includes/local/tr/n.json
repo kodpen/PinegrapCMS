@@ -1504,6 +1504,7 @@
     "No assistant is asked in a locked note.": "Kilitli bir notta hiçbir asistana soru sorulmaz.",
     "No assistant is ready on this site.": "Bu sitede hazır bir asistan yok.",
     "No assistant is switched on.": "Hiçbir asistan açık değil.",
+    "No assistant is working on this task.": "Bu görevde çalışan bir asistan yok.",
     "No assistant job changes these records, whatever its box allows; they are still read.": "Kutusu ne izin verirse versin hiçbir asistan işi bu kayıtları değiştirmez; yine de okunurlar.",
     "No assistant job was working.": "Çalışan bir asistan işi yoktu.",
     "No assistant uses it yet.": "Henüz onu kullanan bir asistan yok.",

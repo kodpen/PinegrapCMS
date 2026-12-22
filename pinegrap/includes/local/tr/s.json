@@ -6453,6 +6453,7 @@
     "Stopped: {n} left": "Durduruldu: {n} kaldı",
     "Stopped: {var:1}": "Duran: {var:1}",
     "Stopped: {var:1}.": "Duran: {var:1}.",
+    "Stopping an assistant is a change of its own: send stop alone.": "Asistanı durdurmak ayrı bir değişikliktir: stop alanını tek başına gönderin.",
     "Stopping…": "Durduruluyor…",
     "Stops": "Duraklar",
     "Stops along the way": "Yol üstündeki duraklar",

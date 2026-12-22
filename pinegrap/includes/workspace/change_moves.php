@@ -35,6 +35,11 @@ function ws_change_moves()
         'note_group'   => array('position'),
         'message_file' => array('cells', 'paragraphs', 'content', 'copy'),
         'group_members' => array('add', 'remove'),
+        'task_restore'  => array('restore'),
+        'task_item'     => array('item'),
+        'task_repeat'   => array('end'),
+        'task_handover' => array('agent', 'stop'),
+        'task_timer'    => array('timer'),
     );
 }
 
@@ -92,6 +97,9 @@ function ws_change_waits_for($type, $names)
         'group_members' => array(
             'opt_in' => array(array('add')),
         ),
+        'task_handover' => array(
+            'instruction' => array(array('agent')),
+        ),
     );
     $waits = array();
 
@@ -115,7 +123,8 @@ function ws_change_waits_for($type, $names)
  */
 function ws_change_is_item($type, $name)
 {
-    return ((string) $type === 'task') && in_array((string) $name, array('item_checked', 'item_cleared'), true);
+    return (((string) $type === 'task') && in_array((string) $name, array('item_checked', 'item_cleared'), true))
+        || (((string) $type === 'task_item') && ((string) $name === 'item'));
 }
 
 /**
@@ -157,6 +166,13 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_pages'] = (string) ($record['__pages'] ?? '');
     }
 
+    // A task's repeat, whom it is with, when it was deleted.
+    $state = function_exists('ws_ai_tk_state') ? ws_ai_tk_state($type, (array) $record) : null;
+
+    if ($state !== null) {
+        $item['from_state'] = $state;
+    }
+
     return $item;
 }
 
@@ -179,6 +195,10 @@ function ws_change_item_moved($type, $item, $record)
         return (string) ($record['__pages'] ?? '') !== (string) $item['from_pages'];
     }
 
+    if (isset($item['from_state'])) {
+        return ws_ai_tk_state($type, (array) $record) !== (string) $item['from_state'];
+    }
+
     return isset($item['from_status']) && ((string) ($record['status'] ?? '') !== (string) $item['from_status']);
 }
 
@@ -197,7 +217,7 @@ function ws_change_item_show($type, $item, $limit = 300, $record_id = 0)
     $name = (string) ($item['name'] ?? '');
 
     if (ws_change_is_item($type, $name) && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
-        return ws_change_show($type, 'checklist_add', $item['from'], $limit);
+        return ws_change_show('task', 'checklist_add', $item['from'], $limit);
     }
 
     return ws_change_show($type, $name, $item['to'] ?? '', $limit, $record_id);

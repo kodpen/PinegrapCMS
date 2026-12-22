@@ -121,7 +121,7 @@ function ws_change_person_only($type, $types = null)
 function ws_change_flow_kinds($kinds)
 {
     return array_filter((array) $kinds, function ($type) {
-        return !ws_change_person_only($type);
+        return !ws_change_person_only($type) && !(function_exists('ws_ai_tk_scopes') && isset(ws_ai_tk_scopes()[(string) $type]));
     }, ARRAY_FILTER_USE_KEY);
 }
 
