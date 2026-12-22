@@ -527,7 +527,7 @@ $appeal_hero = function ($key, $donors) use ($el, $heading, $para, $link, $span,
             $span(str_replace('{var}', (string)$donors, lang('{var} donors')), 'pg-charity-figure', lang('Donor')),
         )),
         $para(lang('Choose Your Gift'), 'small fw-semibold text-body-secondary mb-2'),
-        $el('div', 'pg-charity-amounts mb-3', lang('Amounts'), $amounts),
+        $el('div', 'pg-charity-amounts pch-amounts mb-3', lang('Amounts'), $amounts),
         $link(lang('Donate'), $give, 'btn btn-primary btn-lg w-100 mb-3'),
         $el('p', 'small text-body-secondary d-flex align-items-center gap-2 mb-0', lang('Note'), array(
             $icon('bi-shield-check', 'text-primary'),

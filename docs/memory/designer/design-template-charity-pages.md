@@ -10,7 +10,7 @@ description: Charity template 1.2.0 (charity-2): home and signature pages on the
 ## Where does each block sit?
 - Home: Appeal Hero on the featured campaign `wells` (its title is the page's `h1`, 318 donors as sample), then impact figures, the Campaign Cards band holding `home_campaigns`, Gift Amounts, causes, how it works, promises, events, News, donate band. The old mission hero and gift cards went.
 - Donate: Gift Amounts in place of the gift cards, keeping the `gift-amounts` search anchor; its links open `#give-online` (the gift list).
-- Campaign page (`campaign_detail`): the Appeal Hero's gift card filled from the record: raised, goal, bar on `{{percent}}`, four amounts and Donate to This Campaign, each a `$page_link('donate', campaign => title)`.
+- Campaign page (`campaign_detail`): the Appeal Hero's gift card filled from the record: raised, goal, bar on `{{percent}}`, four amounts and Donate to This Campaign, each a `$page_link('donate', campaign => title)`. `pch-amounts` keeps the amounts two to a row at every width, on the home too: the block's four columns from 576 px pushed "Give $250" out of its button.
 - Campaign cards (our_work samples, `campaigns_list`, `home_campaigns`): the Campaign Cards card: title links its campaigns (sample) or its page (record), Give to This Campaign opens the donate page on the campaign.
 
 ## Where do the links go?
