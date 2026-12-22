@@ -3810,6 +3810,7 @@
     "The conference: a programme by day and track, the speakers with their talks, the venue with travel and hotels, and the sponsors.": "Konferans: gün ve oturum dizisine göre program, konuşmalarıyla konuşmacılar, ulaşım ve otelleriyle mekân ve sponsorlar.",
     "The config file could not be written.": "Yapılandırma dosyası yazılamadı.",
     "The config settings have been saved.": "Yapılandırma ayarları kaydedildi.",
+    "The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.": "Yapılandırma (data/config.php) yazılamadı. Web sunucusunun data/ klasörüne yazabildiğini ve diskin dolu olmadığını kontrol edip yeniden deneyin: veritabanı yerinde, kurulum buradan devam eder.",
     "The confirmation code has expired. Send a new code and try again.": "Onay kodunun süresi doldu. Yeni bir kod gönderip yeniden deneyin.",
     "The confirmation code is not correct.": "Onay kodu doğru değil.",
     "The congress centre seen from the quay at dusk": "Akşam karanlığında rıhtımdan görünen kongre merkezi",

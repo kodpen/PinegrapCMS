@@ -6120,16 +6120,17 @@ else {
 		if (!is_dir(dirname(CONFIG_FILE_PATH))) {
 			mkdir(dirname(CONFIG_FILE_PATH), 0755, true);
 		}
-		$handle = fopen(CONFIG_FILE_PATH, 'w');
-		if ($handle === false) {
-			exit(lang('Unable to write to config file. Please check that the data/ directory exists and is writable by the web server.'));
-		}
-		fwrite($handle, $config_data);
-		fclose($handle);
 
-		// This request included the empty config.php; OPcache would serve
-		// that copy to the next request until it revalidates.
-		pg_opcache_forget(CONFIG_FILE_PATH);
+		// Over an existing site this file holds the key its records are encrypted with: the old
+		// text stays until the new one is whole (pg_write_config_file()). The tables are in place
+		// by now and the state says so, so trying again starts here.
+		if (!pg_write_config_file($config_data)) {
+
+			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+
+			return_to_form();
+
+		}
 
 		add_install_step(lang('Wrote the configuration'), 'data/config.php');
 
