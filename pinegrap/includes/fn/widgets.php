@@ -3749,6 +3749,43 @@ function pg_sw_unread_segment_missing($segment, $read, $page_type)
     return !in_array((string)$page_type, array('catalog', 'catalog detail'), true);
 }
 
+// Whether the address segment is the name of the record a page shows, among
+// the page's $widgets (pg_sw_page_widgets()): its first record view, the one
+// the router fills, is of a form with pretty URLs on, and no catalog widget
+// beside it reads the segment. A product detail widget does (a product's
+// address), and so does a product list that opens its groups by address: the
+// list wins there. A product list whose group navigation is 'none' does not.
+// $pretty tells whether a form page has pretty URLs on;
+// pg_sw_form_pretty_urls() when null.
+function pg_sw_record_reads_segment($widgets, $pretty = null)
+{
+    $item_view = null;
+    foreach ((array)$widgets as $w) {
+        $cfg  = (isset($w['cfg']) && is_array($w['cfg'])) ? $w['cfg'] : array();
+        $type = isset($cfg['regionType']) ? (string)$cfg['regionType'] : '';
+        if ($type === 'catalog_item_view') return false;
+        // Unset or unknown is 'drill_down', as the list itself reads it.
+        if ($type === 'catalog_listing' && (!isset($cfg['group_navigation']) || $cfg['group_navigation'] !== 'none')) return false;
+        if ($type === 'form_item_view' && $item_view === null) $item_view = $cfg;
+    }
+    if ($item_view === null) return false;
+    $form_page_id = pg_sw_form_widget_form_page_id($item_view);
+    if ($form_page_id <= 0) return false;
+    return (bool)(($pretty !== null) ? $pretty($form_page_id) : pg_sw_form_pretty_urls($form_page_id));
+}
+
+// Whether a catalog widget among a page's $widgets reads the address segment
+// (a product, a product group): there is one, and the segment is not the
+// record's (pg_sw_record_reads_segment()).
+function pg_sw_catalog_reads_segment($widgets, $pretty = null)
+{
+    foreach ((array)$widgets as $w) {
+        $type = isset($w['cfg']['regionType']) ? (string)$w['cfg']['regionType'] : '';
+        if ($type === 'catalog_listing' || $type === 'catalog_item_view') return !pg_sw_record_reads_segment($widgets, $pretty);
+    }
+    return false;
+}
+
 // The record of a form a pretty address names: array('id', 'reference_code',
 // 'address_name'), or null.
 function pg_sw_record_by_address($form_page_id, $address_name)
@@ -3784,8 +3821,9 @@ function pg_sw_record_by_address($form_page_id, $address_name)
  *   page's private or membership folder and its filters let the record
  *   through.
  *
- * A page with a catalog widget keeps its segment (a product, a product
- * group), and an explicit ?r= wins over the segment.
+ * A page whose catalog widget reads the segment (a product, a product group;
+ * pg_sw_catalog_reads_segment()) keeps it, and an explicit ?r= wins over the
+ * segment.
  *
  * @return string '' when nothing more is to be done, else the address (from
  *                PATH) to send the visitor to
@@ -3799,9 +3837,10 @@ function pg_sw_route_record_address($page_id, $segment)
 
     $item_view = null;
     $lists = array();
-    foreach (pg_sw_page_widgets($page_id) as $w) {
+    $widgets = pg_sw_page_widgets($page_id);
+    if (pg_sw_catalog_reads_segment($widgets)) return '';
+    foreach ($widgets as $w) {
         $type = isset($w['cfg']['regionType']) ? (string)$w['cfg']['regionType'] : '';
-        if ($type === 'catalog_listing' || $type === 'catalog_item_view') return '';
         if ($type === 'form_item_view' && $item_view === null) $item_view = $w;
         if (in_array($type, pg_sw_form_list_types(), true)) $lists[] = $w;
     }
@@ -4159,14 +4198,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if (!$found_and_allowed && $email_record_id === 0) {
         $asked = ($reference_code !== '');
         if (!$asked && pg_sw_request_segment() !== '') {
-            $asked = true;
-            foreach (pg_sw_page_widgets(_pg_sw_current_page_id()) as $w) {
-                $type = isset($w['cfg']['regionType']) ? (string)$w['cfg']['regionType'] : '';
-                if ($type === 'catalog_listing' || $type === 'catalog_item_view') {
-                    $asked = false;
-                    break;
-                }
-            }
+            $asked = !pg_sw_catalog_reads_segment(pg_sw_page_widgets(_pg_sw_current_page_id()));
         }
         if ($asked) pg_sw_item_missing(true);
         // The bare record page (/blog-detay) asked for none: it shows only
@@ -4801,7 +4833,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 user.user_id,
                 user.user_username,
                 user.user_email,
-                FROM_UNIXTIME(user.user_timestamp) AS registered_date_and_time,
+                " . pg_site_datetime_sql('user.user_timestamp') . " AS registered_date_and_time,
                 contacts.first_name,
                 contacts.last_name,
                 contacts.image    AS avatar_image,
@@ -4926,7 +4958,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 forms.page_id,
                 forms.reference_code,
                 forms.address_name,
-                FROM_UNIXTIME(forms.submitted_timestamp) AS submitted_date_and_time,
+                " . pg_site_datetime_sql('forms.submitted_timestamp') . " AS submitted_date_and_time,
                 page.page_title AS form_name
              FROM forms
              LEFT JOIN page ON forms.page_id = page.page_id
@@ -10538,14 +10570,57 @@ function _pg_sw_calendars($cfg)
     return is_array($rows) ? $rows : array();
 }
 
-// "Çarşamba, 23 Eylül 2026" — a date the way the site's language writes it.
-// date() alone prints English day and month names whatever the site speaks.
+// Which of day and month a date() format writes first: 'day_month',
+// 'month_day', or '' for a format without both or with the year first
+// ("Y-m-d"), which says nothing of the order a written date takes. Pure.
+function _pg_sw_date_order($format)
+{
+    $format = preg_replace('/\\\\./s', '', (string)$format);
+    $day    = strcspn($format, 'dj');
+    $month  = strcspn($format, 'mnMF');
+    $year   = strcspn($format, 'yY');
+    $length = strlen($format);
+    if ($day === $length || $month === $length) return '';
+    if ($year < $day && $year < $month) return '';
+    return ($day < $month) ? 'day_month' : 'month_day';
+}
+
+// The date() pattern of a long date on a visitor's page. $locale is the date
+// format of the language a translated page is served in (pg_tr_locale()), ''
+// on the site's own: its order wins over the site's $date_format. The
+// punctuation is the language's (pg_date_pattern()), so the text matches the
+// one the booking widget takes from the browser. Two languages differ from
+// that pattern here, day first: Turkish writes the weekday last, without a
+// comma, and a language the software has no pattern for has no comma before
+// the year. Pure.
+function _pg_sw_long_date_pattern($language, $date_format, $locale = '')
+{
+    $order = _pg_sw_date_order($locale);
+    if ($order === '') $order = ($date_format === 'month_day') ? 'month_day' : 'day_month';
+    $language = (string)$language;
+    if ($order === 'day_month') {
+        if ($language === 'tr') return 'j F Y l';
+        $catalog = pg_software_language_catalog();
+        if (!isset($catalog[$language])) return 'l, j F Y';
+    }
+    return pg_date_pattern('long', $order, true, $language);
+}
+
+// "27 Aralık 2026 Pazar", "dimanche 27 décembre 2026" — a date the way the
+// page's language writes it. date() alone prints English day and month names
+// whatever the page speaks.
 function _pg_sw_long_date($timestamp)
 {
-    $day_month = (defined('DATE_FORMAT') && DATE_FORMAT === 'month_day')
-        ? pg_widget_month_name((int)date('n', $timestamp)) . ' ' . date('j', $timestamp)
-        : date('j', $timestamp) . ' ' . pg_widget_month_name((int)date('n', $timestamp));
-    return lang(date('l', $timestamp)) . ', ' . $day_month . ' ' . date('Y', $timestamp);
+    $timestamp = (int)$timestamp;
+    $pattern = _pg_sw_long_date_pattern(
+        lang(array('info' => true)),
+        defined('DATE_FORMAT') ? DATE_FORMAT : 'day_month',
+        function_exists('pg_tr_locale') ? pg_tr_locale('date') : ''
+    );
+    return strtr(date($pattern, $timestamp), array(
+        date('l', $timestamp) => lang(date('l', $timestamp)),
+        date('F', $timestamp) => pg_widget_month_name((int)date('n', $timestamp)),
+    ));
 }
 
 // A time in the site's clock (Site Settings: 12 or 24 hours), as the legacy
@@ -10567,7 +10642,7 @@ function _pg_sw_time_range($all_day, $start_ts, $end_ts)
     return $range;
 }
 
-// The whole span of an occurrence in words: "Salı, 8 Eylül 2026, 10:00 – 12:00",
+// The whole span of an occurrence in words: "8 Eylül 2026 Salı, 10:00 – 12:00",
 // or two dates for one that runs over several days. Read from the start and
 // end timestamps: get_calendar_event() moves those to the requested
 // recurrence, but its start_date / end_date stay the first occurrence's.
