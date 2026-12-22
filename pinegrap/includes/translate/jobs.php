@@ -529,13 +529,13 @@ function pg_tr_job_run_server($job_id, $budget = 20)
             break;
         }
 
-        if (!$answers && ($error !== '') && !$lasting) {
-            // Nothing came back: the quota or the network. The job stops
-            // here rather than burning through every batch with the same
-            // error; the next run picks it up again.
+        // The quota or the network, before any answer came or midway: what
+        // came is written below, the texts not reached stay waiting.
+        $passing = ($error !== '') && !$lasting;
+
+        if ($passing) {
             db("UPDATE translation_jobs SET error = '" . e(mb_substr($error, 0, 2000)) . "' WHERE id = '" . (int) $job_id . "'");
             $result['error'] = $error;
-            break;
         }
 
         // A lasting error after other texts went through (a text Google
@@ -543,6 +543,10 @@ function pg_tr_job_run_server($job_id, $budget = 20)
 
         foreach ($by_id as $id => $string) {
             if (!isset($answers[$id])) {
+                if ($passing) {
+                    continue;
+                }
+
                 pg_tr_job_item_done($job_id, $id, 'failed', ($error !== '') ? $error : 'no answer');
                 $result['failed']++;
                 continue;
@@ -557,6 +561,12 @@ function pg_tr_job_run_server($job_id, $budget = 20)
                 pg_tr_job_item_done($job_id, $id, 'failed', $accepted['error']);
                 $result['failed']++;
             }
+        }
+
+        if ($passing) {
+            // The job stops here rather than burning through every batch
+            // with the same error; the next run picks it up again.
+            break;
         }
 
         $slowest = max($slowest, microtime(true) - $batch_started);
@@ -601,13 +611,21 @@ function pg_tr_jobs_run_due($budget = 40)
     $dispatch = pg_tr_claude_dispatch();
     $summary['queue'] = $dispatch['status'];
 
-    $jobs = db_items("SELECT id FROM translation_jobs WHERE status IN ('queued', 'running') AND engine IN ('google', 'ai') ORDER BY id");
+    $jobs = db_items("SELECT id, engine FROM translation_jobs WHERE status IN ('queued', 'running') AND engine IN ('google', 'ai') ORDER BY id");
 
     if (!is_array($jobs)) {
         return $summary;
     }
 
+    // Engines that met an error in this run: the same error would meet their
+    // next job too. The other engine's jobs go on.
+    $failed_engines = array();
+
     foreach ($jobs as $row) {
+        if (isset($failed_engines[$row['engine']])) {
+            continue;
+        }
+
         $left = $budget - (microtime(true) - $started);
 
         if ($left < 2) {
@@ -619,9 +637,8 @@ function pg_tr_jobs_run_due($budget = 40)
         $summary['done'] += $result['done'];
         $summary['failed'] += $result['failed'];
 
-        if (($result['error'] !== '') && ($result['done'] === 0)) {
-            // The same error would meet the next job too.
-            break;
+        if ($result['error'] !== '') {
+            $failed_engines[$row['engine']] = true;
         }
     }
 

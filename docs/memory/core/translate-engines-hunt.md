@@ -15,7 +15,7 @@ module: translate
 - Tests: `tests/translate_engines_test.php`.
 
 ## What was read and found clean?
-- Google's batches (100 texts, 25,000 characters) keep each answer under its id; a failed batch leaves its texts failed with Google's message, other batches still count.
+- Google's batches (100 texts, 25,000 characters) keep each answer under its id; a batch that fails does not stop the others counting; what becomes of its texts: `content-translation-google-lasting-error.md`, `content-translation-passing-error.md`.
 - Google's error text carries Google's message or the HTTP status, never the key (the key goes in the address, which no error repeats).
 - `pg_tr_runs_split()` / `pg_tr_runs_join()` keep tags, tokens and edge spaces; a missing or empty run refuses the join.
 - `pg_tr_result_check()` refuses an empty answer, lost tokens and changed tags before anything is written.
