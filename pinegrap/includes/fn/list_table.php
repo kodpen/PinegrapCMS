@@ -1216,6 +1216,7 @@ function pg_list_table_texts()
         'all' => lang(array('string' => 'All {var:1} rows selected', 'vars' => array('%n'))),
         'clear' => lang('Clear selection'),
         'undo' => lang('Undo the previous selection'),
+        'hold' => lang('Press and hold a row to select more than one'),
         'sort' => lang('Sort (Shift+click adds a level)'),
         'sortBy' => lang('Sort by'),
         'ascending' => lang('Ascending'),
