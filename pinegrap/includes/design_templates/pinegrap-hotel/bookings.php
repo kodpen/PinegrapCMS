@@ -152,7 +152,7 @@ $booking_pages[] = array(
                                 $span(lang('Another stay?'), '', lang('Text')),
                             )),
                             $para(lang('Ask for other dates or another room; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -276,7 +276,7 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $guest_n
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Booking Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -437,7 +437,7 @@ $booking_widgets = array(
             $agree('ht-bk-consent', 'consent', lang('I agree that the hotel keeps these details to answer my request and prepare my stay, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The reception answers within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -456,7 +456,7 @@ $booking_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Booking request not found'), 'h3 fw-semibold mt-3'),
                             $para($booking_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -489,7 +489,7 @@ $booking_widgets = array(
                                             $para(lang('Booking Request'), 'pht-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_room, 'pht-display h3 mb-0', $bind('room')),
                                         )),
-                                        $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Stay'), '', lang('Stay'), $stay_dates(), true),

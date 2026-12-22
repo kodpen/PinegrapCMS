@@ -28,11 +28,10 @@ function _tlw_pending()
 {
 	return array(
 		'pinegrap-architecture', 'pinegrap-bakery', 'pinegrap-carrental', 'pinegrap-construction',
-		'pinegrap-coworking', 'pinegrap-dealership', 'pinegrap-ferry', 'pinegrap-florist',
-		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-hotel', 'pinegrap-market',
-		'pinegrap-museum', 'pinegrap-music', 'pinegrap-pharmacy', 'pinegrap-photo',
-		'pinegrap-planetarium', 'pinegrap-podcast', 'pinegrap-recruitment', 'pinegrap-school',
-		'pinegrap-skiresort', 'pinegrap-social', 'pinegrap-wedding', 'pinegrap-zoo',
+		'pinegrap-coworking', 'pinegrap-ferry', 'pinegrap-florist', 'pinegrap-forum',
+		'pinegrap-gallery', 'pinegrap-museum', 'pinegrap-music', 'pinegrap-pharmacy',
+		'pinegrap-photo', 'pinegrap-planetarium', 'pinegrap-podcast', 'pinegrap-recruitment',
+		'pinegrap-school', 'pinegrap-skiresort', 'pinegrap-wedding', 'pinegrap-zoo',
 	);
 }
 

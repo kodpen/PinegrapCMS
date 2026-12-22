@@ -113,7 +113,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Using a voucher'), 'pht-display h5 mb-2'),
                             $para(lang('Name the voucher\'s code in the wishes of your booking request or tell it at the reception. A voucher is valid for a year from the order and may be spent on the room, the restaurant and the spa.'), 'text-body-secondary mb-3'),
-                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -194,7 +194,7 @@ $voucher_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $ico
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($money($v['price']), 'pht-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap rounded-pill',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
