@@ -1110,6 +1110,109 @@ function pg_payment_stripe_authorize_with($order, $amount, $payment, $settings, 
         return pg_payment_failure(lang('This payment method is not available.'));
     }
 
+    // A payment this order was sent away with may have been taken though the
+    // visitor's return could not read it: it is asked about before another
+    // one is made.
+    $earlier = pg_payment_stripe_earlier_with($order, $amount, $settings, $http);
+
+    if ($earlier['answer'] !== null) {
+        return $earlier['answer'];
+    }
+
+    $answer = pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http);
+    $answer['log'] = array_merge($earlier['log'], (isset($answer['log']) && is_array($answer['log'])) ? $answer['log'] : array());
+
+    return $answer;
+}
+
+/**
+ * What became of the PaymentIntent an order still incomplete keeps from an
+ * earlier attempt (written when the visitor was sent to the bank's page).
+ *
+ * One taken, held or processing for the order's total pays the order: the
+ * visitor is not charged again. One for another total is given back, and one
+ * still waiting at the bank is cancelled, so that it cannot be paid later
+ * beside the new payment. One that was refunded, declined or cancelled, or
+ * that is not this order's, is left alone. When Stripe does not say, nothing
+ * new is charged.
+ *
+ * @param array    $order    orders row (status, transaction_id, total)
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings
+ * @param callable $http
+ * @return array answer (what authorize() answers, null to go on with a new
+ *               payment), log (lines for the activity log)
+ */
+function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
+{
+    $go_on = array('answer' => null, 'log' => array());
+    $intent_id = pg_payment_stripe_order_value($order, 'transaction_id');
+    $order_id = pg_payment_stripe_order_value($order, 'id');
+
+    if ((pg_payment_stripe_order_value($order, 'status') !== 'incomplete') || (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $intent_id) !== 1)) {
+        return $go_on;
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+
+    if (!$call['ok']) {
+        // The payment is not on this account (the keys were changed).
+        if (($call['status'] > 0) && ($call['status'] < 500)) {
+            return $go_on;
+        }
+
+        return array('answer' => pg_payment_stripe_refused($order, lang('The payment service could not be reached.'), $call['message'], $call['code'], array(
+            'payment_intent' => $intent_id,
+            'order_id'       => $order_id,
+            'amount'         => (int) pg_payment_stripe_order_value($order, 'total'),
+        )), 'log' => array());
+    }
+
+    $intent = $call['body'];
+    $status = (isset($intent['status']) && is_string($intent['status'])) ? $intent['status'] : '';
+
+    if (!isset($intent['metadata']['order_id']) || ((string) $intent['metadata']['order_id'] !== $order_id)) {
+        return $go_on;
+    }
+
+    // A refunded payment stays "succeeded" on Stripe; its charge says so.
+    $charge = (isset($intent['latest_charge']) && is_array($intent['latest_charge'])) ? $intent['latest_charge'] : array();
+
+    if (($status === 'succeeded') && (!isset($charge['amount_refunded']) || ((int) $charge['amount_refunded'] > 0) || !empty($charge['refunded']))) {
+        return $go_on;
+    }
+
+    if (in_array($status, array('succeeded', 'requires_capture', 'processing'), true)
+        && isset($intent['amount'], $intent['currency'])
+        && ((int) $intent['amount'] === pg_payment_stripe_amount($amount, $settings['currency']))
+        && (strtolower((string) $intent['currency']) === $settings['currency'])) {
+        $answer = pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $http, false);
+        $answer['log'] = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array((int) $order_id, $intent_id))));
+
+        return array('answer' => $answer, 'log' => array());
+    }
+
+    if (in_array($status, array('succeeded', 'requires_capture', 'processing', 'requires_action'), true)) {
+        $void = pg_payment_stripe_void_with($intent_id, $settings, $http);
+
+        return array('answer' => null, 'log' => $void['log']);
+    }
+
+    return $go_on;
+}
+
+/**
+ * Makes the new payment of pg_payment_stripe_authorize_with().
+ *
+ * @param array    $order
+ * @param int      $amount
+ * @param array    $payment
+ * @param array    $settings the order's own (pg_payment_stripe_order_settings())
+ * @param callable $http
+ * @return array an answer
+ */
+function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http)
+{
     // A BLIK code the checkout drew its own field for takes the place of the
     // Payment Element's token.
     if (is_array($payment) && isset($payment['blik_code']) && is_string($payment['blik_code']) && (trim($payment['blik_code']) !== '')) {
