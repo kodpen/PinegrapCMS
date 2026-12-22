@@ -18,7 +18,7 @@ module: site_photos
 ## Do the photos it finds fit?
 - Through the Kodpen API (`platform/photo-route.md`) mostly yes: looked at 2026-12-22, 14 phrases shortened as a run does, all found three photos or more and the first one fitted for 13 ("control panel" gave sound mixers).
 - On Openverse itself often not: "control room" gave cartoons, "industrial robot" no robot, "panel assembly" a known politician.
-- A stock archive's title is no good alternative text as it stands: `pg_site_photos_alt()` takes the wrapping off "Free closeup aircraft engine image".
+- Alternative text (`pg_site_photos_alt()`): only the wrapping of "Free closeup aircraft engine image" is taken off. A title that shares no word with the search stays: "Light Switch", "Beetle Buggy" and "Cake Cafe" say more than the words, "People Man" says less.
 
 ## When does a run stop searching?
 - `pg_site_photos_find()`: a band is searched until it has as many unused photos as it asks for. Words already searched for an earlier band of the page are not searched again; their next unused photos are taken.
@@ -27,7 +27,7 @@ module: site_photos
 
 ## What do the assistants get?
 - `ws_canvas_ai_photo_search()` serves the Studio's and the canvas's `find_photos` and Claude's canvas-photos route. The first page of an Openverse phrase that finds nothing takes the same shorter searches and stops at the first that finds a photo (`ws_canvas_ai_photo_first()`).
-- The answer's `q` is the words that found the photos; the next page is asked with it. A next page and Unsplash are searched as asked. The tools' texts ask for one or two common words.
+- The answer's `q` is the words that found the photos; the next page is asked with it. A next page and Unsplash are searched as asked.
 - `GET /workspace/canvas/photos` and the Artifact Canvas's Photos mode search a person's or an application's own words as they are.
 
 ## How many searches does Openverse allow?
