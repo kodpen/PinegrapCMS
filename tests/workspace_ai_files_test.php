@@ -47,6 +47,29 @@ function test_workspace_ai_file_text_cut()
 	pg_assert_same(array('text' => 'çğış', 'cut' => true), ws_ai_file_text_cut('çğışöü', 4), 'cut by characters, not bytes');
 }
 
+// A tool's answer reaches the model cut at 12,000 characters
+// (ws_ai_tool_message()), so the text is cut under that and says so: cut
+// false on a file the model saw a part of let a change write the part back
+// as the whole file.
+function test_workspace_ai_file_text_fits_the_answer()
+{
+	$answer = array('message' => 51, 'name' => 'notes.txt', 'version' => 'v1');
+	$whole = ws_ai_file_text_answer($answer, 'text', "One\nTwo");
+
+	pg_assert_same(array('message' => 51, 'name' => 'notes.txt', 'version' => 'v1', 'kind' => 'text', 'text' => "One\nTwo", 'cut' => false), $whole, 'a short file whole');
+
+	foreach (array(str_repeat('a', 15000), str_repeat("ş\t1\n", 3500), str_repeat('"q" ', 3500)) as $text) {
+		$cut = ws_ai_file_text_answer($answer, 'text', $text);
+		$told = ws_ai_tool_message('c1', $cut);
+
+		pg_assert_same(true, $cut['cut'], 'said to be cut');
+		pg_assert_contains('first part', $cut['note'], 'in words too');
+		pg_assert_false(strpos($told['content'], '…[cut]') !== false, 'and nothing is lost after it');
+		pg_assert_true(strpos($text, $cut['text']) === 0, 'the start of the file');
+		pg_assert_true(mb_strlen($told['content']) > 10000, 'as much as fits');
+	}
+}
+
 function test_workspace_ai_file_office_text()
 {
 	$sheet = ws_ai_file_office_text(array('sheets' => array(

@@ -20,8 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The characters of a file's text one read gives the model.
-define('WS_AI_FILE_TEXT_MAX', 20000);
+// The characters of JSON one tool answer may hold: ws_ai_tool_message() cuts
+// an answer at 12,000, wherever that falls, and what stood after it is lost.
+define('WS_AI_ANSWER_MAX', 11500);
 
 // The largest PDF carried as a file part, and how many one request carries.
 define('WS_AI_FILE_PDF_MAX', 4 * 1024 * 1024);
@@ -84,6 +85,60 @@ function ws_ai_file_text_cut($text, $max)
     }
 
     return array('text' => mb_substr($text, 0, (int) $max, 'UTF-8'), 'cut' => true);
+}
+
+/**
+ * How many characters of a tool's answer some data takes, as
+ * ws_ai_tool_message() writes it: JSON, so a line break or a quote counts as
+ * two. Pure.
+ *
+ * @param mixed $data
+ * @return int
+ */
+function ws_ai_answer_length($data)
+{
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+
+    return mb_strlen((string) json_encode($data, $flags), 'UTF-8');
+}
+
+/**
+ * read_file's answer with a file's text: as much of its start as one tool
+ * answer holds, cut told when the file goes on. Pure.
+ *
+ * @param array  $answer what the answer holds beside it: message, name, version
+ * @param string $kind   text or office
+ * @param string $text
+ * @return array
+ */
+function ws_ai_file_text_answer($answer, $kind, $text)
+{
+    $text = (string) $text;
+    $whole = $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
+
+    if (ws_ai_answer_length($whole) <= WS_AI_ANSWER_MAX) {
+        return $whole;
+    }
+
+    $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
+    $room = WS_AI_ANSWER_MAX - ws_ai_answer_length($cut);
+    $low = 0;
+    $high = min(mb_strlen($text, 'UTF-8'), $room);
+
+    // The longest start whose JSON fits.
+    while ($low < $high) {
+        $middle = (int) ceil(($low + $high) / 2);
+
+        if ((ws_ai_answer_length(ws_ai_file_text_cut($text, $middle)['text']) - 2) <= $room) {
+            $low = $middle;
+        } else {
+            $high = $middle - 1;
+        }
+    }
+
+    $cut['text'] = ws_ai_file_text_cut($text, $low)['text'];
+
+    return $cut;
 }
 
 /**
@@ -482,15 +537,15 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         }
     }
 
-    $cut = ws_ai_file_text_cut($text, WS_AI_FILE_TEXT_MAX);
+    $answer = ws_ai_file_text_answer($answer, $as, $text);
     ws_ai_file_read_mark($row, $state, $id);
 
     // A file read whole may be changed by propose_change (kind message_file).
-    if (!$cut['cut'] && function_exists('ws_ai_seen_record')) {
+    if (!$answer['cut'] && function_exists('ws_ai_seen_record')) {
         ws_ai_seen_record($state, 'message_file', $id);
     }
 
-    return $answer + array('kind' => $as, 'text' => $cut['text'], 'cut' => $cut['cut']);
+    return $answer;
 }
 
 /**
