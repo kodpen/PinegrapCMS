@@ -1197,7 +1197,10 @@ run(null).then(function (got) { out.same = got; return run({ task: { id: 8 } });
 	pg_assert_same(array(5), $result['other']['listed'], 'the list is told of the task that changed');
 	pg_assert_same(array(array(), array(5)), array($result['none']['drawn'], $result['none']['listed']), 'so it is with New task opened meanwhile');
 	pg_assert_same(array('No line.'), $result['unread']['failed'], 'a task that could not be read again is said');
-	pg_assert_contains("again(ctx.drawer, task.id, 'more')", workspace_task_read_test_function('head'), 'the "⋯" menu draws the page again the same way');
+	$head = workspace_task_read_test_function('head');
+
+	pg_assert_contains("again(ctx.drawer, task.id, 'more')", $head, 'the "⋯" menu draws the page again the same way');
+	pg_assert_contains('ctx.drawer.open(task.id, null, list);', $head, 'after "Duplicate" the task opens with the list it had, not with this function itself');
 }
 
 // "Save" and "Cancel" of a box carried over a drawing work on the page drawn
