@@ -297,6 +297,8 @@ function ws_channels_user_deleted($user_id, $actor_id = 0, $name = null)
         }
     }
 
+    ws_gone_mail_release($user_id, true);
+
     return count($channels);
 }
 
@@ -338,6 +340,8 @@ function ws_channels_user_left_team($user_id, $actor_id = 0, $quiet = false)
         ws_channel_gone_tell_owner($channel, $next, $actor_id, $quiet);
         $passed++;
     }
+
+    ws_gone_mail_release($user_id, false);
 
     return $passed;
 }
