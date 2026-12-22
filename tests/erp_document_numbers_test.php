@@ -91,7 +91,24 @@ function test_erp_series_refused_where_returns_hold_its_numbers()
 	);
 	pg_assert_same('', erp_series_refusal('ABC', 'PGF', $held), 'a series nobody used');
 	pg_assert_same('', erp_series_refusal('PGF', 'ABC', $held), 'and back to the store\'s own');
-	pg_assert_same('', erp_series_refusal('PGFI', 'PGF', erp_document_numbers_held(array('sales invoice PGF'))), 'a store without returns may take it');
+	pg_assert_same('', erp_series_refusal('PGFI', 'PGF', erp_document_numbers_held(array())), 'a store that issued nothing in PGF may take it');
+}
+
+// A return is numbered in its own invoice's series with an I after it, so
+// the invoices of the old series still ask for PGFI after the change.
+function test_erp_series_refused_where_returns_of_issued_invoices_would_go()
+{
+	if (defined('ERP_RETURN_SERIES')) {
+		return;
+	}
+
+	$held = erp_document_numbers_held(array('sales invoice PGF'));
+	$refusal = lang(array('string' => 'Sales invoices were issued in the series {var:1}, and their returns are numbered in {var:2}. Enter another invoice series.', 'vars' => array('PGF', 'PGFI')));
+
+	pg_assert_same($refusal, erp_series_refusal('PGFI', 'PGF', $held), 'no return is written yet');
+	pg_assert_same($refusal, erp_series_refusal('PGFI', 'ABC', $held), 'an earlier series of the store counts too');
+	pg_assert_same('', erp_series_refusal('PGFI', 'PGF', erp_document_numbers_held(array('purchase invoice PGF'))), 'purchases number their returns on their own side');
+	pg_assert_same('', erp_series_refusal('I', 'PGF', $held), 'a series of the letter alone');
 }
 
 function test_erp_series_refused_where_the_next_return_would_meet_invoices()

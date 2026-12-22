@@ -95,6 +95,16 @@ function erp_series_refusal($series, $current, $held = null)
                 : lang(array('string' => 'Purchase invoices would be numbered in the series {var:1}, but purchase returns already hold numbers in it. Enter another invoice series.', 'vars' => array($invoices)));
         }
 
+        // Invoices issued in PGF give their returns to PGFI whatever the
+        // series is now, so PGFI is taken before the first return is written.
+        // A purchase series ends in A and never meets this.
+        $returned = substr($invoices, 0, -1);
+
+        if (($direction === 'sales') && (strcasecmp($invoices, $invoices_now) !== 0) && ($returned !== '')
+            && (strcasecmp(erp_return_series($returned), $invoices) === 0) && $held('sales', 'invoice', $returned)) {
+            return lang(array('string' => 'Sales invoices were issued in the series {var:1}, and their returns are numbered in {var:2}. Enter another invoice series.', 'vars' => array($returned, $invoices)));
+        }
+
         if ((strcasecmp($returns, erp_return_series($invoices_now)) !== 0) && $held($direction, 'invoice', $returns)) {
             return ($direction === 'sales')
                 ? lang(array('string' => 'Sales returns would be numbered in the series {var:1}, but sales invoices already hold numbers in it. Enter another invoice series.', 'vars' => array($returns)))
