@@ -31,6 +31,45 @@ function test_order_reorder_lines_go_in_as_an_add_to_cart()
 
 	pg_assert_same(false, strpos($source, 'INSERT INTO order_items') !== false, 'no raw line insert');
 	pg_assert_same(false, strpos($source, 'INSERT INTO ship_tos') !== false, 'no raw recipient insert');
-	pg_assert_same(1, preg_match('/add_order_item\([^;]*calendar_event_id[^;]*recurrence_number[^;]*\);/', $source), 'each line keeps its event date');
+	pg_assert_same(1, preg_match('/add_order_item\([^;]*calendar_event_id[^;]*recurrence_number/', $source), 'each line keeps its event date');
 	pg_assert_contains('order_items.calendar_event_id', order_reorder_test_source('includes/fn/order_reorder.php'), 'the event is read from the old line');
+}
+
+// A line whose product is gone, switched off or sold out does not come back;
+// one on back order does.
+function test_order_reorder_line_sold()
+{
+	$line = array('product_id' => '5', 'enabled' => '1', 'inventory' => '1', 'inventory_quantity' => '3', 'backorder' => '0');
+
+	pg_assert_same(true, pg_order_reorder_line_sold($line), 'in stock');
+	pg_assert_same(false, pg_order_reorder_line_sold(array('product_id' => null) + $line), 'product gone');
+	pg_assert_same(false, pg_order_reorder_line_sold(array('enabled' => '0') + $line), 'switched off');
+	pg_assert_same(false, pg_order_reorder_line_sold(array('inventory_quantity' => '0') + $line), 'sold out');
+	pg_assert_same(true, pg_order_reorder_line_sold(array('inventory_quantity' => '0', 'backorder' => '1') + $line), 'back order');
+	pg_assert_same(true, pg_order_reorder_line_sold(array('inventory_quantity' => '0', 'inventory' => '0') + $line), 'stock not kept');
+}
+
+function test_order_reorder_left_message()
+{
+	pg_assert_same('', pg_order_reorder_left_message(array()), 'nothing left out');
+
+	$text = pg_order_reorder_left_message(array(
+		array('short_description' => 'Green Chair', 'product_name' => '20G'),
+		array('short_description' => null, 'product_name' => 'OLD-1'),
+		array('short_description' => 'Green Chair', 'product_name' => '20G'),
+	));
+
+	pg_assert_contains('Green Chair, OLD-1', $text, 'each product once, a gone one by its name');
+}
+
+// Before, an order none of whose products could be bought opened an empty
+// order over the cart the shopper had, under "it appears below".
+function test_order_reorder_nothing_to_order_keeps_the_cart()
+{
+	$source = order_reorder_test_source('order_history_reorder.php');
+	$refusal = strpos($source, 'if (!$lines) {');
+
+	pg_assert_true($refusal !== false, 'an empty reorder is refused');
+	pg_assert_true($refusal < strpos($source, 'INSERT INTO orders'), 'before the new order is written');
+	pg_assert_contains("\$_SESSION['ecommerce']['order_id'] = \$previous_order_id;", $source, 'and the cart rules leaving nothing give the cart back');
 }

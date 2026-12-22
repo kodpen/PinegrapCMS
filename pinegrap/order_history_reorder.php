@@ -23,6 +23,8 @@ validate_token_field();
 // An id sent as an array counts as not given (it would read as order 1).
 $old_order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
 
+$my_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+
 // get order information, with the currency its amounts were charged in
 $query =
     "SELECT
@@ -64,6 +66,27 @@ if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
 // if the order is incomplete, output error
 if ($status == 'incomplete') {
     output_error(lang('The order is incomplete. You may only reorder complete orders.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
+include_once('liveform.class.php');
+
+// The lines whose product can be ordered now, and the ones left out. When
+// nothing can be, the cart the shopper has stays as it is.
+$lines = array();
+$left_lines = array();
+
+foreach (pg_order_reorder_lines($old_order_id) as $line) {
+    if (pg_order_reorder_line_sold($line)) {
+        $lines[] = $line;
+    } else {
+        $left_lines[] = $line;
+    }
+}
+
+if (!$lines) {
+    $refused = new liveform('my_account');
+    $refused->mark_error('reorder', lang('None of these products can be ordered now.'));
+    go($my_account_url);
 }
 
 $reference_code = generate_order_reference_code();
@@ -128,6 +151,7 @@ $result = db_q($query, array(
 $new_order_id = mysqli_insert_id(db::$con);
 
 $order_switched = false;
+$previous_order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
 // if there is already an active order in this user's session, then take note of that
 if (($_SESSION['ecommerce']['order_id'] ?? '')) {
@@ -144,7 +168,7 @@ pg_market_cart_sync();
 
 // The old order's lines go in the way any product is added to a cart, at
 // today's price and shipping, on the event date they were reserved for.
-foreach (pg_order_reorder_lines($old_order_id) as $line) {
+foreach ($lines as $line) {
     $donation_amount = 0;
 
     // A donation keeps the amount given on the old order, carried from the
@@ -154,11 +178,34 @@ foreach (pg_order_reorder_lines($old_order_id) as $line) {
         $donation_amount = pg_market_cart_carried_amount_for(pg_market_cart($new_order_id), $line['old_price'], $old_order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
 
         if ($donation_amount === null) {
+            $left_lines[] = $line;
             continue;
         }
     }
 
-    add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number']);
+    // A refused line (a gift card line over its cards) is left out as well.
+    if (!add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number'])) {
+        $left_lines[] = $line;
+    }
+}
+
+pg_gift_card_quantity_refusal_take();
+
+$reorder_notices = pg_order_reorder_check();
+
+// Not one line passed the cart's rules (an event that is over or full): the
+// new cart goes and the shopper has the one they had.
+if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) $new_order_id . "'") === 0) {
+    db_q("DELETE FROM orders WHERE id = ? AND status = 'incomplete'", array((string) $new_order_id)) or output_error(lang('Query failed.'));
+    $_SESSION['ecommerce']['order_id'] = $previous_order_id;
+
+    $refused = new liveform('my_account');
+    $refused->mark_error('reorder', lang('None of these products can be ordered now.'));
+    go($my_account_url);
+}
+
+if ($left_lines) {
+    $reorder_notices[] = h(pg_order_reorder_left_message($left_lines));
 }
 
 // if visitor tracking is on, update visitor record with order information, if visitor has not already created a previous order
@@ -175,8 +222,6 @@ if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {
             AND (order_created = '0')";
     $result = db_q($query, array((string) $new_order_id, (string) $_SESSION['software']['visitor_id'])) or output_error(lang('Query failed.'));
 }
-
-include_once('liveform.class.php');
 
 // if there is a retrieve order next page set, then prepare notice for page
 if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
@@ -197,6 +242,10 @@ if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
         
         // prepare confirmation notice for next screen
         $liveform->add_notice(lang('A new order has been created, and it appears below.') . $order_switched_notice);
+
+        foreach ($reorder_notices as $reorder_notice) {
+            $liveform->add_notice($reorder_notice);
+        }
     }
     
     // send user to next page
@@ -216,5 +265,9 @@ if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
     // prepare confirmation notice for next screen
     $liveform->add_notice(lang('A new order has been created.') . $order_switched_notice);
 
-    go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
+    foreach ($reorder_notices as $reorder_notice) {
+        $liveform->add_notice($reorder_notice);
+    }
+
+    go($my_account_url);
 }
