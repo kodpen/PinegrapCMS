@@ -115,3 +115,33 @@ function test_visitor_cookies_refused_hearts_stay_hidden()
 		pg_assert_same('0 1', $out, 'state requests with cookies refused, then kept');
 	}
 }
+
+function test_visitor_cookies_refused_add_to_cart_script()
+{
+	foreach (array('src', 'min') as $kind) {
+		$out = visitor_cookies_refused_node(visitor_cookies_refused_jar() . 'var press, sent = [], said = [], done = [];
+			var keeps = false, document = jar({}, function () { return keeps; });
+			var window = { alert: function (t) { said.push(t); } };
+			var software = {}, software_path = "/", software_directory = "p";
+			var button = { data: function () { return 7; }, click: function (f) { press = f; }, fadeIn: function () {} };
+			function software_$(x) { return (typeof x === "string") ? { each: function (f) { f.call(button); } } : button; }
+			software_$.ajax = function (o) { var b = JSON.parse(o.data); sent.push(b.cookies); return { done: function (f) {
+				f(b.cookies === false ? { status: "error", code: "cookies", message: "why" } : { status: "success" }); } }; };
+			' . visitor_cookies_refused_source('add_to_cart.' . $kind . '.js') . '
+			software.add_to_cart.init({ complete: function (r) { done.push(r.status); } });
+			press(); keeps = true; press();
+			console.log(JSON.stringify([sent, said, done, document.cookie]));');
+
+		if ($out !== null) {
+			pg_assert_same('[[false,null],["why"],["error","success"],""]', $out, 'add_to_cart.' . $kind . '.js');
+		}
+	}
+}
+
+function test_visitor_cookies_refused_add_to_cart_writes_no_order()
+{
+	$source = visitor_cookies_refused_source('add_to_cart.php');
+	$refusal = strpos($source, "(\$request['cookies'] ?? null) === false) && pg_request_sent_no_cookies(\$_COOKIE)");
+	pg_assert_true($refusal !== false, 'the refusal');
+	pg_assert_true($refusal < strpos($source, 'initialize_order();'), 'before the order is written');
+}
