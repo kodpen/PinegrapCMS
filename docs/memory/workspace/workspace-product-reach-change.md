@@ -24,7 +24,7 @@ module: product_parts
 ## What is left out on purpose?
 - The record drawer draws no input for pictures, options or prices by market (`ws_quick_edit_fields()`); a bulk change skips them (columns starting `__`); no condition reads them (`ws_scheduled_record_types()`), a flow's change box writes them whole.
 - The card shows a list as one row ("3 pictures: a.jpg, …"); a separate count row with the names under Compare waits for the panel card builder.
-- Pinegrap AI's guide (`ws_ai_changes_guide()`) has no line describing these kinds yet; a record read shows their current values in shape.
+- What the assistants are told of these fields: `assistant-product-guide.md`. No tool lists the markets, so a market id is known only from the prices a product already has.
 - Bundle, stock by location, zones, order form, subscription, gift card, customs, feed and Merchant Center switches stay the product screen's.
 
 ## What guards it?
