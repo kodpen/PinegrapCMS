@@ -25,8 +25,8 @@ module: site_capability
 - Tickets are no row on the plan screen while the shop is off, as the run does not make them.
 
 ## What is left?
-- The Assistant tab's "Build the site from a description" hands over a plan without the plan screen's `kit` and `capabilities`: that run makes neither.
-- Cart, checkout, order, profile, e-mail preferences and address book of the kit have no H1; the last line names them.
+- Booking's sample services are the salon template's (haircut, manicure) for every business (#17507): `pg_site_capability_template()` takes the template's `booking` key.
+- The booking pages and their form keep the salon's words too: "Stylist", "Treatment", the patch test note.
 
 ## Tests?
 - `tests/site_capability_test.php`, `tests/site_kit_run_test.php` (`test_site_kit_run_stood_lists`), `tests/site_run_test.php` (`test_site_run_capabilities_*`).
