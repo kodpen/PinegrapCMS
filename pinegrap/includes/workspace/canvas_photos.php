@@ -7,7 +7,7 @@
  * keyless, CC0 and public domain only) and From Unsplash (where the site's
  * Unsplash access key is set up on Connections, pg_unsplash_key()). The
  * panel asks both from the browser. Here the server searches the free photos
- * through the Kodpen API (photo_search.php), and Openverse itself only while
+ * through the Kodpen API (photo_route.php), and Openverse itself only while
  * that address is away; Unsplash is asked itself. The sources are asked only
  * on their fixed hosts and with a timeout. The Unsplash key travels in the
  * Authorization header, never in an address, an answer or a log line.
@@ -554,7 +554,7 @@ function ws_canvas_photo_search_read($source, $got, $page)
  * The refusal of the Kodpen API's answer in ws_canvas_stock_refusal()'s
  * words, '' when it is usable. Pure.
  *
- * @param array $asked pg_photo_search_answer()'s
+ * @param array $asked pg_photo_route_answer()'s
  * @return string
  */
 function ws_canvas_photo_api_refusal($asked)
@@ -569,19 +569,19 @@ function ws_canvas_photo_api_refusal($asked)
  *
  * @param string        $q
  * @param int           $page
- * @param callable|null $ask pg_photo_search_page() in a test
+ * @param callable|null $ask pg_photo_route_search() in a test
  * @param callable|null $get ws_canvas_photo_get() in a test
  * @return array error, photos, more
  */
 function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_search.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
-    if (((int) $page > PG_PHOTO_SEARCH_PAGES) || (trim((string) $q) === '')) {
+    if (((int) $page > PG_PHOTO_ROUTE_PAGES) || (trim((string) $q) === '')) {
         return array('error' => '', 'photos' => array(), 'more' => false);
     }
 
-    $asked = call_user_func($ask ?? 'pg_photo_search_page', trim((string) $q), (int) $page);
+    $asked = call_user_func($ask ?? 'pg_photo_route_search', trim((string) $q), (int) $page);
 
     if ($asked['result'] === 'away') {
         return ws_canvas_photo_search_read('openverse', call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_search_url($q, $page)), $page);
@@ -591,7 +591,7 @@ function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null)
     $list = (($error === '') && is_array($asked['body']['photos'] ?? null)) ? $asked['body']['photos'] : array();
     $photos = array_values(array_filter(array_map('ws_canvas_photo_api_record', $list)));
 
-    return array('error' => $error, 'photos' => $photos, 'more' => $photos && !empty($asked['body']['more']) && ((int) $page < PG_PHOTO_SEARCH_PAGES));
+    return array('error' => $error, 'photos' => $photos, 'more' => $photos && !empty($asked['body']['more']) && ((int) $page < PG_PHOTO_ROUTE_PAGES));
 }
 
 /**
@@ -618,15 +618,15 @@ function ws_canvas_photo_search($source, $q, $page, $key)
  * found while it was.
  *
  * @param string        $id  ws_canvas_photo_openverse_id()'s
- * @param callable|null $ask pg_photo_search_use() in a test
+ * @param callable|null $ask pg_photo_route_use() in a test
  * @param callable|null $get ws_canvas_photo_get() in a test
  * @return array error, record
  */
 function ws_canvas_photo_openverse_find($id, $ask = null, $get = null)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_search.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
-    $asked = call_user_func($ask ?? 'pg_photo_search_use', 'openverse', $id);
+    $asked = call_user_func($ask ?? 'pg_photo_route_use', 'openverse', $id);
 
     if (($asked['result'] === 'away') || ($asked['result'] === 'missing')) {
         $got = call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_api() . $id . '/');

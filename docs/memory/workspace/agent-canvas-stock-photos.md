@@ -10,7 +10,7 @@ description: An agent's stock photo on a canvas (GO9 part 2, #14599): GET worksp
 - Both are MCP tools: a photo on the agent's canvas is an edit like the edit route, no own-words write nor a decision of the person (`api/api-mcp-no-tool-routes.md`).
 
 ## Where is a source offered?
-- Openverse always (CC0 and public domain only), through the Kodpen API (`platform/photo-search-route.md`). Unsplash only where `pg_unsplash_key()` is set (Connections › Unsplash, `platform/unsplash-access-key.md`); else 422 on `source`.
+- Openverse always (CC0 and public domain only), through the Kodpen API (`platform/photo-route.md`). Unsplash only where `pg_unsplash_key()` is set (Connections › Unsplash, `platform/unsplash-access-key.md`); else 422 on `source`.
 - The server asks itself only `api.openverse.org`, `api.unsplash.com` and `images.unsplash.com` over https (`ws_canvas_photo_host_allowed()`), 15 s timeout, an answer cap. The Unsplash key goes in the `Authorization: Client-ID` header, never in an address, an answer, an error text or a log line.
 - A busy source (429) or one that does not answer: 503 `service_unavailable`; a refused key says only that the source did not answer.
 

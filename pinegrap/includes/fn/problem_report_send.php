@@ -228,7 +228,7 @@ function pg_problem_report_state_path()
  *             apart from the report's own
  * feedback_id Send feedback's own installation id, 32 hex, '' until the
  *             first feedback; never the report's install_id
- * photos_id   the free photo search's own installation id (photo_search.php),
+ * photos_id   the free photo search's own installation id (photo_route.php),
  *             32 hex, '' until the first search; never one of the two above
  * photos_busy_until, photos_away_until  until when a photo search asks
  *             nothing (busy) or asks the photo source itself (away)

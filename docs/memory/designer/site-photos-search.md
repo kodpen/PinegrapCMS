@@ -16,7 +16,7 @@ module: site_photos
 - The describe prompt asks for a common two-word phrase, so most bands take one search and two at most.
 
 ## Do the photos it finds fit?
-- Through the Kodpen API (`platform/photo-search-route.md`) mostly yes: looked at 2026-12-22, 14 phrases shortened as a run does, all found three photos or more and the first one fitted for 13 ("control panel" gave sound mixers).
+- Through the Kodpen API (`platform/photo-route.md`) mostly yes: looked at 2026-12-22, 14 phrases shortened as a run does, all found three photos or more and the first one fitted for 13 ("control panel" gave sound mixers).
 - On Openverse itself often not: "control room" gave cartoons, "industrial robot" no robot, "panel assembly" a known politician.
 - A stock archive's title is no good alternative text as it stands: `pg_site_photos_alt()` takes the wrapping off "Free closeup aircraft engine image".
 

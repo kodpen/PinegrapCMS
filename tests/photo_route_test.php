@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the free photo search of the Kodpen API
- * (includes/fn/photo_search.php): what a call carries and what it leaves
+ * (includes/fn/photo_route.php): what a call carries and what it leaves
  * out, its own installation id, what each answer means, the waits kept in
  * the state file; and for the canvas's photo source over it: when Openverse
  * is asked itself and when it is not. No address is called: a stand-in
@@ -24,15 +24,15 @@ if (!defined('PG_API_ENTRY')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
 
 // A call's context: its own state file, a fixed time, a transport that takes
 // $answers in turn (the last one again) and records each call, and a sleep
 // that only records.
-function photo_search_test_context(array $answers, array &$calls, array &$slept = array())
+function photo_route_test_context(array $answers, array &$calls, array &$slept = array())
 {
-	$path = sys_get_temp_dir() . '/pg_photo_search_test_' . bin2hex(random_bytes(6)) . '.json';
+	$path = sys_get_temp_dir() . '/pg_photo_route_test_' . bin2hex(random_bytes(6)) . '.json';
 	register_shutdown_function(function () use ($path) {
 		@unlink($path);
 	});
@@ -55,7 +55,7 @@ function photo_search_test_context(array $answers, array &$calls, array &$slept 
 }
 
 // A photo as the API answers it.
-function photo_search_test_photo(array $over = array())
+function photo_route_test_photo(array $over = array())
 {
 	return $over + array(
 		'source' => 'openverse', 'source_name' => 'Openverse', 'id' => '43db44dd-1890-460e-8d92-89958980d8da',
@@ -70,10 +70,10 @@ function photo_search_test_photo(array $over = array())
  * What goes out: the words, who picks and the page; the installation id and
  * the version. Never the site, a key or a cookie.
  */
-function test_photo_search_request()
+function test_photo_route_request()
 {
 	$calls = array();
-	$read = pg_photo_search_page('control room', 2, photo_search_test_context(array(array('status' => 200, 'body' => '{"photos":[],"more":false}')), $calls));
+	$read = pg_photo_route_search('control room', 2, photo_route_test_context(array(array('status' => 200, 'body' => '{"photos":[],"more":false}')), $calls));
 
 	pg_assert_same('ok', $read['result']);
 	pg_assert_same('POST', $calls[0]['method'], 'the words are in no address');
@@ -88,25 +88,25 @@ function test_photo_search_request()
 	pg_assert_same(array('Pinegrap/2026.11.0', 12, 0), array($options['user_agent'], $options['timeout'], $options['follow']));
 
 	$calls = array();
-	pg_photo_search_page(str_repeat('ş', 250), 1, photo_search_test_context(array(array('status' => 200, 'body' => '{}')), $calls));
+	pg_photo_route_search(str_repeat('ş', 250), 1, photo_route_test_context(array(array('status' => 200, 'body' => '{}')), $calls));
 	pg_assert_same(200, mb_strlen(json_decode($calls[0]['options']['body'], true)['q']), 'the words are cut to what it takes');
 
 	$calls = array();
-	pg_photo_search_use('openverse', 'abc', photo_search_test_context(array(array('status' => 200, 'body' => '{"photo":{}}')), $calls));
+	pg_photo_route_use('openverse', 'abc', photo_route_test_context(array(array('status' => 200, 'body' => '{"photo":{}}')), $calls));
 	pg_assert_same(array('source' => 'openverse', 'id' => 'abc'), json_decode($calls[0]['options']['body'], true));
 }
 
 /**
  * The installation id is made once, for photo searches alone.
  */
-function test_photo_search_own_installation_id()
+function test_photo_route_own_installation_id()
 {
 	$calls = array();
-	$context = photo_search_test_context(array(array('status' => 200, 'body' => '{"photos":[]}')), $calls);
+	$context = photo_route_test_context(array(array('status' => 200, 'body' => '{"photos":[]}')), $calls);
 	pg_problem_report_state_write(array('install_id' => str_repeat('a', 32), 'feedback_id' => str_repeat('b', 32), 'last_sent' => 5), $context['path']);
 
-	pg_photo_search_page('a', 1, $context);
-	pg_photo_search_page('b', 1, $context);
+	pg_photo_route_search('a', 1, $context);
+	pg_photo_route_search('b', 1, $context);
 	$state = pg_problem_report_state_read($context['path']);
 
 	pg_assert_same($calls[0]['options']['headers'][2], $calls[1]['options']['headers'][2], 'the same id on the next search');
@@ -119,13 +119,13 @@ function test_photo_search_own_installation_id()
 /**
  * What each answer means.
  */
-function test_photo_search_answers()
+function test_photo_route_answers()
 {
 	$problem = function ($status, $code, $headers = '') {
 		return array('status' => $status, 'body' => json_encode(array('code' => $code)), 'content_type' => 'application/problem+json', 'headers' => $headers);
 	};
 	$read = function ($answer) {
-		$read = pg_photo_search_answer($answer, 1766000000);
+		$read = pg_photo_route_answer($answer, 1766000000);
 
 		return array($read['result'], $read['wait']);
 	};
@@ -147,38 +147,57 @@ function test_photo_search_answers()
 }
 
 /**
+ * A call refused for its form is the software's fault and is logged; a
+ * refusal of the installation or a broken server is not.
+ */
+function test_photo_route_fault_logged()
+{
+	foreach (array(422 => array('422 invalid'), 413 => array('413 invalid'), 403 => array(), 500 => array(), 404 => array()) as $status => $expected) {
+		$calls = array();
+		$log = array();
+		$context = photo_route_test_context(array(array('status' => $status, 'body' => '{"code":"invalid"}', 'content_type' => 'application/problem+json')), $calls);
+		pg_photo_route_search('a', 1, $context + array('log' => function ($fault) use (&$log) {
+			$log[] = $fault;
+		}));
+		pg_assert_same($expected, $log, 'status ' . $status);
+	}
+
+	pg_assert_contains("log_activity(", pg_test_function_source('pg_photo_route_log'));
+}
+
+/**
  * A wait is kept: the next calls ask nothing until it ends. A wait of a few
  * seconds is waited out once.
  */
-function test_photo_search_waits()
+function test_photo_route_waits()
 {
 	foreach (array(429 => 'busy', 503 => 'away') as $status => $result) {
 		$calls = array();
 		$slept = array();
-		$context = photo_search_test_context(array(array('status' => $status, 'headers' => "Retry-After: 600\r\n"), array('status' => 200, 'body' => '{"photos":[]}')), $calls, $slept);
-		pg_assert_same($result, pg_photo_search_page('a', 1, $context)['result']);
-		pg_assert_same($result, pg_photo_search_page('b', 1, array('now' => $context['now'] + 599) + $context)['result']);
-		pg_assert_same($result, pg_photo_search_use('openverse', 'x', $context)['result'], 'the other call too');
+		$context = photo_route_test_context(array(array('status' => $status, 'headers' => "Retry-After: 600\r\n"), array('status' => 200, 'body' => '{"photos":[]}')), $calls, $slept);
+		pg_assert_same($result, pg_photo_route_search('a', 1, $context)['result']);
+		pg_assert_same($result, pg_photo_route_search('b', 1, array('now' => $context['now'] + 599) + $context)['result']);
+		pg_assert_same($result, pg_photo_route_use('openverse', 'x', $context)['result'], 'the other call too');
 		pg_assert_same(1, count($calls), 'nothing is asked while it lasts');
-		pg_assert_same('ok', pg_photo_search_page('b', 1, array('now' => $context['now'] + 600) + $context)['result'], 'asked again after it');
+		pg_assert_same('ok', pg_photo_route_search('b', 1, array('now' => $context['now'] + 600) + $context)['result'], 'asked again after it');
 		pg_assert_same(array(), $slept);
 	}
 
 	$calls = array();
 	$slept = array();
-	$context = photo_search_test_context(array(array('status' => 429, 'headers' => "Retry-After: 5\r\n"), array('status' => 200, 'body' => '{"photos":[]}')), $calls, $slept);
-	pg_assert_same('ok', pg_photo_search_page('a', 1, $context)['result'], 'a short wait is waited out');
+	$context = photo_route_test_context(array(array('status' => 429, 'headers' => "Retry-After: 5\r\n"), array('status' => 200, 'body' => '{"photos":[]}')), $calls, $slept);
+	pg_assert_same('ok', pg_photo_route_search('a', 1, $context)['result'], 'a short wait is waited out');
 	pg_assert_same(array(array(5), 2), array($slept, count($calls)));
 
 	$calls = array();
 	$slept = array();
-	$context = photo_search_test_context(array(array('status' => 429, 'headers' => "Retry-After: 5\r\n")), $calls, $slept);
-	pg_assert_same('busy', pg_photo_search_page('a', 1, $context)['result']);
+	$context = photo_route_test_context(array(array('status' => 429, 'headers' => "Retry-After: 5\r\n")), $calls, $slept);
+	pg_assert_same('busy', pg_photo_route_search('a', 1, $context)['result']);
 	pg_assert_same(array(array(5), 2), array($slept, count($calls)), 'once, not for ever');
 
 	$calls = array();
-	$context = photo_search_test_context(array(array('status' => 200)), $calls);
-	pg_assert_same('away', pg_photo_search_page('a', 1, array('url' => '') + $context)['result'], 'no address: nothing is called');
+	$context = photo_route_test_context(array(array('status' => 200)), $calls);
+	pg_assert_same('away', pg_photo_route_search('a', 1, array('url' => '') + $context)['result'], 'no address: nothing is called');
 	pg_assert_same(0, count($calls));
 }
 
@@ -187,16 +206,16 @@ function test_photo_search_waits()
  * site keeps a copy of without a credit; its picture is read from Openverse's
  * own address, never from one the answer names.
  */
-function test_photo_search_record()
+function test_photo_route_record()
 {
-	$record = ws_canvas_photo_api_record(photo_search_test_photo());
+	$record = ws_canvas_photo_api_record(photo_route_test_photo());
 	pg_assert_same('43db44dd-1890-460e-8d92-89958980d8da', $record['id']);
 	pg_assert_same('https://api.openverse.org/v1/images/43db44dd-1890-460e-8d92-89958980d8da/thumb/?full_size=true', $record['full']);
 	pg_assert_same(array('Control room desk', 'Ada', 'https://example.com/ada', 'cc0', 'https://example.com/photo', 1600, 900),
 		array($record['title'], $record['creator'], $record['creatorUrl'], $record['license'], $record['page'], $record['width'], $record['height']));
 
 	foreach (array(array('source' => 'elsewhere'), array('keep' => 'link'), array('keep' => 'later'), array('credit_required' => true), array('license' => 'by'), array('id' => '12')) as $over) {
-		pg_assert_same(null, ws_canvas_photo_api_record(photo_search_test_photo($over)), json_encode($over));
+		pg_assert_same(null, ws_canvas_photo_api_record(photo_route_test_photo($over)), json_encode($over));
 	}
 
 	pg_assert_same(null, ws_canvas_photo_api_record(null));
@@ -205,7 +224,7 @@ function test_photo_search_record()
 /**
  * Openverse is asked itself only while the address is away.
  */
-function test_photo_search_source_itself()
+function test_photo_route_source_itself()
 {
 	$asked = array();
 	$get = function ($url) use (&$asked) {
@@ -218,7 +237,7 @@ function test_photo_search_source_itself()
 			return array('result' => $result, 'wait' => 0, 'body' => $body);
 		};
 	};
-	$photos = array(photo_search_test_photo(array('source' => 'elsewhere')), photo_search_test_photo());
+	$photos = array(photo_route_test_photo(array('source' => 'elsewhere')), photo_route_test_photo());
 
 	$found = ws_canvas_photo_openverse_search('control room', 1, $answer('ok', array('photos' => $photos, 'more' => true)), $get);
 	pg_assert_same(array('', 1, true), array($found['error'], count($found['photos']), $found['more']));
@@ -241,7 +260,7 @@ function test_photo_search_source_itself()
  * A photo read again to be placed: from the address, and from Openverse
  * itself while it is away or does not know the photo.
  */
-function test_photo_search_one_photo()
+function test_photo_route_one_photo()
 {
 	$id = '43db44dd-1890-460e-8d92-89958980d8da';
 	$asked = 0;
@@ -259,9 +278,9 @@ function test_photo_search_one_photo()
 		};
 	};
 
-	$found = ws_canvas_photo_openverse_find($id, $answer('ok', array('photo' => photo_search_test_photo())), $get);
+	$found = ws_canvas_photo_openverse_find($id, $answer('ok', array('photo' => photo_route_test_photo())), $get);
 	pg_assert_same(array('', 'Control room desk'), array($found['error'], $found['record']['title']));
-	pg_assert_same('missing', ws_canvas_photo_openverse_find($id, $answer('ok', array('photo' => photo_search_test_photo(array('id' => '99e0e9b0-ab76-40bb-9683-0f0cc3e46760')))), $get)['error'], 'another photo than the one asked');
+	pg_assert_same('missing', ws_canvas_photo_openverse_find($id, $answer('ok', array('photo' => photo_route_test_photo(array('id' => '99e0e9b0-ab76-40bb-9683-0f0cc3e46760')))), $get)['error'], 'another photo than the one asked');
 	pg_assert_same('busy', ws_canvas_photo_openverse_find($id, $answer('busy'), $get)['error']);
 	pg_assert_same('down', ws_canvas_photo_openverse_find($id, $answer('down'), $get)['error']);
 	pg_assert_same(0, $asked);
@@ -279,12 +298,12 @@ function test_photo_search_one_photo()
 /**
  * Both ways of the source go through it, and the Privacy centre lists it.
  */
-function test_photo_search_wiring()
+function test_photo_route_wiring()
 {
 	pg_assert_contains('ws_canvas_photo_openverse_search($q, $page)', pg_test_function_source('ws_canvas_photo_search'));
 	pg_assert_contains('ws_canvas_photo_openverse_find($id)', pg_test_function_source('ws_canvas_photo_find'));
 
-	$row = pg_photo_search_transfer();
+	$row = pg_photo_route_transfer();
 	pg_assert_same(array('TR', array(), false, true), array($row['country'], $row['data'], $row['personal'], $row['listed']));
-	pg_assert_contains("\$transfers['photo_search'] = pg_photo_search_transfer();", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_inventory.php'));
+	pg_assert_contains("\$transfers['photo_route'] = pg_photo_route_transfer();", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_inventory.php'));
 }

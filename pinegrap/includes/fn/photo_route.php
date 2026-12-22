@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The free photo search of the Kodpen API (/photos/search, /photos/use): the
- * searches the software makes itself, for a "Describe it" run, the
+ * The photos route of the Kodpen API (/photos/search, /photos/use): the free
+ * photo searches the software makes itself, for a "Describe it" run, the
  * assistants' find_photos and the canvas photo routes. No key ships in the
  * software, and a photo source gives a caller without one few searches a
  * day; this address answers with the photos instead.
@@ -13,7 +13,7 @@
  * data/problem_report.json apart from the problem report's and Send
  * feedback's. It names no site, no person and no licence key.
  *
- * What the caller does by the answer (pg_photo_search_answer()): "away" is
+ * What the caller does by the answer (pg_photo_route_answer()): "away" is
  * the one that lets it ask the photo source itself; "busy" does not, as the
  * wait asked for would be passed by. Both are remembered for a while, so
  * the searches after it lose no time on the address.
@@ -32,19 +32,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
 /** The most seconds the address is left alone, however long a wait it names. */
-define('PG_PHOTO_SEARCH_HOLD', 3600);
+define('PG_PHOTO_ROUTE_HOLD', 3600);
 
 /** The seconds it is left alone when it did not answer or is not there. */
-define('PG_PHOTO_SEARCH_PAUSE', 300);
+define('PG_PHOTO_ROUTE_PAUSE', 300);
 
 /** The longest wait, in seconds, that is waited out at once. */
-define('PG_PHOTO_SEARCH_SOON', 5);
+define('PG_PHOTO_ROUTE_SOON', 5);
 
 /** The last page a search takes. */
-define('PG_PHOTO_SEARCH_PAGES', 25);
+define('PG_PHOTO_ROUTE_PAGES', 25);
 
 /** The most letters the words may have. */
-define('PG_PHOTO_SEARCH_WORDS', 200);
+define('PG_PHOTO_ROUTE_WORDS', 200);
 
 /**
  * pg_curl_run()'s options of a call. Not pg_vendor_api_options(): that one
@@ -55,7 +55,7 @@ define('PG_PHOTO_SEARCH_WORDS', 200);
  * @param string $version pg_vendor_api_version()
  * @return array
  */
-function pg_photo_search_options($id, $body, $version)
+function pg_photo_route_options($id, $body, $version)
 {
     return array(
         'body'             => (string) $body,
@@ -81,18 +81,21 @@ function pg_photo_search_options($id, $body, $version)
  * busy    429: nothing is asked before the wait ends, the source neither.
  * away    503, a 404 of an address that is not there, or no answer at all:
  *         the photo source may be asked itself meanwhile.
- * down    anything else (a refusal, a broken answer).
+ * down    anything else (a refusal, a broken answer); fault names a 400, 413
+ *         or 422, which say the software built the call wrong.
  *
  * @param array $answer pg_curl_run()'s: status (0 for none), headers, body,
  *                      content_type
  * @param int   $now
- * @return array result, wait (seconds, 0 for none), body
+ * @return array result, wait (seconds, 0 for none), body, fault ('' for none)
  */
-function pg_photo_search_answer(array $answer, $now)
+function pg_photo_route_answer(array $answer, $now)
 {
     $status = (int) ($answer['status'] ?? 0);
-    $read = function ($result, $wait = 0, $body = array()) {
-        return array('result' => $result, 'wait' => $wait, 'body' => $body);
+    $problem = pg_vendor_api_problem($answer);
+    $code = is_array($problem) ? $problem['code'] : '';
+    $read = function ($result, $wait = 0, $body = array(), $fault = '') {
+        return array('result' => $result, 'wait' => $wait, 'body' => $body, 'fault' => $fault);
     };
 
     if ($status === 200) {
@@ -102,16 +105,18 @@ function pg_photo_search_answer(array $answer, $now)
     }
 
     if (($status === 429) || ($status === 503)) {
-        return $read(($status === 429) ? 'busy' : 'away', min(PG_PHOTO_SEARCH_HOLD, pg_problem_report_retry_after($answer['headers'] ?? '', $now)));
+        return $read(($status === 429) ? 'busy' : 'away', min(PG_PHOTO_ROUTE_HOLD, pg_problem_report_retry_after($answer['headers'] ?? '', $now)));
     }
 
     if ($status === 404) {
-        $problem = pg_vendor_api_problem($answer);
-
-        return (is_array($problem) && ($problem['code'] === 'photo_not_found')) ? $read('missing') : $read('away', PG_PHOTO_SEARCH_PAUSE);
+        return ($code === 'photo_not_found') ? $read('missing') : $read('away', PG_PHOTO_ROUTE_PAUSE);
     }
 
-    return ($status === 0) ? $read('away', PG_PHOTO_SEARCH_PAUSE) : $read('down');
+    if (in_array($status, array(400, 413, 422), true)) {
+        return $read('down', 0, array(), trim($status . ' ' . $code));
+    }
+
+    return ($status === 0) ? $read('away', PG_PHOTO_ROUTE_PAUSE) : $read('down');
 }
 
 /**
@@ -124,10 +129,10 @@ function pg_photo_search_answer(array $answer, $now)
  * @param array  $context (all optional) now; path (the state file); url;
  *                        version; transport (function ($method, $url,
  *                        $options), pg_curl_run()'s answer); sleep (function
- *                        (seconds))
- * @return array pg_photo_search_answer()'s
+ *                        (seconds)); log (function (text))
+ * @return array pg_photo_route_answer()'s
  */
-function pg_photo_search_call($path, array $body, array $context = array())
+function pg_photo_route_call($path, array $body, array $context = array())
 {
     $now = (int) ($context['now'] ?? time());
     $file = (string) ($context['path'] ?? pg_problem_report_state_path());
@@ -135,7 +140,7 @@ function pg_photo_search_call($path, array $body, array $context = array())
 
     foreach (array('busy' => 'photos_busy_until', 'away' => 'photos_away_until') as $result => $key) {
         if ($state[$key] > $now) {
-            return array('result' => $result, 'wait' => $state[$key] - $now, 'body' => array());
+            return array('result' => $result, 'wait' => $state[$key] - $now, 'body' => array(), 'fault' => '');
         }
     }
 
@@ -143,7 +148,7 @@ function pg_photo_search_call($path, array $body, array $context = array())
     $json = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     if (($url === '') || !is_string($json)) {
-        return array('result' => ($url === '') ? 'away' : 'down', 'wait' => 0, 'body' => array());
+        return array('result' => ($url === '') ? 'away' : 'down', 'wait' => 0, 'body' => array(), 'fault' => '');
     }
 
     if ($state['photos_id'] === '') {
@@ -151,17 +156,21 @@ function pg_photo_search_call($path, array $body, array $context = array())
         pg_problem_report_state_write($state, $file);
     }
 
-    $options = pg_photo_search_options($state['photos_id'], $json, (string) ($context['version'] ?? pg_vendor_api_version()));
+    $options = pg_photo_route_options($state['photos_id'], $json, (string) ($context['version'] ?? pg_vendor_api_version()));
     $ask = function () use ($context, $url, $options, $now) {
         $answer = isset($context['transport']) ? call_user_func($context['transport'], 'POST', $url, $options) : pg_curl_run('POST', $url, $options);
 
-        return pg_photo_search_answer(is_array($answer) ? $answer : array(), $now);
+        return pg_photo_route_answer(is_array($answer) ? $answer : array(), $now);
     };
     $read = $ask();
 
-    if (($read['result'] === 'busy') && ($read['wait'] <= PG_PHOTO_SEARCH_SOON)) {
+    if (($read['result'] === 'busy') && ($read['wait'] <= PG_PHOTO_ROUTE_SOON)) {
         call_user_func($context['sleep'] ?? 'sleep', $read['wait']);
         $read = $ask();
+    }
+
+    if ($read['fault'] !== '') {
+        call_user_func($context['log'] ?? 'pg_photo_route_log', $read['fault']);
     }
 
     if ($read['wait'] > 0) {
@@ -175,16 +184,33 @@ function pg_photo_search_call($path, array $body, array $context = array())
 }
 
 /**
+ * A call the route refused for its form, in the Site Log: once a request,
+ * as the next words would be refused the same way.
+ *
+ * @param string $fault the status and the answer's code
+ * @return void
+ */
+function pg_photo_route_log($fault)
+{
+    static $logged = false;
+
+    if (!$logged) {
+        $logged = true;
+        log_activity(lang(array('string' => 'The Kodpen API refused a free photo search: {var:1}', 'vars' => array($fault))), 'SYSTEM');
+    }
+}
+
+/**
  * A page of free photos for software that picks one itself.
  *
  * @param string $q
- * @param int    $page 1 to PG_PHOTO_SEARCH_PAGES
- * @param array  $context pg_photo_search_call()'s
- * @return array pg_photo_search_answer()'s; the body has photos and more
+ * @param int    $page 1 to PG_PHOTO_ROUTE_PAGES
+ * @param array  $context pg_photo_route_call()'s
+ * @return array pg_photo_route_answer()'s; the body has photos and more
  */
-function pg_photo_search_page($q, $page, array $context = array())
+function pg_photo_route_search($q, $page, array $context = array())
 {
-    return pg_photo_search_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_SEARCH_WORDS), 'chooser' => 'assistant', 'page' => (int) $page), $context);
+    return pg_photo_route_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_ROUTE_WORDS), 'chooser' => 'assistant', 'page' => (int) $page), $context);
 }
 
 /**
@@ -192,12 +218,12 @@ function pg_photo_search_page($q, $page, array $context = array())
  *
  * @param string $source
  * @param string $id
- * @param array  $context pg_photo_search_call()'s
- * @return array pg_photo_search_answer()'s; the body has photo
+ * @param array  $context pg_photo_route_call()'s
+ * @return array pg_photo_route_answer()'s; the body has photo
  */
-function pg_photo_search_use($source, $id, array $context = array())
+function pg_photo_route_use($source, $id, array $context = array())
 {
-    return pg_photo_search_call('/photos/use', array('source' => (string) $source, 'id' => (string) $id), $context);
+    return pg_photo_route_call('/photos/use', array('source' => (string) $source, 'id' => (string) $id), $context);
 }
 
 /**
@@ -206,7 +232,7 @@ function pg_photo_search_use($source, $id, array $context = array())
  *
  * @return array
  */
-function pg_photo_search_transfer()
+function pg_photo_route_transfer()
 {
     return array(
         'name'     => 'Pinegrap photo search',
