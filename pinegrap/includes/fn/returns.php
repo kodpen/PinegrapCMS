@@ -3962,7 +3962,8 @@ function pg_return_erp_hand_off($user, $erp_on = null)
  * return invoice will carry.
  *
  * @param array $return pg_return_load()
- * @return array|null order (id, order_number, status, payment_method),
+ * @return array|null order (id, order_number, status, payment_method,
+ *                    charged_currency),
  *                    refunded, remaining (payment money not refunded yet),
  *                    gift_card_owed (what gift cards and store credit paid
  *                    that is not given back yet), credit_remaining (the two
@@ -4060,6 +4061,8 @@ function pg_return_refund_plan($return)
             'order_number'   => ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) (int) $order['id'],
             'status'         => $status,
             'payment_method' => (string) $order['payment_method'],
+            // What the refund's amounts are named in (pg_return_money_text()).
+            'charged_currency' => isset($order['charged_currency']) ? (string) $order['charged_currency'] : '',
         ),
         'refunded'     => $refunded,
         'remaining'        => $remaining,

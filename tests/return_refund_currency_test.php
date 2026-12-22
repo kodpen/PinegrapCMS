@@ -120,3 +120,13 @@ function test_return_refund_screens_name_the_order_currency()
 	pg_assert_contains("h(pg_return_money_text(\$line['price'], \$order ? \$order : null))", $screen, 'the line price');
 	pg_assert_true(strpos($screen, 'prepare_amount(') === false, 'View Return prints no amount under the base symbol alone');
 }
+
+// The plan's order is a cut-down row: without the currency in it every
+// amount named with it read as base money, though the row was passed on.
+function test_return_refund_plan_keeps_the_order_currency()
+{
+	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$plan = pg_test_return_refund_currency_body($returns, 'function pg_return_refund_plan(');
+
+	pg_assert_contains("'charged_currency' => isset(\$order['charged_currency']) ? (string) \$order['charged_currency'] : ''", $plan, 'the order of the plan');
+}

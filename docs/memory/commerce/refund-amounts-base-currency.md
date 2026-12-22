@@ -16,7 +16,8 @@ description: Refund and cancel amounts on the dashboard 'To refund' lane, the or
 - The gift card notice after the order screen's cancel, the orders list's row Cancel (`cancel_order.php`) and bulk Cancel Selected (`pg_order_bulk_cancel_refunds()`'s `gift_card_amount`) are in base money: each order's part at its rate, `pg_order_gift_card_owed_base()`, so orders in different currencies add up (PR #17079).
 - Returns (`includes/fn/returns.php`, `view_return.php`): a return's refund is in the order's charged currency, so `pg_return_money_text($cents, $order)` names it with `pg_order_money()`.
 - That covers the customer's "Your refund was made" mail, the View Return Payment Refund card, Refunded row and line prices, the refund notices (`pg_return_refund()`'s `amount_text`), the "can give back at most" error and the refund log line.
-- The lines of an unclear or refused refund too: `pg_return_refund_unclear_lines()` and `pg_return_refund_refused_line()` take the order's row, not its number (#17549).
+- The lines of an unclear or refused refund too: `pg_return_refund_unclear_lines()` and `pg_return_refund_refused_line()` take the order's row (#17549).
+- `pg_return_refund_plan()`'s `order` is a cut-down row; it must hold `charged_currency`, or all of these read as base money.
 - The order screen's notice after "Give it as store credit" names the refund with the order and the credit in base; PayTR's refund log line writes the order's currency code after the figure.
 - Store credit stays base and is named without the order. Before, a €50 market order's refund mail read ₺50,00 (tests/return_refund_currency_test.php).
 - Personal data export, the PDF summary's Orders table (`_pg_privacy_export_order_currency()`, `includes/fn/privacy_export.php`): the total carries `BASE_CURRENCY_CODE`, or `currency_code` on a marketplace order. Before, it printed `currency_code` for every order (#7148, `tests/privacy_export_test.php`).
