@@ -1263,8 +1263,30 @@ function pg_signin_identities($user_id)
 }
 
 /**
+ * Whether a way to sign in is left without one provider: the account's own
+ * password (algorithm 3 means none), or another connected provider that is
+ * on. One that is turned off or whose application is incomplete signs nobody
+ * in, so it does not count. Pure.
+ *
+ * @param int    $password_algo user.user_password_algo
+ * @param array  $connected     provider keys the account is connected to
+ * @param array  $enabled       provider keys that sign people in now
+ * @param string $without       the provider key left out
+ * @return bool
+ */
+function pg_signin_other_way_in($password_algo, $connected, $enabled, $without)
+{
+    if ((int) $password_algo !== 3) {
+        return true;
+    }
+
+    return count(array_diff(array_intersect((array) $connected, (array) $enabled), array((string) $without))) > 0;
+}
+
+/**
  * Whether an account keeps a way to sign in without one of its sign-in
- * methods: its own password, Google, or another provider.
+ * methods: its own password, Google, or another provider, each only while it
+ * works on this site (pg_signin_other_way_in()).
  *
  * @param int    $user_id
  * @param string $without 'google' or a provider key
@@ -1278,22 +1300,14 @@ function pg_signin_can_remove($user_id, $without)
         return false;
     }
 
-    if ((int) $row['user_password_algo'] !== 3) {
-        return true;
-    }
+    $connected = array_map('strval', array_keys(pg_signin_identities($user_id)));
 
     // A Google link 10.75 has not moved yet is a way in too.
-    if (($without !== 'google') && ((string) $row['user_google_id'] !== '')) {
-        return true;
+    if ((string) $row['user_google_id'] !== '') {
+        $connected[] = 'google';
     }
 
-    foreach (array_keys(pg_signin_identities($user_id)) as $provider_key) {
-        if ($provider_key !== $without) {
-            return true;
-        }
-    }
-
-    return false;
+    return pg_signin_other_way_in($row['user_password_algo'], $connected, array_filter($connected, 'pg_signin_enabled'), $without);
 }
 
 /**
@@ -1348,6 +1362,38 @@ function pg_signin_identities_forget($user_id)
     if (pg_signin_schema_ready() && ((int) $user_id > 0)) {
         db("DELETE FROM user_identities WHERE user_id = '" . (int) $user_id . "'");
     }
+}
+
+/**
+ * The designed page that carries the membership widget, '' when the site has
+ * a page of the classic type (membership_entrance.php draws it), when it has
+ * neither, or when the visitor is kept off the site's pages.
+ *
+ * @return string
+ */
+function pg_signin_membership_page_url()
+{
+    if (pg_page_type_screen_kept_to_panel() || (pg_page_type_live_row('membership entrance') !== null)) {
+        return '';
+    }
+
+    return pg_sw_page_type_widget_url('membership entrance');
+}
+
+/**
+ * Where a provider sign-in nobody matched is handed over to prove its
+ * membership: the designed membership page, whose widget reads the pending
+ * record as the classic screen does, else the classic screen.
+ *
+ * @param string $page_url pg_signin_membership_page_url()
+ * @param string $script   the path of membership_entrance.php
+ * @param string $send_to
+ * @return string
+ */
+function pg_signin_membership_landing($page_url, $script, $send_to)
+{
+    return (((string) $page_url !== '') ? (string) $page_url : (string) $script)
+        . (((string) $send_to !== '') ? ('?send_to=' . urlencode((string) $send_to)) : '');
 }
 
 /**
@@ -1609,7 +1655,9 @@ function pg_signin_finish($params)
     $key = $result['provider'];
     $app = pg_signin_app($key);
 
-    if (!isset($providers[$key]) || !pg_signin_app_ready($providers[$key], $app)) {
+    // Asked again: the provider may have been turned off while the visitor
+    // was there.
+    if (!isset($providers[$key]) || !pg_signin_app_ready($providers[$key], $app) || !pg_signin_enabled($key)) {
         return $fail(lang('This sign-in is not available.'));
     }
 
@@ -2228,6 +2276,52 @@ function pg_signin_address_tie_notice($label, $send_to)
 }
 
 /**
+ * Remembers that this session's provider sign-in opened an account, so the
+ * operator's notice of a new member is sent when that account is signed in:
+ * a second step or the device question ends the request before that.
+ *
+ * @param int $user_id
+ */
+function pg_signin_opened_mark($user_id)
+{
+    $_SESSION['software']['signin_opened'] = (int) $user_id;
+}
+
+/**
+ * Whether the account signing in now is the one this session's provider
+ * sign-in opened. Answers true once.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_signin_opened_take($user_id)
+{
+    $opened = (int) ($_SESSION['software']['signin_opened'] ?? 0);
+
+    if (($opened <= 0) || ($opened !== (int) $user_id)) {
+        return false;
+    }
+
+    unset($_SESSION['software']['signin_opened']);
+
+    return true;
+}
+
+/**
+ * Sends the operator's notice of a new member for an account a provider
+ * sign-in opened. Called after pg_session_sign_in() by every screen that
+ * completes a sign-in: the notice names the signed-in account.
+ *
+ * @param int $user_id
+ */
+function pg_signin_opened_notice($user_id)
+{
+    if (pg_signin_opened_take($user_id)) {
+        pg_member_registration_notice();
+    }
+}
+
+/**
  * Opens a member account for a sign-in nobody here matched, the way the
  * Google sign-in does: an address-book record in the registration group, a
  * member with no password (algo 3), the identity tied to it.
@@ -2647,6 +2741,30 @@ function pg_signin_back_url($back, $signup)
     }
 
     return (($url !== false) && ($url !== '')) ? (string) $url : PATH;
+}
+
+/**
+ * Where the second step of a provider sign-in goes back to on Cancel or when
+ * it runs out (pg_mfa_gate()'s $origin and $return_to). A button on a login
+ * form goes back to its own page, which prints the sign-in messages. A
+ * designed registration or membership page prints only its own form's, so
+ * those go to the classic screen, which shows why the visitor is back.
+ *
+ * @param string $signup 'none', 'create' or 'membership'
+ * @param string $back   the page the button was on, '' when not known
+ * @return array array(origin screen, return path)
+ */
+function pg_signin_step_origin($signup, $back)
+{
+    if ($signup === 'create') {
+        return array('registration_entrance.php', '');
+    }
+
+    if ($signup === 'membership') {
+        return array('membership_entrance.php', '');
+    }
+
+    return array('index.php', (string) $back);
 }
 
 /**

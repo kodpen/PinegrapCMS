@@ -18,7 +18,8 @@ description: Connecting Google, Microsoft or Apple to an account that is already
 - The failure screen says "Connecting did not complete/cancelled"; "Go Back" is `send_to`, the retry is another Connect link.
 
 ## What about disconnecting?
-- Unchanged and already there: account page (`account_security.php`, `unlink_<provider>`) and `edit_user.php` "Manage" panel (any user below the editor's role). Refused while the provider is the only way in (no password, no other provider).
+- Account page (`account_security.php`, `unlink_<provider>`) and `edit_user.php` "Manage" panel (any user below the editor's role). Refused while the provider is the only way in: no password, and no other connected provider that is on (`pg_signin_other_way_in()`).
+- Before, a connected provider that was turned off, or whose application was incomplete, counted as a way in, so the last working one could be disconnected and the account was locked out.
 - `array` parameters count as not given: `connect[]=` starts an ordinary sign-in.
 
 ## What does the designer need for it?

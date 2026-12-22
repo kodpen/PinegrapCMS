@@ -102,6 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // cookie for a remembered login, a session cookie otherwise.
     unset($_SESSION['software']['device_limit_pending']);
     pg_session_sign_in($user_id, $username);
+    pg_signin_opened_notice($user_id);
 
     pg_login_set_device_cookie($user_id, $remember);
     if (REMEMBER_ME == TRUE) {

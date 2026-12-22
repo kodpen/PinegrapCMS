@@ -229,18 +229,16 @@ if (!$user_id && ($signup_mode === 'membership')) {
         'time'       => time(),
     );
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php'
-        . (($send_to !== '') ? ('?send_to=' . urlencode($send_to)) : ''));
+    header('Location: ' . URL_SCHEME . HOSTNAME
+        . pg_signin_membership_landing(pg_signin_membership_page_url(), PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php', $send_to));
     exit();
 }
-
-$opened = false;
 
 if (!$user_id) {
     $user_id = pg_signin_create_member($identity);
 
     if ($user_id) {
-        $opened = true;
+        pg_signin_opened_mark($user_id);
 
         log_activity(pg_log_lang(array(
             'string' => 'member account opened with {var:1} ({var:2})',
@@ -270,15 +268,14 @@ $remember = (REMEMBER_ME == TRUE);
 
 // A provider is not a second factor: an account that has one (or whose
 // role requires one) is asked for it here exactly as after a password.
-pg_mfa_gate($user_id, $username, $send_to, $remember, 'registration_entrance.php');
+list($step_origin, $step_return) = pg_signin_step_origin($signup_mode, $identity['back']);
+pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return);
 pg_device_limit_gate($user_id, $username, $send_to, $remember);
 
 pg_session_sign_in($user_id, $username);
 
 // The operator's notice of a new member, as for a sign-up through the form.
-if ($opened) {
-    pg_member_registration_notice();
-}
+pg_signin_opened_notice($user_id);
 
 pg_login_set_device_cookie($user_id, $remember);
 
