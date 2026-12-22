@@ -2258,13 +2258,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // A WhatsApp message to the person of the run's record: their mobile
     // number read now with the owner's rights, and their address for the
     // e-mail in its place. One with no number is left to the box, which
-    // sends that e-mail or ends done with nothing sent.
+    // sends that e-mail; with none to send, or for a marketplace's buyer,
+    // the box ends done with nothing sent.
     $whatsapp_person = array('email' => '');
 
     if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
         $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
 
-        if (($whatsapp_person['number'] === '') && empty($config['fallback'])) {
+        if (ws_step_whatsapp_nothing_goes($whatsapp_person, !empty($config['fallback']))) {
             ws_flow_step_settle($step, 'running', 'done', 'done', $whatsapp_person['error'], array('sent' => 0, 'emailed' => 0));
             return;
         }
@@ -2657,7 +2658,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
             $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
 
-            if (($person['number'] === '') && empty($config['fallback'])) {
+            if (ws_step_whatsapp_nothing_goes($person, !empty($config['fallback']))) {
                 return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
             }
 
