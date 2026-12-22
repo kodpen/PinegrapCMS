@@ -318,7 +318,7 @@ JS
 function test_office_sheet_number_format_twins()
 {
 	$numbers = array('1234,5', '1234.50', '-0,5', '.5', '007', '0', '-0', '1e3', '2E-2', '1234567890123456', '123456789012345', 'abc', '', ' 12 ', '1.234,5', '+3', '1e999', '1,234', '-1,234,567.25', '1,23', '12,345,6', '0,123', '1,234e2', ',5');
-	$dates = array('2026-10-19', '19.10.2026', '2026-10-19 08:30', '19.10.2026 08:30:15', '08:45', '25:30', '1899-12-30', '1900-02-28', '1900-03-01', '2026-02-29', '2024-02-29', '31.04.2026', 'abc', '45000');
+	$dates = array('2026-10-19', '19.10.2026', '2026-10-19 08:30', '19.10.2026 08:30:15', '08:45', '25:30', '1899-12-30', '1899-12-31', '1900-01-01', '15.01.1900', '1900-02-01 06:00', '1900-02-28', '1900-02-28 23:59:59', '1900-02-29', '1900-03-01', '1904-01-01', '1904-02-28', '2026-02-29', '2024-02-29', '31.04.2026', 'abc', '45000');
 	$values = array('1234.5', '-1234.567', '0.125', '-0.001', '1000000', '0', '1.005', '2.675', '99.995', '12');
 	$looks = array(
 		array('n' => 'number', 'd' => 2, 'g' => 1),
@@ -329,9 +329,9 @@ function test_office_sheet_number_format_twins()
 		array('n' => 'date'),
 	);
 	$separators = array('decimal' => ',', 'thousands' => '.');
-	$serials = array('46314', '46314.354166667', '0', '1', '61', '0.5');
+	$serials = array('46314', '46314.354166667', '0', '0.5', '0.9993055556', '1', '1.0625', '15', '32.25', '59', '59.75', '60', '60.5', '61');
 
-	$want = array('numbers' => array(), 'dates' => array(), 'dates1904' => array(), 'shown' => array(), 'text' => array());
+	$want = array('numbers' => array(), 'dates' => array(), 'dates1904' => array(), 'shown' => array(), 'text' => array(), 'text1904' => array());
 
 	foreach ($numbers as $text) {
 		$want['numbers'][] = pg_office_xlsx_parse_number($text, ',');
@@ -350,11 +350,13 @@ function test_office_sheet_number_format_twins()
 	}
 
 	foreach ($serials as $serial) {
-		$want['text'][] = pg_office_xlsx_date($serial, false);
+		// Excel's days before 1 March 1900 are moved where the file is read.
+		$want['text'][] = pg_office_xlsx_date(pg_sheet_excel_serial($serial), false);
+		$want['text1904'][] = pg_office_xlsx_date($serial, true);
 	}
 
 	$result = office_sheet_number_format_test_node('var input = ' . json_encode(compact('numbers', 'dates', 'values', 'looks', 'separators', 'serials')) . ";\n" . <<<'JS'
-var out = { numbers: [], dates: [], dates1904: [], shown: [], text: [] };
+var out = { numbers: [], dates: [], dates1904: [], shown: [], text: [], text1904: [] };
 input.numbers.forEach(function (text) {
     out.numbers.push(N.parseNumber ? N.parseNumber(text, ',') : 'missing');
     out.numbers.push(N.parseNumber ? N.parseNumber(text, '.') : 'missing');
@@ -366,7 +368,10 @@ input.dates.forEach(function (text) {
 input.looks.forEach(function (look) {
     input.values.forEach(function (value) { out.shown.push(N.shown ? N.shown(value, look, input.separators) : 'missing'); });
 });
-input.serials.forEach(function (serial) { out.text.push(N.dateText ? N.dateText(serial, false) : 'missing'); });
+input.serials.forEach(function (serial) {
+    out.text.push(N.dateText ? N.dateText(serial, false) : 'missing');
+    out.text1904.push(N.dateText ? N.dateText(serial, true) : 'missing');
+});
 console.log(JSON.stringify(out));
 JS
 	);
@@ -380,6 +385,73 @@ JS
 	pg_assert_same($want['dates1904'], $result['dates1904'], 'and in a 1904 workbook');
 	pg_assert_same($want['shown'], $result['shown'], 'a number written as its format writes it after the save');
 	pg_assert_same($want['text'], $result['text'], 'a day count as the preview shows a date');
+	pg_assert_same($want['text1904'], $result['text1904'], 'and in a 1904 workbook');
+}
+
+// The first days of 1900 as Excel counts them: a number given the date
+// format is drawn as Excel's day, and a date typed or read from the file is
+// that number again, so the cell shows one day before and after the save.
+function test_office_sheet_number_format_early_1900()
+{
+	$days = array('1' => '1900-01-01', '15' => '1900-01-15', '31' => '1900-01-31', '32' => '1900-02-01', '59' => '1900-02-28', '61' => '1900-03-01');
+	$result = office_sheet_number_format_test_node('var days = ' . json_encode($days) . ";\n" . <<<'JS'
+var date = { n: 'date' };
+var out = { drawn: {}, typed: {}, file: {}, general: {} };
+Object.keys(days).forEach(function (serial) {
+    var was = N.fileKind(days[serial], date, false, false);
+    out.drawn[serial] = N.dateText(N.stored(serial, true, { kind: 'empty' }, date, false, ','), false);
+    out.typed[serial] = N.stored(days[serial], true, { kind: 'empty' }, date, false, ',');
+    out.file[serial] = N.stored(days[serial], false, was, {}, false, ',');
+});
+out.sixty = N.dateText('60', false);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	$serials = array_combine(array_keys($days), array_map('strval', array_keys($days)));
+
+	foreach ($days as $serial => $day) {
+		pg_assert_same(array('kind' => 'number', 'value' => (string) $serial), pg_office_xlsx_typed($day, 'empty', 'date', false), 'the save stores ' . $day);
+	}
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same($days, $result['drawn'], 'a typed number under the date format');
+	pg_assert_same($serials, $result['typed'], 'a typed date');
+	pg_assert_same($serials, $result['file'], 'a date of the file given the General format');
+	pg_assert_same('1900-02-28', $result['sixty'], 'the 29 February that never was reads as the 28th');
+}
+
+// Dates of early 1900 typed into date cells, and turned from text by the
+// date format, are in the saved sheet as Excel's numbers.
+function test_office_sheet_number_format_early_1900_saved()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' . $ns . '"><sheetData><row r="1">'
+		. '<c r="A1" t="inlineStr"><is><t>28.02.1900</t></is></c><c r="B1"><v>5</v></c></row></sheetData></worksheet>';
+	$parts = office_sheet_number_format_test_parts($sheet);
+	unset($parts['xl/worksheets/_rels/sheet1.xml.rels'], $parts['xl/tables/table1.xml']);
+
+	list($path, $saved) = office_sheet_number_format_test_save($parts, array(
+		office_sheet_number_format_test_format('A1:C1', 'date'),
+		array('sheet' => 0, 'name' => 'Liste', 'cell' => 'B1', 'value' => '1900-01-15'),
+		array('sheet' => 0, 'name' => 'Liste', 'cell' => 'C1', 'value' => '1'),
+	));
+	pg_assert_true($saved['ok'], 'saved: ' . (isset($saved['error']) ? $saved['error'] : ''));
+	list($xml) = office_sheet_number_format_test_sheet($path);
+	@unlink($path);
+	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+
+	pg_assert_true((bool) preg_match('/<c r="A1" s="\d+"><v>59<\/v><\/c>/', $xml), 'a text turned into a date: ' . $xml);
+	pg_assert_true((bool) preg_match('/<c r="B1" s="\d+"><v>15<\/v><\/c>/', $xml), 'a typed date');
+	pg_assert_true((bool) preg_match('/<c r="C1" s="\d+"><v>1<\/v><\/c>/', $xml), 'a typed number');
 }
 
 function test_office_sheet_number_format_grid()
