@@ -755,7 +755,7 @@ $delivery_band = function () use ($el, $heading, $para, $link, $container, $row,
             $row(array(
                 $col(array(
                     $heading('h2', lang('Flowers for today?'), 'pfl-display h2 mb-2'),
-                    $para($cutoff_text() . ' ' . lang('We write your message on the card and deliver across the city.'), 'mb-0'),
+                    $para($cutoff_text() . '. ' . lang('We write your message on the card and deliver across the city.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(

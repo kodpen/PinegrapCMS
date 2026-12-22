@@ -255,3 +255,11 @@ function test_ferry_place_names_are_turkish_everywhere()
 	}
 	pg_assert_same(array(), $left, 'no English place name left in the Turkish text');
 }
+
+// The florist's closing band puts the cut-off and the promise in one
+// paragraph: two sentences, with a full stop between them.
+function test_florist_delivery_band_ends_its_first_sentence()
+{
+	$band = json_encode(_tpl_threads_tpl('pinegrap-florist')['shared']['delivery_band']['tree']);
+	pg_assert_contains('for delivery today. We write your message', $band);
+}
