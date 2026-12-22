@@ -17,6 +17,12 @@
  */
 
 function get_shipping_method($properties) {
+
+    // Nothing of the shop is drawn while it is switched off.
+    if (pg_shop_off()) {
+        return '';
+    }
+
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
     $output = get_shipping_method_content($properties);

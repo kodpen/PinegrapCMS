@@ -19,6 +19,9 @@ module: designer
 ## What is not built?
 - The header keeps its eight links; the calendar is linked from the footer and the nights page.
 
+## Why is the first cloud step "Clear sky" and not "Clear"?
+- "Clear" is the word of a button that empties a field, so every language translated the sky as an order: "Temizle" in Turkish. A template word that is also a button's word gets its own text.
+
 ## Which tests cover it?
 - `tests/design_template_planetarium_refresh_test.php` (features, version, calendar pages and motion, ticket and membership products, product reviews, Google reviews); page and widget lists in the `design_template_planetarium_*_test.php` files.
 

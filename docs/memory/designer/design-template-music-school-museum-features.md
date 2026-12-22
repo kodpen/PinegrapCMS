@@ -22,11 +22,14 @@ description: Music, Private School and Museum 2.2.0: favourites, a school tour b
 - The visit page's ticket cards and the support page's membership cards are catalog lists (`visit_tickets`, `support_memberships`) with a price from the shop and Add to cart. Before, the prices were typed on the page and stayed when the shop's price changed.
 - With no ticket product they say to buy at the desk.
 
+## How are the big figures written?
+- Through `lang()` (`40,000`, `3,000 m²`), so a Turkish site reads `40.000` and `3.000 m²` (2.2.1 of School and Museum).
+
 ## Why is Architecture unchanged?
 - The review found nothing missing: it has booking at a free time and no shop, and a studio's visitors need no place search.
 
 ## What to know when testing on a sandbox?
-- A template's catalog is made only when the shop is on at the moment the template opens: with it off, Publish switches the shop on but the product lists stay empty.
+- A template's catalog is made with the shop off too when its `features` switch the shop on ([[design-template-feature-requirements]]).
 - Sample events are made only while the site has no calendar event, sample services only while it has none.
 
 ## Which test covers it?

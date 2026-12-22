@@ -78,9 +78,96 @@ function test_performance_log_reads_perf_stats_once()
 {
 	$source = performance_log_screen_test_source();
 
-	pg_assert_same(1, substr_count($source, 'FROM perf_stats'), 'perf_stats is read once');
+	pg_assert_same(0, substr_count($source, 'FROM perf_stats'), 'the screen has no read of perf_stats of its own');
+	pg_assert_same(1, substr_count($source, 'pg_perf_report_sql('), 'perf_stats is read once');
 	pg_assert_contains('pg_perf_report_read($groups_result', $source, 'the tables come from pg_perf_report()');
 	pg_assert_contains("ORDER BY duration_ms DESC, id DESC", $source, 'the slow requests break ties');
+}
+
+// Folding the buckets by their key first is faster over 7 and 30 days; over
+// 24 hours it only adds a second grouping, so that period keeps the one.
+function test_performance_log_folds_by_bucket_over_the_longer_periods()
+{
+	pg_assert_contains("pg_perf_report_sql(\$stats_where, \$range !== '1', \$has_query_stats)", performance_log_screen_test_source(), 'the period picks the form');
+
+	pg_assert_same(0, substr_count(pg_perf_report_sql('WHERE hour_start >= 1', false, true), 'bucket_key'), 'one grouping, by page and area');
+	$sql = pg_perf_report_sql('WHERE hour_start >= 1', true, true);
+	pg_assert_same(1, substr_count($sql, 'GROUP BY bucket_key'), 'the buckets are folded by their key');
+	pg_assert_same(1, substr_count($sql, 'WHERE hour_start >= 1'), 'the filter is applied once');
+	pg_assert_true(strpos($sql, 'WHERE hour_start >= 1') < strpos($sql, 'GROUP BY bucket_key'), 'on the buckets, before they are folded');
+	pg_assert_same(false, strpos(pg_perf_report_sql('', true, false), 'queries'), 'no query count before its columns exist');
+}
+
+// Both forms on the same rows, with the screen's filters: a page over several
+// hours, several records behind one label, one label in both areas and a
+// status bucket.
+function test_performance_log_both_forms_give_one_answer()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$columns = array('hits', 'slow_hits', 'total_ms', 'min_ms', 'max_ms', 'total_kb', 'max_kb', 'total_cpu_ms', 'total_queries', 'max_queries');
+	$db->exec('CREATE TABLE perf_stats (bucket_key TEXT, hour_start INT, label TEXT, area TEXT, ' . implode(' INT, ', $columns) . ' INT, PRIMARY KEY (hour_start, bucket_key))');
+	$insert = $db->prepare('INSERT INTO perf_stats VALUES (' . implode(', ', array_fill(0, 14, '?')) . ')');
+
+	$pages = array(
+		array('frontend', '/a', 'page|1'), array('frontend', '/b', 'page|2'),
+		array('frontend', '[home]', 'page|3'), array('frontend', '[home]', 'page|4'), array('frontend', '[home]', '|0'),
+		array('frontend', '/item', 'product|5'), array('frontend', '/item', 'product|6'),
+		array('frontend', '[404]', '|0'), array('backend', '[404]', '|0'),
+		array('backend', 'orders.php', '|0'), array('backend', 'pages.php', '|0'),
+	);
+
+	for ($hour = 1; $hour <= 40; $hour++) {
+		foreach ($pages as $i => $page) {
+			if (($hour * 7 + $i * 5) % 3 === 0) {
+				continue;
+			}
+
+			$row = array(sha1($page[0] . '|' . $page[1] . '|' . $page[2]), $hour, $page[1], $page[0]);
+
+			foreach ($columns as $c => $column) {
+				$row[] = 1 + ($hour * 31 + $i * 17 + $c * 13) % 97;
+			}
+
+			$insert->execute($row);
+		}
+	}
+
+	$read = function ($where, $by_bucket, $has_queries) use ($db) {
+		$groups = array();
+
+		foreach ($db->query(pg_perf_report_sql($where, $by_bucket, $has_queries))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$groups[$row['area'] . ' ' . $row['label']] = $row;
+		}
+
+		ksort($groups);
+
+		return $groups;
+	};
+
+	$counts = array(
+		"WHERE hour_start >= 1" => 8,
+		"WHERE hour_start >= 34" => 8,
+		"WHERE hour_start >= 1 AND area = 'backend'" => 3,
+		"WHERE hour_start >= 1 AND area = 'frontend'" => 5,
+		"WHERE hour_start >= 1 AND label LIKE '%item%'" => 1,
+		"WHERE hour_start >= 1 AND area = 'frontend' AND label LIKE '%.php%'" => 0,
+	);
+
+	foreach ($counts as $where => $count) {
+		foreach (array(true, false) as $has_queries) {
+			$one = $read($where, false, $has_queries);
+			$folded = $read($where, true, $has_queries);
+
+			pg_assert_same($count, count($one), 'a row per page and area: ' . $where);
+			pg_assert_same($one, $folded, 'the same sums, least and greatest values: ' . $where);
+			pg_assert_same(
+				pg_perf_report($one, 'max_ms', 'asc', 'hits', 'desc'),
+				pg_perf_report($folded, 'max_ms', 'asc', 'hits', 'desc'),
+				'the same report: ' . $where
+			);
+		}
+	}
 }
 
 // The summary adds the groups up; an average is a sum over hits, never an

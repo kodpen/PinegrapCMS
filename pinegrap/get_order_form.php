@@ -18,6 +18,11 @@
 
 function get_order_form($properties) {
 
+    // Nothing of the shop is drawn while it is switched off.
+    if (pg_shop_off()) {
+        return '';
+    }
+
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
     $device_type = $properties['device_type'];

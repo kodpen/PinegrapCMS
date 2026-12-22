@@ -1462,7 +1462,6 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $se
                     $shop ? array($link(lang('Subscribe'), '{{page:subscribe}}', $plain)) : array(),
                     array(
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                        $link(lang('My Articles'), '{{page:my_articles}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Notifications'), '{{page:newsletter}}#notify', $plain),
                         $link(lang('RSS Feed'), '{{page:blog}}?rss=true', $plain),
@@ -3111,7 +3110,6 @@ $widgets = array(
                     )),
                     $login_divider(),
                     $login_item(lang('My Account'), '__my_account_url'),
-                    $login_page_item(lang('My Articles'), '{{page:my_articles}}'),
                     $login_page_item(lang('Inbox'), '{{page:inbox}}'),
                     $login_item(lang('Edit my profile'), '__profile_url'),
                     $login_item(lang('Newsroom desk'), '__staff_url', 'is_staff'),
@@ -4547,7 +4545,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

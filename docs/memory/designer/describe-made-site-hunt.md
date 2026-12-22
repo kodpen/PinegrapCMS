@@ -23,7 +23,7 @@ module: site_kit
 
 ## What was left?
 - Stop, "Go on" and the legal pages: #17611. The Assistant's added pages: #17612.
-- In `style_designer_siterun.js`, held by #17611 then: a gallery's pictures past the third stay samples (#17735); a search Openverse refuses is told as "no free photo was found" (#17736).
+- In `style_designer_siterun.js`, held by #17611 then: a gallery's pictures past the third stayed samples (#17735, fixed: `site-photos-limits.md`); a search Openverse refuses is told as "no free photo was found" (#17736).
 - An order view placed by hand does not tell the order page: the order e-mail places the same widget.
 - A photo's title and the banner's words stay in the source's language, mostly English.
 

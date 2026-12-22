@@ -1,6 +1,6 @@
 ---
 name: erp-link-rights
-description: ERP order, receipt, contact and user links and the Record a Receipt/Payment buttons show only when the target screen admits the clerk; plain text otherwise
+description: ERP order, receipt, contact and user links and the Record buttons show only when the target screen admits the clerk; plain text otherwise
 module: auth
 ---
 
@@ -19,6 +19,9 @@ module: auth
 ## Which contact card buttons are gated?
 - `erp_account_form_contact_summary()` (`includes/erp/account_form.php`): "Contact" (`edit_contact.php`) only when `pg_can_open_contact(null, $id)`; "N order(s)" (`view_orders_for_contact.php`, same contacts gates) links with that answer, else a plain `fg-secondary` span; "User: name" (`edit_user.php`) links when `pg_can_open_user()` on `USER_ROLE` admits the target role, else plain text. The button row is left out when it is empty.
 - `erp_contact_summary()` (`includes/erp/accounts.php`) reads `user_role` for that (SELECT only, default 3 without a user).
+
+## What does the contact search answer?
+- Names and companies only to a clerk without the contacts right, nothing to the read-only accountant; the linked contact stays shown in full (owner 2026-12-22): `ui/erp-contact-search-rights.md`.
 
 ## How is it tested?
 - `tests/erp_order_link_test.php`: link with the right, plain text without, the CLI default; the six call sites.

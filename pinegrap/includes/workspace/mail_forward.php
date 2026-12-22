@@ -250,9 +250,142 @@ function ws_mail_forward_files_of($rows)
 }
 
 /**
+ * The words above a quote of channel messages, the mail's subject too: the
+ * channel's #name; a direct message and a talk with an assistant have none
+ * and are named by their kind (ws_forward_note_title()). Pure but for the
+ * words.
+ *
+ * @param array $channel ws_channels row
+ * @param int   $count   the messages quoted
+ * @return string
+ */
+function ws_mail_forward_heading($channel, $count)
+{
+    if (in_array((string) $channel['kind'], array('direct', 'assistant'), true)) {
+        return ws_forward_note_title($channel);
+    }
+
+    return ((int) $count === 1)
+        ? lang(array('string' => 'A message from #{var:1}', 'vars' => (string) $channel['name']))
+        : lang(array('string' => 'Messages from #{var:1}', 'vars' => (string) $channel['name']));
+}
+
+/**
+ * The messages a quote is made of, each as its channel shows it: an agent's
+ * answer under the agent's name (ws_forward_words()), a poll with its
+ * answers. One with neither words nor a file says so, never a sender and a
+ * time over nothing.
+ *
+ * @param array   $viewer
+ * @param array[] $copies  ws_forward_copies()
+ * @param array   $people  ws_people() of the people among them
+ * @param array[] $answers ws_forward_answers()
+ * @param array[] $polls   ws_polls_map() of the messages chosen
+ * @param array   $refs    ws_refs_resolve() of their tags
+ * @return array[] name, time, text, file_name
+ */
+function ws_mail_forward_quoted($viewer, $copies, $people, $answers, $polls, $refs)
+{
+    $out = array();
+
+    foreach ((array) $copies as $copy) {
+        $id = (int) $copy['source_message_id'];
+        $file_name = (string) $copy['file_name'];
+        $words = ws_forward_words($answers, $id, $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        $text = ws_mail_forward_plain($viewer, $words['text'], $refs);
+
+        if (isset($polls[$id])) {
+            // The poll's line as the channel's export writes it.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
+            $text = ws_channel_export_poll_line($text, $polls[$id]);
+        }
+
+        $out[] = array(
+            'name'      => $words['sender'] ? (string) $words['sender']['name'] : lang('Someone'),
+            'time'      => (int) $copy['source_created_at'],
+            'text'      => (($text === '') && ($file_name === '')) ? lang('(no text)') : $text,
+            'file_name' => $file_name,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The messages whose files a forward carries, in the quote's order, each
+ * file once. A copy keeps its file's name alone, so the file is taken from
+ * the message it was written in: one that is still there with that file, in
+ * a channel the person reads. Any other is only named in the quote. Pure.
+ *
+ * @param array[] $copies   ws_forward_copies()
+ * @param array[] $rows     the ws_messages rows they were made of
+ * @param bool[]  $readable channel id => whether the person reads it
+ * @return array[] ws_messages rows
+ */
+function ws_mail_forward_file_rows($copies, $rows, $readable)
+{
+    $known = array();
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $known[(int) $row['id']] = $row;
+    }
+
+    foreach ((array) $copies as $copy) {
+        $row = $known[(int) $copy['source_message_id']] ?? null;
+
+        if ($row && ((int) $row['file_id'] > 0) && ((int) $row['deleted_at'] === 0) && !empty($readable[(int) $row['channel_id']])
+            && ((string) $row['file_name'] === (string) $copy['file_name'])) {
+            $out += array((int) $row['file_id'] => $row);
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * The files of the messages a forward quotes, those inside a forwarded
+ * message included, where the person may read them.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   the messages chosen (ws_forward_pick())
+ * @param array[] $copies ws_forward_copies() of them
+ * @return array[] id, name, size
+ */
+function ws_mail_forward_files_carried($viewer, $rows, $copies)
+{
+    $ids = array();
+    $readable = array();
+
+    foreach ($copies as $copy) {
+        if ((string) $copy['file_name'] !== '') {
+            $ids[] = (int) $copy['source_message_id'];
+        }
+    }
+
+    $ids = array_diff($ids, array_map('intval', array_column($rows, 'id')));
+
+    if ($ids) {
+        $rows = array_merge($rows, (array) db_items("SELECT * FROM ws_messages WHERE id IN (" . implode(',', $ids) . ") AND deleted_at = 0 AND file_id > 0"));
+    }
+
+    foreach ($rows as $row) {
+        $channel_id = (int) $row['channel_id'];
+
+        if (!isset($readable[$channel_id])) {
+            $channel = ws_channel($channel_id);
+            $readable[$channel_id] = $channel && ws_can_read_channel($viewer, $channel);
+        }
+    }
+
+    return ws_mail_forward_files_of(ws_mail_forward_file_rows($copies, $rows, $readable));
+}
+
+/**
  * What a forward starts from, read again when it is sent: channel messages
  * chosen together (ws_forward_pick(): one channel the person reads, up to
- * WS_FORWARD_MAX, written by people or applications), or one mail of a
+ * WS_FORWARD_MAX, written by people or applications; a forward among them as
+ * the messages it carries, ws_forward_copies()), or one mail of a
  * channel the person reads, never a delivery failure. The mail is read
  * where the pane shows it (the conversation's channel) or where the
  * channel screen does (its own message's).
@@ -277,26 +410,20 @@ function ws_mail_forward_source($viewer, $kind, $ids)
             return array_merge($out, array('error' => $picked['error']));
         }
 
-        $people = ws_people(array_map(function ($row) {
-            return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0;
-        }, $picked['rows']));
-        $messages = array();
+        // A forward is taken apart as the channel's own forward takes it.
+        $copies = ws_forward_copies($picked['rows'], ws_forwards_ready() ? ws_forward_carried($picked['rows']) : array());
 
-        foreach ($picked['rows'] as $row) {
-            $sender = ws_forward_sender($row['sender_kind'], $row['sender_id'], $people);
-            $messages[] = array(
-                'name'      => $sender ? (string) $sender['name'] : lang('Someone'),
-                'time'      => (int) $row['created_at'],
-                'text'      => ws_mail_forward_plain($viewer, (string) $row['body']),
-                'file_name' => (string) $row['file_name'],
-            );
+        if (count($copies) > WS_FORWARD_COPIES_MAX) {
+            return array_merge($out, array('error' => ws_forward_copies_refusal()));
         }
 
-        $name = (string) $picked['channel']['name'];
-        $heading = (count($messages) === 1)
-            ? lang(array('string' => 'A message from #{var:1}', 'vars' => $name))
-            : lang(array('string' => 'Messages from #{var:1}', 'vars' => $name));
-        $files = ws_mail_forward_take(ws_mail_forward_files_of($picked['rows']));
+        $people = ws_people(array_map(function ($copy) {
+            return ($copy['source_sender_kind'] === 'user') ? (int) $copy['source_sender_id'] : 0;
+        }, $copies));
+        $messages = ws_mail_forward_quoted($viewer, $copies, $people, ws_forward_answers(array_column($copies, 'source_message_id')),
+            ws_polls_map(array_column($picked['rows'], 'id'), $viewer), ws_refs_resolve($viewer, ws_tokens(implode("\n", array_column($copies, 'body')))));
+        $heading = ws_mail_forward_heading($picked['channel'], count($messages));
+        $files = ws_mail_forward_take(ws_mail_forward_files_carried($viewer, $picked['rows'], $copies));
         $ids = array_map(function ($row) {
             return (int) $row['id'];
         }, $picked['rows']);

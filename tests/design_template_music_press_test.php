@@ -298,3 +298,13 @@ function test_music_press_turkish_words()
 		}
 	}
 }
+
+// A press item without a file: the Download button leaves with the empty file
+// field. A box judged by the link it holds stays, as any link counts as content.
+function test_music_press_file_without_a_file_has_no_button()
+{
+	$d = _test_mupr_load();
+	$json = json_encode($d['widgets']['press_files']['tree'], JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"_bindings":{"href":"file","show_if":"file"}', $json, 'the button is drawn only with a file');
+	pg_assert_same(false, strpos($json, 'pg-hide-if-empty'), 'no box is judged by its link');
+}

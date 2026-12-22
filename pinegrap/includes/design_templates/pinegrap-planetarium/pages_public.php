@@ -68,7 +68,7 @@ $dark_hours = array(
     array('icon' => 'bi-door-closed', 'label' => lang('Dome closes'), 'at' => '23:00'),
 );
 $cloud_cover = array(
-    array('icon' => 'bi-moon-stars', 'title' => lang('Clear')),
+    array('icon' => 'bi-moon-stars', 'title' => lang('Clear sky')),
     array('icon' => 'bi-cloud-moon', 'title' => lang('Mostly clear'), 'tonight' => true),
     array('icon' => 'bi-cloud', 'title' => lang('Partly cloudy')),
     array('icon' => 'bi-clouds', 'title' => lang('Mostly cloudy')),
@@ -384,7 +384,7 @@ $map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $a
         $el('div', 'mb-4', lang('Search'), array(
             $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
                 array('_attrs' => array($attr('for', 'plm-map-q')))),
-            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'plm-map-q', '_attrs' => array(
+            $el('input', 'form-control mb-2', lang('Search Box'), array(), array('id' => 'plm-map-q', '_attrs' => array(
                 $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
             ))),
         )),

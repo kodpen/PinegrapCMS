@@ -536,3 +536,106 @@ function test_site_capability_booking_words_are_the_salons()
 	pg_assert_same(array(), pg_site_capability_words('forum'), 'other capabilities keep their template\'s words');
 	pg_assert_true(in_array('Stylist', _site_cap_strings($salon), true), 'the salon template keeps its own');
 }
+
+// The opening hours each cut page of the booking capability prints, by page:
+// [day, hours] in the order of the list.
+function _site_cap_printed_hours($made)
+{
+	$out = array();
+	foreach ($made['pages'] as $p) {
+		foreach (_tpl_threads_nodes($p['tree']) as $node) {
+			if (!isset($node['props']['tag']) || $node['props']['tag'] !== 'dl') continue;
+			$texts = array();
+			foreach ($node['children'] as $child) $texts[] = $child['props']['text'];
+			$out[$p['key']][] = array_chunk($texts, 2);
+		}
+	}
+	return $out;
+}
+
+// The times of day the booking form offers.
+function _site_cap_times_of_day($made)
+{
+	$out = array();
+	foreach (_tpl_threads_nodes($made['widgets']['appointment_form']['tree']) as $node) {
+		if (!isset($node['props']['tag']) || $node['props']['tag'] !== 'select') continue;
+		if (!in_array('preferred_time', array_column($node['props']['_attrs'], 'value', 'name'), true)) continue;
+		foreach ($node['children'] as $o) $out[] = $o['props']['text'];
+	}
+	return $out;
+}
+
+// The hours beside the booking pages are the hours Publish gives the sample
+// staff member: a day the page calls closed has none, an open one has the
+// hours printed. In every language, by Describe it and by add_capability
+// (both cut with pg_site_capability_template()) and on the Publish sheet.
+function test_site_capability_booking_hours_are_the_staffs()
+{
+	$file = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php';
+	$days = array('Monday' => array(1), 'Tuesday–Friday' => array(2, 3, 4, 5), 'Saturday' => array(6), 'Sunday' => array(7));
+	foreach (array('en', 'tr', 'de') as $code) {
+		pg_tr_hold_language($code, function () use ($code, $file, $days) {
+			$salon = _pg_tpl_include($file);
+			$names = array_combine(array_map('lang', array_keys($days)), $days);
+			$closed = lang('Closed');
+			foreach (array(array(), array('home', 'account')) as $has) {
+				$made = pg_site_capability_template('booking', $salon, false, $has);
+				$staff = $made['booking']['staff']['hours'];
+				$printed = _site_cap_printed_hours($made);
+				pg_assert_same(array('appointment', 'book_online'), array_values(array_intersect(array('appointment', 'book_online'), array_keys($printed))), "$code: both pages print the hours");
+				foreach ($printed as $page => $lists) {
+					foreach ($lists as $list) {
+						$hours = array();
+						foreach ($list as $row) {
+							pg_assert_true(isset($names[$row[0]]), "$code $page: a day, " . $row[0]);
+							foreach ($names[$row[0]] as $day) {
+								if ($row[1] !== $closed) $hours[$day] = array(explode('–', $row[1]));
+							}
+						}
+						pg_assert_same($hours, $staff, "$code $page: the staff work the hours printed");
+					}
+				}
+				pg_assert_same(array(), pg_design_template_booking_problems($made), "$code: the shape Publish reads");
+			}
+			$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array(), 'pages' => array()), array('capability:booking'), false, function () use ($salon) {
+				return $salon;
+			});
+			pg_assert_same($staff, $setup['booking']['staff']['hours'], "$code: Publish makes the same");
+		});
+	}
+}
+
+// Every time of day the form offers can be had: its hours lie in a day's
+// hours of the staff, the evening in each of the days it names.
+function test_site_capability_booking_times_of_day_are_staffed()
+{
+	$made = pg_site_capability_template('booking', _tpl_threads_tpl('pinegrap-salon'), true);
+	$staff = $made['booking']['staff']['hours'];
+	$named = array('Tuesday–Friday' => array(2, 3, 4, 5));
+	$checked = 0;
+	foreach (_site_cap_times_of_day($made) as $text) {
+		if (!preg_match('/\((\d\d:\d\d)–(\d\d:\d\d)(?:, (.+))?\)$/u', $text, $m)) continue;
+		$checked++;
+		$open = array();
+		foreach ($staff as $day => $ranges) {
+			foreach ($ranges as $r) if ($r[0] <= $m[1] && $m[2] <= $r[1]) $open[] = $day;
+		}
+		if (isset($m[3])) {
+			pg_assert_same($named[$m[3]], $open, $text . ' on the days it names, and no other');
+		} else {
+			pg_assert_true(count($open) > 0, $text . ' on some day');
+		}
+	}
+	pg_assert_same(4, $checked, 'the four times of day');
+}
+
+// The list is written from the capability's own hours: salon hours that
+// change move neither the pages nor the staff away from each other.
+function test_site_capability_booking_hours_keep_from_the_salons()
+{
+	$salon = _tpl_threads_tpl('pinegrap-salon');
+	$changed = json_decode(str_replace('11:00\u201317:00', '12:00\u201316:00', json_encode($salon)), true);
+	pg_assert_true($changed['pages'] != $salon['pages'], 'the salon prints other hours');
+	pg_assert_same(_site_cap_printed_hours(pg_site_capability_template('booking', $salon, true)),
+		_site_cap_printed_hours(pg_site_capability_template('booking', $changed, true)));
+}

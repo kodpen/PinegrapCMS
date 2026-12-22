@@ -1,6 +1,6 @@
 ---
 name: site-run-booking-words
-description: The booking pages a "Describe it" run or add_capability cuts from the salon template speak for every trade: the word list, the form's answers, the staff_member field, the two tests that hold it
+description: The booking pages a "Describe it" run or add_capability cuts from the salon template: neutral words, the form's answers, one source for the opening hours and the sample staff's, the tests
 module: site_capability
 ---
 
@@ -13,7 +13,12 @@ module: site_capability
 ## What does the form offer?
 - The three sample services Publish makes ("Short appointment", "Standard appointment", "Long appointment"); "No preference", "Staff member 1", "Staff member 2" (`_pg_site_capability_booking_answers()`).
 - The field `stylist` is `staff_member`, also in the lists, the booking's page, the e-mails and `?staff_member=`. No code reads the name; `service` and `preferred_date` stay, as the e-mail subject names them.
-- The opening hours beside the form and the times of day are the salon's samples, as before.
+- The times of day are the salon's; each lies inside the opening hours, the evening on Tuesday to Friday (`test_site_capability_booking_times_of_day_are_staffed`).
+
+## Which opening hours do the pages print, and which can be booked?
+- The same (#17632). `pg_site_capability_booking_hours()` is the one place: Monday closed, Tuesday to Friday 10:00–20:00, Saturday 09:00–19:00, Sunday 11:00–17:00. The pages' lists are written from it (`_pg_site_capability_print_hours()`), and the sample staff member's weekly hours are read from it. Change hours there only, and the form's evening answer with them.
+- Symptom before: the page called Monday closed and the weekend open, while the sample staff worked Monday to Friday 09:00 to 17:00.
+- Only the sample made at Publish: staff with hours of their own and a site with a booking service keep theirs (`design-template-booking.md`), so there the printed hours are the person's to correct.
 
 ## What when the salon template changes?
 - A text is met by the whole of it. A salon text that changes leaves its line behind: `test_site_capability_booking_words_are_the_salons` fails.

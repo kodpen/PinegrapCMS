@@ -689,7 +689,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'h-100 p-4 rounded-4 border text-center', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'mx-auto mb-3',
-                            $portrait($people[1]['name'], 128), lang('Photo')),
+                            $portrait($people[1]['name'], 128), lang('Photo'), '64'),
                         $heading('h2', $people[1]['name'], 'h6 fw-semibold mb-0', $bind('full_name')),
                         $para($people[1]['role'], 'small text-primary-emphasis fw-semibold mb-2', $bind('job_title')),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(

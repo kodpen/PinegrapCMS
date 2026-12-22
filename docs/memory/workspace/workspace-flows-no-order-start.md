@@ -13,7 +13,7 @@ description: Flows start "a customer has not ordered for N days" (CRM seams 10.2
 - Read by the `idx_order_date` range only: pages of 500 contacts by their latest order in the window, oldest first, at most 10 pages an hour; contacts with an order after the threshold dropped (`$later`), the last order per contact picked (`ws_flow_no_order_last()`).
 
 ## How is it de-duplicated without schema?
-- Each run's `ws_flow_runs.start_key` is `noorder:<contact id>:<last order id>` (`ws_flow_no_order_start_key()`), under the unique (flow_id, start_key): the same customer and last order start once; a second scan reads the existing keys first and skips them (`ws_flow_no_order_pick()`), and a key taken by a parallel scan is a refused insert. A new order changes the last order, so the key, and the count starts again.
+- Each run's `ws_flow_runs.start_key` is `noorder:<contact id>:<last order id>` (`ws_flow_no_order_start_key()`), under the unique (flow_id, start_key): a last order starts once; a second scan reads the keys that name these orders, whatever their contact (a merge moves orders to the contact that stays), and skips them (`ws_flow_no_order_pick()`), and a key taken by a parallel scan is a refused insert. A new order changes the last order, so the key, and the count starts again.
 - Why the 25-day window: ended runs are swept after `WS_FLOW_RUNS_KEEP` (30 days); a crossing is only looked at while its run (the key) is surely still kept, so a swept run never brings the customer back. A customer whose crossing is older than the window when the flow is published is not started.
 
 ## Which budget?

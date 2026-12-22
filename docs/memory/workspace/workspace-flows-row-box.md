@@ -11,7 +11,7 @@ description: The row start box of flows (#3064): a table row added, changed or d
 - `ws_wtable_row_announce()` (wtable_shares.php), after the import's quiet check, calls `ws_event('workspace.wtable.row.<what>', ws_wtable_row_flow_payload())` while some anchor waits for it (`ws_events_awaited()`), whether or not the table is shared in a public channel; the webhooks still need such a share. The row is read only when a flow waits or a webhook goes out. A file import starts nothing.
 - The three events are in `ws_events_own()` but not in `ws_events_catalog()`: the event box does not offer them and `ws_scheduled_rules_hold()` lets a `row` rule through.
 - The anchor's rule is `{type: row, event, table_id, column_id}` (`ws_flow_anchor_rule()`); it keeps `event` so `ws_events_awaited()` and `ws_events_start()` read it like an event rule. `ws_events_rule_matches()` hands a row rule to `ws_flow_row_rule_matches()`: same table, and for a column the payload's `changed` (column ids written) holds it.
-- Payload: `table_id`, `table_name`, `row_id`, `actor_id`, `changed`, `cells` (as `ws_wtable_row_present()` keys them, a deleted row's too). Over 8 KB the anchor context drops it and every trigger value is empty.
+- Payload: `table_id`, `table_name`, `row_id`, `actor_id`, `changed`, `cells` (as `ws_wtable_row_present()` keys them, a deleted row's too). The run keeps it whole, however long its texts.
 - Chain depth comes with `ws_event()` (`_depth`), so a flow writing rows stops at `WS_SCHEDULED_CHAIN_DEPTH`.
 
 ## Who may, and when is it checked?

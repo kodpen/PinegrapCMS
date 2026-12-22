@@ -207,3 +207,24 @@ function test_appstudio_assembly_samples()
 		pg_assert_contains(json_encode($r['version'], JSON_UNESCAPED_UNICODE), $json, $i . ': its version is in the template');
 	}
 }
+
+// One developer speaks on this site: the support and project pages say "my
+// answers", and the contact, conversation and account pages said "ours".
+function test_appstudio_assembly_one_developer_speaks()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-appstudio/';
+	$source = '';
+	foreach (array('standard.php', 'account.php', 'support.php') as $file) $source .= file_get_contents($dir . $file);
+	foreach (array('has reached us', ' our answer', 'Our answer', 'writing to us', 'asked us to build', 'e-mail we send', 'We received your message', 'We received your support request') as $words) {
+		pg_assert_same(0, substr_count($source, $words), "\"$words\" is a company's");
+	}
+}
+
+// The staff home told the owner that "the person you write under it" is
+// reached: a wrong word in the Turkish sentence.
+function test_appstudio_assembly_staff_home_turkish()
+{
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/s.json'), true);
+	$staff = $tr['Support requests, project requests and beta testers are kept here. Open a request and press Change Status when it moves on; what you write under it reaches the person by e-mail.'];
+	pg_assert_true(strpos($staff, 'altına yazdıklarınız') !== false, 'what is written reaches the person');
+}

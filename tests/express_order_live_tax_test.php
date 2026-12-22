@@ -69,10 +69,12 @@ function test_express_order_live_tax_answer()
 	$answer = pg_express_order_live_tax_answer(array(
 		'subtotal' => 10000, 'tax' => '2000', 'total' => 12500, 'total_with_surcharge' => 12750,
 		'surcharge' => 250, 'shipping' => 499, 'shipping_drawn' => 500, 'discount' => 0,
+		'gift_card_discount' => 0, 'gift_card_credit' => 0, 'gift_card_cards' => '700', 'gift_card_lines' => 0,
 	));
 	pg_assert_same(
-		array('status' => 'success', 'tax' => 2000, 'total' => 12500, 'total_with_surcharge' => 12750,
-			'surcharge' => 250, 'shipping_drawn' => 500, 'shipping' => 499),
+		array('status' => 'success', 'subtotal' => 10000, 'discount' => 0, 'tax' => 2000, 'total' => 12500, 'total_with_surcharge' => 12750,
+			'surcharge' => 250, 'shipping_drawn' => 500, 'shipping' => 499,
+			'gift_card_discount' => 0, 'gift_card_credit' => 0, 'gift_card_cards' => 700, 'gift_card_lines' => 0),
 		$answer
 	);
 }

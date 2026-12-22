@@ -168,3 +168,18 @@ function test_subscription_webhook_data()
 	pg_assert_same('Tea box', $named['product_name'], 'the product a subscription mail names');
 	pg_assert_same('1093', $named['order_number'], 'the renewal order\'s number');
 }
+
+// The stored date stays on a row that is never charged again: the event names
+// it only while the subscription runs until it, as the subscriptions screen does.
+function test_subscription_webhook_data_names_no_charge_that_will_not_come()
+{
+	$next = function ($over, $event, $before) {
+		return pg_subscription_webhook_data(api_customer_subscriptions_test_row($over), 12, $event, $before, 0)['next_charge_at'];
+	};
+
+	pg_assert_same(null, $next(array('status' => 'cancelled', 'retry_count' => '1'), 'status_cancelled', 'past_due'), 'cancelled with a payment due');
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'cancelled'), 'status_cancelled', 'active'), 'cancelled in a paid period: the day it runs until');
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1'), 'renewal_failed', 'active'), 'the next retry');
+	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
+	pg_assert_same(null, $next(array('status' => 'past_due', 'next_charge_at' => '0'), 'confirm_needed', 'active'), 'held');
+}

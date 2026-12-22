@@ -540,6 +540,40 @@ function pg_pb_whole_number_from_input($value, $thousands = ',')
 }
 
 /**
+ * The day counts of one product import row (a membership renewal's, a
+ * private access's), read as the product screen reads the boxes. Written
+ * raw, the non-strict session stored a word or a minus sign as 0, an access
+ * that never ends, and "1.200" as 1. An empty cell is left out, which leaves
+ * the column as it is; any other cell that is not a whole number the column
+ * holds refuses the row. Pure.
+ *
+ * @param array  $row
+ * @param array  $positions column => position in the row
+ * @param string $thousands the panel's thousands separator
+ * @return array days (column => int), refused
+ */
+function pg_pb_import_row_days($row, $positions, $thousands = ',')
+{
+    $days = array();
+
+    foreach ($positions as $column => $position) {
+        $number = pg_pb_whole_number_from_input($row[$position] ?? '', $thousands);
+
+        if ($number === '') {
+            continue;
+        }
+
+        if (($number === false) || ((float) $number > 4294967295)) {
+            return array('days' => array(), 'refused' => true);
+        }
+
+        $days[$column] = $number;
+    }
+
+    return array('days' => $days, 'refused' => false);
+}
+
+/**
  * The posted inventory_quantity as a whole number in a string ("1.200" is
  * "1200" in Turkish), '' when empty or absent. pg_pb_number_fields_problem()
  * refused an unreadable one before the save.

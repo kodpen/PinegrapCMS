@@ -17,6 +17,10 @@
  */
 
 include('init.php');
+
+// Nothing is sold while the shop is switched off.
+pg_shop_off_refuse();
+
 require_once(dirname(__FILE__) . '/shipping.php');
 
 validate_token_field();

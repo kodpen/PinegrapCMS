@@ -1031,6 +1031,10 @@ function check_private_access($folder_id)
 }
 
 // check_private_access() for one person given by id and role, signed in.
+// A row on the folder or on any folder above it opens the folder while it is
+// valid; the end date is the last day of access. A row that has ended counts as
+// no row, so it never closes what a folder above opens. "expired" is set
+// only when nothing gives access and a row on the way up has ended.
 function pg_folder_private_access($folder_id, $user_id, $user_role)
 {
     $result = array();
@@ -1085,16 +1089,20 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
             } else {
                 $result['access'] = true;
             }
-            // Otherwise we do not know if access has been granted, so if this is not the root folder
-            // then use recursion to check for access in parent folder.
-        } else {
+        }
+        // If nothing on this folder gives access, and this is not the root folder,
+        // then use recursion to check for access in parent folder.
+        if ($result['access'] == false) {
             // If the parent folder has not been found yet, then get it.
             if ($parent_folder_id == '') {
                 $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
             }
             // If this is not the root folder, then use recursion to check parent folder for access.
             if ($parent_folder_id != 0) {
-                $result = pg_folder_private_access($parent_folder_id, $user_id, $user_role);
+                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role);
+                $result['access'] = $parent_result['access'];
+                // The access that ended here is the reason only when the parent gives none.
+                $result['expired'] = ($parent_result['access'] == false) && ($result['expired'] || $parent_result['expired']);
             }
         }
     }

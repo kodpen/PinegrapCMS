@@ -2975,7 +2975,6 @@
     "Sets your notifications of this conversation: all or never. Without a word it says the one in force.": "Legt Ihre Benachrichtigungen dieser Unterhaltung fest: alle oder nie. Ohne ein Wort nennt es die geltende Einstellung.",
     "Sets your own status: busy, out, sleeping and the like, when it ends (1h, today, 18:00), then a note. Alone it shows yours; clear clears it.": "Setzt Ihren eigenen Status: beschäftigt, unterwegs, schläft und Ähnliches, wann er endet (1h, heute, 18:00), dann eine Notiz. Allein zeigt es Ihren; clear löscht ihn.",
     "Sets: {var:1}. Styles that load the same stylesheets and scripts in the same order, with the same theme file and collection, form a set and move as one Legacy design.": "Sets: {var:1}. Stile, die dieselben Stylesheets und Skripte in derselben Reihenfolge laden, mit derselben Theme-Datei und Sammlung, bilden ein Set und ziehen als ein Legacy-Design um.",
-    "Setting": "Einstellung",
     "Setting a quantity and adjusting it - reading is under Products": "Eine Menge festlegen und anpassen - Lesen steht unter Produkte",
     "Setting up the Google application": "Einrichtung der Google-Anwendung",
     "Setting up the system widgets": "System-Widgets werden eingerichtet",

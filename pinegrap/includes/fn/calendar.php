@@ -1887,6 +1887,67 @@ function pg_calendar_occurrence_date($start_date, $type, $month_type, $days, $re
 }
 
 /**
+ * Whether a repeating event has a repeat (the first date is not one) that
+ * has not ended at $now: its date from pg_calendar_occurrence_date() and its
+ * end from pg_calendar_occurrence_window(), as the event page counts them,
+ * the removed dates left out. The walk stops at the first such repeat, so a
+ * huge stored repeat count costs only the dates already past. Pure.
+ *
+ * @param array $event      calendar_events row: start_time, end_time,
+ *                          recurrence, recurrence_number, recurrence_type,
+ *                          recurrence_month_type, recurrence_day_sun..sat
+ * @param array $exceptions the event's removed occurrence numbers
+ * @param int   $now        timestamp
+ * @return bool
+ */
+function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
+{
+    if ((string) ($event['recurrence'] ?? '') !== '1') {
+        return false;
+    }
+
+    $type = (string) ($event['recurrence_type'] ?? '');
+    $month_type = (string) ($event['recurrence_month_type'] ?? '');
+    $total = pg_calendar_repeat_count($event['recurrence_number'] ?? 0, $type);
+    $start_date = substr((string) $event['start_time'], 0, 10);
+    $days = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
+    }
+
+    $removed = array_flip(array_map('intval', $exceptions));
+    $date = $start_date;
+
+    for ($number = 1; $number <= $total; $number++) {
+        // A daily repeat follows from the date before it; counting each one
+        // from the first date again would cost the square of the repeats.
+        $next = ($type === 'day')
+            ? pg_calendar_occurrence_date($date, $type, $month_type, $days, 1)
+            : pg_calendar_occurrence_date($start_date, $type, $month_type, $days, $number);
+
+        // A rule that names no further date (no day of the week chosen).
+        if ($next === $date) {
+            return false;
+        }
+
+        $date = $next;
+
+        if (isset($removed[$number])) {
+            continue;
+        }
+
+        $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
+
+        if ($window[1] >= $now) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The RRULE value (without the name) of a repeating event's .ics file, or ''
  * for an event that does not repeat. It gives the same dates as
  * pg_calendar_occurrence_date(): a daily repeat names its days of the week,

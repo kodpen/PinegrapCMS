@@ -161,7 +161,7 @@ $public_pages[] = array(
             )),
         )),
 
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', lang('Our Services'), array(
             $container(array(
                 $section_header(lang('What we do'), lang('From the first sketch to the last detail'), lang('All Services'), '{{page:services}}'),
                 $rise($row($service_cols, '4')),
@@ -219,11 +219,11 @@ $public_pages[] = array(
     'key'              => 'services',
     'name'             => lang('services'),
     'folder'           => 'public',
-    'title'            => lang('Services'),
+    'title'            => lang('Our Services'),
     'meta_description' => lang('Architecture, interior design, adaptive reuse, masterplanning, landscape architecture, and furniture and objects.'),
     'tree'             => $page(array(
-        $page_header(lang('Services'), lang('Six ways we work with you, from one room to a whole neighbourhood.')),
-        $el('section', 'py-5', lang('Services'), array(
+        $page_header(lang('Our Services'), lang('Six ways we work with you, from one room to a whole neighbourhood.')),
+        $el('section', 'py-5', lang('Our Services'), array(
             $container(array(
                 $row($service_cols, '4'),
             )),

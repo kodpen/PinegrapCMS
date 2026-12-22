@@ -371,11 +371,9 @@ $press_file_card = function () use ($el, $span, $para, $icon, $col, $link, $bind
                 )),
                 $el('h3', 'pmu-display h5 mb-2', lang('Title'), array(), array_merge(array('text' => $s['title']), $bind('title'))),
                 $para($s['summary'], 'small text-body-secondary mb-3', $bind('summary')),
-                $el('div', 'pg-hide-if-empty mt-auto', lang('Download'), array(
-                    $el('span', 'pg-field-value', lang('Value'), array(
-                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
-                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file'))),
-                    )),
+                $el('div', 'mt-auto', lang('Download'), array(
+                    $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
+                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file', 'show_if' => 'file'))),
                 )),
             )),
         )),

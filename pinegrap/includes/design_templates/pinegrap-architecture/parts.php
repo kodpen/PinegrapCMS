@@ -223,7 +223,7 @@ $projects = array(
         'stage' => 'completed', 'client' => lang('A private client'),
         'summary' => lang('A family house built of local stone around a courtyard with an old olive tree, open to the sea breeze and closed to the afternoon sun.'),
         'brief'   => lang('The family asked for a house that would stay cool without air conditioning for most of the summer, keep the olive tree at its heart and let three generations live together and apart.'),
-        'credits' => array(array(lang('Structural engineer'), lang('Atlas Engineering')), array(lang('Builder'), lang('Ege Stone Builders')), array(lang('Landscape'), lang('The studio\'s landscape team')), array(lang('Photography'), lang('Deniz Kaya'))),
+        'credits' => array(array(lang('Structural engineer'), lang('Atlas Engineering')), array(lang('Builder'), lang('Ege Stone Builders')), array(lang('Landscape design'), lang('The studio\'s landscape team')), array(lang('Photography'), lang('Deniz Kaya'))),
         'quote'   => lang('We spend the whole day in the courtyard, and the house stays cool even in the hottest weeks.'),
         'featured' => true),
     'print_works' => array('name' => lang('The Print Works Offices'), 'type' => 'workplace', 'service' => 'adaptive_reuse',
@@ -247,7 +247,7 @@ $projects = array(
         'stage' => 'on_site', 'client' => lang('The Borough Libraries Service'),
         'summary' => lang('A timber library under a planted roof, with reading rooms that open onto a walled garden.'),
         'brief'   => lang('A neighbourhood library to replace a closed one: a quiet place for study, a lively one for children, and a building that gives the park back more than it takes.'),
-        'credits' => array(array(lang('Structural engineer'), lang('Timber Frame Partners')), array(lang('Landscape'), lang('The studio\'s landscape team')), array(lang('Cost consultant'), lang('Measure and Co.'))),
+        'credits' => array(array(lang('Structural engineer'), lang('Timber Frame Partners')), array(lang('Landscape design'), lang('The studio\'s landscape team')), array(lang('Cost consultant'), lang('Measure and Co.'))),
         'quote'   => lang('The design workshops brought in people who had never used the old library.'),
         'featured' => false),
     'market_square' => array('name' => lang('Market Square'), 'type' => 'public', 'service' => 'masterplanning',
@@ -255,7 +255,7 @@ $projects = array(
         'stage' => 'in_design', 'client' => lang('The Municipality'),
         'summary' => lang('A car park given back to people as a shaded square for a weekly market, with trees, water and benches.'),
         'brief'   => lang('The town asked for a square that would work on market days and on empty winter evenings, and for streets that walkers could cross safely.'),
-        'credits' => array(array(lang('Landscape'), lang('The studio\'s landscape team')), array(lang('Traffic engineer'), lang('Yol Mobility')), array(lang('Public consultation'), lang('Forum Participation'))),
+        'credits' => array(array(lang('Landscape design'), lang('The studio\'s landscape team')), array(lang('Traffic engineer'), lang('Yol Mobility')), array(lang('Public consultation'), lang('Forum Participation'))),
         'quote'   => lang('Hundreds of residents drew their own square with the studio, and you can see their ideas in the plan.'),
         'featured' => false),
     'bosphorus_flat' => array('name' => lang('Bosphorus Apartment'), 'type' => 'homes', 'service' => 'interiors',
@@ -345,11 +345,11 @@ $awards = array(
 // What the press has written about the studio. The publications are
 // samples; the studio puts its own in their place.
 $press = array(
-    array('outlet' => lang('Architecture Quarterly'), 'kind' => lang('Feature'),
+    array('outlet' => lang('Architecture Quarterly'), 'kind' => lang('Feature article'),
         'title' => lang('A house that breathes: how a courtyard cools a family home')),
     array('outlet' => lang('Interiors Review'), 'kind' => lang('Review'),
         'title' => lang('A seafront hotel made by the city\'s own workshops')),
-    array('outlet' => lang('The Design Weekly'), 'kind' => lang('Interview'),
+    array('outlet' => lang('The Design Weekly'), 'kind' => lang('Press interview'),
         'title' => lang('Why old factories make the best offices')),
 );
 
@@ -434,7 +434,7 @@ $start_choices = array(lang('As soon as possible'), lang('Within six months'), l
 // The states of a project enquiry, set by the studio in the panel.
 $enquiry_statuses = array(lang('Enquiry received'), lang('Call booked'), lang('Proposal sent'), lang('Appointed'), lang('Declined'));
 // Where a consultation takes place, and its states.
-$consultation_places = array(lang('At the studio'), lang('Video call'), lang('On site'));
+$consultation_places = array(lang('At the studio'), lang('Video call'), lang('At your site'));
 $consultation_statuses = array(lang('Request received'), lang('Time proposed'), lang('Confirmed'), lang('Held'), lang('Cancelled'));
 $department_titles = array_values($departments);
 $job_type_titles = array_values($job_types);
@@ -535,7 +535,7 @@ $plate_hero = function ($eyebrow, $title, $lead, $buttons, $src, $alt, $plate)
         $el('figcaption', 'd-flex flex-wrap align-items-baseline gap-2 gap-sm-4 pt-3 mt-3 small', lang('Plate Caption'), array(
             $span($plate['no'], 'pg-arch-no', lang('Number')),
             $span($plate['name'], 'fw-semibold', lang('Project Name')),
-            $span($plate['place'], 'text-body-secondary', lang('Setting')),
+            $span($plate['place'], 'text-body-secondary', lang('Surroundings')),
             $link(lang('See the Project'), $plate['href'], 'ms-sm-auto link-body-emphasis fw-semibold'),
         )),
     ));
@@ -673,7 +673,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     $items = array();
     foreach (array(
         array('projects', lang('Projects')),
-        array('services', lang('Services')),
+        array('services', lang('Our Services')),
         array('studio', lang('Studio')),
         array('awards', lang('Awards and Press')),
         array('blog', lang('Journal')),
@@ -764,7 +764,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                         $social('bi-vimeo', 'Vimeo'),
                     )),
                 )),
-                $column(lang('Service Links'), lang('Services'), $service_links),
+                $column(lang('Service Links'), lang('Our Services'), $service_links),
                 $column(lang('Project Links'), lang('Projects'), array_merge($project_links, $place_links)),
                 $column(lang('Clients'), lang('For Clients'), array(
                     $link(lang('Start a Project'), '{{page:enquiry}}', $plain),
@@ -831,8 +831,8 @@ $project_facts = function ($sample_key = 'courtyard_house') use ($el, $span, $bi
     return $el('dl', 'pg-arch-facts border-top mb-0', lang('Project Facts'), array(
         $fact(lang('Type'), $project_types[$p['type']]['title'], 'type', lang('Project Type')),
         $fact(lang('Location'), $locations[$p['location']], 'location', lang('Location')),
-        $fact(lang('Setting'), $p['place'], 'place', lang('Setting')),
-        $fact(lang('Service'), $services[$p['service']]['title'], 'service', lang('Service')),
+        $fact(lang('Surroundings'), $p['place'], 'place', lang('Surroundings')),
+        $fact(lang('Studio Service'), $services[$p['service']]['title'], 'service', lang('Studio Service')),
         $fact(lang('Size'), $p['size'], 'size', lang('Project Size')),
         $fact(lang('Stage'), $project_stages[$p['stage']], 'stage', lang('Stage')),
     ));
@@ -1272,7 +1272,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff', lang('Staff Area')),
                 $item('project_new', lang('New Project')),
                 $item('staff_enquiries', lang('Project Enquiries')),
-                $item('staff_consultations', lang('Consultation Requests')),
+                $item('staff_consultations', lang('Requests for a Consultation')),
                 $item('job_new', lang('New Job Opening')),
                 $item('staff_applications', lang('Job Applications')),
                 $item('blog_new', lang('New Article')),

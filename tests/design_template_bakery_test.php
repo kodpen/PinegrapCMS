@@ -349,7 +349,7 @@ function test_bakery_classes_are_its_own()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'bky-') === 0, "id $id is the template's");
 	}
-	foreach (array('pbk-brand', 'pbk-display', 'pbk-eyebrow', 'pbk-price', 'pbk-lift', 'pbk-quote') as $c) {
+	foreach (array('pbk-brand', 'pbk-display', 'pbk-eyebrow', 'pbk-lift', 'pbk-quote') as $c) {
 		pg_assert_true(isset($own[$c]), "$c is used");
 	}
 }

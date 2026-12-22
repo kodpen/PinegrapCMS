@@ -11130,193 +11130,39 @@ function check_reservations($liveform)
         }
     }
 }
-// create function that will check to see if a recurring instance exists in the future for a calendar event
-// we use this in order to determine if a calendar event is allowed to be reserved.
-// For example it might be a calendar event that does not separate reservations and the first instance is the past
-// but the ordering checks need to make sure there is an instance in the future in order to know if the event should be
-// allowed to be reserved.
+/**
+ * Whether a repeating event still has a repeat that has not ended. An event
+ * whose dates share their places stays open to reserve after its first date
+ * has passed, as long as a later one is left. The dates and their ends are
+ * those of the event page (pg_calendar_event_repeat_left()).
+ *
+ * @param int|string $calendar_event_id
+ * @return bool
+ */
 function check_for_recurring_instance_in_the_future($calendar_event_id)
 {
-    // get calendar event info
-    $query = "SELECT
-
-            id,
-
-            recurrence_number as total_recurrence_number,
-
-            recurrence_type,
-
-            recurrence_day_sun,
-
-            recurrence_day_mon,
-
-            recurrence_day_tue,
-
-            recurrence_day_wed,
-
-            recurrence_day_thu,
-
-            recurrence_day_fri,
-
-            recurrence_day_sat,
-
-            recurrence_month_type,
-
-            start_time as start_date_and_time,
-
-            end_time as end_date_and_time
-
+    $result = db_q("SELECT recurrence, recurrence_number, recurrence_type, recurrence_day_sun, recurrence_day_mon,
+            recurrence_day_tue, recurrence_day_wed, recurrence_day_thu, recurrence_day_fri, recurrence_day_sat,
+            recurrence_month_type, start_time, end_time
         FROM calendar_events
-
-        WHERE id = ?";
-    $result = db_q($query, array((string) $calendar_event_id)) or output_error(lang('Query failed.'));
+        WHERE id = ?", array((string) $calendar_event_id)) or output_error(lang('Query failed.'));
     $calendar_event = mysqli_fetch_assoc($result);
-    $recurrence_day_sun = $calendar_event['recurrence_day_sun'];
-    $recurrence_day_mon = $calendar_event['recurrence_day_mon'];
-    $recurrence_day_tue = $calendar_event['recurrence_day_tue'];
-    $recurrence_day_wed = $calendar_event['recurrence_day_wed'];
-    $recurrence_day_thu = $calendar_event['recurrence_day_thu'];
-    $recurrence_day_fri = $calendar_event['recurrence_day_fri'];
-    $recurrence_day_sat = $calendar_event['recurrence_day_sat'];
-    $recurrence_month_type = $calendar_event['recurrence_month_type'];
-    // get exceptions so we don't look at those instances
-    $query = "SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?";
-    $result = db_q($query, array((string) $calendar_event['id'])) or output_error(lang('Query failed.'));
+
+    if (!$calendar_event) {
+        return false;
+    }
+
+    // Dates removed from the calendar do not take place.
     $exceptions = array();
-    // loop through exceptions in order to add them to array
+    $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $calendar_event_id)) or output_error(lang('Query failed.'));
+
     while ($row = mysqli_fetch_assoc($result)) {
         $exceptions[] = $row['recurrence_number'];
     }
-    // split event start date and time into parts
-    $event_start_date_and_time_parts = explode(' ', $calendar_event['start_date_and_time']);
-    $event_start_date = $event_start_date_and_time_parts[0];
-    $event_start_time = $event_start_date_and_time_parts[1];
-    $event_start_date_parts = explode('-', $event_start_date);
-    $event_start_year = $event_start_date_parts[0];
-    $event_start_month = $event_start_date_parts[1];
-    $event_start_day = $event_start_date_parts[2];
-    // Find the difference between the original start date and end date (So we do not need to calculate the end dates new date too)
-    $event_start_end_difference = strtotime($calendar_event['end_date_and_time']) - strtotime($calendar_event['start_date_and_time']);
-    // If this is a monthly event and the month type is "day of the week",
-    // then determine which week in the month the event is on.
-    // If the week is 1-4 then we will use that, however if the week is 5,
-    // then we interpret that as the last week.
-    if (($calendar_event['recurrence_type'] == 'month') && ($calendar_event['recurrence_month_type'] == 'day_of_the_week')) {
-        $day_of_the_week = date('l', strtotime($event_start_date));
-        $first_day_of_the_month_timestamp = strtotime($event_start_year . '-' . $event_start_month . '-01');
-        $week = '';
-        // Create a loop in order to determine which week event falls on.
-        // We only loop through 4 weeks, because we are going to set "last" below for 5th week.
-        for ($week_index = 0; $week_index <= 3; $week_index++) {
-            // If the event is in this week, then remember the week number and break out of this loop.
-            if ($event_start_date == date('Y-m-d', strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp))) {
-                $week = $week_index + 1;
-                break;
-            }
-        }
-        // If a week was not found, then that means it falls on the 5th week,
-        // so set it to be the last week.
-        if ($week == '') {
-            $week = 'last';
-        }
-    }
-    // loop through all recurring instances of this event in order to determine if one exists in the future
-    for ($recurrence_number = 1; $recurrence_number <= $calendar_event['total_recurrence_number']; $recurrence_number++) {
-        // adjust event start date depending on recurrence type
-        switch ($calendar_event['recurrence_type']) {
-            // Daily
-            case 'day':
-                $count = 0;
-                // Loop through days in the future until we find a date that is valid
-                // based on the valid days of the week that were selected.
-                while (true) {
-                    $new_time = strtotime('+1 day', strtotime($event_start_date));
-                    $event_start_date = date('Y-m-d', $new_time);
-                    $instance_start_date = $event_start_date;
-                    $day_of_the_week = strtolower(date('D', $new_time));
-                    // If this day of the week is valid for this calendar event,
-                    // then we have found a valid date, so break out of the loop.
-                    if (${'recurrence_day_' . $day_of_the_week} == 1) {
-                        break;
-                    }
-                    $count++;
-                    // If we have already looped 7 times, then something is wrong,
-                    // so break out of this loop and the recurrence loop above.
-                    // This should never happen but is added just in case in order to
-                    // prevent an endless loop.
-                    if ($count == 7) {
-                        break 3;
-                    }
-                }
-                break;
-            // Weekly
-            case 'week':
-                $new_time = mktime(0, 0, 0, $event_start_month, $event_start_day + (7 * $recurrence_number), $event_start_year);
-                $instance_start_date = date('Y', $new_time) . '-' . date('m', $new_time) . '-' . date('d', $new_time);
-                break;
-            // Monthly
-            case 'month':
-                switch ($recurrence_month_type) {
-                    case 'day_of_the_month':
-                        $new_time = mktime(0, 0, 0, $event_start_month + $recurrence_number, 1, $event_start_year);
-                        $new_event_start_year = date('Y', $new_time);
-                        $new_event_start_month = date('m', $new_time);
-                        $new_event_start_day = $event_start_day;
-                        // if date is not valid, then get last date for month
-                        if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                            $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                        }
-                        $instance_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                        break;
-                    case 'day_of_the_week':
-                        $first_day_of_the_month_timestamp = mktime(0, 0, 0, $event_start_month + $recurrence_number, 1, $event_start_year);
-                        // If the week is 1-4 then find the date in a certain way.
-                        if ($week != 'last') {
-                            $week_index = $week - 1;
-                            $new_time = strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp);
-                            // Otherwise the week is last, so find the date in a different way.
-                        } else {
-                            $last_day_of_the_month_timestamp = strtotime(date('Y-m-t', $first_day_of_the_month_timestamp));
-                            // If the last day of the month happens to be the right day of the week,
-                            // then thats that day that we want.
-                            if (date('l', $last_day_of_the_month_timestamp) == $day_of_the_week) {
-                                $new_time = $last_day_of_the_month_timestamp;
-                                // Otherwise find the day of the week that we want in the last week of the month.
-                            } else {
-                                $new_time = strtotime('last ' . $day_of_the_week, $last_day_of_the_month_timestamp);
-                            }
-                        }
-                        $instance_start_date = date('Y-m-d', $new_time);
-                        break;
-                }
-                break;
-            // Yearly
-            case 'year':
-                $new_event_start_year = $event_start_year + $recurrence_number;
-                $new_event_start_month = $event_start_month;
-                $new_event_start_day = $event_start_day;
-                // if date is not valid, then get last date for month
-                if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                    $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                }
-                $instance_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                break;
-        }
-        // if this instance is not an exception then continue to check it
-        if (in_array($recurrence_number, $exceptions) == false) {
-            // set the start date and time for this instance
-            $instance_start_date_and_time = $instance_start_date . ' ' . $event_start_time;
-            // set the end date and time for this instance by adding the difference in time to this instance's start date and time
-            $instance_end_date_and_time = date('Y-m-d H:i:s', strtotime($instance_start_date_and_time) + $event_start_end_difference);
-            // if this recurring instance is in the future, then return true
-            if (strtotime($instance_end_date_and_time) >= time()) {
-                return true;
-            }
-        }
-    }
-    // if we have gotten here then there are no recurring instances in the future, so return false
-    return false;
+
+    return pg_calendar_event_repeat_left($calendar_event, $exceptions, time());
 }
+
 /**
  * SQL condition, true for a recurring commission profile whose order line is
  * a store-run subscription (a subscriptions row of the same order and
@@ -11344,9 +11190,17 @@ function update_recurring_commissions()
 {
     // if it is currently at least 24 hours after the last check, then complete check
     if (time() >= (LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP + 86400)) {
-        // update the config table to remember that the check has been completed today
-        $query = "UPDATE config SET last_recurring_commission_check_timestamp = UNIX_TIMESTAMP()";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        // Claim the day before writing: of the requests that read the same last
+        // check, only the one whose UPDATE changed the row goes on, or a period
+        // would get a commission from each. A run that stops half way loses no
+        // period: the next check looks at every period from the first again.
+        db_q("UPDATE config SET last_recurring_commission_check_timestamp = UNIX_TIMESTAMP()
+            WHERE last_recurring_commission_check_timestamp = ?", array((string) LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP)) or output_error(lang('Query failed.'));
+
+        if (mysqli_affected_rows(db::$con) < 1) {
+            return;
+        }
+
         // Enabled profiles started today or before; a store-run
         // subscription's profile follows its paid renewals instead.
         $query = "SELECT id, affiliate_code, order_id, amount, start_date, period, number_of_commissions

@@ -18,6 +18,9 @@ description: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, t
 ## Where are they linked?
 - Footer: Your Visit links Zoo Calendar; Get Involved links Give to Conservation only while the shop is on when the template opens (`$shop_on` in `$footer`, `cards.php`). Every other shop page stays unlinked from the shared parts, as before.
 
+## Why does the staff photo carry 64 x 64?
+- `$optional_image()` takes a last argument `$size` for a round photo, which has no ratio frame: without a width and a height an uploaded photo was drawn at its file's size and pushed the name out of the card (#17766).
+
 ## Which tests cover it?
 - `design_template_zoo_events_test.php` (`test_zoo_events_calendar`), `…_shop_test.php` (four groups, membership renewal, donation kind, `test_zoo_shop_reviews_and_gifts`), `…_public_test.php` (`test_zoo_public_google_reviews`, the home's order), `…_cards_test.php` (the footer's guarded gift link), `…_assembly_test.php` (the product thread, five highlights).
 

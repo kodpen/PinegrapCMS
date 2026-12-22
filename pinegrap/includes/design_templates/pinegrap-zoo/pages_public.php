@@ -380,7 +380,7 @@ $public_pages[] = array(
 
 $public_pages[] = array(
     'key'              => 'today',
-    'name'             => lang('today'),
+    'name'             => lang('today-at-the-zoo'),
     'folder'           => 'public',
     'title'            => lang('Today at the Zoo'),
     'meta_description' => lang('The feeding times and keeper talks of the day, where to find them in the park and the opening hours of every part of the zoo.'),

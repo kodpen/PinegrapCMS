@@ -2411,7 +2411,9 @@ function ws_command_task($viewer, $channel, $text, $options)
 
         $parsed['title'] = ws_command_task_reply_title($viewer, (string) $message['body']);
 
-        // The menu fills the description only from the writer's own message.
+        // The description is filled only from the writer's own message; the
+        // menu also reads somebody else's back from what is drawn (taskWords()
+        // in workspace.js).
         if (((string) $message['sender_kind'] === 'user') && ((int) $message['sender_id'] === (int) $viewer['id'])) {
             $description = (string) $message['body'];
         }

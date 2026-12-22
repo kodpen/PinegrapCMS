@@ -1760,8 +1760,8 @@ function ws_step_url_host_refs($url)
 }
 
 /**
- * A webhook address with the values of its run filled into its path or
- * query (decision #3410): each must be digits only and goes in
+ * A webhook address with the values of its run and the flow's variables
+ * filled into its path or query (decision #3410): each must be digits only and goes in
  * URL-encoded. A value in the scheme or host, or one that is not digits
  * (a text, a negative or decimal number, a box that did not run), is the
  * error, and that reference is filled in empty. Pure.
@@ -1779,10 +1779,7 @@ function ws_step_url_fill($url, $values)
     }
 
     $error = '';
-    $filled = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, &$error) {
-        // A fallback stands in for an empty value and obeys the same rule.
-        $value = ws_step_value_of($match, $values);
-
+    $take = function ($match, $value) use (&$error) {
         if (!preg_match('/^[0-9]+$/', $value)) {
             if ($error === '') {
                 $error = lang(array('string' => 'The address takes only a whole number for {var:1}, and the run gave none.', 'vars' => $match[0]));
@@ -1792,6 +1789,18 @@ function ws_step_url_fill($url, $values)
         }
 
         return rawurlencode($value);
+    };
+
+    // A fallback stands in for an empty value and obeys the same rule. A
+    // value put in is digits only, so none is read again as a reference.
+    if (defined('WS_FLOW_VARIABLE_PATTERN')) {
+        $url = (string) preg_replace_callback(WS_FLOW_VARIABLE_PATTERN, function ($match) use ($values, $take) {
+            return $take($match, ws_flow_variables_fill($match[0], $values, ''));
+        }, $url);
+    }
+
+    $filled = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, $take) {
+        return $take($match, ws_step_value_of($match, $values));
     }, $url);
 
     return array('url' => $filled, 'error' => $error);
@@ -2791,9 +2800,9 @@ function ws_flow_box_try($viewer, $flow, $data)
 
     // A Set a variable box says what it would set, and sets nothing.
     if ($kind === 'set_variable') {
-        $tried = ws_flow_set_variable_try($node, $graph, $values);
+        $tried = ws_flow_set_variable_try($node, $graph, $values, $known);
 
-        return array('outcome' => $tried['outcome'], 'refusal' => $tried['refusal'], 'said' => $tried['said'], 'data' => $tried['data']) + $answer;
+        return array('outcome' => $tried['outcome'], 'refusal' => $tried['refusal'], 'said' => $tried['said'], 'data' => $tried['data'], 'empty' => $tried['empty']) + $answer;
     }
 
     // A split takes one arm by its shares; a try takes the first.
@@ -3701,8 +3710,8 @@ function ws_step_row_cells($text)
 }
 
 /**
- * Does a cell's value read a value of the run ({{node.*}}, {{trigger.*}}),
- * known only as the box runs? A record link's id may. Pure.
+ * Does a cell's value read a value of the run ({{node.*}}, {{trigger.*}})
+ * or a variable of the flow ({{var.*}}), known only as the box runs? A record link's id may. Pure.
  *
  * @param mixed $value
  * @return bool
@@ -3719,7 +3728,7 @@ function ws_step_row_value_in($value)
         return false;
     }
 
-    return is_string($value) && (preg_match(WS_STEP_VALUE_PATTERN, $value) === 1);
+    return is_string($value) && ((preg_match(WS_STEP_VALUE_PATTERN, $value) === 1) || !empty(ws_flow_variable_names_read($value)));
 }
 
 /**
@@ -3739,8 +3748,8 @@ function ws_step_row_id($text)
 }
 
 /**
- * Does a row text name a row: a whole number from 1, or one value of the
- * run alone, such as the row that started the flow ({{trigger.row_id}}) or
+ * Does a row text name a row: a whole number from 1, one variable of the
+ * flow alone, or one value of the run alone, such as the row that started the flow ({{trigger.row_id}}) or
  * one an earlier box added? Pure.
  *
  * @param string $text
@@ -3775,6 +3784,10 @@ function ws_step_row_text_fault($text)
 
     if (preg_match('/^-?[0-9]+$/', $text)) {
         return ((int) $text <= 0) ? 'below_one' : 'not_row';
+    }
+
+    if (ws_flow_variable_alone($text)) {
+        return '';
     }
 
     return ((preg_replace(WS_STEP_VALUE_PATTERN, '', $text, -1, $count) === '') && ($count === 1)) ? '' : 'not_row';

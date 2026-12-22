@@ -299,7 +299,7 @@ $figures = array(
     array('value' => '1:8', 'label' => lang('Teachers to children in the early years')),
     array('value' => '240', 'label' => lang('Children from two to ten')),
     array('value' => '35', 'label' => lang('Teachers and staff')),
-    array('value' => '3,000 m²', 'label' => lang('Of garden and play areas')),
+    array('value' => lang('3,000 m²'), 'label' => lang('Of garden and play areas')),
 );
 
 // What parents say, each about one programme. A parent is named, never

@@ -315,3 +315,13 @@ function test_launch_assembly_home_and_features_on_launch_blocks()
 		}
 	}
 }
+
+// The trade-in page promises its quote within a working day; the sample press
+// release and the help centre must not promise another time.
+function test_launch_assembly_one_quote_time()
+{
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-launch.php');
+	preg_match_all('/quote[^."]{0,40}within (\w+) working days?/i', json_encode($tpl), $m);
+	pg_assert_true(count($m[1]) >= 5, 'the quote time is named on several pages');
+	pg_assert_same(array('a'), array_values(array_unique($m[1])), 'one time everywhere');
+}

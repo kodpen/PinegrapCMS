@@ -643,7 +643,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'ppm-card d-flex align-items-start gap-3 h-100 p-4 rounded-3 border', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            $portrait($people[0]['name'], 128), lang('Photo')),
+                            $portrait($people[0]['name'], 128), lang('Photo'), '64'),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', $people[0]['name'], 'h6 fw-semibold mb-0', $bind('full_name')),
                             $para($people[0]['role'], 'small text-primary fw-semibold mb-2', $bind('job_title')),
