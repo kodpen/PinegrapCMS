@@ -190,3 +190,25 @@ function test_workspace_task_approval_first_day()
 
 	pg_assert_same(array('2026-12-22', '2026-12-22', '2026-12-23', '2027-01-01'), $out, 'today until the deadline is a minute away, then tomorrow');
 }
+
+// An e-mail that could not be handed over: the request stands in the
+// channel, but the person asking reads that no link went.
+function test_workspace_task_approval_says_when_no_link_went()
+{
+	$out = workspace_task_approval_node(<<<'JS'
+answer = function () { return Promise.resolve({ approvals: task.approvals, unsent: 'Ada' }); };
+drawer(); press('tap_ask'); press('tap_send');
+setTimeout(function () { out = toasts; }, 5);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('tap_unsent(Ada)', 'warning')), $out, 'a warning in the place of "sent"');
+	}
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
+	$resend = substr($source, (int) strpos($source, 'function ws_approval_guest_resend('), 3600);
+
+	pg_assert_true((bool) preg_match('/if \(!ws_approval_guest_mail\(/', $resend), 'a new link that did not go is not said to be sent');
+	pg_assert_same(array('Ada', 'Can'), ws_approval_guests_unsent(array(array('name' => 'Ada', 'sent' => false), array('name' => 'Bo', 'sent' => true), array('name' => 'Can', 'sent' => false))), 'the names no link went to');
+}

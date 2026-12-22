@@ -8039,6 +8039,7 @@
     "The request has expired or was used already. Please try again.": "İsteğin süresi doldu ya da istek zaten kullanıldı. Lütfen yeniden deneyin.",
     "The request is about another page.": "İstek başka bir sayfayla ilgili.",
     "The request is closed": "Başvuru kapanır",
+    "The request is in the channel, but the link could not be e-mailed to {var:1}. Check the site's e-mail settings, then send the link again.": "İstek kanalda, ancak bağlantı {var:1} adlı kişiye e-postayla gönderilemedi. Sitenin e-posta ayarlarını kontrol edin, sonra bağlantıyı yeniden gönderin.",
     "The request is not valid.": "İstek geçerli değil.",
     "The request is too large.": "İstek çok büyük.",
     "The request this call waited for has ended.": "Bu çağrının beklediği istek sona erdi.",

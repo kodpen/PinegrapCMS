@@ -3745,7 +3745,7 @@ function ws_handle_action($action, $request)
             ));
 
             return $result['ok']
-                ? ws_action_ok(array('approvals' => ws_task_approvals_detail($viewer, ws_task($task['id']))))
+                ? ws_action_ok(array('approvals' => ws_task_approvals_detail($viewer, ws_task($task['id'])), 'unsent' => implode(', ', $result['unsent'])))
                 : ws_action_error($result['error'], $result['field']);
 
         case 'ws_approval_guest_resend':

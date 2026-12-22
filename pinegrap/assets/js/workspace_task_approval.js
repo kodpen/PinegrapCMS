@@ -252,7 +252,12 @@
                     closes_date: date.value,
                     closes_time: '18:00'
                 }).then(function (data) {
-                    h.toast(t('tap_sent'));
+                    if (data.unsent) {
+                        h.toast(t('tap_unsent', data.unsent), 'warning');
+                    } else {
+                        h.toast(t('tap_sent'));
+                    }
+
                     delete drafts[task.id];
                     current()(data.approvals, true);
                 }).catch(function (error) {
