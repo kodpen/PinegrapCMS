@@ -18,7 +18,7 @@ description: Call failures and a phone (#16011): a video call joined with the vo
 
 ## What does a phone get?
 - The screen kept awake in a call (`wakeHold()`: `navigator.wakeLock.request('screen')`, asked again when the page is visible again); where the browser has none, nothing is said.
-- "Tap to hear": `soundPlay()` calls `play()` on each member's tile; a `NotAllowedError` (`soundHeldBack()`, pure) shows a filled `pg-button` `.ws-call-hear` over the tiles; a tap plays every tile and hides it at once (`play()` can stay pending on a voice tile); a new refusal shows it again.
+- "Tap to hear": `soundPlay()` calls `play()` on the sound element of each member's tile (`calls-marks.md`); a `NotAllowedError` (`soundHeldBack()`, pure) shows a filled `pg-button` `.ws-call-hear` over the tiles; a tap plays every one and hides it at once; a new refusal shows it again.
 
 ## What when a pair cannot connect?
 - `pairState(since, madeAt, lostAt, now)` (pure): a connection never `connected` 30 s (`LOST_AFTER`) after it began is `unmade`; one broken 30 s after it was made is `lost`. `pairsOutcome()`: every pair gone ends the call, `call_unmade` when any was never made, else "The connection was lost.".
