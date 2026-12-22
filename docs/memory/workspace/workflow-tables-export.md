@@ -5,19 +5,19 @@ module: xlsx_write
 ---
 
 ## What does it do?
-- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, #15661): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: two-line rows overlapped). Before #15661 it was one entry, Download as Excel (#8408).
+- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, #15661): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows. 
 - `workspace_wtables.php?id=<n>&download=xlsx|csv`, a GET, no token (it changes nothing); the filtered entries add the screen's query (`q`, `join`, `sort`, `dir`, `ws_wtable_query_params()`), read as the rows card reads it (`ws_wtable_query_from_screen()`). A query that does not fit downloads every row, as the screen then shows every row.
 - The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
 - `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.
 - Excel: one sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit).
 - The file name is the table's name in ASCII (`ws_wtable_export_file_name($name, $id, $format)`, Turkish letters folded), `table-<id>.xlsx` / `.csv` when nothing is left.
-- CSV (`ws_wtable_export_csv()`, pure): a UTF-8 byte order mark, the headings, every cell quoted by `pg_csv_export_line()` (the importers' reader); numbers with a dot, a date ISO, text cells and headings behind `pg_csv_formula_guard()`. The table import takes the guard off again (`workflow-table-import-values.md`).
+- CSV (`ws_wtable_export_csv()`, pure): a UTF-8 byte order mark, the headings, every cell quoted by `pg_csv_export_line()` (the importers' reader); numbers with a dot (1.234 as `1.2340`, `workflow-table-round-trip.md`), a date ISO, text cells and headings behind `pg_csv_formula_guard()`. The table import takes the guard off again (`workflow-table-import-values.md`).
 
 ## What does each cell become?
 - `ws_wtable_export_cell()` beside `ws_wtable_screen_cell_text()` in `includes/workspace/wtable_screen.php`, pure, tested in `tests/workspace_wtable_export_test.php`.
 - Number and formula: a number (text the store did not check stays text); a failed formula `#<CODE>` as the screen shows it.
-- Money: its figure as a number (minor units over the column's decimals); the currency goes to the heading, `Price (EUR)` (`ws_wtable_export_sheet()`).
-- Date: a real date cell (style 2, or 3 with a time), so it sorts; a value that is no date stays text.
+- Money: its figure as a number (minor units over the column's decimals); the currency goes to the heading, `Price (EUR)` (`ws_wtable_export_sheet()`), which the import reads back.
+- Date: a real date cell (style 2, or 3 with a time), so it sorts; a value that is no date, or one before 1900-03-01, stays text.
 - Person: the name; status: the label; checkbox: `lang('Yes')` / `lang('No')`; list: items joined with ", " (`workflow-tables-lists.md`, #16110); record link and text: what the screen shows.
 
 ## Where is the workbook written?
