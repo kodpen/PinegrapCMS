@@ -170,6 +170,7 @@
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
 - helper-fixes-2026-11.md: Order status stage of negated words, plain-text mail entities, responsive images with quotes inside values, short link names after leading spaces: what each helper does now
+- import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean, what is open [decision: decisions-made-product-281.md]
 - import-users-hunt.md: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows, what read clean; a refused file keeps the role, rights and groups
 - important-files-and-js-twins.md: Key product files and their roles; which scripts have a .src/.min twin chosen by ENVIRONMENT_SUFFIX (edit both) and which are served as written; where front-end JS lives. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag). [decision: here]
@@ -320,7 +321,7 @@
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
 - recycle-bin-offline.md: Everything inside the Recycle Bin folder is offline for visitors, whatever the access type a binned folder carries itself
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
-- recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way (Edit Page's Folder field): Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
+- recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
 - registration-gate-form-submitter.md: The registration folder gate in get_page.php lets a visitor without a session reach a custom form's confirmation page with the code of a form this session submitted (PR #4959, bug #4804)
 - remembered-sign-in-refusals.md: The one decision that refuses a remembered device (software[auth] token): disabled, blocked member, required two-step missing; asked by initialize_user() and get_file.php alike (#11454)
 - request-lists-json-bodies.md: JSON body keys read as one value (token, action, mode, ids, text) that hold a list or an object count as not given: image editor API, translations calls, Workspace canvas save, notes import

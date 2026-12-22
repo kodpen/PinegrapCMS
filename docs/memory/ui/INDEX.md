@@ -63,6 +63,7 @@
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
 - bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897) [decision: decisions-made-panel-4.md]
 - binned-folder-kept-on-edit.md: Edit Page and Edit Theme keep a page or theme in a binned folder when another field changes; one sent to the Recycle Bin itself takes no other folder until it is restored (#17409)
+- binned-page-theme-screens-hunt.md: Bug hunt of Edit Page, Edit Theme, their lists and the Site API with pages and themes in the Recycle Bin (2026-12-22): a binned theme is not made the live theme; what read clean, what was left
 - binned-row-name-kept.md: Edit Page, Edit Theme, the page toolbar, lists, pickers and reports show a page, theme or folder in the Recycle Bin under its own name, never pgbin_<id>_; no rename until it is restored
 - booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left; the owner's answer on No-show, Done and late cancels [decision: decisions-made-product-257.md]
 - booking-agenda-start-rules.md: Booking agenda and API: No-show and Done only from the booking's start; a booking past its end is cancelled without a message to the customer (owner 2026-12-19) [decision: here]
@@ -639,6 +640,7 @@
 - image-editor-workspace.md: Workspace canvas (E16 #4762, E16b): New canvas in a channel or note, saved with its document in file_versions and its pictures as files beside it, opened again with its layers [decision: here]
 - import-campaign-profiles-hunt.md: Bug hunt of Import Campaign Profiles (import_email_campaign_profiles.php, 2026-12-19, #17034): name matches, missing trigger items, blank lines before the headings; what read clean, what was left
 - import-campaign-profiles-screen.md: import_email_campaign_profiles.php on the wide edit layout (step B11): the Import CSV and File Format cards, the Summary with the name-match warning, the save bar
+- inline-editor-picture-address.md: Edit mode on a site page: how the inline editor reads a picture's file name for "Edit in Artifact Canvas" (?v=, #, another host), and why a region save leaves the ?v= stamp out
 - inline-feedback-placement.md: Where a panel field's error message goes on Bootstrap 6 (pgPlaceInlineFeedback(), #2578) and how script-set marks get aria-invalid and their message (pgFieldInvalid(), class observer, #3026)
 - installer-wizard-a11y.md: Installer wizard (install/index.php) from the keyboard and a screen reader: focus on step change, step status, step line current/Completed, field faults, the announced run, choice cards
 - invoice-order-form-hunt.md: The bug hunt of the Invoice an Order screen (add_erp_invoice.php, invoice_order_form.php) and the order-to-invoice writer it calls (2026-12-10): three faults fixed, what was read clean, what was left
