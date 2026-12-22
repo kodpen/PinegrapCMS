@@ -18,8 +18,8 @@ description: Gym 1.3.0, Charity 1.3.0, Magazine 1.5.0, Travel 2.1.0: plans and g
 - It reads the ad region named `magazine_home`. The template makes none: the site's owner adds one with that name, or the template names one of its own ([[design-template-ads-and-queue]]; a new name takes no underscore). The band is not drawn until it has an ad (`has_ads`).
 
 ## Which traps were met?
-- A catalog listing draws a pager when its group holds more products than `items_per_page`, and no setting hides it. A "first three" list showed "1 2" under it, so the gym's home shows every plan.
-- `recent_limit` of the recent comments widget takes 5, 10, 20 or 50; another number falls back to 5 without a word.
+- A catalog listing draws a pager when its group holds more products than `items_per_page`, unless its `pagination` is `false` ([[widget-list-paging-catalog-search]]). The gym's home shows every plan.
+- `recent_limit` of the recent comments widget takes 3, 4, 5, 6, 10, 20 or 50; another number falls back to 5 without a word.
 - A comments widget in the `recent` mode is the kind `comments_recent`: tests that list a template's comments widgets count it.
 
 ## Which tests cover it?
