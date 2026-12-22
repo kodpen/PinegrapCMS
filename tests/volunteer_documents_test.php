@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_volunteer_doc_input_check_takes_a_listed_kind_and_a_coming_date()
 {
@@ -145,7 +146,7 @@ function test_volunteer_doc_files_stay_out_of_the_search_and_the_pickers()
 	pg_assert_same(" AND (files.name NOT LIKE 'volunteer-doc-%')", pg_volunteer_doc_files_sql('files.name'), 'a qualified column');
 	pg_assert_contains("NOT LIKE 'volunteer-doc-%'", pg_image_editor_sticker_where('', null, array(7), true), 'the sticker picker');
 	pg_assert_contains("NOT LIKE 'volunteer-doc-%'", pg_image_editor_sound_where('', null, array(7), true), 'the sound and clip picker');
-	pg_assert_contains('$file_where .= pg_volunteer_doc_files_sql();', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php'), 'the panel search');
+	pg_assert_contains("pg_volunteer_doc_files_sql('files.name')", pg_test_function_source('ws_record_search_scope'), 'the panel search and the Workspace search');
 	// The shared picker and the editor's lists take no attachment, which a
 	// document file always is.
 	pg_assert_contains('(attachment = 0)', pg_picker_files_where(array('design' => true), '', array(), null), 'the shared picker');

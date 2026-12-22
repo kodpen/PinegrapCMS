@@ -677,3 +677,29 @@ function test_ws_api_customer_viewer_narrows_to_the_scopes()
 	pg_assert_false(ws_api_customer_viewer($staff, array('workspace:read'))['users'], 'the workspace scope alone');
 	pg_assert_false(ws_api_customer_viewer($staff, array('workspace:read', 'customers:read', 'orders:read', 'erp:read', 'forms:read'))['users'], 'nor any other scope');
 }
+
+// A market's order is charged in the market's currency: its total is printed
+// in it, on the card and in the history, never under the base symbol.
+function test_ws_customer_order_total_in_the_charged_currency()
+{
+	$money = function ($minor, $currency) {
+		return $minor . ' ' . $currency;
+	};
+	$rows = array(
+		array('id' => 2, 'order_number' => '1002', 'status' => 'complete', 'total' => 6000, 'order_date' => 20, 'charged_currency' => 'EUR'),
+		array('id' => 1, 'order_number' => '1001', 'status' => 'complete', 'total' => 500, 'order_date' => 10),
+	);
+
+	$card = ws_customer_summary_build(array('orders' => true), array('orders' => array('count' => 2, 'rows' => $rows)), $money, 5);
+	pg_assert_same(array('6000 EUR', '500 '), array_column($card['orders']['latest'], 'total_text'), 'the card');
+
+	$history = json_encode(ws_customer_history_build(array('orders' => true), array('orders' => $rows), $money, '/', 10));
+	pg_assert_contains('"6000 EUR"', $history, 'the history');
+	pg_assert_contains('"500 "', $history, 'an order in the base currency');
+
+	foreach (array('ws_customer_order_rows', 'ws_customer_history_order_rows') as $reader) {
+		if (function_exists($reader)) {
+			pg_assert_contains('pg_order_charged_ready() ? ", charged_currency"', workspace_customer_summary_test_source($reader), $reader . '() reads the currency where the column is');
+		}
+	}
+}

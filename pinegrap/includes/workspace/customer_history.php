@@ -237,7 +237,7 @@ function ws_customer_history_build($rights, $data, $money, $base, $limit)
             $total = ws_customer_minor($row['total'] ?? 0);
 
             $entries[] = $entry('order', $row['id'], $row['order_date'] ?? 0, lang('Order') . ' #' . $row['order_number'], '',
-                $statuses[$row['status']] ?? (string) $row['status'], $total, call_user_func($money, $total, ''), $base . 'view_order.php?id=' . (int) $row['id']);
+                $statuses[$row['status']] ?? (string) $row['status'], $total, call_user_func($money, $total, (string) ($row['charged_currency'] ?? '')), $base . 'view_order.php?id=' . (int) $row['id']);
         }
     }
 
@@ -424,7 +424,7 @@ function ws_customer_history_order_rows($identity, $before, $limit)
         return array();
     }
 
-    return (array) db_items("SELECT id, order_number, status, total, order_date FROM orders
+    return (array) db_items("SELECT id, order_number, status, total, order_date" . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders
         WHERE " . $where . (($before > 0) ? " AND order_date < '" . (int) $before . "'" : '') . "
         ORDER BY order_date DESC, id DESC
         LIMIT " . max(1, (int) $limit));

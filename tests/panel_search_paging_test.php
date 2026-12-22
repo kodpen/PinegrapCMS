@@ -87,7 +87,9 @@ function test_panel_search_reads_a_fixed_cap_best_first()
 {
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	pg_assert_contains('$per_limit = PG_PANEL_SEARCH_PER_TYPE;', $php, 'limit does not grow with the offset');
-	pg_assert_same(18, substr_count($php, 'LIMIT $per_limit'), 'every type reads the cap');
-	pg_assert_same(17, substr_count($php, '" . $rank('), 'every type but orders ordered by $rank');
-	pg_assert_contains("ORDER BY CASE WHEN orders.order_number = '\$s_order_exact'", $php, 'orders ranked by number first');
+	// The panel's eight own kinds, and $find, which reads the ten shared ones.
+	pg_assert_same(9, substr_count($php, 'LIMIT $per_limit'), 'every type reads the cap');
+	pg_assert_same(9, substr_count($php, '" . $rank('), 'every type ordered by $rank');
+	pg_assert_same(10, preg_match_all('/\$rows = \$find\(/', $php), 'the shared kinds');
+	pg_assert_same('orders.order_number', ws_record_kinds()['order']['search']['title'], 'orders ranked by number first');
 }

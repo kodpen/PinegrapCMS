@@ -24,13 +24,12 @@ function test_panel_search_style_result_carries_its_type()
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	pg_assert_contains('style_type AS style_type', $php, 'the query reads the style type');
 	pg_assert_contains("in_array(\$r['style_type'], array('system', 'custom'), true)", $php, 'only system and custom pass');
-	pg_assert_contains("array('style_type' => \$style_type)", $php, 'the type rides the extra argument');
+	pg_assert_contains("'/edit_' . \$r['style_type'] . '_style.php?id='", $php, 'the edit screen of its type');
+	pg_assert_contains("'/view_styles.php'", $php, 'the style list without a type');
 }
 
 function test_panel_palette_style_link_opens_the_edit_screen()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_false(strpos($js, 'page_designer.php?style_id=') !== false, 'no page_designer.php?style_id= link');
-	pg_assert_contains("'/edit_' + r.style_type + '_style.php?id=' + r.id", $js, 'the edit screen of its type');
-	pg_assert_contains("'/view_styles.php'", $js, 'the style list without a type');
 }
