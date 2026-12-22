@@ -200,7 +200,7 @@ function test_recruitment_applications_record_and_mail()
 			foreach (array('text', 'href') as $prop) {
 				$token = (string)($n['props']['_bindings'][$prop] ?? '');
 				if ($token === '' || strpos($token, '__') === 0 || in_array($token, $renderer, true)) continue;
-				pg_assert_true(in_array($token, $fields, true), "$key binds $token, a field of the form");
+				pg_assert_true(in_array(preg_replace('/__file_name$/', '', $token), $fields, true), "$key binds $token, a field of the form");
 			}
 		}
 	}

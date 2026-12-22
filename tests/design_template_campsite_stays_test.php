@@ -220,7 +220,7 @@ function test_campsite_stays_records_lists_and_mail()
 			foreach ($nodes as $n) {
 				foreach ((array)($n['props']['_bindings'] ?? array()) as $prop => $token) {
 					if ($prop === 'eo_visible_if' || $prop === 'section' || $prop === 'action') continue;
-					pg_assert_true(in_array($token, $fields, true) || in_array($token, $system, true), "$key reads the field $token");
+					pg_assert_true(in_array(preg_replace('/__file_name$/', '', $token), $fields, true) || in_array($token, $system, true), "$key reads the field $token");
 				}
 			}
 		}

@@ -594,7 +594,7 @@ $support_widgets = array(
                                         $detail(lang('Sent by'), '', lang('User'), $person_name(), true),
                                         $detail(lang('Screenshot or file'), 'text-break', lang('Attachment'), array(
                                             $link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'attachment', 'text' => 'attachment'))),
+                                                '_bindings' => array('href' => 'attachment', 'text' => 'attachment__file_name'))),
                                         ), true),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),

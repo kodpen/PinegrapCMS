@@ -294,9 +294,10 @@ function test_launch_support_by_email_page()
 	pg_assert_same(array('email-request', 'request-page'), $sections, 'its search sections');
 }
 
-// A record view reads its own order_number, the order a form was paid with,
-// before a form's field of that name: the number the customer typed was
-// stored and never shown on the request page or in the e-mails.
+// A record has fields of its own, and most of them are read before a form's
+// field of that name: what the visitor typed into it would be stored and
+// never shown on the request page or in the e-mails. order_number and paid
+// yield to the form's field, except in a plain-text e-mail.
 function test_launch_requests_field_names_are_not_the_records_own()
 {
 	// The two a site offers once its database has the payment columns.
