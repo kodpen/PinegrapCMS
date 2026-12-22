@@ -161,3 +161,15 @@ function test_designer_ai_site_add_hunt_a_field_said_not_required_is_not()
 	$add = pg_design_ai_site_check(array('op' => 'add_form', 'title' => 'X', 'fields' => $fields), false)['add'];
 	pg_assert_same(array(true, true, true, false, false, false, false, false), array_column($add['fields'], 'required'));
 }
+
+function test_designer_ai_site_add_hunt_a_placed_part_in_capitals_is_the_studios()
+{
+	foreach (array('place_component', 'Place_Component', 'PLACE_COMPONENT') as $name) {
+		$ops = array(array('op' => $name, 'block' => 'hero', 'after' => 'sd_2'));
+		pg_assert_true(pg_design_ai_places_any($ops), $name . ' places a component, so a shared component refuses it');
+		pg_assert_true(pg_design_ai_place_in_studio($ops), $name . ' of a block is built by the Studio alone');
+	}
+
+	pg_assert_false(pg_design_ai_place_in_studio(array(array('op' => 'Place_Component', 'component' => 4))), 'a shared component is placed anywhere');
+	pg_assert_false(pg_design_ai_places_any(array(array('op' => 'css', 'css' => ''), array('op' => array('place_component')))));
+}
