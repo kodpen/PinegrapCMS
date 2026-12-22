@@ -124,6 +124,34 @@ function ws_mail_picture_hosts($html, $own)
 }
 
 /**
+ * The mails of a pane in the order they were written: as they came in, but
+ * one read back from the box's Sent folder (send_state external) stands
+ * before the incoming mails its own Date is older than, though it was read
+ * after them. Pure.
+ *
+ * @param array[] $items ws_mail_items rows, by id
+ * @return array[]
+ */
+function ws_mail_pane_order($items)
+{
+    $out = array();
+
+    foreach ($items as $item) {
+        $at = count($out);
+
+        if (((string) ($item['send_state'] ?? '') === 'external') && ((int) $item['sent_at'] > 0)) {
+            while (($at > 0) && ((string) $out[$at - 1]['direction'] === 'in') && ((int) $out[$at - 1]['sent_at'] > (int) $item['sent_at'])) {
+                $at--;
+            }
+        }
+
+        array_splice($out, $at, 0, array($item));
+    }
+
+    return $out;
+}
+
+/**
  * A conversation for the pane, when the person may read its channel.
  *
  * @param array $viewer
@@ -142,9 +170,9 @@ function ws_mail_pane($viewer, $conversation_id)
         return null;
     }
 
-    $items = array_reverse((array) db_items("SELECT " . ws_mail_pane_columns(ws_mail_html_ready()) . " FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation['id'] . "'
+    $items = ws_mail_pane_order(array_reverse((array) db_items("SELECT " . ws_mail_pane_columns(ws_mail_html_ready()) . " FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation['id'] . "'
         AND " . ws_mail_drafts_excluded_sql() . "
-        ORDER BY id DESC LIMIT " . WS_MAIL_PANE_MAX));
+        ORDER BY id DESC LIMIT " . WS_MAIL_PANE_MAX)));
     $ids = array();
     $sent = array();
 

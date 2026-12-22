@@ -378,6 +378,23 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
 }
 
 /**
+ * The mail whose words a row shows: the one its time is of. The highest id
+ * is not always the newest: a mail read back from the box's Sent folder may
+ * be older than the customer's, and an automatic answer moves no time and
+ * would hide what the customer wrote. Pure.
+ *
+ * @param array $conversation last_in_at, last_out_at
+ * @param int   $last_id      the conversation's highest mail id
+ * @param int   $last_in_id   its highest incoming mail id, 0 for none
+ * @return int
+ */
+function ws_mail_list_newest_id($conversation, $last_id, $last_in_id)
+{
+    return (((int) $last_in_id > 0) && ((int) ($conversation['last_in_at'] ?? 0) > (int) ($conversation['last_out_at'] ?? 0)))
+        ? (int) $last_in_id : (int) $last_id;
+}
+
+/**
  * What a row shows of its conversation's mails: how many, the newest's
  * first words, whether it is unread for the reader and whether a mail of
  * it waits to be sent or was not sent.
@@ -409,9 +426,15 @@ function ws_mail_list_mails($viewer_id, $rows)
         $stats[(int) $stat['conversation_id']] = $stat;
     }
 
-    $last_ids = array_filter(array_map(function ($stat) {
-        return (int) $stat['last_id'];
-    }, $stats));
+    $last_ids = array();
+
+    foreach ($rows as $row) {
+        $stat = $stats[(int) $row['id']] ?? null;
+
+        if ($stat) {
+            $last_ids[] = ws_mail_list_newest_id($row, (int) $stat['last_id'], (int) $stat['last_in_id']);
+        }
+    }
 
     if ($last_ids) {
         foreach ((array) db_items("SELECT conversation_id, LEFT(body_text, 240) AS snippet FROM ws_mail_items WHERE id IN (" . implode(',', $last_ids) . ")") as $item) {

@@ -513,3 +513,24 @@ function test_workspace_mail_list_load_more_once()
 	pg_assert_true(($gone !== false) && ($gone < strpos($more, 'insertAdjacentHTML')), 'an answer for a list drawn anew is dropped');
 	pg_assert_contains("mark(root.querySelector('[data-ws-mail-row=\"' + current + '\"]'));", $more, 'the open conversation is marked in a later page too');
 }
+
+// A row's words are the mail its time is of, and the pane reads in the order
+// the mails were written, a Sent folder's older answer in its place.
+function test_workspace_mail_list_newest_mail()
+{
+	pg_assert_same(5, ws_mail_list_newest_id(array('last_in_at' => 200, 'last_out_at' => 100), 7, 5), 'an older answer read later, or an automatic answer');
+	pg_assert_same(7, ws_mail_list_newest_id(array('last_in_at' => 200, 'last_out_at' => 300), 7, 5), 'an answer after it');
+	pg_assert_same(7, ws_mail_list_newest_id(array('last_in_at' => 0, 'last_out_at' => 300), 7, 0), 'a mail written from here');
+
+	$row = function ($id, $direction, $sent_at, $state = '') {
+		return array('id' => $id, 'direction' => $direction, 'sent_at' => $sent_at, 'send_state' => $state);
+	};
+	$ids = function ($items) {
+		return array_column(ws_mail_pane_order($items), 'id');
+	};
+
+	pg_assert_same(array(1, 4, 2, 3), $ids(array($row(1, 'in', 100), $row(2, 'in', 300), $row(3, 'in', 400), $row(4, 'out', 200, 'external'))), 'before the mails written after it');
+	pg_assert_same(array(1, 2, 3), $ids(array($row(1, 'in', 100), $row(2, 'out', 900), $row(3, 'out', 200, 'external'))), 'never past an answer of the panel');
+	pg_assert_same(array(1, 2), $ids(array($row(1, 'in', 900), $row(2, 'out', 200, 'sent'))), 'a customer\'s wrong clock moves nothing else');
+	pg_assert_same(array(1, 2), $ids(array($row(1, 'in', 900), $row(2, 'out', 0, 'external'))), 'no Date: as it came');
+}
