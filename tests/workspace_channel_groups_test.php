@@ -17,6 +17,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * Group rows as ws_groups_all() reads them: by parent, sort, name, id.
  */
@@ -100,4 +103,16 @@ function test_workspace_channel_groups_split_is_given_the_holders()
 
 	pg_assert_same(3, preg_match_all('~= ws_group_sync_split\(.*ws_group_holders_from\(~', $source));
 	pg_assert_same(3, preg_match_all('~= ws_group_sync_split\(~', $source));
+}
+
+// An archived channel gets no line but its own archiving: its people change
+// in step with the groups without one.
+function test_workspace_channel_groups_sync_writes_no_line_when_archived()
+{
+	$source = pg_test_function_source('ws_group_sync_channel');
+	$asked = strpos($source, '!ws_channel_state_line_due($channel)');
+
+	pg_assert_true($asked !== false, 'asks whether the channel takes lines');
+	pg_assert_true($asked < strpos($source, 'ws_message_system('), 'before the first line');
+	pg_assert_true($asked > strpos($source, 'DELETE FROM ws_channel_members'), 'after the people were brought in step');
 }

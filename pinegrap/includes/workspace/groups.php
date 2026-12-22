@@ -1006,6 +1006,12 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
         return implode(', ', array_map(function ($id) { return '<@user:' . (int) $id . '>'; }, $ids));
     };
 
+    // An archived channel is read only and says nothing after its archiving:
+    // its people change without a line.
+    if (!ws_channel_state_line_due($channel)) {
+        return $out;
+    }
+
     // One line for each group that brought somebody: access on a group above
     // brings people as well as the channel's own group does.
     foreach (ws_group_added_by($out['added'], $wanted) as $by => $ids) {
