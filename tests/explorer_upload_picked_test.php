@@ -94,3 +94,27 @@ function test_upload_drop_shows_folders_whose_files_all_failed()
 	pg_assert_same(array('refused'), $res['toasts'], 'nothing is said to have been uploaded');
 	pg_assert_same(array(array(), 0), $res['loose'], 'a loose file that failed changed nothing');
 }
+
+function test_upload_window_keeps_two_files_of_one_name()
+{
+	$res = explorer_upload_picked_node(array('uploadEntryKey', 'addUploadEntries'), "
+		var uploadPicked = [];
+		var backups = false;
+		function insideBackups() { return backups; }
+		function renderUploadPicked() {}
+		function pick(path, size, at) { return { relative: path, file: { name: path, size: size, lastModified: at } }; }
+		addUploadEntries([pick('photo.jpg', 10, 1)]);
+		addUploadEntries([pick('photo.jpg', 20, 2), pick('photo.jpg', 10, 1), pick('a/photo.jpg', 10, 1)]);
+		function listed() { return uploadPicked.map(function (entry) { return entry.relative + ' ' + entry.file.size; }); }
+		out = [listed()];
+		uploadPicked = []; backups = true;
+		addUploadEntries([pick('site.zip', 10, 1), pick('site.zip', 20, 2)]);
+		out.push(listed());");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('photo.jpg 10', 'photo.jpg 20', 'a/photo.jpg 10'), $res[0], 'another photo.jpg is sent too, the same one once');
+	pg_assert_same(array('site.zip 10'), $res[1], 'a second one would overwrite the first in the backup folder');
+}

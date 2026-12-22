@@ -13612,21 +13612,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // What makes two picks the same file: the path, the size and the time of
+    // the last change. The path alone is not enough, as a loose file comes
+    // without its folder: photo.jpg picked from two folders is two pictures.
+    // The backup folder numbers no names, so there one path is one file.
+    function uploadEntryKey(entry) {
+        if (insideBackups()) { return entry.relative; }
+
+        return JSON.stringify([entry.relative, entry.file.size, entry.file.lastModified]);
+    }
+
     // Adds to what is already picked rather than replacing it, so a folder and
-    // a few loose files can be sent together. The same path twice is the same
-    // file twice -- picking a folder again after changing your mind about it
-    // should not send everything in it a second time.
+    // a few loose files can be sent together. Picking a folder again after
+    // changing your mind about it does not send everything in it twice.
     function addUploadEntries(entries) {
 
         var seen = {};
 
-        uploadPicked.forEach(function (entry) { seen[entry.relative] = true; });
+        uploadPicked.forEach(function (entry) { seen[uploadEntryKey(entry)] = true; });
 
         (entries || []).forEach(function (entry) {
 
-            if ((!entry) || (!entry.file) || (seen[entry.relative])) { return; }
+            if ((!entry) || (!entry.file) || (seen[uploadEntryKey(entry)])) { return; }
 
-            seen[entry.relative] = true;
+            seen[uploadEntryKey(entry)] = true;
             uploadPicked.push(entry);
         });
 
