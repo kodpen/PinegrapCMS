@@ -46,7 +46,7 @@ function pg_mcp_resource_kinds() {
 			'route'       => 'workspace.my_day.get',
 			'name'        => 'workspace_my_day',
 			'title'       => 'My day',
-			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, and replies and mentions written to them lately. left_out names tasks:read when the connection may not read tasks; the tasks, the timer and the plan items are empty then.'
+			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, the questions agents asked them, and replies and mentions written to them lately. left_out names tasks:read when the connection may not read tasks; the tasks, the timer and the plan items are empty then.'
 		),
 
 		'channel_context' => array(

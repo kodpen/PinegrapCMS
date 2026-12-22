@@ -349,7 +349,7 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 	} else {
 
 		$text = 'Write a weekly report for the person who connected you to the Workspace of ' . $site . ', from what you can read there now.' . "\n\n"
-			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, and what was written to them lately. ' . pg_mcp_prompt_left_out_text() . "\n";
+			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, the questions agents asked them, and what was written to them lately. ' . pg_mcp_prompt_left_out_text() . "\n";
 
 		if (isset($values['channel_id'])) {
 
@@ -359,10 +359,19 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 
 		}
 
+		// What is read above holds open tasks only.
+		$finished = pg_mcp_prompt_offers($routes, 'workspace.tasks.list');
+
+		$text .= $finished
+			? 'Read the tasks finished this week with the tool ' . pg_mcp_tool_name('workspace.tasks.list') . ' (scope mine, status done, updated_since seven days ago)'
+				. (isset($values['channel_id']) ? ', and the channel\'s with scope channel and channel_id ' . $values['channel_id'] : '')
+				. ', and keep those whose completed_at is within the week.' . "\n"
+			: 'This connection cannot read finished tasks: say so instead of guessing what was done.' . "\n";
+
 		$text .= "\n" . 'Structure the report as:' . "\n"
-			. '- Done this week.' . "\n"
+			. ($finished ? '- Done this week.' . "\n" : '')
 			. '- In progress.' . "\n"
-			. '- Waiting: on the person (approvals, answers, proposed changes) and on others.' . "\n"
+			. '- Waiting: on the person (approvals, questions, answers, proposed changes) and on others.' . "\n"
 			. '- Overdue and at risk.' . "\n"
 			. '- Next week\'s priorities.' . "\n"
 			. 'Keep to short bullet points, in the language the person writes in, and leave out a section with nothing in it. Report only what you read; say what could not be read.' . "\n\n"

@@ -679,3 +679,48 @@ function test_mcp_prompts_say_what_left_out_means()
 		pg_assert_contains('left_out names tasks:read when the connection may not read tasks', $kinds[$key]['description'], $key . ': its description says so');
 	}
 }
+
+// "Done this week" has a source: my-day and a channel's context hold open
+// tasks only, so the report reads the finished ones with the tasks tool, or
+// leaves the section out when the caller does not hold it.
+function test_mcp_prompts_weekly_report_reads_the_finished_tasks()
+{
+	$holder = mcp_resources_test_routes(array('workspace:read', 'tasks:read'));
+	$text = pg_mcp_prompt_result('weekly_report', array(), 'Acme Store', $holder, null)['messages'][0]['content']['text'];
+
+	pg_assert_same('workspace.tasks.list', $holder['workspace_tasks_list']['id'], 'the tool named is the caller\'s');
+	pg_assert_contains('workspace_tasks_list (scope mine, status done, updated_since seven days ago)', $text);
+	pg_assert_contains('completed_at', $text, 'finished this week, not only changed');
+	pg_assert_contains('- Done this week', $text);
+	pg_assert_false(strpos($text, 'scope channel') !== false, 'no channel without channel_id');
+
+	$channel = pg_mcp_prompt_result('weekly_report', array('channel_id' => '9'), 'Acme Store', $holder, null)['messages'][0]['content']['text'];
+
+	pg_assert_contains('scope channel and channel_id 9', $channel, 'the channel\'s as well');
+
+	$names = array();
+
+	foreach ($holder['workspace_tasks_list']['params'] as $param) {
+		$names[$param['name']] = isset($param['values']) ? $param['values'] : array();
+	}
+
+	pg_assert_true(isset($names['updated_since'], $names['channel_id']), 'the arguments it names are the route\'s');
+	pg_assert_true(in_array('mine', $names['scope'], true) && in_array('channel', $names['scope'], true) && in_array('done', $names['status'], true), 'and their values');
+
+	$without = pg_mcp_prompt_result('weekly_report', array('channel_id' => '9'), 'Acme Store', mcp_resources_test_routes(array('workspace:read')), null)['messages'][0]['content']['text'];
+
+	pg_assert_false(strpos($without, 'workspace_tasks_list') !== false, 'a tool the caller does not hold is not named');
+	pg_assert_false(strpos($without, '- Done this week') !== false, 'nor a section nothing can fill');
+	pg_assert_contains('cannot read finished tasks', $without);
+}
+
+// my-day carries the questions agents asked the person: they wait on them.
+function test_mcp_prompts_weekly_report_names_the_questions()
+{
+	pg_assert_true(array_key_exists('questions', ws_api_my_day_schema()), 'my-day answers questions');
+
+	$text = pg_mcp_prompt_result('weekly_report', array(), 'Acme Store', mcp_resources_test_routes(array('workspace:read')), null)['messages'][0]['content']['text'];
+
+	pg_assert_contains('the questions agents asked them', $text);
+	pg_assert_contains('the questions agents asked them', pg_mcp_resource_kinds()['my_day']['description']);
+}
