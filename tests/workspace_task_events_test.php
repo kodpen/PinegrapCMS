@@ -144,7 +144,7 @@ function test_workspace_task_events_announcing_places()
 		pg_assert_contains("ws_board_changed_announce(\$channel['id'], 'column', '" . $action . "'", $stages, 'a column ' . $action);
 	}
 
-	pg_assert_contains('UPDATE ws_tasks SET stage_id = ?, updated_at = ? WHERE channel_id = ? AND stage_id = ?', $stages, 'a deleted column touches the tasks it moves');
+	pg_assert_contains(', updated_at = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check[\'heir\']', $stages, 'a deleted column touches the tasks it moves');
 
 	pg_assert_contains("ws_task_updated_announce(\$task['id'], ws_task_changed_names(\$task, \$clean))", ws_task_events_test_source('includes/workspace/tasks.php'), 'a task update');
 	pg_assert_contains("array('blocked_by')", ws_task_events_test_source('includes/workspace/task_links.php'), 'the tasks it waits for');

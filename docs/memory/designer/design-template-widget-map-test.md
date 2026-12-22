@@ -1,6 +1,6 @@
 ---
 name: design-template-widget-map-test
-description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list (60 entries, 73 at the start), the three allowed schedule blocks
+description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list that only shrinks, the three allowed schedule blocks
 module: design_template_widget_map
 ---
 
@@ -18,9 +18,9 @@ module: design_template_widget_map
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
 ## What is on the list?
-- `_test_dtwm_known()`, 38 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 38: 73 when it came in, less the templates whose shop became a listing, among them Online Courses (11, [[design-template-courses-shop]]), Florist (5), Coworking (2) and Events (2, [[design-template-events-map-news]]).
-- They come from the census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (shoot deposits in the price table), whose prices the census's name match missed.
-- Pages beyond the census's: bakery cakes, launch home, camera, specs and compare, skiresort rental (prices).
+- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down. Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Florist, Coworking, Market ([[design-template-market-listings]]) and two of Events ([[design-template-events-map-news]]).
+- It began as the census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (its shoot deposits, listed by the shop since 2.2.0), whose prices the census's name match missed.
+- Pages beyond the census's: bakery cakes.
 
 ## Which blocks are allowed by name?
 - `_test_dtwm_allowed()`, by template, page, sign and block label: clinic `Doctors' Week` (home, doctors), zoo `Today's Schedule` (home, today), events `Programme` (home, programme), decision 4471. They redraw no calendar event or record and no widget carries them; a new block on those pages is not allowed.

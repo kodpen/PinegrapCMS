@@ -118,13 +118,17 @@ function test_gallery_cards_stand_without_the_shop()
 {
 	$json = json_encode(_test_glc_trees());
 	foreach (_test_gl_shop_keys() as $key) {
-		if ($key === 'favourites') continue;
+		if ($key === 'favourites' || $key === 'shop') continue;
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_glc_load();
-	// Favourites: in the footer only while the shop is on (a guest's way to
-	// the saved pieces), never in another shared part.
+	// Gift Cards, Favourites and the parcel lookup: in the footer only while
+	// the shop is on, never in another shared part.
 	$footer = json_encode($d['footer']);
+	$on = defined('ECOMMERCE') && ECOMMERCE ? 1 : 0;
+	pg_assert_same(array($on, $on), array(substr_count($footer, '{{page:shop}}'), substr_count($json, '{{page:shop}}')), 'one link to the shop, the gift cards');
+	pg_assert_same(array($on, $on), array(substr_count($footer, 'track_shipment.php'), substr_count($json, 'track_shipment.php')), 'one link to the parcel lookup');
+	pg_assert_contains("\$shop_on ? array(", file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/cards.php'), 'the shop links stand behind the switch');
 	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($footer, '{{page:favourites}}') !== false, 'the footer links Favourites with the shop on');
 	pg_assert_same(substr_count($footer, '{{page:favourites}}'), substr_count($json, '{{page:favourites}}'), 'and no other shared part does');
 	pg_assert_contains('{{page:calendar}}', $footer, 'the footer links the exhibitions calendar');

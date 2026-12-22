@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/design_template_zoo_animals_test.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
 
 // parts.php, cards.php, the public pages and events.php in one scope, as
 // the template file reads them. Read once per run.
@@ -247,4 +248,14 @@ function test_zoo_events_calendar()
 	}
 	pg_assert_contains('{{page:events}}', json_encode($d['pages']['calendar']['tree']), 'the calendar links the events');
 	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['events']['tree']), 'the events link the calendar');
+}
+
+// Publish fills the zoo's calendar with sample events while the site has
+// none to come.
+function test_zoo_events_calendar_samples()
+{
+	$tpl = pg_design_template('pinegrap-zoo');
+	pg_assert_same(array(), pg_design_template_events_problems($tpl), 'the events key is sound');
+	pg_assert_same(lang('Zoo Calendar'), $tpl['events']['calendar'], 'the calendar the page is named after');
+	pg_assert_same(4, count($tpl['events']['items']), 'four sample events');
 }

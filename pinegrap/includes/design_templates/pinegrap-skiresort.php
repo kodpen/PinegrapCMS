@@ -8,12 +8,13 @@
  * page each, filtered by difficulty and area, and the lifts, both open or
  * closed as the staff set them each morning; lift passes, season passes
  * and rental as words and, when the shop is on, as products with guests'
- * reviews and stars; the resort's Google reviews on the home page; the ski
- * school with lesson requests by lesson, level and age group, and lodging
+ * reviews and stars, and gift cards; the resort's Google reviews on the
+ * home page; the ski school with lesson requests by lesson, level and age
+ * group and private lessons booked online at a free time, and lodging
  * with stay and group enquiries, which the visitor follows from their
  * account with the status and the resort's answers; the events by date
- * from today on; the resort, the questions; a contact page whose messages
- * become conversations, News (the blog) with its post page, a newsletter,
+ * from today on; the resort, the questions; a contact page with a map of the resort's
+ * places, whose messages become conversations, News (the blog) with its post page, a newsletter,
  * the sign-in and account pages, a staff area (the new slope, lift and
  * event forms, the lesson requests and enquiries, the News and staff
  * directory forms), a help page that searches the whole site and the
@@ -35,14 +36,18 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the resort sends the newsletter to it by
- * hand. With the shop on it also gets the Lift Passes, Season Passes and
- * Rental groups and their products ('catalog', _pg_tpl_catalog()); only
- * the shop pages need the shop, and the shared parts never link them.
+ * hand. With the shop on it also gets the Lift Passes, Season Passes, Rental
+ * and Gift Cards groups and their products ('catalog', _pg_tpl_catalog()):
+ * the shop pages and the listings of the passes and rental need the shop,
+ * and the footer links the gift cards only while it is on. A first Publish
+ * makes the sample private lessons and the publisher the ski school's hours
+ * ('booking').
  *
  * A slope, a lift and an event are records of the Slopes, Lifts and Events
  * forms, collections: the staff add one on its new record page and the
  * lists show it at once; a slope's and a lift's status are pick lists the
- * staff change. A lesson request and a stay or group enquiry are records
+ * staff change. A place of the map is a record of the Resort Places
+ * collection. A lesson request and a stay or group enquiry are records
  * of their own forms, never a booking: a visitor without an account gets
  * one (auto-registration), so the request's page and the account's list
  * show it at once. A request's Status is an office-use-only field the
@@ -229,9 +234,23 @@ $skiresort_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// The private lessons as the booking page's sample services: the price of
+// the site's base currency, in minor units.
+$booking_services = array();
+foreach ($private_lessons as $l) {
+    $amount = isset($l['price'][$base_currency]) ? $l['price'][$base_currency] : $l['price']['USD'];
+    $booking_services[] = array('name' => $l['name'], 'minutes' => $l['minutes'], 'price' => $amount * 100);
+}
+
 return array(
     'name'        => lang('Ski Resort'),
-    'version'     => '1.1.1',
+    'version'     => '1.2.0',
+    // The private lessons and the ski school's hours a first Publish makes
+    // for the booking page while Settings › Bookings has no service.
+    'booking'     => array(
+        'services' => $booking_services,
+        'staff'    => array('hours' => array_fill(1, 7, array(array('09:00', '16:00')))),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 135,
     'icon'        => 'bi-snow',
@@ -247,9 +266,10 @@ return array(
     'looks'       => array('minimal', 'layered'),
 
     // What Publish switches on when it is off: the designed forms (the
-    // slopes, lifts, events, lesson requests and enquiries) and the shop
-    // (the passes, rental and their reviews).
-    'features'    => array('forms', 'commerce'),
+    // slopes, lifts, events, places, lesson requests and enquiries), the shop
+    // (the passes, rental, gift cards and their reviews) and the map of the
+    // contact page.
+    'features'    => array('forms', 'commerce', 'maps'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -259,6 +279,7 @@ return array(
         lang('The resort\'s Google rating and reviews on the home page once Google Reviews is set up.'),
         lang('Ski school lesson requests and lodging and group enquiries with their own page, status and the resort\'s answers.'),
         lang('Events by date, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+        lang('Private lessons booked online at a free time, gift cards with the shop on, and the resort\'s places on a map.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -303,7 +324,7 @@ return array(
     // place and its psk- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
         'css'   => pg_design_template_user_styles(array('skiresort-conditions', 'skiresort-lifts', 'skiresort-snow',
-            'skiresort-passes', 'skiresort-slope-map'), $skiresort_css),
+            'skiresort-passes', 'skiresort-slope-map', 'locations-map'), $skiresort_css),
         'fonts' => json_encode($skiresort_fonts),
     ),
 );

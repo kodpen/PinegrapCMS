@@ -312,7 +312,7 @@ function test_sportsclub_assembly_signature_pages_on_blocks()
 		} elseif ($p['key'] === 'results') {
 			pg_assert_same(1, substr_count($json, '"name":"aria-current","value":"true"'), 'results: the club\'s own row in the league table');
 		} elseif ($p['key'] === 'teams') {
-			pg_assert_same(4, substr_count($json, '"pg-sc-number"'), 'teams: a shirt number per first-team player');
+			pg_assert_same(4, substr_count($json, '"pg-sc-number psp-number"'), 'teams: a shirt number per first-team player');
 			pg_assert_true(count(array_keys($effects, 'slide-up/view', true)) >= 3, 'teams: the team rows and the squad come in on view');
 		}
 	}

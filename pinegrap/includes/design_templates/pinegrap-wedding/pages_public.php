@@ -451,7 +451,10 @@ $public_pages[] = array(
         $story_band('wd-venue-estate', lang('The estate'), lang('Everything in one place'),
             array(lang('Guests arrive to drinks in the garden, the ceremony is under the trees or above the sea, and nobody needs to drive between the vows and the party.')),
             $photo('venue-estate', 1200, 900), lang('The estate\'s garden and the sea beyond it'), true,
-            array($check_list($venue_facts, 'list-unstyled mb-4'), $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary px-4')),
+            array($check_list($venue_facts, 'list-unstyled mb-4'), $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary px-4'),
+                $link(lang('How to get here'), '{{page:contact}}#getting-here', 'btn btn-outline-primary px-4'),
+            ))),
             lang('parking, shuttle, getting ready, music, curfew'), 'py-5 bg-body-tertiary'),
         $el('section', 'py-5', lang('Gallery'), array(
             $container(array(

@@ -20,7 +20,9 @@
  *
  * A private viewing request is a record of the Private Viewings form: the
  * exhibition, a day not before today, the time of day and the party. The
- * gallery confirms it or offers another time on the request's page.
+ * gallery confirms it or offers another time on the request's page. A time
+ * within the opening hours is booked at once on book_online, with the
+ * booking widget.
  *
  * The enquiry's work and kind start with what a link sends (?artwork=, a
  * work's title as the work page writes it; ?kind=, an answer of the Kind
@@ -52,15 +54,17 @@ $sample_note = lang('We are furnishing a new flat and would like to see the larg
 
 // ── Page shells ─────────────────────────────────────────────────────────
 
+// The gallery's opening hours, a line each.
+$opening_lines = array();
+foreach ($opening_hours as $h) $opening_lines[] = $h['days'] . ': ' . $h['hours'];
+
 // The side column of a request page: what happens next, then the
 // gallery's opening hours and a link.
-$request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $link, $check_list, $opening_hours) {
+$request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $link, $check_list, $opening_lines) {
     $items = array();
     foreach ($steps as $n => $text) {
         $items[] = $el('li', $n < count($steps) - 1 ? 'mb-2' : '', lang('Step'), array(), array('text' => $text));
     }
-    $hours = array();
-    foreach ($opening_hours as $h) $hours[] = $h['days'] . ': ' . $h['hours'];
     return array(
         $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'pgl-display h5 mb-3'),
@@ -68,7 +72,7 @@ $request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $
         )),
         $el('div', 'p-4 rounded border', lang('Opening Hours'), array(
             $heading('h2', lang('Opening hours'), 'pgl-display h5 mb-3'),
-            $check_list($hours, 'list-unstyled small mb-3'),
+            $check_list($opening_lines, 'list-unstyled small mb-3'),
             $link($link_text, $link_href, 'fw-semibold link-primary text-decoration-none small'),
         )),
     );
@@ -242,12 +246,53 @@ $request_pages[] = array(
     'tree'             => $request_page(lang('Book a Private Viewing'),
         lang('Choose an exhibition, a day and a time: someone from the gallery walks you through the works, with time for every question.'),
         'viewing_form',
-        $request_aside(array(
+        array_merge(array(
+            // The way to take a free time at once (book_online).
+            $el('div', 'p-4 rounded border mb-4', lang('Private Viewings Online'), array(
+                $heading('h2', lang('Pick a free time now'), 'pgl-display h5 mb-2'),
+                $para(lang('During opening hours no request is needed: choose a free time, and the viewing is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                $link(lang('Private Viewings Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+            )),
+        ), $request_aside(array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('We confirm the time there, or offer another one if the gallery is closed that day.'),
             lang('Come to the gallery at the time agreed; we keep the room quiet for you.'),
             lang('Ask about any work during the viewing, or later on your request\'s page.'),
-        ), lang('Plan Your Visit'), '{{page:visit}}')),
+        ), lang('Plan Your Visit'), '{{page:visit}}'))),
+);
+
+// A private viewing booked online: a free time within the opening hours,
+// taken at once, beside the request for any other time.
+$request_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('private-viewings-online'),
+    'folder'           => 'public',
+    'title'            => lang('Private Viewings Online'),
+    'meta_description' => lang('Book a private viewing at the gallery online: pick a free time, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Private Viewings Online'), lang('Pick the kind of viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'border p-4 rounded p-lg-5', lang('Booking Card'), array($widget('booking_slots'))),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('Request'), array(
+                            $heading('h2', lang('Rather ask first?'), 'pgl-display h5 mb-2'),
+                            $para(lang('An evening, a Sunday, a larger party or one exhibition in particular: send a request and we answer with a time.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded border', lang('Opening Hours'), array(
+                            $heading('h2', lang('Opening hours'), 'pgl-display h5 mb-3'),
+                            $check_list($opening_lines, 'list-unstyled small mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('gl-book-online', lang('private viewing, free time, appointment, book online')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view')))),
+    ), false),
 );
 
 // One private viewing request: the request, its status and the messages.
@@ -609,6 +654,15 @@ $time_radios = array();
 foreach ($time_choices as $t) $time_radios[] = array($t, $t);
 
 $request_widgets = array(
+
+    // A private viewing at a free time: the booking widget's own starter
+    // layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The enquiry: the work and the kind start with what a link sends
     // (?artwork=, ?kind=). The Status is the gallery's (office use only):

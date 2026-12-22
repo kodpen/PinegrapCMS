@@ -189,7 +189,7 @@ $event_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('sponsor_form'))),
                         )),
                     ), '', '8'),
@@ -363,7 +363,7 @@ $event_widgets = array(
             $agree('sp-sp-consent', 'consent', lang('I agree that the club keeps these details to answer the enquiry, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The committee answers within a week.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -393,7 +393,7 @@ $event_widgets = array(
                 $el('div', 'list-group-item p-3', lang('Sponsorship Enquiry'), array(
                     $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
                         $span($ev_sample_business, 'fw-semibold', lang('Business'), $bind('business')),
-                        $span($enquiry_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+                        $span($enquiry_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
                     )),
                     $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
                         $el('span', 'd-inline-flex align-items-center gap-1', lang('Package'), array_merge(array($icon('bi-tags')), $ev_value($ev_sample_package, lang('Package'), 'package'))),
@@ -426,7 +426,7 @@ $event_widgets = array(
 $ev_fact = function ($icon_name, $label, $token, $sample) use ($el, $icon, $span, $bind) {
     return $el('p', 'pg-hide-if-empty d-flex align-items-center gap-2 mb-2', $label, array(
         $icon($icon_name, 'text-primary'),
-        $span($label, 'text-body-secondary', lang('Label')),
+        $span($label, 'text-body-secondary text-nowrap', lang('Label')),
         $span($sample, 'pg-field-value fw-semibold', lang('Value'), $bind($token)),
     ));
 };
@@ -458,7 +458,7 @@ $event_widgets['event_detail'] = array(
                         $sp_long_field(lang('What happens on the day'), 'details', $ev_details[$ev_sample_key]),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm', lang('Event Facts'), array(
+                        $el('aside', 'card shadow-sm', lang('Event Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $ev_fact('bi-calendar-event', lang('When'), 'event_when', $ev_sample['when']),
                                 $ev_fact('bi-geo-alt', lang('Place'), 'place', $ev_sample['place']),

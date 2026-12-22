@@ -82,7 +82,7 @@ $request_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
                         )),
                     ), '', '8'),
@@ -251,7 +251,7 @@ $reservation_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $fx($el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                        $fx($el('div', 'card shadow-sm', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )), $fade_in),
                     ), '', '8'),
@@ -375,7 +375,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -527,14 +527,14 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             ), array('href' => '{{page:' . $back_key . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Request Card'), array(
+                        $el('div', 'card shadow-sm rounded-3 mb-4', lang('Request Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                     $el('div', '', lang('Words'), array(
                                         $para($eyebrow, 'prt-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $title_sample, 'prt-display h3 mb-0', $bind($title_field)),
                                     )),
-                                    $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($status, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $details),
                             )),

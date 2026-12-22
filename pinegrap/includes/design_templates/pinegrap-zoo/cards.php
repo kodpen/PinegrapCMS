@@ -5,8 +5,7 @@
  * Design template "Zoo", part 2 of its files: the parts every page repeats
  * (account bar, notice, header, footer, visit band, staff bar), the zoo's
  * cards (opening hours, habitat, animal class, conservation status, animal
- * facts, animal, event, ticket, membership, adoption level, visit, keeper
- * and figure cards), the form fields, the comment thread, the newsletter
+ * facts, animal, event, adoption level, visit, keeper and figure cards), the form fields, the comment thread, the newsletter
  * line and the blog parts.
  * Included after parts.php in the same scope; the page files after it
  * build their trees with these variables.
@@ -386,42 +385,6 @@ $event_card = function ($sample_key = 'night_walk') use ($el, $para, $span, $lin
     ), '', '6');
 };
 
-// A ticket (the tickets page): who it is for and the price, as a stub with
-// a dashed edge. It does not link the shop: the tickets page stands
-// without it.
-$ticket_card = function ($key) use ($el, $heading, $para, $span, $col, $tickets, $ticket_prices, $money) {
-    $t = $tickets[$key];
-    return $col(array(
-        $el('article', 'card h-100 rounded-4 border-2 border-primary-subtle p-4', lang('Ticket Card'), array(
-            $heading('h3', $t['title'], 'pzo-display h5 mb-1'),
-            $para($t['who'], 'small text-body-secondary mb-3'),
-            $el('div', 'mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Price Line'), array(
-                $span($money($ticket_prices[$key]), 'pzo-price pzo-stat d-block h3 fw-bold text-primary-emphasis mb-0', lang('Price')),
-            )),
-        )),
-    ), '6', '3');
-};
-
-// A membership (the memberships page): who it is for, the price a year
-// and what it gives.
-$membership_card = function ($key, $featured = false) use ($el, $heading, $para, $span, $col, $check_list, $memberships, $membership_price_text) {
-    $m = $memberships[$key];
-    $head = array($heading('h3', $m['title'], 'pzo-display h4 mb-1'));
-    if ($featured) {
-        $head = array($el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Card Head'), array(
-            $heading('h3', $m['title'], 'pzo-display h4 mb-0'),
-            $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge')),
-        )));
-    }
-    return $col(array(
-        $el('article', 'card h-100 rounded-4 p-4 ' . ($featured ? 'border-primary border-2 shadow' : 'shadow-sm'), lang('Membership Card'), array_merge($head, array(
-            $para($m['who'], 'small text-body-secondary mb-3'),
-            $span($membership_price_text($key), 'pzo-price d-block h4 fw-bold text-primary-emphasis mb-3', lang('Price')),
-            $check_list($m['benefits'], 'list-unstyled small mb-0'),
-        ))),
-    ), '', '4');
-};
-
 // An adoption level (the adopt page): the level, the price a year and what
 // the adopter receives. The animals to adopt are shown beside the levels.
 $adoption_card = function ($key) use ($el, $heading, $span, $col, $check_list, $adoption_levels, $adoption_price_text) {
@@ -743,6 +706,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_visits', lang('Visit Requests')),
                 $item('animal_new', lang('New Animal')),
                 $item('event_new', lang('New Event')),
+                $item('place_entry', lang('Add a Place')),
                 $item('blog_new', lang('New Article')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),

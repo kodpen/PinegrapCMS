@@ -38,44 +38,28 @@ function _test_dtwm_known()
 		'pinegrap-bookshop|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_price'             => 'a catalog product\'s price written by hand',
-		'pinegrap-market|categories|product_cards'         => 'catalog products drawn as hand-built cards',
-		'pinegrap-market|categories|product_price'         => 'a catalog product\'s price written by hand',
-		'pinegrap-market|gift_guide|product_cards'         => 'catalog products drawn as hand-built cards',
-		'pinegrap-market|gift_guide|product_price'         => 'a catalog product\'s price written by hand',
-		'pinegrap-market|home|product_cards'               => 'catalog products drawn as hand-built cards',
-		'pinegrap-market|home|product_price'               => 'a catalog product\'s price written by hand',
 		'pinegrap-museum|support|product_price'            => 'ticket and membership prices written by hand',
 		'pinegrap-museum|visit|product_price'              => 'ticket and membership prices written by hand',
-		'pinegrap-photo|packages|product_price'            => 'shoot deposits written by hand in the price table',
 		'pinegrap-planetarium|memberships|product_cards'   => 'catalog products drawn as hand-built cards',
 		'pinegrap-planetarium|memberships|product_price'   => 'a catalog product\'s price written by hand',
 		'pinegrap-planetarium|tickets|product_cards'       => 'catalog products drawn as hand-built cards',
 		'pinegrap-planetarium|tickets|product_price'       => 'a catalog product\'s price written by hand',
 		'pinegrap-podcast|support|product_cards'           => 'hand-built cards repeat the listing on the same page',
 		'pinegrap-podcast|support|product_price'           => 'prices repeat the listing on the same page',
-		'pinegrap-skiresort|home|product_cards'            => 'catalog products drawn as hand-built cards',
-		'pinegrap-skiresort|home|product_price'            => 'a catalog product\'s price written by hand',
-		'pinegrap-skiresort|passes|product_cards'          => 'catalog products drawn as hand-built cards',
-		'pinegrap-skiresort|passes|product_price'          => 'a catalog product\'s price written by hand',
-		'pinegrap-skiresort|rental|product_price'          => 'a catalog product\'s price written by hand',
 		'pinegrap-store|home|product_cards'                => 'catalog products drawn as hand-built cards',
 		'pinegrap-store|home|product_price'                => 'a catalog product\'s price written by hand',
 		'pinegrap-theatre|home|product_price'              => 'ticket and Friends prices written by hand',
 		'pinegrap-theatre|production|product_price'        => 'ticket and Friends prices written by hand',
 		'pinegrap-theatre|support|product_price'           => 'ticket and Friends prices written by hand',
 		'pinegrap-theatre|visit|product_price'             => 'ticket and Friends prices written by hand',
-		'pinegrap-zoo|memberships|product_cards'           => 'catalog products drawn as hand-built cards',
-		'pinegrap-zoo|memberships|product_price'           => 'a catalog product\'s price written by hand',
-		'pinegrap-zoo|tickets|product_cards'               => 'catalog products drawn as hand-built cards',
-		'pinegrap-zoo|tickets|product_price'               => 'a catalog product\'s price written by hand',
 	);
 }
 
 // The most entries the list may hold: 73 when the test came in, less the
-// ones of the templates that left it (Online Courses 11, Events 2).
+// ones of the templates that left it since.
 function _test_dtwm_known_start()
 {
-	return 38;
+	return 22;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no

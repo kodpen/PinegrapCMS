@@ -12,9 +12,12 @@
  * (assets/js/style_designer_blocks_zoo.js): today's schedule, the animal
  * spotlight, the park map and the conservation projects are drawn here
  * with the blocks' structure and classes, so the operator edits them as
- * the palette's own; their rules come with the template's styles. Every
- * figure and price comes from parts.php, and no page here links a shop
- * page: the template stands on a site without the shop.
+ * the palette's own; their rules come with the template's styles. The way
+ * to the zoo is a "Map of places" block on the map page, over the places the
+ * staff add. Every figure comes from parts.php; the tickets and memberships
+ * pages place the shop's listings of the two groups (shop.php), so a price
+ * is the product's own. No page here links a shop page: without the shop the
+ * two listings are left out and the pages keep their words.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -267,6 +270,56 @@ $conservation_block = function ($id) use ($el, $heading, $para, $span, $link, $c
     ), $searchable($id, lang('conservation, wild, field project, endangered species, protect')));
 };
 
+// The map of the way to the zoo: the "Map of places" block of the palette
+// (Locations: Map of Places) drawn with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Zoo Places collection, zoo_places below): a card per place with
+// its address, hours, phone and directions, and a map once Site Settings ›
+// Features › Maps is on and the visitor allows it; until then the still
+// picture stands in. The sample card is the canvas's only; the page drops it.
+$places_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$places_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $zoo_places, $places_picture) {
+    $gate = $zoo_places[0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $gate['name'], 'h6 mb-1'),
+        $para($gate['address'], 'mb-1'),
+        $para($gate['hours'], 'mb-1 text-body-secondary small'),
+        $link($gate['phone'], 'tel:' . str_replace(' ', '', $gate['phone']), 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), 'https://www.openstreetmap.org/directions?to=' . rawurlencode($gate['latitude'] . ',' . $gate['longitude']),
+                'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'zoo-places-q')))),
+            $el('input', 'form-control mb-2', lang('Search Box'), array(), array('id' => 'zoo-places-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $places_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // ── Home ────────────────────────────────────────────────────────────────
 // The day first: a short hero, today's schedule straight under it, then
 // the animal spotlight, the habitats, the map teaser and the conservation
@@ -400,12 +453,19 @@ $public_pages[] = array(
                 ), '4')),
             )),
         ), $searchable('zoo-getting-here', lang('directions, bus, parking, car park, bike, address'))),
+        $el('section', 'pb-5', lang('Map of Places'), array(
+            $container(array(
+                $section_header(lang('Find the zoo on the map'), lang('The gate, the bus stop and the car park, with directions to each.')),
+                $places_block(),
+                $widget('zoo_places'),
+            )),
+        ), $searchable('zoo-places', lang('street map, directions, address, gate, bus stop, car park, coach'))),
     )),
 );
 
 // ── Tickets ─────────────────────────────────────────────────────────────
-// The prices of the day in words and figures, from the one table the
-// shop reads too; this page names no shop page.
+// Who a ticket is for in words, then the tickets on sale (day_tickets, with
+// the shop), each with its price and Add to cart.
 
 $public_pages[] = array(
     'key'              => 'tickets',
@@ -418,7 +478,8 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Ticket Prices'), array(
             $container(array(
                 $section_header(lang('Day tickets'), lang('Shown at the gate on the day of your visit.')),
-                $rise($row(array_map($ticket_card, array_keys($tickets)), '4')),
+                $para(lang('For adults, children aged 3 to 15, seniors of 65 and over, and families of two adults and up to three children.'), 'mb-4'),
+                $widget('day_tickets'),
             )),
         ), $searchable('zoo-tickets', lang('price, ticket, entry, adult, child, senior, family'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Save on Your Visit'), array(
@@ -448,6 +509,8 @@ $public_pages[] = array(
 );
 
 // ── Memberships ─────────────────────────────────────────────────────────
+// Whom a membership is for in words, then the memberships on sale
+// (year_memberships, with the shop) and how to join.
 
 $public_pages[] = array(
     'key'              => 'memberships',
@@ -459,11 +522,8 @@ $public_pages[] = array(
         $page_header(lang('Memberships'), lang('A year of visits, as often as you like, and a share for the animals in the wild.')),
         $el('section', 'py-5', lang('Membership Prices'), array(
             $container(array(
-                $rise($row(array(
-                    $membership_card('single'),
-                    $membership_card('couple'),
-                    $membership_card('family', true),
-                ), '4', 'center')),
+                $para(lang('For one adult, for two adults at the same address, or for two adults and their children under 16. Each lasts a year.'), 'lead mb-4'),
+                $widget('year_memberships'),
             )),
         ), $searchable('zoo-memberships', lang('membership, annual pass, season ticket, member benefits'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Join'), array(
@@ -473,7 +533,7 @@ $public_pages[] = array(
                         $heading('h2', lang('How to join'), 'pzo-display h3 mb-4'),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
                             $step(1, lang('Choose your membership'), lang('Single, couple or family: every one gives free entry every day for a year.')),
-                            $step(2, lang('Join at the gate'), lang('The membership desk by the gate takes your photo and prints your card.')),
+                            $step(2, lang('Collect your card at the gate'), lang('The membership desk by the gate takes your photo and prints your card.')),
                             $step(3, lang('Come back whenever you like'), lang('Show your card at the members\' lane; no ticket needed.')),
                         )),
                     ), '', '7'),
@@ -622,8 +682,41 @@ $public_pages[] = array(
 
 // The home's lists: its animals (home_animals) come with the animals, its
 // events (home_events) with the events and its articles (home_posts) with
-// the standard pages. This part places the zoo's own Google reviews.
+// the standard pages; the tickets and memberships listings come with the
+// shop. This part places the map page's places and the zoo's own Google
+// reviews.
 $public_widgets = array(
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'zoo_places' => array(
+        'page'   => 'map',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places on the map yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $zoo_places[0]['name'], 'pzo-display h6 mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($zoo_places[0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
 
     // The zoo's Google rating and its newest reviews, between the events
     // and the News of the home page. The widget draws nothing until a

@@ -29,9 +29,10 @@
  * uses the variables the files before it set.
  *
  * Opening the template gives the site the Marketplace group of the catalog
- * with a group per category, the Shops group with a group per maker, and
- * the products, each in its category and in its maker's shop ('catalog',
- * from shop.php), and the newsletter's contact group ('contact_groups'),
+ * with a group per category, the Shops group with a group per maker, the
+ * Gift Guide group with a group per gift idea, and the products, each in its
+ * category, in its maker's shop and in the ideas it suits ('catalog', from
+ * shop.php), and the newsletter's contact group ('contact_groups'),
  * both made once and found again by their names the next time
  * (_pg_tpl_catalog(), _pg_tpl_contact_groups()). The shop pages need the
  * shop ('requires' on each page); the categories, the makers and their
@@ -154,6 +155,9 @@ $market_css = implode("\n", array(
     '.pmk-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The market's name in the header and the footer, in the heading serif.
     '.pmk-brand{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.01em}',
+    // A product's description on a card: eight lines at most, a longer one
+    // ends with an ellipsis.
+    '.pmk-card-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}',
     // Every price: figures of one width, so the prices of a list line up.
     '.pmk-price{font-variant-numeric:tabular-nums}',
     // The search box: a field wide enough for a few words, never wider than
@@ -198,7 +202,7 @@ $market_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marketplace'),
-    'version'     => '1.2.1',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 77,
     'icon'        => 'bi-shop',
@@ -224,6 +228,7 @@ return array(
     'highlights'  => array(
         lang('Makers as a collection: a list with category and city filters, a page per maker with its story, its shop and its reviews, featured makers on the home page.'),
         lang('With the shop on, one cart for every maker: a group per category and one per maker, each product in both, reviews with stars under every product and a Favourites page for the pieces saved with the hearts.'),
+        lang('Product lists on the home, category and gift guide pages read from the shop, and questions asked under every product.'),
         lang('The market\'s Google rating and reviews on the home page once Google Reviews is set up.'),
         lang('Applications from makers and help requests about orders, each with its own page, status and messages, followed from the account.'),
         lang('A gift guide, the Journal with maker stories, a newsletter, an inbox, a staff area and a search that finds products, makers and pages.'),

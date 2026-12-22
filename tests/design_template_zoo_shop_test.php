@@ -127,8 +127,9 @@ function test_zoo_shop_widgets_point_at_each_other()
 {
 	$d = _test_zoos_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'adoption_catalog', 'gift_catalog', 'product_reviews', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
-	$placed = array();
+	pg_assert_same(array('day_tickets', 'year_memberships', 'ticket_catalog', 'membership_catalog', 'adoption_catalog', 'gift_catalog', 'product_reviews', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	// Two listings stand on the public pages about the tickets and the memberships.
+	$placed = array('day_tickets' => 'tickets', 'year_memberships' => 'memberships');
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
 		foreach ($m[1] as $k) $placed[$k] = $p['key'];
@@ -141,6 +142,8 @@ function test_zoo_shop_widgets_point_at_each_other()
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
 	pg_assert_same(count($w) - 1, count($slugs), 'every other slug is its own');
 	$listings = array(
+		'day_tickets'        => array('tickets', $d['ticket_prices']['family']),
+		'year_memberships'   => array('memberships', $d['membership_prices']['family']),
 		'ticket_catalog'     => array('tickets', $d['ticket_prices']['family']),
 		'membership_catalog' => array('memberships', $d['membership_prices']['family']),
 		'adoption_catalog'   => array('adoptions', $d['adoption_prices']['keeper']),
@@ -153,7 +156,7 @@ function test_zoo_shop_widgets_point_at_each_other()
 		pg_assert_same('{{tab:product}}', $c['detail_page_id']);
 		pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id'], 'the notice names this shop\'s cart');
 		$tree = json_encode($w[$wk]['tree']);
-		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
+		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__reference_label"', '"__reference_price"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
 		pg_assert_contains(json_encode(call_user_func($d['money'], $price)), $tree, "$wk: the sample card's price");
 		// Each card shows its own product's text, not the sample's words on every card.
 		pg_assert_contains('{"text":"__description"}', $tree, "$wk card: the product's own description");

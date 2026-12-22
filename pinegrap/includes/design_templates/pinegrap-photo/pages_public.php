@@ -326,8 +326,10 @@ $public_pages[] = array(
 
 // ── Packages ────────────────────────────────────────────────────────────
 
-// A row of the price table for each package: its price and the deposit
-// that holds its date, the button opening the booking request with it.
+// A row of the price table for each package: its length, photos and price,
+// the button opening the booking request with it. The deposit that holds a
+// date is a product: the shop's list under the table (deposit_list) gives
+// its price.
 $package_rows = array();
 foreach ($packages as $key => $p) {
     $package_rows[] = $el('tr', '', $p['title'], array(
@@ -335,7 +337,6 @@ foreach ($packages as $key => $p) {
         $el('td', '', lang('Length'), array(), array('text' => $p['length'])),
         $el('td', 'text-nowrap', lang('Photos'), array(), array('text' => $images_text($key))),
         $el('td', 'pph-price fw-semibold text-nowrap', lang('Price'), array(), array('text' => $money($package_prices[$key]))),
-        $el('td', 'pph-price text-nowrap', lang('Shoot Deposit'), array(), array('text' => $money($package_deposits[$key]))),
         $el('td', 'text-end', lang('Action'), array(
             $link(lang('Book this package'), '{{page:book}}?' . $query(array('package' => $p['title'])), 'btn btn-sm btn-outline-primary px-3 text-nowrap'),
         )),
@@ -374,7 +375,6 @@ $public_pages[] = array(
                                 $el('th', '', lang('Length'), array(), array('text' => lang('How long'), '_attrs' => array($attr('scope', 'col')))),
                                 $el('th', '', lang('Photos'), array(), array('text' => lang('Photos'), '_attrs' => array($attr('scope', 'col')))),
                                 $el('th', '', lang('Price'), array(), array('text' => lang('Price'), '_attrs' => array($attr('scope', 'col')))),
-                                $el('th', '', lang('Shoot Deposit'), array(), array('text' => lang('Shoot Deposit'), '_attrs' => array($attr('scope', 'col')))),
                                 $el('th', '', lang('Action'), array($span(lang('Book this package'), 'visually-hidden', lang('Text'))), array('_attrs' => array($attr('scope', 'col')))),
                             )),
                         )),
@@ -382,6 +382,7 @@ $public_pages[] = array(
                     )),
                 )),
                 $para(lang('The deposit holds your date once we confirm it and is taken off the price; the rest is paid on the day of the shoot.'), 'small text-body-secondary mt-3 mb-0'),
+                $widget('deposit_list'),
             )),
         ), $searchable('ph-prices', lang('deposit, down payment, balance, price list'))),
         $el('section', 'py-5', lang('Add-ons'), array(

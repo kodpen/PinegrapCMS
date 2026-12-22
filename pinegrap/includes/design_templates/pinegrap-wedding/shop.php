@@ -193,7 +193,15 @@ $shop_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($v['price']), 'pwd-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    // The price, and under it the reference price line a
+                    // reduced price asks for; left out without one.
+                    $el('div', 'pwd-price', lang('Price'), array(
+                        $span($money($v['price']), 'd-block fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($money($v['price']), 'pg-field-value', lang('Value'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),

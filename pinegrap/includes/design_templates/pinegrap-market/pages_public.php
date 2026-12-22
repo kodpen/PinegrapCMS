@@ -7,12 +7,13 @@
  * Included after parts.php in the same scope (its builders and the market's
  * data); returns array('pages' => ..., 'widgets' => ...).
  *
- * Every page here stands without the shop: the product cards are samples
- * that open the maker list of their category, and every figure (categories,
- * makers, products, prices, promises, steps) comes from parts.php, so a
- * change made there reaches every page here. The home page places two list
- * widgets of other parts: home_sellers (the makers) and home_posts (the
- * Journal).
+ * Every page here stands without the shop, and every figure (categories,
+ * makers, promises, steps, gift ideas) comes from parts.php, so a change
+ * made there reaches every page here. The product cards are the shop's own
+ * lists (shop.php): each is left out while the shop is off, and its section
+ * keeps its words and its way to the makers. The home page also places two
+ * list widgets of other parts: home_sellers (the makers) and home_posts
+ * (the Journal).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -100,14 +101,6 @@ $market_strip = function ($title, $text, $button, $href, $class = 'py-5') use ($
     ));
 };
 
-// The featured products, one per maker, in the order of the makers.
-$featured_cards = array();
-foreach ($market_products as $seller_key => $products) {
-    foreach (array_values($products) as $i => $p) {
-        if (!empty($p['featured'])) $featured_cards[] = $product_card($seller_key, $i);
-    }
-}
-
 // The category tiles, in the order of the menu.
 $category_tiles = array();
 foreach (array_keys($categories) as $key) $category_tiles[] = $category_tile($key);
@@ -124,32 +117,12 @@ foreach ($categories as $key => $c) {
 }
 
 // The Maker Spotlight: the first featured maker's shop beside three of its
-// pieces, each with the price the shop shows.
-$spotlight_key = 'clay';
-foreach ($sellers as $key => $s) {
-    if (!empty($s['featured'])) {
-        $spotlight_key = $key;
-        break;
-    }
-}
+// pieces, the shop's own list; the maker's line stands without the shop.
 $spotlight = $sellers[$spotlight_key];
-$spotlight_pieces = array();
-foreach (array_keys($market_products[$spotlight_key]) as $i) $spotlight_pieces[] = $market_shop_piece($spotlight_key, $i);
 
-// The One Cart: the featured pieces of three makers in a sample basket,
-// with one delivery and one total in every currency the prices list.
+// The One Cart: pieces of three makers in one basket, with one delivery and
+// one payment. A picture of how it works, so it names no price.
 $basket_lines = array(array('clay', 0), array('silver', 0), array('grove', 0));
-$basket_delivery = array('USD' => 6, 'EUR' => 6, 'GBP' => 5, 'TRY' => 260);
-$basket_subtotal = array();
-foreach ($basket_lines as $b) {
-    foreach ($market_products[$b[0]][$b[1]]['price'] as $currency => $amount) {
-        $basket_subtotal[$currency] = (isset($basket_subtotal[$currency]) ? $basket_subtotal[$currency] : 0) + $amount;
-    }
-}
-$basket_total = array();
-foreach ($basket_subtotal as $currency => $amount) {
-    $basket_total[$currency] = $amount + (isset($basket_delivery[$currency]) ? $basket_delivery[$currency] : 0);
-}
 $basket_groups = array();
 foreach ($basket_lines as $b) {
     $s = $sellers[$b[0]];
@@ -161,15 +134,14 @@ foreach ($basket_lines as $b) {
         )),
         $el('div', 'd-flex align-items-center gap-3', lang('Piece'), array(
             $image($photo($b[0] . '-' . ($b[1] + 1), 112, 112), $p['title'], 'pg-market-thumb', $lazy),
-            $span($p['title'], 'flex-grow-1 fw-semibold text-body-emphasis', lang('Title')),
-            $span($money($p['price']), 'pg-market-price fw-semibold', lang('Price')),
+            $span('1 × ' . $p['title'], 'flex-grow-1 fw-semibold text-body-emphasis', lang('Title')),
         )),
     ));
 }
-$basket_sum = function ($label, $amount, $strong = false) use ($el, $span) {
+$basket_sum = function ($label, $count) use ($el, $span) {
     return array(
-        $el('dt', $strong ? 'fw-bold text-body-emphasis' : 'fw-normal text-body-secondary', lang('Term'), array($span($label, '', lang('Text')))),
-        $el('dd', $strong ? 'fw-bold text-body-emphasis' : '', lang('Value'), array($span($amount, 'pg-market-price', lang('Value')))),
+        $el('dt', 'fw-normal text-body-secondary', lang('Term'), array($span($label, '', lang('Text')))),
+        $el('dd', 'fw-bold text-body-emphasis', lang('Value'), array($span((string)$count, 'pg-market-price', lang('Value')))),
     );
 };
 // The market's steps as the One Cart's points, each with its icon.
@@ -230,7 +202,7 @@ $public_pages[] = array(
         )),
 
         // One maker's shop: cover and portrait, the story and its facts,
-        // beside three of its pieces. The card fades in, the pieces rise.
+        // beside its pieces. The card fades in, the pieces rise.
         $el('section', 'py-5 bg-body-tertiary', lang('Marketplace (Maker Spotlight)'), array(
             $container(array(
                 $row(array(
@@ -259,8 +231,8 @@ $public_pages[] = array(
                         )), $fade_in),
                     ), '', '6'),
                     $col(array(
-                        $para(lang('From the shop'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
-                        $rise($el('div', 'pg-market-pieces', lang('Pieces'), $spotlight_pieces)),
+                        $para($spotlight['tagline'], 'lead mb-3'),
+                        $rise($el('div', '', lang('Pieces'), array($widget('spotlight_pieces')))),
                         $el('div', 'mt-4', lang('More'), array(
                             $link(lang('All Makers'), '{{page:sellers}}', 'btn btn-secondary px-4'),
                         )),
@@ -277,16 +249,12 @@ $public_pages[] = array(
             )),
         )),
 
-        // A first piece from each maker.
-        $el('section', 'py-5 bg-body-tertiary', lang('Featured Products'), array(
-            $container(array(
-                $section_header(lang('Just made'), lang('Something from every maker'), lang('Gift Guide'), '{{page:gift_guide}}'),
-                $rise($row($featured_cards, '4'), 100),
-            )),
-        )),
+        // A first piece from each maker: the whole section is the shop's
+        // list, so nothing of it stands without the shop.
+        $widget('home_featured'),
 
         // Many makers, one order: the steps beside a sample basket whose
-        // pieces sit under their makers, with one delivery and one total.
+        // pieces sit under their makers, with one delivery and one payment.
         $el('section', 'py-5', lang('Marketplace (One Cart)'), array(
             $container(array(
                 $row(array(
@@ -308,9 +276,9 @@ $public_pages[] = array(
                             $basket_groups,
                             array(
                                 $el('dl', 'pg-market-sum mb-4', lang('Summary'), array_merge(
-                                    $basket_sum(lang('Subtotal'), $money($basket_subtotal)),
-                                    $basket_sum(lang('One delivery'), $money($basket_delivery)),
-                                    $basket_sum(lang('Total'), $money($basket_total), true)
+                                    $basket_sum(lang('Shops'), count($basket_lines)),
+                                    $basket_sum(lang('Deliveries'), 1),
+                                    $basket_sum(lang('Payments'), 1)
                                 )),
                                 $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary w-100'),
                             )
@@ -340,19 +308,17 @@ $public_pages[] = array(
 
 // ── Categories ──────────────────────────────────────────────────────────
 // A section for each category (#category-<key>, the anchor the menu, the
-// footer and the tiles open): its picture and line, its makers, their
-// products and the link to the maker list filtered to it.
+// footer and the tiles open): its picture and line, its makers, the link
+// to the maker list filtered to it and the shop's list of their products.
 $category_links = array();
 $category_sections = array();
 $band_n = 0;
 foreach ($categories as $key => $c) {
     $category_links[] = $el('li', 'nav-item', lang('Nav Item'), array($link($c['title'], '#category-' . $key, 'nav-link px-0')));
     $maker_names = array();
-    $category_cards = array();
     foreach ($sellers as $seller_key => $s) {
         if ($s['category'] !== $key) continue;
         $maker_names[] = $s['name'];
-        foreach (array_keys($market_products[$seller_key]) as $i) $category_cards[] = $product_card($seller_key, $i);
     }
     $category_sections[] = $el('section', 'py-5' . ($band_n % 2 === 1 ? ' bg-body-tertiary' : ''), $c['title'], array(
         $container(array(
@@ -371,8 +337,8 @@ foreach ($categories as $key => $c) {
                     $para(sprintf(lang('Made by %s.'), implode(', ', $maker_names)), 'small text-body-secondary mb-3'),
                     $link(lang('See the makers'), $makers_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
-            ), '4', '', 'g-lg-5 align-items-center mb-4'),
-            $rise($row($category_cards, '4'), 100),
+            ), '4', '', 'g-lg-5 align-items-center'),
+            $widget('category_cards_' . $key),
         )),
     ), $searchable('category-' . $key, $c['topics']));
     $band_n++;
@@ -627,47 +593,23 @@ $public_pages[] = array(
 );
 
 // ── Gift guide ──────────────────────────────────────────────────────────
-// Ideas by who the gift is for, each from the makers of matching shops,
-// and the smallest piece of each maker as the small gifts. Every card is a
-// product of parts.php, so the prices follow its table.
-$gift_ideas = array(
-    'kitchen' => array('title' => lang('For the kitchen'), 'text' => lang('For whoever cooks for everyone.'), 'sellers' => array('clay', 'timber', 'grove'),
-        'topics' => lang('kitchen, cooking, tableware, food gifts')),
-    'wear'    => array('title' => lang('Something to wear'), 'text' => lang('Light enough to wear every day.'), 'sellers' => array('silver', 'loom'),
-        'topics' => lang('jewellery, scarf, bag, accessories')),
-    'walls'   => array('title' => lang('For the walls'), 'text' => lang('Prints in small numbered runs.'), 'sellers' => array('ink'),
-        'topics' => lang('art, prints, posters, cards')),
-);
+// Ideas by who the gift is for ($gift_ideas of parts.php), each naming its
+// shops above the shop's own list of the pieces, and the smallest piece of
+// each maker as the small gifts, a section that is the shop's list alone.
 $gift_sections = array();
 $band_n = 0;
 foreach ($gift_ideas as $key => $g) {
-    $gift_cards = array();
-    foreach ($g['sellers'] as $seller_key) {
-        if (!isset($market_products[$seller_key])) continue;
-        foreach (array_keys($market_products[$seller_key]) as $i) {
-            if (count($gift_cards) < 4) $gift_cards[] = $product_card($seller_key, $i);
-        }
-    }
+    $maker_names = array();
+    foreach ($g['sellers'] as $seller_key) $maker_names[] = $sellers[$seller_key]['name'];
     $gift_sections[] = $el('section', 'py-5' . ($band_n % 2 === 1 ? ' bg-body-tertiary' : ''), $g['title'], array(
         $container(array(
-            $section_header(lang('Gift ideas'), $g['title']),
-            $para($g['text'], 'text-body-secondary mb-4'),
-            $rise($row($gift_cards, '4'), 100),
+            $section_header(lang('Gift ideas'), $g['title'], lang('See the makers'), $makers_in($sellers[$g['sellers'][0]]['category'])),
+            $para($g['text'] . ' ' . sprintf(lang('Made by %s.'), implode(', ', $maker_names)), 'text-body-secondary mb-0'),
+            $widget('gift_cards_' . $key),
         )),
     ), $searchable('gift-' . $key, $g['topics']));
     $band_n++;
 }
-// The smallest piece of each maker, by the price the shop shows.
-$small_gifts = array();
-foreach ($market_products as $seller_key => $products) {
-    $cheapest = null;
-    foreach (array_values($products) as $i => $p) {
-        $amount = isset($p['price'][$base_currency]) ? $p['price'][$base_currency] : $p['price']['USD'];
-        if ($cheapest === null || $amount < $cheapest[1]) $cheapest = array($i, $amount);
-    }
-    if ($cheapest !== null) $small_gifts[] = $product_card($seller_key, $cheapest[0]);
-}
-
 $public_pages[] = array(
     'key'              => 'gift_guide',
     'name'             => lang('gift-guide'),
@@ -678,20 +620,15 @@ $public_pages[] = array(
         array($page_header(lang('Gift Guide'), lang('Handmade gifts chosen from every shop of the market, by who they are for.'))),
         $gift_sections,
         array(
-            $el('section', 'py-5' . ($band_n % 2 === 1 ? ' bg-body-tertiary' : ''), lang('Small Gifts'), array(
-                $container(array(
-                    $section_header(lang('From every maker'), lang('Small gifts')),
-                    $rise($row($small_gifts, '4'), 100),
-                )),
-            ), $searchable('gift-small', lang('small gifts, cheap, stocking fillers, under budget'))),
+            $widget('gift_cards_small'),
             $market_strip(lang('Not sure what to choose?'), lang('Tell us who it is for and what you have in mind: we suggest a few pieces.'), lang('Ask Us'), '{{page:help}}'),
             $shared('maker_band'),
         )
     )),
 );
 
-// The home page's lists (home_sellers, home_posts) belong to the parts
-// that build those lists; this part places no widget of its own.
+// The lists these pages place belong to the parts that build them
+// (home_sellers, home_posts, the product lists of shop.php).
 $public_widgets = array(
 
     // The market's Google rating and its newest reviews, under the promises

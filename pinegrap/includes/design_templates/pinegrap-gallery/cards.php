@@ -112,6 +112,9 @@ $header = function () use ($el, $link, $icon, $span, $attr, $brand) {
 // signed in has no other way to their saved pieces.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, $opening_hours, $attr, $brand, $tel, $query, $exhibition_statuses) {
     $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    // The guest parcel lookup (track_shipment.php in the software folder): a
+    // customer without an account finds a parcel by order number and e-mail.
+    $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -163,7 +166,12 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, 
                         $link(lang('My Enquiries'), '{{page:my_enquiries}}', $plain),
                         $link(lang('Book a Private Viewing'), '{{page:viewing}}', $plain),
                         $link(lang('My Private Viewings'), '{{page:my_viewings}}', $plain),
-                    ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array(), array(
+                        $link(lang('Private Viewings Online'), '{{page:book_online}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Gift Cards'), '{{page:shop}}/{{product_group_path:gift_cards}}', $plain),
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array(), array(
                         $link(lang('Art Advisory'), '{{page:advisory}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
@@ -181,7 +189,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Contact Details'), array(
                     $heading('h2', lang('Visit'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $contact_line('bi-geo-alt', $link($gallery['address'], '{{page:visit}}', $plain), lang('Address')),
+                    $contact_line('bi-geo-alt', $link($gallery['address'], '{{page:visit}}#gl-places-map', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($gallery['phone'], $tel($gallery['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($gallery['email'], 'mailto:' . $gallery['email'], $plain . ' text-break'), lang('Email')),
                     $contact_line('bi-clock', $el('span', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
@@ -645,6 +653,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('artist_new', lang('New Artist')),
                 $item('work_new', lang('New Artwork')),
                 $item('exhibition_new', lang('New Exhibition')),
+                $item('place_entry', lang('Add a Place')),
                 $item('blog_new', lang('New Article')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),

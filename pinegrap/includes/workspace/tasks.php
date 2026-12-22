@@ -1045,6 +1045,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         $set[] = 'stage_id = 0';
     }
 
+    // At the top of it, as a card never placed by hand: its place belonged
+    // to the board it left (board_place.php).
+    if (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id']) && ws_board_place_ready()) {
+        $set[] = 'board_position = 0';
+    }
+
     if (function_exists('ws_task_reminder_set')) {
         $set = array_merge($set, ws_task_reminder_set($clean));
     }

@@ -30,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // a page shows.
 $framed = function ($src, $alt, $ratio = '4x3', $lazy = true) use ($el, $image, $attr) {
     $extra = $lazy ? array('_attrs' => array($attr('loading', 'lazy'))) : array();
-    return $el('div', 'ratio ratio-' . $ratio . ' overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
+    return $el('div', 'ratio ratio-' . $ratio . ' overflow-hidden rounded-4 bg-body-tertiary', lang('Picture Frame'), array(
         $image($src, $alt, 'object-fit-cover', $extra),
     ));
 };
@@ -62,7 +62,7 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // the ways to help.
 $feature_tile = function ($icon_name, $title, $text, $lg = '4', $more = array()) use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 bg-body border', $title, array_merge(array(
+        $el('div', 'h-100 p-4 bg-body border rounded-3', $title, array_merge(array(
             $icon_tile($icon_name, 'mb-3'),
             $heading('h3', $title, 'pth-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),

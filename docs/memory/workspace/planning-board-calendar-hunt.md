@@ -20,8 +20,13 @@ description: Bug hunt of the Planning Board and Work Calendar screens (2026-12-2
 ## What read clean?
 - Tasks in the bin, done, without a date, over the month's edge; months starting on any weekday; a holiday, leave and a weekend's work; a person with no task; the longest name; "+N more" and its card; 1,440 and 390 px, light and dark.
 
+## Which period do the arrows count from while an answer is awaited?
+- The one asked for (`state.from`, `state.month`), so two quick presses go two periods on. `load()` of both screens keeps a serial (`loadSerial`) and draws only the answer to the latest question; a filter, "Today" or a saved change asks for the period stepped to.
+- A failed latest answer puts the period back to the one on the screen and is told; an older one that fails says nothing. The board then counts Clashes again.
+- "This month" is sent as an empty month: an arrow pressed before its answer counts from the month the server last named, else the reader's clock.
+- Symptom (#17459): "Next month" pressed twice went one month on; a late week was drawn over the newer one. Test: `tests/workspace_board_calendar_steps_test.php` runs both screens in Node.
+
 ## What was left?
-- Two quick arrow presses and a late answer: issue #17459.
 - A cancelled task still counts in a person's "tasks" and hours of the month, and a day with 100 tasks makes a row 2,400 px tall: behaviour choices, not faults.
 - A very long name squeezes the avatar beside it a few pixels (`backend.src.css`, held by other work that day).
 

@@ -141,6 +141,29 @@ $planner = array(
     'promise' => lang('One wedding a day at the venue, so the day is only yours'),
 );
 
+// The places the contact page's map opens with, records of the staff's
+// "Add a Place" form: the estate, and where the guests' shuttle leaves.
+$map_places = array(
+    array(
+        'name'         => lang('Olive Estate'),
+        'address'      => $planner['address'],
+        'hours'        => $planner['hours'],
+        'phone'        => $planner['phone'],
+        'latitude'     => '37.0405',
+        'longitude'    => '27.3530',
+        'getting_here' => lang('Follow the coast road to the stone gate with the olive press beside it; the guest car park is on the right, inside the gate.'),
+    ),
+    array(
+        'name'         => lang('Guest Shuttle Stop'),
+        'address'      => lang('Harbour Square, beside the clock tower'),
+        'hours'        => lang('On a wedding day, from two hours before the ceremony'),
+        'phone'        => $planner['phone'],
+        'latitude'     => '37.0352',
+        'longitude'    => '27.4291',
+        'getting_here' => lang('The shuttle to the estate leaves from here and brings the guests back after the last dance.'),
+    ),
+);
+
 // The venue's spaces, in the order the venue page shows them. 'seated' and
 // 'standing' are the most guests the space takes.
 $spaces = array(
@@ -606,7 +629,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $spaces, $
                     ), array('href' => '{{page:home}}')),
                     $para($planner['tagline'], 'small text-body-secondary mb-3'),
                     $el('div', '', lang('Contact Details'), array(
-                        $contact_line('bi-geo-alt', $link($planner['address'], '{{page:contact}}', $plain), lang('Address')),
+                        $contact_line('bi-geo-alt', $link($planner['address'], '{{page:contact}}#getting-here', $plain), lang('Address')),
                         $contact_line('bi-telephone', $link($planner['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $planner['phone']), $plain), lang('Phone')),
                         $contact_line('bi-envelope', $link($planner['email'], 'mailto:' . $planner['email'], $plain . ' text-break'), lang('Email')),
                         $contact_line('bi-clock', $span($planner['hours'], '', lang('Text')), lang('Opening Hours')),
@@ -1116,6 +1139,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('wedding_new', lang('New Real Wedding')),
                 $item('staff_enquiries', lang('Wedding Enquiries')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
