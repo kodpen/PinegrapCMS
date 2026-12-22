@@ -360,3 +360,38 @@ function test_liveform_prepare_select_escapes_marked_option_values()
 		pg_assert_contains('<option value="a&amp;b" selected>A</option>', $form->prepare('<select name="pick"></select>'), 'an unmarked value is printed as given');
 	});
 }
+
+// A box ticked by default that was unticked and posted stays unticked when the
+// refused form is drawn again; a form nobody posted keeps the default.
+function test_liveform_unticked_default_box_stays_unticked_after_a_refused_post()
+{
+	_test_liveform_with_session(function ($form) {
+		$box = array('type' => 'checkbox', 'name' => 'enabled', 'value' => '1', 'checked' => 'checked');
+		$request = $_REQUEST;
+		$method = $_SERVER['REQUEST_METHOD'] ?? null;
+
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'first drawn');
+
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_REQUEST = array('id' => '1');
+		$form->add_fields_to_session();
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'opened with a query string');
+
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_REQUEST = array('name' => '');
+		$form->add_fields_to_session();
+		pg_assert_same(false, strpos($form->output_field($box), 'checked="checked"'), 'posted unticked');
+
+		$_REQUEST = array('name' => '', 'enabled' => '1');
+		$form->add_fields_to_session();
+		pg_assert_contains('checked="checked"', $form->output_field($box), 'posted ticked');
+
+		$_REQUEST = $request;
+
+		if ($method === null) {
+			unset($_SERVER['REQUEST_METHOD']);
+		} else {
+			$_SERVER['REQUEST_METHOD'] = $method;
+		}
+	});
+}

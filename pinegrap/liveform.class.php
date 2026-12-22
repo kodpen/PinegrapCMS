@@ -482,7 +482,9 @@ class liveform {
                     || ((is_array($this->get_field_value($field)) == true) && (in_array($value, $this->get_field_value($field)) == true))
                     ) {
                         $checked = ' checked="checked"';
-                } elseif ($this->field_in_session($field) == true) {
+                } elseif (($this->field_in_session($field) == true) || $this->was_posted()) {
+                    // An unticked box sends nothing: once the form was posted,
+                    // a box missing from it was unticked, not left at its default.
                     $checked = '';
                 } elseif ($checked == 'checked') {
                     $checked = ' checked="checked"';
@@ -783,6 +785,13 @@ class liveform {
         }
     }
 
+    // Whether this form's fields were taken from a posted form
+    // (add_fields_to_session()) and have not been removed since.
+    private function was_posted()
+    {
+        return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
+    }
+
     function add_fields_to_session($properties = array()) {
 
         if (isset($properties['trim'])) {
@@ -807,11 +816,11 @@ class liveform {
         foreach ($_REQUEST as $field => $value) {
             // These keys name this form's own message buckets, not form fields:
             // 'notices' and 'warnings' hold the lists add_notice()/add_warning()
-            // fill (through defuse_message()), '__prefill' is a flag and
+            // fill (through defuse_message()), '__prefill' and '__posted' are flags and
             // '_form_error_N' holds a form-level error. A posted field by one of
             // these names would land in a message list unfiltered, so it is not
             // taken as a field value.
-            if (($field === 'notices') || ($field === 'warnings') || ($field === '__prefill')
+            if (($field === 'notices') || ($field === 'warnings') || ($field === '__prefill') || ($field === '__posted')
                 || (is_string($field) && (strpos($field, '_form_error_') === 0))
             ) {
                 continue;
@@ -862,6 +871,10 @@ class liveform {
 
         // Remember that the form should not be prefilled because it has now been submitted
         $_SESSION['software']['liveforms'][$this->form][$this->index]['__prefill'] = false;
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            $_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] = true;
+        }
     }
 
     function assign_field_value($field, $value)
