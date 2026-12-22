@@ -752,7 +752,8 @@ function test_page_cache_ws_change_dirties()
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder',
-		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote');
+		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
+		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group');
 
 	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
