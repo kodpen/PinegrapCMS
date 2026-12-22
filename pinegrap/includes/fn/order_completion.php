@@ -480,7 +480,8 @@ function pg_order_auto_register($email_address, $contact_id)
  * visitor away, the lines, the receipt and auto-registration switch of the
  * checkout page the order names (none: a plain-text receipt, no account),
  * the account with the billing e-mail linked, or one opened, when that
- * switch is on (nobody is signed in), the legal documents with the
+ * switch is on or a line grants private access to a folder (nobody is signed
+ * in), the legal documents with the
  * acceptance the visitor gave; then pg_order_complete() and the ERP invoice of a paid order.
  *
  * The caller has checked that the message's payment is the order's own, for
@@ -570,7 +571,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         return pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
     });
 
-    // The checkout page's auto-registration switch holds whichever request
+    // The checkout page's auto-registration switch, or a line that grants
+    // private access to a folder, holds whichever request
     // completes the order: a guest's order goes to the account with the
     // billing e-mail when its address is proven, or to one opened for it
     // when no account has the address. Nobody is signed in; the
@@ -578,7 +580,9 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     $user_id = (int) $order['user_id'];
     $registration = pg_order_auto_register_none();
 
-    if (($user_id <= 0) && $settings['auto_registration']) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    if (($user_id <= 0) && pg_order_access_opens_account($settings['auto_registration'], $lines)) {
         $registration = pg_order_auto_register($order['billing_email_address'], (int) $order['contact_id']);
 
         if ($registration['user_id'] > 0) {

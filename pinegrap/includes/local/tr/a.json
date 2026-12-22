@@ -7122,6 +7122,7 @@
     "An account cannot use its own prices.": "Bir cari kendi fiyatlarını kullanamaz.",
     "An account no longer connected": "Artık bağlı olmayan bir hesap",
     "An account opens by itself when you send your first request; choose its password with Forgot Password.": "İlk talebinizi gönderdiğinizde hesabınız kendiliğinden açılır; parolasını Parolamı Unuttum ile belirleyin.",
+    "An account will be opened for the e-mail address you enter, so that you can reach what you buy.": "Satın aldıklarınıza ulaşabilmeniz için girdiğiniz e-posta adresine bir hesap açılacak.",
     "An account with this tax number already exists (#{var:1}).": "Bu vergi numarasıyla bir cari zaten var (#{var:1}).",
     "An accredited museum, run by a charitable trust": "Akredite bir müze; bir vakıf tarafından yönetilir",
     "An action has at most {var:1} follow-ups.": "Bir işlemin en fazla {var:1} sonraki adımı olabilir.",
