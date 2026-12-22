@@ -287,8 +287,9 @@
 - design-template-asset-free-names.md: A template install or the New design window gives an inline asset or managed JSON file with a taken name a free one (<base>-<n>); the designer save never renames (#14277, #16587)
 - design-template-bakery-home.md: Bakery template's home and celebration cakes on the Bakery blocks (1.1.0, #8715): sections, the oven data, motion, what the editor cannot do yet, tests
 - design-template-bakery-ratings-workshops.md: Bakery template 1.2.0 (TR22): reviews with stars under every product, the Workshop Calendar page (upcoming dates of the site's calendars) with a page per date, its links and motion, its features
+- design-template-bakery-shop-map.md: Bakery template 1.3.0: the daily bake, counter tabs and whole cakes as shop listings with the reference price, a class place as a ticket, Favourites, a map of the bakery's places, sample events
 - design-template-bakery-theme.md: Bakery template 1.2.1: its fonts only under its own look (organic) and with no look, no pill buttons, badges or chips, neutral sample portraits; what keeps a fixed colour
-- design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
+- design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake as shop listings, cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
 - design-template-bikeshop-account.md: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and where the assembly takes it
 - design-template-bikeshop-shop.md: Bike Shop template's shop (#17102): one product per bike in every frame size, the card bound to the product's description, the home's shop sections as listings so a shop switched off draws none
 - design-template-bikeshop-tests.md: Bike Shop template's tests: what the likeness and widget map tests measured (TG5 trial), why the home's bikes are a catalog listing, the shared lists it is on
@@ -344,8 +345,8 @@
 - design-template-courses-shop.md: Online Courses template 1.4.0: course cards, lines and buy boxes drawn by the shop, reviews with stars and questions, Favourites, gift cards, the monthly membership, what stays without the shop
 - design-template-courses-theme.md: Online Courses template 1.2.1 and 1.3.1 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
 - design-template-courses.md: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
-- design-template-coworking-calendar-renewal.md: Coworking 2.1.0 (TR28, #13496): the event calendar with a page per date, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
-- design-template-coworking-pages.md: Coworking template 2.0.0: home, plans and amenities on the palette blocks (workspace hero, spaces to hire, floor directory, alternating features), builders, motion, tests
+- design-template-coworking-calendar-renewal.md: Coworking: the event calendar with a page per date and sample events, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
+- design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
@@ -364,17 +365,17 @@
 - design-template-events.md: Events and Conferences template (pinegrap-events): its parts folder, events and registrations as form records, tickets as shop products, what is not built, the pev- classes, tests.
 - design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site) [decision: decisions-made-product-181.md]
 - design-template-features.md: A template's `features` list (TF1): the switch names, Publish switching on those off and its sheet listing them first, how a second set-up joins, the test [decision: decisions-made-product-154.md]
-- design-template-ferry-pages.md: Ferry template 2.0.0: home, routes, route pages, timetables and fares on the Ferry blocks: the builders, each page's composition, motion, what left, the test
+- design-template-ferry-pages.md: Ferry template: home, routes, route pages, timetables and fares on the Ferry blocks, the map of the ports: the builders, each page's composition, motion, what left, the test
 - design-template-ferry-theme.md: Ferry template 2.0.4: its fonts only under its own look (minimal) and with no look, no pill buttons or badges; what keeps a fixed colour and why
-- design-template-ferry.md: Ferry template (pinegrap-ferry, 2.0.0): routes with a page each, ports, timetables and fares as words, Travel Notices collection, booking requests, group enquiries, no shop, pfy- look, tests.
+- design-template-ferry.md: Ferry template (pinegrap-ferry): routes with a page each, ports with a map, timetables and fares as words, Travel Notices collection, booking requests, group enquiries, no shop, pfy- look, tests.
 - design-template-field-id-prop.md: A template gives a field's id as the node's id prop, never in _attrs (never printed); App Studio app switch and 12 map search boxes fixed (#14259), the guarding test
 - design-template-filmstudio-pages.md: Film Studio template 2.0.0: home, services and project page on the Film Studio blocks, motion elsewhere, names in their own case; builders, pages, limits, test
 - design-template-filmstudio-theme.md: Film Studio template 2.0.4: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
 - design-template-filmstudio.md: Film Studio template (pinegrap-filmstudio): showreel, services, projects as a collection by industry and service, studio hire, crew, project enquiries, crew calls, no shop, pfm- look, tests.
 - design-template-fit-planetarium-zoo.md: Templates Planetarium to Zoo: header menu opens at 1200 px, smaller links to 1399 px, row wraps, image sizes in props, restaurant hours, social counts; the numbers
 - design-template-fit.md: Templates App Studio to Events (#8997): header menu opens at 1200 px and wraps, image sizes in props not _attrs, grey and primary-tinted surfaces tint primary and second text
-- design-template-florist-pages.md: Florist template 2.0.0: home, occasions, subscriptions and delivery on the Florist blocks and Locations: Zones, motion elsewhere: builders, each page, limits, the test
-- design-template-florist-shop.md: Florist template 2.1.0 (TR30, #13499): the flower gift card as a gift card product, product reviews with stars, the Favourites page and its links, its features
+- design-template-florist-pages.md: Florist template: home, occasions, subscriptions and delivery on the Florist blocks and Locations: Zones, motion elsewhere: builders, each page, limits, the test
+- design-template-florist-shop.md: Florist template's shop: bouquets listed on public pages, renewing subscriptions and My Subscriptions, the gift card product, product reviews, Favourites and Track Your Shipment links, features
 - design-template-florist-theme.md: Florist template 2.1.1: its fonts only under its own look (organic) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-florist.md: Florist template (pinegrap-florist): bouquets, occasions, subscriptions, event flowers, delivery, Our Work collection, order requests from the account, consultations, shop catalog, pfl- look, tests.
 - design-template-form-fees.md: Fees and branches of the template forms (FL7): hidden fee products in the catalog, {{product:<key>}}, the Events optional fee, Cafe deposit, Courses enrolment fee, Cafe and Clinic shown_when
@@ -453,6 +454,7 @@
 - design-template-museum.md: Museum template (pinegrap-museum): exhibitions and highlights as collections, event place and school visit requests, tickets and membership in the shop, timed entry, pmz- look, tests.
 - design-template-music-pages.md: Music Artist template 2.0.0: home, discography and press kit on the Music blocks: the builders, each page's composition, motion, what left, the test
 - design-template-music-refresh.md: Music Artist template 2.1.0 (TR37): the Show Calendar and its event page whose places come as dated tickets, fans' star ratings on a release, the home page's Google reviews, its features
+- design-template-music-school-museum-features.md: Music, Private School and Museum 2.2.0: favourites, a school tour booked at a free time, place maps, sample events, museum prices from the catalog; why Architecture is unchanged
 - design-template-music-theme.md: Music Artist template 2.1.1: Bebas Neue only under its own look (bold) and with no look, no pill buttons or badges, titles in the look's weight; what keeps a fixed colour
 - design-template-music.md: Music Artist template (pinegrap-music): shows and releases as collections, press kit with a public press folder, booking enquiries, merch and gift cards in the shop, pmu- look, tests.
 - design-template-news-features.md: News Portal 1.5.0: My Subscriptions in My Account, the reference price line on the plan cards, recent comments and an ad zone on the front page, and what was left out
@@ -477,11 +479,13 @@
 - design-template-photo-theme.md: Photography Studio template 2.1.1: fonts and corners from the look, the dark filmstrip, the step marks, the settings rule, card edges, dark theme lines; what keeps a fixed colour; what was opened
 - design-template-photo-wedding-map.md: Photo and Wedding templates 2.2.0: the map on the contact page and its staff form, Photo's deposits from the shop, reference price; why Forum's site push and ad zone wait
 - design-template-photo.md: Photography Studio template (pinegrap-photo): galleries collection, shoot booking requests, private proofing folders and selections, deposits and vouchers, pph- look, tests.
+- design-template-planetarium-gifts-map.md: Planetarium template 1.2.0: ticket and membership listings with the reference price, Gifts to the Observatory as donations, a map of places on the visit page, sample sky events
 - design-template-planetarium-refresh.md: Planetarium template 1.1.0 (TR40): Sky Calendar and event page, ticket and year-long membership products, product reviews with stars, Google reviews on the home, features
 - design-template-planetarium-theme.md: Planetarium template 1.1.1: its fonts only under its own look (minimal) and with no look, no pill buttons or badges, the "seen with" badges on the palette; what keeps a fixed colour
 - design-template-planetarium.md: Planetarium template (pinegrap-planetarium): dome shows and telescope nights as dated collections, school visit requests, tickets and memberships, planetarium- blocks, ppm- look, tests.
 - design-template-playground-theme.md: Playground template 1.2.1: no pill buttons, the look gives their corner; what keeps its pill (stickers, badges, e-mail button)
 - design-template-playground.md: Playground 1.2.0: ink outlines that follow dark mode, the ribbon, polaroids and counters its pages place, its motion, what keeps a fixed colour, the tests
+- design-template-podcast-gifts-alerts.md: Podcast Network 2.2.0: supporter tiers as one shop listing, a one-off gift as a donation, New Episode Alerts (site push) on the newsletter page, Latest Comments on the home
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast-subscription-ratings.md: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a subscription on the support page, My Subscriptions in My Account, the footer link, star ratings on episode comments, its features
 - design-template-podcast-theme.md: Podcast Network template 2.1.1: its fonts only under its own look (bold) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
