@@ -78,7 +78,7 @@ function ws_avatar_url($row)
     }
 
     if ((string) ($row['image'] ?? '') !== '') {
-        return (string) $row['image'];
+        return pg_contact_image_address($row['image']);
     }
 
     // No picture: the letters of the name (includes/fn/contacts.php).

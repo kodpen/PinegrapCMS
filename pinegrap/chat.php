@@ -717,7 +717,7 @@ function pg_chat_avatar_src($image, $image_file_id, $image_file_name, $first_nam
     }
 
     if ($image != '') {
-        return $image;
+        return pg_contact_image_address($image);
     }
 
     if (function_exists('pg_avatar_for')) {
