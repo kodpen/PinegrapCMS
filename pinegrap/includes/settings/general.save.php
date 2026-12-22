@@ -137,6 +137,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // A new Hostname: the campaigns waiting to be sent take the new address
+    // into their stored links.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+
+    if (pg_address_move_moved(HOSTNAME_SETTING, $hostname)) {
+        pg_address_move_campaigns(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
+    }
+
     // The site's purpose and whether the set-up card shows: only from an
     // administrator's form, which alone carries the fields.
     if (defined('USER_ROLE') && ((int) USER_ROLE === 0) && (post_value('launch_form') === '1')) {

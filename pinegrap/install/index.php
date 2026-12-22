@@ -308,6 +308,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 
+// A backup restored on another address.
+require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -5616,12 +5619,27 @@ else {
 			$result = db_q("UPDATE config SET software_language = ?", array((string) $liveform->get_field_value('default_software_language'))) or exit(mysqli_error(db::$con));
 		}
 
+		// The address a restored backup was taken on, read before it is replaced.
+		$install_old_address = db_q("SELECT hostname, path FROM config");
+		$install_old_address = $install_old_address ? mysqli_fetch_assoc($install_old_address) : null;
+
 		// The site's host name and path. The starter dump carries the path it was
 		// made on (/dev/); init.php corrects it on the first web request, but a job
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
 		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+
+		// A backup restored on another address: its campaigns waiting to be sent hold the
+		// address they were made on in their stored links.
+		if ((pg_install_writes_new_site_state($install_new_site_language) == false)
+			&& is_array($install_old_address)
+			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH)
+		) {
+
+			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
+
+		}
 
 		
 		// if a settings e-mail address was passed, then use it
