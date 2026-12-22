@@ -20,7 +20,10 @@ module: office_edit
 - The preview sends only the drawn day, so the grid takes a file's 60 for 59: under General it draws 59 until the save. The save keeps 60.
 
 ## Which readers were looked at?
-- Cell drawing, the format bar, the text count, typed dates, sorting, filtering, copy and paste go through those two functions or the drawn text. The grid's formulas do not count days: a date cell of the file has no known value there until the save.
+- Cell drawing, the format bar, the text count, typed dates, sorting, filtering, copy and paste go through those two functions or the drawn text. The grid's formulas count no days: a date cell of the file is not known there until the save, and a typed date is read as text (#18165).
+
+## What does it need?
+- The preview reading these days as Excel does (PR #18089): without it a saved sheet opens a day early.
 
 ## Tests
 - `tests/office_sheet_number_format_test.php` (both twins against PHP, a saved book), `tests/office_edit_test.php`.
