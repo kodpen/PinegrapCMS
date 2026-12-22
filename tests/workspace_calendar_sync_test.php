@@ -399,3 +399,18 @@ function test_workspace_calendar_sync_refused_event_does_not_stop_the_rest()
 	pg_assert_same(array('ida'), $calls, 'a service that is down is asked once');
 	pg_assert_true($done['stopped'], 'and the run ends');
 }
+
+// A move refused in a run is written back; until that write is made the event
+// is still known, so a task gone meanwhile takes its event with it.
+function test_workspace_calendar_sync_pending_write_back_is_still_known()
+{
+	$tz = 'Europe/Istanbul';
+	$body = ws_calsync_google_body(ws_calsync_test_item(), $tz);
+	$written = ws_calsync_write_back(array('ida' => ws_calsync_body_hash($body), 'idb' => 'h'), 'ida');
+
+	pg_assert_same(array('ida'), array_keys(ws_calsync_plan(array('ida' => $body), array('ida' => $written['ida']), 60)['put']), 'written again though its body did not change');
+	pg_assert_same(array('ida'), ws_calsync_plan(array(), array('ida' => $written['ida']), 60)['delete'], 'the task gone before that write: its event is deleted');
+	pg_assert_same(array(), ws_calsync_moves(array('ida' => array('date' => '2026-11-07', 'time' => '')), array('ida' => $body), $written, array('ida' => 42), 'google', $tz), 'and its move is not taken a second time');
+	pg_assert_same(array(), ws_calsync_deleted(array('ida' => null), $written, array('ida' => 7)), 'nor is a delete of it told twice');
+	pg_assert_same('h', $written['idb'], 'the others are untouched');
+}

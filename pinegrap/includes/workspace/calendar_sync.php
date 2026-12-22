@@ -438,6 +438,23 @@ function ws_calsync_moves($changes, $bodies, $written, $tasks, $provider, $timez
 }
 
 /**
+ * What was written, with one event to be written again as the site has it.
+ * The event stays among them, with no hash: the write may only be made in a
+ * later run, and an event nobody knows of any more would stay in the
+ * calendar after its task or booking is gone. Pure.
+ *
+ * @param array  $written derived id => hash
+ * @param string $id
+ * @return array
+ */
+function ws_calsync_write_back($written, $id)
+{
+    $written[$id] = '';
+
+    return $written;
+}
+
+/**
  * The events the person deleted in their calendar among the given ones: a
  * change read back as gone (Google's cancelled, Graph's removed) for an
  * event the site wrote. Bookings use it: a booking still stands after its
@@ -453,7 +470,7 @@ function ws_calsync_deleted($changes, $written, $ids)
     $deleted = array();
 
     foreach ($changes as $id => $when) {
-        if (($when === null) && isset($ids[$id], $written[$id])) {
+        if (($when === null) && isset($ids[$id], $written[$id]) && ((string) $written[$id] !== '')) {
             $deleted[] = (string) $id;
         }
     }
@@ -1700,7 +1717,7 @@ function ws_calsync_sync_now($user_id)
                 if (ws_calsync_apply_move($viewer, $user, $move['task_id'], $move['when']) === 'kept') {
                     $moved++;
                 } else {
-                    unset($state['written'][$id]);
+                    $state['written'] = ws_calsync_write_back($state['written'], $id);
                 }
             }
         }
@@ -1714,7 +1731,7 @@ function ws_calsync_sync_now($user_id)
             }, $wanted['bookings']);
 
             foreach (ws_calsync_moves($read['changes'], $wanted['bodies'], $state['written'], $booked, $provider, $timezone) as $id => $move) {
-                unset($state['written'][$id]);
+                $state['written'] = ws_calsync_write_back($state['written'], $id);
                 pg_booking_calendar_refused($user_id, $wanted['bookings'][$id]);
             }
 
@@ -1722,7 +1739,7 @@ function ws_calsync_sync_now($user_id)
             // so the same run writes its event again (Google's PUT brings a
             // cancelled event back, Graph's 404 makes it anew).
             foreach (ws_calsync_deleted($read['changes'], $state['written'], $booked) as $id) {
-                unset($state['written'][$id]);
+                $state['written'] = ws_calsync_write_back($state['written'], $id);
                 pg_booking_calendar_refused($user_id, $wanted['bookings'][$id], true);
             }
         }
