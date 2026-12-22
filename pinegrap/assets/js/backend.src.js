@@ -7606,6 +7606,7 @@ function change_email_campaign_profile_action() {
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
+    $('#credit_fields_row').removeClass('show');
 
     var action = document.getElementById('action').options[document.getElementById('action').selectedIndex].value;
 
