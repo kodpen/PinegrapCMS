@@ -6,9 +6,9 @@
  * space's own data (the staffed hours, the floors, the kinds of space, the
  * spaces with their seats and rates, the membership plans and the day pass
  * with their prices, the amenities, the members' perks, the community
- * events, what members say and the answers of the forms' pick lists) and
+ * events and their guest tickets, the places of the map, what members say and the answers of the forms' pick lists) and
  * the parts every page repeats (account bar, header, footer, tour band,
- * space, kind, plan, amenity, event and member cards, page shells, section
+ * space, kind, amenity, event and member cards, page shells, section
  * headers, form fields, the comment thread, the staff bar and the blog
  * parts).
  * The page files of the same folder are included after it in the same
@@ -138,6 +138,15 @@ $hub = array(
     'region'  => lang('Two minutes from the tram stop, with bike racks in the courtyard'),
     'phone'   => '+90 555 000 00 00',
     'email'   => 'hello@example.com',
+);
+
+// The first records of the Coworking Places collection, the map of the
+// Getting Here page: the space and the tram stop, with the way to each.
+$hub_places = array(
+    array('name' => lang('The coworking space'), 'address' => $hub['address'], 'hours' => lang('Front desk: Monday to Friday 08:00 to 20:00'), 'phone' => $hub['phone'],
+        'latitude' => '41.0242', 'longitude' => '28.9777', 'getting_here' => lang('Through the courtyard; the front desk is to the right of the coffee bar.')),
+    array('name' => lang('Harbour tram stop'), 'address' => lang('Harbour Square, Old Town'), 'hours' => lang('Trams all day, every ten minutes'), 'phone' => '',
+        'latitude' => '41.0225', 'longitude' => '28.9752', 'getting_here' => lang('Get off at the harbour stop and walk two minutes up Harbour Lane.')),
 );
 
 // The hours the front desk is staffed, in the order the footer and the
@@ -307,6 +316,18 @@ $events = array(
         'summary' => lang('Five members show a project in five minutes each and the room asks questions.')),
     'drinks'    => array('title' => lang('Friday Drinks on the Terrace'), 'topic' => 'social', 'in_days' => 10, 'weekday' => 5, 'time' => '17:30', 'minutes' => 120, 'space' => 'floor', 'free' => true,
         'summary' => lang('The week ends on the roof with drinks, music and the people from the other floors.')),
+);
+
+// The guest tickets the shop sells: a seat for somebody who is no member at
+// an event guests pay for. Each gives a ticket with its own code while
+// Tickets is on.
+$event_tickets = array(
+    'talk'     => array('sku' => 'CW-TICKET-TALK', 'icon' => 'bi-mic', 'title' => lang('Guest Ticket: Lunch Talk'),
+        'price' => array('USD' => 12, 'EUR' => 11, 'GBP' => 10, 'TRY' => 400),
+        'text'  => lang('One seat at any lunch talk in the Hall, with a sandwich and coffee. Members come free.')),
+    'workshop' => array('sku' => 'CW-TICKET-WORKSHOP', 'icon' => 'bi-pencil-square', 'title' => lang('Guest Ticket: Workshop'),
+        'price' => array('USD' => 45, 'EUR' => 42, 'GBP' => 36, 'TRY' => 1500),
+        'text'  => lang('One place at any half-day workshop, with the materials and coffee. Members come free.')),
 );
 
 // The space in four figures (the home and about pages).
@@ -711,28 +732,6 @@ $space_card = function ($sample_key = 'floor') use ($el, $para, $span, $link, $i
     ), '6', '4');
 };
 
-// A plan's card (the plans page and the home): the name, the price, a
-// line, what it holds and a link that opens the tour request with the plan
-// chosen. The plan most members choose is marked.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $check_list, $icon_tile, $plans, $plan_price, $query) {
-    $p = $plans[$key];
-    $top = array($icon_tile($p['icon']));
-    if ($p['featured']) $top[] = $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge'));
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm ' . ($p['featured'] ? 'border-primary border-2' : 'border-0'), lang('Plan Card'), array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Plan Heading'), $top),
-                $heading('h3', $p['title'], 'pcw-display h4 mb-1'),
-                $para($plan_price($key), 'pcw-price h5 fw-bold mb-2'),
-                $para($p['text'], 'small text-body-secondary mb-3'),
-                $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Book a tour for this plan'), '{{page:tour}}?' . $query(array('plan' => $p['title'])),
-                    ($p['featured'] ? 'btn btn-primary' : 'btn btn-outline-primary') . ' mt-auto'),
-            )),
-        )),
-    ), '6', '3');
-};
-
 // An amenity: the icon, the title and a line.
 $amenity_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $amenities) {
     $a = $amenities[$key];
@@ -1071,6 +1070,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('space_new', lang('New Space')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

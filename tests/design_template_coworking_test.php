@@ -34,8 +34,6 @@ function _test_cw_load()
 	foreach (array_keys($kinds) as $key) $kind_cards[$key] = $kind_card($key);
 	$space_cards = array();
 	foreach (array_keys($spaces) as $key) $space_cards[$key] = $space_card($key);
-	$plan_cards = array();
-	foreach (array_keys($plans) as $key) $plan_cards[$key] = $plan_card($key);
 	$amenity_cards = array();
 	foreach (array_keys($amenities) as $key) $amenity_cards[$key] = $amenity_card($key);
 	$event_cards = array();
@@ -78,7 +76,6 @@ function _test_cw_load()
 		'radios'            => array('contact_choices' => $contact_choices),
 		'kind_cards'        => $kind_cards,
 		'space_cards'       => $space_cards,
-		'plan_cards'        => $plan_cards,
 		'amenity_cards'     => $amenity_cards,
 		'event_cards'       => $event_cards,
 		'testimonial_cards' => $testimonial_cards,
@@ -106,7 +103,7 @@ function _test_cw_trees()
 {
 	$d = _test_cw_load();
 	return array_merge(array($d['header'], $d['footer'], $d['notice'], $d['tour_band']), $d['shared'],
-		array_values($d['kind_cards']), array_values($d['space_cards']), array_values($d['plan_cards']),
+		array_values($d['kind_cards']), array_values($d['space_cards']),
 		array_values($d['amenity_cards']), array_values($d['event_cards']), $d['testimonial_cards']);
 }
 
@@ -122,7 +119,7 @@ function _test_cw_page_keys()
 		'events', 'event_calendar', 'calendar_event', 'event', 'event_new', 'event_signup', 'signup_view', 'my_signups', 'staff_signups',
 		'members', 'house_guide',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
-		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
+		'my_account', 'staff', 'blog_new', 'place_entry', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
 	), _test_cw_shop_keys());
 }
@@ -318,18 +315,15 @@ function test_coworking_cards_read_their_forms()
 	}
 }
 
-// A plan card opens the tour request with the plan chosen, the notice and
-// the band with the free trial day: in the words the Plan list uses (the
-// form starts from ?plan=).
+// The notice and the band open the tour request with the free trial day
+// chosen, in the words the Plan list uses (the form starts from ?plan=);
+// every plan is an answer of that list.
 function test_coworking_links_choose_in_the_tour_request()
 {
 	$d = _test_cw_load();
 	$l = $d['lists'];
-	foreach ($d['plan_cards'] as $key => $card) {
-		$q = _test_cw_query_links($card, 'tour');
-		pg_assert_same(1, count($q), "plan $key: one tour link");
-		pg_assert_same($d['plans'][$key]['title'], $q[0]['plan'], "plan $key: the link names the plan");
-		pg_assert_true(in_array($q[0]['plan'], $l['tour_choices'], true), "plan $key: a Plan answer");
+	foreach ($d['plans'] as $key => $plan) {
+		pg_assert_true(in_array($plan['title'], $l['tour_choices'], true), "plan $key: a Plan answer");
 	}
 	foreach (array('notice', 'tour_band') as $part) {
 		$q = _test_cw_query_links($d[$part], 'tour');

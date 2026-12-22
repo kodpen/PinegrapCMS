@@ -4,15 +4,15 @@
  *
  * Design template "Museum": a museum or an art gallery. A home page with
  * the exhibitions now on, collection highlights, the coming events and the
- * day's opening hours; the visit page (opening hours, admission as words,
- * getting there, access and facilities); the exhibitions, current,
+ * day's opening hours; the visit page (opening hours, the tickets on
+ * sale, getting there with a map, access and facilities); the exhibitions, current,
  * upcoming and past, with a page each; collection highlights by department
  * with a page per object and the visitors' rated reviews of each
  * exhibition; events and talks with a page each, the museum calendar with
  * a page per date, and a place request the visitor follows from their
  * account; learning sessions and
- * school visit requests followed from the teacher's account; support and
- * membership as words, the volunteering page with its form, the about
+ * school visit requests followed from the teacher's account; support with
+ * the memberships on sale, the volunteering page with its form, the about
  * page, the questions and the accessibility statement; with the shop on,
  * admission tickets that give dated tickets, membership tiers that renew
  * the buyer's membership and a gift of any amount to buy online; a timed entry slot
@@ -40,7 +40,9 @@
  * the Gifts group with its donation product
  * ('catalog'), made once and found again by their names the next time
  * (_pg_tpl_contact_groups(), _pg_tpl_catalog()). Only the shop pages need
- * the shop; the visit and support pages say the same prices as words.
+ * the shop, which Publish switches on; the visit and support pages list
+ * the same tickets and tiers from the catalog. An empty calendar gets
+ * sample events at Publish ('events').
  *
  * An exhibition, a collection highlight and an event are records of their
  * forms, collections: the staff add one on its new record page and the
@@ -218,11 +220,12 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // Publish switches these on in Site Settings, Features: the request
     // forms and the volunteer form, the event calendar, the shop (tickets,
-    // membership, gifts) and the dated tickets an admission gives.
-    'features'    => array('forms', 'calendars', 'commerce', 'tickets'),
+    // membership, gifts), the dated tickets an admission gives and the map
+    // of the visit page.
+    'features'    => array('forms', 'calendars', 'commerce', 'tickets', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -239,6 +242,21 @@ return array(
             6 => array(array('10:00', '18:00')),
             7 => array(array('10:00', '18:00')),
         )),
+    ),
+    // Sample events Publish makes while the site's calendars are empty: the
+    // days ahead of the day of publishing.
+    'events'      => array(
+        'calendar' => lang('Museum Calendar'),
+        'items'    => array(
+            array('name' => lang('Tour with a Curator'), 'day' => 5, 'start' => '14:00', 'minutes' => 60,
+                'description' => lang('An hour in the collection galleries with one of our curators. Meet at the desk.')),
+            array('name' => lang('Family Drawing Workshop'), 'day' => 12, 'start' => '11:00', 'minutes' => 90,
+                'description' => lang('Draw from the objects on show; paper and pencils are on us. For children from five, with an adult.')),
+            array('name' => lang('Talk: How a Painting Is Cleaned'), 'day' => 19, 'start' => '16:00', 'minutes' => 60,
+                'description' => lang('Our conservator shows a painting before, during and after its cleaning, and answers your questions.')),
+            array('name' => lang('Members\' Preview'), 'day' => 26, 'start' => '15:00', 'minutes' => 120,
+                'description' => lang('Members see the next exhibition before it opens, with a word from the curator.')),
+        ),
     ),
     'framework'   => 'bootstrap5',
     'order'       => 95,
@@ -259,10 +277,10 @@ return array(
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
-        lang('The visit: opening hours, admission as words, getting there, access and facilities, and a timed entry slot booked online.'),
+        lang('The visit: opening hours, tickets on sale, getting there with a map, access and facilities, and a timed entry slot booked online.'),
         lang('Exhibitions now on, coming and past, and collection highlights by department, each with a page, and samples the staff replace from a form.'),
         lang('Events and talks with place requests, and school visit requests, followed from the account with the status and the museum\'s answers.'),
-        lang('Admission tickets and membership with the shop on, support as words, News, a newsletter, an inbox, a staff area and a help center.'),
+        lang('Admission tickets and membership sold online, the ways to support the museum, News, a newsletter, an inbox, a staff area and a help center.'),
         lang('A museum calendar with a page per date, dated admission tickets, a gift of any amount, star ratings on exhibitions, a volunteering form and an accessibility statement.'),
     ),
 
@@ -307,7 +325,7 @@ return array(
     // The template's own look: the Museum blocks' pg-museum- rules and its
     // pmz- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('museum-exhibition', 'museum-object', 'museum-trail'), $museum_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'museum-exhibition', 'museum-object', 'museum-trail'), $museum_css),
         'fonts' => json_encode($museum_fonts),
     ),
 );

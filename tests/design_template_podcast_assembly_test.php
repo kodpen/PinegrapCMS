@@ -55,9 +55,9 @@ function test_podcast_assembly_template_offered()
 	pg_assert_same(141, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the supporters\' catalog');
-	pg_assert_same(5, count($tpl['highlights']));
-	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the subscription and the ratings raised the version');
-	pg_assert_same(array('commerce', 'forms'), $tpl['features'], 'Publish switches on the shop and the designed forms');
+	pg_assert_same(6, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'the one-off gift and the notifications raised the version');
+	pg_assert_same(array('commerce', 'forms', 'site_push'), $tpl['features'], 'Publish switches on the shop, the designed forms and the visitors\' notifications');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature is a known switch');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'episodes', 'supporters'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'attachments stay private');
@@ -222,7 +222,7 @@ function test_podcast_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-podcast');
 	_tpl_threads_check_no_fixed_block('pinegrap-podcast', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'episode_comments' => 'comments',
-		'guest_pitch_messages' => 'comments', 'post_comments' => 'comments', 'sponsor_enquiry_messages' => 'comments',
+		'guest_pitch_messages' => 'comments', 'home_comments' => 'comments_recent', 'post_comments' => 'comments', 'sponsor_enquiry_messages' => 'comments',
 	));
 	$labels = array('episode' => lang('Comment'), 'blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'),
 		'pitch_view' => lang('Message'), 'conversation' => lang('reply'));

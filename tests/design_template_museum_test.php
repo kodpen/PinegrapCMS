@@ -31,7 +31,7 @@ function _test_mz_load()
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-museum/parts.php';
 	$cards = array('exhibition' => array(), 'exhibition_facts' => array(), 'object' => array(), 'object_facts' => array(),
-		'event' => array(), 'event_facts' => array(), 'department' => array(), 'admission' => array(), 'tier' => array(),
+		'event' => array(), 'event_facts' => array(), 'department' => array(),
 		'session' => array(), 'person' => array(), 'testimonial' => array());
 	$words = array('exhibition' => array(), 'object' => array(), 'event' => array());
 	foreach (array_keys($exhibitions) as $key) {
@@ -50,8 +50,6 @@ function _test_mz_load()
 		$words['event'][$key] = $event_kind($key);
 	}
 	foreach (array_keys($departments) as $key) $cards['department'][$key] = $department_card($key);
-	foreach (array_keys($admission) as $key) $cards['admission'][$key] = $admission_card($key);
-	foreach (array_keys($tiers) as $key) $cards['tier'][$key] = $tier_card($key);
 	foreach (array_keys($sessions) as $key) $cards['session'][$key] = $session_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
 	foreach (array_keys($testimonials) as $n) $cards['testimonial'][] = $testimonial_card($n);
@@ -75,7 +73,6 @@ function _test_mz_load()
 		'figures'         => $figures,
 		'testimonials'    => $testimonials,
 		'details_text'    => $details_text,
-		'price_texts'     => array($admission_price_text('adult'), $tier_price_text('individual')),
 		'words'           => $words,
 		'lists'           => array(
 			'exhibition_statuses'    => $exhibition_statuses,
@@ -133,7 +130,7 @@ function _test_mz_page_keys()
 		'tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'accessibility', 'volunteer', 'error',
 		'email_new_message', 'email_message_received', 'email_volunteer_new', 'email_volunteer_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
-		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
+		'my_account', 'staff', 'place_entry', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
 	);
 }
@@ -160,7 +157,6 @@ function test_museum_data_hangs_together()
 		pg_assert_true(trim($t['title']) !== '' && trim($t['who']) !== '', "tier $key: title and who");
 		pg_assert_same(4, count($t['benefits']), "tier $key: four benefits");
 	}
-	foreach ($d['price_texts'] as $text) pg_assert_true((bool)preg_match('/[0-9]/', $text), 'a price is written with its figure');
 	pg_assert_same(6, count($d['departments']), 'six departments');
 	pg_assert_same(6, count($d['objects']), 'six sample objects');
 	$featured = 0;

@@ -3,12 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Bakery", part 1 of its files: the node builders, the
- * bakery's own data (its opening hours and pickup times, the kinds of bake
+ * bakery's own data (its places, opening hours and pickup times, the kinds of bake
  * and the daily bake with their prices, the celebration cakes with their
  * sizes, sponges and fillings, the baking classes and their levels, the
  * wholesale ranges, what customers say and the answers of the forms' pick
  * lists) and the parts every page repeats (account bar, header, footer,
- * order band, bake list, cake, class, range and customer cards, page
+ * order band, bake section, cake, class, range and customer cards, page
  * shells, section headers, form fields, the comment thread, the staff bar
  * and the blog parts).
  * The page files of the same folder are included after it in the same
@@ -140,6 +140,16 @@ $bakery = array(
     'region'  => lang('On the corner of the market square, with parking for bikes and prams at the door'),
     'phone'   => '+90 555 000 00 00',
     'email'   => 'hello@example.com',
+    // The map of the visit page: the first records of the Bakery Places
+    // form, which the staff add to.
+    'places'  => array(
+        array('name' => lang('The bakery'), 'address' => lang('Mill Lane 14, Old Town'),
+            'hours' => lang('Tuesday to Friday 07:00 to 19:00, weekends 08:00 to 16:00'), 'phone' => '+90 555 000 00 00', 'latitude' => '41.0256', 'longitude' => '28.9742',
+            'getting_here' => lang('Walk past the old town hall and follow the smell of bread; the striped awning is on the corner of the square.')),
+        array('name' => lang('The market stall'), 'address' => lang('Riverside Market, Quay Street'),
+            'hours' => lang('Saturdays, 08:00 to 13:00'), 'phone' => '', 'latitude' => '41.0418', 'longitude' => '29.0053',
+            'getting_here' => lang('The third stall from the bridge, beside the flower seller; come before eleven for the buns.')),
+    ),
 );
 
 // The shop's opening hours in three lines, the way the footer and the
@@ -194,7 +204,8 @@ $diet_tags = array(
 );
 
 // The daily bake: what the counter sells every day, with the price of one
-// per currency. The daily bake page lists them by category.
+// per currency: the products of the shop, which the daily bake page and
+// the home page list by category.
 $bakes = array(
     'sourdough' => array('category' => 'bread', 'name' => lang('Country Sourdough'), 'tags' => array('vegan'),
         'price'   => array('USD' => 8, 'EUR' => 7, 'GBP' => 6, 'TRY' => 180),
@@ -234,17 +245,13 @@ $occasions = array(
     'corporate'   => lang('Company event'),
 );
 
-// The sizes of a celebration cake, how many it serves and the price the
-// size starts at, the plainest cake's (the size guide of the cakes page).
+// The sizes of a celebration cake and how many it serves (the size guide of
+// the cakes page).
 $cake_sizes = array(
-    'small'  => array('title' => lang('15 cm round'), 'servings' => lang('8 to 10 slices'),
-        'price' => array('USD' => 45, 'EUR' => 42, 'GBP' => 36, 'TRY' => 1600)),
-    'medium' => array('title' => lang('20 cm round'), 'servings' => lang('14 to 18 slices'),
-        'price' => array('USD' => 65, 'EUR' => 60, 'GBP' => 52, 'TRY' => 2300)),
-    'large'  => array('title' => lang('25 cm round'), 'servings' => lang('24 to 30 slices'),
-        'price' => array('USD' => 80, 'EUR' => 74, 'GBP' => 64, 'TRY' => 2850)),
-    'tiered' => array('title' => lang('Two tiers'), 'servings' => lang('40 to 60 slices'),
-        'price' => array('USD' => 240, 'EUR' => 220, 'GBP' => 190, 'TRY' => 8500)),
+    'small'  => array('title' => lang('15 cm round'), 'servings' => lang('8 to 10 slices')),
+    'medium' => array('title' => lang('20 cm round'), 'servings' => lang('14 to 18 slices')),
+    'large'  => array('title' => lang('25 cm round'), 'servings' => lang('24 to 30 slices')),
+    'tiered' => array('title' => lang('Two tiers'), 'servings' => lang('40 to 60 slices')),
 );
 
 // The sponges and the fillings a cake order chooses from.
@@ -373,10 +380,9 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// A cake's "From …" words: the price of its smallest size.
-$from_price = function (array $prices) use ($money) {
-    return sprintf(lang('From %s'), $money($prices));
-};
+// Whether the shop is on: the footer and the ordering page link its pages
+// only then.
+$shop_on = defined('ECOMMERCE') && ECOMMERCE;
 
 // The query string of a link that opens a list with a filter set
 // (?level=) or a form with a choice made (?cake=, ?occasion=, ?class=, ?range=):
@@ -572,7 +578,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer, on a dark band: the bakery in a sentence and its profiles,
 // the bakes by kind, the orders and classes, the bakery's pages and how to
 // reach it with the opening hours; at the bottom the year and the name.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $categories, $levels, $bakery, $opening_hours, $query, $attr) {
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $categories, $levels, $bakery, $opening_hours, $query, $attr, $shop_on) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -625,7 +631,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                         $link(lang('My Cake Orders'), '{{page:my_cake_orders}}', $plain),
                         $link(lang('Order and Collect'), '{{page:how_to_order}}', $plain),
                         $link(lang('My Class Places'), '{{page:my_bookings}}', $plain),
-                    ), $class_links)),
+                    ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array(), $class_links)),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Bakery'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -642,7 +648,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Contact Details'), array(
                     $heading('h2', lang('Visit Us'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $contact_line('bi-geo-alt', $link($bakery['address'], '{{page:visit}}', $plain), lang('Address')),
+                    $contact_line('bi-geo-alt', $link($bakery['address'], '{{page:visit}}#bky-places-map', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($bakery['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $bakery['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($bakery['email'], 'mailto:' . $bakery['email'], $plain . ' text-break'), lang('Email')),
                     $contact_line('bi-clock', $el('span', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
@@ -678,31 +684,11 @@ $order_band = function () use ($el, $heading, $para, $link, $container, $row, $c
     ));
 };
 
-// A bake of the daily bake: the name, its badges, a line and the price of
-// one, in a list under its category.
-$bake_item = function ($key) use ($el, $para, $span, $bakes, $diet_tags, $money) {
-    $b = $bakes[$key];
-    $badges = array();
-    foreach ($b['tags'] as $t) $badges[] = $span($diet_tags[$t], 'badge bg-body text-body-emphasis border', lang('Badge'));
-    return $el('li', 'list-group-item d-flex align-items-start gap-3 py-3 px-0 bg-transparent', lang('Bake'), array(
-        $el('div', 'flex-grow-1', lang('Bake Details'), array(
-            $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-1', lang('Name Line'), array_merge(array(
-                $span($b['name'], 'fw-semibold', lang('Bake Name')),
-            ), $badges)),
-            $para($b['summary'], 'small text-body-secondary mb-0'),
-        )),
-        $span($money($b['price']), 'pbk-price fw-bold text-nowrap', lang('Price')),
-    ));
-};
-
-// A category of the daily bake: its picture, title and line, and its
-// bakes. A search section of its own, so a search opens the page there.
-$bake_section = function ($cat) use ($el, $heading, $para, $image, $photo, $attr, $categories, $bakes, $bake_item, $searchable) {
+// A category of the daily bake: its picture, title and line, and its bakes
+// as the shop sells them (the listing is left out without the shop). A
+// search section of its own, so a search opens the page there.
+$bake_section = function ($cat) use ($el, $heading, $para, $image, $photo, $attr, $categories, $widget, $searchable) {
     $c = $categories[$cat];
-    $items = array();
-    foreach ($bakes as $key => $b) {
-        if ($b['category'] === $cat) $items[] = $bake_item($key);
-    }
     return $el('section', 'card h-100 border-0 shadow-sm overflow-hidden', $c['title'], array(
         $el('span', 'd-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
             $image($photo('category-' . $cat, 800, 450), $c['title'], 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
@@ -710,15 +696,15 @@ $bake_section = function ($cat) use ($el, $heading, $para, $image, $photo, $attr
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', $c['title'], 'pbk-display h4 mb-1'),
             $para($c['text'], 'small text-body-secondary mb-2'),
-            $el('ul', 'list-group list-group-flush', lang('Bakes'), $items),
+            $widget('bakes_' . $cat),
         )),
     ), $searchable('bky-cat-' . $cat));
 };
 
 // A celebration cake's card (the cakes page and the home): the photo, the
-// occasion, the name, a line, the price from and the sizes, and a link
+// occasion, the name, a line and the sizes it is made in, and a link
 // that opens the cake order with the cake and the occasion chosen.
-$cake_card = function ($key) use ($el, $heading, $para, $span, $link, $image, $col, $icon, $attr, $photo, $cakes, $occasions, $cake_sizes, $from_price, $query) {
+$cake_card = function ($key) use ($el, $heading, $para, $span, $link, $image, $col, $attr, $photo, $cakes, $occasions, $cake_sizes, $query) {
     $c = $cakes[$key];
     $sizes = array();
     foreach ($c['sizes'] as $s) $sizes[] = $cake_sizes[$s]['title'];
@@ -731,11 +717,7 @@ $cake_card = function ($key) use ($el, $heading, $para, $span, $link, $image, $c
                 $span($occasions[$c['occasion']], 'pbk-eyebrow small text-uppercase fw-semibold text-primary mb-1', lang('Occasion')),
                 $heading('h3', $c['name'], 'pbk-display h4 mb-2'),
                 $para($c['summary'], 'small text-body-secondary mb-3'),
-                $el('p', 'd-flex flex-wrap align-items-center gap-2 small mb-4', lang('Price and Sizes'), array(
-                    $span($from_price($c['price']), 'pbk-price fw-bold', lang('Price')),
-                    $icon('bi-dot', 'text-body-secondary'),
-                    $span(implode(', ', $sizes), 'text-body-secondary', lang('Sizes')),
-                )),
+                $para(implode(', ', $sizes), 'small text-body-secondary mb-4', array('_label' => lang('Sizes'))),
                 $link(lang('Order this cake'), '{{page:cake_order}}?' . $query(array('cake' => $c['name'], 'occasion' => $occasions[$c['occasion']])), 'btn btn-outline-primary mt-auto'),
             )),
         )),
@@ -1086,6 +1068,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_enquiries', lang('Wholesale Enquiries')),
                 $item('class_new', lang('New Baking Class')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

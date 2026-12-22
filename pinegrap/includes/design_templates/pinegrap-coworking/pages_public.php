@@ -3,15 +3,17 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Coworking", its public pages: home, the membership
- * plans and prices, the amenities, about, the questions and getting here.
+ * plans and prices, the amenities, about, the questions and getting here
+ * with its map of places.
  * Included after parts.php in the same scope (its builders and the
  * space's data); returns array('pages' => ..., 'widgets' => ...).
  *
- * Every figure comes from parts.php ($hub, $opening_hours, $kinds,
+ * Every figure comes from parts.php ($hub, $hub_places, $opening_hours, $kinds,
  * $spaces, $plans, $amenities, $figures, $testimonials), so a change made
- * there reaches every page here. No page here links a shop page: the
- * template stands on a site without the shop, and a plan is started
- * through the tour request.
+ * there reaches every page here. The plans page lists the shop's plans
+ * (plans_catalog and plans_day_pass, members.php) while the shop is on;
+ * without it the page keeps its words and the tour request, and no page
+ * here links a shop page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,8 +100,6 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
 // The cards of the shared data, in their order.
 $kind_cards_row = array();
 foreach (array_keys($kinds) as $key) $kind_cards_row[] = $kind_card($key);
-$plan_cards_row = array();
-foreach (array_keys($plans) as $key) $plan_cards_row[] = $plan_card($key);
 $amenity_cols = array();
 foreach (array_keys($amenities) as $key) $amenity_cols[] = $amenity_card($key);
 $testimonial_cols = array();
@@ -349,9 +349,9 @@ $public_pages[] = array(
 );
 
 // ── Membership plans ────────────────────────────────────────────────────
-// The plans, the private offices and the meeting rooms as space cards, and
-// how starting works. Each plan opens the tour request with the plan
-// chosen; the shop's membership pages are linked from the shop pages only.
+// The plans as the shop sells them, the private offices and the meeting
+// rooms as space cards, and how starting works. A plan is bought here, or
+// started with a tour.
 $public_pages[] = array(
     'key'              => 'plans',
     'name'             => lang('membership'),
@@ -362,7 +362,10 @@ $public_pages[] = array(
         $page_header(lang('Membership Plans'), lang('Pay by the day or by the month, with no joining fee. Come for a tour and your first day is free.')),
         $el('section', 'py-5', lang('Plans'), array(
             $container(array(
-                $fx($row($plan_cards_row, '4'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 100)),
+                $para(lang('Ten days a month, every staffed day or a desk of your own, or a pass for a single day. Buy a plan online and start the same day, or take a tour first.'), 'lead text-body-secondary mb-4'),
+                $fx($el('div', 'mb-4', lang('Monthly plans'), array($widget('plans_catalog'))), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700)),
+                $el('div', 'mb-4', lang('Day passes'), array($widget('plans_day_pass'))),
+                $link(lang('Book a Tour'), '{{page:tour}}', 'btn btn-outline-primary px-4'),
             )),
         ), $searchable('cw-plans', lang('price, prices, cost, monthly, day pass, membership fee'))),
         $space_cards(array('office'), lang('Ask About an Office'), '{{page:office_enquiry}}', 'cw-offices',
@@ -549,6 +552,56 @@ $public_pages[] = array(
 
 // ── Getting here ────────────────────────────────────────────────────────
 
+// The map of the ways here: the "Map of places" block of the palette
+// (Locations: Map of Places) drawn with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Coworking Places collection, the coworking_places widget): a card per place
+// with its address, hours, phone and directions, and a map once Site
+// Settings › Features › Maps is on; until then the still picture leaves and
+// the cards take the row. The sample card is the canvas's only; the page
+// drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $hub_places) {
+    $p = $hub_places[0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $p['name'], 'h6 mb-1'),
+        $para($p['address'], 'mb-1'),
+        $para($p['hours'], 'mb-1 text-body-secondary small'),
+        $link($p['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'cw-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'cw-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 $ways_here = array(
     array('icon' => 'bi-train-lightrail-front', 'title' => lang('By tram'), 'text' => lang('Get off at the harbour stop and walk two minutes up Harbour Lane.')),
     array('icon' => 'bi-bicycle', 'title' => lang('By bike'), 'text' => lang('Covered racks in the courtyard and showers inside for those who cycle in.')),
@@ -562,7 +615,7 @@ $public_pages[] = array(
     'name'             => lang('getting-here'),
     'folder'           => 'public',
     'title'            => lang('Getting Here'),
-    'meta_description' => lang('Where the coworking space is, when the front desk is open and how to reach it by tram, bike or car.'),
+    'meta_description' => lang('Where the coworking space is, when the front desk is open and how to reach it by tram, bike or car, with a map.'),
     'tree'             => $page(array(
         $page_header(lang('Getting Here'), $hub['region'] . '.'),
         $el('section', 'py-5', lang('Address'), array(
@@ -589,6 +642,13 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('cw-address', lang('address, map, directions, opening hours, where'))),
+        $el('section', 'pb-5', lang('Map of Places'), array(
+            $container(array(
+                $section_header(lang('On the map'), lang('Find your way to us')),
+                $map_block(),
+                $widget('coworking_places'),
+            )),
+        ), $searchable('cw-places-map', lang('map, directions, address, tram stop, getting here'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Get Here'), array(
             $container(array(
                 $section_header(lang('On the way'), lang('How to get here')),
@@ -600,8 +660,40 @@ $public_pages[] = array(
 
 // The home page's lists: its spaces (home_spaces) come with the spaces,
 // its events (home_events) with the events, its posts (home_posts) and the
-// Google reviews (google_reviews) with the standard pages; this part
-// places no widget of its own.
-$public_widgets = array();
+// Google reviews (google_reviews) with the standard pages, the plans page's
+// products with the shop; this part defines the map's places.
+$public_widgets = array(
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'coworking_places' => array(
+        'page'   => 'location',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places on the map yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $hub_places[0]['name'], 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($hub_places[0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

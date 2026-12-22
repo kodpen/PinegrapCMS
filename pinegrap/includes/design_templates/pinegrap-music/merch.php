@@ -178,6 +178,11 @@ $merch_pages[] = $merch_shop_page('cart', lang('cart'), lang('Shopping Cart'), '
 $merch_pages[] = $merch_shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $merch_pages[] = $merch_shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
 
+// Favourites: the merch saved with the hearts of the shop and the product
+// page. Every visitor can open it: one who is not signed in keeps a list
+// in this browser until they sign in.
+$merch_pages[] = $merch_shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist');
+
 // The order receipt, sent to the billing address when an order is placed.
 $merch_pages[] = array_merge($mail_settings, array(
     'key'      => 'email_order',
@@ -196,19 +201,41 @@ $merch_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product's card of the listings: its icon, its name (the link to its
-// page), its price and Add to cart.
-$merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $merch_button, $money) {
+// The favourite heart in the corner of a product's card, above the card's
+// stretched link: the listing marks it with the card's product and draws it
+// hidden, the page's script shows it, filled for a product the visitor
+// saved.
+$merch_heart = function () use ($merch_button, $icon, $span) {
+    $node = $merch_button('', 'secondary', 'position-absolute top-0 end-0 m-3 z-2 rounded-circle',
+        array('btnType' => 'button', 'size' => 'sm', 'outline' => true, 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
+    $node['children'] = array(
+        $icon('bi-heart', ''),
+        $span(lang('Add to favourites'), 'visually-hidden', lang('Screen Reader Text')),
+    );
+    return $node;
+};
+
+// A product's card of the listings: its icon, the favourite heart, its name
+// (the link to its page), its price with the reference price under it, and
+// Add to cart. A product without a reference price leaves its line out.
+$merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $merch_button, $merch_heart, $money) {
     return $col(array(
         $el('article', 'card h-100 shadow-sm rounded-4 pmu-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($m['icon'], 'align-self-start mb-3'),
+                $merch_heart(),
                 $el('h3', 'pmu-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($m['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($money($m['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($money($m['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($money($m['price']), '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $merch_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -314,6 +341,19 @@ $merch_widgets = array(
         'requires' => 'ecommerce',
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
+        'tree'     => 'starter',
+    ),
+    // The visitor's saved merch, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:merch}}',
+        ),
         'tree'     => 'starter',
     ),
 

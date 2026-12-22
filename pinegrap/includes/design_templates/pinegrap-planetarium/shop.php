@@ -2,21 +2,21 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Design template "Planetarium", its shop: the catalog (the Tickets and
- * Memberships groups, a product for each item of $tickets and
- * $memberships), the buy tickets page, the product, cart, checkout and
- * order pages and the order receipt e-mail. Included after parts.php,
+ * Design template "Planetarium", its shop: the catalog (the Tickets,
+ * Memberships and Gifts to the Observatory groups, a product for each item
+ * of $tickets, $memberships and $observatory_gifts), the buy tickets page,
+ * the product, cart, checkout and order pages, the order receipt e-mail,
+ * and the listings the tickets and memberships pages place. Included after parts.php,
  * cards.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the tickets and memberships pages say the
- * prices as words), so a site without the shop has none of them and no
- * dead link.
+ * Every page and widget here needs the shop: the public pages stand
+ * without the listings and the footer links the gifts only while the shop
+ * is on, so a site without it has no dead link.
  *
  * The prices are parts.php's own ($ticket_prices, $membership_prices): the
- * cards write them with $money(), the products are made from the same
- * figures, so the page and the cart show one amount. A ticket is shown at
+ * products are made from them and the sample cards write them with
+ * $money(). The amount of a gift is typed in the cart. A ticket is shown at
  * the door from the receipt; it carries a ticket with its code where the
  * catalog writes the product's 'gives_tickets' mark and Tickets is on. A
  * membership renews the buyer's membership for a year once the order is
@@ -36,7 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $shop_pages = array();
 
 // ── The catalog ─────────────────────────────────────────────────────────
-// Made once when the template is first opened (_pg_tpl_catalog()): two
+// Made once when the template is first opened (_pg_tpl_catalog()): three
 // groups under the site's top group, each product found again by its SKU,
 // in the order of the data.
 $shop_sku = function ($prefix, $key) {
@@ -74,12 +74,26 @@ foreach ($memberships as $key => $m) {
         'keywords'    => lang('membership, a year, free dome shows, telescope nights'),
     );
 }
+$gift_products = array();
+foreach ($observatory_gifts as $key => $g) {
+    $gift_products[] = array(
+        'sku'         => $shop_sku('PLM-GIFT-', $key),
+        'title'       => $g['title'],
+        'description' => $g['text'],
+        'price'       => $g['price'],
+        'shippable'   => false,
+        'donation'    => true,
+        'featured'    => $key === 'open_night',
+        'keywords'    => lang('donation, donate, gift, support, observatory'),
+    );
+}
 $catalog = array(
     'folder'  => 'pinegrap_planetarium_catalog',
     // The Details tab of every product's page.
     'details' => array(
         lang('Your receipt is your ticket: show it at the door of the dome or the observatory on your phone or on paper.'),
         lang('A membership bought online starts when the order is paid and runs for twelve months: give your name at the box office for a free seat in the dome.'),
+        lang('A gift to the observatory: type the amount you give in the cart; the suggested amount is only a start.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -94,6 +108,12 @@ $catalog = array(
             'title'       => lang('Memberships'),
             'description' => lang('A year of the sky for one or the whole family.'),
             'products'    => $membership_products,
+        ),
+        'observatory_gifts' => array(
+            'parent'      => 'root',
+            'title'       => lang('Gifts to the Observatory'),
+            'description' => lang('Gifts of any amount that keep the telescopes open to everyone.'),
+            'products'    => $gift_products,
         ),
     ),
 );
@@ -128,7 +148,13 @@ $shop_pages[] = array(
                 $widget('membership_catalog'),
             )),
         ), $searchable('plm-shop-memberships', lang('buy membership, single, family, patron, a year'))),
-        $el('section', 'py-5', lang('How It Works'), array(
+        $fade_in($el('section', 'py-5', lang('Gifts to the Observatory'), array(
+            $container(array(
+                $section_header(lang('Give to the observatory'), lang('Choose where your gift goes and type the amount in the cart; every gift, large or small, keeps the telescopes open to everyone.')),
+                $widget('gift_catalog'),
+            )),
+        ), $searchable('plm-shop-gifts', lang('donate, donation, gift, give, support, free night, school')))),
+        $el('section', 'py-5 border-top', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
@@ -210,9 +236,18 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
+// The price before an offer, or the lowest price of the last 30 days while
+// the product is on one; both words are empty otherwise and the line goes.
+$shop_reference = function ($price) use ($el, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary text-wrap', lang('Reference Price'), array(
+        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+        $span($price, '', lang('Price'), $bind('__reference_price')),
+    ));
+};
+
 // A product's card of a listing: an icon, its name (the link to its
-// page), the sample's words, its price and Add to cart.
-$shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
+// page), its description, its price and Add to cart.
+$shop_card = function ($icon_name, $title, $text, $price, $lg) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_reference) {
     return $col(array(
         $el('article', 'ppm-card card h-100 border-0 shadow-sm', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
@@ -221,9 +256,12 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($who, 'small text-body-secondary mb-0'),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'ppm-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $text), $bind('__description'))),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'ppm-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $shop_reference($price),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -234,9 +272,9 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
 
 // The listing of one group: every product on one page, the notice after an
 // add names this shop's cart.
-$shop_listing = function ($slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
+$shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
     return array(
-        'page'     => 'buy_tickets',
+        'page'     => $page_key,
         'requires' => 'ecommerce',
         'slug'     => $slug,
         'config'   => array(
@@ -265,13 +303,22 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+$ticket_empty = lang('No tickets on sale online right now: buy them at the box office.');
+$membership_empty = lang('No memberships on sale online right now: ask at the box office.');
+$ticket_shop_card = $shop_card('bi-ticket-perforated', $tickets['dome_adult']['title'], $tickets['dome_adult']['who'] . '.', $money($ticket_prices['dome_adult']), '3');
+$membership_shop_card = $shop_card('bi-stars', $memberships['family']['title'],
+    $memberships['family']['who'] . '. ' . implode(' · ', $memberships['family']['benefits']) . '.', $money($membership_prices['family']), '4');
+
 $shop_widgets = array(
 
-    // The tickets and the memberships on sale on the buy tickets page.
-    'ticket_catalog'     => $shop_listing(lang('ticket-catalog'), 'tickets', lang('No tickets on sale online right now: buy them at the box office.'),
-        $shop_card('bi-ticket-perforated', $tickets['dome_adult']['title'], $tickets['dome_adult']['who'], $money($ticket_prices['dome_adult']), '3')),
-    'membership_catalog' => $shop_listing(lang('membership-catalog'), 'memberships', lang('No memberships on sale online right now: ask at the box office.'),
-        $shop_card('bi-stars', $memberships['family']['title'], $memberships['family']['who'], $money($membership_prices['family']), '4')),
+    // The tickets and the memberships on their own pages and on the buy
+    // tickets page, and the gifts there.
+    'ticket_prices'      => $shop_listing('tickets', lang('ticket-prices'), 'tickets', $ticket_empty, $ticket_shop_card),
+    'membership_levels'  => $shop_listing('memberships', lang('membership-levels'), 'memberships', $membership_empty, $membership_shop_card),
+    'ticket_catalog'     => $shop_listing('buy_tickets', lang('ticket-catalog'), 'tickets', $ticket_empty, $ticket_shop_card),
+    'membership_catalog' => $shop_listing('buy_tickets', lang('membership-catalog'), 'memberships', $membership_empty, $membership_shop_card),
+    'gift_catalog'       => $shop_listing('buy_tickets', lang('gift-catalog'), 'observatory_gifts', lang('No gifts can be made online right now: write to us and we will find a way.'),
+        $shop_card('bi-heart', $observatory_gifts['open_night']['title'], $observatory_gifts['open_night']['text'], $money($observatory_gifts['open_night']['price']), '6')),
 
     // The way to the cart, beside the login region; left out without the
     // shop.

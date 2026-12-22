@@ -4,8 +4,8 @@ description: Private School 2.1.0 (TR42): school calendar with a page per date, 
 ---
 
 ## What did TR42 add? (2.1.0, #13504)
-- `features`: forms, calendars, courses ([[design-template-features]]). Publish makes no calendar event and no course row.
-- `calendar` (public, events.php): the `school_calendar` widget (`calendar_view`, monthly, week from Monday, every calendar of the site) opening `calendar_date` (`calendar_event_view`). The dates are events the school adds under Calendars in the control panel; the events collection stays as it was.
+- `features`: forms, calendars, courses ([[design-template-features]]). Publish makes no course row.
+- `calendar` (public, events.php): the `school_calendar` widget (`calendar_view`, monthly, week from Monday, every calendar of the site) opening `calendar_date` (`calendar_event_view`). The dates are events under Calendars in the control panel, four samples to begin with ([[design-template-music-school-museum-features]]); the events collection stays as it was.
 - `accessibility` (public, standard.php): sample statement with a note to check it, WCAG 2.2 AA as the aim, what works, known gaps, other formats, how to report a barrier; links the contact page.
 - Home learning (learning.php): the course Reading at Home, its classroom `learning` and lessons `learning_choose`, `learning_aloud`, `learning_talk` in the new private folder `learning`; `my_learning` in `registration`.
 

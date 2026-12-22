@@ -25,7 +25,9 @@
  * Sign-ups form. The template keeps no capacity, so the front desk answers
  * each sign-up and sets its office-use-only Status; its answers are the
  * page's comments, mailed to the visitor and to the space. The event
- * starts with what the event page sends (?event=, the event's title).
+ * starts with what the event page sends (?event=, the event's title). The
+ * events page also lists the guest tickets (ticket_catalog, members.php)
+ * while the shop is on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -53,6 +55,12 @@ $event_day = function (array $e) {
         while ((int)$day->format('N') > 5) $day->modify('+1 day');
     }
     return $day->format('Y-m-d');
+};
+
+// The same day counted from today, as the sample calendar takes it.
+$event_in_days = function (array $e) use ($event_day) {
+    $today = new DateTime('today');
+    return (int)$today->diff(new DateTime($event_day($e)))->days;
 };
 
 // How long an event lasts and what it costs, in words.
@@ -140,6 +148,13 @@ $event_page_list[] = array(
                 $widget('events_list'),
             )),
         ), $searchable('cw-events', lang('events, community, talk, workshop, breakfast, drinks, networking, meetup'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Guest Tickets'), array(
+            $container(array(
+                $section_header(lang('For guests'), lang('Guest tickets')),
+                $para(lang('Members come free. Guests pay for the talks and the workshops, at the door or with a ticket that comes by e-mail with its own code.'), 'text-body-secondary mb-4'),
+                $widget('ticket_catalog'),
+            )),
+        ), $searchable('cw-tickets', lang('ticket, guest, buy a seat, talk, workshop'))),
     )),
 );
 
