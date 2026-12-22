@@ -4,7 +4,7 @@ description: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658,
 ---
 
 ## Which area was read?
-- The Workspace search box: `includes/workspace/palette.php` whole, its screen side `assets/js/workspace_palette.js`, the `ws_palette` action, and the external API's search (`ws_api_search()`, api_day.php) that asks it.
+- The Workspace search box: `includes/workspace/palette.php` whole, its screen side `assets/js/workspace_palette.js` (its window since: `ui/search-window.md`), the `ws_palette` action, and the external API's search (`ws_api_search()`, api_day.php) that asks it.
 - Tests: `tests/workspace_palette_test.php` (new), with `workspace_board`, `workspace_text_fold`, `workspace_quick_create`, `workspace_command_help` and `workspace_channel_search`.
 
 ## What did it fix? (#13658)

@@ -54,9 +54,9 @@ function test_ws_channel_pin_is_no_button_inside_the_link()
 function test_ws_palette_account_link_leaves_the_option()
 {
 	$source = ws_nested_test_source('pinegrap/assets/js/workspace_palette.js');
-	$account = ws_nested_test_between($source, "var account = el('a',", 'row.appendChild(account);');
+	$account = ws_nested_test_between($source, "var account = k.el('a',", 'return account;');
 
-	pg_assert_true($account !== '', 'the account link is still built in addRow()');
+	pg_assert_true($account !== '', 'the account link is still built in accountLink()');
 	pg_assert_contains("account.tabIndex = -1;", $account, 'the link is no Tab stop inside the listbox');
 	pg_assert_contains("account.setAttribute('aria-hidden', 'true');", $account, 'the link stays out of the option name');
 }
@@ -64,11 +64,14 @@ function test_ws_palette_account_link_leaves_the_option()
 function test_ws_palette_shift_enter_opens_the_account()
 {
 	$source = ws_nested_test_source('pinegrap/assets/js/workspace_palette.js');
-	$key = ws_nested_test_between($source, 'function onKey(event)', '// ── Going where a line points');
+	$window = ws_nested_test_source('pinegrap/assets/js/pg_search_window.js');
 
-	pg_assert_contains('event.shiftKey', $key, 'Shift+Enter is read in onKey()');
-	pg_assert_contains('hasAccount(', $key, 'only a line that shows the account link');
-	pg_assert_contains('go(', $key, 'it opens the account');
+	pg_assert_contains('choose(state.active, event.shiftKey);', ws_nested_test_between($window, 'function onKey(event)', 'function choose('), 'Shift+Enter is read in onKey()');
+
+	$choose = ws_nested_test_between($source, 'function choose(item, how)', 'switch (item.type)');
+
+	pg_assert_contains('if (how.shift && hasAccount(item)) {', $choose, 'only a line that shows the account link');
+	pg_assert_contains('go(item.url);', $choose, 'it opens the account');
 
 	$hint = ws_nested_test_source('pinegrap/includes/workspace/palette.php');
 

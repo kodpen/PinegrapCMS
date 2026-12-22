@@ -117,3 +117,15 @@ function test_workspace_text_fold_like_sql()
 	pg_assert_contains("LIKE '%50\\\\%%'", ws_text_like_sql('body', '50%', 'utf8mb4'), 'the LIKE wildcards are escaped');
 	pg_assert_contains('CONVERT(body USING utf8)', ws_text_like_sql('body', 'iş', 'utf8'), 'a utf8 connection converts to utf8');
 }
+
+// The Workspace's fold and the panel lists' (pg_list_search_fold()) are one
+// rule: the same word folds alike in both, whichever way its i letters and
+// its marks are written.
+function test_workspace_text_fold_is_the_panel_lists_fold()
+{
+	$words = array('I', 'İ', 'ı', 'i', 'YILDIZ', 'İSMAİL', 'ışık', "I\u{307}stanbul", "i\u{307}zmir", 'Şükrü ÇAĞ', "S\u{327}u\u{308}kru\u{308}", 'ÉCOLE', "E\u{301}cole", '#1042', '');
+
+	foreach ($words as $word) {
+		pg_assert_same(pg_list_search_fold($word), ws_fold($word), json_encode($word));
+	}
+}
