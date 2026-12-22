@@ -118,7 +118,7 @@ if (!$is_gateway_return) {
     if ((string) $liveform->get_field_value('billing_same_as_shipping') === '1') {
         $pg_same_copied = false;
         $pg_same_recipients = db_items(
-            "SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'");
+            "SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'" . pg_ship_to_active_sql());
         if (is_array($pg_same_recipients) && (count($pg_same_recipients) === 1)) {
             $pg_same_prefix = 'shipping_' . (int) $pg_same_recipients[0]['id'] . '_';
             if ($liveform->field_in_session($pg_same_prefix . 'address_1')) {
@@ -1593,7 +1593,7 @@ if (ECOMMERCE_SHIPPING) {
     $recipients = db_items(
         "SELECT id, ship_to_name, address_verified
         FROM ship_tos
-        WHERE order_id = '" . e($order_id) . "'
+        WHERE order_id = '" . e($order_id) . "'" . pg_ship_to_active_sql() . "
         ORDER BY id");
 
     if ($recipients) {

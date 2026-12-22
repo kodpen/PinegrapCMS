@@ -72,7 +72,7 @@ function submit_order($type) {
             SELECT id FROM ship_tos
             WHERE
                 (order_id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "')
-                AND (complete = '0')
+                AND (complete = '0')" . pg_ship_to_active_sql() . "
             ORDER BY id LIMIT 1");
 
         // If there is an incomplete recipient, show error.
