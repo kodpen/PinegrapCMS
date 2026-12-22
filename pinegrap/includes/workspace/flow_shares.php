@@ -341,9 +341,11 @@ function ws_flow_share_channel_readable($viewer, $channel)
  *
  * @param array $viewer
  * @param int   $channel_id
+ * @param int[] $also       the other channels the caller is about to ask,
+ *                          read in the same query
  * @return bool
  */
-function ws_flow_channel_readable($viewer, $channel_id)
+function ws_flow_channel_readable($viewer, $channel_id, $also = array())
 {
     static $seen = array();
 
@@ -353,17 +355,29 @@ function ws_flow_channel_readable($viewer, $channel_id)
         return false;
     }
 
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0)
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0)
         . ':' . (int) ($viewer['id'] ?? 0)
         . ':' . (int) ($viewer['role'] ?? 3)
         . ':' . (empty($viewer['member']) ? 0 : 1)
-        . ':' . $channel_id;
+        . ':';
+    $wanted = array();
 
-    if (!isset($seen[$key])) {
-        $seen[$key] = ws_flow_share_channel_readable($viewer, ws_channel($channel_id));
+    foreach (array_merge(array($channel_id), (array) $also) as $id) {
+        if (((int) $id > 0) && !isset($seen[$prefix . (int) $id])) {
+            $wanted[(int) $id] = (int) $id;
+        }
     }
 
-    return $seen[$key];
+    if (!empty($wanted)) {
+        $channels = ws_channels_by_ids($wanted);
+        ws_channels_can_read_ahead($viewer, $channels);
+
+        foreach ($wanted as $id) {
+            $seen[$prefix . $id] = ws_flow_share_channel_readable($viewer, $channels[$id] ?? null);
+        }
+    }
+
+    return $seen[$prefix . $channel_id];
 }
 
 /**

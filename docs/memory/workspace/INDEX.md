@@ -499,6 +499,7 @@
 - notes-screen-drawing.md: The My Notes screen's redraw (2026-11-28): where its sheet is, what each board A to D shows, the measures, the row's states, and the drawn choices that bind the plan's steps [decision: decisions-made-workspace-53.md]
 - notes-screen-leaving-unsaved.md: My Notes keeps the open note while its save fails (savedToLeave() before another note, New note, My highlights, Import); deleting another note keeps its save (#13140)
 - notes-screen-opening.md: Which note My Notes opens on (address, the note last open, else the first listed), the phone opening on the list, the next after a delete, the first note's card
+- notes-screen-query-count.md: What My Notes costs to open, measured on a seeded sandbox (step SQ3, PR #17467): its list went from 3,345 queries to 54; how tags, channels, memberships and folders are read once a list, what is left
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
@@ -629,6 +630,7 @@
 - workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read [decision: here]
 - workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete [decision: here]
 - workflow-tables-screen-bar.md: A Data table's head (workspace_wtables.php?id=N, #12057, document head #12300): no Back, tile, name, row count, state, the views and Filter in the slot, Share, New row, ⋯; the side cards as drawers
+- workflow-tables-screen-cost.md: What a Data table's page (workspace_wtables.php) costs: queries, CPU and time before and after (376 to 73), what was read a row at a time, the parts read when opened, the $also and $kept arguments
 - workflow-tables-screen.md: The workflow tables screen workspace_wtables.php (T1e #2966, redrawn 2026-11): server-drawn over the store, one table, rows paged, the row drawer, column options, shares
 - workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines [decision: here]
 - workflow-tables-views-hunt.md: Bug hunt of the Data table views, pickers, downloads, My tables and the customer card's rows (#15613 to #15723; hunt #15892): what was fixed, what read clean, what was left

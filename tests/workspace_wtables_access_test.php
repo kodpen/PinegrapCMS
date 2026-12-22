@@ -82,7 +82,7 @@ function test_workspace_wtables_access_reader()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 
-	preg_match('/^function ws_wtable_access\(\$viewer, \$table\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
+	preg_match('/^function ws_wtable_access\(\$viewer, \$table, \$shares = null\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	$body = isset($match[1]) ? $match[1] : '';
 
 	pg_assert_true($body !== '', 'the reader is found');
@@ -91,8 +91,9 @@ function test_workspace_wtables_access_reader()
 	pg_assert_contains('ws_wtable_owner_present(', $body);
 	pg_assert_contains('(!$owner && $present) ? ws_wtable_share_reach(', $body);
 
-	preg_match('/^function ws_wtable_owner_present\(\$user_id\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
-	pg_assert_contains("ws_rights_for_id(\$user_id)['member']", isset($match[1]) ? $match[1] : '', 'excluded and deleted owners are no members');
+	preg_match('/^function ws_wtable_owner_present\(\$user_id, \$also = array\(\)\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
+	pg_assert_contains('ws_members_among(', isset($match[1]) ? $match[1] : '', 'excluded and deleted owners are no members');
+	pg_assert_contains('return !empty($seen[$user_id]);', isset($match[1]) ? $match[1] : '');
 
 	preg_match('/^function ws_wtable_delete_check\(\$viewer, \$table\)\n\{\n(.*?)\n\}\n/ms', $source, $match);
 	pg_assert_contains("ws_wtable_may(\$access, 'manage')", isset($match[1]) ? $match[1] : '', 'only the owner deletes');
