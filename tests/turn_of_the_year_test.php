@@ -88,3 +88,15 @@ function test_turn_of_the_year_channel_day_line()
 
 	pg_assert_true(strpos(turn_of_the_year_js('workspace.js'), "el('div', 'ws-day', self.dayLineText(message.timestamp))") !== false, 'the conversation draws it');
 }
+
+function test_turn_of_the_year_flow_note_day()
+{
+	pg_assert_same(1, preg_match('/\n    (function noteDay\(day\) \{\n.*?\n    \})\n/s', turn_of_the_year_js('workspace_flow.js'), $match), 'a note\'s day has its words from one place');
+
+	$read = turn_of_the_year_node(turn_of_the_year_clock() . "var CFG = { locale: 'en-GB' };\n" . ($match[1] ?? '') . "\n"
+		. "console.log(JSON.stringify([noteDay('2026-12-31'), noteDay('2027-01-01'), noteDay(''), noteDay('x')]));");
+
+	if ($read !== null) {
+		pg_assert_same(array('31 Dec 2026', '1 Jan', '', ''), $read);
+	}
+}
