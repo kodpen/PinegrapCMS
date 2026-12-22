@@ -305,9 +305,22 @@
         }
     }
 
+    // Bootstrap opens the <dialog> right after its 'show' event, so what
+    // became of it is known when the script that asked has ended: one opened
+    // beside the page (modal: false) leaves the page in use, and one whose
+    // place the window before it refused to give never opened.
     function coverShow(event) {
-        if (event && event.target && !event.defaultPrevented) {
-            markCovered(covers.add(event.target));
+        var el = event && event.target;
+        if (!el || event.defaultPrevented) {
+            return;
+        }
+        markCovered(covers.add(el));
+        if (el.tagName === 'DIALOG') {
+            Promise.resolve().then(function () {
+                if (covers.has(el) && !(el.open && el.matches(':modal'))) {
+                    markCovered(covers.remove(el));
+                }
+            });
         }
     }
 

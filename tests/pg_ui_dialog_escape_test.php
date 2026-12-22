@@ -268,7 +268,7 @@ function count(el, type) { return el.log.filter(function (x) { return x === type
 
     // The same while it opens: after shown, so Bootstrap is done with it.
     p = load(); a = new p.El('DIALOG');
-    p.ui.drawer.show(a);
+    p.ui.drawer.show(a); await wait(2);
     p.back(); await wait(80);
     out.nativeOpening = [a.log.filter(function (x) { return /bs\.drawer$/.test(x); }).join(' '), p.covered()];
 
@@ -339,4 +339,16 @@ function test_pg_ui_dialog_closed_by_the_browser_is_told()
 	pg_assert_same(array(2, false), $r['ordinary'], 'an ordinary close gives hidden once, Bootstrap\'s own');
 	pg_assert_same(array('show.bs.drawer shown.bs.drawer hidden.bs.drawer', false), $r['nativeOpening'], 'closed while it opened: hidden comes after shown');
 	pg_assert_same(array(false, 0), $r['disposed'], 'a window disposed while open frees the page and gives no event');
+}
+
+function test_pg_ui_only_a_window_over_the_page_covers_it()
+{
+	$r = pg_ui_dialog_escape_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(false, $r['beside'], 'a window that leaves the page in use does not stop it');
+	pg_assert_same(false, $r['neverOpened'], 'a window that said show and did not open does not either');
 }
