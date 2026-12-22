@@ -4,7 +4,8 @@
  *
  * What goes with a person whose e-mail address changes: an address that
  * turned off all e-mail stays off whoever moves to it, and an unsubscribe
- * pressed in a mail to the old address still finds the person.
+ * pressed in a mail to the old address still finds the person, and coming
+ * bookings and waiting mails go to the new address.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -194,4 +195,38 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
             AND (email = '" . e($old) . "')
             AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
             AND (status IN ('held', 'requested', 'confirmed'))");
+}
+
+/**
+ * Gives the e-mails that wait for their send time the address their contact
+ * has now. A recipient keeps the address read when the campaign was made: a
+ * commercial one was dropped without a word, as no contact has the old
+ * address any more, and any other went to the old mailbox. Call it after the
+ * contact is written. Left alone: an address typed in by hand, a mail being
+ * sent, and a campaign that has the new address already.
+ *
+ * @param string $old
+ * @param string $new
+ * @return void
+ */
+function pg_email_move_waiting_mail($old, $new)
+{
+    $old = trim((string) $old);
+    $new = trim((string) $new);
+
+    if (($old === '') || !pg_email_given($old, $new) || !pg_schema_has('email_recipients', 'claimed_at')) {
+        return;
+    }
+
+    db("UPDATE email_recipients
+        INNER JOIN contacts ON contacts.id = email_recipients.contact_id
+        LEFT JOIN email_recipients AS twin
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+        SET email_recipients.email_address = '" . e($new) . "'
+        WHERE
+            (email_recipients.email_address = '" . e($old) . "')
+            AND (contacts.email_address = '" . e($new) . "')
+            AND (email_recipients.complete = '0')
+            AND (email_recipients.claimed_at = 0)
+            AND (twin.id IS NULL)");
 }

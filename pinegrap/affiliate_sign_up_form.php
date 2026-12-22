@@ -344,6 +344,8 @@ if (!isset($_POST['submit'])) {
             pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
         }
 
+        pg_email_move_waiting_mail($contact_email_address, $liveform->get_field_value('email_address'));
+
         // add contact to the affiliate contact group (skipped when the group
         // is gone or filled by rules, or the contact is already in it) and
         // announce the join

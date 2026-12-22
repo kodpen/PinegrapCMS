@@ -384,6 +384,8 @@ if (!$_POST) {
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
 
+        pg_email_move_waiting_mail($stored_contact['email_address'] ?? '', $_POST['email_address']);
+
         pg_contact_form_save_groups($user, $contact_id, pg_contact_form_all_groups(), $_POST);
 
         // An affiliate approved just now gets a key code for the affiliate

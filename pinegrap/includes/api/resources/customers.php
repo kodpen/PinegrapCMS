@@ -1199,6 +1199,8 @@ function api_customers_update($params) {
 
 	}
 
+	pg_email_move_waiting_mail($existing['email_address'], $email);
+
 	log_activity(lang(array(
 		'string' => 'Customer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($id, $app['name'], $app['api_key'])

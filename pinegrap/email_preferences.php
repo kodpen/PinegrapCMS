@@ -518,6 +518,10 @@ if (!$_POST) {
         }
     }
     
+    if ($user_id > 0) {
+        pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));
+    }
+
     // A member who moves to an address that other contacts have: an opt-out
     // on either side holds for the address, unless the member switched the
     // opt-in on just now. A box that only stood ticked was about the old

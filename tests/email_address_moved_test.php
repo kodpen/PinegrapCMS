@@ -78,7 +78,7 @@ function test_staff_address_change_keeps_the_address_opted_out()
 
 	$list = _email_moved_source('includes/fn/contact_list_edit.php');
 	pg_assert_contains("if (\$field === 'opt_in') { pg_contact_form_sync_opt_in(", $list, 'the list passes on a switched opt-in');
-	pg_assert_contains("} elseif (\$field === 'email') { pg_email_keep_opt_out(\$contact_id, (string) \$after['email_address']); }", $list, 'the list keeps the opt-out');
+	pg_assert_contains("} elseif (\$field === 'email') { pg_email_keep_opt_out(\$contact_id, (string) \$after['email_address']); pg_email_move_waiting_mail(\$stored['email_address'], \$after['email_address']); }", $list, 'the list keeps the opt-out');
 
 	$api = _email_moved_source('includes/api/resources/customers.php');
 	pg_assert_contains("if ((api_customer_opt_in_sent(\$params) === null) && pg_email_given(\$existing['email_address'], \$email)) { pg_email_keep_opt_out(\$id, \$email); }", $api, 'the API without opt_in');
@@ -163,6 +163,34 @@ function test_account_address_change_takes_its_coming_bookings()
 		'affiliate_sign_up_form.php' => 'pg_email_move_bookings((int) $user_id, $user_email_address, $liveform->get_field_value(\'email_address\'));',
 		'includes/fn/user_write.php' => 'pg_email_move_bookings($user_id, $old_email, $fields[\'email\'] ?? \'\');',
 		'includes/fn/user_list_edit.php' => 'if ($field === \'email\') { pg_email_move_bookings($user_id, (string) $stored[\'email\'], $change[\'value\']); }',
+	) as $file => $call) {
+		pg_assert_contains($call, _email_moved_source($file), $file);
+	}
+}
+
+// A campaign or an automatic e-mail made before the change waits with the old
+// address: it goes to the address the contact has now, once per campaign.
+function test_waiting_mail_follows_the_contact_to_the_new_address()
+{
+	$seen = _email_moved_run('pg_email_move_waiting_mail', array('old@example.com', "n'ew@example.com"));
+	pg_assert_same(1, count($seen['writes']), 'one write');
+	$sql = (string) ($seen['writes'][0] ?? '');
+	pg_assert_contains('INNER JOIN contacts ON contacts.id = email_recipients.contact_id', $sql, 'only a recipient picked from the contacts');
+	pg_assert_contains("(email_recipients.email_address = 'old@example.com') AND (contacts.email_address = 'n\\'ew@example.com')", $sql, 'whose contact moved');
+	pg_assert_contains("(email_recipients.complete = '0') AND (email_recipients.claimed_at = 0)", $sql, 'not sent and not being sent');
+	pg_assert_contains('(twin.id IS NULL)', $sql, 'not where the campaign has the new address already');
+
+	pg_assert_same(array(), _email_moved_run('pg_email_move_waiting_mail', array('', 'new@example.com'))['writes'], 'none before');
+	pg_assert_same(array(), _email_moved_run('pg_email_move_waiting_mail', array('a@example.com', 'A@example.com'))['writes'], 'the same address');
+	pg_assert_same(array(), _email_moved_run('pg_email_move_waiting_mail', array('old@example.com', 'new@example.com'), array(), array(), array('email_recipients.claimed_at'))['writes'], 'before the upgrade');
+
+	foreach (array(
+		'email_preferences.php' => 'pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value(\'email_address\'));',
+		'affiliate_sign_up_form.php' => 'pg_email_move_waiting_mail($contact_email_address, $liveform->get_field_value(\'email_address\'));',
+		'includes/fn/email_address_proof.php' => 'pg_email_move_waiting_mail($old, $new);',
+		'edit_contact.php' => 'pg_email_move_waiting_mail($stored_contact[\'email_address\'] ?? \'\', $_POST[\'email_address\']);',
+		'includes/fn/contact_list_edit.php' => 'pg_email_move_waiting_mail($stored[\'email_address\'], $after[\'email_address\']);',
+		'includes/api/resources/customers.php' => 'pg_email_move_waiting_mail($existing[\'email_address\'], $email);',
 	) as $file => $call) {
 		pg_assert_contains($call, _email_moved_source($file), $file);
 	}

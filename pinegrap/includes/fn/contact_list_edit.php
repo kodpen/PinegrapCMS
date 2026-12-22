@@ -497,6 +497,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
             pg_contact_form_sync_opt_in($contact_id, (string) $after['email_address'], (string) $after['opt_in']);
         } elseif ($field === 'email') {
             pg_email_keep_opt_out($contact_id, (string) $after['email_address']);
+            pg_email_move_waiting_mail($stored['email_address'], $after['email_address']);
         }
 
         pg_audit_record('update', 'contacts', $contact_id, $audit_before);
