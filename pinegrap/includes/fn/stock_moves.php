@@ -631,7 +631,7 @@ function pg_stock_move_row(array $record, array $labels, array $names)
     $delta = (int) $record['delta'];
     $product = ((string) $record['product_name'] !== '')
         ? '<a class="pg-link-body-emphasis text-decoration-none" href="edit_product.php?id=' . (int) $record['product_id'] . '">' . h($record['product_name']) . '</a>'
-            . (((string) $record['product_title'] !== '') ? '<div class="small fg-secondary">' . h(strip_tags((string) $record['product_title'])) . '</div>' : '')
+            . (((string) $record['product_title'] !== '') ? '<div class="small fg-secondary">' . h(pg_product_title_text($record['product_title'])) . '</div>' : '')
         : '<span class="fg-secondary">#' . (int) $record['product_id'] . '</span>';
     $location_id = (int) $record['location_id'];
 
