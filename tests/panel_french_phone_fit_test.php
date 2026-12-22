@@ -32,7 +32,7 @@ function test_panel_french_phone_fit_toolbar_button_breaks_its_label()
 function test_panel_french_phone_fit_my_calendar()
 {
 	$css = panel_french_phone_fit_test_css('backend.src.css');
-	pg_assert_contains('.ws-mycal-screen .ws-bar { column-gap: 2px; }', $css);
+	pg_assert_contains('.ws-mycal-screen .pg-toolbar.ws-bar { column-gap: 2px; }', $css);
 	pg_assert_contains('.ws-cal-head > div { padding-inline: .25rem; letter-spacing: 0; text-align: center; white-space: nowrap; }', $css);
 }
 

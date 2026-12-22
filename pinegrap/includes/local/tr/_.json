@@ -2349,7 +2349,7 @@
     "{var:1} per unit; leave empty for the recorded rate of the receipt date. Ignored for the base currency.": "1 birim = {var:1}; tahsilat tarihinin kayıtlı kuru için boş bırakın. Ana para biriminde dikkate alınmaz.",
     "{var:1} permissions that move money are ticked.": "Para hareketi olan {var:1} izin seçildi.",
     "{var:1} person": "{var:1} kişi",
-    "{var:1} person will be notified when a {var:2} is added.": "{var:2} eklendiğinde {var:1} kişiye bildirim gönderilir.",
+    "{var:1} person will be notified when a {var:2} is added.": "{var:1} kişi, bir {var:2} eklendiğinde bilgilendirilecek.",
     "{var:1} person(s)": "{var:1} kişi",
     "{var:1} picked up. Left and right arrows choose a column, Enter puts it down, Esc leaves it where it was.": "{var:1} tutuldu. Sol ve sağ oklar sütunu seçer, Enter bırakır, Esc yerinde bırakır.",
     "{var:1} picked up. Left and right arrows choose a column, up and down a place in it, Enter puts it down, Esc leaves it where it was.": "{var:1} alındı. Sağ ve sol oklar bir sütun, yukarı ve aşağı oklar sütunda bir yer seçer; Enter bırakır, Esc olduğu yerde bırakır.",

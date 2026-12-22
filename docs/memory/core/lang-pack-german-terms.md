@@ -22,6 +22,10 @@ description: The German word for each of the panel's 150 most used terms, so eve
 - Settings=Einstellungen; Date=Datum; Time=Uhrzeit; Day=Tag; Week=Woche; Month=Monat; Year=Jahr; List=Liste; Table=Tabelle; Row=Zeile; Column=Spalte; Record=Datensatz; Data=Daten; Value=Wert; Type=Typ; Number=Nummer (a count: Anzahl); Key=Schlüssel
 - Screen=Ansicht; Report=Bericht; Service=Dienst; Application=Anwendung; Workspace=Arbeitsbereich; Channel=Kanal; Task=Aufgabe; Project=Projekt; Calendar=Kalender; Event=Veranstaltung; Booking=Buchung; Room=Raum; Request=Anfrage; Enquiry=Anfrage; Question=Frage; Answer=Antwort; Message=Nachricht; E-mail=E-Mail; Address=Adresse; Phone=Telefon
 
+## Which word for a flow's box and for the canvas?
+- A box of a flow or a design sketch (they share keys)=Baustein, Aufgaben-Baustein: a Kasten is a crate, a Feld a form field, a Kästchen a check box. Element's frame=Kasten; mailbox=Postfach; parcel=Karton.
+- Canvas, the surface and the saved drawing=Leinwand, Leinwände: Arbeitsfläche reads like Arbeitsbereich (Workspace). "Artifact Canvas" is a name.
+
 ## Which words for the shop and invoices?
 - Order=Bestellung; Product=Produkt; Price=Preis; Cart=Warenkorb; Checkout=Kasse; Payment=Zahlung; Invoice=Rechnung; Quote=Angebot; Offer=Aktion (never Angebot, which is a quote or a carrier's price); Discount=Rabatt; Gift card=Geschenkkarte; Card=Karte
 - Shipping=Versand; Delivery=Lieferung; Stock=Lagerbestand; Tax=Steuer; VAT=MwSt.; Total=Gesamt; Subtotal=Zwischensumme; Refund=Erstattung; Return=Rücksendung; Return invoice=Retourenrechnung; Purchase order=Lieferantenbestellung; Currency=Währung; Free=Kostenlos
