@@ -34,24 +34,35 @@ define('PG_SITE_LEGAL_PICK', 500);
  * The legal items in the order the plan screen lists them. 'for' is 'data'
  * (a site that collects personal data) or 'shop'; 'page' is false for a
  * setting with no page of its own (the legal documents switch); 'words'
- * are folded address parts a site page's name is recognised by; 'setting'
- * names the setting that points at the page (the KVKK page, the checkout's
- * Terms Page): such a row is found only through that setting, and a page
- * recognised by its name is offered as the answer. Pure.
+ * are folded address parts the site's pages are searched by; 'is' is the
+ * pattern a page's whole folded name is recognised by ("best-sellers" holds
+ * a word of the seller's details and is no such page), 'maybe' one of names
+ * that say it on some sites only ("cookies"), offered as the answer and
+ * never taken as found; 'setting' names the setting that points at the page
+ * (the KVKK page, the checkout's Terms Page): such a row is found only
+ * through that setting, and a page recognised by its name is offered as the
+ * answer. Pure.
  *
- * @return array key => for, page, setting, words
+ * @return array key => for, page, setting, words, is, maybe
  */
 function pg_site_legal_items()
 {
     return array(
-        'kvkk'          => array('for' => 'data', 'page' => true, 'setting' => 'kvkk', 'words' => array('kvkk', 'aydinlatma', 'personal-data')),
-        'privacy'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('privacy', 'gizlilik')),
-        'cookies'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('cookie', 'cerez')),
-        'documents'     => array('for' => 'shop', 'page' => false, 'setting' => 'documents', 'words' => array()),
-        'returns'       => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('iade', 'cayma', 'return', 'withdrawal', 'refund')),
-        'terms'         => array('for' => 'shop', 'page' => true, 'setting' => 'terms', 'words' => array('terms', 'kosullar', 'satis-sozlesmesi')),
-        'seller'        => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('satici', 'seller', 'kunye', 'imprint', 'sirket-bilgileri', 'company-information')),
-        'accessibility' => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('erisilebilirlik', 'accessibility')),
+        'kvkk'          => array('for' => 'data', 'page' => true, 'setting' => 'kvkk', 'words' => array('kvkk', 'aydinlatma', 'personal-data', 'kisisel-veri'),
+            'is' => '/kvkk|(^|-)aydinlatma-?(metn|bilg|yukum|beyan|bildir|politika)|(^|-)personal-?data-|(^|-)kisisel-?veri/', 'maybe' => '/^personal-data$/'),
+        'privacy'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('privacy', 'gizlili'),
+            'is' => '/(^|-)(data|veri)?(privacy|gizlili[kg])/', 'maybe' => ''),
+        'cookies'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('cookie', 'cerez'),
+            'is' => '/(^|-)cookies?-?(policy|policies|notice|statement|declaration|information|info|settings|preferences|consent|use$|usage)|(^|-)cerez(ler)?-?(politika|bildirim|bilgi|aydinlatma|metn|ayar|tercih|onay|riza|kullanim)|(privacy|gizlilik).*-(cookies?|cerez)|(^|-)(cookies?-and-privacy|cerez-ve-gizlilik)/', 'maybe' => '/^(cookies?|cerez(ler)?)$/'),
+        'documents'     => array('for' => 'shop', 'page' => false, 'setting' => 'documents', 'words' => array(), 'is' => '', 'maybe' => ''),
+        'returns'       => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('iade', 'cayma', 'return', 'withdrawal', 'refund'),
+            'is' => '/(^|-)(iade(ler|si)?|cayma|(?<!tax-)refunds?)(-|$)|(?<!my-)(?<!tax-)\b(returns)(-|$)|(^|-)(return|refund|withdrawal)s?-?(policy|policies|conditions|terms|information|form|and)|(^|-)right-of-withdrawal|^withdrawal$/', 'maybe' => ''),
+        'terms'         => array('for' => 'shop', 'page' => true, 'setting' => 'terms', 'words' => array('terms', 'kosul', 'sartlar', 'satis-sozlesme'),
+            'is' => '/^terms|(?<!affiliate)-terms(-|$)|^(satis|kullanim|hizmet|uyelik|genel)?-?(sart|kosul)lar|(^|-)(satis|kullanim|hizmet|uyelik)-(sart|kosul)|satis-?sozlesme/', 'maybe' => ''),
+        'seller'        => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('satici', 'seller', 'kunye', 'imprint', 'impressum', 'sirket', 'firma', 'company'),
+            'is' => '/(^|-)(seller|company)-?(information|info|details|identity)|(^|-)about-the-seller|(^|-)(satici|sirket|firma)-?(bilgi|unvan|kimlik)|(^|-)(kunye|imprint|impressum)(-|$)/', 'maybe' => ''),
+        'accessibility' => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('erisilebilirlik', 'accessibility'),
+            'is' => '/(^|-)(accessibility|erisilebilirlik)/', 'maybe' => ''),
     );
 }
 
@@ -93,21 +104,22 @@ function pg_site_legal_needs($parts)
 }
 
 /**
- * The first site page recognised as an item by a word of its name folded
- * as an address; 0 for none. Pure.
+ * The first site page whose name, folded as an address, says the item: by
+ * the pattern, or as the item's own address in the panel's language (the
+ * name a page made here gets, "-2" when it was taken); 0 for none. Pure.
  *
- * @param array $words the item's words
- * @param array $pages page id => page name
+ * @param string $is    the item's 'is' or 'maybe' pattern, '' for none
+ * @param string $own   the item's own address, '' for none
+ * @param array  $pages page id => page name
  * @return int
  */
-function pg_site_legal_match($words, $pages)
+function pg_site_legal_match($is, $own, $pages)
 {
     foreach ($pages as $id => $name) {
         $folded = pg_site_plan_address($name);
-        foreach ($words as $word) {
-            if ($word !== '' && strpos($folded, $word) !== false) {
-                return (int) $id;
-            }
+
+        if (($is !== '' && preg_match($is, $folded)) || ($own !== '' && preg_replace('/-\d+$/', '', $folded) === $own)) {
+            return (int) $id;
         }
     }
 
@@ -118,7 +130,7 @@ function pg_site_legal_match($words, $pages)
  * The legal rows of the plan screen. Each row: key, name, status ('found',
  * 'missing' or 'none' for not needed), page (id and name of the page found,
  * null otherwise), suggest (a page recognised by its name for a row found
- * only through a setting, 0 for none) and the answers a missing row may
+ * only through a setting, or one that may be it, 0 for none) and the answers a missing row may
  * take: 'make' (made in this design; for the documents, switched on),
  * 'page' (it is at a page of the site; never for a setting) and 'later'.
  * Pure.
@@ -139,15 +151,17 @@ function pg_site_legal_rows($needs, $site)
         if (!empty($needs[$item['for']])) {
             $found = 0;
             $row['status'] = 'missing';
+            $own = $item['page'] ? pg_site_plan_address($names[$key]) : '';
 
             if ($item['setting'] === 'documents') {
                 $row['status'] = !empty($site['documents']) ? 'found' : 'missing';
             } elseif ($item['setting'] !== '') {
                 $id = isset($site[$item['setting']]) ? (int) $site[$item['setting']] : 0;
                 $found = isset($pages[$id]) ? $id : 0;
-                $row['suggest'] = $found ? 0 : pg_site_legal_match($item['words'], $pages);
+                $row['suggest'] = $found ? 0 : (pg_site_legal_match($item['is'], $own, $pages) ?: pg_site_legal_match($item['maybe'], '', $pages));
             } else {
-                $found = pg_site_legal_match($item['words'], $pages);
+                $found = pg_site_legal_match($item['is'], $own, $pages);
+                $row['suggest'] = $found ? 0 : pg_site_legal_match($item['maybe'], '', $pages);
             }
             if ($found) {
                 $row['status'] = 'found';
