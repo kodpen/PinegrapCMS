@@ -861,6 +861,30 @@ function test_order_completion_checkout_type_value_and_page_sql()
 	pg_assert_contains("'new_account' => \$registration['account'],", $completion, 'the account it opened, for the receipt');
 }
 
+function test_order_completion_checkout_type_pick()
+{
+	$both = array('express_order', 'order_preview');
+
+	pg_assert_same('express_order', pg_order_checkout_type_pick('express order', array('express_order'), array()), 'a classic express order page');
+	pg_assert_same('order_preview', pg_order_checkout_type_pick('order preview', $both, array()), 'a classic page keeps its own table beside a row left from another type');
+	pg_assert_same('express_order', pg_order_checkout_type_pick('standard', array('express_order'), array()), 'a designed page with the express order widget\'s row');
+	pg_assert_same('order_preview', pg_order_checkout_type_pick('standard', array('order_preview'), array()), 'a designed page with the order preview widget\'s row');
+	pg_assert_same('order_preview', pg_order_checkout_type_pick('standard', $both, array('cart', 'order_preview')), 'two rows: the widget the page carries now');
+	pg_assert_same('express_order', pg_order_checkout_type_pick('standard', $both, array('express_order')), 'two rows: the express order widget');
+	pg_assert_same('express_order', pg_order_checkout_type_pick('standard', $both, array()), 'two rows and no checkout widget: express order');
+	pg_assert_same('', pg_order_checkout_type_pick('standard', array(), array('express_order')), 'no row: no settings');
+	pg_assert_same('', pg_order_checkout_type_pick('express order', array(), array()), 'a classic page without its row');
+}
+
+function test_order_completion_checkout_page_row_asks_both_tables()
+{
+	$row = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_checkout_page_row');
+
+	pg_assert_contains('LEFT JOIN express_order_pages ON express_order_pages.page_id = page.page_id', $row);
+	pg_assert_contains('LEFT JOIN order_preview_pages ON order_preview_pages.page_id = page.page_id', $row);
+	pg_assert_contains('pg_order_checkout_page_sql(pg_order_checkout_type_pick(', $row, 'the table is picked by the rows, not by the page type alone');
+}
+
 function test_order_completion_payment_links_or_opens_an_account()
 {
 	$completion = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
