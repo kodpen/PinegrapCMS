@@ -153,6 +153,7 @@ function test_podcast_supporters_catalog()
 		foreach (array('__price_formatted', '__reference_price', '__reference_label', 'catalog_add_to_cart') as $token) {
 			pg_assert_contains('"' . $token . '"', $tree, "$key carries $token");
 		}
+		pg_assert_contains('"ppd-price ', $tree, "$key sets the price in the template's look");
 		pg_assert_same('{{tab:cart}}', $w['config']['add_to_cart_next_page_id'], "$key opens the cart");
 	}
 	pg_assert_same('{{tab:support}}', $d['widgets']['product_detail']['config']['catalog_listing_page_id'], 'the product page leads back to the support page');

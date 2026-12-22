@@ -426,7 +426,7 @@ function test_podcast_classes_are_its_own()
 		$id = (string)($n['props']['id'] ?? '');
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'pd-') === 0, "id $id is the template's");
 	}
-	foreach (array('ppd-brand', 'ppd-display', 'ppd-eyebrow', 'ppd-lift', 'ppd-date', 'ppd-quote', 'ppd-chapters', 'ppd-wave', 'ppd-thumb', 'ppd-price') as $c) {
+	foreach (array('ppd-brand', 'ppd-display', 'ppd-eyebrow', 'ppd-lift', 'ppd-date', 'ppd-quote', 'ppd-chapters', 'ppd-wave', 'ppd-thumb') as $c) {
 		pg_assert_true(isset($own[$c]), "$c is used");
 	}
 }

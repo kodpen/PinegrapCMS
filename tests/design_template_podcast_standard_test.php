@@ -37,7 +37,7 @@ function _test_ppdt_load()
 	$part = include $dir . '/standard.php';
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
-	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'network' => $network);
+	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'network' => $network, 'footer' => $footer());
 	return $out;
 }
 
@@ -196,5 +196,5 @@ function test_podcast_standard_notify_me()
 		pg_assert_contains('"' . $mark . '"', $json, "the block has $mark");
 	}
 	pg_assert_contains('"id":"notify"', $json, 'the footer\'s #notify');
-	pg_assert_contains('{{page:newsletter}}#notify', str_replace('\\/', '/', $json), 'the footer links it');
+	pg_assert_contains('{{page:newsletter}}#notify', str_replace('\\/', '/', json_encode($d['footer'])), 'the footer links it');
 }
