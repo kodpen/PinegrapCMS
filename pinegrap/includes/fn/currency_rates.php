@@ -174,6 +174,20 @@ function pg_currency_rates_http_get($url, &$answered = false)
 }
 
 /**
+ * A rate as a feed gives it, 0 for anything that is not a number above zero:
+ * cast to float, an array or true reads as 1 and '1,234.5' as 1. Pure.
+ *
+ * @param mixed $value
+ * @return float
+ */
+function pg_currency_rate_number($value)
+{
+    $rate = is_numeric($value) ? (float) $value : 0.0;
+
+    return (is_finite($rate) && ($rate > 0)) ? $rate : 0.0;
+}
+
+/**
  * Today's rates for a list of currencies against a base.
  *
  * Frankfurter first, in one call, for every code it knows; HexaRate one call
@@ -229,8 +243,9 @@ function pg_currency_rates_fetch($base_code, array $codes, $clock = null)
 
                 foreach ($response['rates'] as $code => $rate) {
                     $code = strtoupper((string) $code);
-                    if (isset($wanted[$code]) && ((float) $rate > 0)) {
-                        $rates[$code] = array('rate' => (float) $rate, 'source' => 'frankfurter', 'date' => $published);
+                    $rate = pg_currency_rate_number($rate);
+                    if (isset($wanted[$code]) && ($rate > 0)) {
+                        $rates[$code] = array('rate' => $rate, 'source' => 'frankfurter', 'date' => $published);
                     }
                 }
             }
@@ -252,9 +267,10 @@ function pg_currency_rates_fetch($base_code, array $codes, $clock = null)
         $body = pg_currency_rates_http_get('https://hexarate.paikama.co/api/rates/latest/' . $base_code . '?target=' . $code, $answered);
         $silent = $answered ? 0 : $silent + 1;
         $response = ($body !== false) ? json_decode($body, true) : null;
+        $rate = (is_array($response) && isset($response['data']['mid'])) ? pg_currency_rate_number($response['data']['mid']) : 0.0;
 
-        if (is_array($response) && isset($response['data']['mid']) && ((float) $response['data']['mid'] > 0)) {
-            $rates[$code] = array('rate' => (float) $response['data']['mid'], 'source' => 'hexarate');
+        if ($rate > 0) {
+            $rates[$code] = array('rate' => $rate, 'source' => 'hexarate');
         }
     }
 
