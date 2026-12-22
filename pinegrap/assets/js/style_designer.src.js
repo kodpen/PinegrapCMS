@@ -5389,16 +5389,48 @@ const StyleDesigner = (function () {
     // lies in, and itself too with `own`.
     function _sdCopyPath(el, own) {
         var path = [], canvas = !!(canvasDoc && el && el.ownerDocument === canvasDoc);
-        var q = canvas ? '.sd-shared-wrap[data-sd-id]' : 'li';
-        for (var e = own ? el.closest(q) : (el.parentElement && el.parentElement.closest(q)); e; e = e.parentElement && e.parentElement.closest(q)) {
+        var up = function (e) {
+            if (canvas) return e.parentElement ? e.parentElement.closest('.sd-shared-wrap[data-sd-id]') : null;
+            // The rows under a row stand in the list after it.
+            var ul = e.closest('ul.sd-tree-children');
+            return ul ? ul.previousElementSibling : null;
+        };
+        for (var e = own ? el : up(el); e; e = up(e)) {
             var n = canvas ? _sdFindNodeForEl(e.getAttribute('data-sd-id'), e) : e._sdNode;
             if (n && n.type === 'shared_ref') path.unshift({ id: n._id, sid: parseInt(n.props && n.props.sharedId, 10) || 0 });
         }
         return path;
     }
 
+    // An element already selected is selected again by nothing, so its marks
+    // are moved here when it was picked in the other copy.
     function _sdCopyKeep(el) {
+        var node = selectedNode;
         _sdCopyAt = { page: _activeKey, path: _sdCopyPath(el, true) };
+        if (!node || !_resolveSharedSid(node)) return;
+        setTimeout(function () {
+            var at = selectedNode === node ? _findCanvasEl(node) : null;
+            if (at && !at.classList.contains('sd-selected')) renderSelectionOnly();
+        }, 0);
+    }
+
+    // A canvas or an overview drawn whole marks the selected node in every
+    // copy: only the copy meant keeps the mark.
+    function _sdCopyOneCanvas() {
+        (selectedNodes.length > 1 ? selectedNodes : [selectedNode]).forEach(function (n) {
+            var sid = n ? _resolveSharedSid(n) : 0;
+            var els = sid ? canvasDoc.querySelectorAll('.sd-selected[data-sw-sid="' + sid + '"][data-sd-id="' + n._id + '"]') : [];
+            if (els.length < 2) return;
+            var el = _findCanvasEl(n);
+            els.forEach(function (x) { if (x !== el) x.classList.remove('sd-selected'); });
+        });
+    }
+    function _sdCopyOneTree(list) {
+        ['active', 'sd-multi-selected', 'sd-tree-ws'].forEach(function (cls) {
+            list.querySelectorAll('li.' + cls).forEach(function (li) {
+                if (li._sdNode && _sdTreeRowOf(list, li._sdNode) !== li) li.classList.remove(cls);
+            });
+        });
     }
 
     // Before the element under a click is selected. A press alone selects
@@ -13482,6 +13514,7 @@ const StyleDesigner = (function () {
     // written.
     function _sdPartSelMark() {
         if (!canvasDoc || !canvasDoc.body) return;
+        _sdCopyOneCanvas();
         var want = [];
         canvasDoc.querySelectorAll('.sd-wrap.sd-selected').forEach(function (w) {
             for (var p = w.parentElement ? w.parentElement.closest('.sd-shared-wrap') : null; p;
@@ -38110,6 +38143,7 @@ const StyleDesigner = (function () {
         if (tree && tree.children) {
             tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
         }
+        _sdCopyOneTree(list);
         // What the rows were drawn from (_sdTreeSelectInPlace()).
         list._sdTreeOf = tree;
         list._sdTreeEpoch = _sdEditEpoch;

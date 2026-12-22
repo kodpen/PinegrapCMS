@@ -218,6 +218,9 @@ function test_designer_widget_switch_hooks()
 	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_findCanvasEl'), 'and so is the element on the canvas');
 	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_sdTreeRowOf'), 'and its row in the overview');
 
+	pg_assert_contains('_sdCopyOneCanvas();', designer_widget_switch_test_fn('_sdPartSelMark'), 'a canvas drawn whole marks the element in one copy');
+	pg_assert_contains('_sdCopyOneTree(list);', designer_widget_switch_test_fn('renderTree'), 'and the overview its row');
+
 	$bundle = pg_js_bundles()['assets/js/style_designer.min.js'];
 	$module = array_search('assets/js/pg_widget_switch.js', $bundle, true);
 	pg_assert_true($module !== false && $module < array_search('assets/js/style_designer.src.js', $bundle, true), 'the module comes before the core');
