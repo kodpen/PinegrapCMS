@@ -12,7 +12,7 @@ description: City Hall 2.1.0 (TR26): desk appointments booked online, the city c
 ## How is the calendar placed?
 - `calendar` ("City Calendar", in `notices.php` after `event`): widget `city_calendar`, `calendar_view` with `'tree' => 'starter'`, config `default_view => monthly`, `week_start => monday`, `event_page_id => {{tab:calendar_event}}`; no `calendar_ids`, so every calendar of the site shows. Search section `#cy-calendar`.
 - `calendar_event`: widget `city_calendar_event`, `calendar_event_view`, starter. Out of the sitemap.
-- The Events page header links the calendar and the calendar links back. The Events collection stays: the calendar is for the dates staff keep under Calendars (council sessions, public days, closures). Publish makes no calendar or event: an empty month shows the widget's empty text.
+- The Events page header links the calendar and the calendar links back. The Events collection stays: the calendar is for the dates staff keep under Calendars (council sessions, public days, closures). Since 2.2.0 Publish fills an empty calendar from the `events` key ([[design-template-events-key]]): Council session, Concert in the City Hall foyer, Residents' meeting, Bulky waste collection day.
 
 ## What does the accessibility statement say?
 - `accessibility` (public, `standard.php` after `contact`, footer's City Hall column): a sample-text note, the WCAG 2.2 AA aim, four cards of help in the buildings rising on view (step-free entrance, hearing loop, sign language through the booking's note, easy-read papers), what is not accessible yet, and "Report a Barrier" opening `request?topic=` with `$other_topic`. Search section `#cy-accessibility`. No fixed date.
@@ -26,6 +26,6 @@ description: City Hall 2.1.0 (TR26): desk appointments booked online, the city c
 - As Salon and Clinic: `queue.php` needs `?place=<id>`, and a template has no placeholder for a queue place; the PR names it under "Needs from the designer" ([[design-template-salon-shop-map]]).
 
 ## Which tests cover it?
-- The page and widget lists of the `design_template_cityhall_*` tests, `tests/booking_templates_test.php`, `tests/design_template_booking_test.php` (17), `tests/design_template_collections_test.php`.
+- The page and widget lists of the `design_template_cityhall_*` tests, `tests/booking_templates_test.php`, `tests/design_template_booking_test.php`, `tests/design_template_collections_test.php`.
 
 Related: docs/memory/designer/design-template-cityhall.md, docs/memory/designer/booking-templates.md, docs/memory/designer/design-template-realestate-booking-map.md

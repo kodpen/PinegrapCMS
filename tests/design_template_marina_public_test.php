@@ -115,8 +115,8 @@ function test_marina_public_links_name_template_pages()
 	pg_assert_false((bool)preg_match('/[?&]view=/', json_encode(_test_mnp_pages(), JSON_UNESCAPED_SLASHES)), 'no ?view= link');
 }
 
-// The home places the featured charter boats, the coming events, the
-// Google reviews and the news, the widgets the charters, events and
+// The home places the featured charter boats, the Google reviews, the
+// coming events and the news, the widgets the charters, events and
 // standard parts define; this part defines none.
 function test_marina_public_home_widgets()
 {
@@ -129,7 +129,7 @@ function test_marina_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_charters', 'home_events', 'google_reviews', 'home_posts'), 'arriving' => array('harbour_places')),
+	pg_assert_same(array('home' => array('home_charters', 'google_reviews', 'home_events', 'home_posts'), 'arriving' => array('harbour_places')),
 		$widgets, 'only the home and the arriving page place widgets');
 }
 

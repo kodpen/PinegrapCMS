@@ -41,7 +41,16 @@ function _test_charity_public_load()
 function test_charity_public_pages_are_the_plans()
 {
 	$d = _test_charity_public_load();
-	pg_assert_same(array(), $d['part']['widgets'], 'no widget of its own');
+	$widgets = array();
+	foreach (array_keys($d['causes']) as $key) $widgets[] = 'work_' . $key;
+	$placed = array();
+	foreach ($d['part']['pages'] as $p) {
+		if ($p['key'] !== 'our_work') continue;
+		$nodes = array();
+		_test_charity_nodes($p['tree'], $nodes);
+		foreach ($nodes as $n) if (isset($n['props']['templateWidget'])) $placed[] = $n['props']['templateWidget'];
+	}
+	pg_assert_same($widgets, array_values(array_intersect($placed, $widgets)), 'our work places a list of campaigns per cause');
 	$keys = array();
 	foreach ($d['part']['pages'] as $p) {
 		$keys[] = $p['key'];
@@ -91,13 +100,31 @@ function test_charity_public_anchors()
 	}
 }
 
-// Every campaign shows on the our-work page under its cause.
+// A cause on the our-work page lists the campaigns of the Campaigns form
+// that answer it, so a new campaign shows without editing the page.
 function test_charity_public_every_campaign_under_its_cause()
 {
+	$widgets = _test_charity_public_work_widgets();
 	$d = _test_charity_public_load();
-	$json = '';
-	foreach ($d['part']['pages'] as $p) if ($p['key'] === 'our_work') $json = json_encode($p['tree']);
-	foreach ($d['campaigns'] as $c) pg_assert_contains(json_encode($c['title']), $json, 'campaign on our work');
+	foreach ($d['causes'] as $key => $cause) {
+		$cfg = $widgets['work_' . $key]['config'];
+		pg_assert_same('form_list_view', $cfg['regionType'], "$key: a list of the records");
+		pg_assert_same('{{tab:campaign_new}}', $cfg['custom_form_page_id'], "$key: of the Campaigns form");
+		$causes = array();
+		foreach ($cfg['filters'] as $f) if ($f['field'] === 'cause') $causes[] = $f['value'];
+		pg_assert_same(array($cause['title']), $causes, "$key: only its own campaigns");
+	}
+}
+
+// The our-work lists, declared with the other lists of campaigns.
+function _test_charity_public_work_widgets()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-charity';
+	include $dir . '/parts.php';
+	include $dir . '/mail.php';
+	include $dir . '/forms.php';
+	$part = include $dir . '/campaigns.php';
+	return $part['widgets'];
 }
 
 function test_charity_public_classes_and_dates()

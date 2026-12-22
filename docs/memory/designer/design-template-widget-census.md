@@ -9,7 +9,7 @@ description: Census (2026-12-19) of the 56 shipped templates against the widget 
 
 ## What does every template already place?
 - The standard pages of [[design-template-widget-map-standard]]: account, blog, inbox, staff, `search_results`, `comments`, e-mails, `error_page`: 56 of 56. Forms are all `custom_form`; no form field is drawn outside one.
-- Shop: 35 place `catalog_listing`, `catalog_item_view` and the cart chain; 31 of them have `commerce` in `features`, and hello, launch, music and travel keep shop pages behind `requires` only. No template claims the shop without placing it.
+- Shop: 35 place `catalog_listing`, `catalog_item_view` and the cart chain; all of them but hello and music have `commerce` in `features`, and those two keep shop pages behind `requires` only. No template claims the shop without placing it.
 - Booking: 22 with the `booking` key, 22 place `booking`. Calendar: the 15 with `calendars` or `events` place `calendar_view` and `calendar_event_view`. Map: the 14 with `maps` place the Map of places block. Tickets: all 7 with `tickets`. Courses: courses and school. Push: magazine and news. Ratings: 27 templates, each with the comments widget on the rated page.
 - Workspace (appstudio, launch): no widget exists; nothing to place.
 
@@ -19,7 +19,7 @@ description: Census (2026-12-19) of the 56 shipped templates against the widget 
 - The three calendar candidates (clinic `Doctors' Week`, zoo `Today's Schedule`, events `Programme`) are no faults: blocks of the template's own family drawing what no record holds and no widget carries. An event stand-in is a hand redraw of the calendar's own events or a collection's records; the `event_list` and `calendar_grid` signs stay for new templates.
 
 ## Which templates draw product cards by hand? (the census's 18)
-- bakery, bookshop, boutique, charity, courses, events, gym, launch, magazine, market, planetarium, podcast, skiresort, store, zoo; the pages are on the test's list ([[design-template-widget-map-test]]).
+- bakery, bookshop, boutique, market, planetarium, podcast, skiresort, store, zoo; the pages are on the test's list ([[design-template-widget-map-test]]). Charity, courses, coworking, events, florist, gym, launch ([[design-template-launch-shop]]), magazine and veterinary have left it: their products are drawn by the listing.
 
 ## Which event or calendar stand-ins are there?
 - Only the three allowed blocks: clinic `Doctors' Week` table (home, doctors), a duty rota; events `Programme` (home, programme), the conference's sessions by time; zoo `Today's Schedule` (home, today), feeding and talk times. No template draws events of its `events` key by hand.

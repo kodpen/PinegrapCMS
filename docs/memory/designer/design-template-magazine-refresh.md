@@ -7,7 +7,7 @@ description: Magazine template 1.3.0 (TR12): the Listen block in the story, the 
 - The palette's Listen block ([[designer-blocks-listen]]) in the story's header, under the byline, inside the `article`, so `pg_listen.js` reads the story; the template's `$listen` draws the block's markup, filled buttons (the template allows no outlined button with words), and ships the `pg-listen` rule in its User Styles.
 - The palette's Notify Me block ([[visitor-push-block]]) as the last band of the newsletter page (`#notify`), in the magazine's words ("Hear when a new issue is out", button "Turn on notifications").
 - A paid subscription: page `subscribe` (two plan cards with `_fx` slide-up, how it works, the free ways to follow) and the shop's pages `product`, `cart`, `checkout`, `order` and `email_order`, each `requires` ecommerce. Without the shop the page stands and the cards point to the contact page.
-- `features`: `forms`, `commerce`, `site_push` ([[design-template-features]]).
+- `features`: `forms`, `commerce`, `site_push`, and `ads` since 1.5.0 ([[design-template-features]], [[design-template-member-gift-features]]).
 
 ## What is the subscription product?
 - Catalog group Subscriptions with one group per plan (`subscription_monthly`, `subscription_yearly`) holding one product each: `PGM-SUB-1` monthly (USD 6, TRY 199) and `PGM-SUB-12` yearly (USD 60, TRY 1990), not shipped, `'recurring' => array('period' => …)`.

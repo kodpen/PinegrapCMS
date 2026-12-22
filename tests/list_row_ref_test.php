@@ -137,7 +137,7 @@ function test_list_row_ref_submitted_form()
 function test_list_row_ref_pages()
 {
 	$pages = list_row_ref_test_file('includes/fn/page_list.php');
-	pg_assert_contains("'ref' => pg_list_table_ref('page', \$id, (string) \$page['page_name'], 'bi-window')", $pages);
+	pg_assert_contains("'ref' => pg_list_table_ref('page', \$id, \$shown_name, 'bi-window')", $pages);
 	pg_assert_contains('pg_list_row_ask_menu($menu)', $pages);
 	pg_assert_contains('<li><a class="menu-item" href="page_experiments.php?page_id=', $pages, 'Experiments is a menu item');
 	pg_assert_true(strpos($pages, 'btn-data-control') === false, 'the action cell uses the icon buttons');

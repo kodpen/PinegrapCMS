@@ -192,7 +192,7 @@ $sample_posts = array(
         'content'     => $post_body(array(
             lang('Members can watch the recordings of the live sessions whenever they like, with the slides and the files used.'),
             lang('This month: a question-and-answer hour with the instructors and two short workshops on portfolios.'),
-            lang('Not a member yet? One membership opens every course and the library; see the pricing page.'),
+            lang('Not a member yet? The membership opens the library and the live sessions; see the pricing page.'),
         )),
         'cover_image' => $photo('post-4', 1200, 675),
     ),
@@ -306,7 +306,10 @@ $account_links = array(
     $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}'),
     $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url'),
 );
-if ($shop) $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+if ($shop) {
+    $account_links[] = $account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
+    $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+}
 $account_links[] = $account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $account_links[] = $account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
 $account_links[] = $account_link('bi-person-lines-fill', lang('Staff Directory'), '{{page:staff_directory}}');
@@ -374,8 +377,8 @@ $account_widgets = array(
         )),
     ),
 
-    // My Account: the member's card and menu beside the courses card and
-    // the orders.
+    // My Account: the member's card and menu beside the courses card, the
+    // monthly membership with its pause, resume and cancel, and the orders.
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -413,6 +416,10 @@ $account_widgets = array(
                                 )),
                             )),
                         )),
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

@@ -752,6 +752,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $b
                         $link(lang('Facilities'), '{{page:facilities}}', $plain),
                         $link(lang('Harbour Map'), '{{page:arriving}}#mn-harbour-map', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
+                        $link(lang('Harbour Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),

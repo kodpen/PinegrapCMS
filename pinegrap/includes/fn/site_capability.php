@@ -601,9 +601,15 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
         }
     }
 
+    // A switch whose block stands on a page left behind (the map on the
+    // venue page, the notifications on the newsletter's) stays behind too.
+    $blocks = array('maps' => 'data-pg-map', 'site_push' => 'data-pg-push');
     $features = array('forms');
     foreach ((isset($tpl['features']) && is_array($tpl['features'])) ? $tpl['features'] : array() as $name) {
         if ($name === 'forms' || (!$shop_on && in_array($name, array('commerce', 'tickets'), true))) {
+            continue;
+        }
+        if (isset($blocks[$name]) && strpos($json, '"' . $blocks[$name] . '"') === false) {
             continue;
         }
         $features[] = $name;

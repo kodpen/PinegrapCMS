@@ -1,6 +1,6 @@
 ---
 name: design-template-widget-map-test
-description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the starting list (73 entries, 21 templates), the three allowed schedule blocks
+description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list (60 entries, 73 at the start), the three allowed schedule blocks
 module: design_template_widget_map
 ---
 
@@ -17,8 +17,9 @@ module: design_template_widget_map
 - `product_cards`: a parent whose children of one tag hold catalog product titles, as a whole node text, at one depth, two different titles or more. Names in running text, or in sections of a different shape, are no row.
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
-## What was on the list when it came in?
-- `_test_dtwm_known()`, 73 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 73. The census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (shoot deposits in the price table), whose prices the census's name match missed.
+## What is on the list?
+- `_test_dtwm_known()`, 38 entries "template|page|sign" with their reason, `_test_dtwm_known_start()` 38: 73 when it came in, less the templates whose shop became a listing, among them Online Courses (11, [[design-template-courses-shop]]), Florist (5), Coworking (2) and Events (2, [[design-template-events-map-news]]).
+- They come from the census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (shoot deposits in the price table), whose prices the census's name match missed.
 - Pages beyond the census's: bakery cakes, launch home, camera, specs and compare, skiresort rental (prices).
 
 ## Which blocks are allowed by name?

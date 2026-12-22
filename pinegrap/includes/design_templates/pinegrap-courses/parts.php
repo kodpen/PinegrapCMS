@@ -267,13 +267,13 @@ $course_lessons = function ($course_key) use ($courses) {
 
 // The all-access membership: every course's library of extras for a year.
 // The shop sells it as a product (same SKU) that renews the membership by
-// 'days'; nothing renews by itself.
+// 'days', beside one renewed every month by itself (shop.php).
 $membership = array(
-    'sku' => 'COURSES-MEMBERSHIP', 'title' => lang('All-Access Membership'), 'price' => lang('$199 a year'),
+    'sku' => 'COURSES-MEMBERSHIP', 'title' => lang('All-Access Membership'),
     'prices' => array('USD' => 199, 'TRY' => 7499), 'days' => 365,
     'text'  => lang('The members\' library and the monthly live sessions, for a year.'),
     'items' => array(lang('The members\' library of workshops and recordings'), lang('A live question-and-answer session every month'),
-        lang('A discount code for every course'), lang('Renew when the year ends: nothing is charged by itself')),
+        lang('A discount code for every course')),
 );
 
 // The members' library: recordings of the monthly live sessions and
@@ -361,9 +361,11 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 };
 
 // The footer, on a dark band: the school in a sentence, the links for
-// learning and for students, and how to reach the team.
+// learning and for students, and how to reach the team. The shop's own
+// links (gift cards, Favourites) only while the shop is on.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -393,24 +395,24 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
                 )),
                 $el('div', 'col-6 col-md-4 col-lg-2', lang('Learn'), array(
                     $heading('h2', lang('Learn'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('All Courses'), '{{page:courses}}', $plain),
                         $link(lang('Instructors'), '{{page:instructors}}', $plain),
                         $link(lang('Pricing'), '{{page:pricing}}', $plain),
                         $link(lang('Members\' Library'), '{{page:library}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
-                    )),
+                    ), $shop_on ? array($link(lang('Gift Cards'), '{{page:pricing}}#gift-cards', $plain)) : array())),
                 )),
                 $el('div', 'col-6 col-md-4 col-lg-2', lang('Students'), array(
                     $heading('h2', lang('Students'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('My Courses'), '{{page:my_courses}}', $plain),
                         $link(lang('My Assignments'), '{{page:my_assignments}}', $plain),
                         $link(lang('Inbox'), '{{page:inbox}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
                         $link(lang('Help Center'), '{{page:search}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array())),
                 )),
                 $el('div', 'col-12 col-md-4 col-lg-4', lang('Contact Details'), array(
                     $heading('h2', lang('Get in touch'), 'h6 text-uppercase small fw-bold mb-3'),

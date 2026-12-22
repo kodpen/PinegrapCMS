@@ -31,7 +31,7 @@ function _test_gyc_load()
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gym/mail.php';
 	$class_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gym/classes.php';
 	$out = array('part' => $class_part, 'parts_json' => json_encode(array($header(), $footer(), $join_band(), $notice(),
-		$class_card('hiit'), $plan_card('unlimited'), $timetable_day('mon'))));
+		$class_card('hiit'), $timetable_day('mon'))));
 	return $out;
 }
 

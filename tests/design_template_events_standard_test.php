@@ -68,7 +68,7 @@ function _test_events_std_page_keys()
 	$keys = array(
 		'tickets', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array('public', 'events', 'standard') as $part) {
 		foreach ($d[$part]['pages'] as $p) $keys[] = $p['key'];

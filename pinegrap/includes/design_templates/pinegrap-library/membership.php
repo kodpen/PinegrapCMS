@@ -560,10 +560,19 @@ $membership_pages[] = array_merge($mail_settings, array(
     'tree'     => $mail_page(array($widget('email_order'))),
 ));
 
+// Under a reduced price, the lowest price of the last 30 days as the shop
+// works it out; the line hides itself while there is none.
+$friend_reference = function ($key) use ($el, $span, $bind, $friend_price) {
+    return $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+        $span($friend_price($key), '', lang('Price'), $bind('__reference_price')),
+    ));
+};
+
 // A Friend's card of the listing: its icon, its name (the link to its
-// page), its price and Add to cart, a Bootstrap button the listing wraps
-// in the form that adds the product.
-$friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, $friend_plans, $friend_price) {
+// page), its price with the reference price under it and Add to cart, a
+// Bootstrap button the listing wraps in the form that adds the product.
+$friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, $friend_plans, $friend_price, $friend_reference) {
     $f = $friend_plans[$key];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm plb-lift', lang('Product Card'), array(
@@ -574,7 +583,10 @@ $friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, 
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $friend_reference($key),
+                    )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                         'variant' => 'primary', 'text' => lang('Add to cart'), 'cssClass' => 'position-relative z-2 text-nowrap', 'size' => 'sm',
                         '_bindings' => array('action' => 'catalog_add_to_cart')), 'children' => array()),
@@ -617,6 +629,7 @@ $membership_widgets['friends_band'] = array(
         'product_group_id'   => '{{product_group:friends}}',
         'group_navigation'   => 'none',
         'items_per_page'     => 1,
+        'max_results'        => 1,
         'order_by_field'     => 'sort_order',
         'order_by_direction' => 'ASC',
         'detail_page_id'     => '{{tab:product}}',
@@ -630,9 +643,10 @@ $membership_widgets['friends_band'] = array(
                         $heading('h2', lang('Become a Friend of the Library'), 'plb-display h4 mb-1'),
                         $para(lang('A small gift each year buys new books for children and keeps the reading clubs free.'), 'mb-0'),
                         $loop(array(
-                            $el('p', 'small fw-semibold mt-2 mb-0', lang('Price'), array(
-                                $span(lang('From') . ' ', '', lang('Text')),
+                            $el('div', 'small fw-semibold mt-2', lang('Price'), array(
+                                $span(lang('Starting at') . ' ', '', lang('Text')),
                                 $span($friend_price('friend'), 'plb-stat', lang('Price'), $bind('__price_formatted')),
+                                $friend_reference('friend'),
                             )),
                         )),
                     )),

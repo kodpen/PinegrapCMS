@@ -295,6 +295,43 @@ function test_site_capability_template_shop_off()
 	pg_assert_same(null, pg_site_capability_template('blog', $tpl, true), 'an unknown capability');
 }
 
+// A switch comes with the block that needs it: the salon's and the events
+// template's map and the newsletter's notifications stand on pages the
+// capabilities leave behind.
+function test_site_capability_switches_have_their_block()
+{
+	foreach (pg_site_capability_items() as $cap => $item) {
+		$tpl = _tpl_threads_tpl($item['template']);
+		$out = pg_site_capability_template($cap, $tpl, true, array('home'));
+		$json = json_encode(array($out['pages'], $out['widgets']));
+		foreach (array('maps' => '"data-pg-map"', 'site_push' => '"data-pg-push"') as $name => $mark) {
+			$wanted = isset($tpl['features']) && in_array($name, $tpl['features'], true) && strpos($json, $mark) !== false;
+			pg_assert_same($wanted, in_array($name, $out['features'], true), "$cap: $name only with its block");
+		}
+	}
+	// A page of the capability that has the block brings its switch.
+	$tpl = _tpl_threads_tpl('pinegrap-events');
+	foreach ($tpl['pages'] as $i => $p) {
+		if ($p['key'] !== 'events') continue;
+		$map = array('type' => 'semantic', 'props' => array('tag' => 'div', 'text' => 'Map', '_attrs' => array(array('name' => 'data-pg-map', 'value' => ''))), 'children' => array());
+		foreach ($p['tree']['children'] as $n => $child) {
+			if (isset($child['props']['tag']) && $child['props']['tag'] === 'main') $tpl['pages'][$i]['tree']['children'][$n]['children'][] = $map;
+		}
+	}
+	$out = pg_site_capability_template('events', $tpl, false);
+	pg_assert_same(array('forms', 'calendars', 'maps'), $out['features'], 'the map with its page, still no notifications');
+}
+
+// The courses capability makes neither the courses' own pages nor their
+// products: no card of the shop comes without the group it lists.
+function test_site_capability_courses_without_shop_cards()
+{
+	$out = pg_site_capability_template('courses', _tpl_threads_tpl('pinegrap-courses'), true, array('home'));
+	pg_assert_same(array(array(), array('enrolment_fee')), array($out['catalog']['groups'], array_keys($out['catalog']['fees'])), 'no product but the enrolment form\'s fee');
+	pg_assert_false(strpos(json_encode(array($out['pages'], $out['widgets'])), 'course_card_') !== false, 'and no card of one');
+	pg_assert_true(in_array('courses', array_column($out['pages'], 'key'), true), 'the courses page comes');
+}
+
 function test_site_capability_band_room()
 {
 	$band = function ($class) {
@@ -308,7 +345,7 @@ function test_site_capability_setup_joins_the_kit()
 {
 	$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array('forms'), 'pages' => array()),
 		array('account', 'capability:booking', 'capability:events', 'capability:none'), false, '_tpl_threads_tpl');
-	pg_assert_same(array('forms', 'maps', 'calendars'), $setup['features'], 'each switch once');
+	pg_assert_same(array('forms', 'calendars'), $setup['features'], 'each switch once, and no map: neither has a page with one');
 	pg_assert_true(!empty($setup['booking']['services']), 'the booking page has services to book');
 }
 

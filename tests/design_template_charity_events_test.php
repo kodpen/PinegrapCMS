@@ -48,7 +48,7 @@ function _test_charity_events_load()
 function test_charity_events_pages_and_widgets()
 {
 	$d = _test_charity_events_load();
-	pg_assert_same(array('events', 'event_view', 'event_new', 'report_new'), array_keys($d['pages']));
+	pg_assert_same(array('events', 'event_view', 'event_new', 'report_new', 'event_calendar', 'calendar_event'), array_keys($d['pages']));
 	$known = array_flip(_test_charity_page_keys());
 	foreach ($d['part']['widgets'] as $name => $w) {
 		pg_assert_true(isset($known[$w['page']]), "widget $name sits on a template page");

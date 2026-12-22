@@ -129,7 +129,8 @@ $shop_button = function ($text, $class = '') {
 };
 
 // A card of the listing: the gift icon, its name (the link to its page),
-// its price and Add to cart.
+// its price with the reference price the shop's rule names under it (left
+// out for a card without one) and Add to cart.
 $shop_card = function ($p) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_money) {
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 psl-lift', lang('Product Card'), array(
@@ -140,7 +141,13 @@ $shop_card = function ($p) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($shop_money($p['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($shop_money($p['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($shop_money($p['price']), '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'position-relative z-2 text-nowrap'),
                 )),
             )),

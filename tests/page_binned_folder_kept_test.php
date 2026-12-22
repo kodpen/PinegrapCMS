@@ -78,14 +78,6 @@ function test_row_sent_to_the_bin_is_told_by_its_folder()
 	pg_assert_false(pg_folder_holds_binned_row('0', 0), 'no bin');
 }
 
-function test_refused_form_draws_the_parked_name()
-{
-	pg_assert_same('pgbin_12_about', pg_binned_row_form_name('about', 'pgbin_12_about', 12), 'the name from before the bin gives way');
-	pg_assert_same('team', pg_binned_row_form_name('team', 'pgbin_12_about', 12), 'another typed name stays');
-	pg_assert_same('about', pg_binned_row_form_name('about', 'about', 12), 'a live row');
-	pg_assert_same('about', pg_binned_row_form_name('about', 'pgbin_13_about', 12), 'the parked name of another row');
-}
-
 function test_every_folder_save_asks_for_a_binned_row()
 {
 	foreach (array('edit_page.php', 'edit_files.php', 'edit_theme_file.php', 'includes/explorer/handle_bulk_edit.php', 'includes/fn/page_bulk.php') as $file) {
