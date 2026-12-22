@@ -36,7 +36,7 @@ function pg_test_pcbw_function_body($file, $name)
 
 	$end = strpos($source, "\n}", $start);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // Every kind a visitor may see on a page marks the cache; contacts and

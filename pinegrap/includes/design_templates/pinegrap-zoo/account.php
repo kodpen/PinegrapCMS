@@ -111,16 +111,16 @@ $account_pages[] = array(
     'sitemap' => false,
     'noindex' => true,
     'tree'    => $staff_page(array(
-        $el('section', 'pzo-hero py-5 bg-success-subtle border-bottom', lang('Staff Welcome'), array(
+        $el('section', 'pzo-hero py-5 bg-primary-subtle border-bottom', lang('Staff Welcome'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Staff only'), 'text-uppercase small fw-semibold text-success-emphasis mb-2'),
+                        $para(lang('Staff only'), 'text-uppercase small fw-semibold text-primary-emphasis mb-2'),
                         $heading('h1', lang('Good morning at the zoo'), 'pzo-display display-6 mb-3'),
                         $para(lang('Visit requests and the visitors\' messages are kept here. Open one, answer under it and press Change Status; what you write reaches the visitor by e-mail.'), 'lead mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-success rounded-pill px-4'),
-                            $link(lang('See today\'s schedule'), '{{page:today}}', 'btn btn-outline-success rounded-pill px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary px-4'),
+                            $link(lang('See today\'s schedule'), '{{page:today}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '7'),
                     $col(array(
@@ -148,14 +148,14 @@ $account_pages[] = array(
                     $col(array(
                         $el('div', 'h-100 p-4 rounded-4 bg-body-tertiary', lang('Today Card'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                $icon('bi-clock', 'text-success'),
+                                $icon('bi-clock', 'text-primary'),
                                 $span(lang('Feeding times and keeper talks'), '', lang('Text')),
                             )),
                             $para(lang('The schedule is the same every day of a season. Change it in the designer when a time moves.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open the Today page'), '{{page:today}}', 'btn btn-sm btn-outline-success rounded-pill'),
+                            $link(lang('Open the Today page'), '{{page:today}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '4'),
-                ), '5'),
+                ), '4', '', 'g-lg-5'),
             )),
         )),
         $el('section', 'pb-5', lang('Shortcuts'), array(
@@ -324,7 +324,7 @@ $account_link = function ($icon_name, $text, $href, $token = '', $flag = '') use
     if ($token !== '') $extra['_bindings'] = array('href' => $token);
     if ($flag !== '') $extra['_bindings']['eo_visible_if'] = $flag;
     return $el('a', 'list-group-item list-group-item-action d-flex align-items-center gap-2', lang('Menu Item'), array(
-        $icon($icon_name, 'text-success'),
+        $icon($icon_name, 'text-primary'),
         $span($text, '', lang('Link Text')),
     ), $extra);
 };
@@ -350,11 +350,11 @@ $account_tile = function ($name, $icon_name, $title, $text, $button, $href) use 
     return $col(array(
         $el('div', 'h-100 p-4 rounded-4 bg-body-tertiary', $name, array(
             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                $icon($icon_name, 'text-success'),
+                $icon($icon_name, 'text-primary'),
                 $span($title, '', lang('Text')),
             )),
             $para($text, 'small text-body-secondary mb-3'),
-            $link($button, $href, 'btn btn-sm btn-outline-success rounded-pill'),
+            $link($button, $href, 'btn btn-sm btn-outline-primary'),
         )),
     ), '6');
 };
@@ -386,7 +386,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-success rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -434,11 +434,11 @@ $account_widgets = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'pzo-hero p-4 rounded-4 bg-success-subtle mb-3', lang('Account Card'), array(
-                            $para(lang('Welcome back'), 'small text-uppercase fw-semibold text-success-emphasis mb-1'),
+                        $el('div', 'pzo-hero p-4 rounded-4 bg-primary-subtle mb-3', lang('Account Card'), array(
+                            $para(lang('Welcome back'), 'small text-uppercase fw-semibold text-primary-emphasis mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'pzo-display h4 mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-success rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-primary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
@@ -453,8 +453,8 @@ $account_widgets = array(
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                    $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-success rounded-pill px-4'),
-                                    $link(lang('Request a Visit'), '{{page:visit_request}}', 'btn btn-outline-success rounded-pill px-4'),
+                                    $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-primary px-4'),
+                                    $link(lang('Request a Visit'), '{{page:visit_request}}', 'btn btn-outline-primary px-4'),
                                 )),
                             )),
                         )),
@@ -656,17 +656,17 @@ $account_widgets = array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'mx-auto mb-3',
                             $portrait($people[1]['name'], 128), lang('Photo')),
                         $heading('h2', $people[1]['name'], 'h6 fw-semibold mb-0', $bind('full_name')),
-                        $para($people[1]['role'], 'small text-success-emphasis fw-semibold mb-2', $bind('job_title')),
+                        $para($people[1]['role'], 'small text-primary-emphasis fw-semibold mb-2', $bind('job_title')),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(
-                            $icon('bi-diagram-3', 'text-success me-1'),
+                            $icon('bi-diagram-3', 'text-primary me-1'),
                             $span(lang('Animal Care'), 'pg-field-value', lang('Value'), $bind('department')),
                         )),
                         $el('p', 'pg-hide-if-empty small mb-1 text-break', lang('Email'), array(
-                            $icon('bi-envelope', 'text-success me-1'),
+                            $icon('bi-envelope', 'text-primary me-1'),
                             $span('samuel@example.com', 'pg-field-value', lang('Value'), $bind('email')),
                         )),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Phone'), array(
-                            $icon('bi-telephone', 'text-success me-1'),
+                            $icon('bi-telephone', 'text-primary me-1'),
                             $span('+90 555 000 00 00', 'pg-field-value', lang('Value'), $bind('phone')),
                         )),
                         $el('p', 'pg-hide-if-empty small text-body-secondary mt-2 mb-0', lang('A few words'), array(

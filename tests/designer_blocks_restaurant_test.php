@@ -166,7 +166,7 @@ function test_designer_blocks_restaurant_rules_reach_the_stylesheet()
 	// The evening's times are in the body's strongest colour, under a rule in
 	// the theme's colour.
 	pg_assert_true(strpos($part['rules']['pg-restaurant-evening'], '.pg-restaurant-evening time { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--bs-emphasis-color); }') !== false
-		&& strpos($part['rules']['pg-restaurant-evening'], 'border-top: 2px solid var(--bs-primary);') !== false, 'the times are readable on a dark page');
+		&& strpos($part['rules']['pg-restaurant-evening'], 'border-top: 2px solid var(--pg-primary-line, var(--bs-primary));') !== false, 'the times are readable on a dark page');
 	// The second button's focus ring takes the body's strongest colour.
 	pg_assert_same('.pg-restaurant-second { --bs-btn-focus-shadow-rgb: var(--bs-emphasis-color-rgb); }', $part['rules']['pg-restaurant-second'], 'the second button has a focus ring colour');
 	// Six seats fit a 320 px phone: their size and gap follow the window.

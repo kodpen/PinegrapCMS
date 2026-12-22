@@ -18,7 +18,7 @@ description: The Restaurant block family (restaurant- prefix): evening hero with
 - Menu: `menu-tabs`, `menu-list`, `menu-cards`, `menu-specials`, `menu-legend` (diet key). Wine list: `menu-board` with Glass and Bottle as the size columns. Private rooms: `locations-spaces`. Events: `events-cards` or `events-list`. Team: `team-profiles`. Hours: `hours-card`, or `hours-seasons` with the sittings as columns. Reserve band: `booking-cta`, `booking-split`. Also `testimonial-grid`, `stats-icons`, `faq-accordion`, `newsletter-split`. Gift vouchers stay catalog widgets.
 
 ## How are the drawings made?
-- The plate is a round `img` in a `box-shadow` rim, square by `aspect-ratio` so it stays round while the photo loads; from lg up it is 115% of its column, clipped by the band's `overflow-hidden`.
+- The plate is a round `img` in a bordered rim ([[designer-blocks-drawing-faults]]), square by `aspect-ratio`; from lg up it is 115% of its column, clipped by the band's `overflow-hidden`.
 - The kitchen's warm wash mixes `--bs-primary` with `color-mix()` behind `@supports`; seats and gap use `clamp()` with `vw`, so six seats fit a 320 px phone.
 - The course divider is an `li::before` rule, not a sibling selector, as the canvas wraps every node ([[designer-block-style]]).
 

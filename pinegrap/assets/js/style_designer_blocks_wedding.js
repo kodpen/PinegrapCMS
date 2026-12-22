@@ -22,13 +22,20 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     var _SD_BLOCK_CSS = {
         // The invitation card: a thin inner frame like a printed card's,
-        // laid over the photo's lower edge from lg up.
+        // laid over the photo's lower edge from lg up. A margin class on the
+        // card would undo that; the space under the photo on a small screen
+        // is the photo's. The hairlines are mixed from the palette's line
+        // shade: an ink primary's subtle border is lost on a dark page.
         'pg-wedding-invite': '.pg-wedding-invite { outline: 1px solid var(--bs-primary-border-subtle); outline-offset: -.75rem; } ' +
+                             '@supports (outline-color: color-mix(in srgb, red 50%, blue)) { .pg-wedding-invite { outline-color: color-mix(in srgb, var(--pg-primary-line, var(--bs-primary)) 40%, transparent); } } ' +
                              '@media (min-width: 992px) { .pg-wedding-invite { margin-top: -8rem; } }',
         // A divider with an ornament in its middle: two hairlines and the
         // icon between them.
-        'pg-wedding-rule':   '.pg-wedding-rule { display: flex; align-items: center; gap: .75rem; color: var(--bs-primary); } ' +
-                             '.pg-wedding-rule::before, .pg-wedding-rule::after { content: ""; flex: 1 1 0; border-top: 1px solid var(--bs-primary-border-subtle); }',
+        'pg-wedding-rule':   '.pg-wedding-rule { display: flex; align-items: center; gap: .75rem; color: var(--pg-primary-line, var(--bs-primary)); } ' +
+                             '.pg-wedding-rule::before, .pg-wedding-rule::after { content: ""; flex: 1 1 0; border-top: 1px solid var(--bs-primary-border-subtle); } ' +
+                             '@supports (border-color: color-mix(in srgb, red 50%, blue)) { .pg-wedding-rule::before, .pg-wedding-rule::after { border-color: color-mix(in srgb, var(--pg-primary-line, var(--bs-primary)) 40%, transparent); } }',
+        // The couple's words beside a rule in the theme's colour.
+        'pg-wedding-quote':  '.pg-wedding-quote { padding-inline-start: 1rem; border-inline-start: 3px solid var(--pg-primary-line, var(--bs-primary)); }',
         // Three pictures of one wedding: a tall one beside two stacked.
         'pg-wedding-mosaic': '.pg-wedding-mosaic { display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: 1fr 1fr; gap: 1rem; aspect-ratio: 5 / 4; } ' +
                              '.pg-wedding-mosaic > :first-child { grid-row: span 2; } ' +
@@ -37,7 +44,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     var _SD_BLOCK_CSS_NEEDS = {
         'wedding-hero':      ['pg-wedding-invite', 'pg-wedding-rule'],
-        'wedding-story':     ['pg-wedding-mosaic'],
+        'wedding-story':     ['pg-wedding-mosaic', 'pg-wedding-quote'],
         'wedding-checklist': ['pg-wedding-rule']
     };
 
@@ -47,6 +54,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
         node.props._fx = spec;
         return node;
     };
+
+    // The small line above a title is in the body's second colour: the
+    // theme's own is under 4.5:1 on a dark page or a grey band in a design
+    // without a palette. A button on a grey band is a filled one for the same
+    // reason.
 
     // The ornament between two hairlines.
     var ornament = function (cls) {
@@ -63,11 +75,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
     };
     var buildHero = function () {
-        var photo = kit.div('ratio ratio-21x9 rounded-4 overflow-hidden bg-body-tertiary', _sdT('Picture Frame'), [
+        var photo = kit.div('ratio ratio-21x9 rounded-4 overflow-hidden bg-body-tertiary mb-4 mb-lg-0', _sdT('Picture Frame'), [
             kit.img('wedding-hero', 1600, 690, _sdT('Long tables laid for a wedding dinner under olive trees'), 'object-fit-cover')
         ]);
-        var card = kit.div('pg-wedding-invite position-relative col-lg-8 col-xl-7 mx-auto mt-4 p-4 p-md-5 rounded-4 bg-body shadow text-center', _sdT('Invitation Card'), [
-            kit.p(_sdT('Planning and a venue by the sea'), 'small text-uppercase fw-semibold text-primary mb-3'),
+        var card = kit.div('pg-wedding-invite position-relative col-lg-8 col-xl-7 mx-auto p-4 p-md-5 rounded-4 border bg-body shadow text-center', _sdT('Invitation Card'), [
+            kit.p(_sdT('Planning and a venue by the sea'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
             kit.h('h1', _sdT('Your day, beautifully planned'), 'display-4 mb-3'),
             ornament('col-8 col-md-6 mx-auto mb-3'),
             kit.p(_sdT('Wedding planning and a garden venue by the sea, for one wedding a day.'), 'lead text-body-secondary mb-4'),
@@ -77,8 +89,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 detail('bi-tree', _sdT('Spaces'), _sdT('Four, indoors and out'))
             ]),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
-                kit.link(_sdT('Book a Venue Visit'), '#', 'btn btn-primary btn-lg rounded-pill px-4', _sdT('Visit Link')),
-                kit.link(_sdT('See the Packages'), '#', 'btn btn-outline-primary btn-lg rounded-pill px-4', _sdT('Packages Link'))
+                kit.link(_sdT('Book a Venue Visit'), '#', 'btn btn-primary btn-lg px-4', _sdT('Visit Link')),
+                kit.link(_sdT('See the Packages'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Packages Link'))
             ])
         ]);
         return kit.section('py-5 overflow-hidden', _sdT('Wedding (Invitation Hero)'), [
@@ -120,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ], '6'),
                 kit.col(_sdT('Story Text'), [
                     fx(kit.div('', _sdT('Story Body'), [
-                        kit.p(_sdT('Real wedding'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                        kit.p(_sdT('Real wedding'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                         kit.h('h2', _sdT('Selin and Emre'), 'display-6 mb-3'),
                         kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 mb-3', _sdT('Wedding Facts'), [
                             fact('bi-tree', _sdT('The Olive Garden'), _sdT('Venue Space')),
@@ -128,7 +140,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             fact('bi-people', _sdT('{var} guests', '160'), _sdT('Guests'))
                         ]),
                         kit.p(_sdT('A long summer evening under the olive trees, with a table of family recipes and dancing until the stars came out.'), 'text-body-secondary mb-4'),
-                        kit.tag('figure', 'border-start border-3 border-primary ps-3 mb-4', _sdT('Quote'), [
+                        kit.tag('figure', 'pg-wedding-quote mb-4', _sdT('Quote'), [
                             kit.tag('blockquote', 'blockquote fs-5 fst-italic mb-2', _sdT('Quote Text'), [
                                 kit.p(_sdT('Everyone still talks about the dinner under the trees. We did not worry about a single thing all day.'), 'mb-0')
                             ]),
@@ -136,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         ]),
                         kit.h('h3', _sdT('The suppliers'), 'h6 text-uppercase fw-semibold mb-2'),
                         kit.tag('dl', 'row small mb-4', _sdT('Suppliers'), suppliers),
-                        kit.link(_sdT('Read their story'), '#', 'btn btn-outline-primary rounded-pill px-4', _sdT('Story Link'))
+                        kit.link(_sdT('Read their story'), '#', 'btn btn-outline-primary px-4', _sdT('Story Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700, stagger: 80 })
                 ], '6')
             ], 'align-items-center g-lg-5')
@@ -153,7 +165,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.div('d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis p-2 lh-1', _sdT('Icon Box'), [
                         kit.icon(icon, 'fs-5')
                     ]),
-                    kit.h('span', when, 'small text-uppercase fw-semibold text-primary')
+                    kit.h('span', when, 'small text-uppercase fw-semibold text-body-secondary')
                 ]),
                 kit.h('h3', title, 'h5 mb-3'),
                 kit.tag('ul', 'list-unstyled small mb-0', _sdT('Tasks'), tasks.map(function (t, i) {
@@ -168,7 +180,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildChecklist = function () {
         return kit.section('py-5 bg-body-tertiary', _sdT('Wedding (Planning Checklist)'), [
             kit.div('text-center col-lg-8 mx-auto mb-5', _sdT('Section Header'), [
-                kit.p(_sdT('Planning Timeline'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                kit.p(_sdT('Planning Timeline'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                 kit.h('h2', _sdT('From the first idea to the last dance'), 'display-6 mb-3'),
                 ornament('col-6 col-md-4 mx-auto mb-3'),
                 kit.p(_sdT('What to do and when, from the first idea to the last week.'), 'lead text-body-secondary mb-0')
@@ -189,7 +201,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]), { effect: 'slide-up', trigger: 'view', stagger: 100 }),
             kit.div('d-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', _sdT('Checklist Foot'), [
                 kit.p(_sdT('With full or partial planning, your planner keeps this list with you and reminds you of each step in time.'), 'small text-body-secondary mb-0'),
-                kit.link(_sdT('See the planning services'), '#', 'btn btn-outline-primary rounded-pill px-4 text-nowrap', _sdT('Services Link'))
+                kit.link(_sdT('See the planning services'), '#', 'btn btn-primary px-4 text-nowrap', _sdT('Services Link'))
             ])
         ]);
     };

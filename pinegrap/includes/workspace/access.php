@@ -253,9 +253,106 @@ function ws_led_people($user_id)
  */
 function ws_channel($channel_id)
 {
+    $held = &ws_channel_rows_held();
+
+    if (isset($held[(int) $channel_id])) {
+        return $held[(int) $channel_id];
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * The channel rows ws_channel() answers from for the rest of the request;
+ * empty unless a screen filled it (ws_channels_hold()).
+ *
+ * @return array id => row, by reference
+ */
+function &ws_channel_rows_held()
+{
+    static $rows = array();
+
+    return $rows;
+}
+
+/**
+ * Several channel rows in one query.
+ *
+ * @param int[] $channel_ids
+ * @return array id => row; an id with no channel is left out
+ */
+function ws_channels_by_ids($channel_ids)
+{
+    $held = &ws_channel_rows_held();
+    $out = array();
+    $wanted = array();
+
+    foreach ((array) $channel_ids as $channel_id) {
+        $channel_id = (int) $channel_id;
+
+        if (isset($held[$channel_id])) {
+            $out[$channel_id] = $held[$channel_id];
+        } elseif ($channel_id > 0) {
+            $wanted[$channel_id] = $channel_id;
+        }
+    }
+
+    if ($wanted) {
+        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $wanted) . ")") as $row) {
+            $out[(int) $row['id']] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Reads the channels a screen is about to ask one by one, and the account's
+ * membership in each, in two queries: ws_channel() and
+ * ws_channel_membership() then answer from them. Only for a request that
+ * changes no channel, since a held row is not read again.
+ *
+ * @param int[] $channel_ids
+ * @param int   $user_id
+ * @return void
+ */
+function ws_channels_hold($channel_ids, $user_id)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    if (!$rows) {
+        return;
+    }
+
+    $held = &ws_channel_rows_held();
+    $held = $rows + $held;
+
+    $members = &ws_channel_membership_rows();
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+
+    // A channel the account is not in has no row: held as none.
+    foreach (array_keys($rows) as $channel_id) {
+        $members[$prefix . $channel_id . ':' . (int) $user_id] = null;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+    }
+}
+
+/**
+ * The membership rows read in this request.
+ *
+ * @return array "generation:channel:account" => row or null, by reference
+ */
+function &ws_channel_membership_rows()
+{
+    static $rows = array();
+
+    return $rows;
 }
 
 /**
@@ -267,7 +364,7 @@ function ws_channel($channel_id)
  */
 function ws_channel_membership($channel_id, $user_id)
 {
-    static $cache = array();
+    $cache = &ws_channel_membership_rows();
 
     // The generation moves whenever the request changes a membership, so a
     // row written a moment ago is never answered from before it existed.

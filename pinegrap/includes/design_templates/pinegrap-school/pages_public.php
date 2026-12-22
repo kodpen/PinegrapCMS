@@ -76,7 +76,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'psh-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -94,7 +94,7 @@ $day_list = function ($items) use ($el, $heading, $para, $span) {
     $children = array();
     foreach ($items as $s) {
         $children[] = $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-            $span($s['time'], 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Time')),
+            $span($s['time'], 'badge text-bg-primary fs-6 align-self-start', lang('Time')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $s['title'], 'h6 fw-bold mb-1'),
                 $para($s['text'], 'text-body-secondary mb-0'),
@@ -155,8 +155,8 @@ $school_hero = function () use ($el, $heading, $para, $link, $image, $icon, $spa
         $heading('h1', lang('A school where every child is known'), 'psh-display display-4 mb-3'),
         $para($school['tagline'] . '.', 'lead text-body-secondary mb-4'),
         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-            $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+            $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-secondary btn-lg px-4'),
         )),
         $el('nav', 'pg-school-finder', lang('Programmes by Age'), array(
             $para(lang('Find a programme by your child\'s age'), 'small fw-semibold mb-2'),
@@ -215,7 +215,7 @@ $age_ladder = function ($id, $title, $lead, $class = 'py-5', $more = array()) us
     }
     $groups = array();
     foreach ($classes as $c) {
-        $groups[] = $el('li', 'd-flex align-items-center gap-2 px-3 py-2 rounded-pill border bg-body small', $c['name'], array(
+        $groups[] = $el('li', 'd-flex align-items-center gap-2 px-3 py-2 rounded border bg-body small', $c['name'], array(
             $span($c['name'], 'fw-semibold', lang('Name')),
             $span($c['ages'], 'text-body-secondary', lang('Ages')),
         ));
@@ -295,7 +295,7 @@ $school_year = function ($id, $class = 'py-5 bg-body-tertiary') use ($el, $headi
             )), 120),
             $el('div', 'd-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', lang('Year Foot'), array(
                 $para(lang('In the long holiday, summer school is open to every child.'), 'small text-body-secondary mb-0'),
-                $link(lang('Summer School'), '{{page:programme_summer}}', 'btn btn-outline-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Summer School'), '{{page:programme_summer}}', 'btn btn-outline-primary px-4 text-nowrap'),
                 $link(lang('School Calendar'), '{{page:calendar}}', 'btn btn-link text-nowrap'),
             )),
         )),
@@ -335,7 +335,7 @@ $public_pages[] = array(
         $age_ladder('sh-home-programmes', lang('Our programmes'),
             lang('One school from the first day of nursery to the last day of primary, with clubs after school and weeks of summer school.'), 'py-5',
             array($el('div', 'text-center mt-4', lang('Buttons'), array(
-                $link(lang('All Programmes'), '{{page:programmes}}', 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('All Programmes'), '{{page:programmes}}', 'btn btn-outline-primary px-4'),
             )))),
 
         $el('section', 'py-5 bg-body-tertiary', lang('A Day at School'), array(
@@ -345,7 +345,7 @@ $public_pages[] = array(
                         $para(lang('Hour by hour'), 'psh-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('A day in kindergarten'), 'psh-display h2 mb-4'),
                         $rise($day_list(array_slice($day, 0, 5))),
-                        $link(lang('See the whole day'), '{{page:day}}', 'btn btn-outline-secondary rounded-pill px-4 mt-2'),
+                        $link(lang('See the whole day'), '{{page:day}}', 'btn btn-outline-secondary px-4 mt-2'),
                     ), '', '6'),
                     $col(array($fx($framed($photo('home-day', 1200, 900), lang('Paint pots and paper on a classroom table')),
                         array('effect' => 'fade', 'trigger' => 'view', 'duration' => 900))), '', '6'),
@@ -436,8 +436,8 @@ foreach ($programmes as $key => $p) {
                         $check_list($p['points'], 'list-unstyled mb-4'),
                         $para($fee_text, 'small text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Apply Now'), '{{page:apply}}?' . $chosen, 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('See the events'), '{{page:events}}?' . $chosen, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Apply Now'), '{{page:apply}}?' . $chosen, 'btn btn-primary px-4'),
+                            $link(lang('See the events'), '{{page:events}}?' . $chosen, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '6'),
                     $col(array($framed($photo('programme-' . $key, 1200, 900), $p['title'])), '', '6'),
@@ -533,7 +533,7 @@ $public_pages[] = array(
         $story_band('sh-safe', lang('Safety'), lang('A safe place to grow'),
             array($why_us[3]['text'], lang('Children are collected only by the adults their family names, and every visitor signs in at the office.')),
             $photo('campus-entrance', 1200, 900), lang('The school entrance with a gate and a covered porch'), false,
-            array($link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-primary rounded-pill px-4')),
+            array($link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-primary px-4')),
             lang('security, safeguarding, gate, pick-up, nurse'), 'py-5 bg-body-tertiary'),
     )),
 );
@@ -628,8 +628,8 @@ $public_pages[] = array(
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                    $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-primary rounded-pill px-4'),
-                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                    $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-primary px-4'),
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-secondary px-4'),
                 )),
             )),
         ), $searchable('sh-fees', lang('tuition, price, cost, payment, instalment, discount, sibling'))),

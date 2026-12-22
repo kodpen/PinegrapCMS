@@ -48,7 +48,7 @@ function product_bins_test_function_body($source, $name)
 	pg_assert_true($start !== false, $name . ' exists');
 	$next = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($next === false) ? null : ($next - $start));
+	return substr($source, $start, ($next === false) ? strlen($source) : ($next - $start));
 }
 
 function test_product_bins_clean()

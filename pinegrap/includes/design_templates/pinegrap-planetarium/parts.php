@@ -141,7 +141,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/1e1b4b/e0e7ff?text=' . rawurlencode($initials !== '' ? $initials : 'P');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'P');
 };
 
 // ── The planetarium: its hours, its dome and its telescopes ─────────────
@@ -474,7 +474,7 @@ $time = function ($text, $class = '') use ($span) {
 // A telescope night's state as a pill: its icon and its word.
 $status_pill = function ($status) use ($el, $icon, $span, $night_statuses) {
     $s = $night_statuses[$status];
-    return $el('span', 'badge rounded-pill d-inline-flex align-items-center gap-1 ' . $s['pill'], lang('Night Status'), array(
+    return $el('span', 'badge d-inline-flex align-items-center gap-1 ' . $s['pill'], lang('Night Status'), array(
         $icon($s['icon']),
         $span($s['title'], '', lang('Text')),
     ));

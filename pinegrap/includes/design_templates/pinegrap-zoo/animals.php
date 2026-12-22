@@ -142,7 +142,7 @@ $animal_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4 p-4', lang('Form Card'), array($widget('animal_form'))),
+                        $el('div', 'card shadow-sm rounded-4 p-4', lang('Form Card'), array($widget('animal_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -251,11 +251,11 @@ $animal_widgets['animal_detail'] = array(
                 $icon('bi-binoculars', 'display-5 text-body-secondary'),
                 $heading('h2', lang('Animal not found'), 'pzo-display h3 mt-3'),
                 $para($animal_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the Animals'), '{{page:animals}}', 'btn btn-success rounded-pill px-4'),
+                $link(lang('See the Animals'), '{{page:animals}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Animal'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
-                    $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-success text-decoration-none', lang('Link'), array(
+                    $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                         $icon('bi-arrow-left'),
                         $span(lang('Animals'), '', lang('Link Text')),
                     ), array('href' => '{{page:animals}}')),
@@ -267,7 +267,7 @@ $animal_widgets['animal_detail'] = array(
                             $photo('animal-' . $animal_sample_key, 800, 600), lang('Photo')),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'd-inline-flex align-items-center gap-2 rounded-pill bg-success-subtle text-success-emphasis ps-1 pe-3 py-1 small fw-semibold mb-3', lang('Habitat Tag'), array(
+                        $el('div', 'd-inline-flex align-items-center gap-2 pzo-chip bg-primary-subtle text-primary-emphasis ps-1 pe-3 py-1 small fw-semibold mb-3', lang('Habitat Tag'), array(
                             $span($animal_sample['number'], 'pg-zoo-pin ' . $habitats[$animal_sample['habitat']]['pin'], lang('Habitat Number'), $bind('habitat_number')),
                             $span($animal_habitat($animal_sample_key), '', lang('Habitat'), $bind('habitat')),
                         )),
@@ -277,8 +277,8 @@ $animal_widgets['animal_detail'] = array(
                         $el('div', 'mb-3', lang('Status'), array($status_badge($animal_status($animal_sample_key)))),
                         $para($animal_sample['summary'], 'lead mb-4', $bind('summary')),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Actions'), array(
-                            $link(lang('Adopt an Animal'), '{{page:adopt}}#zoo-adopt-animals', 'btn btn-success rounded-pill px-4'),
-                            $link(lang('Find it on the map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Adopt an Animal'), '{{page:adopt}}#zoo-adopt-animals', 'btn btn-primary px-4'),
+                            $link(lang('Find it on the map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center mb-5'),

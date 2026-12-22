@@ -201,7 +201,7 @@ function test_zoo_cards_read_their_records()
 	pg_assert_contains('pg-zoo-pin ' . $d['habitats']['polar']['pin'], $json, 'the penguin\'s pin is the Polar Coast colour');
 	// One membership is set apart.
 	$featured = 0;
-	foreach ($d['cards']['membership'] as $card) if (strpos(json_encode($card), 'border-success border-2') !== false) $featured++;
+	foreach ($d['cards']['membership'] as $card) if (strpos(json_encode($card), 'border-primary border-2') !== false) $featured++;
 	pg_assert_same(1, $featured, 'one membership is set apart');
 }
 

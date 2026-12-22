@@ -37,7 +37,7 @@ function test_bs6_jquery_ui_panel_header_loads_no_jquery_ui()
 	$start = strpos($source, 'function output_control_panel_header_includes(');
 	pg_assert_true($start !== false, 'output.php defines output_control_panel_header_includes()');
 	$end = strpos($source, "\nfunction ", (int) $start + 10);
-	$body = substr($source, (int) $start, $end === false ? null : (int) $end - (int) $start);
+	$body = substr($source, (int) $start, $end === false ? strlen($source) : (int) $end - (int) $start);
 
 	pg_assert_false(stripos($body, 'Jquery/ui/') !== false, 'the panel header loads nothing from assets/lib/Jquery/ui');
 	pg_assert_false(stripos($body, 'jquery-ui') !== false, 'the panel header prints no jQuery UI sheet or script');

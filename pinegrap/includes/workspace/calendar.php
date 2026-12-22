@@ -166,13 +166,13 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             continue;
         }
 
-        if (($person_id > 0) && !in_array($person_id, $people, true)) {
-            continue;
-        }
-
         if (((int) $department_id > 0) && ((int) $row['department_id'] !== (int) $department_id) && empty(array_intersect($people, $department_people))) {
             continue;
         }
+
+        // A picked person narrows the grid and the month's figures; the
+        // people beside them keep their own.
+        $picked = ($person_id === 0) || in_array($person_id, $people, true);
 
         $due = (string) ($row['due_date'] ?? '');
         $start = (string) ($row['start_date'] ?? '');
@@ -183,26 +183,30 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         $open = ws_task_is_open($row['status']);
 
         $window = ws_task_window($row);
-        $first = $window ? $window[0] : $created;
-        $last = $window ? $window[1] : $first;
+        $runs_from = $window ? $window[0] : $created;
+        $runs_to = $window ? $window[1] : $runs_from;
 
         if ($open) {
-            if (($last < $today) && ($first <= $today)) {
-                $last = $today;
+            if (($runs_to < $today) && ($runs_from <= $today)) {
+                $runs_to = $today;
             }
         } elseif ((int) $row['completed_at'] > 0) {
-            $last = max($first, date('Y-m-d', (int) $row['completed_at']));
+            $runs_to = max($runs_from, date('Y-m-d', (int) $row['completed_at']));
+        }
+
+        if (isset($days[$date]) && (substr($date, 0, 7) === $month)) {
+            $month_tasks[] = array('row' => $row, 'people' => $people, 'date' => $date, 'open' => $open, 'picked' => $picked);
+        }
+
+        if (!$picked) {
+            continue;
         }
 
         if (isset($days[$date])) {
             $filed[$date] = ($filed[$date] ?? 0) + 1;
-
-            if (substr($date, 0, 7) === $month) {
-                $month_tasks[] = array('row' => $row, 'people' => $people, 'date' => $date, 'open' => $open);
-            }
         }
 
-        if (($first > $to) || ($last < $from)) {
+        if (($runs_from > $to) || ($runs_to < $from)) {
             continue;
         }
 
@@ -220,10 +224,10 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             'labels'   => $dots[$task_id] ?? array(),
         );
 
-        if ($first === $last) {
-            $days[$first]['tasks'][] = $item;
+        if ($runs_from === $runs_to) {
+            $days[$runs_from]['tasks'][] = $item;
         } else {
-            $spans[] = $item + array('span_start' => $first, 'span_end' => $last);
+            $spans[] = $item + array('span_start' => $runs_from, 'span_end' => $runs_to);
         }
     }
 
@@ -353,17 +357,18 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         }
     }
 
-    // Messages per channel per hour, read grouped; the hour is turned into a
-    // day here, in the site's own time zone, not the database's.
+    // Messages per channel per quarter of an hour, read grouped; the quarter
+    // is turned into a day here, in the site's own time zone, not the
+    // database's. Every zone's midnight falls on a quarter, not on an hour.
     $talk = array();
     $channel_totals = array();
     $sender_filter = ($person_id > 0) ? " AND sender_kind = 'user' AND sender_id = '" . $person_id . "'" : '';
 
-    foreach ((array) db_items("SELECT channel_id, FLOOR(created_at / 3600) AS hour_bucket, COUNT(*) AS n
+    foreach ((array) db_items("SELECT channel_id, FLOOR(created_at / 900) AS quarter, COUNT(*) AS n
         FROM ws_messages
         WHERE created_at BETWEEN '" . (int) $from_ts . "' AND '" . (int) $to_ts . "'
         AND deleted_at = 0 AND kind <> 'system'" . $sender_filter . "
-        GROUP BY channel_id, hour_bucket") as $row) {
+        GROUP BY channel_id, quarter") as $row) {
 
         $channel_id = (int) $row['channel_id'];
 
@@ -371,7 +376,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             continue;
         }
 
-        $date = date('Y-m-d', ((int) $row['hour_bucket']) * 3600 + 1800);
+        $date = date('Y-m-d', ((int) $row['quarter']) * 900);
 
         if (!isset($days[$date])) {
             continue;
@@ -410,20 +415,23 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     foreach ($month_tasks as $item) {
         $row = $item['row'];
-        $totals['tasks']++;
 
-        if ($item['open']) {
-            $totals['open']++;
+        if ($item['picked']) {
+            $totals['tasks']++;
 
-            if (($item['date'] < $today) && ((string) ($row['due_date'] ?? '') !== '')) {
-                $totals['overdue']++;
+            if ($item['open']) {
+                $totals['open']++;
+
+                if (($item['date'] < $today) && ((string) ($row['due_date'] ?? '') !== '')) {
+                    $totals['overdue']++;
+                }
+            } elseif ($row['status'] === 'done') {
+                $totals['done']++;
             }
-        } elseif ($row['status'] === 'done') {
-            $totals['done']++;
-        }
 
-        if (empty($item['people'])) {
-            $totals['unassigned']++;
+            if (empty($item['people'])) {
+                $totals['unassigned']++;
+            }
         }
 
         foreach ($item['people'] as $user_id) {

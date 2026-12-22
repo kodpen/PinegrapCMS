@@ -36,7 +36,7 @@ function workspace_composer_files_test_function($source, $name)
 	pg_assert_true($from !== false, $name . '() is in workspace.js');
 	$to = strpos($source, "\n    function ", $from + 10);
 
-	return substr($source, $from, ($to === false) ? null : $to - $from) . "\n";
+	return substr($source, $from, ($to === false) ? strlen($source) : $to - $from) . "\n";
 }
 
 // A method of the channel screen, "name: function (…) { … }" without its comma.

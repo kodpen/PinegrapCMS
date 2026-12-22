@@ -11,7 +11,7 @@ description: Which general readers leave agent channels' tasks and talk out (My 
 - Tests: `tests/workspace_task_agent_channels_test.php`, `tests/workspace_agent_work_inventory_test.php`.
 
 ## Which screens leave them out?
-- My Tasks (`ws_tasks_list()` with `agent_channels`), the Planning Board (`ws_board()`, `ws_plan_grid()`) and the Work Calendar (`ws_calendar()`): each has the "Agent channels" switch (`agents=1` in the address; `workspace-tasks-view-counts.md`), shown once the reader may read an agent channel. `GET /workspace/tasks` and `GET /workspace/plan` take `agent_channels` as the decisions route does.
+- My Tasks (`ws_tasks_list()` with `agent_channels`), the Planning Board (`ws_board()`, `ws_plan_grid()`) with its Clashes (`ws_conflicts()`) and the Work Calendar (`ws_calendar()`): each has the "Agent channels" switch (`agents=1` in the address; `workspace-tasks-view-counts.md`), shown once the reader may read an agent channel. `GET /workspace/tasks` and `GET /workspace/plan` take `agent_channels` as the decisions route does.
 - The Work Calendar's Conversations layer follows its tasks (`ws_calendar_channels_kept()`): the channels opened, the day's talk, the month's message figure, the busiest day and Most active channels leave agent channels out, and show them alone with the toggle.
 - "Mine" keeps a task assigned to the reader whatever its channel; its row names the agent channel.
 

@@ -92,9 +92,12 @@
     }
 
     // '5:00 PM', '5 pm', '17:00' or '17:00:00' to '17:00'; '' otherwise.
-    // 12 AM is midnight, 12 PM noon.
+    // 12 AM is midnight, 12 PM noon. The dotted '17.30' is read too, the
+    // Turkish way of writing a time (as the dotted date is): refused, it
+    // emptied a native time store and a text store posted it for the server
+    // to refuse.
     function parseTime(text) {
-        var m = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])?\.?\s*m?\.?$/i.exec(String(text || '').trim());
+        var m = /^(\d{1,2})(?:[:.](\d{2}))?(?:[:.]\d{2})?\s*([ap])?\.?\s*m?\.?$/i.exec(String(text || '').trim());
         if (!m || (!m[2] && !m[3])) {
             return '';
         }
@@ -147,6 +150,19 @@
     // The first day a calendar for a typed field offers: parseDate() reads
     // four-digit years only.
     var FIRST_DAY = '1000-01-01';
+
+    // The library's own last day. A later date, like one before FIRST_DAY,
+    // throws in it ("Invalid time value") and leaves the calendar picking
+    // nothing until the page is loaded again.
+    var LAST_DAY = '2470-12-31';
+
+    // The date a calendar is given to show: '' for one before FIRST_DAY or
+    // after LAST_DAY (a typed 1/1/0999, a stored 31/12/9999 "no end"),
+    // which the library cannot draw. ISO text compares as dates.
+    function shownDate(iso) {
+        var day = String(iso || '');
+        return (day && day >= FIRST_DAY && day <= LAST_DAY) ? day : '';
+    }
 
     // ------------------------------------------------------------ library
 
@@ -296,7 +312,7 @@
     // helper reads them); above the box when it opens there.
     function placeOnPage(box, cal) {
         var height = cal.offsetHeight || 0, f = height ? box.getBoundingClientRect() : null, root = document.documentElement;
-        if (f && opensAbove(f, height)) {
+        if (f && opensAbove(f, height, true)) {
             cal.style.top = (f.top + (window.pageYOffset || 0) - ((root && root.clientTop) || 0) - height) + 'px';
         }
     }
@@ -304,11 +320,19 @@
     // A calendar under a field near the bottom of the window would be cut
     // off: a dialog does not scroll the page, and the last field of a screen
     // (a store credit's last day) has no page left under it. It opens above
-    // the field when it does not fit below and there is more room above, as
-    // the browser's own picker does.
-    function opensAbove(field, height) {
+    // the field when it does not fit below and fits above, as the browser's
+    // own picker does. When it fits on neither side, a dialog takes the
+    // side with more room; on the page (`scrolls`) it stays below, where
+    // the page scrolls to it: above, a tall popup over a field near the top
+    // of a phone's page ran off the top of the page, its month and arrows
+    // out of reach.
+    function opensAbove(field, height, scrolls) {
         var view = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
-        return !!(height && view && (view - field.bottom < height) && (field.top > view - field.bottom));
+        var below = view - field.bottom;
+        if (!height || !view || below >= height) {
+            return false;
+        }
+        return field.top >= height || (!scrolls && field.top > below);
     }
 
     function monthOf(iso) {
@@ -638,6 +662,19 @@
         };
     }
 
+    // The time row's Hour and Minute boxes of a calendar drawn inside a
+    // <form> (a drawer, Bundle settings' Publish time) belonged to it: Enter
+    // there, which takes the typed number, submitted the whole form half
+    // edited, and the form posted 'hour' and 'minute'. A box focused is
+    // taken out of the form (a form attribute naming no form); Enter still
+    // fires its change.
+    function outOfForm(event) {
+        var input = event.target;
+        if (input && input.form && input.closest && input.closest('[data-vc-time-input]')) {
+            input.setAttribute('form', 'pg-vc-no-form');
+        }
+    }
+
     // A calendar for the typed box `box`, as a popup under it, or in a
     // drawer drawn after it and opened on demand (options.inline, onDemand()).
     //   options.mode           'date' (the default), 'datetime' (the time row
@@ -656,6 +693,7 @@
     // date and time without drawing it again.
     function attach(box, options) {
         var o = options || {}, mode = o.mode || 'date', inline = !!o.inline, target = box, wrap = null, offs = [], demand = null, popup = null;
+        var iso = shownDate(o.iso);
         // The calendar takes over the element it is drawn in, classes
         // included, so it gets a box of its own inside ours.
         if (inline) {
@@ -697,7 +735,7 @@
             locale: o.locale || 'en',
             firstWeekday: o.firstWeekday || 0,
             selectionDatesMode: 'single',
-            selectedDates: o.iso ? [o.iso] : [],
+            selectedDates: iso ? [iso] : [],
             // A second click on the chosen day keeps it, as jQuery UI did.
             enableDateToggle: false,
             onInit: function (self) {
@@ -705,6 +743,9 @@
                 dressed(main);
                 if (popup && main && main !== box) {
                     popup.drawn(main);
+                }
+                if (mode !== 'date' && main && main !== box) {
+                    main.addEventListener('focusin', outOfForm);
                 }
                 // Done is ours: the library has no such button.
                 if (mode !== 'date' && main && main !== box) {
@@ -772,7 +813,7 @@
             };
         }
         assign(calendarOptions, themeOptions(theme));
-        assign(calendarOptions, monthOf(o.iso));
+        assign(calendarOptions, monthOf(iso));
         // Bound before the library's own listeners on the box, so its keys
         // run first (popupKeys()).
         if (!inline) {
@@ -783,8 +824,9 @@
         calendar.init();
         return {
             calendar: calendar,
-            set: function (iso, hhmm) {
-                var next = mode === 'time' ? {} : assign({ selectedDates: iso ? [iso] : [] }, monthOf(iso));
+            set: function (value, hhmm) {
+                var day = shownDate(value);
+                var next = mode === 'time' ? {} : assign({ selectedDates: day ? [day] : [] }, monthOf(day));
                 if (mode !== 'date') {
                     next.selectedTime = libraryTime(hhmm, timeMode);
                 }

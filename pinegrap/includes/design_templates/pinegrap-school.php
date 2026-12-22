@@ -146,7 +146,7 @@ foreach ($pages as $i => $p) {
 // and the figures, a plain sans for the rest.
 $school_fonts = array(
     array('family' => 'Nunito', 'weights' => array('600', '700', '800'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named psh- (the
@@ -154,13 +154,13 @@ $school_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $school_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="playful"],[data-pg-look="playful"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:800;--pg-display-weight:800;--pg-heading-tracking:-.005em;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
-    // Titles: the rounded heading face, heavy.
-    '.psh-display{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.005em}',
+    // Titles: the heading face, in the look's weight and spacing.
+    '.psh-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,800);letter-spacing:var(--pg-heading-tracking,-.005em)}',
     // The small line over a title: spaced capitals.
     '.psh-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The school's name in the header and the footer, in the heading face.
@@ -210,7 +210,7 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Switched on at the first Publish where they are off: the designed
     // forms (events, applications, visits), the calendars (the school
     // calendar's term dates and days) and the courses (home learning).
@@ -223,8 +223,9 @@ return array(
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
     // inline colours are a darker shade of this palette's orange, readable
-    // as white button text. The template's own look travels in its User
-    // Styles ('assets'), so it holds under any look and palette.
+    // as white button text. The template's own classes travel in its User
+    // Styles ('assets'); its fonts are worn under this look and with no
+    // look, another look brings its own.
     'look'        => 'playful',
     'palette'     => 'sunset',
     'palettes'    => array('clay-sky', 'pine', 'sunset'),

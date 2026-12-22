@@ -66,10 +66,10 @@ $event_grid = function () use ($widget_root, $row, $loop, $event_card) {
 
 // The kinds of event as pills: All, then each kind opening the list on it.
 $zev_kind_pills = function () use ($el, $link, $event_kind_titles, $query) {
-    $items = array($el('li', '', lang('List Item'), array($link(lang('All'), '{{page:events}}', 'btn btn-sm btn-success rounded-pill'))));
+    $items = array($el('li', '', lang('List Item'), array($link(lang('All'), '{{page:events}}', 'btn btn-sm btn-primary'))));
     foreach ($event_kind_titles as $title) {
         $items[] = $el('li', '', lang('List Item'), array(
-            $link($title, '{{page:events}}?' . $query(array('kind' => $title)), 'btn btn-sm btn-outline-success rounded-pill'),
+            $link($title, '{{page:events}}?' . $query(array('kind' => $title)), 'btn btn-sm btn-outline-primary'),
         ));
     }
     return $el('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-0', lang('Event Kinds'), $items);
@@ -93,7 +93,7 @@ $event_pages[] = array(
                 $el('nav', 'mb-4', lang('Event Kinds'), array($zev_kind_pills()), array('_attrs' => array($attr('aria-label', lang('Event kind'))))),
                 $widget('events_list'),
                 $el('p', 'mt-4 mb-0', lang('Text'), array(
-                    $link(lang('Keeper experiences and tours to book in the calendar'), '{{page:calendar}}', 'fw-semibold link-success'),
+                    $link(lang('Keeper experiences and tours to book in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         ), $searchable('zoo-event-list', lang('night tour, family day, talk, workshop, what is on, calendar'))),
@@ -115,7 +115,7 @@ $event_pages[] = array(
             $container(array(
                 $widget('calendar'),
                 $el('p', 'mt-4 mb-0', lang('Text'), array(
-                    $link(lang('See every event to come'), '{{page:events}}', 'fw-semibold link-success'),
+                    $link(lang('See every event to come'), '{{page:events}}', 'fw-semibold link-primary'),
                 )),
             )),
         ), array_merge($searchable('zoo-calendar', lang('calendar, keeper experience, behind the scenes, workshop, book a place, ticket')), $zev_fade)),
@@ -190,7 +190,7 @@ $event_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4 p-4', lang('Form Card'), array($widget('event_form'))),
+                        $el('div', 'card shadow-sm rounded-4 p-4', lang('Form Card'), array($widget('event_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -268,7 +268,7 @@ $event_widgets = array(
 // A fact of the event page: an icon, the label and the bound value.
 $zev_fact = function ($icon_name, $label, $token, $sample, $extra = array()) use ($el, $icon, $span, $bind) {
     return $el('div', 'd-flex align-items-start gap-3', $label, array(
-        $icon($icon_name, 'fs-4 text-success'),
+        $icon($icon_name, 'fs-4 text-primary'),
         $el('div', '', lang('Text'), array(
             $span($label, 'd-block small text-body-secondary', lang('Label')),
             $span($sample, 'd-block fw-semibold', lang('Value'), array_merge($bind($token), $extra)),
@@ -297,11 +297,11 @@ $event_widgets['event_detail'] = array(
                 $icon('bi-calendar-x', 'display-5 text-body-secondary'),
                 $heading('h2', lang('Event not found'), 'pzo-display h3 mt-3'),
                 $para($event_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the events to come'), '{{page:events}}', 'btn btn-success rounded-pill px-4'),
+                $link(lang('See the events to come'), '{{page:events}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Event'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
-                    $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-success text-decoration-none', lang('Link'), array(
+                    $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                         $icon('bi-arrow-left'),
                         $span(lang('All Events'), '', lang('Link Text')),
                     ), array('href' => '{{page:events}}')),
@@ -309,7 +309,7 @@ $event_widgets['event_detail'] = array(
                 )),
                 $row(array(
                     $col(array(
-                        $span($event_kinds[$event_sample['kind']], 'badge rounded-pill bg-success-subtle text-success-emphasis mb-3', lang('Kind'), $bind('kind')),
+                        $span($event_kinds[$event_sample['kind']], 'badge bg-primary-subtle text-primary-emphasis mb-3', lang('Kind'), $bind('kind')),
                         $heading('h1', $event_sample['title'], 'pzo-display display-5 fw-bold mb-3', $bind('title')),
                         $para($event_sample['summary'], 'lead mb-4', $bind('summary')),
                         $el('div', 'd-grid gap-3 p-4 rounded-4 bg-body-tertiary mb-4', lang('Fact Sheet'), array(
@@ -319,8 +319,8 @@ $event_widgets['event_detail'] = array(
                             $zev_fact('bi-ticket', lang('Price'), 'price', $event_sample['price']),
                         )),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Actions'), array(
-                            $link(lang('Tickets and Prices'), '{{page:tickets}}', 'btn btn-success rounded-pill px-4'),
-                            $link(lang('Park Map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Tickets and Prices'), '{{page:tickets}}', 'btn btn-primary px-4'),
+                            $link(lang('Park Map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '6'),
                     $col(array(

@@ -234,7 +234,7 @@ $supporter_pages[] = array(
                 $row(array(
                     $col(array(
                         $heading('h2', lang('Questions about supporting'), 'ppd-display h4 mb-3'),
-                        $link(lang('All questions'), '{{page:faq}}', 'btn btn-outline-primary rounded-pill px-4'),
+                        $link(lang('All questions'), '{{page:faq}}', 'btn btn-outline-primary px-4'),
                     ), '', '4'),
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
@@ -322,7 +322,7 @@ $supporter_pages[] = array(
                         $heading('h2', lang('Keep your support going'), 'ppd-display h5 mb-1'),
                         $para(lang('A tier runs for a month. Buy it again before it ends, or choose the tier renewed monthly, and the bonus episodes stay open without a gap.'), 'small mb-0'),
                     )),
-                    $link(lang('Compare the tiers'), '{{page:support}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Compare the tiers'), '{{page:support}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -346,7 +346,7 @@ foreach ($bonus_episodes as $su_key => $b) {
         'tree'             => $page(array(
             $page_header($b['title'], $b['summary'], array(
                 $el('p', 'd-flex flex-wrap align-items-center gap-2 small mt-3 mb-0', lang('Details'), array(
-                    $span(lang('Bonus episode'), 'badge rounded-pill text-bg-primary', lang('Badge')),
+                    $span(lang('Bonus episode'), 'badge text-bg-primary', lang('Badge')),
                     $span($su_podcast['title'], 'fw-semibold', lang('Podcast')),
                     $span('·', '', lang('Separator')),
                     $span(sprintf(lang('%d min'), $b['minutes']), '', lang('Length')),
@@ -360,7 +360,7 @@ foreach ($bonus_episodes as $su_key => $b) {
                             $heading('h2', lang('Episode Notes'), 'ppd-display h4 mb-3'),
                             $para($b['summary'], 'mb-3'),
                             $para(lang('Recorded for the network\'s supporters. Please keep it among supporters: it is not in the public feed.'), 'small text-body-secondary mb-4'),
-                            $link(lang('All bonus episodes'), '{{page:supporters_home}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('All bonus episodes'), '{{page:supporters_home}}', 'btn btn-outline-primary px-4'),
                         ), '', '8'),
                     ), '4', 'center'),
                 )),
@@ -433,7 +433,7 @@ $su_buy_box = function ($group_key, $label) use ($widget_root, $loop, $el, $su_b
         'tree'     => $widget_root(array(
             $loop(array(
                 $el('div', 'd-grid mb-2', lang('Buy Button'), array(
-                    $su_button($label, 'primary', 'rounded-pill', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
+                    $su_button($label, 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
         )),

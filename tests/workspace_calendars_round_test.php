@@ -26,7 +26,7 @@ function workspace_calendars_round_body($name)
 
 	$end = strpos($js, "\n    function start", $start + 10);
 
-	return substr($js, $start, ($end === false) ? null : ($end - $start));
+	return substr($js, $start, ($end === false) ? strlen($js) : ($end - $start));
 }
 
 function test_workspace_calendars_round_board_bar()

@@ -210,7 +210,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Another size, words on the cake or a design of your own?'), 'pbk-display h5 mb-2'),
                             $para(lang('Send a cake order instead: tell us the occasion and your ideas, and we answer with a design and a price before anything is paid.'), 'text-body-secondary mb-3'),
-                            $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Order a Cake'), '{{page:cake_order}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),

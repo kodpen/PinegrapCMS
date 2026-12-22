@@ -29,18 +29,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 function test_workspace_digest_normalize_and_seed()
 {
-	$all = array('mail', 'orders', 'approvals', 'flows', 'figures');
+	$all = array('mail', 'orders', 'approvals', 'flows', 'tasks', 'stock', 'figures');
 
-	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 0, 'topics' => $all, 'by' => 0, 'quiet' => ''), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic, the writer open');
-	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures'), 'by' => 0, 'quiet' => ''),
-		ws_digest_normalize(array('on' => 1, 'writer' => 'ai', 'hour' => '0', 'channel_id' => '3', 'topics' => array('figures', 'orders', 'gossip'))), 'midnight, the topics in their order, an unknown one left out');
+	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 0, 'topics' => $all, 'known' => $all, 'by' => 0, 'quiet' => ''), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic, the writer open');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures'), 'known' => $all, 'by' => 0, 'quiet' => ''),
+		ws_digest_normalize(array('on' => 1, 'writer' => 'ai', 'hour' => '0', 'channel_id' => '3', 'topics' => array('figures', 'orders', 'gossip'), 'known' => $all)), 'midnight, the topics in their order, an unknown one left out');
+
+	// A row stored before Tasks and deadlines and Stock and campaigns: both
+	// ticked; one stored since keeps them as saved.
+	pg_assert_same(array('orders', 'tasks', 'stock', 'figures'), ws_digest_normalize(array('topics' => array('figures', 'orders')))['topics'], 'a row before the new topics: they are ticked');
+	pg_assert_same(array('orders', 'stock'), ws_digest_normalize(array('topics' => array('orders', 'stock'), 'known' => $all))['topics'], 'a row saved with them: an unticked one stays so');
+	pg_assert_same(array(), ws_digest_normalize(array('topics' => array(), 'known' => $all))['topics'], 'none ticked stays none');
+	pg_assert_same(ws_digest_normalize(array('topics' => array('mail'))), ws_digest_normalize(ws_digest_normalize(array('topics' => array('mail')))), 'read twice, the same');
 	pg_assert_same(8, ws_digest_normalize(array('hour' => 24))['hour'], 'no such hour');
 	pg_assert_same('', ws_digest_normalize(array('writer' => 'bard'))['writer'], 'no such writer: open');
 	pg_assert_same('claude', ws_digest_normalize(array('writer' => 'claude'))['writer'], 'Claude kept');
 
 	// Claude's daily summary as config held it.
-	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all, 'by' => 0, 'quiet' => ''), ws_digest_seed(9, 4), 'an hour and a channel: on');
-	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 4, 'topics' => $all, 'by' => 0, 'quiet' => ''), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel and leaves the writer open');
+	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all, 'known' => $all, 'by' => 0, 'quiet' => ''), ws_digest_seed(9, 4), 'an hour and a channel: on');
+	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 4, 'topics' => $all, 'known' => $all, 'by' => 0, 'quiet' => ''), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel and leaves the writer open');
 	pg_assert_false(ws_digest_seed(9, 0)['on'], 'no channel: off');
 }
 
@@ -67,14 +74,15 @@ function test_workspace_digest_writer_nobody_chose()
 
 function test_workspace_digest_topics_offered()
 {
-	pg_assert_same(array('mail', 'orders', 'figures'), ws_digest_topics_offered(array('answer', 'read_record', 'list_mail', 'read_report')), 'a topic whose tool has not landed is not offered');
-	pg_assert_same(array('mail', 'orders', 'approvals', 'flows', 'figures'), ws_digest_topics_offered(array('read_record', 'list_mail', 'read_report', 'list_waiting', 'read_flow_runs')), 'every one');
+	pg_assert_same(array('mail', 'orders', 'stock', 'figures'), ws_digest_topics_offered(array('answer', 'read_record', 'list_mail', 'read_report')), 'a topic whose tool has not landed is not offered');
+	pg_assert_same(array('mail', 'orders', 'approvals', 'flows', 'tasks', 'stock', 'figures'), ws_digest_topics_offered(array('read_record', 'list_mail', 'read_report', 'list_waiting', 'read_flow_runs', 'read_task')), 'every one');
 	pg_assert_same(array(), ws_digest_topics_offered(array()), 'none');
 }
 
 function test_workspace_digest_input_and_check()
 {
-	$stored = ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('mail', 'approvals')));
+	$known = array_keys(ws_digest_topics());
+	$stored = ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('mail', 'approvals'), 'known' => $known));
 	$writers = array('claude' => 'Claude', 'ai' => 'Pinegrap AI');
 	$channels = array('claude' => array(4 => 'general'), 'ai' => array(4 => 'general', 7 => 'shop'));
 	$offered = array('mail', 'orders', 'figures');
@@ -84,7 +92,7 @@ function test_workspace_digest_input_and_check()
 
 	$checked = ws_digest_check($input, $stored, $writers, $channels, $offered);
 	pg_assert_same(array(), $checked['refused'], 'all fine');
-	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 7, 'channel_id' => 7, 'topics' => array('orders', 'approvals', 'figures'), 'by' => 0, 'quiet' => ''), $checked['digest'], 'a topic not offered keeps what is stored, in the topics\' order');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 7, 'channel_id' => 7, 'topics' => array('orders', 'approvals', 'figures'), 'known' => $known, 'by' => 0, 'quiet' => ''), $checked['digest'], 'a topic not offered keeps what is stored, in the topics\' order');
 	pg_assert_true(ws_digest_changed($checked['digest'], $stored), 'it differs');
 
 	$refused = ws_digest_check(array('writer' => 'claude') + $input, $stored, $writers, $channels, $offered)['refused'];
@@ -99,9 +107,19 @@ function test_workspace_digest_input_and_check()
 	// Off, nothing is refused and what is valid is kept.
 	$off = ws_digest_check(array('on' => false, 'writer' => '', 'hour' => '', 'channel_id' => 0, 'topics' => array()) + $input, $stored, array(), array(), $offered);
 	pg_assert_same(array(), $off['refused'], 'off is never refused');
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals'), 'by' => 0, 'quiet' => ''), $off['digest'], 'the stored writer, hour and channel stay');
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals'), 'known' => $known, 'by' => 0, 'quiet' => ''), $off['digest'], 'the stored writer, hour and channel stay');
 
 	pg_assert_false(ws_digest_changed(array('topics' => array('approvals', 'mail')) + $stored, $stored), 'the same topics in another order');
+
+	// A row stored before the new topics reads them ticked; a Save that
+	// unticks one stores it so, and one that keeps them changes nothing.
+	$before = ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('mail', 'approvals')));
+	$posted = array('on' => false, 'writer' => 'claude', 'hour' => '8', 'channel_id' => 4, 'topics' => array('mail', 'approvals', 'tasks', 'stock'));
+	$every = array_keys(ws_digest_topics());
+	pg_assert_false(ws_digest_changed(ws_digest_check($posted, $before, $writers, $channels, $every)['digest'], $before), 'the new boxes left ticked: no change');
+	$unticked = ws_digest_check(array('topics' => array('mail', 'approvals', 'stock')) + $posted, $before, $writers, $channels, $every)['digest'];
+	pg_assert_true(ws_digest_changed($unticked, $before), 'Tasks and deadlines unticked: a change');
+	pg_assert_same(array('mail', 'approvals', 'stock'), ws_digest_normalize(json_decode(json_encode($unticked), true))['topics'], 'stored and read again, it stays unticked');
 
 	// On with a writer that is no longer ready (Pinegrap AI switched off, a
 	// licence lapsed) or a channel it may no longer be asked in: posted as
@@ -167,6 +185,18 @@ function test_workspace_digest_card()
 	pg_assert_contains('value="orders" id="ws_digest_topic_orders">', $html, 'a topic not chosen');
 	pg_assert_false(strpos($html, 'ws_digest_topic_figures') !== false, 'a topic not offered is not drawn');
 	pg_assert_false(strpos($html, '<form') !== false, 'no form of its own');
+
+	// What changed (the key figures), with its help line; the two topics a
+	// row stored before them reads ticked.
+	$values['offered'] = array('mail', 'tasks', 'stock', 'figures');
+	$values['digest'] = ws_digest_normalize(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => array('mail')));
+	$html = ws_digest_settings_card_html($values, true);
+	pg_assert_contains('value="figures" id="ws_digest_topic_figures" aria-describedby="ws_digest_topic_figures-help">', $html, 'What changed, unticked, with its help');
+	pg_assert_contains('>' . h(lang('What changed')) . '</label><span class="pg-field-help d-block m-0" id="ws_digest_topic_figures-help">' . h(lang('Only what differs from a usual day.')) . '</span>', $html, 'its label and help line');
+	pg_assert_contains('value="tasks" id="ws_digest_topic_tasks" checked', $html, 'Tasks and deadlines ticked on a stored row');
+	pg_assert_contains('value="stock" id="ws_digest_topic_stock" checked', $html, 'Stock and campaigns ticked on a stored row');
+	pg_assert_contains('>' . h(lang('Tasks and deadlines')) . '</label>', $html, 'the tasks label');
+	pg_assert_contains('>' . h(lang('Stock and campaigns')) . '</label>', $html, 'the stock label');
 
 	$other = ws_digest_settings_card_html($values, false);
 	pg_assert_false(strpos($other, 'ws_digest_card') !== false, 'nobody else posts it');
