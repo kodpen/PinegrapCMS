@@ -911,11 +911,7 @@ function pg_privacy_export_collect(array $found)
     $sections['address_book'] = _pg_privacy_export_select("SELECT * FROM address_book WHERE " . _pg_privacy_export_in('user', $user_ids) . " ORDER BY id", $user_ids);
 
     // Orders, carts and the lines saved for later included, and what hangs off them.
-    $order_where = _pg_privacy_export_any(array(
-        _pg_privacy_export_in('user_id', $user_ids),
-        _pg_privacy_export_in('contact_id', $contact_ids),
-        _pg_privacy_export_in('billing_email_address', $emails),
-    ));
+    $order_where = pg_privacy_export_orders_where($user_ids, $contact_ids, $emails, pg_schema_has('orders', 'type'));
 
     $sections['orders'] = _pg_privacy_export_select("SELECT * FROM orders WHERE " . $order_where . " ORDER BY id", ($order_where !== '') ? array(1) : array());
     $order_ids = _pg_privacy_export_column($sections['orders']['rows'], 'id');
@@ -1061,11 +1057,7 @@ function pg_privacy_export_collect(array $found)
         $form_ids = _pg_privacy_export_ids(db_values("SELECT DISTINCT form_id FROM form_data WHERE (form_id > 0) AND " . _pg_privacy_export_in('data', $emails) . " LIMIT " . ($limit + 1)));
     }
 
-    $form_where = _pg_privacy_export_any(array(
-        _pg_privacy_export_in('f.user_id', $user_ids),
-        _pg_privacy_export_in('f.contact_id', $contact_ids),
-        _pg_privacy_export_in('f.id', $form_ids),
-    ));
+    $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.');
 
     $sections['form_submissions'] = _pg_privacy_export_select(
         "SELECT f.*, p.form_name
@@ -1476,7 +1468,11 @@ function pg_privacy_export_collect(array $found)
             _pg_privacy_export_in('email', $emails),
         ));
 
-        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE " . $account_where . " ORDER BY id", ($account_where !== '') ? array(1) : array());
+        // Never the shared walk-in account of counter sales: its documents
+        // are every walk-in customer's.
+        $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
+
+        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE (id <> '" . $walkin . "') AND " . $account_where . " ORDER BY id", ($account_where !== '') ? array(1) : array());
         $account_ids = _pg_privacy_export_column($sections['erp_accounts']['rows'], 'id');
 
         $documents = array();
@@ -1571,6 +1567,56 @@ function pg_privacy_export_collect(array $found)
     }
 
     return $sections;
+}
+
+/**
+ * The condition finding a person's orders: by contact or billing address,
+ * and by account unless it is a counter sale, which keeps the cashier in
+ * user_id and its buyer in contact_id. The erasure takes the same orders
+ * (pg_privacy_erase_scope()). Pure.
+ *
+ * @param int[]    $user_ids
+ * @param int[]    $contact_ids
+ * @param string[] $emails
+ * @param bool     $has_type  whether orders.type exists
+ * @return string  '' when there is nothing to look for
+ */
+function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, array $emails, $has_type)
+{
+    $by_user = _pg_privacy_export_in('user_id', $user_ids);
+
+    if (($by_user !== '') && $has_type) {
+        $by_user = "(" . $by_user . " AND (type <> 'local'))";
+    }
+
+    return _pg_privacy_export_any(array(
+        $by_user,
+        _pg_privacy_export_in('contact_id', $contact_ids),
+        _pg_privacy_export_in('billing_email_address', $emails),
+    ));
+}
+
+/**
+ * The condition finding a person's form submissions: by contact, by the
+ * submissions given, and by account only when it sent them from the site for
+ * nobody else. A record entered in the panel or imported keeps the staff
+ * member in user_id and records no visitor address. Pure.
+ *
+ * @param int[]  $user_ids
+ * @param int[]  $contact_ids
+ * @param int[]  $form_ids
+ * @param string $alias  the table's alias with its dot, '' for none
+ * @return string  '' when there is nothing to look for
+ */
+function pg_privacy_export_forms_where(array $user_ids, array $contact_ids, array $form_ids, $alias = '')
+{
+    $by_user = _pg_privacy_export_in($alias . 'user_id', $user_ids);
+
+    return _pg_privacy_export_any(array(
+        ($by_user !== '') ? "(" . $by_user . " AND (" . $alias . "contact_id = 0) AND (" . $alias . "ip_address <> 0))" : '',
+        _pg_privacy_export_in($alias . 'contact_id', $contact_ids),
+        _pg_privacy_export_in($alias . 'id', $form_ids),
+    ));
 }
 
 /**
