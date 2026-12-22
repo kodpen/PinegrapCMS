@@ -500,22 +500,50 @@ function pg_booking_widget_details_clean($input)
 }
 
 /**
+ * Whether the customer's mail of a confirmed booking was made: with the
+ * booking's id its own campaign, without it an enabled campaign profile that
+ * makes one (pg_booking_message_send()). No install and no template brings
+ * such a profile.
+ *
+ * @param int $id bookings.id, 0 when the caller does not know it
+ * @return bool
+ */
+function pg_booking_widget_mailed($id = 0)
+{
+    if (!pg_schema_has('email_campaign_profiles')) {
+        return false;
+    }
+
+    if ((int) $id > 0) {
+        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' LIMIT 1");
+    }
+
+    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0' LIMIT 1");
+}
+
+/**
  * The words that end a booking: the site's own from Settings › Bookings, else
- * the widget's for a confirmed booking or a request that waits for staff.
+ * the widget's for a confirmed booking or a request that waits for staff. The
+ * confirmed booking's words speak of an e-mail only when one was made.
  *
  * @param string $status confirmed or requested
  * @param array  $texts  as pg_booking_texts()
+ * @param int    $id     the booking, 0 when the caller does not know it
  * @return string
  */
-function pg_booking_widget_done_text($status, $texts)
+function pg_booking_widget_done_text($status, $texts, $id = 0)
 {
     if (isset($texts['done']) && ((string) $texts['done'] !== '')) {
         return (string) $texts['done'];
     }
 
-    return ($status === 'confirmed')
+    if ($status !== 'confirmed') {
+        return lang('Thank you. We have your request and will confirm it by e-mail.');
+    }
+
+    return pg_booking_widget_mailed($id)
         ? lang('Your appointment is booked. We have sent the details to your e-mail address.')
-        : lang('Thank you. We have your request and will confirm it by e-mail.');
+        : lang('Your appointment is booked.');
 }
 
 /* ---------------------------------------------------------------------------
@@ -1292,5 +1320,5 @@ function pg_booking_confirm_request($request, $now)
     // The row is a booking now: forget it, so a later release leaves it alone.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
 
-    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts()));
+    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']));
 }

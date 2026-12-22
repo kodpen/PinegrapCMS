@@ -366,6 +366,36 @@ function test_booking_widget_done_text()
 	pg_assert_true(pg_booking_widget_done_text('confirmed', array()) !== pg_booking_widget_done_text('requested', array()), 'a request waits, a booking is made');
 }
 
+// The closing words speak of an e-mail only when one was made: by the
+// booking's own campaign, or, without its id, by a profile that would make it.
+function test_booking_widget_done_text_tells_of_a_made_mail_only()
+{
+	$code = '<?php define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. 'function lang($text) { return $text; }'
+		. 'function pg_schema_has($table) { return true; }'
+		. 'function db_value($sql) { $GLOBALS["sql"][] = $sql; return $GLOBALS["found"]; }'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/widgets_booking.php";'
+		. '$out = array();'
+		. 'foreach (array(false, "7") as $found) {'
+		. '  foreach (array(0, 5) as $id) { $out[] = pg_booking_widget_done_text("confirmed", array(), $id); }'
+		. '}'
+		. '$out[] = pg_booking_widget_done_text("confirmed", array("done" => "See you soon."), 5);'
+		. 'echo json_encode(array($out, $sql));';
+	$file = tempnam(sys_get_temp_dir(), 'pgbk');
+	file_put_contents($file, $code);
+	$answer = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1'), true);
+	unlink($file);
+
+	$plain = 'Your appointment is booked.';
+	$mailed = 'Your appointment is booked. We have sent the details to your e-mail address.';
+
+	pg_assert_same(array($plain, $plain, $mailed, $mailed, 'See you soon.'), $answer[0] ?? null);
+	pg_assert_contains('email_campaign_profiles', $answer[1][0] ?? '');
+	pg_assert_contains("enabled = '1'", $answer[1][0] ?? '', 'a switched-off profile makes no mail');
+	pg_assert_contains("action_item_id = '5'", $answer[1][1] ?? '', 'the mail of this booking');
+	pg_assert_same(4, count($answer[1] ?? array()), 'the site\'s own words ask nothing');
+}
+
 // Opening the page draws the first step without taking the focus: the
 // heading took it on load, so the page scrolled down to the widget and a
 // keyboard user skipped the header. A step reached by a press still gets
