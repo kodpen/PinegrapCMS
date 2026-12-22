@@ -32,3 +32,12 @@ function test_long_names_contact_group_wraps_beside_its_switch()
 	pg_assert_contains('min-width: 0', $rule);
 	pg_assert_contains('overflow-wrap: anywhere', $rule);
 }
+
+function test_long_names_decisions_card_keeps_its_width()
+{
+	foreach (array('.ws-tl-channel', '.ws-tl-who') as $selector) {
+		pg_assert_contains('max-width: 100%', _long_names_css_test_rule('backend.src.css', $selector), $selector);
+	}
+
+	pg_assert_contains('overflow-wrap: anywhere', _long_names_css_test_rule('backend.src.css', '.ws-tl-who > :last-child'));
+}

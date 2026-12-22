@@ -31387,6 +31387,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-tl-channel {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: .15rem;
   font-weight: 600;
@@ -31429,11 +31432,19 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-tl-who {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: .35rem;
   color: var(--pg-fg-body);
 }
+/* A long name wraps beside its picture and stays on the card. */
+.ws-tl-who > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-tl-who .avatar {
+  flex: none;
   --bs-avatar-size: 1.25rem;
 }
 .ws-tl-more {
