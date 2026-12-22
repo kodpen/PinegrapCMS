@@ -113,6 +113,8 @@ function test_designer_ai_photo_tools()
 	pg_assert_false(in_array('find_photos', $names(null), true), 'elsewhere the canvas tools bring it');
 	pg_assert_same(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'x'), pg_design_ai_tool_op('place_photo', array('page_id' => 4, 'node' => 'sd_2', 'id' => 'x', 'svg' => 'y')));
 
+	pg_assert_contains('has to match every word', pg_design_ai_photo_find_tool()['function']['parameters']['properties']->q['description'], 'the search is asked with few words');
+
 	$line = pg_design_ai_work_line_of('find_photos', array('q' => 'olive  grove'), array('photos' => array(1, 2)));
 	pg_assert_same(array('photos', 'olive grove', 2), array($line['kind'], $line['q'], $line['n']));
 }

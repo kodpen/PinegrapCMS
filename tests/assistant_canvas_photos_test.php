@@ -198,6 +198,27 @@ function test_assistant_canvas_photos_search()
 	pg_assert_contains('page is 1 to 50', ws_canvas_ai_photo_search_args(array('q' => 'a', 'page' => 51))['error']);
 	pg_assert_same(array('error' => 'q is the words to search Openverse for.', 'code' => 'invalid'), ws_canvas_ai_photo_search(array('q' => '')));
 
+	// A phrase that finds nothing is searched by fewer of its words, until
+	// one finds a photo or a search fails.
+	$log = array();
+	$first = function ($finds) use (&$log) {
+		$log = array();
+
+		return ws_canvas_ai_photo_first(ws_canvas_photo_queries('scada control room'), function ($q) use ($finds, &$log) {
+			$log[] = $q;
+
+			return ($finds[$q] ?? array()) + array('error' => '', 'photos' => array(), 'more' => false);
+		});
+	};
+	$found = $first(array('control room' => array('photos' => array('p'), 'more' => true)));
+	pg_assert_same(array('control room', array('p'), true), array($found['q'], $found['photos'], $found['more']), 'q names the words that found them');
+	pg_assert_same(array('scada control room', 'control room'), $log);
+	pg_assert_same('scada control room', $first(array())['q'], 'none found: the words asked');
+	pg_assert_same(4, count($log), 'four searches at most');
+	pg_assert_same('busy', $first(array('scada control room' => array('error' => 'busy')))['error']);
+	pg_assert_same(1, count($log), 'a search that fails starts no other');
+	pg_assert_contains("(\$checked['source'] === 'openverse') && (\$checked['page'] === 1)", pg_test_function_source('ws_canvas_ai_photo_search'), 'a next page and Unsplash are asked as they are');
+
 	pg_assert_true(in_array('find_photos', ws_ai_tool_names(), true));
 	pg_assert_contains('ws_canvas_ai_photo_tool(', pg_test_function_source('ws_ai_tools'));
 	pg_assert_contains("'find_photos'", pg_test_function_source('ws_ai_tool_run'));
@@ -217,6 +238,7 @@ function test_assistant_canvas_photos_search()
 	}
 
 	$photos = $routes['workspace.claude.requests.canvas_photos'];
+	pg_assert_same('string', $photos['returns']['q'] ?? '', 'the words that found the photos');
 	pg_assert_same(array('GET', '/workspace/claude/requests/{id}/canvas-photos', 'workspace:read', false), array($photos['method'], $photos['path'], $photos['scope'], $photos['mcp']));
 	pg_assert_true(in_array('workspace.claude.requests.canvas_photos', ws_api_claude_session_routes(), true), 'the asker\'s own session reaches it');
 

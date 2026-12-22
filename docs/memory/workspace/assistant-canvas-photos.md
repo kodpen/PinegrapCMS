@@ -10,6 +10,7 @@ module: image_editor
 
 ## How is a photo found?
 - Search: Pinegrap AI's tool `find_photos` (source, q, page), offered with the canvas tools and with `change_canvas`; Claude's `GET /workspace/claude/requests/{id}/canvas-photos` (`workspace:read`, `mcp` false, asker's own session), a talk's request only. Both read `ws_canvas_photo_search()`, answering as `GET /workspace/canvas/photos`. A `q` or `source` that is not text counts as none. Named in Claude's routine text, its canvas brief and the two canvas routes' descriptions.
+- A phrase Openverse finds nothing for is searched by fewer words, and the answer's `q` is the words that found the photos: `designer/site-photos-search.md`.
 - In the Studio `find_photos` searches Openverse for a page: `designer/assistant-page-photo.md`.
 
 ## How is one added?

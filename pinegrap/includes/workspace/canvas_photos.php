@@ -109,6 +109,63 @@ function ws_canvas_photo_openverse_search_url($q, $page)
 }
 
 /**
+ * The searches a phrase may take on Openverse, in order. Openverse finds
+ * only the photos that match every word, so a phrase that finds too few is
+ * searched again by its last two words (what an English phrase names:
+ * "control room" of "scada control room"), its first two, and its last word;
+ * joining words are left out of these. Two words or more before a word like
+ * "at" or "with" stand for the whole phrase in them, since what follows is
+ * only the setting ("olive grove" of "olive grove at sunset", not "grove
+ * sunset"). A phrase with search signs (quotes, a
+ * minus before a word) is searched only as it is. At most four, each once:
+ * Openverse gives a keyless caller few searches a day. Pure.
+ *
+ * @param mixed $q
+ * @return string[] none for an empty phrase
+ */
+function ws_canvas_photo_queries($q)
+{
+    $q = is_string($q) ? $q : '';
+    $q = trim(preg_replace('/\s+/u', ' ', $q) ?? $q);
+
+    if ($q === '') {
+        return array();
+    }
+
+    // false (text that is not UTF-8) is left as it is too.
+    if (preg_match('/[^\p{L}\p{M}\p{N}\'’ -]|(?:^| )-[^ ]/u', $q) !== 0) {
+        return array($q);
+    }
+
+    $setting = array('at', 'by', 'for', 'from', 'in', 'on', 'to', 'with');
+    $joining = array_merge($setting, array('-', 'a', 'an', 'and', 'of', 'or', 'the'));
+    $words = array();
+
+    foreach (explode(' ', $q) as $word) {
+        $small = mb_strtolower($word);
+
+        if (in_array($small, $setting, true) && (count($words) >= 2)) {
+            break;
+        }
+
+        if (!in_array($small, $joining, true)) {
+            $words[] = $word;
+        }
+    }
+
+    if (!$words) {
+        return array($q);
+    }
+
+    return array_values(array_unique(array(
+        $q,
+        implode(' ', array_slice($words, -2)),
+        implode(' ', array_slice($words, 0, 2)),
+        $words[count($words) - 1],
+    )));
+}
+
+/**
  * An Openverse id as the API knows it (a UUID, lower case), else ''. Pure.
  *
  * @param mixed $id
