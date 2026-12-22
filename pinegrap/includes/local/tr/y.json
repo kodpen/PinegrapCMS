@@ -893,6 +893,7 @@
     "Your calendar address is ready. Add it to your calendar with Open in Apple Calendar or Outlook, or copy it.": "Takvim adresiniz hazır. Apple Takvim'de ya da Outlook'ta aç ile takviminize ekleyin ya da adresi kopyalayın.",
     "Your calendar address is ready. Add it to your calendar with the buttons below.": "Takvim adresiniz hazır. Aşağıdaki düğmelerle takviminize ekleyin.",
     "Your calendar could not be written: {var:1}": "Takviminize yazılamadı: {var:1}",
+    "Your calendar is being written right now. Please try again in a moment.": "Takviminiz şu anda yazılıyor. Lütfen biraz sonra yeniden deneyin.",
     "Your calendar subscription": "Takvim aboneliğiniz",
     "Your calendar was read: {var:1} events.": "Takviminiz okundu: {var:1} etkinlik.",
     "Your camera is off": "Kameranız kapalı",

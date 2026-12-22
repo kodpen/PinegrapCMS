@@ -569,6 +569,69 @@ function ws_calsync_state_save($user_id, $state)
 }
 
 /**
+ * The state a run keeps when it ends: what it wrote and read, under what the
+ * person switched while it was running. "Stop writing" and the plans switch
+ * do not wait for a run, so the run's own copy of them may be old: saved as
+ * it is, it turned writing on again. Pure.
+ *
+ * @param array $began  the state the run started with
+ * @param array $ended  the state the run ends with
+ * @param array $stored the state stored now, array() for none
+ * @return array array() when writing was ended meanwhile
+ */
+function ws_calsync_run_state($began, $ended, $stored)
+{
+    if (!$stored) {
+        return array();
+    }
+
+    // Stopped (or stopped and started again, into another calendar).
+    if ($stored['calendar_id'] !== $began['calendar_id']) {
+        foreach (array('calendar_id', 'written', 'read_token', 'read_started') as $key) {
+            $ended[$key] = $stored[$key];
+        }
+
+        $ended['remote'] = array_intersect_key($ended['remote'], $ended['plans_written'])
+            + array_intersect_key($stored['remote'], $stored['written']);
+    }
+
+    if ($stored['plans'] !== $began['plans']) {
+        $ended['plans'] = $stored['plans'];
+        // The next run of the job writes the plans, or removes them.
+        $ended['left'] = max(1, (int) $ended['left']);
+    }
+
+    return $ended;
+}
+
+/**
+ * Runs $work while no other request writes the same person's calendar: two
+ * runs at once each made a plans calendar, and the one that ended first lost
+ * what it had written. GET_LOCK names belong to the whole database server,
+ * so the database's name is part of it.
+ *
+ * @param int      $user_id
+ * @param int      $wait    seconds
+ * @param callable $work
+ * @return array what $work returns, or ok false with an error while another
+ *               request writes
+ */
+function ws_calsync_alone($user_id, $wait, callable $work)
+{
+    $lock = "CONCAT('pg_calsync_', MD5(CONCAT(DATABASE(), ':', " . (int) $user_id . ")))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . (int) $wait . ")") !== 1) {
+        return array('ok' => false, 'error' => lang('Your calendar is being written right now. Please try again in a moment.'));
+    }
+
+    try {
+        return $work();
+    } finally {
+        db("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+/**
  * The error text of a failed call (Google and Graph both answer
  * error.message).
  *
@@ -1085,10 +1148,25 @@ function ws_calsync_make_calendar($provider, $connection_id, $name, $description
  */
 function ws_calsync_start($user_id, $provider)
 {
+    // Pressed twice, the second press waits and finds the calendar made.
+    return ws_calsync_alone($user_id, 10, function () use ($user_id, $provider) {
+        return ws_calsync_start_now($user_id, $provider);
+    });
+}
+
+/**
+ * ws_calsync_start() while no other request writes the person's calendar.
+ *
+ * @param int    $user_id
+ * @param string $provider
+ * @return array ok, error
+ */
+function ws_calsync_start_now($user_id, $provider)
+{
     $state = ws_calsync_state($user_id);
 
     if (ws_calsync_tasks_on($state)) {
-        return ws_calsync_sync($user_id);
+        return ws_calsync_sync_now($user_id);
     }
 
     $provider = $state ? $state['provider'] : (string) $provider;
@@ -1123,7 +1201,7 @@ function ws_calsync_start($user_id, $provider)
         return array('ok' => false, 'error' => lang('This site has no encryption key, so it cannot keep the connection.'));
     }
 
-    return ws_calsync_sync($user_id);
+    return ws_calsync_sync_now($user_id);
 }
 
 /**
@@ -1442,8 +1520,22 @@ function ws_calsync_sync_plans(&$state, $viewer, $connection_id, $limit, $since,
  */
 function ws_calsync_sync($user_id)
 {
+    return ws_calsync_alone($user_id, 0, function () use ($user_id) {
+        return ws_calsync_sync_now($user_id);
+    }) + array('written' => 0, 'deleted' => 0, 'left' => 0, 'moved' => 0);
+}
+
+/**
+ * ws_calsync_sync() while no other request writes the person's calendar.
+ *
+ * @param int $user_id
+ * @return array ok, error, written, deleted, left, moved
+ */
+function ws_calsync_sync_now($user_id)
+{
     $answer = array('ok' => false, 'error' => '', 'written' => 0, 'deleted' => 0, 'left' => 0, 'moved' => 0);
     $state = ws_calsync_state($user_id);
+    $began = $state;
 
     if (!$state) {
         $answer['error'] = lang('Writing to your calendar is off.');
@@ -1563,6 +1655,9 @@ function ws_calsync_sync($user_id)
     $state['synced_at'] = time();
     $state['error'] = $error;
 
+    $answer['left'] = $state['left'];
+    $state = ws_calsync_run_state($began, $state, ws_calsync_state($user_id));
+
     // Neither tasks nor plans are written any more: nothing to keep.
     if (!ws_calsync_state_clean($state)) {
         pg_connect_service_delete(ws_calsync_state_key($user_id));
@@ -1572,7 +1667,6 @@ function ws_calsync_sync($user_id)
 
     $answer['ok'] = ($error === '');
     $answer['error'] = $error;
-    $answer['left'] = $state['left'];
 
     return $answer;
 }

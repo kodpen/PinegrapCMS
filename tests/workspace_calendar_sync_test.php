@@ -296,3 +296,40 @@ function test_workspace_calendar_sync_plans_calendar_name()
 	pg_assert_same('Outlook', ws_calsync_plans_calendar_name(null, $state), 'with the account disconnected, the calendar still waiting for removal is named by its provider, never left blank');
 	pg_assert_same('', ws_calsync_plans_calendar_name(null, array()), 'no account and nothing written: no name');
 }
+
+// A run takes as long as the calendar service does; what the person switched
+// meanwhile stands over the state the run began with.
+function test_workspace_calendar_sync_run_keeps_what_was_switched_meanwhile()
+{
+	$began = ws_calsync_state_clean(array(
+		'calendar_id'       => 'tasks',
+		'written'           => array('t1' => 'h1'),
+		'remote'            => array('t1' => 'AAMk-t', 'p1' => 'AAMk-p'),
+		'plans'             => true,
+		'plans_calendar_id' => 'plans',
+		'plans_written'     => array('p1' => 'h2'),
+	));
+	$ended = array('written' => array('t1' => 'h1', 't2' => 'h3'), 'read_token' => 'sync-2', 'synced_at' => 1800000000) + $began;
+
+	pg_assert_same($ended, ws_calsync_run_state($began, $ended, $began), 'nothing switched meanwhile: the run\'s state');
+	pg_assert_same(array(), ws_calsync_run_state($began, $ended, array()), 'Stop writing pressed meanwhile: the entry does not come back');
+
+	$off = ws_calsync_run_state($began, $ended, array('plans' => false, 'left' => 1) + $began);
+	pg_assert_same(false, $off['plans'], 'the plans switch turned off meanwhile stays off');
+	pg_assert_same('plans', $off['plans_calendar_id'], 'its calendar is still known, to be removed');
+	pg_assert_same(1, $off['left'], 'at the next run of the job');
+
+	$stopped = ws_calsync_run_state($began, $ended, ws_calsync_stop_tasks($began));
+	pg_assert_false(ws_calsync_tasks_on($stopped), 'writing tasks stopped meanwhile stays stopped');
+	pg_assert_same(array(), $stopped['written'], 'with nothing written');
+	pg_assert_same('', $stopped['read_token'], 'and nothing read back');
+	pg_assert_same(array('p1' => 'AAMk-p'), $stopped['remote'], 'the plans\' Outlook ids stay');
+	pg_assert_true($stopped['plans'], 'plans go on');
+
+	$plans_off = array('plans' => false) + $began;
+	$removed = array('plans_calendar_id' => '', 'plans_written' => array()) + $plans_off;
+	$on = ws_calsync_run_state($plans_off, $removed, $began);
+	pg_assert_true($on['plans'], 'switched on again while the run removed the old plans calendar');
+	pg_assert_same('', $on['plans_calendar_id'], 'the removed calendar is not written to again');
+	pg_assert_same(1, $on['left'], 'and the next run makes a new one');
+}
