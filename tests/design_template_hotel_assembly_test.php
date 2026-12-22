@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/language_map.php');
 require_once(__DIR__ . '/helpers/template_threads.php');
 
 function _test_ht_asm_tpl()
@@ -293,4 +294,15 @@ function test_hotel_assembly_pages_on_hotel_blocks()
 	pg_assert_contains('"id":"ht-rooms-showcase"', $rooms, 'the rooms showcase is a search section');
 	$rates = json_encode($trees['rates'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_contains('"id":"ht-rates-stay"', $rates, 'the rates clock is a search section');
+}
+
+// The room page's tab title: "Room" alone is a meeting room in the packs.
+function test_hotel_room_page_title_is_a_hotel_room()
+{
+	$title = '';
+	foreach (_test_ht_asm_tpl()['pages'] as $p) {
+		if ($p['key'] === 'room') $title = $p['title'];
+	}
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('Oda', isset($tr[$title]) ? $tr[$title] : '', 'the title in Turkish');
 }

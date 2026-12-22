@@ -6,6 +6,7 @@ description: Hotel template 2.1.0 (TR32): two gift card products, reviews with s
 ## What did 2.1.0 add?
 - `$vouchers` (parts.php): `gift100` and `gift250` carry `'gift_card' => true` and are now "Gift Card" and "Gift Card for a Stay"; shop.php gives them the gift card e-mail (`'gift_card'` subject and body, `^^code^^`, `^^amount^^`, the currency sign as a character). The spa day, the dinner and the two nights stay vouchers sent by hand.
 - 2.1.3: a voucher's card on the vouchers page carries the reference price line (`__reference_label`, `__reference_price` in a `pg-hide-if-empty` div) under its price, drawn only while an offer lowers it.
+- 2.1.4: the room page's title is "The room"; "Room" alone is a meeting room in the Turkish pack ("Salon").
 - The catalog's Details line, the vouchers page's third step and the order receipt's Next Step box say when each kind arrives.
 - Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`, no `email_page`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, shop only) in a section `#ht-reviews` right under `product_detail`, fading in (`_fx` fade on view). Same shape as the restaurant's ([[design-template-restaurant-gift-cards-map]]).
 - Footer, For Guests column: "Gift Cards" to `{{page:vouchers}}` only while `ECOMMERCE` is on (`$shop_on`), so a site without the shop has no dead link. The header still links no shop page.

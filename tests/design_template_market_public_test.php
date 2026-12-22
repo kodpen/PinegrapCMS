@@ -127,3 +127,36 @@ function test_market_public_turkish_words()
 		}
 	}
 }
+
+// Labels whose words alone mean something else in the packs: "Browse" is a
+// file chooser's button, "Reviews" an approval, "Apply" a filter's button.
+function test_market_public_labels_say_what_they_open()
+{
+	$d = _test_market_public_load();
+	$json = json_encode($d['part'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Browse', 'Reviews', 'Apply') as $word) {
+		pg_assert_false(strpos($json, '"text":"' . $word . '"'), $word . ' does not stand alone');
+	}
+	$tr = pg_test_language_map('tr');
+	foreach (array('Browse by category', 'Customer reviews', 'Apply to sell') as $text) {
+		pg_assert_contains('"' . $text . '"', $json, $text);
+		pg_assert_true(isset($tr[$text]), $text . ': has a Turkish');
+	}
+}
+
+// The address of Sell with us says selling in Turkish too: "satın" is to buy.
+function test_market_public_sell_address_is_about_selling()
+{
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('bizimle-satis-yapin', $tr['sell-with-us'], 'the address');
+}
+
+// The figures of About count their label: Turkish takes the singular after a
+// number, so the count has a text of its own.
+function test_market_public_about_counts_categories_in_the_singular()
+{
+	$d = _test_market_public_load();
+	pg_assert_contains('"product categories"', json_encode($d['part'], JSON_UNESCAPED_UNICODE), 'the label');
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('ürün kategorisi', isset($tr['product categories']) ? $tr['product categories'] : '', 'its Turkish');
+}

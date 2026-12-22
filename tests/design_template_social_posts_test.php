@@ -137,3 +137,15 @@ function test_social_posts_page_links_name_template_pages()
 	pg_assert_contains('{{tab:report}}', $json, 'the post page links the report form');
 	pg_assert_true(!preg_match('/\b(?:pf|pht|pmk)-/', $json), 'only the template\'s own classes');
 }
+
+// "Report" alone is a document in the packs; the link on a post tells the
+// moderators about it.
+function test_social_posts_card_reports_the_post()
+{
+	$d = _test_social_posts_load();
+	$json = json_encode($d['part'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"text":"Report a post"', $json, 'the link on a card');
+	pg_assert_false(strpos($json, '"text":"Report"'), 'not the word alone');
+	$help = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-social/pages_public.php');
+	pg_assert_false(strpos($help, "'title' => lang('Reports')"), 'the Help topic neither');
+}
