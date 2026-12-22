@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the line over the cart and the express order page that names the
+ * Tests for the line over the cart and the checkout pages that names the
  * order a visitor has just placed (includes/fn/completed_order_line.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -61,6 +61,15 @@ function test_completed_order_checkout_tables()
 	pg_assert_same(array('express_order_pages', 'order_preview_pages'), pg_completed_order_checkout_tables('standard'), 'a page with a checkout widget has both looked at');
 }
 
+// The designer's order view draws nothing while the shop is off, so the line
+// does not lead there.
+function test_completed_order_receipt_opens()
+{
+	pg_assert_true(pg_completed_order_receipt_opens('order receipt', true), 'the classic receipt, shop off');
+	pg_assert_false(pg_completed_order_receipt_opens('standard', true), 'a designed receipt, shop off');
+	pg_assert_true(pg_completed_order_receipt_opens('standard', false), 'a designed receipt, shop on');
+}
+
 function test_completed_order_line_without_an_order_in_the_session()
 {
 	$kept = $_SESSION['ecommerce'] ?? null;
@@ -82,7 +91,7 @@ function test_completed_order_line_is_personal()
 	pg_assert_contains('UPDATE_SEARCH_INDEX', $source, 'not in the search index');
 }
 
-// Every way out of the two widgets carries the line.
+// Every way out of the widgets carries the line.
 function test_completed_order_line_in_the_widgets()
 {
 	$cart = pg_test_function_source('_render_system_widget_shopping_cart');
@@ -94,4 +103,8 @@ function test_completed_order_line_in_the_widgets()
 	pg_assert_contains('pg_completed_order_line_boxed(pg_completed_order_line())', $checkout, 'the checkout, shop off');
 	pg_assert_contains("\$_eo_received . pg_express_order_empty_html(", $checkout, 'the empty checkout');
 	pg_assert_same(2, preg_match_all('/pg-eo-wrap">\'\s*\. \$_eo_received\s/', $checkout), 'the two filled checkouts');
+
+	$preview = pg_test_function_source('_render_system_widget_order_preview');
+	pg_assert_contains('return pg_completed_order_line_boxed($received);', $preview, 'the order preview, shop off');
+	pg_assert_contains('_pg_inject_html_after_messages($tree, $received);', $preview, 'the order preview');
 }

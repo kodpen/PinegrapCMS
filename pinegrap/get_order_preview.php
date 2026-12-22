@@ -18,9 +18,15 @@
 
 function get_order_preview($properties) {
 
-    // Nothing of the shop is drawn while it is switched off.
+    // The order this visitor has just placed, above the page's own content so
+    // that a layout saved before the line existed has it too. The designer's
+    // widget draws its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+    $completed_order_line = empty($properties['layout_data_only']) ? pg_completed_order_line() : '';
+
+    // Nothing else of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
-        return '';
+        return $completed_order_line;
     }
 
     // The cart follows the visitor's market first (a country picked on this
@@ -31,7 +37,8 @@ function get_order_preview($properties) {
     $output = get_order_preview_content($properties);
     pg_order_display_end($display);
 
-    return $output;
+    // The widget is answered with an array of values, not with a page.
+    return is_array($output) ? $output : $completed_order_line . $output;
 }
 
 function get_order_preview_content($properties) {
@@ -199,7 +206,9 @@ function get_order_preview_content($properties) {
                     WHERE ship_tos.id = ?";
                 
                 $result = db_q($query, array((int) $ship_to_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
+                // The lines that are not shipped (ship_to_id 0) have no row:
+                // every value of the recipient is empty for them.
+                $row = mysqli_fetch_assoc($result) ?: array_fill_keys(array_column(mysqli_fetch_fields($result), 'name'), null);
                 $ship_to_name = $row['ship_to_name'];
                 $salutation = $row['salutation'];
                 $first_name = $row['first_name'];
@@ -1325,7 +1334,9 @@ function get_order_preview_content($properties) {
                  FROM orders
                  WHERE id = ?";
         $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
+        // Without an order in the session (its answer was lost, or nothing is in
+        // the cart yet) there is no row: every value is empty.
+        $row = mysqli_fetch_assoc($result) ?: array_fill_keys(array_column(mysqli_fetch_fields($result), 'name'), null);
 
         // set billing information values
         $billing_salutation = $row['billing_salutation'];

@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The line over the cart and the express order page that tells a visitor
- * the order they have just placed was received, with a link to its receipt.
+ * The line over the cart, express order and order preview pages that tells a
+ * visitor the order they have just placed was received, with a link to its
+ * receipt.
  * When the checkout's answer is lost on the way, the visitor comes back to an
  * empty cart; without the line nothing says that the order was placed, and
  * they may place it again.
@@ -136,6 +137,19 @@ function pg_completed_order_next_page_id($page_id)
 }
 
 /**
+ * Whether the receipt page draws the order now: the designer's order view
+ * draws nothing while the shop is off, the classic order receipt does. Pure.
+ *
+ * @param string $page_type the receipt page's page_type
+ * @param bool   $shop_off  pg_shop_off()
+ * @return bool
+ */
+function pg_completed_order_receipt_opens($page_type, $shop_off)
+{
+    return !$shop_off || ((string) $page_type === 'order receipt');
+}
+
+/**
  * The line for this visitor, '' when their session has completed no order in
  * the last 30 minutes. The receipt is the next page of the checkout page the
  * order was placed on; that page's own access rule decides who opens it.
@@ -164,7 +178,8 @@ function pg_completed_order_line()
     pg_page_cache_personal('completed_order');
 
     $next_page_id = pg_completed_order_next_page_id($order['checkout_page_id'] ?? 0);
-    $page_name = ($next_page_id > 0) ? (string) get_page_name($next_page_id) : '';
+    $page = ($next_page_id > 0) ? db_item("SELECT page_name, page_type FROM page WHERE page_id = '" . $next_page_id . "'") : null;
+    $page_name = (is_array($page) && pg_completed_order_receipt_opens($page['page_type'], pg_shop_off())) ? (string) $page['page_name'] : '';
 
     return pg_completed_order_line_html(pg_completed_order_receipt_url($page_name, $order_id, PATH));
 }

@@ -29,7 +29,7 @@ function test_shop_off_reads_the_switch()
 function test_shop_off_classic_pages_draw_nothing()
 {
 	$pages = array('get_order_form', 'get_catalog', 'get_catalog_detail',
-		'get_shipping_address_and_arrival', 'get_shipping_method', 'get_billing_information', 'get_order_preview');
+		'get_shipping_address_and_arrival', 'get_shipping_method', 'get_billing_information');
 
 	foreach ($pages as $page) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $page . '.php');
@@ -38,13 +38,13 @@ function test_shop_off_classic_pages_draw_nothing()
 	}
 }
 
-// The cart and the express order page still name the order the visitor has
+// The cart, express order and order preview pages still name the order the visitor has
 // just placed, and nothing else.
 function test_shop_off_cart_pages_draw_only_the_placed_order()
 {
-	foreach (array('get_express_order', 'get_shopping_cart') as $page) {
+	foreach (array('get_express_order', 'get_shopping_cart', 'get_order_preview') as $page) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $page . '.php');
-		$found = preg_match('/^function ' . $page . '\(\$properties\)\s*\{\s*(?:\/\/[^\n]*\s*)*require_once\([^\n]*completed_order_line\.php\'\);\s*\$completed_order_line = pg_completed_order_line\(\);\s*(?:\/\/[^\n]*\s*)*if \(pg_shop_off\(\)\) \{\s*return \$completed_order_line;/m', $source);
+		$found = preg_match('/^function ' . $page . '\(\$properties\)\s*\{\s*(?:\/\/[^\n]*\s*)*require_once\([^\n]*completed_order_line\.php\'\);\s*\$completed_order_line = [^\n]*pg_completed_order_line\(\)[^\n]*;\s*(?:\/\/[^\n]*\s*)*if \(pg_shop_off\(\)\) \{\s*return \$completed_order_line;/m', $source);
 		pg_assert_same(1, $found, $page . '() does not start with the placed order and the shop check');
 	}
 }
