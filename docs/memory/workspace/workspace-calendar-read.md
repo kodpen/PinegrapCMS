@@ -4,7 +4,8 @@ description: Reading a person's Google/Outlook calendar back (calendar_sync.php,
 ---
 
 ## When is the calendar read back?
-- At the start of every `ws_calsync_sync()` (the hourly job and Write now), before anything is written: `ws_calsync_read()`. Google: `events.list` on the site's calendar with `syncToken` (pages by `pageToken`, 250 each). Graph: `/me/calendars/{id}/calendarView/delta` over the feed's window (60 days back, 400 ahead), then the `@odata.deltaLink`. At most `WS_CALSYNC_READ_PAGES` (10) pages a run.
+- At the start of every `ws_calsync_sync()` (the hourly job and Write now), before anything is written: `ws_calsync_read()`. Google: `events.list` on the site's calendar with `syncToken` (pages by `pageToken`, 250 each). Graph: `/me/calendars/{id}/calendarView/delta` over the feed's window (60 days back, 400 ahead), then the `@odata.deltaLink`.
+- At most `WS_CALSYNC_READ_PAGES` (10) pages a run; Graph is asked for 100 events a page (`WS_CALSYNC_GRAPH_PAGE`), and a run out of pages keeps the `@odata.nextLink` as its token, so the next run reads on (`ws_calsync_graph_links()`, #17571).
 - The token is `read_token` in the sealed `ws_calsync:<user id>` entry, with `read_started`; no schema. A 410 (expired token) reads everything again once; after `WS_CALSYNC_READ_ROUND` (30 days) a full read starts again, which also moves Graph's window on. A Graph link is followed only when it starts with `https://graph.microsoft.com/`.
 - A failed read does not stop the writes; its error shows on the card when the writes went well.
 
@@ -15,7 +16,7 @@ description: Reading a person's Google/Outlook calendar back (calendar_sync.php,
 
 ## How is a move written to the task?
 - `ws_calsync_apply_move()` as the calendar's owner (`ws_viewer()`): fields from `ws_calsync_move_fields()` (pure, tested) as the board's drag moves them: due date, a start date shifted by as many days, a start-only task gets the day as due date and loses its start; `due_time` set to the event's time, cleared by a whole-day event (only where the column exists). Then `ws_task_update_check()` and `ws_task_update()`.
-- Skipped: a done task, a task with `recurrence_id` (a copy of a repeating task), nothing to change. Skipped and refused moves drop the event's `written` hash, so the same run writes the task's date back.
+- Skipped: a done task, a task with `recurrence_id` (a copy of a repeating task), nothing to change. Skipped and refused moves empty the event's `written` hash (`ws_calsync_write_back()`: the id stays, so its event is still deleted if the task goes first), so the same run writes the task's date back.
 - Kept: a Site Log line in the person's name "moved workspace task #N to <due> from their calendar", and `ws_message_touch()` on the task's card message so open channels draw it again. A drawer date edit sends no bell line to the other assignees, so none is sent here either. Bodies are built again after a kept move.
 
 ## What does the person hear of a refused move?
