@@ -20,6 +20,6 @@ module: repeat_date
 
 ## Which files still have a month step of their own?
 - `pg_content_review_next_date()` (`fn/content_review.php`), `ws_event_in_year()` (`workspace/schedule.php`), `ws_scheduled_next_run()` and `ws_scheduled_year_day()` (`workspace/scheduled.php`), the site calendar's rule (`fn/calendar.php`). A new repeat uses `pg_repeat_date()`.
-- Before (#PRNUM) the three rules above were three copies of it. `tests/repeat_date_test.php` keeps those copies and compares every frequency over month ends and leap days in five time zones.
+- Before (#17907) the three rules above were three copies of it. `tests/repeat_date_test.php` keeps those copies and compares every frequency over month ends and leap days in five time zones.
 
 Related: docs/memory/workspace/calendars-merge-census-2.md, docs/memory/erp/erp-recurring-invoice-day.md
