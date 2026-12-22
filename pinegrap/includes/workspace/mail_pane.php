@@ -311,11 +311,19 @@ function ws_mail_pane_page_html($pane, $base, $close, $channels = true)
 function ws_mail_pane_html($pane, $base, $tools = '', $channels = true)
 {
     $conversation = $pane['conversation'];
-    $subject = (trim((string) $conversation['subject']) !== '') ? (string) $conversation['subject'] : lang('(no subject)');
     // A WhatsApp or SMS conversation has the customer's number and no
-    // address, so it shows the number rather than an empty "<>".
+    // address, so it shows the number rather than an empty "<>"; it has no
+    // subject either, so its heading names the customer, as its row does.
     $email = trim((string) ($conversation['customer_email'] ?? ''));
     $phone = trim((string) ($conversation['customer_phone'] ?? ''));
+    $subject = trim((string) $conversation['subject']);
+
+    if ($subject === '') {
+        $subject = (($email === '') && ($phone !== ''))
+            ? ((trim((string) $conversation['customer_name']) !== '') ? trim((string) $conversation['customer_name']) : '+' . ltrim($phone, '+'))
+            : lang('(no subject)');
+    }
+
     $customer = trim((string) $conversation['customer_name'] . (($email !== '') ? ' <' . $email . '>' : (($phone !== '') ? ' +' . ltrim($phone, '+') : '')));
     $url = $base . 'workspace.php?channel=' . (int) $conversation['channel_id'] . '&message=' . (int) $conversation['message_id'];
     $room = ws_channel_is_mailbox($pane['channel']) || !$channels;
@@ -575,6 +583,34 @@ function ws_mail_frame($viewer, $item_id)
 }
 
 /**
+ * How a WhatsApp or SMS conversation is answered from the pane, by the same
+ * rules as its card in a channel (ws_message_present()).
+ *
+ * @param array|null $box          ws_mail_boxes row
+ * @param array      $conversation ws_mail_conversations row
+ * @param int        $now
+ * @return array phone ('' for an e-mail | whatsapp | sms | none: an SMS
+ *               that cannot be answered, since the provider takes no answers
+ *               or the Workspace is off and the action waits for it), window
+ *               (seconds left to answer in, 0 once they passed)
+ */
+function ws_mail_pane_phone_reply($box, $conversation, $now)
+{
+    if (!ws_mail_box_is_phone($box)) {
+        return array('phone' => '', 'window' => 0);
+    }
+
+    $transport = (string) $box['transport'];
+
+    if (($transport === 'sms') && (!ws_mail_phone_sms_offered()
+        || !(ws_enabled() || in_array('ws_sms_reply', ws_mail_actions_without_workspace(), true)))) {
+        return array('phone' => 'none', 'window' => 0);
+    }
+
+    return array('phone' => $transport, 'window' => ws_mail_phone_window($conversation, $now, $transport));
+}
+
+/**
  * What the screen's script needs to answer and change a conversation from
  * the pane: the people of its channel for Held by, and its status (none for
  * a plain box, ws_mail_box_is_support()).
@@ -583,7 +619,8 @@ function ws_mail_frame($viewer, $item_id)
  * @param array $viewer
  * @return array reply (the conversation id, 0 when the person may not
  *               write), reply_off (why the box cannot send, '' when it
- *               can), to, channel_id, state, members, others (how many
+ *               can), phone (ws_mail_pane_phone_reply(), '' for e-mail),
+ *               phone_window, to, channel_id, state, members, others (how many
  *               Reply to all adds, mail_reply.php)
  */
 function ws_mail_pane_tools($pane, $viewer)
@@ -611,6 +648,9 @@ function ws_mail_pane_tools($pane, $viewer)
         }
     }
 
+    // A WhatsApp or SMS conversation is answered the way it came, as on its
+    // card, never by e-mail.
+    $phone = ws_mail_pane_phone_reply($box, $conversation, time());
     $state = $pane['can_post'] ? ws_mail_state_offer(array('conversation' => $conversation, 'support' => ws_mail_box_is_support($box)), (int) $conversation['id'], (int) $viewer['id']) : null;
 
     // The pane's Priority select beside the status and holder, once the
@@ -622,7 +662,9 @@ function ws_mail_pane_tools($pane, $viewer)
     return array(
         'reply'      => $pane['can_post'] ? (int) $conversation['id'] : 0,
         // Why the box cannot send now: Reply is drawn disabled with it.
-        'reply_off'  => $pane['can_post'] ? ws_mail_reply_off($box, (string) $conversation['customer_email'], ws_mail_reply_site_domain()) : '',
+        'reply_off'  => ($pane['can_post'] && ($phone['phone'] === '')) ? ws_mail_reply_off($box, (string) $conversation['customer_email'], ws_mail_reply_site_domain()) : '',
+        'phone'      => $phone['phone'],
+        'phone_window' => $phone['window'],
         'to'         => (string) $conversation['customer_email'],
         'channel_id' => (int) $pane['channel']['id'],
         'state'      => $state,

@@ -2000,6 +2000,23 @@
             h.showOffcanvas(node);
         }
 
+        // Reply by WhatsApp or by SMS, with the same words as the card once
+        // the time to answer in has passed: WhatsApp then takes a template,
+        // an SMS none.
+        function phoneAnswer(place, before, data, message, view) {
+            var open = data.phone_window > 0;
+
+            if (data.phone === 'whatsapp') {
+                place.insertBefore(whatsappButton(message, view, h), before);
+            } else if (data.phone === 'sms' && open) {
+                place.insertBefore(smsButton(message, view, h), before);
+            }
+
+            if (!open && data.phone !== 'none') {
+                place.parentNode.insertBefore(h.el('div', 'small fg-secondary mt-1', h.t(data.phone === 'sms' ? 'sms_reply_closed' : 'wa_reply_closed')), place);
+            }
+        }
+
         // The answer and the status controls, for whoever may write in the
         // conversation's channel; a change draws the pane again.
         function tools(data) {
@@ -2017,7 +2034,11 @@
                 return;
             }
 
-            var message = { mail_reply: data.reply, sender: { title: data.to }, mail_state: data.state };
+            // A WhatsApp or SMS conversation is answered the way it came.
+            var message = { sender: { title: data.to }, mail_state: data.state };
+
+            message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;
+
             var view = {
                 channel: { id: data.channel_id, members: data.members || [] },
                 // The answer changes its row too (Sends later, the
@@ -2031,16 +2052,19 @@
                     refresh();
                 }
             };
-            var answer = replyButton(h, 'pg-button pg-button-quiet pg-button-sm', data.reply_off, function () {
-                replyForm(message, view, h);
-            });
             var after = place.firstChild;
 
-            place.insertBefore(answer, after);
+            if (data.phone) {
+                phoneAnswer(place, after, data, message, view);
+            } else {
+                place.insertBefore(replyButton(h, 'pg-button pg-button-quiet pg-button-sm', data.reply_off, function () {
+                    replyForm(message, view, h);
+                }), after);
+            }
 
             // Reply to all, when the last mail named anybody besides the
             // customer and the mailbox, and the box can send.
-            if (data.others && !data.reply_off) {
+            if (data.others && !data.reply_off && !data.phone) {
                 var everyone = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('mail_reply_all'), 'bi-reply-all');
 
                 everyone.addEventListener('click', function () {

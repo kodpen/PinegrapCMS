@@ -456,3 +456,31 @@ function test_workspace_mail_list_visible_without_a_box()
 	pg_assert_true(($boxes !== false) && ($kept !== false) && ($boxes < $kept), 'the boxes first, then the channels that hold conversations');
 	pg_assert_contains('!isset($asked[(int) $channel_id])', $body, 'a channel a box named is not asked again');
 }
+
+// A WhatsApp or SMS conversation in the pane: headed by its customer, as its
+// row is, and answered the way it came, never by e-mail.
+function test_workspace_mail_pane_phone_conversation()
+{
+	$pane = array(
+		'conversation' => array('id' => 4, 'channel_id' => 3, 'message_id' => 90, 'subject' => '', 'customer_name' => 'Ayşe', 'customer_email' => '', 'customer_phone' => '905551112233'),
+		'channel' => array('id' => 3, 'name' => 'support'), 'box_name' => 'WhatsApp', 'can_post' => true, 'items' => array(), 'last_id' => 0,
+	);
+
+	pg_assert_contains('tabindex="-1">Ayşe</h2>', ws_mail_pane_html($pane, '/pg/'), 'the customer in the subject\'s place');
+	$pane['conversation']['customer_name'] = '';
+	pg_assert_contains('tabindex="-1">+905551112233</h2>', ws_mail_pane_html($pane, '/pg/'), 'or their number');
+	$pane['conversation'] = array_merge($pane['conversation'], array('customer_email' => 'a@example.com', 'customer_phone' => ''));
+	pg_assert_contains('tabindex="-1">' . h(lang('(no subject)')) . '</h2>', ws_mail_pane_html($pane, '/pg/'), 'an e-mail without one says so');
+
+	$now = 1000000;
+	$conversation = array('last_in_at' => $now - 3600);
+	pg_assert_same(array('phone' => '', 'window' => 0), ws_mail_pane_phone_reply(array('transport' => 'imap'), $conversation, $now), 'e-mail');
+	pg_assert_same(array('phone' => '', 'window' => 0), ws_mail_pane_phone_reply(null, $conversation, $now), 'a removed box');
+	pg_assert_same(array('phone' => 'whatsapp', 'window' => 23 * 3600), ws_mail_pane_phone_reply(array('transport' => 'whatsapp'), $conversation, $now), 'the 24 hours');
+	pg_assert_same(array('phone' => 'whatsapp', 'window' => 0), ws_mail_pane_phone_reply(array('transport' => 'whatsapp'), array('last_in_at' => $now - 90000), $now), 'passed: a template');
+	pg_assert_same('none', ws_mail_pane_phone_reply(array('transport' => 'sms'), $conversation, $now)['phone'], 'no SMS provider here');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	pg_assert_contains("message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;", $script, 'the pane answers by its transport');
+	pg_assert_contains('phoneAnswer(place, after, data, message, view);', $script);
+}
