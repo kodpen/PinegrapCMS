@@ -51,3 +51,12 @@ function test_new_site_first_records_calendar_view_offers_the_calendar_first()
 	pg_assert_true(strpos($part, "'add_calendar.php'") !== false, 'the calendar form');
 	pg_assert_true(strpos($part, "\$user['role'] < 3") !== false, 'only for those who may add one');
 }
+
+// The product list keeps its Variant Sets view for the session; a product
+// without variants is not in it.
+function test_new_site_first_records_created_product_opens_the_product_view()
+{
+	$part = new_site_first_records_test_part('add_product.php', "new liveform('view_products')", "\n}");
+
+	pg_assert_true(strpos($part, "/view_products.php?mode=products'") !== false);
+}
