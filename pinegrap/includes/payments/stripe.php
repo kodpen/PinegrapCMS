@@ -855,7 +855,7 @@ function pg_payment_stripe_charge_call($http, $settings, $params, $idempotency_k
 }
 
 /**
- * Whether a charge that did not succeed may still have taken the money: no
+ * Whether a charge (or a refund) that did not succeed may still have moved the money: no
  * answer to a request that left the server, a server error, a 2xx that
  * cannot be read, or the same charge still running at Stripe. Pure.
  *
@@ -1777,6 +1777,13 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
 
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
+
+    // A server error, the same refund still running, or a 2xx that names no
+    // refund status: the refund may have been made, so the caller books it
+    // unconfirmed instead of offering it again.
+    if (pg_payment_stripe_charge_unclear($call) || ($call['ok'] && ($refund_status === ''))) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status (HTTP ' . $call['status'] . ')'));
+    }
 
     if (!in_array($refund_status, array('succeeded', 'pending'), true) || ($reference === '')) {
         $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');

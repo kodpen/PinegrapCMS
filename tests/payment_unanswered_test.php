@@ -192,6 +192,28 @@ function test_payment_silent_stripe_unanswered_charge_does_not_ask_to_pay_again(
 }
 
 /* ---------------------------------------------------------------------------
+   Stripe: a refund whose answer does not say whether it was made
+   --------------------------------------------------------------------------- */
+
+function test_payment_silent_stripe_refund_without_a_clear_answer_is_unclear()
+{
+	$cases = array(
+		'server error'  => array(array(502, null), true),
+		'no status'     => array(array(200, array('id' => 're_1')), true),
+		'still running' => array(array(409, array('error' => array('code' => 'idempotency_key_in_use', 'message' => 'in progress'))), true),
+		'refused'       => array(array(400, array('error' => array('code' => 'charge_already_refunded', 'message' => 'Charge has already been refunded.'))), false),
+		'failed'        => array(array(200, array('id' => 're_1', 'status' => 'failed')), false),
+	);
+
+	foreach ($cases as $label => $case) {
+		$answer = pg_payment_answer('refund', pg_payment_stripe_refund_with(payment_stripe_test_order(), 1250, payment_stripe_test_settings(), payment_stripe_test_http(array('POST /v1/refunds' => $case[0]))));
+
+		pg_assert_false($answer['success'], $label);
+		pg_assert_same($case[1], $answer['unclear'], $label);
+	}
+}
+
+/* ---------------------------------------------------------------------------
    PayPal: the shopper pays again after a capture whose answer was lost
    --------------------------------------------------------------------------- */
 

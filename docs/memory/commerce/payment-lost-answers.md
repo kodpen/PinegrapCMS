@@ -25,7 +25,7 @@ module: payments
 
 ## What was left?
 - iyzico's lost answers (card, Pay With Iyzico, a failed cancel) still read "Please try again.": #18252 holds the fix.
-- An unknown charge is in the Site Log only, no operations alert (`submit_order.php`, #18238). Stripe's refund answered 5xx is a plain refusal (#18239).
+- An unknown charge is in the Site Log only, no operations alert (`submit_order.php`, #18238).
 - No real service was called.
 
 ## Tests?
