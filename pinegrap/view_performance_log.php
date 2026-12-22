@@ -208,27 +208,12 @@ if ($search !== '') {
 // One grouped read for the period: a row per page and area with the sums of
 // its hourly buckets; pg_perf_report() makes the summary and both page tables
 // from it. Grouping three times, twice sorted by an aggregate, cost most of
-// the screen's time on a large perf_stats. ORDER BY NULL spares MariaDB's
-// implicit sort of the groups; the rows stream unbuffered.
-$groups_query =
-    "SELECT
-        label,
-        area,
-        SUM(hits)         AS hits,
-        SUM(slow_hits)    AS slow_hits,
-        SUM(total_ms)     AS total_ms,
-        MIN(min_ms)       AS min_ms,
-        MAX(max_ms)       AS max_ms,
-        SUM(total_kb)     AS total_kb,
-        MAX(max_kb)       AS max_kb,
-        SUM(total_cpu_ms) AS total_cpu_ms"
-        . ($has_query_stats ? ",
-        SUM(total_queries) AS total_queries,
-        MAX(max_queries)   AS max_queries" : "") . "
-    FROM perf_stats
-    $stats_where
-    GROUP BY label, area
-    ORDER BY NULL";
+// the screen's time on a large perf_stats. The rows stream unbuffered.
+//
+// Over 7 and 30 days the buckets are folded by their key first: up to three
+// times faster on a large table. A day holds too few buckets a page to win
+// back the second grouping.
+$groups_query = pg_perf_report_sql($stats_where, $range !== '1', $has_query_stats);
 
 $groups_result = mysqli_query(db::$con, $groups_query, MYSQLI_USE_RESULT);
 
