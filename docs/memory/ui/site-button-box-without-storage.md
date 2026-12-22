@@ -4,8 +4,8 @@ description: The page editing box over a site page (get_page.php) where the brow
 ---
 
 ## What does the arrow do where storage is refused?
-- `toggle_control_buttons()` keeps the last answer in `control_buttons_state` for the open page; it wins over an older kept choice that a full storage could not replace. The next page opens the box again, because nothing could be kept.
-- The read and the two writes of `sessionStorage` have a `try` each: a blocked storage throws on reading `window.sessionStorage` itself, a full one on `setItem()` only.
+- `toggle_control_buttons()` reads and writes through `control_buttons_storage(key, value)`, which holds a given value in `control_buttons_kept` for the open page; it wins over an older kept choice that a full storage could not replace. The next page opens the box again, because nothing could be kept.
+- The helper has one `try` for the read and one for the write: a blocked storage throws on reading `window.sessionStorage` itself, a full one on `setItem()` only.
 - Symptom (#18045): an uncaught error stopped the rest of the script, so `aria-expanded` was never set, the arrow did nothing and the box stayed light on a dark page.
 - The script sits in a single-quoted PHP string: an apostrophe in one of its comments ends the string, and every site page fails with a parse error.
 

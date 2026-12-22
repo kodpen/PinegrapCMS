@@ -3067,13 +3067,36 @@ else
             		var button_container = document.querySelector("#software_pinegrap_button_container"); 
 					var toggle_softwareminimizebuttons = document.querySelector("#softwareminimizebuttons"); 
 
+					// Reads a kept value, or keeps one when it is given. Reading
+					// sessionStorage itself throws where the browser refuses storage,
+					// writing throws where it is full; a value given on this page is
+					// then still known until the page is left.
+					var control_buttons_kept = {};
+
+					function control_buttons_storage(key, value) {
+						if (value !== undefined) {
+							control_buttons_kept[key] = String(value);
+							try {
+								sessionStorage.setItem(key, control_buttons_kept[key]);
+							} catch (e) {}
+						} else if (!(key in control_buttons_kept)) {
+							try {
+								return sessionStorage.getItem(key);
+							} catch (e) {
+								return null;
+							}
+						}
+
+						return control_buttons_kept[key];
+					}
+
 					// Shown unless the operator has said otherwise, and then it
 					// stays said. There used to be a rule here that forced the
 					// buttons back on once sixty seconds had passed since the
 					// last change - it ran on every page load, so hiding them
 					// could not outlive a minute of browsing.
 					function toggle_control_buttons(update = false){
-						var state = sessionStorage.getItem("toggle_control_buttons");
+						var state = control_buttons_storage("toggle_control_buttons");
 
 						// No choice yet: open at every width. A phone used to
 						// start with the box folded to its arrow, which left
@@ -3085,8 +3108,8 @@ else
 
 						if (update === true) {
 							state = (state === "show") ? "hide" : "show";
-							sessionStorage.setItem("toggle_control_buttons", state);
-							sessionStorage.setItem("toggle_control_buttons_time", Math.floor(Date.now() / 1000));
+							control_buttons_storage("toggle_control_buttons", state);
+							control_buttons_storage("toggle_control_buttons_time", Math.floor(Date.now() / 1000));
 						}
 
 						toggle_softwareminimizebuttons.classList.toggle("active", state === "show");
