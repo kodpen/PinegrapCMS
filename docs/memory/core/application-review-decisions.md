@@ -27,6 +27,7 @@ module: application_decisions
 - Texts: the programme's `texts.accepted|rejected|waitlisted` `{subject, body}`, plain text, `^^field^^` filled by `get_variable_submitted_form_data_for_content()`. An empty subject or text sends nothing.
 - Address: `get_submitter_email_address()` (the contact e-mail field, else the submitting user's), checked with `validate_email_address()`.
 - `pg_application_mail_send()` claims each entry by `UPDATE … SET mailed_at WHERE mailed_at = 0 AND decision = ?` before `email()` (queued), and writes an `audit_log` line `mail`.
+- An e-mail that could not be sent (no scheduled job, so it goes at once, and the mail server refuses) gives its claim back: `mailed_at` 0, no audit line, no result shown to the submitter, and the screen says which still wait with the server's reason. A failure that may pass ends the run (`pg_application_mail_send_rows()`). Before, the entry was marked mailed and the screen said sent.
 
 ## What does the submitter see?
 - `get_form_item_view.php` prints `pg_application_result_html()` above the entry (system layout) or before the layout's output (custom layout): the programme's name and Accepted, Not accepted, On the waitlist or Place declined.
