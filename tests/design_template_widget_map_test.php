@@ -65,10 +65,6 @@ function _test_dtwm_known()
 		'pinegrap-theatre|production|product_price'        => 'ticket and Friends prices written by hand',
 		'pinegrap-theatre|support|product_price'           => 'ticket and Friends prices written by hand',
 		'pinegrap-theatre|visit|product_price'             => 'ticket and Friends prices written by hand',
-		'pinegrap-zoo|memberships|product_cards'           => 'catalog products drawn as hand-built cards',
-		'pinegrap-zoo|memberships|product_price'           => 'a catalog product\'s price written by hand',
-		'pinegrap-zoo|tickets|product_cards'               => 'catalog products drawn as hand-built cards',
-		'pinegrap-zoo|tickets|product_price'               => 'a catalog product\'s price written by hand',
 	);
 }
 

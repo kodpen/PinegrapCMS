@@ -7,7 +7,7 @@
  * the plan in the public folder and without the shop, links that name
  * template pages and no shop page, the widgets only the home places, the
  * home's own order, the Zoo palette blocks drawn with their structure and
- * rules, the data the blocks say, prices from the one price table, form
+ * rules, the data the blocks say, the map of places, the shop's listings in place of written prices, form
  * links in the lists' own words, the template's ids and classes, heading
  * levels, no fixed dates and every literal in Turkish.
  *
@@ -35,7 +35,7 @@ function _test_zoop_load()
 	$public_part = include $dir . '/pages_public.php';
 	$out = array('part' => $public_part, 'animals' => $animals, 'habitats' => $habitats, 'schedule' => $schedule, 'conservation' => $conservation,
 		'ticket_prices' => $ticket_prices, 'tickets' => $tickets, 'memberships' => $memberships, 'adoption_levels' => $adoption_levels,
-		'money' => $money, 'membership_price_text' => $membership_price_text, 'adoption_price_text' => $adoption_price_text,
+		'money' => $money, 'adoption_price_text' => $adoption_price_text,
 		'visit_choices' => $visit_choices, 'group_kinds' => $group_kinds, 'age_titles' => $age_titles, 'habitat_titles' => $habitat_titles,
 		'class_titles' => $class_titles);
 	return $out;
@@ -130,18 +130,24 @@ function test_zoo_public_links_name_template_pages()
 	pg_assert_true($anchors >= 2, 'anchors checked');
 }
 
-// The home places the three lists of the later parts; no other page does,
-// and this part brings no widget of its own.
+// The home places the three lists of the later parts, the map page its
+// places, the tickets and memberships pages the shop's listing of their
+// group. This part brings the places and the Google reviews.
 function test_zoo_public_home_widgets()
 {
-	pg_assert_same(array('google_reviews'), array_keys(_test_zoop_load()['part']['widgets']), 'its one widget, the Google reviews');
+	pg_assert_same(array('zoo_places', 'google_reviews'), array_keys(_test_zoop_load()['part']['widgets']), 'its own widgets');
 	$widgets = array();
 	foreach (_test_zoop_pages() as $key => $p) {
 		foreach (_test_zoop_nodes($p['tree']) as $n) {
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_animals', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array(
+		'home'        => array('home_animals', 'home_events', 'google_reviews', 'home_posts'),
+		'map'         => array('zoo_places'),
+		'tickets'     => array('day_tickets'),
+		'memberships' => array('year_memberships'),
+	), $widgets, 'the widgets of the public pages');
 }
 
 // The home opens on the day: a short hero, today's schedule second, then
@@ -160,8 +166,8 @@ function test_zoo_public_home_order()
 // The pages place the Zoo palette blocks: today's schedule on the home and
 // the today page, the spotlight, the map on the home and the map page, the
 // projects on the home, adopt and about. Every pg- rule they use is a rule
-// of the Zoo family, so the template ships it; every entrance is one the
-// interaction normalizer keeps.
+// of the Zoo family or of the Map of Places block, so the template ships it;
+// every entrance is one the interaction normalizer keeps.
 function test_zoo_public_places_the_palette_blocks()
 {
 	$pages = _test_zoop_pages();
@@ -179,9 +185,11 @@ function test_zoo_public_places_the_palette_blocks()
 		}
 	}
 	$rules = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_zoo.js'));
-	preg_match_all('/\bpg-[a-z0-9-]+/', json_encode($pages), $m);
+	$places = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_locations.js'));
+	preg_match_all('/(?<!data-)\bpg-[a-z0-9-]+/', json_encode($pages), $m);
 	pg_assert_true(count($m[0]) > 0, 'the family\'s rules are used');
-	foreach (array_unique($m[0]) as $class) pg_assert_true(isset($rules['rules'][$class]), "$class is a rule of the Zoo family");
+	// pg-map-card's rule is the list's, .pg-map-list .pg-map-card.
+	foreach (array_diff(array_unique($m[0]), array('pg-map-card')) as $class) pg_assert_true(isset($rules['rules'][$class]) || isset($places['rules'][$class]), "$class is a rule of a block the template ships");
 	$fx = 0;
 	$scale = 0;
 	foreach ($pages as $key => $p) {
@@ -190,7 +198,7 @@ function test_zoo_public_places_the_palette_blocks()
 			$fx++;
 			$kept = pg_fx_normalize($n['props']['_fx']);
 			pg_assert_true(is_array($kept) && $kept['trigger'] === 'view', "$key: an entrance on view the normalizer keeps");
-			pg_assert_true(in_array($kept['effect'], array('slide-up', 'scale'), true), "$key: the blocks' entrances");
+			pg_assert_true(in_array($kept['effect'], $key === 'map' ? array('slide-up', 'fade') : array('slide-up', 'scale'), true), "$key: the blocks' entrances");
 			if ($kept['effect'] === 'scale') $scale++;
 		}
 	}
@@ -229,15 +237,15 @@ function test_zoo_public_blocks_say_the_data()
 	foreach ($d['habitats'] as $key => $h) pg_assert_contains('pg-zoo-pin ' . $h['pin'], $map, "$key: its zone's colour");
 }
 
-// The prices are the one table's: the tickets page, the memberships page
-// and the adopt page say every price the shop will.
+// The adopt page says every level's price from the one table; the tickets
+// and memberships pages write none, their listings print the products'.
 function test_zoo_public_prices_from_the_table()
 {
 	$d = _test_zoop_load();
 	$pages = _test_zoop_pages();
 	$json = function ($key) use ($pages) { return json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE); };
-	foreach ($d['ticket_prices'] as $key => $prices) pg_assert_contains(json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE), $json('tickets'), "ticket $key");
-	foreach (array_keys($d['memberships']) as $key) pg_assert_contains(json_encode($d['membership_price_text']($key), JSON_UNESCAPED_UNICODE), $json('memberships'), "membership $key");
+	foreach ($d['ticket_prices'] as $key => $prices) pg_assert_false(strpos($json('tickets'), json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE)) !== false, "ticket $key: no price written by hand");
+	foreach (array('tickets', 'memberships') as $key) pg_assert_same(array(), _test_zoop_labelled($pages[$key]['tree'], lang('Price')), "$key: no price line of its own");
 	foreach (array_keys($d['adoption_levels']) as $key) pg_assert_contains(json_encode($d['adoption_price_text']($key), JSON_UNESCAPED_UNICODE), $json('adopt'), "adoption $key");
 	$adopt = $json('adopt');
 	foreach ($d['animals'] as $key => $a) {
@@ -318,7 +326,8 @@ function test_zoo_public_heading_levels()
 
 function test_zoo_public_no_fixed_dates()
 {
-	$json = rawurldecode(json_encode(_test_zoop_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+	// The still map picture's SVG namespace is no date.
+	$json = str_replace('http://www.w3.org/2000/svg', '', rawurldecode(json_encode(_test_zoop_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }
@@ -359,4 +368,30 @@ function test_zoo_public_google_reviews()
 	}
 	pg_assert_contains('"type":"loop_area"', $json, 'one card per review');
 	pg_assert_contains('"effect":"fade","trigger":"view"', $json, 'the cards fade in');
+}
+
+// The way here: the Map of Places block with the marks pg_map.js reads, over
+// the public list of the places the staff add on a private page; every sample
+// place has its coordinates and the form asks every field a sample fills.
+function test_zoo_public_map_of_places()
+{
+	$tpl = pg_design_template('pinegrap-zoo');
+	pg_assert_true(in_array('maps', pg_design_template_features($tpl), true), 'Publish switches the map on');
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$tree = json_encode($pages['map']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample', 'data-pg-map-picture') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $tree, "the map carries $mark");
+	}
+	$list = $tpl['widgets']['zoo_places']['config'];
+	pg_assert_same(array('form_list_view', '{{tab:place_entry}}'), array($list['regionType'], $list['custom_form_page_id']), 'the list reads the places');
+	pg_assert_same('private', $pages['place_entry']['folder'], 'only the staff add a place');
+	$records = $pages['place_entry']['form']['sample_records'];
+	pg_assert_same(3, count($records), 'three sample places');
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach ($records as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ' is on the map');
+		foreach (array_keys($r) as $field) pg_assert_contains('"' . $field . '"', $form, "the form asks $field");
+	}
+	pg_assert_contains('.pg-map-', (string)$tpl['assets']['css'], 'the map\'s styles');
 }
