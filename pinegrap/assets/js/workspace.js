@@ -30270,7 +30270,7 @@
                 return;
             }
 
-            api('ws_channel_tasks', {
+            var query = {
                 channel_id: channel.id,
                 status: filters.status || 'open',
                 q: filters.q || '',
@@ -30279,11 +30279,93 @@
                 mine: filters.mine ? 1 : 0,
                 figure: filters.figure || '',
                 label: filters.label || 0
-            }).then(function (data) {
-                if (self.channel === channel) {
-                    taskRows(list, data.tasks, redraw);
+            };
+            // A long list comes in batches. As many as "Show more" opened are
+            // read again when the same list is drawn anew, a task changed.
+            var name = JSON.stringify(query);
+            var opened = (self.taskListOpen && (self.taskListOpen.name === name)) ? self.taskListOpen : { name: name, batches: 1 };
+            var tasks = [];
+            var known = {};
+            var read = 0;
+            var foot = null;
+
+            self.taskListOpen = opened;
+
+            function draw(data, pressed) {
+                var older = tasks.length - pressed;
+
+                taskRows(list, tasks, redraw);
+
+                if (foot) {
+                    foot.remove();
+                    foot = null;
                 }
-            }).catch(fail);
+
+                if (!data.after) {
+                    // The button that had the focus is gone: the first task
+                    // it brought takes it.
+                    if (pressed && list.children[older]) {
+                        if (!list.children[older].hasAttribute('tabindex')) {
+                            list.children[older].setAttribute('tabindex', '-1');
+                        }
+
+                        list.children[older].focus({ preventScroll: true });
+                    }
+
+                    return;
+                }
+
+                foot = el('div', 'd-flex align-items-center gap-3 mt-3');
+                foot.appendChild(el('span', 'small fg-secondary', t('cb_part', tasks.length, Math.max(data.total, tasks.length))));
+
+                var more = lookButton('pg-button pg-button-quiet pg-button-sm', t('cb_part_more'), 'bi-chevron-down');
+                more.addEventListener('click', function () {
+                    more.disabled = true;
+                    opened.batches = read + 1;
+                    next(data.after, true);
+                });
+                foot.appendChild(more);
+                body.appendChild(foot);
+
+                if (pressed) {
+                    more.focus({ preventScroll: true });
+                }
+            }
+
+            function next(after, pressed) {
+                var before = tasks.length;
+
+                query.after = after;
+                api('ws_channel_tasks', query).then(function (data) {
+                    if ((self.channel !== channel) || (before && !list.isConnected)) {
+                        return;
+                    }
+
+                    // A task moved between two batches stands once.
+                    data.tasks.forEach(function (task) {
+                        if (!known[task.id]) {
+                            known[task.id] = true;
+                            tasks.push(task);
+                        }
+                    });
+                    read++;
+
+                    if (data.after && (read < opened.batches)) {
+                        next(data.after, false);
+                        return;
+                    }
+
+                    draw(data, pressed ? (tasks.length - before) : 0);
+                }).catch(function (error) {
+                    fail(error);
+
+                    if (foot) {
+                        foot.querySelector('button').disabled = false;
+                    }
+                });
+            }
+
+            next('', false);
         },
 
         drawSummary: function () {
