@@ -249,6 +249,37 @@ function test_site_log_merged_reads_a_text_that_is_not_utf8()
 	}
 }
 
+// "View All" starts at the oldest entry: with the files mixed in, at theirs
+// when they reach further back than the log table.
+function test_site_log_merged_view_all_starts_at_the_oldest_entry()
+{
+	$directory = sys_get_temp_dir() . '/pg_site_log_oldest_' . getmypid();
+	mkdir($directory);
+	$write = function ($name, $text) use ($directory) {
+		file_put_contents($directory . '/' . $name, $text);
+		touch($directory . '/' . $name, gmmktime(5, 0, 0, 12, 6, 2026));
+
+		return $directory . '/' . $name;
+	};
+	$first = $write('a', "a line cut from its entry\n#0 trace\n[04-Oct-2026 10:00:00 UTC] PHP Warning:  one\n[04-Nov-2026 10:00:00 UTC] PHP Warning:  two\n");
+	$second = $write('b', "[2026-11-02 10:00:00] {\"level\":\"error\"}\n");
+	$undated = $write('c', "no date at all\n");
+	$long = $write('d', '[04-Jan-2026 10:00:00 UTC] ' . str_repeat('x', 300) . "\n[04-Sep-2026 10:00:00 UTC] y\n");
+
+	pg_assert_same(gmmktime(10, 0, 0, 10, 4, 2026), pg_site_log_error_oldest(array('main_directory' => $first, 'php_errors' => $second, 'php_errors_1' => $directory . '/none')));
+	pg_assert_same(gmmktime(5, 0, 0, 12, 6, 2026), pg_site_log_error_oldest(array('main_directory' => $undated)), 'an entry without a date takes the file\'s time');
+	pg_assert_same(null, pg_site_log_error_oldest(array('main_directory' => $write('e', ''))), 'an empty file has no entry');
+	pg_assert_same(null, pg_site_log_error_oldest(array()));
+	pg_assert_same(gmmktime(10, 0, 0, 1, 4, 2026), pg_site_log_error_oldest(array('php_ini' => $long)));
+	pg_assert_same(gmmktime(10, 0, 0, 9, 4, 2026), pg_site_log_error_oldest(array('php_ini' => $long), 100), 'a log of which the last part is read counts from there');
+
+	array_map('unlink', glob($directory . '/*'));
+	rmdir($directory);
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
+	pg_assert_true(strpos($screen, 'pg_site_log_error_oldest(') < strpos($screen, "\$_GET['view'] == 'all'"), 'the screen asks before it sets the range');
+}
+
 function test_site_log_merged_asks_the_table_for_one_batch()
 {
 	$source = site_log_merged_test_source();

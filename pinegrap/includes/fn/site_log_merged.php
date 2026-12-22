@@ -141,6 +141,73 @@ function pg_site_log_error_lines($path, $tail_bytes = 0)
 }
 
 /**
+ * How much of a file the list reads from its end, 0 for the whole file.
+ *
+ * @param string $place a key of pg_site_log_error_files()
+ * @return int bytes
+ */
+function pg_site_log_error_tail($place)
+{
+    return ($place === 'php_ini') ? 10 * 1024 * 1024 : 0;
+}
+
+/**
+ * The time of the oldest entry of the files, read from the start of each: a
+ * log is written in the order of time.
+ *
+ * @param array    $files      pg_site_log_error_files()
+ * @param int|null $tail_bytes the part read of the php.ini log; null for
+ *                             pg_site_log_error_tail()
+ * @return int|null Unix time, or null when no file has an entry
+ */
+function pg_site_log_error_oldest(array $files, $tail_bytes = null)
+{
+    $oldest = null;
+
+    foreach ($files as $place => $path) {
+        $path = @realpath($path) ?: $path;
+        $handle = (@is_file($path) && @is_readable($path)) ? @fopen($path, 'rb') : false;
+
+        if (!$handle) {
+            continue;
+        }
+
+        $tail = (($place === 'php_ini') && ($tail_bytes !== null)) ? (int) $tail_bytes : pg_site_log_error_tail($place);
+
+        if (($tail > 0) && (@filesize($path) > $tail)) {
+            fseek($handle, -$tail, SEEK_END);
+            // The first line is cut in the middle.
+            fgets($handle);
+        }
+
+        $time = null;
+
+        // The lines before the first date are the end of an older entry.
+        for ($number = 0; ($number < 1000) && (($line = fgets($handle)) !== false); $number++) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $time = pg_site_log_list_entry_time($line)['timestamp'] ?? null;
+
+            if ($time !== null) {
+                break;
+            }
+
+            $time = @filemtime($path) ?: null;
+        }
+
+        fclose($handle);
+
+        if (($time !== null) && (($oldest === null) || ($time < $oldest))) {
+            $oldest = $time;
+        }
+    }
+
+    return $oldest;
+}
+
+/**
  * The entries of an error log's lines within a range. A line that starts
  * with a date starts an entry, the lines after it continue it.
  *
@@ -238,7 +305,7 @@ function pg_site_log_error_all(array $range)
         $read[$key] = array();
 
         foreach (pg_site_log_error_files() as $place => $path) {
-            $lines = pg_site_log_error_lines($path, ($place === 'php_ini') ? 10 * 1024 * 1024 : 0);
+            $lines = pg_site_log_error_lines($path, pg_site_log_error_tail($place));
 
             if ($lines) {
                 $read[$key] = array_merge($read[$key], pg_site_log_error_entries($lines, $range, $place, @filemtime($path) ?: time()));
