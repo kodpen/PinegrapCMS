@@ -208,7 +208,7 @@ $bakery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bakery'),
-    'version'     => '1.2.1',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 139,
     'icon'        => 'bi-cake2',
@@ -249,6 +249,23 @@ return array(
     ),
 
     'catalog'        => $shop_part['catalog'],
+
+    // The workshop calendar's sample events, dated from the day of
+    // publishing and made only while the site has no event ahead
+    // (pg_design_template_publish_setups()).
+    'events'         => array(
+        'calendar' => lang('Baking Workshops'),
+        'items'    => array(
+            array('name' => lang('Open Oven Morning'), 'day' => 5, 'start' => '09:00', 'minutes' => 90,
+                'description' => lang('Watch the first loaves come out of the oven and taste them warm with the bakers.')),
+            array('name' => lang('Sourdough Starter Clinic'), 'day' => 12, 'start' => '18:00', 'minutes' => 60,
+                'description' => lang('Bring your starter, or take some of ours home, and learn to keep it lively.')),
+            array('name' => lang('Decorate a Cake Together'), 'day' => 19, 'start' => '14:00', 'minutes' => 120,
+                'description' => lang('A cake, a piping bag and a decorator beside you; the cake goes home in a box.')),
+            array('name' => lang('Bread and Cheese Evening'), 'day' => 26, 'start' => '19:00', 'minutes' => 120,
+                'description' => lang('Five loaves, five cheeses and the baker who made the bread at your table.')),
+        ),
+    ),
 
     'contact_groups' => array(
         'newsletter' => array(

@@ -230,7 +230,7 @@ $planetarium_css = implode("\n", array(
 
 return array(
     'name'        => lang('Planetarium'),
-    'version'     => '1.1.1',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 145,
     'icon'        => 'bi-stars',
@@ -266,6 +266,23 @@ return array(
     ),
 
     'catalog'        => $shop_part['catalog'],
+
+    // The sky calendar's sample events, dated from the day of publishing and
+    // made only while the site has no event ahead
+    // (pg_design_template_publish_setups()).
+    'events'         => array(
+        'calendar' => lang('Sky Calendar'),
+        'items'    => array(
+            array('name' => lang('Talk: How Far Is a Star?'), 'day' => 6, 'start' => '19:00', 'minutes' => 75,
+                'description' => lang('An astronomer explains how we measure the distance to the stars, with questions from the seats.')),
+            array('name' => lang('Star Party on the Roof Terrace'), 'day' => 13, 'start' => '20:30', 'minutes' => 150,
+                'description' => lang('Six telescopes on the terrace and an astronomer at each. Bring warm clothes.')),
+            array('name' => lang('Sky Watch for Families'), 'day' => 20, 'start' => '18:30', 'minutes' => 60,
+                'description' => lang('An hour with binoculars and a star map, for children from six and their grown-ups.')),
+            array('name' => lang('Talk: The Moon Up Close'), 'day' => 27, 'start' => '19:00', 'minutes' => 75,
+                'description' => lang('The Moon\'s craters and seas on the dome, then a look through the great refractor.')),
+        ),
+    ),
 
     'contact_groups' => array(
         'newsletter' => array(
