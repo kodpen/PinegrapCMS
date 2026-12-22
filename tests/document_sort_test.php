@@ -177,8 +177,8 @@ function test_document_sort_words_read_right()
 	$words = array(
 		'a kind proposal turned down' => array($texts['sort']['leave'], 'Türü koru', 'Art behalten'),
 		'a left-out section taken back' => array($texts['putBack'], 'Geri al', 'Zurückholen'),
-		'the testimonial kind' => array($texts['kinds']['testimonial'], 'Müşteri yorumu', 'Kundenstimme'),
-		'the contact kind' => array($texts['kinds']['contact'], 'İletişim bilgileri', 'Kontaktdaten'),
+		'the testimonial kind' => array($texts['kinds']['testimonial'], 'Yorum', 'Bewertung'),
+		'the contact kind' => array($texts['kinds']['contact'], 'İletişim', 'Kontakt'),
 		'the field of a figure and of a contact line' => array($texts['fields']['value'], 'Değer', 'Wert'),
 	);
 	$tr = pg_lang_map('tr');

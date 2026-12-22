@@ -101,8 +101,8 @@ function pg_document_start_texts()
         ),
         'kinds' => array(
             'intro' => lang('Intro'), 'text' => lang('Text'), 'cards' => lang('Cards'),
-            'questions' => lang('Questions'), 'figures' => lang('Figures'), 'testimonial' => lang('Customer testimonial'),
-            'table' => lang('Table'), 'prices' => lang('Prices'), 'contact' => lang('Contact details'),
+            'questions' => lang('Questions'), 'figures' => lang('Figures'), 'testimonial' => lang('Client quote'),
+            'table' => lang('Table'), 'prices' => lang('Prices'), 'contact' => lang('Contact us'),
             'picture' => lang('Picture'), 'gallery' => lang('Gallery'),
         ),
         'counts' => array(

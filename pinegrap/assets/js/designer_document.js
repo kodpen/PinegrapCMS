@@ -40,6 +40,7 @@
     var KEY = 'pg_document_build';
     var mounted = null;
     var loading = null;
+    var own = null;
 
     function script(name) {
         return new Promise(function (resolve, reject) {
@@ -82,9 +83,18 @@
             if (!root || !foot) {
                 return;
             }
-            foot.innerHTML = '';
+            // The window calls show() on every change event in it, so also when
+            // the text box is left by pressing "Read": the buttons have a box
+            // of their own, put back only when another start took the foot.
+            if (!own) {
+                own = document.createElement('span');
+                own.className = 'd-contents';
+            }
+            if (own.parentNode !== foot) {
+                foot.innerHTML = '';
+                foot.appendChild(own);
+            }
             if (mounted) {
-                mounted.foot = foot;
                 return;
             }
             loading = loading || (window.PGDocumentRows ? Promise.resolve() : script('pg_document_reader.js').then(function () { return script('pg_document_rows.js'); }));
@@ -95,7 +105,7 @@
                 var texts = JSON.parse(root.getAttribute('data-texts') || '{}');
                 mounted = window.PGDocumentRows.mount({
                     box: root,
-                    foot: foot,
+                    foot: own,
                     texts: texts,
                     reader: window.PGDocumentReader,
                     dropArea: win,
