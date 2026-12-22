@@ -238,6 +238,33 @@ function erp_archive_invoice($invoice_id, $user_id = 0)
 }
 
 /**
+ * Lets go of the PDF kept for an issued invoice whose printed content was
+ * corrected before it went to the e-document provider (its date, its buyer),
+ * and asks for a new one at the end of the request. Called once the
+ * correction is committed.
+ *
+ * Every copy goes, not only the newest: two first openings at once keep two,
+ * and the one left behind would be served as the document again.
+ *
+ * @param int $invoice_id
+ * @return void
+ */
+function erp_archive_replace_invoice($invoice_id)
+{
+    if (!erp_archive_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'invoice' AND erp_doc_id = '" . (int) $invoice_id . "'") as $row) {
+        db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = 'invoice'");
+        @unlink(FILE_DIRECTORY_PATH . '/' . $row['name']);
+        pg_file_cache_forget((int) $row['id']);
+    }
+
+    erp_archive_defer('invoice', (int) $invoice_id);
+}
+
+/**
  * Keeps an issued delivery note's PDF. A cancelled note is not kept: its
  * rendering carries the cancelled mark, the kept copy would not.
  *
