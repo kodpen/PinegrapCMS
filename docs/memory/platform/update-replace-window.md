@@ -9,6 +9,7 @@ module: update
 - Only a file that is new or whose content differs from the disk's (`pg_update_changed_set()`, never a stored list) is written. An unchanged file and its opcache entry stay.
 - The new files are first all brought next to their targets as `<name>.pg-new` (`pg_extract_archive_beside()`), with the mode of the file they replace, all or none: a full disk there refuses with nothing changed. Then each is renamed over its target in its own folder: a request reads the whole old file or the whole new one.
 - Why two steps: `data/` may be another filesystem (Docker volume, mount, symlink), where PHP's `rename()` silently copies over the live file, truncating it. Never rename from `data/temp` straight onto a live file.
+- One run at a time: a second one is refused while the first holds `data/temp/update_files.lock` (`updated-while-open-hunt.md`).
 - Where a rename is refused (a file held open on Windows) the file is copied over its target, counted in `copied` and logged by the replace step.
 
 ## In what order?

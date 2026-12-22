@@ -123,7 +123,46 @@ function pg_payment_pay_with_iyzico_authorize($order, $amount, $payment)
 
 function pg_payment_pay_with_iyzico_complete($order, $amount, $return, $state)
 {
+    // A payment started before the update to this release: its state is under
+    // the session keys that release wrote, used once.
+    if (!is_array($state) || ($state === array())) {
+        $state = pg_payment_pay_with_iyzico_earlier_state(isset($_SESSION['ecommerce']) ? $_SESSION['ecommerce'] : null);
+
+        if ($state !== array()) {
+            unset(
+                $_SESSION['ecommerce']['pay_with_iyzico_token'],
+                $_SESSION['ecommerce']['pay_with_iyzico_conversation_id'],
+                $_SESSION['ecommerce']['pay_with_iyzico_order_id'],
+                $_SESSION['ecommerce']['pay_with_iyzico_base_total_cents']
+            );
+        }
+    }
+
     return pg_payment_pay_with_iyzico_complete_with($order, $amount, $return, $state, pg_payment_iyzico_settings());
+}
+
+/**
+ * The state of a payment on iyzico's page as releases before 2026.11.0 kept
+ * it: four keys of $_SESSION['ecommerce'] instead of payment_state. The site
+ * can be updated while the visitor pays there, and iyzico has the money when
+ * they come back, so the return has to find what it was started with. Pure.
+ *
+ * @param mixed $ecommerce $_SESSION['ecommerce']
+ * @return array as pg_payment_pay_with_iyzico_authorize_with() keeps it,
+ *               array() when there is none
+ */
+function pg_payment_pay_with_iyzico_earlier_state($ecommerce)
+{
+    if (!is_array($ecommerce) || empty($ecommerce['pay_with_iyzico_token']) || !is_string($ecommerce['pay_with_iyzico_token'])) {
+        return array();
+    }
+
+    return array(
+        'token'            => $ecommerce['pay_with_iyzico_token'],
+        'conversation_id'  => isset($ecommerce['pay_with_iyzico_conversation_id']) ? $ecommerce['pay_with_iyzico_conversation_id'] : '',
+        'order_id'         => isset($ecommerce['pay_with_iyzico_order_id']) ? (int) $ecommerce['pay_with_iyzico_order_id'] : 0,
+        'base_total_cents' => isset($ecommerce['pay_with_iyzico_base_total_cents']) ? (int) $ecommerce['pay_with_iyzico_base_total_cents'] : 0,
+    );
 }
 
 function pg_payment_pay_with_iyzico_refund($order, $amount, $lines)

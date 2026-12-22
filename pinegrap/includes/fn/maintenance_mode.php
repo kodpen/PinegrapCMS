@@ -276,6 +276,56 @@ function pg_maintenance_message($setting_up)
 }
 
 /**
+ * What a visitor reads while the files are newer than the database, that is
+ * until the update's database steps have run.
+ *
+ * @return string
+ */
+function pg_upgrade_visitor_message()
+{
+    return lang('This site is being updated and will be back shortly.');
+}
+
+/**
+ * Whether a page render waits for the update's database steps: a signed-in
+ * visitor without work in the panel. An anonymous visitor's page does not
+ * read the account tables and is served; staff go on to the upgrade screen
+ * (pg_require_current_schema()). Pure.
+ *
+ * @param bool $pending   pg_schema_upgrade_pending()
+ * @param bool $signed_in
+ * @param bool $staff     pg_user_has_panel_access()
+ * @return bool
+ */
+function pg_upgrade_holds_member($pending, $signed_in, $staff)
+{
+    return $pending && $signed_in && !$staff;
+}
+
+/**
+ * Between an update's files and its database steps, a signed-in member or
+ * shopper gets a short notice at the address they asked for, with a 503 and
+ * Retry-After, so a reload shows the page once the steps are done. Without it
+ * get_page.php's validate_user() sent them to the installer, which asks for
+ * an administrator's password.
+ *
+ * @return void
+ */
+function pg_upgrade_member_gate()
+{
+    if (!pg_upgrade_holds_member(pg_schema_upgrade_pending(), isset($_SESSION['sessionusername']), pg_user_has_panel_access())) {
+        return;
+    }
+
+    if (!headers_sent()) {
+        header('Retry-After: 60');
+        header('Cache-Control: no-store');
+    }
+
+    output_error(h(pg_upgrade_visitor_message()), 503);
+}
+
+/**
  * The gate in front of a page render (get_page.php): while the mode holds,
  * a visitor gets the maintenance screen with a 503 and Retry-After, and the
  * request ends here.
@@ -284,6 +334,8 @@ function pg_maintenance_message($setting_up)
  */
 function pg_maintenance_gate()
 {
+    pg_upgrade_member_gate();
+
     $settings = pg_maintenance_settings();
     $now = time();
 

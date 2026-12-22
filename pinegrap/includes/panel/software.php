@@ -648,7 +648,11 @@ function pg_panel_software_update($request, $action)
             $extract = pg_extract_archive($filename, $path);
 
             if (!$extract['ok']) {
-                pg_update_replacing_clear();
+                // A run refused because of another one leaves the other
+                // one's mark.
+                if (empty($extract['busy'])) {
+                    pg_update_replacing_clear();
+                }
 
                 log_activity(lang(array('string' => 'software update extraction failed: {var:1}', 'vars' => array($extract['message'])))
                     . (!empty($extract['missing']) ? ' ' . lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', array_slice($extract['missing'], 0, 10))))) : '')

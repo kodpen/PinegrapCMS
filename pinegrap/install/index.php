@@ -7862,7 +7862,18 @@ function output_install_lock_screen() {
 
 	global $software_version;
 
-	print get_header() . pg_install_ui_page($software_version, pg_install_ui_lock(array(
+	// Between an update's files and its database steps the site leads here from
+	// its account pages and sign-in as well, so a visitor who has no business
+	// with the installer is told what is going on.
+	$update_notice = '';
+
+	if (install_bridge_open() == true) {
+
+		$update_notice = '<div class="pg-install-column mb-7">' . pg_install_ui_notice('primary', 'bi-info-circle-fill', h(pg_upgrade_visitor_message()) . ' ' . h(lang('If you are a visitor, please try again in a few minutes.'))) . '</div>';
+
+	}
+
+	print get_header() . pg_install_ui_page($software_version, $update_notice . pg_install_ui_lock(array(
 		'token' => get_token_field(),
 		'error' => $error_message,
 		'wait' => ($wait_seconds > 0) ? (int) ceil($wait_seconds / 60) : 0,

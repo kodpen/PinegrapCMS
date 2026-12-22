@@ -12288,6 +12288,7 @@
     "This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.": "Bu site bugünkü {var:1} taslak hakkını kullandı. Yapay zekâyla yazma yarın yeniden açılır.",
     "This site identifies itself as": "Bu site kendini şöyle tanıtıyor",
     "This site is being set up and will open soon.": "Bu site hazırlanıyor, yakında açılacak.",
+    "This site is being updated and will be back shortly.": "Bu site güncelleniyor, kısa süre içinde geri dönecek.",
     "This site is not hosted on the platform; its files are its own to replace.": "Bu site platformda barındırılmıyor; dosyalarını kendisi değiştirebilir.",
     "This site is not opened over HTTPS, so the routine cannot reach it.": "Bu site HTTPS ile açılmıyor, bu yüzden rutin ona ulaşamaz.",
     "This site is not opened over HTTPS. The routine runs on the internet and can only reach a site with a public HTTPS address; a site on localhost cannot be asked.": "Bu site HTTPS ile açılmadı. Rutin internette çalışır ve yalnız herkese açık HTTPS adresi olan bir siteye ulaşabilir; localhost'taki bir sitede Claude çağrılamaz.",
