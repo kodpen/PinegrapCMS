@@ -11488,6 +11488,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // One key for the names the server takes as the same name: its columns
+    // compare without case or accents, and "I", "i" and "İ" are one letter to
+    // them while "ı" is its own. In front stands where the name has to be
+    // free: pages and files share the web root, a folder is compared with the
+    // folders beside it, a group and a product each with their own kind.
+    function bulkRenameKey(item, name) {
+
+        var place = insideCatalog() ? item.kind : ((item.kind === 'folder') ? ('folder ' + (item.parent_id || 0)) : 'root');
+
+        return place + '/' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+    }
+
     function bulkRenamePlan() {
 
         var mode = bulkRenameField('rename_mode');
@@ -11538,7 +11550,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // stored, so "Ürün 1.jpg" and "Urun_1.jpg" are one name. A product
             // code another product outside the selection holds is refused by
             // the server, and its message names the code and the holder.
-            var key = name.toLocaleLowerCase('tr');
+            var key = bulkRenameKey(item, name);
             var clash = (!pending) && (name !== '') && (taken[key] === true);
 
             if ((!pending) && (name !== '')) { taken[key] = true; }

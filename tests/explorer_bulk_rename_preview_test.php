@@ -80,7 +80,7 @@ function test_bulk_rename_plan_uses_stored_names()
 
 	pg_assert_true($plan !== '', 'bulkRenamePlan() found');
 	pg_assert_contains('bulkRenameStoredName(item, typed)', $plan);
-	pg_assert_contains("var key = name.toLocaleLowerCase('tr');", $plan, 'the clash key keeps its Turkish fold, on the stored name');
+	pg_assert_contains("var key = bulkRenameKey(item, name);", $plan, 'the clash key is made of the stored name');
 	pg_assert_contains('(name === item.name)', $plan, 'unchanged compares the stored name');
 
 	$stored = explorer_bulk_rename_preview_function('bulkRenameStoredName');

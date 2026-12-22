@@ -123,3 +123,41 @@ function test_bulk_rename_stored_names_are_kept_by_kind()
 		pg_assert_same(array('same_page', 'same_file', 'same name'), $res);
 	}
 }
+
+// Names are compared as their columns compare them (utf8mb4_unicode_ci), and
+// only with the rows they can meet: pages and files share the web root, a
+// folder meets the folders beside it.
+function test_bulk_rename_clash_is_compared_as_the_server_does()
+{
+	$res = explorer_bulk_rename_node("
+		var plan = function (items) {
+			bulkRenameItems = items;
+			items.forEach(function (item) { bulkRenameStored[item.kind + ':x' + item.name] = 'x' + item.name; });
+			F.rename_mode = 'affix'; F.rename_prefix = 'x';
+			return bulkRenamePlan().map(function (row) { return row.clash; });
+		};
+		out = {
+			letterI: plan([{ kind: 'file', id: 1, name: 'IMG_1.jpg' }, { kind: 'file', id: 2, name: 'img_1.jpg' }]),
+			accents: plan([{ kind: 'page', id: 1, name: 'İletişim' }, { kind: 'page', id: 2, name: 'iletisim' }]),
+			dotless: plan([{ kind: 'page', id: 1, name: 'kırık' }, { kind: 'page', id: 2, name: 'kirik' }]),
+			root: plan([{ kind: 'page', id: 1, name: 'about' }, { kind: 'file', id: 1, name: 'About' }]),
+			folder: plan([{ kind: 'folder', id: 1, name: 'about', parent_id: 5 }, { kind: 'page', id: 1, name: 'about' }]),
+			parents: plan([{ kind: 'folder', id: 1, name: 'A', parent_id: 5 }, { kind: 'folder', id: 2, name: 'a', parent_id: 6 }]),
+			siblings: plan([{ kind: 'folder', id: 1, name: 'A', parent_id: 5 }, { kind: 'folder', id: 2, name: 'a', parent_id: 5 }])
+		};
+		catalog = true;
+		out.catalog = plan([{ kind: 'group', id: 1, name: 'A' }, { kind: 'product', id: 1, name: 'a' }, { kind: 'product', id: 2, name: 'A' }]);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true), $res['letterI'], 'I and i are one letter to the server');
+	pg_assert_same(array(false, true), $res['accents']);
+	pg_assert_same(array(false, false), $res['dotless'], 'the dotless letter is its own');
+	pg_assert_same(array(false, true), $res['root'], 'a page and a file cannot share an address');
+	pg_assert_same(array(false, false), $res['folder'], 'a folder name is no address');
+	pg_assert_same(array(false, false), $res['parents'], 'folders of two parents');
+	pg_assert_same(array(false, true), $res['siblings']);
+	pg_assert_same(array(false, false, true), $res['catalog'], 'a group and a product may share a name');
+}
