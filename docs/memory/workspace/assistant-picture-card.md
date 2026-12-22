@@ -21,7 +21,7 @@ description: A picture an assistant draws in a talk (AC3): the talk's private fo
 
 ## How does a record carry it?
 - A new product may carry `images` (the other reach fields wait until it is made); `ws_pr_check()` accepts a file of the person's own talk folders beside the picker's files.
-- On apply `ws_change_write_product()` first calls `ws_talk_picture_publish()`: each talk picture is copied (bytes and canvas document) to the product upload folder (`config.product_upload_folder_id`), else "Products" under the top folder, found or made public; the copy's name goes on the product. The original stays.
+- On apply `ws_change_write_product()` first calls `ws_talk_picture_publish()`: each talk picture is copied (bytes and canvas document) to the product upload folder (`config.product_upload_folder_id`), else "Products" under the top folder, found or made public (`pg_top_folder_named()`, `includes/fn/files.php`); the copy's name goes on the product. The original stays.
 - Copied with the applying person's folder rights; a refusal is the card's error and nothing of the change is written. `data/assistant_talk/copy-<file id>.json` remembers the copy, so a second apply makes none.
 - Why not a public folder at once: a proposal is only proposed; a picture nobody accepted would be reachable by its address, and a refused proposal would leave it there. A later edit of the talk's picture never changes the product's behind the person's back.
 - An undone change does not take its copy away yet.

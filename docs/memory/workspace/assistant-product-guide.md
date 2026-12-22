@@ -15,7 +15,7 @@ module: product_parts
 
 ## What do they say of pictures?
 - A picture is a file already on the site, by file name; a picture drawn in the person's talk by the name `draw_picture` gave; or an Artifact Canvas drawing once saved into Files (a `file` create with `canvas`, applied first: the canvas in a channel is in the channel's own folder, which the image picker does not offer). Nothing is fetched from another site.
-- Products asked for with no picture named: the answer offers the choice (no pictures, or files already on the site); none is added on its own.
+- Products asked for with no picture named: the answer offers the choice (no pictures, files already on the site, or placeholders, which only a bulk row takes: `product-placeholder-picture.md`); none is added on its own. Claude's text (`claude.php`) names no bulk rows, so it offers no placeholders.
 
 ## Who is told, and how big is it?
 - Only a person who may change products: the lines are part of the product line, which `ws_change_allowed()` gates. The renaming sentence moved there from the end of the guide.

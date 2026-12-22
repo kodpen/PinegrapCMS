@@ -20,10 +20,12 @@ description: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' 
 - The single create's writer (`ws_change_write_product()` → `pg_pb_create_product()`): off sale unless the row ticks `enabled`, SEO scored (`pg_catalog_seo_rescore()`), `product.created` per row (owner decision 2026-10-27), audit line as a job.
 
 ## May a row carry pictures?
-- Yes: `images` in a row passes the single create's check (`ws_pr_check()`: a file the image picker offers, or a drawing of the person's own talk) and is written once that product is made. Options, compare-at price, prices by market and catalog name are refused in a row. The card's sample does not say how many pictures a row brings.
+- Yes: `images` in a row passes the single create's check (`ws_pr_check()`: a file the image picker offers, or a drawing of the person's own talk) and is written once that product is made. Options, compare-at price, prices by market and catalog name are refused in a row.
+- `placeholder: true` in place of `images` has the server draw a tile with the product's name: `product-placeholder-picture.md`. Both in one row is refused.
 
 ## How is the card drawn?
-- Label "New records in bulk"; summary "Make N new records (Product), off sale unless a row puts it on sale"; sample (`ws_bulk_create_sample_row()`): the first five as "Product Name: …" over "Product ID / SKU: … · price", or only the SKU where a row has no Product Name; `bulk.create` picks the create texts in workspace.js. The decision reads "N records made, N left out, N could not be made" with up to 30 product tags.
+- Label "New records in bulk"; summary "Make N new records (Product), off sale unless a row puts it on sale"; sample (`ws_bulk_create_sample_row()`): the first five as "Product Name: …" over "Product ID / SKU: … · price", or only the SKU where a row has no Product Name; after the price "2 pictures" or "a placeholder picture", nothing where a row brings none.
+- `bulk.create` picks the create texts in workspace.js. The decision reads "N records made, N left out, N could not be made" with up to 30 product tags.
 
 ## Where do a person's own rows come from?
 - Several lines under `/create product`, or a channel's spreadsheet file: `workspace-bulk-sources.md`.

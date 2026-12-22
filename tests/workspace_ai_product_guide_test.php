@@ -153,7 +153,7 @@ function test_product_guide_on_pictures()
 	pg_assert_contains('files already on the site', $text);
 	pg_assert_contains('Artifact Canvas drawing once it is saved into Files', $text);
 	pg_assert_contains('nothing is fetched from another site', $text);
-	pg_assert_contains('offer the choice in your answer (no pictures, or files already on the site) and add none on your own', $text);
+	pg_assert_contains('offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own', $text);
 	pg_assert_true(strlen($text) < 1400, 'short (' . strlen($text) . ')');
 	pg_assert_same($text, ws_pr_guide('product', pg_test_ws_change_types()['product']['fields']), 'the same each time');
 

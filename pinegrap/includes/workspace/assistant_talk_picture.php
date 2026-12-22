@@ -385,31 +385,10 @@ function ws_talk_picture_folder($user)
     }
 
     if ($id <= 0) {
-        $root = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-        $name = 'Products';
-
-        if ($root <= 0) {
-            return $fail;
-        }
-
-        foreach ((array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . $root . "' AND folder_name = '" . e($name) . "' ORDER BY folder_id") as $found) {
-            if (!in_array((int) $found, $bin_ids, true)) {
-                $id = (int) $found;
-                break;
-            }
-        }
+        $id = pg_top_folder_named('Products', (int) $user['id']);
 
         if ($id <= 0) {
-            $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . $root . "'");
-            db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type, folder_archived, folder_timestamp, folder_user)
-                VALUES ('" . e($name) . "', '" . $root . "', '" . ($level + 1) . "', '0', 'public', '0', UNIX_TIMESTAMP(), '" . (int) $user['id'] . "')");
-            $id = (int) mysqli_insert_id(db::$con);
-
-            if ($id <= 0) {
-                return $fail;
-            }
-
-            log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            return $fail;
         }
     }
 
