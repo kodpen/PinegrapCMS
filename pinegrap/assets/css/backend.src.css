@@ -22422,12 +22422,25 @@ a.ws-chip-message:hover,
 /* The E-mails screen (workspace_mail.php): the list, and the reading pane
    beside it once a row is open; on a phone the pane takes the list's
    place. */
-.ws-mail-toolbar-break {
-  /* The toolbar's views start a line of their own: a filter or the search
-     that wraps stays on the line above them. A break in the markup, not
-     `order`, so the keyboard meets them where they are drawn. */
+/* The toolbar's views take a line of their own: a filter or the search that
+   wraps stays on the line above them, and a phone shows them under the tools
+   row, which scrolls sideways. */
+.ws-mail-views {
   flex: 0 0 100%;
-  height: 0;
+  min-width: 0;
+}
+.ws-mail-views > .pg-seg {
+  gap: .35rem;
+}
+/* From 768 px up the buttons a phone keeps at the end of the tools row stand
+   beside Check e-mail, and the views under the filters. */
+@media (min-width: 768px) {
+  .ws-mail-screen > .pg-toolbar-rows .pg-toolbar-at-6 > * {
+    order: 2;
+  }
+  .ws-mail-screen > .pg-toolbar-rows > .ws-mail-views {
+    order: 6;
+  }
 }
 .ws-mail-columns {
   display: grid;
