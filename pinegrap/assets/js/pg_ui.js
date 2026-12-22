@@ -810,6 +810,37 @@
     document.addEventListener('shown.bs.dialog', focusShown);
     document.addEventListener('shown.bs.drawer', focusShown);
 
+    // A dialog or drawer with no name of its own is announced as "dialog"
+    // alone: its title names it. By reference, so a title written later, or
+    // changed while it is open, is the one read. An aria-labelledby that
+    // finds no element names nothing either.
+    var titleSeq = 0;
+
+    function hasName(el) {
+        var ids = String(el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        return !!String(el.getAttribute('aria-label') || '').trim() || ids.some(function (id) {
+            return !!document.getElementById(id);
+        });
+    }
+
+    function nameByTitle(event) {
+        var el = event && event.target, title;
+        if (!el || el.tagName !== 'DIALOG' || hasName(el)) {
+            return;
+        }
+        title = el.querySelector('.dialog-title, .drawer-title');
+        if (!title) {
+            return;
+        }
+        if (!title.id) {
+            title.id = 'pg_dialog_title_' + (++titleSeq);
+        }
+        el.setAttribute('aria-labelledby', title.id);
+    }
+
+    document.addEventListener('show.bs.dialog', nameByTitle);
+    document.addEventListener('show.bs.drawer', nameByTitle);
+
     // A dialog or drawer opened from a menu's item (a list row's Cancel
     // Order): the menu is shut by the time the window closes, so the browser
     // cannot give the focus back to the item and leaves it on <body>. The
