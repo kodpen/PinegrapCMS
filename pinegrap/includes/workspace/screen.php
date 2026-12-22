@@ -554,6 +554,10 @@ function ws_js_strings()
         'tab_tasks'              => lang('Tasks'),
         'task_agents'            => lang('Agent channels'),
         'task_agents_help'       => lang('Only the tasks of agent channels; they are left out otherwise.'),
+        // My Tasks', where the switch is on at first.
+        'task_agents_mine_help'  => lang('Tasks of agent channels are shown with the others; switch off to leave them out.'),
+        // The toast of a task made here that the list does not show.
+        'task_made_open'         => lang('Open it'),
         'task_made_by'           => lang('Made by agents'),
         'task_made_by_all'       => lang('Made by anyone'),
         'task_made_by_people'    => lang('Made by people'),

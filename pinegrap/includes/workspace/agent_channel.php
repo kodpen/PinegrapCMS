@@ -52,15 +52,17 @@ function ws_agent_channel_is($channel)
 /**
  * The agent channel filter a request asked for, cleaned: '' leaves agent
  * channels out, include takes them with the others, only takes them alone.
+ * out leaves them out as '' does, and out of the reader's own tasks too
+ * (ws_tasks_agent_rule()): My Tasks' switch, switched off.
  *
  * @param mixed $value
- * @return string '' | include | only
+ * @return string '' | include | only | out
  */
 function ws_agent_channel_mode($value)
 {
     $value = strtolower(trim((string) $value));
 
-    return in_array($value, array('include', 'only'), true) ? $value : '';
+    return in_array($value, array('include', 'only', 'out'), true) ? $value : '';
 }
 
 /**

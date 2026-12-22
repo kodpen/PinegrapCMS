@@ -2,8 +2,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - My Tasks' layouts: the bar's control of two icons, List and
- * Board, kept per browser (localStorage 'ws-tasks-layout'), and the Board
- * layout: the tasks the bar chose as cards in a column a status.
+ * Board, kept per browser (localStorage 'ws-tasks-layout'; the Board until
+ * the List is picked), and the Board layout: the tasks the bar chose as
+ * cards in a column a status. The choice of the bar's "Agent channels"
+ * switch is kept here too ('ws-tasks-agents'; on until switched off).
  *
  * The board is the channel's board component over a source
  * (window.PGWsChannelBoard.mountSource(), workspace_board_channel.js), as a
@@ -18,13 +20,17 @@
  * Under "Mine" the board's answer says can_place: a card dropped between two
  * keeps the place, the reader's own (ws_task_place with mine,
  * includes/workspace/board_place.php). In the other views a card goes where
- * the board's order puts it.
+ * the board's order puts it. A file dropped on a card is added to its task,
+ * as on a channel's Board.
  *
  * assets/js/workspace.js asks this file for both and lends it its helpers:
  *   PGWsMyTasksBoard.control(helpers, onPick) -> { node, value(), shown(on) }
  *   PGWsMyTasksBoard.mount(pane, helpers, {
  *       read() -> Promise of ws_tasks' board, openTask(id), menu(item, extra)
  *   })
+ *   PGWsMyTasksBoard.withTasks(board, tasks) -> board, its cards with what
+ *       only the list's rows carry
+ *   PGWsMyTasksBoard.agents(on) -> whether agent channels' tasks are shown
  *
  * Served minified inside assets/js/workspace.min.js (pg_js_bundles(),
  * includes/fn/output.php); after editing run `php tools/build_js.php`.
@@ -39,15 +45,16 @@
     'use strict';
 
     var LAYOUT_KEY = 'ws-tasks-layout';
+    var AGENTS_KEY = 'ws-tasks-agents';
 
     // The layouts: key, icon, text key.
     var LAYOUTS = [['list', 'bi-list-ul', 'mt_layout_list'], ['board', 'bi-kanban', 'mt_layout_board']];
 
     function storedLayout() {
         try {
-            return (window.localStorage.getItem(LAYOUT_KEY) === 'board') ? 'board' : 'list';
+            return (window.localStorage.getItem(LAYOUT_KEY) === 'list') ? 'list' : 'board';
         } catch (error) {
-            return 'list';
+            return 'board';
         }
     }
 
@@ -57,6 +64,41 @@
         } catch (error) {
             // Private mode or a full store: the layout holds for this page.
         }
+    }
+
+    // Whether agent channels' tasks are shown with the rest: read with no
+    // argument, kept when set.
+    function agents(on) {
+        try {
+            if (on !== undefined) {
+                window.localStorage.setItem(AGENTS_KEY, on ? 'on' : 'off');
+            }
+
+            return window.localStorage.getItem(AGENTS_KEY) !== 'off';
+        } catch (error) {
+            // Private mode or a full store: the choice holds for this page.
+            return (on === undefined) ? true : !!on;
+        }
+    }
+
+    // The board's cards with what the same answer's list rows carry and a
+    // card does not: the open tasks it waits for ("Start anyway?") and its
+    // channel, where a dropped file is posted.
+    function withTasks(board, tasks) {
+        var rows = {};
+
+        (tasks || []).forEach(function (task) { rows[task.id] = task; });
+
+        ((board && board.columns) || []).forEach(function (column) {
+            (column.items || []).forEach(function (item) {
+                var row = rows[item.id] || {};
+
+                item.blocked_by = row.blocked_by || [];
+                item.channel_id = row.channel_id || 0;
+            });
+        });
+
+        return board;
     }
 
     // The bar's control: a segmented control of two icons, each named for
@@ -134,6 +176,7 @@
         window.PGWsChannelBoard.mountSource(pane, {
             picker: false,
             slots: true,
+            files: true,
             load: function () {
                 return options.read().then(function (board) {
                     columns = (board && board.columns) || [];
@@ -167,6 +210,8 @@
 
     window.PGWsMyTasksBoard = {
         control: control,
-        mount: mount
+        mount: mount,
+        withTasks: withTasks,
+        agents: agents
     };
 })();
