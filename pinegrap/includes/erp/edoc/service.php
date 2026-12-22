@@ -495,14 +495,7 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
     erp_tx_commit();
 
     // The PDF kept at issue shows the old date; the next one is the document.
-    if (function_exists('erp_archive_file') && function_exists('erp_archive_defer')) {
-        $kept = erp_archive_file('invoice', $invoice_id);
-        if ($kept !== null) {
-            db("DELETE FROM files WHERE id = '" . (int) $kept['id'] . "' AND erp_doc_type = 'invoice'");
-            @unlink($kept['path']);
-        }
-        erp_archive_defer('invoice', $invoice_id);
-    }
+    erp_archive_replace_invoice($invoice_id);
 
     if (function_exists('log_activity')) {
         log_activity(lang(array('string' => 'erp invoice ({var:1}) was moved from {var:2} to {var:3} before it went to the provider', 'vars' => array((string) $invoice['full_number'], $old, $today))), $_SESSION['sessionusername'] ?? '');

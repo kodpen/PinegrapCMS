@@ -45,3 +45,14 @@ function test_erp_archive_buyer_repair_replaces_the_kept_pdf()
 	pg_assert_true($replaced !== false, 'the kept PDF is replaced');
 	pg_assert_true(($replaced !== false) && ($replaced > $committed), 'once the repair is written');
 }
+
+// Move to today: with two copies kept, letting go of the newest alone brought
+// the older one back, and the invoice was handed out under its old date.
+function test_erp_archive_move_to_today_lets_go_of_every_kept_pdf()
+{
+	pg_assert_contains('erp_archive_replace_invoice($invoice_id)', erp_document_archive_test_body('includes/erp/edoc/service.php', 'erp_edoc_invoice_redate'), 'the kept PDF is replaced');
+
+	$body = erp_document_archive_test_body('includes/erp/archive.php', 'erp_archive_replace_invoice');
+	pg_assert_contains("foreach ((array) db_items(\"SELECT id, name FROM files WHERE erp_doc_type = 'invoice'", $body, 'every kept row of the invoice');
+	pg_assert_contains("erp_archive_defer('invoice'", $body, 'and a new copy is asked for');
+}
