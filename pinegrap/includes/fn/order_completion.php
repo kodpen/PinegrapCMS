@@ -1545,6 +1545,33 @@ function pg_order_receipt_order_id($properties, $session)
 }
 
 /**
+ * Whether a checkout sent with an empty cart is the order this session has
+ * just completed, sent once more (two requests at the same moment, or the old
+ * page sent again after Back): the form's own total is that order's. A form
+ * of another cart, emptied since, is not. Pure.
+ *
+ * @param array|false|null $order  the completed order's row: status, total
+ *                                 (minor units)
+ * @param array            $totals the form's total and total_with_surcharge
+ *                                 (major units)
+ * @return bool
+ */
+function pg_order_sent_again($order, $totals)
+{
+    if (!is_array($order) || !in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)) {
+        return false;
+    }
+
+    foreach ((array) $totals as $total) {
+        if (is_numeric($total) && ((int) round($total * 100) === (int) $order['total'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A receipt's shipping description: the method's name, the requested
  * arrival date and the method's description, the empty ones left out, joined
  * by "; ". Pure.
