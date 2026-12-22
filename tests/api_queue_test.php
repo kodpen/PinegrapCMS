@@ -128,6 +128,22 @@ function test_api_queue_event_payload()
 	pg_assert_same(0, $waiting['desk_id']);
 }
 
+// Call next that called nobody: the desk as it stands now says why. Another
+// call may have taken the desk between the first look and the call, and that
+// is not "nobody waiting".
+function test_api_queue_call_refusal()
+{
+	$desk = array('id' => 3, 'user_id' => 4);
+	$open = array('state' => 'open', 'user_id' => '4');
+
+	pg_assert_same('desk_busy', api_queue_call_refusal($open, $desk, true, true)[0], 'a second click: someone was just called here');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(array('state' => 'closed', 'user_id' => '0'), $desk, false, true)[0], 'closed meanwhile');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(array('state' => 'paused', 'user_id' => '4'), $desk, false, true)[0], 'paused meanwhile');
+	pg_assert_same('desk_not_open', api_queue_call_refusal(null, $desk, false, true)[0], 'removed meanwhile');
+	pg_assert_same('nobody_waiting', api_queue_call_refusal($open, $desk, false, false)[0], 'the last one was called elsewhere');
+	pg_assert_same('desk_busy', api_queue_call_refusal($open, $desk, false, true)[0], 'people wait: another call holds the desk');
+}
+
 function test_api_queue_routes()
 {
 	$routes = array();
