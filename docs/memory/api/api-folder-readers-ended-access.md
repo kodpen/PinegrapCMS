@@ -1,6 +1,6 @@
 ---
 name: api-folder-readers-ended-access
-description: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #NNNN)
+description: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #17968)
 ---
 
 ## What does the reader list answer?
