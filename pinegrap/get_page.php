@@ -655,7 +655,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_link = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($page_name));
 	}
 	// if this is a form list view, calendar view, catalog, catalog detail, or order form, and if it is public then continue
-	if ((($page_type == 'form list view') || ($page_type == 'calendar view') || ($page_type == 'catalog') || ($page_type == 'catalog detail') || ($page_type == 'order form')) && ($access_control_type == 'public'))
+	// (an order form has no feed while the shop is switched off)
+	if ((($page_type == 'form list view') || ($page_type == 'calendar view') || ($page_type == 'catalog') || ($page_type == 'catalog detail') || ($page_type == 'order form')) && ($access_control_type == 'public') && !pg_shop_off_page_feed($page_type))
 	{
 		// if this is a catalog, catalog detail, or order form, then do things that are required by those page types
 		if (($page_type == 'catalog') || ($page_type == 'catalog detail') || ($page_type == 'order form'))

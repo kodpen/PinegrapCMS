@@ -81,6 +81,20 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
 }
 
 /**
+ * Whether a classic page has no feed because the shop is switched off: the
+ * Order Form page's feed lists the products the page sells. Pure with $on
+ * given.
+ *
+ * @param string    $page_type the page's type
+ * @param bool|null $on        null reads the site's switch
+ * @return bool
+ */
+function pg_shop_off_page_feed($page_type, $on = null)
+{
+    return ((string) $page_type === 'order form') && pg_shop_off($on);
+}
+
+/**
  * Ends the request with an error screen while the shop is switched off.
  *
  * @return void
