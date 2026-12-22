@@ -157,7 +157,7 @@ function pg_user_form_reset_password_button()
  * @param string $note  The sentence beside a locked Delete, not escaped
  * @return string
  */
-function pg_user_form_delete_button($allow_delete, $note = '')
+function pg_user_form_delete_button($allow_delete, $note = '', $left = '')
 {
     $label = '<i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string' => 'Delete')) . '</span>';
 
@@ -167,7 +167,7 @@ function pg_user_form_delete_button($allow_delete, $note = '')
     }
 
     return '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="'
-        . h(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('user'))))) . '">' . $label . '</button>';
+        . h(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('user')))) . (($left !== '') ? ' ' . $left : '')) . '">' . $label . '</button>';
 }
 
 /**

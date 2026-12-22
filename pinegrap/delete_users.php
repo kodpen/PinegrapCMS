@@ -43,7 +43,9 @@ if ($user_ids === null) {
 
 // if at least one user was selected
 if ($user_ids) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
     $number_of_users = 0;
+    $left_behind = array();
 
     foreach ($user_ids as $user_id) {
         // get user's role so that we can determine if this logged-in user has access to delete this user
@@ -75,6 +77,7 @@ if ($user_ids) {
             // administrator cannot sign in, so it does not count as another
             // one. Asked per user, after the deletions before it.
             if (($user_role != 0) || !pg_user_is_last_admin($user_id)) {
+                $left_behind[] = pg_user_left_behind($user_id);
                 pg_user_delete($user_id, (int) $user['id']);
 
                 $number_of_users++;
@@ -93,6 +96,12 @@ if ($user_ids) {
 
         log_activity($users_deleted_text, $_SESSION['sessionusername']);
         $liveform_view_users->add_notice($users_deleted_text);
+
+        $left_behind_text = pg_user_left_behind_text(pg_user_left_behind_sum($left_behind));
+
+        if ($left_behind_text !== '') {
+            $liveform_view_users->add_notice(h($left_behind_text));
+        }
     }
 }
 

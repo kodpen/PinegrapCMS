@@ -10393,6 +10393,7 @@
     "application": "basvuru",
     "application access, connected accounts, oauth, marketplaces, workspace settings, integration": "application access, connected accounts, oauth, marketplaces, workspace settings, workspace, integration, uygulama erişimi, bağlı hesaplar, pazaryerleri, çalışma alanı ayarları, çalışma alanı, entegrasyon",
     "application icon chosen": "uygulama simgesi seçildi",
+    "application keys that stop working: {var:1}": "çalışmayı bırakacak uygulama anahtarları: {var:1}",
     "application, admission, status, place, my applications": "başvuru, ön kayıt, durum, kontenjan, başvurularım",
     "application, answer, how long": "başvuru, yanıt, ne kadar sürer",
     "application, crew call, interview, trial day, status": "başvuru, ekip ilanı, görüşme, deneme günü, durum",

@@ -7282,6 +7282,7 @@
     "scheduled action “{var:1}” was created in the Workspace": "Çalışma Alanı'nda “{var:1}” programlanmış işlemi oluşturuldu",
     "scheduled action “{var:1}”: {var:2}": "“{var:1}” programlanmış işlemi: {var:2}",
     "scheduled for {var:1}": "{var:1} için planlandı",
+    "scheduled messages and actions that will not run: {var:1}": "çalışmayacak zamanlanmış mesaj ve işlemler: {var:1}",
     "scheduled to go live": "yayına alınması planlandı",
     "school tour, open day, visit, free time, book online, admissions office": "okul turu, tanıtım günü, ziyaret, boş saat, çevrimiçi randevu, kayıt ofisi",
     "school trip, booking, class": "okul gezisi, rezervasyon, sınıf",

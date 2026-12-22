@@ -495,7 +495,10 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
+    // The question names what stops or stays closed with the account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note,
+        $allow_delete ? pg_user_left_behind_text(pg_user_left_behind($id)) : '');
 
     $output_password_hint_field = "";
 

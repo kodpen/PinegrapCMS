@@ -14372,6 +14372,7 @@
     "table {var:1} was already renamed to {var:2}": "{var:1} tablosu zaten {var:2} olarak yeniden adlandırılmış",
     "table, reservation, walk in, group, party": "masa, rezervasyon, rezervasyonsuz, grup, parti",
     "tables": "tablo",
+    "tables nobody can open any more: {var:1}": "artık kimsenin açamayacağı tablolar: {var:1}",
     "tag": "etiket",
     "tag, hashtag, find, posts, explore": "etiket, hashtag, bul, gönderiler, keşfet",
     "tag-cloud": "etiket-bulutu",

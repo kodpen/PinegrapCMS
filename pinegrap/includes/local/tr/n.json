@@ -4522,6 +4522,7 @@
     "note": "not",
     "notebooks": "defterler",
     "notebooks, tags, getting started": "defterler, etiketler, başlarken",
+    "notes nobody else can open: {var:1}": "başka kimsenin açamayacağı notlar: {var:1}",
     "nothing": "hiçbiri",
     "nothing happens": "hiçbir şey olmaz",
     "nothing ignored": "yok sayılan yok",
