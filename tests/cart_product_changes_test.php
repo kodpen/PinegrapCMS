@@ -127,3 +127,16 @@ function test_cart_product_changes_payment_return_keeps_the_lines()
 	pg_assert_same(2, substr_count($checks, 'foreach ($payment_returned ? array() : $products as $product) {'), 'gone lines stay, no required product is added');
 	pg_assert_contains("if (!\$payment_returned) {\n        check_quantity(\$liveform);", $checks, 'quantities stay');
 }
+
+// A product switched to "shippable" after it was added stayed on a line that
+// goes to nobody: the order was placed with no address and no shipping.
+function test_cart_product_changes_line_needs_recipient()
+{
+	pg_assert_same(true, pg_cart_line_needs_recipient(true, '1', '0'), 'ships now, goes to nobody');
+	pg_assert_same(false, pg_cart_line_needs_recipient(true, '1', '9'), 'has a recipient');
+	pg_assert_same(false, pg_cart_line_needs_recipient(true, '0', '0'), 'does not ship');
+	pg_assert_same(false, pg_cart_line_needs_recipient(false, '1', '0'), 'shipping is off');
+
+	$prices = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function update_order_item_prices()', "\n}\n");
+	pg_assert_contains('pg_cart_line_give_recipient(', $prices, 'given when the cart is priced');
+}

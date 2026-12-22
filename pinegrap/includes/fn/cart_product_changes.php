@@ -129,3 +129,33 @@ function pg_required_product_error($name)
 {
     return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
 }
+
+/**
+ * Whether a cart line has to be given a recipient: shipping is on, its
+ * product ships and the line goes to nobody, because the product did not
+ * ship when it was added. Pure.
+ *
+ * @param bool       $shipping   ECOMMERCE_SHIPPING
+ * @param int|string $shippable  products.shippable
+ * @param int|string $ship_to_id order_items.ship_to_id
+ * @return bool
+ */
+function pg_cart_line_needs_recipient($shipping, $shippable, $ship_to_id)
+{
+    return $shipping && ((int) $shippable === 1) && ((int) $ship_to_id === 0);
+}
+
+/**
+ * Gives a line that goes to nobody the recipient an add to cart without a
+ * name gets. The recipient's shipping has to be chosen again: what it holds
+ * has changed.
+ *
+ * @param int $order_item_id
+ * @return void
+ */
+function pg_cart_line_give_recipient($order_item_id)
+{
+    $ship_to_id = (int) create_or_get_ship_to('', '');
+    db_q("UPDATE order_items SET ship_to_id = ? WHERE id = ?", array($ship_to_id, (int) $order_item_id));
+    db_q("UPDATE ship_tos SET complete = 0 WHERE id = ?", array($ship_to_id));
+}

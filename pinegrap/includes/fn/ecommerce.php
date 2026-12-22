@@ -2882,7 +2882,11 @@ function update_order_item_prices()
 
                 order_items.product_name,
 
+                order_items.ship_to_id,
+
                 products.short_description,
+
+                products.shippable,
 
                 products.id as product_id,
 
@@ -2910,6 +2914,11 @@ function update_order_item_prices()
         // If a product was found for the order item and the product is enabled,
         // then continue to determine if price needs to be updated.
         if (($order_items[$key]['product_id']) && ($order_items[$key]['product_enabled'] == 1)) {
+            // A product that started to ship after it was added needs a
+            // recipient, or the order is placed with no address and no shipping.
+            if (pg_cart_line_needs_recipient(ECOMMERCE_SHIPPING == true, $order_items[$key]['shippable'], $order_items[$key]['ship_to_id'])) {
+                pg_cart_line_give_recipient($order_items[$key]['id']);
+            }
             // if order item was not modified by a special offer and order item is not a donation, update order item price
             if (($order_items[$key]['offer_id'] == 0) && ($order_items[$key]['product_selection_type'] != 'donation')) {
                 // A member's agreed price is in base and spent at the
