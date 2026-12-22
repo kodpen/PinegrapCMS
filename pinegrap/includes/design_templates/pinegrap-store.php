@@ -301,7 +301,7 @@ $header = function () use ($el, $link, $icon, $span, $image, $categories, $categ
         $el('nav', 'navbar navbar-expand-lg py-0 border-top', lang('Category Bar'), array(
             $el('div', 'container', lang('Category Bar Container'), array(
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav w-100 gap-lg-2', lang('Nav Menu'), $items),
+                    $el('ul', 'navbar-nav flex-lg-wrap w-100 gap-lg-2', lang('Nav Menu'), $items),
                 ), array('id' => 'ps-nav')),
             )),
         ), array('smartActive' => true)),
@@ -3244,7 +3244,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
