@@ -92,7 +92,10 @@ $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
 $card = '';
 $scripts = '';
 
-if ($error !== '') {
+// Only over the form it is about: a second press of Sign and accept finds the
+// link used by the first, and the refusal stood above the thanks. A link that
+// takes no signature any more says so itself below.
+if (($error !== '') && ($state === 'open')) {
     $card .= '<div class="alert theme-warning py-3" role="alert">' . h($error) . '</div>';
 }
 

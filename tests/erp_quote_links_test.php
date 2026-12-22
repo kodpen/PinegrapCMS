@@ -331,3 +331,14 @@ function test_erp_quote_signing_an_empty_pad()
 	pg_assert_true(strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") !== false
 		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, '$stored = erp_quote_panel_sign('), 'Edit Sales Quote');
 }
+
+// Sign and accept pressed twice: the second request finds the link used by
+// the first, and the page thanks the customer without a refusal above it.
+// Once the link takes no signature the state's own sentence is the answer.
+function test_erp_quote_page_shows_an_error_only_over_the_form()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
+
+	pg_assert_contains("if ((\$error !== '') && (\$state === 'open')) {", $page);
+	pg_assert_same(1, substr_count($page, "h(\$error)"), 'drawn in that one place');
+}
