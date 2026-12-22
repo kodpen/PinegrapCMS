@@ -682,9 +682,12 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
  *
  * @param  int      $ship_to_id
  * @param  string[] $numbers the numbers to keep
+ * @param  string[]|null $shown the numbers the caller's screen had shown:
+ *                          only these may be removed, so a parcel recorded
+ *                          since stays; null for every number
  * @return int rows removed
  */
-function pg_shipment_prune($ship_to_id, $numbers)
+function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
 {
     $ship_to_id = (int) $ship_to_id;
 
@@ -702,6 +705,27 @@ function pg_shipment_prune($ship_to_id, $numbers)
             $keep .= " AND (number != '" . e($number) . "')";
         }
 
+    }
+
+    if ($shown !== null) {
+
+        $only = array();
+
+        foreach ((array) $shown as $number) {
+
+            $number = pg_shipment_number_clean($number);
+
+            if ($number !== '') {
+                $only[] = "'" . e($number) . "'";
+            }
+
+        }
+
+        if (!$only) {
+            return 0;
+        }
+
+        $keep .= " AND (number IN (" . implode(', ', $only) . "))";
     }
 
     db("DELETE FROM shipping_tracking_numbers WHERE (ship_to_id = '" . $ship_to_id . "')" . $keep);

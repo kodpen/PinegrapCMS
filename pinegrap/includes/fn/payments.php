@@ -2223,6 +2223,29 @@ function pg_payment_refund_locks_release(array $names)
 }
 
 /**
+ * Why a refund is refused when the order's refunded amount is no longer the
+ * one its screen showed, or ''. Asked under the order's payment refund lock,
+ * so the amount read cannot move before the refund is written.
+ *
+ * @param mixed $was   the refunded amount posted (minor units), null when the
+ *                     form carried none
+ * @param array $order the orders row now
+ * @return string plain text
+ */
+function pg_order_refund_moved_error($was, array $order)
+{
+    $now = (int) round((float) ($order['refunded_amount'] ?? 0));
+
+    if (!is_scalar($was) || (preg_match('/^\d{1,18}$/', (string) $was) !== 1) || ((int) $was === $now)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} was refunded on this order after you opened this screen, so this refund was not made. Check what is left and refund again if it is still due.',
+        'vars'   => array(pg_order_money($order, max(0, $now - (int) $was)))));
+}
+
+/**
  * The refunded_amount value that adds a refund to an order's refunded total.
  * It adds to the column rather than writing a total read earlier: a return or
  * a store credit refund recorded while the payment service was answering adds
