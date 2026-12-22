@@ -143,3 +143,23 @@ function test_lang_pack_french_typed_values_stay_english()
 		}
 	}
 }
+
+// Keys whose English has a second meaning: the French is the one the panel
+// shows them for.
+function test_lang_pack_french_words_of_the_screen_that_shows_them()
+{
+	$wording = lang_pack_french_test_wording();
+	$expected = array(
+		'Return Visit'            => 'Visite de retour',   // a visitor's, not a check-up
+		'Came back'               => 'Personnes revenues', // "Revenus" reads as income
+		'No box'                  => 'Aucune boîte mail',  // the settings' mailboxes, not a flow's box
+		'Talk with a guest'       => 'Échanger avec un invité',
+		'With code'               => 'Avec code',
+		'Outline view'            => 'Vue en plan',
+		'From {var:1} to {var:2}' => 'Du {var:1} au {var:2}', // both are dates
+	);
+
+	foreach ($expected as $key => $french) {
+		pg_assert_same($french, $wording[$key] ?? null, $key);
+	}
+}

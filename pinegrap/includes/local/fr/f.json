@@ -2658,7 +2658,7 @@
     "From your location you would be sent to {var:1}.": "De votre emplacement, vous seriez envoyé vers {var:1}.",
     "From your proofs to your photos": "De vos épreuves à vos photos",
     "From {var:1}": "À partir du {var:1}",
-    "From {var:1} to {var:2}": "De {var:1} à {var:2}",
+    "From {var:1} to {var:2}": "Du {var:1} au {var:2}",
     "From {var:1} to {var:2}, or from {var:3} to {var:4}.": "De {var:1} à {var:2}, ou de {var:3} à {var:4}.",
     "From {var:1} to {var:2}.": "De {var:1} à {var:2}.",
     "From {var:1} · {var:2} of {var:3} sent today": "De {var:1} · {var:2} sur {var:3} envoyés aujourd’hui",
