@@ -618,6 +618,37 @@ function pg_sign_in_step_state($record, $lifetime, $now)
 }
 
 /**
+ * Whether a waiting sign-in may no longer be finished: the account was
+ * deleted or disabled, or its password was replaced after the one that opened
+ * the record was accepted. Without it a password an administrator has just
+ * reset still opened the account for whoever had typed it. Pure.
+ *
+ * @param array|null $account the user row, null for a deleted account
+ * @param int        $since   when the record was made
+ * @return bool
+ */
+function pg_sign_in_step_refused($account, $since)
+{
+    return !is_array($account)
+        || pg_user_is_disabled($account)
+        || ((int) ($account['user_password_changed_at'] ?? 0) > (int) $since);
+}
+
+/**
+ * pg_sign_in_step_refused() on the account of a waiting record as it is now.
+ *
+ * @param array $record user_id and time of the record
+ * @return bool
+ */
+function pg_sign_in_step_account_refused($record)
+{
+    // Every column: the two asked for may not exist before the upgrade.
+    $account = db_item("SELECT * FROM user WHERE user_id = '" . (int) ($record['user_id'] ?? 0) . "'");
+
+    return pg_sign_in_step_refused((is_array($account) && isset($account['user_id'])) ? $account : null, (int) ($record['time'] ?? 0));
+}
+
+/**
  * The sign-in screen a second step started on, from a fixed list.
  *
  * @param mixed $origin

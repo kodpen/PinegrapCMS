@@ -85,6 +85,21 @@ $origin = pg_mfa_origin_screen($pending['origin'] ?? '');
 
 $back_url = URL_SCHEME . HOSTNAME . pg_mfa_back_path($origin, $send_to, $pending['return_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/');
 
+// The account was disabled or deleted, or its password replaced, since the
+// password that opened this step was accepted: refused before a code is read
+// or a new authenticator is tied to the account, with the sign-in screen's one
+// answer, which names no account state.
+if (pg_sign_in_step_account_refused($pending)) {
+    pg_mfa_pending_clear();
+
+    list($refused_form) = pg_mfa_origin_form($origin);
+    $refused_liveform = new liveform($refused_form);
+    $refused_liveform->mark_error('', pg_login_refused_message());
+
+    header('Location: ' . $back_url);
+    exit();
+}
+
 // Complete the sign-in the way the sign-in flows do once nothing more is
 // owed: device limit (told the second step is done), device token, session,
 // order. send_user_to_login_home() reads send_to from the request; every form
