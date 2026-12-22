@@ -155,6 +155,11 @@ if (!isset($_POST['submit'])) {
         }
     }
 
+    // The address also becomes the account's e-mail: one longer than its
+    // column would be cut to another address, and the member could no longer
+    // sign in with the one typed.
+    pg_member_text_lengths($liveform, array('first_name' => 'first_name', 'last_name' => 'last_name', 'email' => 'email_address'));
+
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.

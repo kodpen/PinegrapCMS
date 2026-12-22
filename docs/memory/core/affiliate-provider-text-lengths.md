@@ -13,6 +13,9 @@ module: signin
 - Only opening an account is refused. An account already connected still signs in, and Connect works: `user_identities.email` holds 255 characters.
 - On the membership hand-over the form itself refuses the address (`pg_member_activate()`).
 
+## What was the symptom?
+- An address of 101 characters was cut to 100 without an error on both paths (the session is not strict): the account stood under `…example.or`, no mail reached the person and they could not sign in with the address they typed (#18219).
+
 ## Why is a provider's name shortened and not refused?
 - The person cannot change it on this site's screen, and a shortened name locks nobody out. `pg_signin_names()` cuts each part at 50 letters, the width of `contacts.first_name` and `last_name`, and leaves no space at the cut.
 

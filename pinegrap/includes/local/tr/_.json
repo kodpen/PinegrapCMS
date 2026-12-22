@@ -2653,6 +2653,7 @@
     "{var:1} sign-in refused for an unknown account ({var:2})": "{var:1} ile giriş bilinmeyen bir hesap için reddedildi ({var:2})",
     "{var:1} sign-in refused for an unknown account without a verified e-mail address ({var:2})": "{var:1} ile giriş, doğrulanmış e-posta adresi olmayan bilinmeyen bir hesap için reddedildi ({var:2})",
     "{var:1} sign-in refused: the account with the address {var:2} is connected to another {var:1} account": "{var:1} girişi reddedildi: {var:2} adresli hesap başka bir {var:1} hesabına bağlı",
+    "{var:1} sign-in refused: the e-mail address is too long to open an account with ({var:2})": "{var:1} ile giriş reddedildi: e-posta adresi hesap açmak için çok uzun ({var:2})",
     "{var:1} sign-in refused: {var:2}": "{var:1} ile giriş reddedildi: {var:2}",
     "{var:1} sign-in refused: {var:2} differs from the address of an existing account only in accents or similar letters, so it was not tied to that account": "{var:1} girişi reddedildi: {var:2} adresi mevcut bir hesabın adresinden yalnızca aksanlı ya da benzer harflerle ayrılıyor, bu yüzden o hesaba bağlanmadı",
     "{var:1} sign-in removed the password, the pending password link, the passkeys, the two-step sign-in, the links to other sign-in providers and the other sessions of the account with the e-mail address {var:2}": "{var:1} girişi, {var:2} e-posta adresli hesabın parolasını, bekleyen parola bağlantısını, geçiş anahtarlarını, iki adımlı girişini, diğer giriş sağlayıcılarıyla bağlantılarını ve diğer oturumlarını kaldırdı",
