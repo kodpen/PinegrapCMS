@@ -464,7 +464,8 @@ if (!$_POST) {
         $stored_properties = ($page_type_properties[$page_type] ?? null) ?: array();
 
         $opened_values += array('type' => $page_type, 'layout_type' => ($layout_type == 'custom') ? 'custom' : 'system')
-            + pg_page_form_type_stored_fields($page_type, $page_id, $stored_properties);
+            + pg_page_form_type_stored_fields($page_type, $page_id, $stored_properties)
+            + array_map('json_encode', pg_page_form_type_groups($page_type, $page_id, $user));
 
         $output_edit_custom_form = '';
         $output_layout_buttons = '';
@@ -1515,6 +1516,7 @@ if (!$_POST) {
 
         if (!$type_moved && pg_page_form_unmoved($_POST, 'type') && check_for_page_type_properties($current_page_type)) {
             $current_type_fields = pg_page_form_type_stored_fields($current_page_type, $page_id, get_page_type_properties($page_id, $current_page_type) ?: array());
+            $_POST = pg_page_form_keep_groups($_POST, pg_page_form_type_groups($current_page_type, $page_id, $user));
         }
 
         $posted_texts = array('page_title' => $_POST['title'] ?? '', 'page_meta_description' => $_POST['meta_description'] ?? '');

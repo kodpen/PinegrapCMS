@@ -72758,6 +72758,7 @@ const StyleDesigner = (function () {
         }
         if (!show || _sdPageType.pageId !== p.page_id) {
             _sdPageType.pageId = 0;
+            box.inert = false;
             box.innerHTML = '';
             _sdPageTypeLinks([]);
             var status = document.getElementById('sd-page-type-status');
@@ -72768,17 +72769,20 @@ const StyleDesigner = (function () {
         if (show && btn.classList.contains('active')) _sdPageTypeLoad();
     }
 
-    function _sdPageTypeLoad() {
+    // again: the fields just saved stay on screen until the fresh ones come,
+    // and the pressed button keeps the focus.
+    function _sdPageTypeLoad(again) {
         var p = _pgActivePage();
         var box = document.getElementById('sd-page-type-fields');
         var save = document.getElementById('sd-page-type-save');
         if (!box || !_sdPageTypeShown(p) || _sdPageType.pageId === p.page_id) return;
         _sdPageType.pageId = p.page_id;
         _sdPageType.pageType = '';
-        box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
-        if (save) save.disabled = true;
+        if (!again) box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
+        if (save && !again) save.disabled = true;
         var failed = function (message) {
             if (_sdPageType.pageId !== p.page_id) return;
+            box.inert = false;
             box.innerHTML = '<div class="alert theme-info py-3 px-5 small mb-0">' + esc(message || _sdT('Network error')) + '</div>';
         };
         fetch(_sdPageTypeUrl(p.page_id), { credentials: 'same-origin',
@@ -72787,6 +72791,7 @@ const StyleDesigner = (function () {
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
                 if (!data || !data.ok) { failed(data && data.message); return; }
+                box.inert = false;
                 _sdPageType.pageType = String(data.page_type || '');
                 var name = document.getElementById('sd-page-type-name');
                 if (name) name.textContent = data.page_type_name || p.page_type;
@@ -72849,6 +72854,8 @@ const StyleDesigner = (function () {
             }
             body.append(el.name, el.value);
         });
+        // Nothing is typed into fields the save is about to draw again.
+        box.inert = true;
         _sdPageType.busy = true;
         _sdButtonBusy(save, true);
         if (status) status.textContent = '';
@@ -72857,7 +72864,9 @@ const StyleDesigner = (function () {
             _sdButtonBusy(save, false);
             save.disabled = !_collab.mayEdit;
             if (status) status.textContent = message || (ok ? _sdT('Saved.') : _sdT('Network error'));
-            if (!ok) sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
+            if (ok) return;
+            box.inert = false;
+            sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
         };
         fetch(_sdPageTypeUrl(p.page_id), { method: 'POST', body: body, credentials: 'same-origin',
                                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
@@ -72869,10 +72878,13 @@ const StyleDesigner = (function () {
                 if (ok && data.warnings && data.warnings.length) sdToast(esc(data.warnings.join(' ')), 'warning', 8000);
                 if (ok) _sdPageTypeLinks(data.links);
                 done(ok, data && data.message);
-                // The type changed elsewhere: draw the new type's fields.
-                if (data && data.type_changed && _sdPageType.pageId === p.page_id) {
+                // Saved: the fields carry the values they were drawn with
+                // ("_was"), so they are drawn again as stored now. The type
+                // changed elsewhere: draw the new type's fields.
+                if (data && (ok || data.type_changed) && _sdPageType.pageId === p.page_id) {
                     _sdPageType.pageId = 0;
-                    _sdPageTypeLoad();
+                    if (ok) _sdPageTypeLoad(true);
+                    else _sdPageTypeLoad();
                 }
             })
             .catch(function () { done(false, ''); });
