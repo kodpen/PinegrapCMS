@@ -7288,13 +7288,40 @@ function pg_cf_quiz_score($fields, $values, $hidden = array())
  */
 function pg_cf_quiz_right($field, $given)
 {
+    // The designer stores a date as it was typed.
+    $answer = prepare_form_data_for_input(trim((string) $field['quiz_answer']), $field['type']);
+
     foreach (is_array($given) ? $given : array($given) as $value) {
-        if (mb_strtolower((string) prepare_form_data_for_input($value, $field['type'])) == mb_strtolower((string) $field['quiz_answer'])) {
+        if (pg_cf_quiz_same(prepare_form_data_for_input($value, $field['type']), $answer)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether two answers are the same words: letter case and spaces aside,
+ * numbers by value. The case is read by the default rules and by the
+ * Turkish ones (I is a capital ı, İ a capital i), as the answer's language
+ * is not known. Pure.
+ *
+ * @param string $a
+ * @param string $b
+ * @return bool
+ */
+function pg_cf_quiz_same($a, $b)
+{
+    $default = array();
+    $turkish = array();
+
+    foreach (array($a, $b) as $text) {
+        $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
+        $default[] = str_replace("\u{0307}", '', mb_strtolower($text, 'UTF-8'));
+        $turkish[] = mb_strtolower(strtr($text, array('I' => "\u{0131}", "\u{0130}" => 'i')), 'UTF-8');
+    }
+
+    return ($default[0] == $default[1]) || ($turkish[0] === $turkish[1]);
 }
 
 /**

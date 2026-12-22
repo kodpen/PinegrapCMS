@@ -97,3 +97,27 @@ function test_form_quiz_a_form_finished_later_is_scored_from_its_stored_answers(
 	$api = _test_quiz_source('includes/api/resources/forms.php');
 	pg_assert_same(2, substr_count($api, 'pg_cf_quiz_rescore('), 'a record the API completes or makes');
 }
+
+// "İstanbul" lowered by the default rules is "i̇stanbul" with a combining dot,
+// "IRMAK" is "irmak": neither met what a visitor types.
+function test_form_quiz_an_answer_is_read_in_turkish_letters_too()
+{
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'İstanbul'), 'istanbul'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'İstanbul'), 'Istanbul'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'istanbul'), 'İSTANBUL'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'ırmak'), 'IRMAK'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Ireland'), 'ireland'), 'the default rules still hold');
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'kapı'), 'kapi'), 'another letter is another word');
+}
+
+// The Correct Answer box keeps a space typed after the word, the site's form
+// trims what the visitor types; the designer keeps a date as it was typed.
+function test_form_quiz_spaces_and_a_date_typed_the_site_way_do_not_fail_an_answer()
+{
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Vince Young '), 'vince  young'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, '1/4/2006', 'date'), '1/4/2006'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, '2006-01-04', 'date'), '2006-01-04'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, '14:30', 'time'), '14:30'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, '5'), '5.0'), 'a number is its value, as before');
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Vince Young'), 'VinceYoung'));
+}
