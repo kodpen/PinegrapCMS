@@ -255,7 +255,7 @@ function test_workspace_message_ref_js_copy_and_paste_wiring()
 
 	pg_assert_true(($selection !== false) && ($ref !== false) && ($selection < $ref), 'selected words take the link first');
 	pg_assert_contains("this.replaceTyped(0, { token: '<#message:' + ref + '>', shown: t('mr_label', ref), icon: 'bi-chat-quote' });", $editor, 'the chip');
-	pg_assert_contains("((type === 'message') && shown)", workspace_message_ref_js_test_editor_function('chipNode'), 'the chip reads as the channel draws it');
+	pg_assert_contains("((token.slice(2, 10) === 'message:') && shown)", workspace_message_ref_js_test_editor_function('tagWords'), 'the chip reads as the channel draws it');
 
 	$strings = ws_message_ref_js_strings();
 	pg_assert_same(lang('Copy as reference'), $strings['mr_copy']);

@@ -23,7 +23,7 @@ description: The "/" list in groups and by channel, the command gate (where: cha
 
 ## What does a command typed as a reply do?
 - `ws_command_acts_on_reply()`: a reply (`parent_id`) and nothing after the name. Then `ws_command_answered_message()` reads the answered message: this channel, not deleted, readable; else "That message could not be found.".
-- /task: the task is made of that message, as its menu's "Make a task of it" does: the title its plain line (`ws_plain_line()`, 200 characters), the description its text only when it is the writer's own. The preview and Create stay as they are; the composer sends `parent_id` again with the confirmation.
+- /task: the task is made of that message, close to its menu's "Make a task of it": the title its plain line (`ws_plain_line()`, 200 characters), the description its text only when it is the writer's own (the menu fills it from anybody's message, `task-from-message.md`). The preview and Create stay as they are; the composer sends `parent_id` again with the confirmation.
 - /decision, /note: `ws_message_mark()` marks it, with that function's refusals, as "Mark as a decision" / "Mark as a channel note".
 - With a text, or without a reply, all three do as before.
 
