@@ -1054,33 +1054,36 @@ function erp_contact_summary($contact_id)
 /**
  * Contacts matching what was typed, for the account form's search box.
  *
- * Name, company and e-mail address are searched; each hit says which account
- * it is already linked to, so the form can say so before the operator picks
- * a contact that belongs to another card.
+ * Names and companies are searched, and e-mail addresses too when $scope is
+ * 'all'; each hit says which account it is already linked to, so the form can
+ * say so before the operator picks a contact that belongs to another card.
  *
  * @param string $query
  * @param int    $limit
- * @return array  Rows: id, name, company, email, city, account_id
+ * @param string $scope  erp_contact_search_scope()
+ * @return array  Rows: id, name, company, account_id; with 'all' also email, city
  */
-function erp_contact_search($query, $limit = 15)
+function erp_contact_search($query, $limit = 15, $scope = 'names')
 {
     $query = trim((string) $query);
 
-    if ($query === '') {
+    if (($query === '') || ($scope === 'none')) {
         return array();
     }
+
+    $all = ($scope === 'all');
 
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.business_city, c.business_state, c.business_country,
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
-            OR c.company LIKE '%" . $like . "%'
-            OR c.email_address LIKE '%" . $like . "%'
+            OR c.company LIKE '%" . $like . "%'"
+            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
@@ -1089,19 +1092,54 @@ function erp_contact_search($query, $limit = 15)
     foreach ($rows as $row) {
         $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
         $company = trim((string) $row['company']);
-        $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
 
-        $results[] = array(
+        $result = array(
             'id' => (int) $row['id'],
             'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . (int) $row['id'])),
             'company' => $company,
-            'email' => trim((string) $row['email_address']),
-            'city' => $place['city'],
             'account_id' => (int) $row['account_id'],
         );
+
+        if ($all) {
+            $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
+            $result['email'] = trim((string) $row['email_address']);
+            $result['city'] = $place['city'];
+        }
+
+        $results[] = $result;
     }
 
     return $results;
+}
+
+/**
+ * What a viewer may search among the contacts from the ERP. Every ERP place
+ * that searches or lists contacts asks this.
+ *
+ * all    with the contacts right (validate_contacts_access()): names,
+ *        companies and e-mail addresses, answered with the details
+ * names  an ERP clerk without it: names and companies, nothing else
+ * none   the read-only accountant, who cannot link a contact, and anybody
+ *        without the ERP right
+ *
+ * @param array|null $user  validate_user() row, or null for the viewer
+ * @return string  'all', 'names' or 'none'
+ */
+function erp_contact_search_scope($user = null)
+{
+    if ($user === null) {
+        $user = validate_user();
+    }
+
+    if ((int) $user['role'] < 3) {
+        return 'all';
+    }
+
+    if (empty($user['manage_erp']) || !empty($user['manage_erp_readonly'])) {
+        return 'none';
+    }
+
+    return validate_contacts_access($user, true) ? 'all' : 'names';
 }
 
 /**

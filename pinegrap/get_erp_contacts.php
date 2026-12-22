@@ -4,9 +4,11 @@
  *
  * ERP - contacts for the account form's search box, as JSON.
  *
- * ?q= is what was typed; name, company and e-mail address are searched. Each
- * hit says which account it is already linked to, so the form can grey out a
- * contact that belongs to another card.
+ * ?q= is what was typed. What is searched and answered follows the viewer's
+ * contacts right (erp_contact_search_scope()): names and companies without
+ * it, e-mail address and city too with it; the read-only accountant is
+ * refused. Each hit says which account it is already linked to, so the form
+ * can grey out a contact that belongs to another card.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -26,6 +28,15 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');
 header('Cache-Control: private, no-store');
 
-$results = erp_contact_search(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 15);
+$scope = erp_contact_search_scope($user);
+
+if ($scope === 'none') {
+    log_activity(lang('access denied to erp'), $_SESSION['sessionusername'] ?? '');
+    http_response_code(403);
+    echo json_encode(array('results' => array(), 'message' => lang('Access denied.')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+    exit();
+}
+
+$results = erp_contact_search(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 15, $scope);
 
 echo json_encode(array('results' => $results), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
