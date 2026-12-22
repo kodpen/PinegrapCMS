@@ -9,7 +9,7 @@ description: The task page's open description box stays with its words while a l
 - The words had the focus when the answer came: they keep it, at the caret; else the focus goes where the save asks (the label picker opens again).
 - "Save" and "Cancel" of a carried box work on `drawer.page`, the page drawn last; the one they were wired on holds an older task.
 - Why: before #17681 each of these closed the box and the words were gone without a question.
-- Not covered: a new status (the pill, "Start work", "Mark done") opens the task again through `setStatus()` of `workspace.js` and drops the box.
+- A new status (the pill, "Start work", "Mark done") and the "⋯" menu carry it too: `PGWsTaskRead.again()` reads the task and draws the page in place; `open()` of the drawer would drop the box.
 
 Tests: `tests/workspace_task_read_test.php`.
 

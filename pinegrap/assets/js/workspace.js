@@ -11343,12 +11343,14 @@
 
             self.startAnyway = false;
 
-            api('ws_task_status', { task_id: self.task.id, status: status, outcome: (outcome > 0) ? outcome : '', stage: (stage > 0) ? stage : '' }).then(function () {
-                toast(t('task_saved'), 'success');
-                self.open(self.task.id, null, self.onSaved);
+            var taskId = self.task.id;
+            var list = self.onSaved;
 
-                if (self.onSaved) {
-                    self.onSaved(self.task.id);
+            api('ws_task_status', { task_id: taskId, status: status, outcome: (outcome > 0) ? outcome : '', stage: (stage > 0) ? stage : '' }).then(function () {
+                toast(t('task_saved'), 'success');
+
+                if (!window.PGWsTaskRead.again(self, taskId, 'status') && list) {
+                    list(taskId);
                 }
             }).catch(fail);
         }
