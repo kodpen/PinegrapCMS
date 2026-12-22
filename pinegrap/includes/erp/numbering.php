@@ -54,6 +54,78 @@ function erp_series_input_valid($series)
 }
 
 /**
+ * Why an invoice series cannot be taken, '' when it can.
+ *
+ * Invoices and returns of one direction share a unique key (direction,
+ * series, number, issue_year), and each kind counts on its own row. A series
+ * that is new to one kind starts at 1, so where the other kind already holds
+ * numbers in it every document would be refused as a duplicate: PGF changed
+ * to PGFI after returns were written in PGFI, or PGFI changed to PGF after
+ * invoices were. Delivery notes, quotes and purchase orders have tables of
+ * their own.
+ *
+ * Only a kind whose series the change moves is judged, so the other settings
+ * can be saved while the series stays as it is.
+ *
+ * @param string        $series   the invoice series asked for
+ * @param string        $current  the one that is set
+ * @param callable|null $held     (direction, doc_type, series) => bool, whether
+ *                                such documents hold numbers there; the
+ *                                invoices table when not given
+ * @return string
+ */
+function erp_series_refusal($series, $current, $held = null)
+{
+    $series = trim((string) $series);
+
+    if ($series === '') {
+        return '';
+    }
+
+    $held = $held ?? 'erp_series_held';
+
+    foreach (array('sales', 'purchase') as $direction) {
+        $invoices = erp_invoice_series($direction, $series);
+        $invoices_now = erp_invoice_series($direction, trim((string) $current));
+        $returns = erp_return_series($invoices);
+
+        if ((strcasecmp($invoices, $invoices_now) !== 0) && $held($direction, 'return', $invoices)) {
+            return ($direction === 'sales')
+                ? lang(array('string' => 'Sales returns already hold numbers in the series {var:1}, so invoices cannot be numbered in it. Enter another invoice series.', 'vars' => array($invoices)))
+                : lang(array('string' => 'Purchase invoices would be numbered in the series {var:1}, but purchase returns already hold numbers in it. Enter another invoice series.', 'vars' => array($invoices)));
+        }
+
+        if ((strcasecmp($returns, erp_return_series($invoices_now)) !== 0) && $held($direction, 'invoice', $returns)) {
+            return ($direction === 'sales')
+                ? lang(array('string' => 'Sales returns would be numbered in the series {var:1}, but sales invoices already hold numbers in it. Enter another invoice series.', 'vars' => array($returns)))
+                : lang(array('string' => 'Purchase returns would be numbered in the series {var:1}, but purchase invoices already hold numbers in it. Enter another invoice series.', 'vars' => array($returns)));
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Whether invoices or returns of a direction hold numbers in a series. A
+ * cancelled document keeps its number and counts.
+ *
+ * @param string $direction  sales | purchase
+ * @param string $doc_type   invoice | return
+ * @param string $series
+ * @return bool
+ */
+function erp_series_held($direction, $doc_type, $series)
+{
+    $result = erp_query("SELECT id FROM erp_invoices
+        WHERE direction = '" . escape($direction) . "'
+          AND series = '" . escape($series) . "'
+          AND doc_type = '" . escape($doc_type) . "'
+        LIMIT 1");
+
+    return ($result !== false) && (mysqli_num_rows($result) > 0);
+}
+
+/**
  * The shapes a document number can take, keyed by the setting's value, each
  * with an example built on the given series.
  *
@@ -103,6 +175,34 @@ function erp_number_style()
 }
 
 /**
+ * What a failed statement on the series row tells the person: that the wait
+ * for another document's number ran out (1205) or was ended by the database
+ * (1213) and the save can be tried again, or the reason as it came.
+ *
+ * @param int    $errno
+ * @param string $error
+ * @return string
+ */
+function erp_number_error_text($errno, $error)
+{
+    if (in_array((int) $errno, array(1205, 1213), true)) {
+        return lang('Another document is still taking its number; try again in a moment. No number has been used.');
+    }
+
+    return (string) $error;
+}
+
+/**
+ * erp_number_error_text() for the statement that has just failed.
+ *
+ * @return string
+ */
+function erp_number_error()
+{
+    return erp_number_error_text(mysqli_errno(db::$con), erp_db_error());
+}
+
+/**
  * Take the next number in a series.
  *
  * Must be called inside a transaction: the row lock it takes lives only as long
@@ -148,20 +248,28 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
     if (erp_query("INSERT INTO erp_document_series (series, doc_kind, issue_year, last_number, prefix, padding)
         VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)
         ON DUPLICATE KEY UPDATE id = id") === false) {
-        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
+        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_number_error(), 'year' => $issue_year);
     }
 
-    $row = db_item("SELECT id, last_number, prefix, padding FROM erp_document_series
+    // db_item() would end the request when the wait for the row runs out,
+    // while the caller has to roll back and say why.
+    $result = erp_query("SELECT id, last_number, prefix, padding FROM erp_document_series
         WHERE series = '" . escape($series) . "'
           AND doc_kind = '" . escape($doc_kind) . "'
           AND issue_year = '" . $issue_year . "'
         LIMIT 1 FOR UPDATE");
 
+    if ($result === false) {
+        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_number_error(), 'year' => $issue_year);
+    }
+
+    $row = mysqli_fetch_assoc($result);
+
     if (!is_array($row)) {
         // The insert reported no error but the row is not there. That is
         // what a value the column will not store looks like from here, and
         // an empty error message is the least useful thing to hand back.
-        $error = erp_db_error();
+        $error = erp_number_error();
 
         return array('success' => false, 'number' => 0, 'full' => '', 'year' => $issue_year,
             'error' => ($error !== '') ? $error : lang(array(
@@ -173,7 +281,7 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
     $number = ((int) $row['last_number']) + 1;
 
     if (erp_query("UPDATE erp_document_series SET last_number = '" . $number . "' WHERE id = '" . (int) $row['id'] . "'") === false) {
-        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
+        return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_number_error(), 'year' => $issue_year);
     }
 
     switch ($style) {

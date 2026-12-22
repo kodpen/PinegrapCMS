@@ -584,6 +584,23 @@ function erp_return_credit_refusal($parent_lines, $lines, $typed_credits = array
 }
 
 /**
+ * The series returns are numbered in: config.php may name one
+ * (ERP_RETURN_SERIES); otherwise the returned invoice's series with an I
+ * after it.
+ *
+ * @param string $invoice_series  the series of the invoice given back
+ * @return string
+ */
+function erp_return_series($invoice_series)
+{
+    if (defined('ERP_RETURN_SERIES') && (trim((string) ERP_RETURN_SERIES) !== '')) {
+        return trim((string) ERP_RETURN_SERIES);
+    }
+
+    return (string) $invoice_series . 'I';
+}
+
+/**
  * Why an invoice cannot be returned, or '' when it can: only an issued
  * invoice is. A draft has no number and owes nothing yet, so a return of it
  * would be numbered in the draft series and credit the account for a debt it
@@ -705,9 +722,7 @@ function erp_invoice_return($data)
     // return numbered 1 in the invoice series would be the same document number
     // as invoice 1. Returns therefore run on a series of their own, the invoice
     // series with an I after it unless the site names one.
-    $series = (defined('ERP_RETURN_SERIES') && (trim(ERP_RETURN_SERIES) !== ''))
-        ? trim(ERP_RETURN_SERIES)
-        : ((string) $parent['series'] . 'I');
+    $series = erp_return_series((string) $parent['series']);
 
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));

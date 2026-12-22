@@ -215,6 +215,8 @@
     "Sales region by region on a map": "Haritada bölge bölge satışlar",
     "Sales return": "Satış iadesi",
     "Sales returns": "Satış iadeleri",
+    "Sales returns already hold numbers in the series {var:1}, so invoices cannot be numbered in it. Enter another invoice series.": "Satış iadeleri {var:1} serisinde numara almış, bu yüzden faturalar bu seriden numaralanamaz. Başka bir fatura serisi girin.",
+    "Sales returns would be numbered in the series {var:1}, but sales invoices already hold numbers in it. Enter another invoice series.": "Satış iadeleri {var:1} serisinden numaralanacaktı, ancak satış faturaları bu seride numara almış. Başka bir fatura serisi girin.",
     "Sales settings": "Satış ayarları",
     "Sales settings (ERP card)": "Satış ayarları (ERP kartı)",
     "Sales today": "Bugünkü satış",

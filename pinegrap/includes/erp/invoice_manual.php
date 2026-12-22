@@ -57,12 +57,16 @@ if (!defined('ERP_MANUAL_MAX_LINES')) {
  * series with an A after it, the way delivery notes take an S and returns an
  * I. Bills already issued keep their numbers.
  *
- * @param string $direction  sales | purchase
+ * @param string      $direction  sales | purchase
+ * @param string|null $series     the invoice series to work it out for; null
+ *                                for the one that is set
  * @return string
  */
-function erp_invoice_series($direction = 'sales')
+function erp_invoice_series($direction = 'sales', $series = null)
 {
-    $series = defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF';
+    if ($series === null) {
+        $series = defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF';
+    }
 
     if ((string) $direction !== 'purchase') {
         return $series;

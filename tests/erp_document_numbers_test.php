@@ -50,3 +50,90 @@ function test_erp_drafts_saved_at_once_do_not_share_a_placeholder_number()
 	pg_assert_contains('number = 2147483648 + FLOOR(RAND() * 2147483647),', $body, 'a random one above any id in use');
 	pg_assert_contains("UPDATE erp_invoices SET number = '\" . \$invoice_id . \"'", $body, 'and its own id right after');
 }
+
+// The wait for the series row can run out in any of the three statements that
+// touch it. Read with db_item() it ended the request with "Query failed.";
+// the others handed the database's own English text to the person.
+function test_erp_next_number_wait_that_runs_out_says_try_again()
+{
+	$sentence = lang('Another document is still taking its number; try again in a moment. No number has been used.');
+
+	pg_assert_same($sentence, erp_number_error_text(1205, 'Lock wait timeout exceeded; try restarting transaction'), 'the wait ran out');
+	pg_assert_same($sentence, erp_number_error_text(1213, 'Deadlock found when trying to get lock'), 'ended by the database');
+	pg_assert_same('Data truncated', erp_number_error_text(1265, 'Data truncated'), 'any other failure keeps its reason');
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/numbering.php'));
+	$body = substr($source, (int) strpos($source, 'function erp_next_number('));
+
+	pg_assert_same(0, preg_match('/= db(_item|_items|_value)?\(/', $body), 'no query that ends the request');
+	pg_assert_same(4, substr_count($body, 'erp_number_error('), 'the insert, the locking read, the missing row and the update');
+}
+
+/**
+ * A stand-in for the invoices table: 'direction doc_type series' => held.
+ */
+function erp_document_numbers_held(array $held)
+{
+	return function ($direction, $doc_type, $series) use ($held) {
+		return in_array($direction . ' ' . $doc_type . ' ' . $series, $held, true);
+	};
+}
+
+function test_erp_series_refused_where_returns_hold_its_numbers()
+{
+	$held = erp_document_numbers_held(array('sales invoice PGF', 'sales return PGFI'));
+
+	pg_assert_contains('PGFI', erp_series_refusal('PGFI', 'PGF', $held), 'PGF to PGFI names the series');
+	pg_assert_same(
+		lang(array('string' => 'Sales returns already hold numbers in the series {var:1}, so invoices cannot be numbered in it. Enter another invoice series.', 'vars' => array('PGFI'))),
+		erp_series_refusal('PGFI', 'PGF', $held),
+		'and the kind'
+	);
+	pg_assert_same('', erp_series_refusal('ABC', 'PGF', $held), 'a series nobody used');
+	pg_assert_same('', erp_series_refusal('PGF', 'ABC', $held), 'and back to the store\'s own');
+	pg_assert_same('', erp_series_refusal('PGFI', 'PGF', erp_document_numbers_held(array('sales invoice PGF'))), 'a store without returns may take it');
+}
+
+function test_erp_series_refused_where_the_next_return_would_meet_invoices()
+{
+	$held = erp_document_numbers_held(array('sales invoice PGFI'));
+
+	pg_assert_same(
+		lang(array('string' => 'Sales returns would be numbered in the series {var:1}, but sales invoices already hold numbers in it. Enter another invoice series.', 'vars' => array('PGFI'))),
+		erp_series_refusal('PGF', 'PGFI', $held),
+		'PGFI back to PGF'
+	);
+	pg_assert_same('', erp_series_refusal('PGF', 'PGFI', erp_document_numbers_held(array('sales return PGFI'))), 'a store stuck on PGFI may go back');
+}
+
+function test_erp_series_unchanged_is_never_refused()
+{
+	$everything = function () {
+		return true;
+	};
+
+	pg_assert_same('', erp_series_refusal('PGFI', 'PGFI', $everything), 'the other settings of the screen stay savable');
+	pg_assert_same('', erp_series_refusal('PGF', 'pgf', $everything), 'the letter case is not a change');
+	pg_assert_same('', erp_series_refusal('', 'PGF', $everything), 'empty is refused elsewhere');
+}
+
+function test_erp_series_purchase_documents_are_judged_on_their_own_side()
+{
+	if (defined('ERP_PURCHASE_INVOICE_SERIES') || defined('ERP_RETURN_SERIES')) {
+		return;
+	}
+
+	pg_assert_same('', erp_series_refusal('PGFAI', 'PGF', erp_document_numbers_held(array('purchase return PGFAI'))), 'another direction is another key');
+	pg_assert_contains('PGFIA', erp_series_refusal('PGFI', 'PGF', erp_document_numbers_held(array('purchase return PGFIA'))), 'purchase invoices would meet returns');
+	pg_assert_contains('PGFAI', erp_series_refusal('PGF', 'X', erp_document_numbers_held(array('purchase invoice PGFAI'))), 'purchase returns would meet invoices');
+}
+
+function test_erp_series_is_checked_before_the_accounting_settings_are_saved()
+{
+	$save = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.save.php'));
+	$asked = strpos($save, 'erp_series_refusal(');
+
+	pg_assert_true($asked !== false, 'the save asks');
+	pg_assert_true($asked < strpos($save, '$liveform->check_form_errors()'), 'before the save stops on errors');
+	pg_assert_contains("mark_error('erp_default_series', h(\$erp_series_refusal))", $save, 'on the field');
+}
