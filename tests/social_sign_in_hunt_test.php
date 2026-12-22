@@ -94,3 +94,13 @@ function test_the_membership_hand_over_reaches_the_designed_page()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
 	pg_assert_same(true, strpos($source, 'pg_signin_membership_landing(pg_signin_membership_page_url()') !== false, 'signin.php asks for it');
 }
+
+function test_an_answer_that_comes_after_the_provider_was_turned_off_is_refused()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$start = strpos($source, 'function pg_signin_finish(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$enabled = strpos($body, '!pg_signin_enabled($key)');
+
+	pg_assert_same(true, ($enabled !== false) && ($enabled < strpos($body, 'token_request')), 'asked before the code is exchanged');
+}

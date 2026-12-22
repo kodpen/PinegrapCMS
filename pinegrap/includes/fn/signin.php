@@ -1655,7 +1655,9 @@ function pg_signin_finish($params)
     $key = $result['provider'];
     $app = pg_signin_app($key);
 
-    if (!isset($providers[$key]) || !pg_signin_app_ready($providers[$key], $app)) {
+    // Asked again: the provider may have been turned off while the visitor
+    // was there.
+    if (!isset($providers[$key]) || !pg_signin_app_ready($providers[$key], $app) || !pg_signin_enabled($key)) {
         return $fail(lang('This sign-in is not available.'));
     }
 
