@@ -96,6 +96,16 @@ function pg_audience_consents()
 }
 
 /**
+ * The consents of pg_audience_consents() only a checkout asks for.
+ *
+ * @return string[]
+ */
+function pg_audience_shop_consents()
+{
+    return array('contract:preinfo', 'contract:contract');
+}
+
+/**
  * The operators, by name.
  *
  * @return array op => label
@@ -131,7 +141,9 @@ function pg_audience_operators()
  * takes, the kind of value ('text', 'number', 'money', 'days', 'none',
  * 'product', 'product_group', 'folder', 'contact_group', 'form', 'form_field',
  * 'consent', 'status', 'stage', 'band') and the table it reads. 'window' marks a condition
- * that also takes days (a visit window, required).
+ * that also takes days (a visit window, required); 'shop' one only the shop
+ * feeds (a visit reaches a contact through the order it made, a product group
+ * becomes an interest on a catalogue page).
  *
  * @return array
  */
@@ -148,29 +160,29 @@ function pg_audience_conditions()
 
         'membership' => array('label' => lang('Membership'), 'family' => 'membership', 'ops' => array('member', 'active', 'expired', 'expiring', 'not_member'), 'value' => 'none', 'table' => 'contacts'),
 
-        'customer' => array('label' => lang('Has bought'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'none', 'table' => 'orders'),
-        'order_count' => array('label' => lang('Number of orders'), 'family' => 'orders', 'ops' => array('gte', 'lte', 'eq'), 'value' => 'number', 'table' => 'orders'),
-        'order_total' => array('label' => lang('Total spent'), 'family' => 'orders', 'ops' => array('gte', 'lte'), 'value' => 'money', 'table' => 'orders'),
-        'last_order' => array('label' => lang('Last order'), 'family' => 'orders', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'orders'),
-        'bought_product' => array('label' => lang('Bought a product'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'product', 'table' => 'order_items'),
-        'bought_product_group' => array('label' => lang('Bought from a product group'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'product_group', 'table' => 'products_groups_xref'),
-        'left_cart' => array('label' => lang('Left a cart'), 'family' => 'orders', 'ops' => array('within'), 'value' => 'days', 'table' => 'orders'),
-        'rhythm_stage' => array('label' => lang('Rhythm stage'), 'family' => 'orders', 'ops' => array('eq', 'neq'), 'value' => 'stage', 'table' => 'customer_rhythm'),
-        'returned' => array('label' => lang('Asked for a return'), 'family' => 'returns', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'order_returns'),
+        'customer' => array('label' => lang('Has bought'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'none', 'table' => 'orders', 'shop' => true),
+        'order_count' => array('label' => lang('Number of orders'), 'family' => 'orders', 'ops' => array('gte', 'lte', 'eq'), 'value' => 'number', 'table' => 'orders', 'shop' => true),
+        'order_total' => array('label' => lang('Total spent'), 'family' => 'orders', 'ops' => array('gte', 'lte'), 'value' => 'money', 'table' => 'orders', 'shop' => true),
+        'last_order' => array('label' => lang('Last order'), 'family' => 'orders', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'orders', 'shop' => true),
+        'bought_product' => array('label' => lang('Bought a product'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'product', 'table' => 'order_items', 'shop' => true),
+        'bought_product_group' => array('label' => lang('Bought from a product group'), 'family' => 'orders', 'ops' => array('yes', 'no'), 'value' => 'product_group', 'table' => 'products_groups_xref', 'shop' => true),
+        'left_cart' => array('label' => lang('Left a cart'), 'family' => 'orders', 'ops' => array('within'), 'value' => 'days', 'table' => 'orders', 'shop' => true),
+        'rhythm_stage' => array('label' => lang('Rhythm stage'), 'family' => 'orders', 'ops' => array('eq', 'neq'), 'value' => 'stage', 'table' => 'customer_rhythm', 'shop' => true),
+        'returned' => array('label' => lang('Asked for a return'), 'family' => 'returns', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'order_returns', 'shop' => true),
 
-        'subscription' => array('label' => lang('Subscription'), 'family' => 'subscriptions', 'ops' => array('eq', 'neq'), 'value' => 'status', 'table' => 'subscriptions'),
+        'subscription' => array('label' => lang('Subscription'), 'family' => 'subscriptions', 'ops' => array('eq', 'neq'), 'value' => 'status', 'table' => 'subscriptions', 'shop' => true),
 
         'submitted_form' => array('label' => lang('Sent a form'), 'family' => 'forms', 'ops' => array('yes', 'no'), 'value' => 'form', 'table' => 'forms'),
         'form_field' => array('label' => lang('A form answer'), 'family' => 'forms', 'ops' => array('eq', 'contains'), 'value' => 'form_field', 'table' => 'form_data'),
 
-        'visited' => array('label' => lang('Visited the site'), 'family' => 'visits', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'visitors'),
-        'landing_page' => array('label' => lang('Landing page'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors'),
-        'utm_source' => array('label' => lang('UTM source'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors'),
-        'utm_campaign' => array('label' => lang('UTM campaign'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors'),
+        'visited' => array('label' => lang('Visited the site'), 'family' => 'visits', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'visitors', 'shop' => true),
+        'landing_page' => array('label' => lang('Landing page'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors', 'shop' => true),
+        'utm_source' => array('label' => lang('UTM source'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors', 'shop' => true),
+        'utm_campaign' => array('label' => lang('UTM campaign'), 'family' => 'visits', 'ops' => array('eq'), 'value' => 'text', 'window' => true, 'table' => 'visitors', 'shop' => true),
 
         'interest_score' => array('label' => lang('Interest score'), 'family' => 'interest', 'ops' => array('gte', 'lte'), 'value' => 'number', 'table' => 'contact_scores'),
         'interest_folder' => array('label' => lang('Interested in a folder'), 'family' => 'interest', 'ops' => array('yes', 'no'), 'value' => 'folder', 'table' => 'contact_scores'),
-        'interest_product_group' => array('label' => lang('Interested in a product group'), 'family' => 'interest', 'ops' => array('yes', 'no'), 'value' => 'product_group', 'table' => 'contact_scores'),
+        'interest_product_group' => array('label' => lang('Interested in a product group'), 'family' => 'interest', 'ops' => array('yes', 'no'), 'value' => 'product_group', 'table' => 'contact_scores', 'shop' => true),
 
         'feedback_band' => array('label' => lang('Last survey score'), 'family' => 'feedback', 'ops' => array('eq', 'neq'), 'value' => 'band', 'table' => 'feedback_responses'),
         'feedback_answered' => array('label' => lang('Answered a survey'), 'family' => 'feedback', 'ops' => array('within', 'not_within'), 'value' => 'days', 'table' => 'feedback_responses'),
@@ -1689,11 +1701,15 @@ function pg_audience_job_run($budget = PG_AUDIENCE_TICK_SECONDS)
  * What the rule editor draws from: every condition with its family, value
  * kind, operators and labels, the families, contact fields, consents and
  * subscription states, the rhythm stages, and the condition cap of a level.
+ * 'shop' marks a condition or consent that needs the shop while it is
+ * switched off: the editor offers it only to a row that already has it.
  *
+ * @param bool|null $shop_on null reads the site's switch
  * @return array
  */
-function pg_audience_editor_data()
+function pg_audience_editor_data($shop_on = null)
 {
+    $shop_off = pg_shop_off($shop_on);
     $operators = pg_audience_operators();
     $conditions = array();
 
@@ -1710,6 +1726,7 @@ function pg_audience_editor_data()
             'family' => $entry['family'],
             'value' => $entry['value'],
             'window' => !empty($entry['window']),
+            'shop' => $shop_off && !empty($entry['shop']),
             'ops' => $ops,
         );
     }
@@ -1730,6 +1747,12 @@ function pg_audience_editor_data()
         $statuses[] = array('id' => $status, 'text' => function_exists('pg_subscription_customer_status_label') ? pg_subscription_customer_status_label($status) : $status);
     }
 
+    $consents = array();
+
+    foreach ($options(pg_audience_consents()) as $consent) {
+        $consents[] = $consent + array('shop' => $shop_off && in_array($consent['id'], pg_audience_shop_consents(), true));
+    }
+
     return array(
         'conditions' => $conditions,
         'families' => array(
@@ -1746,7 +1769,7 @@ function pg_audience_editor_data()
             'groups' => lang('Contact Groups'),
         ),
         'fields' => $options(pg_audience_contact_fields()),
-        'consents' => $options(pg_audience_consents()),
+        'consents' => $consents,
         'statuses' => $statuses,
         'stages' => $options(pg_customer_rhythm_stage_labels()),
         'bands' => $options(array('low' => lang('Low'), 'middle' => lang('Middle'), 'high' => lang('High'))),
@@ -1865,6 +1888,68 @@ function pg_audience_editor_posted(array $post)
         'rules' => json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         'count' => count($rules['conditions']),
     );
+}
+
+/**
+ * How many conditions of a rule set need the shop, by condition key (a
+ * consent by its value), nested sets included.
+ *
+ * @param mixed $rules
+ * @return array key => int
+ */
+function pg_audience_shop_conditions($rules)
+{
+    $found = array();
+    $catalogue = pg_audience_conditions();
+    $walk = function (array $level) use (&$walk, &$found, $catalogue) {
+        foreach ($level['conditions'] as $condition) {
+            if (isset($condition['conditions'])) {
+                $walk($condition);
+                continue;
+            }
+
+            $key = $condition['key'];
+
+            if (($key === 'consent') && in_array($condition['value'], pg_audience_shop_consents(), true)) {
+                $key = $condition['value'];
+            } elseif (empty($catalogue[$key]['shop'])) {
+                continue;
+            }
+
+            $found[$key] = ($found[$key] ?? 0) + 1;
+        }
+    };
+
+    $walk(pg_audience_rules_clean($rules));
+
+    return $found;
+}
+
+/**
+ * Whether a save is refused because it adds a condition that needs the shop
+ * while the shop is switched off. The conditions the stored rules already
+ * have may stay, change their value or move.
+ *
+ * @param mixed     $rules   the rules sent
+ * @param mixed     $stored  the group's stored rules, '' or null for none
+ * @param bool|null $shop_on null reads the site's switch
+ * @return bool
+ */
+function pg_audience_shop_refused($rules, $stored, $shop_on = null)
+{
+    if (!pg_shop_off($shop_on)) {
+        return false;
+    }
+
+    $had = pg_audience_shop_conditions($stored);
+
+    foreach (pg_audience_shop_conditions($rules) as $key => $count) {
+        if ($count > ($had[$key] ?? 0)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

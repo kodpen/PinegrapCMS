@@ -252,6 +252,12 @@ if (!$_POST) {
             $liveform->mark_error('kind', lang('Add at least one condition, or turn off Fill this group by rules.'));
         }
 
+        // While the shop is off a rule cannot be given a condition that needs
+        // it; the ones the group already has stay.
+        if ($posted_rules && pg_audience_shop_refused($posted_rules['rules'], $group_rules['rules'])) {
+            $liveform->mark_error('kind', lang('E-commerce is not enabled on this site.'));
+        }
+
         // A rule on the group itself, directly or through another group
         // filled by rules, would add and remove its contacts on every pass.
         if ($posted_rules && ($posted_rules['kind'] === 'dynamic') && pg_audience_group_loops($id, $posted_rules['rules'], (array) pg_audience_dynamic_rules())) {
