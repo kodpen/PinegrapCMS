@@ -41,9 +41,9 @@ function test_designer_ai_site_build_tab()
 	pg_assert_contains("if (siteOffered()) {", $js, 'the row is offered by the editor');
 	pg_assert_contains("var text = el.input.value.trim();", $js, 'the box\'s text');
 	pg_assert_contains("if (bridge().hasPages()) {", $js, 'a design with pages asks first');
-	pg_assert_contains("b.post('site_plan', { text: text, name: b.design() })", $js, 'the plan of pages for the description');
+	pg_assert_contains("b.post('site_plan', { text: text, name: b.design(), design: (window.sdDesign && window.sdDesign.styleId) || 0 })", $js, 'the plan of pages for the description');
 	pg_assert_contains("if (d.run > d.left) {", $js, 'too few drafts: refused before the run');
-	pg_assert_contains("b.siteBuild({ brief: resp.plan.brief || {}, pages: resp.plan.pages, theme: resp.plan.theme || {} }, el.site)", $js, 'the run, its line in the tab');
+	pg_assert_contains("b.siteBuild({ brief: resp.plan.brief || {}, pages: resp.plan.pages, theme: resp.plan.theme || {}, kit: run.kit || null, capabilities: run.capabilities || null, held: run.held || {} }, el.site)", $js, 'the run with the plan\'s kit and capabilities, its line in the tab');
 }
 
 /**

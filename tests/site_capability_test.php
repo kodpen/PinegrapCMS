@@ -188,7 +188,8 @@ function test_site_capability_in_request()
 	pg_assert_contains('forum (members start topics', $messages[0]['content']);
 	pg_assert_contains('"capabilities": [], "cannot": []', $messages[0]['content']);
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
-	pg_assert_contains("'capabilities' => pg_site_capability(\$caps,", $source);
+	pg_assert_contains("\$made = pg_site_capability(\$caps,", $source);
+	pg_assert_contains("'capabilities' => \$made,", $source, 'the answer carries them, and the tab\'s run is made of the same');
 }
 
 // The screen's twin: rows after the plan's and the kit's addresses, the

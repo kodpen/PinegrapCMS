@@ -51,7 +51,7 @@ El.prototype.querySelector = function () { return { style: {} }; };
 var document = { body: new El('body') };
 var store = {};
 var window = { localStorage: { getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } } };
-var part; var StyleDesigner = { definePart: function (n, f) { part = f({ _sdT: function (s, v) { v = [].concat(v === undefined ? [] : v); return String(s).replace(/\{var:(\d+)\}/g, function (m, i) { return v[i - 1]; }); }, esc: function (s) { return String(s); } }); } };
+var part; var K; var StyleDesigner = { definePart: function (n, f) { part = f(K = { _sdT: function (s, v) { v = [].concat(v === undefined ? [] : v); return String(s).replace(/\{var:(\d+)\}/g, function (m, i) { return v[i - 1]; }); }, esc: function (s) { return String(s); } }); } };
 JS;
 	// The sketch reader, as the part 'sketchbuild' loads it in the editor.
 	if ($reader) {
