@@ -680,6 +680,10 @@ function ws_wtable_import_utf16($bytes)
  * A .tsv is read as a CSV: its first line's tabs name the separator. A
  * CSV in UTF-16 is read from a UTF-8 copy (ws_wtable_import_utf16()).
  *
+ * Every cell, the header's too and whatever the file's kind, loses the
+ * formula guard of a CSV export (pg_csv_formula_unguard()): a guarded CSV
+ * saved as a workbook keeps the apostrophe in its cells.
+ *
  * @param string $path
  * @param string $file_name the name the person's machine gave it
  * @param int    $max       lines to keep, header included
@@ -763,6 +767,9 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
         $row = array_map('trim', array_map('ws_wtable_import_utf8', (array) $row));
+        // Off again is the apostrophe a CSV download puts before a heading or
+        // text that starts like a formula, so +90 532... comes back as stored.
+        $row = array_map('trim', array_map('pg_csv_formula_unguard', $row));
 
         if (implode('', $row) === '') {
             continue;

@@ -4,8 +4,8 @@
  *
  * Tests for what a workflow table import reads from a file
  * (includes/workspace/wtable_import.php): a CSV saved as UTF-16, figures
- * too large for a number column, the tick words Turkish Excel writes, and
- * amounts too large for a money column.
+ * too large for a number column, the tick words Turkish Excel writes,
+ * amounts too large for a money column, and a download read back.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -85,4 +85,72 @@ function test_workspace_wtable_import_values_money_range()
 	$cell = ws_wtable_import_cell($column, '99999999999999999999 TL');
 	pg_assert_true(is_float($cell), 'an amount past the range is no integer');
 	pg_assert_same('out_of_range', ws_wtable_cell_check($column, $cell)['error'] ?? '', 'the store refuses it by its range');
+}
+
+// A table's download read back by the import: cells and headings that start
+// like a formula go out behind an apostrophe in the CSV and come back as
+// they are stored, so each finds its column, its key row and its value.
+function test_workspace_wtable_import_values_download_round_trip()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_keys.php');
+
+	$columns = array(
+		1 => array('id' => 1, 'name' => '@Code', 'type' => 'text', 'options' => array('key' => true)),
+		2 => array('id' => 2, 'name' => 'Phone', 'type' => 'text', 'options' => array()),
+		3 => array('id' => 3, 'name' => '-Note', 'type' => 'text', 'options' => array()),
+		4 => array('id' => 4, 'name' => '=Sum', 'type' => 'number', 'options' => array('decimals' => 1)),
+		5 => array('id' => 5, 'name' => '+Tags', 'type' => 'list', 'options' => array('of' => 'text')),
+		6 => array('id' => 6, 'name' => 'Who', 'type' => 'person', 'options' => array()),
+	);
+	$people = array(7 => array('name' => '@Ada'));
+	$by_name = array(ws_fold('@Ada') => 7);
+	$cells = array(
+		array(1 => '-A1', 2 => '+90 532 123 45 67', 3 => '=1+1', 4 => -2.5, 5 => array('+90 1', '-x', 'y'), 6 => 7),
+		array(1 => '=A2', 2 => '-', 3 => "@home\nsay \"hi\"", 4 => 3.0, 5 => array('=a, b', '@c'), 6 => 7),
+		array(1 => 'A3', 2 => "'quoted'", 3 => "''+1", 4 => null, 5 => null, 6 => null),
+	);
+	$rows = array_map(function ($row) { return array('cells' => $row); }, $cells);
+	$sheet = ws_wtable_export_sheet($columns, $rows, $people);
+	$path = tempnam(sys_get_temp_dir(), 'pg_test_');
+	$files = array('table.csv' => ws_wtable_export_csv($sheet));
+
+	if (class_exists('ZipArchive')) {
+		pg_assert_true(pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, 'Table'), 'the workbook is written');
+		$files['table.xlsx'] = file_get_contents($path);
+	}
+
+	foreach ($files as $name => $bytes) {
+		file_put_contents($path, $bytes);
+		$table = ws_wtable_import_file_table($path, $name, 10)['table'];
+		$match = ws_wtable_import_match(ws_wtable_import_names($table[0]), $columns);
+
+		pg_assert_same(array('@Code', 'Phone', '-Note', '=Sum', '+Tags', 'Who'), $table[0], $name . ': the headings');
+		pg_assert_same(array(), $match['unmatched'], $name . ': every heading finds its column');
+
+		foreach ($cells as $i => $stored) {
+			$checked = ws_wtable_row_cells_input($columns, ws_wtable_import_row_cells($table[$i + 1], $match['map'], $columns, $by_name));
+			$read = $checked['ok'] ? $checked['cells'] : $checked['errors'];
+
+			foreach ($stored as $id => $value) {
+				pg_assert_same($value, $read[$id] ?? null, $name . ', row ' . ($i + 1) . ': ' . $columns[$id]['name']);
+			}
+		}
+
+		// Every key of the table is held already: the rows change, none is added.
+		$held = array();
+
+		foreach ($cells as $stored) {
+			$held[ws_wtable_key_value($columns[1], $stored[1])] = true;
+		}
+
+		$report = ws_wtable_import_rows_check($columns, $match['map'], array_slice($table, 1), 10, $by_name, array('column' => $columns[1], 'values' => $held));
+		pg_assert_same(array(0, 3, 0), array($report['rows'], $report['updated'], $report['refused_count']), $name . ': each row is found by its key');
+	}
+
+	// One apostrophe typed before a formula sign reads as the guard, as in
+	// the other importers; before any other text it stays.
+	file_put_contents($path, "Name,Note\n'+1,'tis\n");
+	pg_assert_same(array('+1', "'tis"), ws_wtable_import_file_table($path, 'list.csv', 10)['table'][1]);
+
+	unlink($path);
 }
