@@ -357,8 +357,7 @@ function test_architecture_no_fixed_dates()
 
 // Every literal of the parts has its Turkish, and the Turkish names the
 // template's things one way: a project is "proje", an enquiry "talep", a
-// consultation "görüşme" (the shared staff key says "danışma"), the
-// journal "Günce".
+// consultation "görüşme", the journal "Günce".
 function test_architecture_turkish_words()
 {
 	$map = pg_test_language_map('tr');
@@ -371,7 +370,7 @@ function test_architecture_turkish_words()
 		$tr = $map[$key];
 		if (preg_match('/\bProjects?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'proje', 0, 'UTF-8') !== false, "'$key' says proje");
 		if (preg_match('/\benquir(y|ies)\b/i', $key)) pg_assert_true(mb_stripos($tr, 'talep', 0, 'UTF-8') !== false, "'$key' says talep");
-		if (preg_match('/\bconsultation\b/i', $key)) pg_assert_true((bool)preg_match('/görüşme|danışma/iu', $tr), "'$key' says görüşme or danışma");
+		if (preg_match('/\bconsultation\b/i', $key)) pg_assert_true(mb_stripos($tr, 'görüşme', 0, 'UTF-8') !== false, "'$key' says görüşme");
 		if ($key === 'Journal') pg_assert_same('Günce', $tr, 'the Journal is Günce');
 	}
 }
@@ -414,4 +413,19 @@ function test_architecture_project_facts_words()
 	pg_assert_same('Çevresi', isset($map['Surroundings']) ? $map['Surroundings'] : '');
 	pg_assert_contains("lang('Landscape design')", $text);
 	pg_assert_same('Peyzaj tasarımı', isset($map['Landscape design']) ? $map['Landscape design'] : '');
+}
+
+// A consultation request has one name everywhere, "ön görüşme talebi": the
+// shared staff and account keys say "danışma" and "danışmanlık".
+function test_architecture_consultation_requests_one_name()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Consultation Requests')", "lang('My Consultations')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Requests for a Consultation')", $text);
+	pg_assert_same('Ön Görüşme Talepleri', isset($map['Requests for a Consultation']) ? $map['Requests for a Consultation'] : '');
+	pg_assert_contains("lang('My Consultation Requests')", $text);
+	pg_assert_same('Ön Görüşme Taleplerim', isset($map['My Consultation Requests']) ? $map['My Consultation Requests'] : '');
 }

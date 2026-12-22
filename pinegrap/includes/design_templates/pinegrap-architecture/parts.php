@@ -1272,7 +1272,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff', lang('Staff Area')),
                 $item('project_new', lang('New Project')),
                 $item('staff_enquiries', lang('Project Enquiries')),
-                $item('staff_consultations', lang('Consultation Requests')),
+                $item('staff_consultations', lang('Requests for a Consultation')),
                 $item('job_new', lang('New Job Opening')),
                 $item('staff_applications', lang('Job Applications')),
                 $item('blog_new', lang('New Article')),

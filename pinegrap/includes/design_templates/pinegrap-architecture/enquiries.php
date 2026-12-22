@@ -229,7 +229,7 @@ $enquiry_pages[] = array(
     'title'            => lang('Book a Consultation'),
     'meta_description' => lang('Ask for a free first consultation at the studio, on a video call or on your site; we answer with a time within two working days.'),
     'form'             => array(
-        'form_name'            => lang('Consultation Requests'),
+        'form_name'            => lang('Requests for a Consultation'),
         'confirmation_message' => lang('Thank you, your consultation request has reached us. We answer with a time within two working days.'),
         'confirmation_page_id' => '{{tab:consultation_view}}',
         'auto_registration'    => 1,
@@ -336,10 +336,10 @@ $enquiry_pages[] = array(
     'key'     => 'staff_consultations',
     'name'    => lang('all-consultation-requests'),
     'folder'  => 'private',
-    'title'   => lang('Consultation Requests'),
+    'title'   => lang('Requests for a Consultation'),
     'search'  => false,
     'sitemap' => false,
-    'tree'    => $staff_list_page(lang('Consultation Requests'),
+    'tree'    => $staff_list_page(lang('Requests for a Consultation'),
         lang('Every consultation request, newest first: propose a time under each, then set the status.'), 'staff_consultations_list'),
 );
 
