@@ -573,6 +573,8 @@
 - side-stripe-hunt.md: Screen hunt of the Workspace without the coloured left bar (2026-12-11): high task badge colour, status button word on a phone, notes unread dot, pinned line read aloud
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - store-kinds-assistant-hunt.md: Bug hunt (2026-12-22) of the store kinds Pinegrap AI proposes (ai_store_kinds.php, ai_store_setting_kinds.php): the eight faults fixed, what read clean, what was left
+- submissions-data-tables-merge-census-2.md: Census part 2 (2026-12-22): what Submitted Forms and Data tables build twice, what differs and why, the proposal (a way from a form into a table, not one store), what the owner decides
+- submissions-data-tables-merge-census.md: Census (2026-12-22) of a site form's submissions (Submitted Forms) and the Workspace's Data tables: what each side can do, side by side, and the files that build it; the proposal is in part 2
 - support-chat-request.md: The chat talk's "Make a support request" (HC5): a site chat taken into a chosen support box as a mail from the customer; a second click finds the same request
 - support-form-request.md: A custom form's "Support Request" switch (HC3): box and e-mail field in connect_apps, the record taken in as a mail by ws_mail_ingest() with its automatic answer; the reply threads back
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
