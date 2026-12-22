@@ -564,6 +564,41 @@ function pg_load_user_row($user_id)
         WHERE user.user_id = '" . (int) $user_id . "'");
 }
 
+// What a session keeps when another account signs in to it without a
+// sign-out in between (a password reset link or a provider's button used in a
+// browser somebody else is signed in to): the visit itself, and what the
+// sign-in under way left for its own later steps. The cart, the last
+// receipt, typed forms, the submissions and comments counted as this
+// browser's own and every panel state belong to the account before. Pure.
+function pg_session_leave_account(array $session)
+{
+    $kept = array();
+
+    foreach (array('currency_id', 'market_country') as $key) {
+        if (isset($session['ecommerce'][$key])) {
+            $kept['ecommerce'][$key] = $session['ecommerce'][$key];
+        }
+    }
+
+    foreach (array(
+        'visitor_id', 'device_type', 'cookie_id', 'kiosk', 'start_page_id', 'http_referer', 'lead_journey',
+        'tracking_code', 'affiliate_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+        'auth_selector', 'auth_user_id', 'auth_bind_attempted', 'signin_opened', 'signin_passkey', 'mfa_codes_show'
+    ) as $key) {
+        if (isset($session['software'][$key])) {
+            $kept['software'][$key] = $session['software'][$key];
+        }
+    }
+
+    foreach (array('login', 'register', 'membership_entrance', 'forgot_password', 'set_password', 'change_password', 'my_account') as $form) {
+        if (isset($session['software']['liveforms'][$form])) {
+            $kept['software']['liveforms'][$form] = $session['software']['liveforms'][$form];
+        }
+    }
+
+    return $kept;
+}
+
 // Promote the current session to a signed-in one. Every sign-in path ends
 // here - the password forms, remember-me, Google, registration, activation,
 // auto-registration, the device-limit confirmation - so the identity is
@@ -572,9 +607,10 @@ function pg_load_user_row($user_id)
 // The fresh id is what defeats session fixation: an id the browser held
 // before the visitor authenticated (planted through a link or a script on a
 // shared machine) refers to nothing once the sign-in completes, because the
-// old session is deleted. $_SESSION itself carries over, so the cart and
+// old session is deleted. $_SESSION itself carries over, so a guest's cart and
 // order keys and any pending redirect survive; only the form token is
-// renewed, below.
+// renewed, below. Another account's session does not
+// (pg_session_leave_account()).
 //
 // Regeneration needs a running session and unsent headers (the new id
 // travels in a Set-Cookie header); when either is missing the identity is
@@ -584,6 +620,12 @@ function pg_session_sign_in($user_id, $username)
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
+    }
+
+    $user_before = (int) ($_SESSION['sessionuserid'] ?? 0);
+
+    if (($user_before > 0) && ($user_before !== (int) $user_id)) {
+        $_SESSION = pg_session_leave_account($_SESSION);
     }
 
     // A binding made for another account (login_as_user.php signs an
