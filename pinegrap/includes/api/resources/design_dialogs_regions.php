@@ -292,6 +292,16 @@ function api_design_auto_dialog_prepare($params, $row) {
 
 	}
 
+	// With the shop switched off only a dialog that already has the cart
+	// audience keeps it.
+	$problem = pg_auto_dialog_form_audience_problem($open['audience'], $row['audience'] ?? '');
+
+	if ($problem !== '') {
+
+		api_fail_validation($problem, 'audience');
+
+	}
+
 	$taken = pg_auto_dialog_name_in_use($values['name'], ($row === null) ? null : $id);
 
 	if ($taken === null) {

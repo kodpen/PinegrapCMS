@@ -105,19 +105,28 @@ function pg_short_link_quick_choices()
 
 /**
  * The quick edit fields, by the choices they offer. How it answers only
- * after the upgrade that adds its column. Pure but for lang().
+ * after the upgrade that adds its column. With the shop switched off no link
+ * is offered a type that leads into it; the type of one that has it is text.
+ * Pure but for lang().
  *
  * @param array $choices pg_short_link_quick_choices()
  * @param bool  $answers whether links have an answer (pg_short_link_redirects_ready())
  * @param int   $name_max pg_short_link_name_max()
  * @param int   $url_max  pg_short_link_url_max()
+ * @param bool  $shop_on  whether E-commerce is on
  * @return array field => definition
  */
-function pg_short_link_quick_edit_columns(array $choices, $answers, $name_max, $url_max)
+function pg_short_link_quick_edit_columns(array $choices, $answers, $name_max, $url_max, $shop_on = true)
 {
+    $types = pg_short_link_list_type_names();
+
+    if (!$shop_on) {
+        $types = array_diff_key($types, array_flip(pg_short_link_form_shop_types()));
+    }
+
     $columns = array(
         'name' => array('type' => 'text', 'label' => lang('Name'), 'max' => (int) $name_max, 'required' => true),
-        'destination_type' => array('type' => 'select', 'label' => lang('Destination Type'), 'options' => pg_short_link_list_type_names()),
+        'destination_type' => array('type' => 'select', 'label' => lang('Destination Type'), 'options' => $types),
         'page_id' => array('type' => 'select', 'label' => lang('Page'), 'options' => $choices['pages'] ?? array()),
         'group_page_id' => array('type' => 'select', 'label' => lang('Page'), 'options' => $choices['group_pages'] ?? array()),
         'product_page_id' => array('type' => 'select', 'label' => lang('Catalog Detail Page'), 'options' => $choices['product_pages'] ?? array()),
