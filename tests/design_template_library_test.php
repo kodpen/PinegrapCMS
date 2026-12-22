@@ -413,3 +413,21 @@ function test_library_hours_line_matches_the_branch()
 		pg_assert_contains(implode(' ', $days) . ', ' . $from . ' to ' . $to, $d['library']['hours'], "the hours line: {$row['days']}");
 	}
 }
+
+// Bootstrap keeps a badge on one line, so the availability of a title
+// ("Use in the library only") would leave a narrow card: it may wrap.
+function test_library_availability_badge_wraps_in_its_card()
+{
+	$d = _test_lb_load();
+	$badges = 0;
+	foreach ($d['item_cards'] as $card) {
+		$nodes = array();
+		_test_lb_nodes($card, $nodes);
+		foreach ($nodes as $n) {
+			if (($n['props']['_bindings']['text'] ?? '') !== 'availability') continue;
+			$badges++;
+			pg_assert_contains(' text-wrap ', ' ' . $n['props']['cssClass'] . ' ', 'the badge may wrap');
+		}
+	}
+	pg_assert_true($badges > 0, 'a card shows the availability');
+}

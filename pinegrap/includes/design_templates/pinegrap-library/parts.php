@@ -857,7 +857,7 @@ $room_card = function ($key) use ($el, $heading, $para, $span, $link, $image, $c
 };
 
 // The availability of a title as a badge, bound to its Availability field.
-$availability_badge = function ($text, $class = 'badge bg-body text-body-emphasis border') use ($span, $bind) {
+$availability_badge = function ($text, $class = 'badge bg-body text-body-emphasis border text-wrap text-start') use ($span, $bind) {
     return $span($text, $class, lang('Availability'), $bind('availability'));
 };
 
