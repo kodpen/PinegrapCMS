@@ -20,7 +20,7 @@ description: Bug hunt of the turn of the year (2026-12-22): days of another year
 - Read in the code: subscriptions' next charge, task series, scheduled messages and flows, yearly events and holidays (29 February), membership, gift card, offer, key code and store credit end days (the last day counts whole), the e-document threshold, visitor partitions, the accountant's monthly pack, the backup name.
 
 ## What was left?
-- Files held by open pull requests, as `bug` issues: the Order Report's year arrows (#17949), the bell's "This year" on a reached goal (#17950), `29.2` typed in a command (#17951).
+- Nothing open: the Order Report's year arrows (#17949, `ui/list-period-navigator-and-clock.md`), the bell's "This year" on a reached goal (#17950) and `29.2` typed in a command (#17951) were fixed after it.
 - By design: the conversation timeline's rail (34 px) names a day without its year; its card says it.
 - Not tried: a real payment provider's renewal, an e-document sent across the year, marketplaces, e-mail campaigns.
 

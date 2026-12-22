@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the list screens' period helpers in includes/fn/list_period.php
- * (the month and the week the period navigator's arrows move to, the week's
+ * (the month, the week and the year the period navigator's arrows move to, the week's
  * first day, the range heading in the site's date order) and the clock format helpers in includes/fn/core.php
  * (pg_time_format_code(), pg_picker_time_format() and the picker scripts
  * that carry them).
@@ -66,6 +66,34 @@ function test_list_period_month_steps_cross_the_year_and_know_february()
 	pg_assert_same(list_period_test_range('2024-02-01', '2024-02-29'), $steps['next'], 'a leap February');
 	pg_assert_same('29', $steps['next']['stop_day'], 'days are zero-padded strings, as the screens keep them');
 	pg_assert_same('02', $steps['next']['start_month'], 'months are zero-padded strings');
+}
+
+function test_list_period_year_steps_move_from_the_last_shown_year()
+{
+	// The order report's default range in January: Previous is the year that
+	// just ended, not the one before it.
+	$steps = pg_list_period_year_steps(list_period_test_range('2026-12-04', '2027-01-02'));
+
+	pg_assert_same(list_period_test_range('2026-01-01', '2026-12-31'), $steps['previous'], 'the year before the last shown year');
+	pg_assert_same(list_period_test_range('2028-01-01', '2028-12-31'), $steps['next'], 'the year after the last shown year');
+
+	$steps = pg_list_period_year_steps(list_period_test_range('2026-01-01', '2026-12-31'));
+
+	pg_assert_same(list_period_test_range('2025-01-01', '2025-12-31'), $steps['previous'], 'a whole year back');
+	pg_assert_same(list_period_test_range('2027-01-01', '2027-12-31'), $steps['next'], 'a whole year forward');
+
+	$year = (int) date('Y');
+	$steps = pg_list_period_year_steps(array());
+
+	pg_assert_same(array((string) ($year - 1), (string) ($year + 1)), array($steps['previous']['start_year'], $steps['next']['stop_year']), 'without a range, around this year');
+}
+
+function test_list_period_order_report_reads_the_year_steps()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order_report.php');
+
+	pg_assert_contains('pg_list_period_year_steps(', $source, 'the year arrows');
+	pg_assert_false(strpos($source, "\$decrease_year['start_year']") !== false, 'no year arithmetic of its own');
 }
 
 function test_list_period_month_steps_without_a_range_step_around_this_month()

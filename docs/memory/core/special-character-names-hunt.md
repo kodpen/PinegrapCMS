@@ -10,7 +10,7 @@ description: Bug hunt of names with quotes, &, <>, %, a backslash, Turkish lette
 - A select box printed an option's label, and in a page layout its value too, unescaped: site form pick lists, country lists, a form list's browse field, the cart's product form. A value with a quote was cut there, so the choice was lost (`liveform.class.php`, `option_text()`).
 - Page layouts printed a form field's label unescaped: the order preview, receipt and product form templates and 10 starter layouts.
 - The visitor report's breadcrumb was escaped twice (`Ali &amp; Co`): `output_header()` escapes a crumb's label, so pass it as stored.
-- Accounting PDFs drew an emoji as two empty boxes (`dompdf-embedding.md`).
+- Accounting PDFs drew an emoji as two empty boxes, the personal data PDF too (#17978, fixed after it) (`dompdf-embedding.md`).
 - The orders list, the packing screen, pick waves and stock moves cut a product's name at a "<" (`pg_product_title_text()`).
 
 ## What read clean?
@@ -25,7 +25,6 @@ description: Bug hunt of names with quotes, &, <>, %, a backslash, Turkish lette
 - #17975: the plain text part of an HTML mail drops what stands in angle brackets.
 - #17976: the product screen's membership line prints the contact group's name unescaped.
 - #17977: the orders summary's most sold products are cut at a "<".
-- #17978: an emoji in the personal data PDF.
 - #18008: a field's label in the View Order template and in custom form layouts; the layout converter has to read `h()` first.
 - A site's own layout file made before this keeps its raw label until it is generated again.
 
