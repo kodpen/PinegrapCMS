@@ -72,12 +72,12 @@ function test_workspace_wtable_calendar_month()
 function test_workspace_wtable_calendar_days()
 {
 	// February 2026 starts on a Sunday and ends on a Saturday.
-	$days = ws_wtable_calendar_days('2026-02', '2026-02-10');
+	$days = ws_wtable_calendar_days('2026-02', '2026-02-10', 1);
 
 	pg_assert_same(35, count($days), 'whole weeks, Monday first');
 	pg_assert_same('2026-01-26', $days[0]['date']);
 	pg_assert_same('2026-03-01', $days[34]['date']);
-	pg_assert_same(42, count(ws_wtable_calendar_days('2026-03', '2026-02-10')), 'March 2026 takes six weeks');
+	pg_assert_same(42, count(ws_wtable_calendar_days('2026-03', '2026-02-10', 1)), 'March 2026 takes six weeks');
 	pg_assert_false($days[0]['in_month']);
 	pg_assert_true($days[6]['in_month'], 'the 1st is a Sunday');
 	pg_assert_true($days[6]['weekend']);
@@ -89,7 +89,7 @@ function test_workspace_wtable_calendar_days()
 function test_workspace_wtable_calendar_place()
 {
 	$columns = ws_wtable_calendar_test_columns();
-	$days = ws_wtable_calendar_days('2026-02', '2026-02-10');
+	$days = ws_wtable_calendar_days('2026-02', '2026-02-10', 1);
 	$rows = array(
 		ws_wtable_calendar_test_row(10, 1, array('2' => 'Call', '1' => '2026-02-10', '3' => '2026-02-11 09:30')),
 		ws_wtable_calendar_test_row(11, 2, array('1' => '2026-02-10', '4' => 1250)),
@@ -119,7 +119,7 @@ function test_workspace_wtable_calendar_place()
 
 function test_workspace_wtable_calendar_grid_html()
 {
-	$days = ws_wtable_calendar_days('2026-02', '2026-02-10');
+	$days = ws_wtable_calendar_days('2026-02', '2026-02-10', 1);
 	$chips = array();
 
 	for ($i = 1; $i <= WS_WTABLE_CALENDAR_CHIPS + 2; $i++) {

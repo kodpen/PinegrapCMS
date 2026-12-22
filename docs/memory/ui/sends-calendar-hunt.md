@@ -18,7 +18,7 @@ description: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-
 - The clash key is the PHP-zone hour, the same zone the chips, buckets and day cells are drawn in.
 
 ## What else was read clean?
-- Filters (a date that does not exist, an array), the days of a week and a month (Monday first, noon anchors over a clock change), the bounds, the previous/next steps (31 January to February).
+- Filters (a date that does not exist, an array), the days of a week and a month (from the language's first day, `list-period-week.md`), the bounds, the previous/next steps (31 January to February).
 - Buckets: hours in time order then title, a send outside the days dropped; month cells list four and "N more".
 - Sources: SMS only while `pg_sms_campaigns_ready()`; flows only live, sending, time-started and active with a next run, capped at 100; Send later mails in channels the person reads, none for a non-member.
 - Chip links open existing screens (`edit_email_campaign.php?id=`, `edit_sms_campaign.php?id=`, `workspace_flows.php?flow=`, `messages_mail.php?conversation=`); the module writes nothing.

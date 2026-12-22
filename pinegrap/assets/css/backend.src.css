@@ -44500,11 +44500,10 @@ textarea.pg-campaign-text {
   margin-top: 12px;
 }
 .pg-sendcal .ws-cal-num {
-  color: inherit;
   text-decoration: none;
 }
-.pg-sendcal .ws-cal-today .ws-cal-num {
-  color: var(--pg-on-accent);
+.pg-sendcal .ws-cal-day:not(.ws-cal-today) .ws-cal-num {
+  color: inherit;
 }
 .pg-sendcal-day {
   cursor: default;

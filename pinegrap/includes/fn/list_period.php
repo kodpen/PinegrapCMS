@@ -5,7 +5,7 @@
  * The date range of the panel's list screens (orders, contacts, submitted
  * forms, the reports): the month and the week the period navigator's arrows
  * move to, the day a week starts on, the range put the right way round and
- * written as a heading.
+ * written as a heading; and the whole weeks a calendar grid draws.
  *
  * A range is the six values the screens keep in their session and read from
  * the address: start_month, start_day, start_year, stop_month, stop_day and
@@ -273,6 +273,37 @@ function pg_list_period_week_steps($range, $first_day = null, $now = null)
         'current'  => pg_list_period_week($now, 0, $first_day),
         'next'     => pg_list_period_week($start, 1, $first_day),
     );
+}
+
+/**
+ * The days of the whole weeks a calendar draws: those that hold a month
+ * ('Y-m'), or the one week that holds a day ('Y-m-d'). Their number is a
+ * multiple of seven, and every seventh one is the day the week starts on.
+ *
+ * @param string   $period    a real month (Y-m) or a real day (Y-m-d)
+ * @param int|null $first_day the day the week starts on, 0 (Sunday) to 6; the
+ *                            panel language's (pg_list_period_week_first_day())
+ *                            when null
+ * @return string[] the days in order, each Y-m-d
+ */
+function pg_list_period_whole_weeks($period, $first_day = null)
+{
+    if ($first_day === null) {
+        $first_day = pg_list_period_week_first_day();
+    }
+
+    $whole_month = (strlen($period) === 7);
+    // Counted at noon: a clock change never moves a day.
+    $start = strtotime($period . ($whole_month ? '-01' : '') . ' 12:00:00');
+    $before = ((int) date('w', $start) - (int) $first_day + 7) % 7;
+    $count = (int) ceil(($before + ($whole_month ? (int) date('t', $start) : 1)) / 7) * 7;
+    $days = array();
+
+    for ($i = 0; $i < $count; $i++) {
+        $days[] = date('Y-m-d', strtotime(($i - $before) . ' days', $start));
+    }
+
+    return $days;
 }
 
 /**

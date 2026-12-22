@@ -17,7 +17,7 @@ description: My calendar's Week with hours (CM1): the strip of what has no hour,
 
 ## What do the pointer and the keyboard do?
 - A click on an empty hour, or Enter on a focused one, opens New plan on that day from that hour to the next; only while the plan tables are there. A right-click on a day's column or strip gives the month's day menu.
-- One hour is in the tab order (today's 09:00, else Monday's); the arrows move between hours and days.
+- One hour is in the tab order (today's 09:00, else the week's first day's); the arrows move between hours and days.
 - Choosing Week from a month that holds today opens today's week; another month opens its first week.
 
 Related: docs/memory/workspace/workspace-my-calendar.md

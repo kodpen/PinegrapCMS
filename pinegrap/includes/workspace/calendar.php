@@ -61,6 +61,25 @@ function ws_calendar_month_label($month)
 }
 
 /**
+ * The weekday heads over a calendar's columns: the short names of the first
+ * seven days drawn, so they follow the day the week starts on.
+ *
+ * @param string[] $dates the days drawn, in order (Y-m-d)
+ * @return string[]
+ */
+function ws_calendar_weekday_heads($dates)
+{
+    $names = ws_weekday_short_names();
+    $heads = array();
+
+    foreach (array_slice($dates, 0, 7) as $date) {
+        $heads[] = $names[(int) date('N', strtotime($date . ' 12:00:00'))];
+    }
+
+    return $heads;
+}
+
+/**
  * Everything the month screen draws.
  *
  * @param array  $viewer
@@ -78,9 +97,10 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     $first = $month . '-01';
     $last = date('Y-m-t', strtotime($first . ' 12:00:00'));
 
-    // Whole weeks, Monday first, so the grid has no ragged edges.
-    $from = date('Y-m-d', strtotime($first . ' 12:00:00 -' . ((int) date('N', strtotime($first . ' 12:00:00')) - 1) . ' days'));
-    $to = date('Y-m-d', strtotime($last . ' 12:00:00 +' . (7 - (int) date('N', strtotime($last . ' 12:00:00'))) . ' days'));
+    // Whole weeks, from the language's first day, so the grid has no ragged edges.
+    $dates = pg_list_period_whole_weeks($month);
+    $from = $dates[0];
+    $to = $dates[count($dates) - 1];
     $from_ts = strtotime($from . ' 00:00:00');
     $to_ts = strtotime($to . ' 23:59:59');
     $month_from_ts = strtotime($first . ' 00:00:00');
@@ -103,7 +123,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     $days = array();
 
-    foreach (ws_days($from, $to) as $date) {
+    foreach ($dates as $date) {
         $days[$date] = array(
             'date'     => $date,
             'day'      => (int) date('j', strtotime($date . ' 12:00:00')),
@@ -519,7 +539,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         'this_month'   => date('Y-m'),
         'weeks'        => $weeks,
         'spans'        => $spans,
-        'weekdays'     => array_values(ws_weekday_short_names()),
+        'weekdays'     => ws_calendar_weekday_heads($dates),
         'people'       => $people,
         'most'         => $most,
         'least'        => $least,

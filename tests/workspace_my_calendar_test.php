@@ -22,7 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_my_calendar_month_is_whole_weeks_monday_first()
 {
-	$range = ws_my_calendar_range('month', '2026-11-14', '2026-11-14');
+	$range = ws_my_calendar_range('month', '2026-11-14', '2026-11-14', 1);
 
 	pg_assert_same('2026-10-26', $range['from'], 'the Monday before the 1st');
 	pg_assert_same('2026-12-06', $range['to'], 'the Sunday after the 30th');
@@ -34,20 +34,20 @@ function test_workspace_my_calendar_month_is_whole_weeks_monday_first()
 
 function test_workspace_my_calendar_week_runs_monday_to_sunday()
 {
-	$range = ws_my_calendar_range('week', '2026-11-14', '2026-11-14');
+	$range = ws_my_calendar_range('week', '2026-11-14', '2026-11-14', 1);
 
 	pg_assert_same('2026-11-09', $range['from']);
 	pg_assert_same('2026-11-15', $range['to']);
 	pg_assert_same('2026-11-02', $range['prev']);
 	pg_assert_same('2026-11-16', $range['next']);
 
-	$sunday = ws_my_calendar_range('week', '2026-11-15', '2026-11-14');
+	$sunday = ws_my_calendar_range('week', '2026-11-15', '2026-11-14', 1);
 	pg_assert_same('2026-11-09', $sunday['from'], 'a Sunday belongs to the week before it');
 }
 
 function test_workspace_my_calendar_list_runs_from_its_day()
 {
-	$range = ws_my_calendar_range('list', '2026-11-14', '2026-11-01');
+	$range = ws_my_calendar_range('list', '2026-11-14', '2026-11-01', 1);
 
 	pg_assert_same('2026-11-14', $range['from']);
 	pg_assert_same('2026-12-13', $range['to'], WS_MY_CALENDAR_LIST_DAYS . ' days');
@@ -55,13 +55,36 @@ function test_workspace_my_calendar_list_runs_from_its_day()
 	pg_assert_same('2026-12-14', $range['next']);
 }
 
+function test_workspace_my_calendar_follows_the_first_day_of_the_week()
+{
+	$month = ws_my_calendar_range('month', '2026-11-14', '2026-11-14', 0);
+	pg_assert_same(array('2026-11-01', '2026-12-05'), array($month['from'], $month['to']), 'a month from Sunday');
+	pg_assert_same(array('2026-10-01', '2026-12-01'), array($month['prev'], $month['next']), 'the arrows go by months');
+
+	$week = ws_my_calendar_range('week', '2026-11-15', '2026-11-14', 0);
+	pg_assert_same(array('2026-11-15', '2026-11-21'), array($week['from'], $week['to']), 'a Sunday opens its own week');
+	pg_assert_same(array('2026-11-08', '2026-11-22'), array($week['prev'], $week['next']), 'the arrows go by whole weeks');
+
+	$week = ws_my_calendar_range('week', '2026-11-13', '2026-11-14', 6);
+	pg_assert_same(array('2026-11-07', '2026-11-13'), array($week['from'], $week['to']), 'a week from Saturday');
+
+	pg_assert_same(ws_my_calendar_range('list', '2026-11-14', '2026-11-01', 1), ws_my_calendar_range('list', '2026-11-14', '2026-11-01', 0), 'the list has no week');
+}
+
+function test_workspace_my_calendar_heads_follow_the_days()
+{
+	pg_assert_same(array(lang('Sun'), lang('Mon'), lang('Tue'), lang('Wed'), lang('Thu'), lang('Fri'), lang('Sat')), ws_calendar_weekday_heads(pg_list_period_whole_weeks('2026-11', 0)), 'Sunday first');
+	pg_assert_same(lang('Mon'), ws_calendar_weekday_heads(pg_list_period_whole_weeks('2026-11', 1))[0], 'Monday first');
+	pg_assert_same(7, count(ws_calendar_weekday_heads(pg_list_period_whole_weeks('2026-11', 6))), 'one a column');
+}
+
 function test_workspace_my_calendar_takes_today_for_a_bad_day_and_month_for_a_bad_view()
 {
 	foreach (array('', '2026-02-30', 'x', '2026-11-14 OR 1', array('2026-11-01')) as $anchor) {
-		pg_assert_same('2026-11-09', ws_my_calendar_range('week', $anchor, '2026-11-12')['from'], 'anchor ' . json_encode($anchor));
+		pg_assert_same('2026-11-09', ws_my_calendar_range('week', $anchor, '2026-11-12', 1)['from'], 'anchor ' . json_encode($anchor));
 	}
 
-	pg_assert_same('month', ws_my_calendar_range('year', '2026-11-14', '2026-11-14')['view']);
+	pg_assert_same('month', ws_my_calendar_range('year', '2026-11-14', '2026-11-14', 1)['view']);
 	pg_assert_same('month', ws_my_calendar_view(array('list')));
 }
 
@@ -106,18 +129,18 @@ function test_workspace_my_calendar_day_events_whole_day_first_then_by_time()
 
 function test_workspace_my_calendar_label_names_the_range()
 {
-	pg_assert_contains('2026', ws_my_calendar_label(ws_my_calendar_range('month', '2026-11-14', '2026-11-14')));
-	pg_assert_true(strpos(ws_my_calendar_label(ws_my_calendar_range('week', '2026-11-14', '2026-11-14')), '9 – 15 ') === 0, 'one month: one name');
-	pg_assert_true(strpos(ws_my_calendar_label(ws_my_calendar_range('week', '2026-12-01', '2026-11-14')), '30 ') === 0, 'two months: both named');
+	pg_assert_contains('2026', ws_my_calendar_label(ws_my_calendar_range('month', '2026-11-14', '2026-11-14', 1)));
+	pg_assert_true(strpos(ws_my_calendar_label(ws_my_calendar_range('week', '2026-11-14', '2026-11-14', 1)), '9 – 15 ') === 0, 'one month: one name');
+	pg_assert_true(strpos(ws_my_calendar_label(ws_my_calendar_range('week', '2026-12-01', '2026-11-14', 1)), '30 ') === 0, 'two months: both named');
 }
 
 function test_workspace_my_calendar_short_label_fits_a_phone_bar()
 {
-	pg_assert_same('Nov 2026', ws_my_calendar_label_short(ws_my_calendar_range('month', '2026-11-14', '2026-11-14')), 'a month: its short name and year');
-	pg_assert_same('9 – 15 Nov', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-11-14', '2026-11-14')), 'one month: named once');
-	pg_assert_same('30 Nov – 6 Dec', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-12-01', '2026-11-14')), 'two months: both named');
-	pg_assert_same('28 Dec – 3 Jan', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-12-30', '2026-11-14')), 'across the year: no year');
-	pg_assert_same('14 Nov', ws_my_calendar_label_short(ws_my_calendar_range('list', '2026-11-14', '2026-11-14')), 'a list: the day it runs on from');
+	pg_assert_same('Nov 2026', ws_my_calendar_label_short(ws_my_calendar_range('month', '2026-11-14', '2026-11-14', 1)), 'a month: its short name and year');
+	pg_assert_same('9 – 15 Nov', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-11-14', '2026-11-14', 1)), 'one month: named once');
+	pg_assert_same('30 Nov – 6 Dec', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-12-01', '2026-11-14', 1)), 'two months: both named');
+	pg_assert_same('28 Dec – 3 Jan', ws_my_calendar_label_short(ws_my_calendar_range('week', '2026-12-30', '2026-11-14', 1)), 'across the year: no year');
+	pg_assert_same('14 Nov', ws_my_calendar_label_short(ws_my_calendar_range('list', '2026-11-14', '2026-11-14', 1)), 'a list: the day it runs on from');
 }
 
 function test_workspace_my_calendar_screen_is_for_team_members_and_reads_only_the_reader()
