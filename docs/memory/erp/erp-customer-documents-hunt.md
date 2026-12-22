@@ -22,7 +22,6 @@ description: The bug hunt of how an ERP document reaches the customer (2026-12-2
 - Overdue reminder: no panel link, own currency, no second mail for one notice.
 
 ## What was left?
-- The notes are not part of the hash kept with a signature: a signed quote opened again with other notes still prints the signature (issue #17585).
 - A drawing with no ink is refused by the pad, not by the server: only a hand-made request gets one through.
 
 Related: docs/memory/erp/erp-quotes-hunt.md, docs/memory/erp/erp-document-archive.md
