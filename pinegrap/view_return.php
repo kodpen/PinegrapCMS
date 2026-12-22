@@ -262,7 +262,7 @@ foreach ($return['items'] as $item) {
                                 <td>' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . '</td>
                                 <td class="text-end">' . ($line ? (int) $line['quantity'] : '') . '</td>
                                 <td class="text-end fw-semibold">' . (int) $item['quantity'] . '</td>
-                                <td class="text-end">' . ($line ? prepare_amount($line['price'] / 100) : '') . '</td>
+                                <td class="text-end">' . ($line ? h(pg_return_money_text($line['price'], $order ? $order : null)) : '') . '</td>
                             </tr>';
 }
 
