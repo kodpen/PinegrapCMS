@@ -131,9 +131,9 @@ function test_design_template_collection_forms()
 		'pinegrap-gallery'   => array('artist_new', 'blog_new', 'exhibition_new', 'staff_entry', 'work_new'),
 		'pinegrap-brewery'    => array('beer_new', 'blog_new', 'event_new', 'staff_entry'),
 		'pinegrap-skiresort' => array('blog_new', 'event_new', 'lift_new', 'slope_new', 'staff_entry'),
-		'pinegrap-bakery'     => array('blog_new', 'class_new', 'staff_entry'),
+		'pinegrap-bakery'     => array('blog_new', 'class_new', 'place_entry', 'staff_entry'),
 		'pinegrap-podcast'    => array('blog_new', 'episode_new', 'podcast_new', 'staff_entry'),
-		'pinegrap-planetarium' => array('blog_new', 'night_new', 'show_new', 'staff_entry'),
+		'pinegrap-planetarium' => array('blog_new', 'night_new', 'place_entry', 'show_new', 'staff_entry'),
 		'pinegrap-zoo'        => array('animal_new', 'blog_new', 'event_new', 'staff_entry'),
 		'pinegrap-bikeshop'   => array('blog_new', 'ride_new', 'staff_entry'),
 	);
