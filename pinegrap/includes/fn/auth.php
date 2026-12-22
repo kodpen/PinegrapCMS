@@ -295,12 +295,10 @@ function pg_google_signup_allowed()
     // by publishing (or not publishing) an entrance page. A site that wants
     // sign-in only removes those pages - and then Google must not quietly
     // create accounts behind its back either. A designed page carrying the
-    // registration or membership widget is an entrance page too.
-    if (db_value(
-        "SELECT page_id
-        FROM page
-        WHERE page_type IN ('membership entrance', 'registration entrance')
-        LIMIT 1") != '') {
+    // registration or membership widget is an entrance page too. A page in
+    // the Recycle Bin keeps its page_type and is not one.
+    if ((pg_page_type_live_row('registration entrance') !== null)
+        || (pg_page_type_live_row('membership entrance') !== null)) {
         return true;
     }
     return function_exists('pg_member_widget_published')

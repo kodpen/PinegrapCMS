@@ -74,3 +74,44 @@ function test_system_screen_live_lookups_used()
 		pg_assert_false(strpos($code, 'FROM page WHERE page_type =') !== false, $file . ' raw lookup gone');
 	}
 }
+
+// Whether a provider sign-in (Google, Microsoft, Apple) may open an account:
+// an entrance page in the Recycle Bin does not count, one outside it does,
+// and so does a designed page carrying the widget (#17556).
+function test_social_signup_needs_an_entrance_page_outside_the_bin()
+{
+	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	preg_match('/function pg_google_signup_allowed\(\)\s*\{(.*?)\n\}/s', $auth, $m);
+	pg_assert_true(isset($m[1]), 'the function is found');
+	if (!isset($m[1])) {
+		return;
+	}
+	pg_assert_false(stripos($m[1], 'FROM page') !== false, 'no lookup by type alone');
+	if (stripos($m[1], 'FROM page') !== false) {
+		return;
+	}
+
+	// The function as it stands, over a list of live pages and widgets.
+	$body = str_replace(
+		array("function_exists('pg_member_widget_published')", 'pg_member_widget_published(', 'pg_page_type_live_row('),
+		array('true', '$widget(', '$live('),
+		$m[1]
+	);
+	$allowed = eval('return function ($live, $widget) {' . $body . '};');
+	$run = function ($pages, $widgets) use ($allowed) {
+		return $allowed(
+			function ($type) use ($pages) {
+				return in_array($type, $pages, true) ? array('page_id' => '7') : null;
+			},
+			function ($type) use ($widgets) {
+				return in_array($type, $widgets, true);
+			}
+		);
+	};
+	pg_assert_same(false, $run(array(), array()), 'no page outside the bin, no widget');
+	pg_assert_same(true, $run(array('registration entrance'), array()), 'a live registration page, the membership page binned');
+	pg_assert_same(true, $run(array('membership entrance'), array()), 'a live membership page, the registration page binned');
+	pg_assert_same(false, $run(array('login'), array()), 'a sign-in page opens no account');
+	pg_assert_same(true, $run(array(), array('registration')), 'a designed registration page');
+	pg_assert_same(true, $run(array(), array('membership')), 'a designed membership page');
+}
