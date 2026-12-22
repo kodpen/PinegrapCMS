@@ -89,3 +89,37 @@ JS
 	$js = designer_overview_move_js('style_designer.src.js');
 	pg_assert_contains('_sdFocusHold(panel, _sdPropsFocusTake, _sdPropsFocusFind);', designer_overview_move_fn($js, 'renderProperties'), 'the Options panel holds it');
 }
+
+// A window keeps Tab in itself and gives the focus back.
+function test_designer_keyboard_focus_windows_keep_and_return_it()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdFocusSeen', '_sdWinKeep'), designer_keyboard_focus_stubs() . <<<'JS'
+
+var _sdFocusStops = '*', treeAsked = 0;
+function _sdTreeFocusSel() { treeAsked++; }
+var opener = E('opener'), a = E('a'), b = E('b'), win = E('win', { kids: [a, b] });
+opener.focus();
+var back = _sdWinKeep(win);
+b.focus(); win.on.keydown(K('Tab', b)); var seen = [at()];
+win.on.keydown(K('Tab', a, { shiftKey: true })); seen.push(at());
+back(); seen.push(at());
+a.focus(); opener.isConnected = false; back(); seen.push(treeAsked);
+out(seen);
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('a', 'b', 'opener', 1), $got[0], 'round forward, round back, returned, and the Overview when the opener is gone');
+
+	$js = designer_overview_move_js('style_designer.src.js');
+
+	foreach (array('openNotesPopup', 'openCommandPalette', 'openSnapshotsPanel') as $name) {
+		pg_assert_contains('_sdWinKeep(', designer_overview_move_fn($js, $name), $name . '() keeps the focus');
+	}
+
+	pg_assert_contains('K._sdWinKeep(', designer_overview_move_js('style_designer_findreplace.js'), 'Find & Replace keeps the focus');
+	pg_assert_true(strpos(designer_overview_move_fn($js, 'openNotesPopup'), 'setTimeout(') === false, 'the note takes the focus at once, or a key right after N acts on the element');
+}

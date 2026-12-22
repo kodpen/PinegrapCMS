@@ -95529,7 +95529,7 @@ const StyleDesigner = (function () {
 
         var typeLabel = (node.type || '').replace(/_/g, ' ');
         overlay.innerHTML =
-            '<div class="sd-note-modal" role="dialog" aria-modal="true">' +
+            '<div class="sd-note-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Note')) + '">' +
                 '<div class="sd-note-header">' +
                     '<span class="bi bi-chat-left-text me-3"></span>' +
                     '<span class="sd-note-title">' + esc(_sdT('Note')) + ' — <em>' + typeLabel + '</em></span>' +
@@ -95555,6 +95555,7 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>';
 
+        var giveBack = _sdWinKeep(overlay);
         document.body.appendChild(overlay);
 
         var ta = overlay.querySelector('#sd-note-textarea');
@@ -95562,7 +95563,7 @@ const StyleDesigner = (function () {
         var delBtn = overlay.querySelector('#sd-note-delete');
         if (!existing) delBtn.style.display = 'none';
 
-        function close() { overlay.remove(); }
+        function close() { giveBack(); overlay.remove(); }
 
         overlay.querySelector('#sd-note-close').addEventListener('click', close);
         overlay.querySelector('#sd-note-cancel').addEventListener('click', close);
@@ -95620,10 +95621,9 @@ const StyleDesigner = (function () {
             if (_refreshNotesPanel) _refreshNotesPanel();
         });
 
-        setTimeout(function () {
-            ta.focus();
-            ta.setSelectionRange(ta.value.length, ta.value.length);
-        }, 30);
+        // At once: a key pressed right after N would still act on the element.
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
     }
 
     // ========================= HISTORY =========================
@@ -95688,7 +95688,9 @@ const StyleDesigner = (function () {
         // The Activity list is asked for each time its tab is shown; the
         // choosers and the counts are kept while History stays open.
         var actFresh = true;
+        var giveBack = _sdWinKeep(panel, true);
         function closePanel() {
+            giveBack();
             panel.remove();
             _sdHistoryOpen = null;
             document.removeEventListener('mousedown', onOutside);
@@ -95709,6 +95711,14 @@ const StyleDesigner = (function () {
             }
         }
         _sdHistoryOpen = { show: showTab, close: closePanel };
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', _sdT('History'));
+        panel.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            closePanel();
+        });
         panel.querySelectorAll('.sd-hist-tab').forEach(function (t) {
             t.addEventListener('click', function () { showTab(t.dataset.tab); });
             // The two tabs are one stop: the arrow keys go between them.
@@ -95941,6 +95951,7 @@ const StyleDesigner = (function () {
         _sdTipAsk('history', _sdT('Every save is kept here. Open one to look at it, or bring it back.'), panel.querySelector('.sd-snap-hdr'), panel);
         // History opens on "This page" every time.
         showTab(tab === 'activity' ? 'activity' : 'page');
+        panel.querySelector('.sd-hist-tab.is-active').focus({ preventScroll: true });
         if (btn) {
             var r = btn.getBoundingClientRect();
             panel.style.right = Math.max(0, window.innerWidth - r.right) + 'px';
@@ -103786,6 +103797,8 @@ const StyleDesigner = (function () {
         return nodes;
     }
 
+    var _cmdPaletteBack = null;
+
     function openCommandPalette() {
         if (_cmdPaletteEl) { closeCommandPalette(); return; }
         var overlay = document.createElement('div');
@@ -103794,15 +103807,16 @@ const StyleDesigner = (function () {
         _cmdPaletteEl = overlay;
 
         overlay.innerHTML =
-            '<div class="sd-cp-modal">' +
+            '<div class="sd-cp-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Command palette')) + '">' +
             '<div class="sd-cp-search-row">' +
             '<span class="bi bi-search sd-cp-search-icon"></span>' +
-            '<input type="text" class="sd-cp-input" id="sd-cp-input" placeholder="' + esc(_sdT('Search or type a command...')) + '" autocomplete="off" spellcheck="false">' +
+            '<input type="text" class="sd-cp-input" id="sd-cp-input" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="sd-cp-results" aria-label="' + esc(_sdT('Search or type a command...')) + '" placeholder="' + esc(_sdT('Search or type a command...')) + '" autocomplete="off" spellcheck="false">' +
             '<kbd class="sd-cp-esc-hint">Esc</kbd>' +
             '</div>' +
-            '<div class="sd-cp-results" id="sd-cp-results"></div>' +
+            '<div class="sd-cp-results" id="sd-cp-results" role="listbox" tabindex="-1" aria-label="' + esc(_sdT('Command palette')) + '"></div>' +
             '</div>';
 
+        _cmdPaletteBack = _sdWinKeep(overlay);
         document.body.appendChild(overlay);
 
         var input = overlay.querySelector('#sd-cp-input');
@@ -103821,9 +103835,9 @@ const StyleDesigner = (function () {
                 if (maxShow) filtered = filtered.slice(0, maxShow);
                 var startIdx = _flatItems.length;
                 _flatItems = _flatItems.concat(filtered);
-                var sec = '<div class="sd-cp-section"><div class="sd-cp-section-title">' + title + '</div>';
+                var sec = '<div class="sd-cp-section" role="group" aria-label="' + title + '"><div class="sd-cp-section-title" aria-hidden="true">' + title + '</div>';
                 filtered.forEach(function(it, i) {
-                    sec += '<div class="sd-cp-item" data-flat-idx="' + (startIdx + i) + '">' +
+                    sec += '<div class="sd-cp-item" role="option" id="sd-cp-item-' + (startIdx + i) + '" data-flat-idx="' + (startIdx + i) + '">' +
                         '<span class="bi ' + (it.icon || 'bi-dot') + ' sd-cp-item-icon"></span>' +
                         '<span class="sd-cp-item-label">' + esc(it.label) + '</span>' +
                         (it.meta ? '<span class="sd-cp-item-meta">' + esc(it.meta) + '</span>' : '') +
@@ -103861,14 +103875,19 @@ const StyleDesigner = (function () {
                 });
             });
 
-            if (_flatItems.length) { _activeIdx = 0; highlightActive(); }
+            if (_flatItems.length) _activeIdx = 0;
+            highlightActive();
         }
 
         function highlightActive() {
             results.querySelectorAll('.sd-cp-item').forEach(function(el) {
-                el.classList.toggle('active', parseInt(el.dataset.flatIdx, 10) === _activeIdx);
+                var on = parseInt(el.dataset.flatIdx, 10) === _activeIdx;
+                el.classList.toggle('active', on);
+                el.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             var activeEl = results.querySelector('.sd-cp-item.active');
+            if (activeEl) input.setAttribute('aria-activedescendant', activeEl.id);
+            else input.removeAttribute('aria-activedescendant');
             if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
         }
 
@@ -103876,13 +103895,17 @@ const StyleDesigner = (function () {
             var item = _flatItems[idx];
             if (!item || !item.action) return;
             _trackRecentCmd(item.id, item.label, item.icon || 'bi-dot');
-            item.action();
+            // Closed first: a window the command opens gives the focus back
+            // to where the palette was opened from.
             closeCommandPalette();
+            item.action();
         }
 
         input.addEventListener('input', function() { renderResults(this.value.trim()); });
+        overlay.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCommandPalette(); }
+        });
         input.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') { e.preventDefault(); closeCommandPalette(); return; }
             if (e.key === 'ArrowDown') { e.preventDefault(); _activeIdx = Math.min(_activeIdx + 1, _flatItems.length - 1); highlightActive(); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); _activeIdx = Math.max(_activeIdx - 1, 0); highlightActive(); }
             else if (e.key === 'Enter') { e.preventDefault(); executeItem(_activeIdx); }
@@ -103890,11 +103913,15 @@ const StyleDesigner = (function () {
         overlay.addEventListener('click', function(e) { if (e.target === overlay) closeCommandPalette(); });
 
         renderResults('');
-        setTimeout(function() { input.focus(); }, 10);
+        input.focus();
     }
 
     function closeCommandPalette() {
-        if (_cmdPaletteEl) { _cmdPaletteEl.remove(); _cmdPaletteEl = null; }
+        if (!_cmdPaletteEl) return;
+        if (_cmdPaletteBack) _cmdPaletteBack();
+        _cmdPaletteBack = null;
+        _cmdPaletteEl.remove();
+        _cmdPaletteEl = null;
     }
 
     // ========================= RECENTLY USED COMPS =========================
@@ -109916,6 +109943,7 @@ const StyleDesigner = (function () {
             _sdUndoBeforeFirstInput: _sdUndoBeforeFirstInput,
             _sdUserAttrValue: _sdUserAttrValue,
             _sdUsesBootstrap: _sdUsesBootstrap,
+            _sdWinKeep: _sdWinKeep,
             _sdWirePaletteItems: _sdWirePaletteItems,
             _serializeInlineDecls: _serializeInlineDecls,
             _sharedCache: _sharedCache,
