@@ -35,6 +35,9 @@ function test_list_table_phone_card_value_wraps()
 	$rule = strpos($css, "  .pg-list-table-grid > tbody > tr > td.text-nowrap {\n    white-space: normal !important;\n  }");
 
 	pg_assert_true(($phone !== false) && ($rule !== false) && ($rule > $phone), 'a nowrap cell wraps inside the phone card block');
+
+	$rule = strpos($css, "  .pg-list-table-grid > tbody > tr > td > .pg-cell-truncate {\n    max-width: 100%;\n    white-space: normal !important;\n  }");
+	pg_assert_true(($rule !== false) && ($rule > $phone), 'a name cut with an ellipsis on the wide list wraps there too');
 }
 
 // The Planning board's bar has no search to give way: on a phone it keeps

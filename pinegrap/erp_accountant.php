@@ -488,7 +488,19 @@ $output_tabs = '';
 foreach ($tabs as $key => $label) {
     $output_tabs .= '<a class="pg-seg-item' . (($key === $tab) ? ' is-active" aria-current="page' : '') . '" href="' . h($screen_url($key)) . '">' . h($label) . '</a>';
 }
-$output_tabs = '<nav class="pg-seg mb-7" aria-label="' . h(lang('Accountant')) . '">' . $output_tabs . '</nav>';
+// On a phone the row scrolls inside itself (.pg-list-seg). Each tab is a page
+// load, so the open one is brought into the row, whole, when it stands past it.
+$output_tabs = '<nav class="pg-seg pg-list-seg mb-7" id="erp_accountant_tabs" aria-label="' . h(lang('Accountant')) . '">' . $output_tabs . '</nav>
+    <script>
+        (function () {
+            var row = document.getElementById(\'erp_accountant_tabs\');
+            var open = row.querySelector(\'.is-active\');
+
+            if (open) {
+                row.scrollLeft += open.getBoundingClientRect().right - row.getBoundingClientRect().right + 3;
+            }
+        })();
+    </script>';
 
 // ----------------------------------------------------------------- summary
 $output_panel = '';
