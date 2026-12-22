@@ -16,8 +16,35 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-if (!defined('SOFTWARE_DIRECTORY')) {
-	define('SOFTWARE_DIRECTORY', 'pinegrap');
+// The software directory's name is a constant other tests read, so what needs
+// it runs in a PHP process of its own. Each call is array(function, arguments);
+// 'scripts' stands for pg_tr_visitor_scripts(). Null where exec() is off.
+function translated_site_visit_child(array $calls)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgtsv');
+	file_put_contents($file, "<?php\n"
+		. "define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
+		. "define('PATH', '/');\ndefine('OUTPUT_PATH', '/');\n"
+		. "define('SOFTWARE_DIRECTORY', 'pinegrap');\ndefine('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');\n"
+		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. '$out = array();' . "\n"
+		. 'foreach (' . var_export($calls, true) . ' as $call) {' . "\n"
+		. "\t" . '$args = array_map(function ($arg) { return ($arg === "scripts") ? pg_tr_visitor_scripts() : $arg; }, $call[1]);' . "\n"
+		. "\t" . '$out[] = call_user_func_array($call[0], $args);' . "\n}\n"
+		. 'echo "
+RESULT:" . json_encode($out);' . "\n");
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	$text = implode("\n", $lines);
+	$at = strrpos($text, 'RESULT:');
+	pg_assert_true($at !== false, 'the child process answers: ' . substr($text, 0, 300));
+
+	return ($at === false) ? null : json_decode(substr($text, $at + 7), true);
 }
 
 // 'Open' is the state of a thing ("Offen", "Açık"); a button that opens
@@ -39,21 +66,28 @@ function test_translated_site_open_is_a_verb_on_buttons()
 // the language themselves, or the next answer came in the source language.
 function test_translated_site_script_screen_keeps_language()
 {
-	$software = PATH . SOFTWARE_DIRECTORY . '/';
+	$software = '/pinegrap/';
 	$html = '<form action="' . $software . 'mfa.php" method="post"><input name="code"></form>'
 		. '<form method="get" action="x"><input name="q"></form>'
 		. '<form method="post"><input type="hidden" name="pg_lang" value="fr"></form>'
 		. '<a class="x" href="' . $software . 'forgot_password.php?send_to=%2F&amp;a=1">f</a><a href="/about">p</a><a href="https://other.test/pinegrap/index.php">o</a>';
 
-	pg_assert_same($html, pg_tr_script_screen($html, ''), 'the source language changes nothing');
+	$out = translated_site_visit_child(array(array('pg_tr_script_screen', array($html, '')), array('pg_tr_script_screen', array($html, 'fr'))));
 
-	$drawn = pg_tr_script_screen($html, 'fr');
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($html, $out[0], 'the source language changes nothing');
+
+	$drawn = $out[1];
 	pg_assert_contains('mfa.php" method="post"><input type="hidden" name="pg_lang" value="fr"><input name="code">', $drawn, 'a form that posts');
 	pg_assert_contains('<form method="get" action="x"><input name="q">', $drawn, 'a search form is left alone');
 	pg_assert_same(2, substr_count($drawn, 'name="pg_lang"'), 'a form that has the field gets no second one');
 	pg_assert_contains('forgot_password.php?send_to=%2F&amp;a=1&amp;pg_lang=fr"', $drawn, 'a link to a script');
 	pg_assert_contains('<a href="/about">p</a><a href="https://other.test/pinegrap/index.php">', $drawn, 'a page and another site stay');
-	pg_assert_same($drawn, pg_tr_script_screen($drawn, 'fr'), 'a second pass adds nothing');
+	$again = translated_site_visit_child(array(array('pg_tr_script_screen', array($drawn, 'fr'))));
+	pg_assert_same($drawn, $again[0], 'a second pass adds nothing');
 }
 
 function test_translated_site_script_screens_use_it()
@@ -71,14 +105,24 @@ function test_translated_site_script_screens_use_it()
 // the second sign-in step answered in the source language.
 function test_translated_site_redirect_to_script_keeps_language()
 {
-	$software = PATH . SOFTWARE_DIRECTORY . '/';
-	pg_assert_same($software . 'mfa.php?pg_lang=fr', pg_tr_redirect_script_url($software . 'mfa.php', 'fr'));
-	pg_assert_same($software . 'registration_entrance.php?send_to=%2F&pg_lang=fr', pg_tr_redirect_script_url($software . 'registration_entrance.php?send_to=%2F', 'fr'));
-	pg_assert_same($software . 'mfa.php?pg_lang=de', pg_tr_redirect_script_url($software . 'mfa.php?pg_lang=de', 'fr'), 'one it has stays');
-	pg_assert_same($software . 'welcome.php', pg_tr_redirect_script_url($software . 'welcome.php', 'fr'), 'the panel keeps its own language');
-	pg_assert_same(PATH . 'about', pg_tr_redirect_script_url(PATH . 'about', 'fr'), 'a page has its directory');
-	pg_assert_same('https://pay.test' . $software . 'mfa.php', pg_tr_redirect_script_url('https://pay.test' . $software . 'mfa.php', 'fr'), 'another site');
-	pg_assert_same($software . 'mfa.php', pg_tr_redirect_script_url($software . 'mfa.php', ''), 'the source language');
+	$software = '/pinegrap/';
+	$cases = array(
+		array($software . 'mfa.php', 'fr', $software . 'mfa.php?pg_lang=fr', 'a visitor\'s script'),
+		array($software . 'registration_entrance.php?send_to=%2F', 'fr', $software . 'registration_entrance.php?send_to=%2F&pg_lang=fr', 'a visitor\'s script'),
+		array($software . 'mfa.php?pg_lang=de', 'fr', $software . 'mfa.php?pg_lang=de', 'one it has stays'),
+		array($software . 'welcome.php', 'fr', $software . 'welcome.php', 'the panel keeps its own language'),
+		array('/about', 'fr', '/about', 'a page has its directory'),
+		array('https://pay.test' . $software . 'mfa.php', 'fr', 'https://pay.test' . $software . 'mfa.php', 'another site'),
+		array($software . 'mfa.php', '', $software . 'mfa.php', 'the source language'),
+	);
+	$out = translated_site_visit_child(array_map(function ($case) {
+		return array('pg_tr_redirect_script_url', array($case[0], $case[1]));
+	}, $cases));
+
+	foreach (($out === null) ? array() : $cases as $i => $case) {
+		pg_assert_same($case[2], $out[$i], $case[3]);
+	}
+
 	pg_assert_contains('pg_tr_redirect_script_url($rewritten, pg_tr_language())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/seo.php'));
 }
 
@@ -133,12 +177,18 @@ function test_translated_site_ticket_names_product_in_language()
 // opened in the source language: a script has no language directory.
 function test_translated_site_page_links_to_scripts_carry_language()
 {
-	$software = PATH . SOFTWARE_DIRECTORY . '/';
+	$software = '/pinegrap/';
 	$html = '<a href="' . $software . 'track_shipment.php">t</a><a class="d" href="' . $software . 'legal_document.php?order_id=4&amp;type=preinfo">l</a>'
 		. '<a href="' . $software . 'welcome.php">w</a><a href="/fr/about">p</a>';
+	$out = translated_site_visit_child(array(array('pg_tr_script_links', array($html, 'fr', 'scripts'))));
+
+	if ($out === null) {
+		return;
+	}
+
 	pg_assert_same('<a href="' . $software . 'track_shipment.php?pg_lang=fr">t</a><a class="d" href="' . $software . 'legal_document.php?order_id=4&amp;type=preinfo&amp;pg_lang=fr">l</a>'
 		. '<a href="' . $software . 'welcome.php">w</a><a href="/fr/about">p</a>',
-		pg_tr_script_links($html, 'fr', pg_tr_visitor_scripts()), 'the panel and the pages stay');
+		$out[0], 'the panel and the pages stay');
 	pg_assert_contains('pg_tr_script_links($content, $current, pg_tr_visitor_scripts())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php'));
 }
 
