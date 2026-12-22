@@ -213,6 +213,38 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
 }
 
 /**
+ * A booking as the card of a move names it: its number, service and time.
+ * The customer is left out: every member of the channel reads the card.
+ * Pure but for the site's date form and zone.
+ *
+ * @param array $row id, service, start_at
+ * @return string
+ */
+function ws_ai_agenda_booking_label_of($row)
+{
+    ws_ai_agenda_load();
+
+    return implode(' · ', array_filter(array(
+        '#' . (int) $row['id'],
+        trim((string) ($row['service'] ?? '')),
+        pg_booking_agenda_time((int) $row['start_at'], true),
+    ), 'strlen'));
+}
+
+/**
+ * ws_ai_agenda_booking_label_of() of a stored booking.
+ *
+ * @param int $id
+ * @return string '' when it is gone
+ */
+function ws_ai_agenda_booking_label($id)
+{
+    $row = db_item("SELECT b.id, b.start_at, s.name AS service FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id WHERE b.id = '" . (int) $id . "'");
+
+    return is_array($row) ? ws_ai_agenda_booking_label_of($row) : '';
+}
+
+/**
  * Whether a calendar may take this change: a name on a new or renamed one,
  * not another calendar's, and a delete only of one that holds no event.
  * Pure but for lang().

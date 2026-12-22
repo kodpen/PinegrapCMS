@@ -1063,7 +1063,8 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 
 /**
  * ws_assist_up_type_label() for a stored change of an assistant's job, its
- * thread, address and count read; '' for any other.
+ * thread, address and count read, and the kind of a booking moved; '' for
+ * any other.
  *
  * @param array $row ws_ai_changes
  * @return string
@@ -1071,6 +1072,12 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 function ws_assist_up_change_label($row)
 {
     $type = (string) $row['record_type'];
+
+    // A booking has no tag: its card, a job's or not, is headed by the
+    // kind and names the booking with ws_assist_up_record_label().
+    if (($type === 'booking') && ((int) ($row['record_id'] ?? 0) > 0) && ((string) ($row['action'] ?? '') === 'update')) {
+        return lang('Booking');
+    }
 
     if (((int) ($row['assist_job_id'] ?? 0) <= 0) || !in_array($type, array('comment', 'redirect', 'page'), true)) {
         return '';
@@ -1099,7 +1106,8 @@ function ws_assist_up_change_label($row)
 }
 
 /**
- * The name of a comment or a logged address, for the drawer's title.
+ * The name of a comment, a logged address or a booking, for the drawer's
+ * title and the card.
  *
  * @param string $type
  * @param int    $id
@@ -1109,6 +1117,10 @@ function ws_assist_up_record_label($type, $id)
 {
     if ($type === 'comment') {
         return ws_assist_up_comment_title((string) db_value("SELECT message FROM comments WHERE id = '" . (int) $id . "'"));
+    }
+
+    if ($type === 'booking') {
+        return ws_ai_agenda_booking_label((int) $id);
     }
 
     return ($type === 'redirect') ? '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'") : '';

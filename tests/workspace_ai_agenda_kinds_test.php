@@ -174,3 +174,25 @@ function test_ws_ai_agenda_kinds_are_wired()
 	pg_assert_contains('ws_ai_seen_record(', pg_test_function_source('ws_ai_content_rows'), 'and marks the ids read');
 	pg_assert_contains('pg_booking_agenda_moves_now(', pg_test_function_source('ws_change_write_booking'), 'a move is checked again at the write');
 }
+
+// The card of a booking moved says which booking: its number, service and
+// time, never the customer, whom every member of the channel would read.
+function test_ws_ai_agenda_booking_card_names_the_booking()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+
+	try {
+		$label = ws_ai_agenda_booking_label_of(array('id' => 12, 'service' => 'Haircut', 'start_at' => gmmktime(7, 30, 0, 3, 2, 2027), 'name' => 'Ada Lovelace'));
+	} finally {
+		date_default_timezone_set($zone);
+	}
+
+	pg_assert_contains('#12', $label, 'its number');
+	pg_assert_contains('Haircut', $label, 'its service');
+	pg_assert_contains('10:30', $label, 'its time');
+	pg_assert_true(strpos($label, 'Ada') === false, 'not the customer');
+	pg_assert_same(lang('Booking'), ws_assist_up_change_label(array('record_type' => 'booking', 'action' => 'update', 'record_id' => 12, 'fields' => '[]', 'status' => 'pending')), 'the card asks for the record\'s label');
+	pg_assert_same('', ws_assist_up_change_label(array('record_type' => 'booking', 'action' => 'create', 'record_id' => 0, 'fields' => '[]', 'status' => 'pending')), 'a new one is named by its fields');
+	pg_assert_contains('ws_ai_agenda_booking_label(', pg_test_function_source('ws_assist_up_record_label'), 'which reads it');
+}
