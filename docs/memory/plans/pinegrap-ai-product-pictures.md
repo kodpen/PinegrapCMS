@@ -19,6 +19,7 @@ priority: 6
 
 ## Which steps are there?
 - AP1 (S) The guide and the field names. `ws_ai_changes_guide()` describes the product kinds it lacks (pictures, options, compare-at price, prices by market, catalog name), says that a drawing kept from the Artifact Canvas is a file a product can take, and names the two name fields as the panel does. The product kind's field descriptions and the bulk card's sample say "Product Name" and "Product ID / SKU". A test pins the lines.
+  - Its PR also proposes, in its body and for the owner to place, one line for Pinegrap AI's general instruction (his text, changed by him alone): never say that something cannot be done before reading the tools offered.
 - AP2 (M) after AP1: a bulk row of new products carries `images`, written once each product is made, with the single create's checks; the card's sample says how many pictures a row brings.
 - AP3 (M) after AP2: a placeholder. A row may ask for one; the server draws a plain tile with the product's name (`includes/fn/image_draw.php`) and keeps it in one folder, "Product placeholders", made on first use. A picture in that folder is a placeholder everywhere it is read; no mark is stored.
 - AP4 (S) after AP3: a product put on sale with no picture, or with only a placeholder, gets a warning line, never a refusal: on Edit Product, in the Workspace's quick create and on the change card that puts it on sale. The products list gets a filter for it.
