@@ -156,3 +156,41 @@ function test_campaign_hold_sms_bell_opens_the_sms_campaign()
 
 	pg_assert_same('edit_sms_campaign.php?id=7', $bell['url']);
 }
+
+function test_campaign_hold_bell_is_drawn_and_seen()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	$row = array('id' => '1', 'action' => 'campaign_held', 'title' => 'Spring <b>', 'order_total' => 'sms:90000:0:60', 'reference_id' => '7', 'target_user_id' => '0', 'timestamp' => '1');
+	$display = pg_notification_display($row);
+
+	pg_assert_contains('Spring &lt;b&gt;', $display['title'], 'the name is escaped');
+	pg_assert_same('', $display['short'], 'the drawer shows the title that names the campaign');
+	pg_assert_contains('60', $display['description'], 'how many wait');
+	pg_assert_same('edit_sms_campaign.php?id=7', $display['url']);
+
+	pg_assert_true(pg_notification_visible($row, array('id' => 4, 'role' => 2)), 'a manager sees it');
+	pg_assert_false(pg_notification_visible($row, array('id' => 5, 'role' => 3)), 'a user does not see the shared line');
+
+	$row['target_user_id'] = '5';
+
+	pg_assert_true(pg_notification_visible($row, array('id' => 5, 'role' => 3)), 'the maker sees their own');
+	pg_assert_false(pg_notification_visible($row, array('id' => 6, 'role' => 3)), 'another user does not');
+}
+
+function test_privacy_request_bell_says_the_days_really_left()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	$title = function ($left) {
+		$display = pg_notification_display(array('id' => '1', 'action' => 'privacy_request', 'title' => '3', 'order_total' => $left, 'timestamp' => '1'));
+
+		pg_assert_same($display['title'], $display['brief'], 'the drawer shows the sentence under the short title');
+
+		return $display['title'];
+	};
+
+	pg_assert_same(h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array(3)))), $title('3'));
+	pg_assert_same(h(lang('A privacy request must be answered within a day.')), $title('1'), 'the last day');
+	pg_assert_same(h(lang('The time to answer a privacy request has passed: answer it now.')), $title('0'), 'overdue');
+}

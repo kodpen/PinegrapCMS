@@ -17,7 +17,7 @@ module: campaign_hold
 - One Site Log line and one bell a campaign (`campaign_held`): the status change is conditional, the run that made it tells.
 - The bell goes to managers and, when the campaign's maker has the User role, to them too: that role opens only its own campaigns.
 - `order_total` of the bell row carries `channel:seconds late:sent:waiting`; the words are made for the reader (`pg_campaign_held_bell_display()`).
-
+- It is a `warning` row, so the drawer draws "Show", and it has no short title: the drawer shows `short` in place of the title, which names the campaign.
 - Each run of the campaign job removes the bell lines of e-mail campaigns no longer paused: released, cancelled or deleted from the list or through the API (`pg_email_campaign_held_bells_prune()`).
 
 ## How is an SMS campaign held?

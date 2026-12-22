@@ -6,6 +6,7 @@ module: cron
 
 ## What did it fix?
 - Data request reminder: the 7-day one, sent four days late, still said 7 days, and "2 days" for an overdue request; two runs at once both sent it. Now claimed, with the days really left (`pg_privacy_request_reminder_line()`).
+- The bell's line for a data request says the same: more than one day, within a day, or passed (#18022).
 - Reviewer reminder of an application round: same, `pg_application_reminder_subject()`.
 - Tasks that went overdue more than two days before the first run started no flow, board rule or scheduled action. The event now goes back 30 days (`WS_TASK_OVERDUE_EVENT_LOOKBACK`); people are still told of two days only.
 - Flow template Booking reminder said "tomorrow" on the day of the booking or after it. Flows made from it earlier keep their old boxes.
@@ -24,7 +25,5 @@ module: cron
 - One light job a tick, most overdue first, two lanes with their locks; System Status shows the scheduled task stopped.
 
 ## What was left, and why?
-- The bell's line for a data request reads "ends within 0 days" for an overdue one, and its comment names 7 or 2: #18022 (file held by another PR).
-- A quote that ran out in the gap is never announced: #18023 (same).
 - Late campaigns: an ordinary one over 24 hours late is held, one set for before an event that has begun is closed (`campaign-hold-late.md`).
 - Open with the owner, behaviour unchanged: unpaid bank transfer orders are cancelled on the first run, before staff could enter payments that came in the gap.

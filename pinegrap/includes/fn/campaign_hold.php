@@ -218,7 +218,7 @@ function pg_campaign_held_tell($channel, $id, $name, $maker, $late, $counts, $lo
 
     foreach ($targets as $target) {
         db_q("INSERT INTO notifications (action, type, title, order_total, target_user_id, reference_id, user, readed, timestamp)
-            VALUES ('campaign_held', 'info', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            VALUES ('campaign_held', 'warning', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
             array(mb_substr($name, 0, 250), implode(':', array($channel, (int) $late, (int) $counts['sent'], (int) $counts['waiting'])), (string) $target, (string) (int) $id));
     }
 }
@@ -268,7 +268,7 @@ function pg_campaign_held_progress($sent, $waiting)
  * A held campaign's bell line in the reader's language.
  *
  * @param array $notification  title, order_total, reference_id
- * @return array title, short, description, url: plain text
+ * @return array title, description, url: plain text
  */
 function pg_campaign_held_bell_display($notification)
 {
@@ -276,9 +276,9 @@ function pg_campaign_held_bell_display($notification)
 
     return array(
         'title'       => lang(array('string' => 'Campaign "{var:1}" waits for your answer', 'vars' => array((string) ($notification['title'] ?? '')))),
-        'short'       => lang('Campaign waiting'),
-        'description' => lang(array('string' => 'Its start time was {var:1} ago, so it was not sent by itself. Send it now or cancel it.', 'vars' => array(pg_campaign_late_label((int) $parts[1]))))
-            . ' ' . pg_campaign_held_progress((int) $parts[2], (int) $parts[3]),
+        // The numbers first: the drawer cuts the text after two lines.
+        'description' => pg_campaign_held_progress((int) $parts[2], (int) $parts[3])
+            . ' ' . lang(array('string' => 'Its start time was {var:1} ago, so it was not sent by itself. Send it now or cancel it.', 'vars' => array(pg_campaign_late_label((int) $parts[1])))),
         'url'         => (($parts[0] === 'sms') ? 'edit_sms_campaign.php?id=' : 'edit_email_campaign.php?id=') . (int) ($notification['reference_id'] ?? 0),
     );
 }
