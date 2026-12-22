@@ -17,9 +17,12 @@ description: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658,
 - After the channel header's search or /search, Ctrl+K and the rail's magnifier kept "Only in #channel": `open()` now sets the scope every time, `here` only when asked.
 - Enter pressed after the 300 ms wait, before the answer came, opened a line of the words before: `state.waiting` holds the search on its way, and Enter does nothing until it is drawn.
 
+## What was found after the hunts? (#17646)
+- The # record kinds matched with a plain `LIKE`, so "yildiz" missed a contact named "Yıldız": every kind's names now go through `ws_ref_search_like_sql()` (`workspace-text-fold.md`).
+
 ## What read clean?
 - Access: every group asks the function its own screen asks; decisions and files keep a row only when `ws_can_read_channel()` passes, leave the mailbox and the rows deleted for oneself out; "Only in #channel" refuses an unreadable channel and reads its discussions.
-- Second hunt: the LIKE patterns of every group (`escape_like()` in `ws_text_like_sql()`, notes, `ws_ref_search()`), locked notes, the API's search and its scopes, `ws_message_search()` with the rows deleted for oneself.
+- Second hunt: the escaping of every group's LIKE pattern (`escape_like()` in `ws_text_like_sql()`, notes, `ws_ref_search()`), locked notes, the API's search and its scopes, `ws_message_search()` with the rows deleted for oneself.
 - The # record kinds and their prefixes, the API's record scopes and its Claude channel filter, the create lines, the snippet, the recent searches and the keyboard.
 
 ## What was left, and why?

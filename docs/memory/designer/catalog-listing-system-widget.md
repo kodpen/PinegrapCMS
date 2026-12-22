@@ -1,6 +1,6 @@
 ---
 name: catalog-listing-system-widget
-description: catalog_listing system widget defaults (PHP and designer JS), group card behaviour (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
+description: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
 ---
 
 ## What are the catalog_listing defaults?
@@ -8,6 +8,10 @@ These must agree in PHP (`_render_system_widget_catalog_listing()`, `includes/fn
 - `group_navigation` = `'drill_down'` (what the legacy catalog page always did; an explicit `'none'` / `'page'` is kept).
 - `order_by_field` = `'sort_order'`.
 - `empty_message`: a new widget gets `_sdT('Product not found.')` written into its config; the renderer's fallback for an empty setting is `lang('No products found.')`. The two texts differ.
+
+## Which flags does a card read from its own row?
+- `pg_catalog_row_flags()`: `catalog_item_has_image`, `catalog_item_has_short_description`, `catalog_item_has_price`, `catalog_item_is_featured` ("Row: the product or group is featured": `__featured` is '1', for a product in the group it is listed from, for a group its own setting). "Show only when" on an element of the card, e.g. a "Most chosen" mark; `tests/catalog_listing_paging_option_test.php`.
+- Beside them `has_rating` / `no_rating` ([[catalog-rating-tokens]]) and `is_bundle` / `has_bundle_saving` (`commerce/product-bundles-storefront.md`).
 
 ## How do group cards behave per `display_type`?
 - `browse`: link `{listing page}/{address_name}` (the group opens on the same page; with `group_navigation = 'page'` on the chosen page); Add to Cart stripped.

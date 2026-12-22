@@ -298,7 +298,7 @@ function ws_record_site_comment_line($row, $most)
         'id'        => $present['id'],
         'kind'      => $present['kind'],
         'status'    => $present['status'],
-        'page'      => $present['page_name'],
+        'page'      => ($present['page_name'] !== null) ? pg_row_own_name($present['page_name'], $present['page_id']) : null,
         'about'     => ($present['item_type'] !== null) ? $present['item_type'] . ' ' . (int) $present['item_id'] : 'the page',
         'answers'   => $present['parent_id'],
         'name'      => $present['name'],
@@ -394,6 +394,11 @@ function ws_record_site_campaign_line($present, $short)
         ? array('id', 'subject', 'status', 'purpose', 'send_at', 'recipients', 'created_by')
         : array('id', 'subject', 'status', 'purpose', 'format', 'from_name', 'from_email', 'reply_to', 'page_name', 'send_at',
             'profile_name', 'action', 'order_id', 'recipients', 'created_by', 'created_at', 'updated_at');
+
+    // A page in the Recycle Bin is told under its own name.
+    if (isset($present['page_name'], $present['page_id'])) {
+        $present['page_name'] = pg_row_own_name((string) $present['page_name'], (int) $present['page_id']);
+    }
 
     return array('type' => 'campaign', 'campaign_type' => (string) ($present['type'] ?? '')) + array_intersect_key((array) $present, array_flip($keep));
 }

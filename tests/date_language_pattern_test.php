@@ -7,8 +7,8 @@
  * ordinal with a full stop and no comma before the year ("Dienstag,
  * 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez. 2026");
  * Spanish joins the day, the month's full name and the year with "de"
- * ("martes, 1 de diciembre de 2026"); English and Turkish keep their
- * patterns.
+ * ("martes, 1 de diciembre de 2026"); French writes no comma ("mardi 1
+ * décembre 2026"); English and Turkish keep their patterns.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -80,7 +80,7 @@ function test_date_language_spanish_takes_its_word_in_day_month_order()
 {
 	pg_assert_same('de', pg_date_of_word('es', 'day_month'), 'Spanish, day first');
 	pg_assert_same('', pg_date_of_word('es', 'month_day'), 'Spanish, month first keeps the chosen order');
-	foreach (array('de', 'tr', 'en', 'xx') as $language) {
+	foreach (array('de', 'fr', 'tr', 'en', 'xx') as $language) {
 		pg_assert_same('', pg_date_of_word($language, 'day_month'), $language . ' writes no word');
 	}
 }
@@ -105,6 +105,33 @@ function test_date_language_spanish_dates_built_by_hand()
 	pg_assert_same('2 de November de 2026', pg_a11y_statement_date_text('2026-11-02', 'day_month', 'es'), 'accessibility statement');
 	pg_assert_same('2. November 2026', pg_a11y_statement_date_text('2026-11-02', 'day_month', 'de'), 'accessibility statement, German kept');
 	pg_assert_same('November 2, 2026', pg_a11y_statement_date_text('2026-11-02', 'month_day', 'es'), 'accessibility statement, month first');
+}
+
+function test_date_language_french_writes_no_comma_in_day_month_order()
+{
+	pg_assert_true(pg_date_bare('fr', 'day_month'), 'French, day first');
+	pg_assert_same(false, pg_date_bare('fr', 'month_day'), 'French, month first keeps the chosen order');
+	foreach (array('de', 'es', 'tr', 'en', 'xx') as $language) {
+		pg_assert_same(false, pg_date_bare($language, 'day_month'), $language . ' keeps its commas');
+	}
+}
+
+function test_date_language_french_patterns()
+{
+	pg_assert_same('l j F Y', pg_date_pattern('long', 'day_month', true, 'fr'), 'long');
+	pg_assert_same('l j F', pg_date_pattern('long', 'day_month', false, 'fr'), 'long, no year');
+	pg_assert_same('D j M Y', pg_date_pattern('short', 'day_month', true, 'fr'), 'short');
+	pg_assert_same('D j M', pg_date_pattern('short', 'day_month', false, 'fr'), 'short, no year');
+	pg_assert_same('j M Y', pg_date_pattern('plain', 'day_month', true, 'fr'), 'plain');
+	pg_assert_same('l, F j, Y', pg_date_pattern('long', 'month_day', true, 'fr'), 'long, month first');
+}
+
+function test_date_language_french_dates_built_by_hand()
+{
+	$range = date_language_pattern_test_range('2026-10-31', '2026-12-01');
+	pg_assert_same('31 October 2026 – 1 December 2026', pg_list_period_heading($range, 'day_month', false, 'fr'), 'period, long');
+	pg_assert_same('31 ' . lang('Oct') . ' – 1 ' . lang('Dec') . ' 2026', pg_list_period_heading($range, 'day_month', true, 'fr'), 'period, short');
+	pg_assert_same('2 November 2026', pg_a11y_statement_date_text('2026-11-02', 'day_month', 'fr'), 'accessibility statement');
 }
 
 function test_date_language_helpers_use_the_pattern()

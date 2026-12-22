@@ -120,7 +120,7 @@
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
-- date-language-pattern.md: A written date's order and punctuation per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(); German "1. Dezember 2026" (#12772), Spanish "1 de diciembre de 2026" (#17547)
+- date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
 - default-visitor-pages-hunt.md: Bug hunt of the visitor pages a site shows without a design of its own (email preferences, membership and registration entrance, redrawn in #17147), 2026-12-21: one fix, what read clean, what was left
 - deprecated-resource-free-calls.md: Handles are freed with unset(), not curl_close(); a test keeps own code free of what PHP 8.1-8.6 deprecates; db_connect() checks with SELECT 1; pg_office_object_key() replaces spl_object_hash()
@@ -186,6 +186,7 @@
 - lang-pack-french-terms-panel.md: The French word for the panel's actions, states, site and content, people and access, data and settings, with the wrong neighbours named
 - lang-pack-french-terms-shop.md: The French word for data and settings, the Workspace, the shop, invoices and ERP; the agreed short forms for column heads, days and months
 - lang-pack-french-terms.md: How every French pack piece is written: "vous", the infinitive on buttons, sentence case, plural "(s)", gender, the ’ apostrophe, « », the no-break space; the word lists are in two files beside it
+- lang-pack-french.md: The French panel pack: offered since 2026.11.0 as "Français", its key count, the top-up of later keys, which word was chosen where two competed, what the screens showed [decision: decisions-made-product-277.md]
 - lang-pack-german-terms.md: The German word for each of the panel's 150 most used terms, so every German pack piece uses the same one; how the list was counted
 - lang-pack-german.md: The German panel pack: offered since 2026.11.0 as "Deutsch", its key count, the top-up of later keys, plurals without {suffix:N}, what the screens showed [decision: decisions-made-product-118.md]
 - lang-pack-spanish-terms.md: The Spanish word for each of the panel's most used terms, so every Spanish pack piece uses the same one: address, button form, what stays English
@@ -193,6 +194,7 @@
 - lang-pack-translating.md: How a session translates a piece of a panel language pack: lang_pack.php --count/--missing/--check, writing with tr_add.php --lang, the rules a wording keeps, what check_lang.php fails on [decision: decisions-made-product-277.md]
 - lang-placeholders.md: How lang() fills {var:N}, its case modifiers and {suffix}: one strtr() pass, values never re-scanned, plain {var} left for JavaScript
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it
+- load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]
@@ -245,6 +247,9 @@
 - password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password, the installer
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
+- person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
+- person-records-merge-census.md: MC5 census (2026-12-22), part 1: one person as contact, user, ERP account and Workspace guest: each side's screens, cards and drawers, what each shows of the others, who may see it
+- person-records-merge-proposal.md: MC5 proposal (2026-12-22): what contact, user, ERP account and guest screens build twice, one Connected records card, sizes, whose right each row asks, what the owner decides
 - personal-data-erasure.md: privacy_erase.php (PR #1706): erasing one person after a dry run; whose records are taken, what is deleted and what is kept with personal fields replaced, the checks, the audit lines [decision: decisions-made-product-142.md, decisions-made-product.md, decisions-made-workspace-28.md]
 - personal-data-export-messages.md: The personal data export's text and WhatsApp sections (sms, whatsapp, whatsapp_received): found by the person's own numbers and contacts, what each reads, the payload left out
 - personal-data-export-privacy-requests.md: The personal data export's "Privacy requests" section (PR #12913): how the person's own requests are found, the columns read, no unproven row, a person with only a request is found
@@ -334,7 +339,7 @@
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
-- sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, affiliate, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, and social sign-up (#12591, #14923)
+- sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)

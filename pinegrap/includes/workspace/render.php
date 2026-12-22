@@ -39,8 +39,8 @@ function ws_chip_html($ref)
     $class = 'ws-chip ws-chip-' . preg_replace('/[^a-z]/', '', $ref['type']) . ($ref['known'] ? '' : ' ws-chip-muted');
     // A channel's own icon carries the mark of its kind (ws_channel_icon_badge()).
     $icon = ($ref['icon'] !== '') ? ws_icon_badged_html($ref['icon'], (string) ($ref['badge'] ?? '')) : '';
-    $title = trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·');
-    $title_attr = ($title !== '') ? ' title="' . h($title) . '"' : '';
+    // The name first: a narrow line cuts it with an ellipsis.
+    $title_attr = ' title="' . h(implode(' · ', array_filter(array_map('strval', array($ref['label'], $ref['meta'], $ref['status'])), 'strlen'))) . '"';
     $data = ' data-ws-ref="' . h($ref['type'] . ':' . $ref['id']) . '"';
 
     if ($ref['url'] !== '') {
@@ -82,6 +82,7 @@ function ws_tag_card_html($body, $refs)
     // The head holds only the icon and the name: the tag menu reads its
     // words as the record's name (chipMenus() in workspace.js).
     $head = $icon . '<span>' . h($ref['label']) . '</span>';
+    $data .= ' title="' . h($ref['label']) . '"';
     $head = ($ref['url'] !== '')
         ? '<a class="ws-tag-card-head" href="' . h($ref['url']) . '"' . $data . '>' . $head . '</a>'
         : '<span class="ws-tag-card-head"' . $data . '>' . $head . '</span>';
@@ -166,8 +167,9 @@ function ws_format_text($text)
         return preg_replace('/(?<![\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])/u', '<em>$1</em>', $html);
     };
 
-    // Inline code first, so nothing inside it is read as formatting.
-    $html = preg_replace_callback('/`([^`\n]{1,300})`/', function ($match) use ($keep) {
+    // Inline code first, so nothing inside it is read as formatting. A tag
+    // (its place, ws_render_inline()) is never part of it.
+    $html = preg_replace_callback('/`([^`\n\x01]{1,300})`/', function ($match) use ($keep) {
         return $keep('<code>' . $match[1] . '</code>');
     }, $html);
 
@@ -329,7 +331,9 @@ function ws_code_block_html($code, $language)
 
 /**
  * A piece of running text as HTML: tags as chips, the rest escaped and
- * lightly formatted.
+ * lightly formatted. The text is formatted whole, with a place for each tag,
+ * so the marks around a tag (**<#product:3>**) find each other; the chips go
+ * in last, so a record's name is never read as marks.
  *
  * @param string $body
  * @param array  $refs ws_refs_resolve() output covering the text's tokens
@@ -338,18 +342,25 @@ function ws_code_block_html($code, $language)
 function ws_render_inline($body, $refs)
 {
     $parts = preg_split('/(<[@#](?:' . ws_token_types_pattern() . '):[0-9]{1,10}>)/', (string) $body, -1, PREG_SPLIT_DELIM_CAPTURE);
-    $html = '';
+    $text = '';
+    $chips = array();
 
     foreach ($parts as $index => $part) {
         if (($index % 2) === 1) {
             $key = preg_replace('/^<[@#]([a-z_]+):([0-9]+)>$/', '$1:$2', $part);
-            $html .= isset($refs[$key]) ? ws_chip_html($refs[$key]) : h($part);
+            // \x01 ends an address and a link's words in ws_format_text().
+            // The closing sign is another one, so digits between two tags
+            // are not read as a place.
+            $text .= "\x01t" . count($chips) . "\x06";
+            $chips[] = isset($refs[$key]) ? ws_chip_html($refs[$key]) : h($part);
         } else {
-            $html .= ws_format_text($part);
+            $text .= str_replace(array("\x01", "\x06"), '', $part);
         }
     }
 
-    return $html;
+    return preg_replace_callback("/\x01t([0-9]+)\x06/", function ($match) use ($chips) {
+        return $chips[(int) $match[1]];
+    }, ws_format_text($text));
 }
 
 /**

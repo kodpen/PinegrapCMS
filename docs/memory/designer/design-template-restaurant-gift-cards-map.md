@@ -7,7 +7,7 @@ description: Restaurant template 1.1.0 (TR18): two gift card products, reviews w
 - `$vouchers` (parts.php): `gift50` and `gift100` carry `'gift_card' => true` and are now "Gift Card" and "Gift Card for Dinner"; shop.php gives them the gift card e-mail (`'gift_card'` subject and body, `^^code^^`, `^^amount^^`, the currency sign as a character). The tasting menu and the cooking class stay vouchers sent by hand ([[design-templates-catalog-and-look]]).
 - Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`, no `email_page`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, shop only) in a section `#rt-reviews` right under `product_detail`, fading in (`_fx` fade on view). Same shape as the market's ([[design-template-market-reviews-favourites]]).
 - Footer, For Guests column: "Gift Cards" to `{{page:vouchers}}` only while `ECOMMERCE` is on (`$shop_on`), so a site without the shop has no dead link. The header still links no shop page.
-- `features`: `forms`, `commerce`, `maps` ([[design-template-features]]). Version 1.0.3 → 1.1.0, a fifth highlight.
+- `features`: `forms`, `commerce`, `maps`, and `calendars` since 2.1.0 ([[design-template-features]]). Version 1.0.3 → 1.1.0, a fifth highlight.
 
 ## How does the getting-here page show the map?
 - The `location` page (Getting Here), section "On the Map" (search anchor `rt-map`) between the address and the ways there: the Map of places block drawn in PHP (pages_public.php, `data-pg-map*` attributes, search box `rt-map-q`, fade-in), then the `restaurant_places` form list. places.php reads the page's first form list ([[platform/place-list]]).

@@ -600,7 +600,13 @@ $listen_links = function ($class = 'd-flex flex-wrap gap-3') use ($el, $icon, $a
 // bookings, management and press, the listening links, the music by
 // format, the tour by country, the fans' pages and the band's pages; at
 // the bottom the year, the site's name and the label.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $formats, $countries, $artist, $query, $attr, $listen_links) {
+// The guest parcel lookup (track_shipment.php in the software folder): the
+// order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $formats, $countries, $artist, $query, $attr, $listen_links, $track_url) {
+    // The shop's links are written only with the shop on.
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -647,13 +653,17 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $formats, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Fans'), array(
                     $heading('h2', lang('For Fans'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge($shop_on ? array(
+                        $link(lang('Band Merch'), '{{page:merch}}', $plain),
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array(), array(
                         $link(lang('Mailing List'), '{{page:newsletter}}', $plain),
                         $link(lang('Videos'), '{{page:videos}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Band'), 'h6 text-uppercase small fw-bold mb-3'),

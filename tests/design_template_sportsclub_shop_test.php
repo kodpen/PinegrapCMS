@@ -46,7 +46,7 @@ function test_sportsclub_shop_pages_and_widgets()
 {
 	$d = _test_sps_load();
 	pg_assert_same(array('pages', 'widgets', 'catalog'), array_keys($d['part']), 'the part returns pages, widgets and the catalog');
-	pg_assert_same(array('kit_shop', 'season_tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order', 'members'),
+	pg_assert_same(array('kit_shop', 'season_tickets', 'membership', 'product', 'favourites', 'cart', 'checkout', 'order', 'email_order', 'members'),
 		array_keys($d['pages']));
 	pg_assert_same(_test_sp_shop_keys(), array_values(array_diff(array_keys($d['pages']), array('members'))), 'the shop pages of the plan');
 	foreach ($d['pages'] as $key => $p) {

@@ -32,10 +32,8 @@ function _test_cwr_load()
 	$public_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking/pages_public.php';
 	$space_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking/spaces.php';
 	$request_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking/requests.php';
-	$plan_cards = array();
-	foreach (array_keys($plans) as $k) $plan_cards[] = $plan_card($k);
 	$out = array('part' => $request_part, 'links_json' => json_encode(array($header(), $footer(), $tour_band(), $notice(),
-		$plan_cards, $public_part, $space_part)));
+		$public_part, $space_part)));
 	return $out;
 }
 
@@ -144,7 +142,7 @@ function test_coworking_requests_links_fill_the_forms()
 {
 	$params = array('tour' => array('plan' => 'tour_form'), 'office_enquiry' => array('space' => 'enquiry_form'));
 	preg_match_all('/\{\{page:(tour|office_enquiry)\}\}\?([^"]+)/', str_replace('\\/', '/', _test_cwr_load()['links_json']), $m, PREG_SET_ORDER);
-	pg_assert_true(count($m) >= 5, 'the other parts link the tour with a plan chosen');
+	pg_assert_true(count($m) >= 3, 'the notice, the band and the home link the tour with a plan chosen');
 	foreach ($m as $hit) {
 		parse_str(html_entity_decode(json_decode('"' . $hit[2] . '"')), $q);
 		foreach ($q as $name => $value) {

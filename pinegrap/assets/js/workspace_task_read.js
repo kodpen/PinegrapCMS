@@ -521,6 +521,32 @@
         return !!(drawer.task && (drawer.task.id === taskId));
     }
 
+    // Whether the description or a note is open to be written: the page is
+    // not drawn again under it by something that ends on its own.
+    function writing(drawer) {
+        return !!drawer.node.querySelector('.is-writing');
+    }
+
+    // A file tagged in the store while words are being written: the task the
+    // page holds gets its tag too, and the description saved next carries it
+    // (withLateFiles()), or that save would take the file off again.
+    function lateFile(drawer, fileId, name) {
+        var token = '<#file:' + fileId + '>';
+        var ref = { token: token, type: 'file', id: fileId, label: name, icon: 'bi-file-earmark' };
+        var text = String(drawer.task.description || '').replace(/\s+$/, '');
+
+        drawer.task.description = text + (text ? '\n' : '') + token;
+        drawer.task.refs = (drawer.task.refs || []).concat([ref]);
+        drawer.refs.push(ref);
+        drawer.lateFiles = (drawer.lateFiles || []).concat([token]);
+    }
+
+    function withLateFiles(description, tokens) {
+        return (tokens || []).reduce(function (text, token) {
+            return (text.indexOf(token) !== -1) ? text : text.replace(/\s+$/, '') + (text ? '\n' : '') + token;
+        }, String(description || ''));
+    }
+
     function redraw(ctx, task, state) {
         state.scroll = ctx.body.scrollTop;
         next = state;
@@ -547,6 +573,15 @@
         value.appendChild(ctx.h.el('span', 'ws-tr-spin'));
     }
 
+    // The files whose tags a changed description no longer holds: named with
+    // the save, since the form's list of records still holds them and "Files"
+    // offers no other way to take one off (ws_task_refs_without_files()).
+    function filesOut(before, after) {
+        return (String(before || '').match(/<#file:\d+>/g) || []).filter(function (token) {
+            return String(after || '').indexOf(token) === -1;
+        }).map(function (token) { return parseInt(token.slice(7, -1), 10); });
+    }
+
     // Saves the hidden form as it stands, the form's way, after one of its
     // fields was written; draws the page again from the stored task.
     function saveValue(ctx, key, shown, force) {
@@ -561,17 +596,13 @@
         var task = ctx.task;
         var data = ctx.drawer.values();
 
-        // A value the page sets itself (a file added under "Files" joins the
-        // description) rides along with the form's.
-        Object.keys(ctx.patch || {}).forEach(function (name) {
-            data[name] = ctx.patch[name];
-        });
-
         if (data.title === '') {
             redraw(ctx, task, { why: { key: key, text: h.t('title_required') }, focus: key });
             return;
         }
 
+        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
+        data.files_out = filesOut(task.description, data.description);
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 
@@ -2022,7 +2053,14 @@
         var save = h.button('pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check2');
 
         function giveUp() {
+            // "Files" does not show one added meanwhile yet: read again.
+            var late = (ctx.drawer.lateFiles || []).length > 0;
+
             redraw(ctx, ctx.task, { focus: 'description' });
+
+            if (late) {
+                refresh(ctx, { focus: 'description' });
+            }
         }
 
         cancel.addEventListener('click', giveUp);
@@ -2212,7 +2250,7 @@
         var h = ctx.h;
         var task = ctx.task;
 
-        h.api('ws_task_cover', { task_id: task.id, file_id: file.id }).then(function (data) {
+        h.api('ws_task_cover', window.PGWsTaskCover.choice(task.id, file.cover ? -1 : file.id)).then(function (data) {
             if (stillShown(ctx.drawer, task.id)) {
                 redraw(ctx, data.task, { saved: true, focus: 'fold-files' });
             }
@@ -2228,7 +2266,9 @@
     }
 
     // Sent as the channel's writing box sends a file, with the task's tag for
-    // words; then tagged at the end of the description and the task saved.
+    // words; then tagged at the end of the description as it is stored by
+    // then (workspace_task_cover.js), also when another task was opened
+    // meanwhile: the file is in the channel already.
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2246,18 +2286,39 @@
             }
         });
 
-        request = h.apiUpload('ws_attach', { channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
+        request = h.apiUpload('ws_attach', { task_id: task.id, channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
             card.progress(loaded, total);
         });
         request.done.then(function (data) {
             card.remove();
 
-            if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
-                return;
+            if (!data.file_id) {
+                return null;
             }
 
-            ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
-            saveValue(ctx, 'files');
+            return window.PGWsTaskCover.tag(h, task.id, [data.file_id]).then(function (saved) {
+                if (!saved) {
+                    return;
+                }
+
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
+                    refresh(ctx, { saved: true, focus: 'files' });
+                    return;
+                }
+
+                if (stillShown(ctx.drawer, task.id)) {
+                    lateFile(ctx.drawer, data.file_id, file.name);
+                }
+
+                h.toast(h.t('cv_file_added', task.number), 'success');
+                ctx.drawer.changed();
+            }).catch(function (error) {
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
+                    redraw(ctx, ctx.task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'files' });
+                } else {
+                    h.fail(error);
+                }
+            });
         }).catch(function (error) {
             card.remove();
 
@@ -2467,6 +2528,8 @@
         next = null;
         closePicker(true);
         reset(node);
+
+        drawer.lateFiles = [];
 
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };

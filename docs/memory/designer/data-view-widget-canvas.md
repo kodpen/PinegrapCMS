@@ -5,6 +5,7 @@ module: widgets_data_view
 ---
 
 ## What does the canvas draw?
+- A chart opened as elements: its parts, the drawing and the legend filled from the same answer (`data-view-chart-open.md`). The box below is for a chart kept as one picture, a ready table and Only JSON.
 - Designed rows whose layout holds a main loop get no box: the layout is the view, the card and its copies filled with the rows read (`data-view-widget-canvas-rows.md`). A part reading a closed column fades and the loop band turns amber (`data-view-widget-binding-list.md`).
 - `_sdAppendDataView()` after the ghost records: inside the bound part, an inert `sd-ghost` box holding what `designer/preview_widgets` returns with `canvas: true` for the widget's settings and an empty layout (so only the view comes back), fetched 400 ms after the settings change and cached per widget by its settings.
 - With no table, or until the answer arrives, a sample bar chart with "Sample chart: the chosen Data table is drawn here as the site shows it." Never in the tree JSON.

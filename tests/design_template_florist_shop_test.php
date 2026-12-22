@@ -33,10 +33,11 @@ function _test_fls_load()
 	include $dir . '/parts.php';
 	include $dir . '/mail.php';
 	$before = array($occasions, $bouquets, $bouquet_prices, $plans, $plan_prices, $extras);
+	$public = include $dir . '/pages_public.php';
 	$shop = include $dir . '/shop.php';
 	$totals = array();
 	foreach (array_keys($plans) as $key) $totals[$key] = $plan_total($key);
-	$out = array('shop' => $shop, 'occasions' => $occasions, 'bouquets' => $bouquets, 'bouquet_prices' => $bouquet_prices,
+	$out = array('shop' => $shop, 'public' => $public, 'occasions' => $occasions, 'bouquets' => $bouquets, 'bouquet_prices' => $bouquet_prices,
 		'plans' => $plans, 'totals' => $totals, 'extras' => $extras,
 		'before' => $before, 'after' => array($occasions, $bouquets, $bouquet_prices, $plans, $plan_prices, $extras));
 	return $out;
@@ -56,11 +57,12 @@ function test_florist_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	pg_assert_same('pinegrap_florist_catalog', $d['shop']['catalog']['folder']);
 	$groups = $d['shop']['catalog']['groups'];
-	$want = array('florist_shop');
+	$want = array('florist_shop', 'fl_bouquets');
 	foreach (array_keys($d['occasions']) as $key) $want[] = 'fl_' . $key;
+	$want[] = 'fl_subscriptions_renewing';
 	$want[] = 'fl_subscriptions';
 	$want[] = 'fl_extras';
-	pg_assert_same($want, array_keys($groups), 'the shop, an occasion each, the subscriptions, the extras');
+	pg_assert_same($want, array_keys($groups), 'the shop, all bouquets, an occasion each, the subscriptions, the extras');
 	pg_assert_same('root', $groups['florist_shop']['parent'], 'under the site\'s top group');
 	pg_assert_false(isset($groups['florist_shop']['products']), 'the top group holds groups only');
 	$orders = array();
@@ -87,7 +89,10 @@ function test_florist_shop_catalog_follows_the_data()
 	pg_assert_same(count($d['bouquets']), $bouquet_count, 'every bouquet once');
 	$by_title = array();
 	foreach ($d['bouquets'] as $bkey => $b) $by_title[$b['title']] = $bkey;
+	pg_assert_same(count($d['bouquets']), count($groups['fl_bouquets']['products']), 'All Bouquets holds each one');
 	foreach ($groups as $gk => $g) {
+		// The same products again, found by their SKU.
+		if ($gk === 'fl_bouquets') continue;
 		foreach ((array)($g['products'] ?? array()) as $p) {
 			pg_assert_true((bool)preg_match('/^FLORIST-[A-Z0-9-]+$/', $p['sku']), $p['sku'] . ': the template\'s own SKU');
 			pg_assert_true(trim($p['title']) !== '' && trim($p['description']) !== '', $p['sku'] . ': title and description');
@@ -203,7 +208,7 @@ function test_florist_shop_widgets_point_at_each_other()
 	$d = _test_fls_load();
 	$w = $d['shop']['widgets'];
 	$placed = array();
-	foreach ($d['shop']['pages'] as $p) {
+	foreach (array_merge($d['public']['pages'], $d['shop']['pages']) as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
 		foreach ($m[1] as $k) $placed[$k] = $p['key'];
 	}

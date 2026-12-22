@@ -110,6 +110,19 @@ function pg_document_start_texts()
             'questions' => lang('{var:1} questions'), 'figures' => lang('{var:1} figures'), 'quotes' => lang('{var:1} quotes'),
             'rows' => lang('{var:1} rows'), 'lines' => lang('{var:1} lines'), 'pictures' => lang('{var:1} pictures'),
         ),
+        // The same texts for a count of one.
+        'one' => array(
+            'sections' => lang('{var:1} section'), 'sectionsOf' => lang('{var:1} of {var:2} section'),
+            'from' => lang('read from {var:1} · {var:2} word'), 'fromPaste' => lang('read from the pasted text · {var:1} word'),
+            'cut' => lang('The first paragraph, about {var:2}%, was read'), 'pictures' => lang('{var:1} picture goes to the file manager'),
+            'picturesLost' => lang('{var:1} picture could not be taken (larger than 2 MB, or of a kind a browser does not show)'),
+            'proposals' => lang('{var:1} proposal'),
+            'counts' => array(
+                'paragraphs' => lang('{var:1} paragraph'), 'words' => lang('{var:1} word'), 'cards' => lang('{var:1} card'),
+                'questions' => lang('{var:1} question'), 'figures' => lang('{var:1} figure'), 'quotes' => lang('{var:1} quote'),
+                'rows' => lang('{var:1} row'), 'lines' => lang('{var:1} line'), 'pictures' => lang('{var:1} picture'),
+            ),
+        ),
         'fields' => array(
             'title' => lang('Title'), 'text' => lang('Text'), 'question' => lang('Question'), 'answer' => lang('Answer'),
             'value' => lang('Value'), 'label' => lang('Label'), 'quote' => lang('Quote'), 'name' => lang('Name'),

@@ -60,6 +60,53 @@ function workspace_ai_test_png($width, $height, $alpha = false)
 	return $path;
 }
 
+// A JPEG, red on its left half and blue on its right, written to a temporary
+// file; $orientation above 0 puts the EXIF tag a phone writes into it.
+// '' without GD.
+function workspace_ai_test_jpeg($width, $height, $orientation = 0)
+{
+	if (!function_exists('imagecreatetruecolor') || !function_exists('imagejpeg')) {
+		return '';
+	}
+
+	$image = imagecreatetruecolor($width, $height);
+	imagefill($image, 0, 0, imagecolorallocate($image, 0, 0, 255));
+	imagefilledrectangle($image, 0, 0, (int) ($width / 2) - 1, $height - 1, imagecolorallocate($image, 255, 0, 0));
+
+	ob_start();
+	imagejpeg($image, null, 95);
+	$bytes = (string) ob_get_clean();
+	unset($image);
+
+	if ($orientation > 0) {
+		$exif = "Exif\x00\x00" . 'II' . pack('v', 42) . pack('V', 8) . pack('v', 1)
+			. pack('v', 0x0112) . pack('v', 3) . pack('V', 1) . pack('v', $orientation) . pack('v', 0) . pack('V', 0);
+		$bytes = substr($bytes, 0, 2) . "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($bytes, 2);
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pgimg');
+	file_put_contents($path, $bytes);
+
+	return $path;
+}
+
+// What a data: URL holds: its width and height, and whether its top left and
+// bottom right pixels are red or blue.
+function workspace_ai_test_seen($url)
+{
+	$image = imagecreatefromstring((string) base64_decode(substr($url, strpos($url, ',') + 1)));
+	$width = imagesx($image);
+	$height = imagesy($image);
+	$seen = array($width, $height);
+
+	foreach (array(array(2, 2), array($width - 3, $height - 3)) as $at) {
+		$color = imagecolorsforindex($image, imagecolorat($image, $at[0], $at[1]));
+		$seen[] = ($color['red'] > $color['blue']) ? 'red' : 'blue';
+	}
+
+	return $seen;
+}
+
 function test_workspace_ai_image_of_the_asking_message_is_sent()
 {
 	$picked = ws_ai_images_pick(array(workspace_ai_test_file(4713)), true, 'workspace_ai_test_open', 'workspace_ai_test_read');
@@ -143,6 +190,41 @@ function test_workspace_ai_image_is_scaled_and_sent_as_jpeg_or_png()
 	file_put_contents($path, 'not a picture');
 	pg_assert_same('', ws_ai_image_data_url($path), 'a file that is not a picture');
 	unlink($path);
+}
+
+// A phone held upright stores the picture on its side and says so in the
+// EXIF orientation; GD reads the pixels alone and writes no tag, so the
+// pixels are turned before the picture is sent.
+function test_workspace_ai_image_of_a_phone_is_sent_the_right_way_up()
+{
+	if (workspace_ai_test_jpeg(4, 4) === '') {
+		pg_assert_true(true, 'no GD here');
+		return;
+	}
+
+	$cases = array(
+		// width, height, orientation, what the model is sent
+		array(120, 80, 0, array(120, 80, 'red', 'blue'), 'no tag: as stored'),
+		array(120, 80, 1, array(120, 80, 'red', 'blue'), 'orientation 1: as stored'),
+		array(120, 80, 3, array(120, 80, 'blue', 'red'), 'orientation 3: turned half round'),
+		array(120, 80, 6, array(80, 120, 'red', 'blue'), 'orientation 6: taller than wide, its left side on top'),
+		array(120, 80, 8, array(80, 120, 'blue', 'red'), 'orientation 8: taller than wide, its right side on top'),
+		array(2000, 1000, 6, array(784, 1568, 'red', 'blue'), 'orientation 6, scaled down: the sides swapped'),
+	);
+
+	foreach ($cases as $case) {
+		$path = workspace_ai_test_jpeg($case[0], $case[1], $case[2]);
+		$url = ws_ai_image_data_url($path);
+		unlink($path);
+
+		pg_assert_same(0, strpos($url, 'data:image/jpeg;base64,'), $case[4] . ', a JPEG');
+		pg_assert_same($case[3], workspace_ai_test_seen($url), $case[4]);
+	}
+
+	$path = workspace_ai_test_png(60, 40);
+	$url = ws_ai_image_data_url($path);
+	unlink($path);
+	pg_assert_same(array(60, 40), array_slice(workspace_ai_test_seen($url), 0, 2), 'a PNG: as stored');
 }
 
 function test_workspace_ai_image_left_out_for_a_model_without_vision()

@@ -1050,9 +1050,9 @@ function ws_assist_pn_diff($data)
     $page = ((int) $change['record_id'] > 0) ? pg_page_edit_row((int) $change['record_id']) : false;
     $names = array(
         // A page without a title is named by its address, as the Permissions tab offers it.
-        'template' => ($template > 0) ? (string) db_value("SELECT IF(page_title <> '', page_title, page_name) FROM page WHERE page_id = '" . $template . "'") : '',
+        'template' => ($template > 0) ? pg_row_own_name((string) db_value("SELECT IF(page_title <> '', page_title, page_name) FROM page WHERE page_id = '" . $template . "'"), $template) : '',
         'form'     => ws_assist_pn_form_name((int) ($values['form'] ?? 0)),
-        'address'  => is_array($page) ? (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $change['record_id'] . "'") : '',
+        'address'  => is_array($page) ? pg_row_own_name((string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $change['record_id'] . "'"), (int) $change['record_id']) : '',
     );
     $url = is_array($page) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '';
 

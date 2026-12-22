@@ -16,8 +16,8 @@
  *   - the drawing, kept as an ERP document file (files.erp_doc_type
  *     '<doc>_signature', includes/erp/archive.php), served to the ERP right
  *     only;
- *   - document_hash, the SHA-256 of what was signed (the lines and the
- *     totals), so a quote changed afterwards no longer matches;
+ *   - document_hash, the SHA-256 of what was signed (the lines, the totals
+ *     and the notes), so a quote changed afterwards no longer matches;
  *   - image_hash, the SHA-256 of the drawing, so a replaced file no longer
  *     matches;
  *   - seal, an HMAC over the record with the site's key, so an edited row no
@@ -78,13 +78,32 @@ function erp_signature($doc_type, $doc_id)
 
 /**
  * What a quote's signature binds: its lines and its figures, the account,
- * the date it runs to and its number, as one hash. A quote changed after it
- * was signed - a line, a price, the date - hashes differently.
+ * the date it runs to, its number and its notes, as one hash. The notes are
+ * printed on the quote and carry its terms. A quote changed after it was
+ * signed - a line, a price, the date, a term - hashes differently.
+ *
+ * Line ends are read as one: a browser posts CRLF for notes that came in
+ * through the API with LF, and saving them untouched changes no term.
  *
  * @param array $quote  An erp_quotes row
  * @return string  64 hex characters
  */
 function erp_signature_document_hash_quote($quote)
+{
+    $notes = str_replace(array("\r\n", "\r"), "\n", (string) ($quote['notes'] ?? ''));
+
+    return hash('sha256', erp_signature_document_hash_quote_without_notes($quote) . "\n" . $notes);
+}
+
+/**
+ * The hash signatures were kept with before the notes were bound. Stored
+ * signatures are compared with it, so what it covers never changes; no new
+ * signature is kept with it.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return string  64 hex characters
+ */
+function erp_signature_document_hash_quote_without_notes($quote)
 {
     $lines = json_decode((string) ($quote['line_data'] ?? ''), true);
 
@@ -155,19 +174,26 @@ function erp_signature_verify($record)
 }
 
 /**
- * Whether the document still hashes to what was signed.
+ * Whether the quote is still the one that was signed. The stored hash is
+ * sealed and never rewritten, so it is compared with today's hash and with
+ * the older one without the notes; equal to either is unchanged. On a
+ * signature kept with the older hash, a change of the notes alone cannot be
+ * told.
  *
- * @param array  $record
- * @param string $current_hash  The document's hash as it stands now
+ * @param array|null $record  An erp_signatures row
+ * @param array      $quote   The erp_quotes row as it stands now
  * @return bool|null  null when the record holds no hash to compare with
  */
-function erp_signature_document_matches($record, $current_hash)
+function erp_signature_document_matches($record, $quote)
 {
     if (!is_array($record) || ((string) ($record['document_hash'] ?? '') === '')) {
         return null;
     }
 
-    return hash_equals((string) $record['document_hash'], (string) $current_hash);
+    $stored_hash = (string) $record['document_hash'];
+
+    return hash_equals($stored_hash, erp_signature_document_hash_quote($quote))
+        || hash_equals($stored_hash, erp_signature_document_hash_quote_without_notes($quote));
 }
 
 /**
@@ -288,15 +314,15 @@ function erp_signature_store($doc_type, $doc_id, $png, $context = array())
  *
  * @param string $doc_type
  * @param int    $doc_id
- * @param string $current_hash  The document's hash as it stands now
+ * @param array  $quote  The erp_quotes row as it stands now
  * @return array  image_data_uri, signer_name, signed_at
  */
-function erp_signature_document_block($doc_type, $doc_id, $current_hash)
+function erp_signature_document_block($doc_type, $doc_id, $quote)
 {
     $record = erp_signature($doc_type, $doc_id);
 
     if (($record === null)
-        || (erp_signature_document_matches($record, $current_hash) === false)
+        || (erp_signature_document_matches($record, $quote) === false)
         || !erp_signature_verify($record)
         || !erp_signature_image_matches($record)) {
         return array();

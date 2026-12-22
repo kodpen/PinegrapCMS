@@ -91,7 +91,7 @@ Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
 * **Çok dilli siteler:** sayfalar, mağaza, formlar, e-postalar ve görsellerin içindeki metinler `/en/` gibi bir önek altında başka dillerde sunulur; birden çok çeviri motoruyla Çeviriler ekranı ve otomatik dil yönlendirme.
 * **Giriş, güvenlik ve gizlilik:** Google, Microsoft ya da Apple ile giriş, iki adımlı giriş ve geçiş anahtarları (passkey), roller, bot denetimi, hız sınırları, ülke kısıtlaması ve güvenlik başlıklarıyla yerleşik web uygulama güvenlik duvarı, imzalı yazılım güncellemeleri ve KVKK ve GDPR talepleri için kişisel veri dışa aktarma ve silme.
 * **Operasyon:** gerçek kullanıcı sayfa hızıyla Ziyaretçiler özeti, SEO puanı, gecelik erişilebilirlik raporu (WCAG 2.2), yerleşik sayfa önbelleği, 404 kayıtlı yönlendirmeler, operasyon uyarıları, tek tıkla onarımlarıyla Sistem Durumu, uzak kopyalı zamanlanmış yedekler ve her güncellemeden önce yedek, bakım modu.
-* **Yönetim paneli:** İngilizce, Türkçe ve Almanca, uygulama olarak kurulabilir, herkesin kendine göre düzenlediği bir pano ve her ekranda o ekranın pinegrap.com'daki dokümantasyonunu açan "?" düğmesi.
+* **Yönetim paneli:** İngilizce, Türkçe, Almanca, İspanyolca ve Fransızca, uygulama olarak kurulabilir, herkesin kendine göre düzenlediği bir pano ve her ekranda o ekranın pinegrap.com'daki dokümantasyonunu açan "?" düğmesi.
 
 ### Gururla monolitik
 

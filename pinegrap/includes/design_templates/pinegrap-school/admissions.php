@@ -88,14 +88,23 @@ $ad_apply_aside = function () use ($el, $heading, $para, $icon, $span, $check_li
             )),
             $para($school['hours'], 'small text-body-secondary mb-1'),
             $para($school['phone'], 'small fw-semibold mb-3'),
-            $link(lang('Book a School Visit'), '{{page:visit}}', 'small fw-semibold'),
+            $link(lang('Book a School Tour'), '{{page:book_online}}', 'd-block small fw-semibold mb-1'),
+            $link(lang('Book a School Visit'), '{{page:visit}}', 'd-block small fw-semibold'),
         )),
     );
 };
 
 // The side column of the visit page: what a visit holds and the office.
-$ad_visit_aside = function () use ($el, $heading, $para, $icon, $span, $check_list, $school) {
+$ad_visit_aside = function () use ($el, $heading, $para, $icon, $span, $check_list, $link, $school) {
     return array(
+        $el('div', 'p-4 rounded-4 border border-primary mb-4', lang('Book a School Tour'), array(
+            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                $icon('bi-calendar-check', 'text-primary'),
+                $span(lang('Pick a free time now'), '', lang('Text')),
+            )),
+            $para(lang('No need to wait for our call: choose a free time for a tour and it is yours at once.'), 'small text-body-secondary mb-3'),
+            $link(lang('Book a School Tour'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+        )),
         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('On a Visit'), array(
             $heading('h2', lang('What a visit holds'), 'psh-display h5 mb-3'),
             $check_list(array(
@@ -252,6 +261,53 @@ $admission_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    ), false),
+);
+
+// A school tour at a free time: the booking widget's starter (the service,
+// the day and the free time, the reader's details), its times from
+// Settings › Bookings, whose sample services Publish makes ('booking').
+// Beside it the visit request, for a day the office agrees with the family.
+$admission_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-school-tour'),
+    'folder'           => 'public',
+    'title'            => lang('Book a School Tour'),
+    'meta_description' => lang('Book a tour of the school online: choose a free time and walk through the classrooms, the garden and the dining hall with us.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a School Tour'),
+            lang('Choose a free time and it is yours as soon as you confirm. The tour is free, and your child is welcome too.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-telephone', 'text-primary'),
+                                $span(lang('No time that suits you?'), '', lang('Text')),
+                            )),
+                            $para(lang('Tell us which days you are free, and the office calls you within two working days to agree one.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-4 border', lang('Before You Come'), array(
+                            $heading('h2', lang('Before you come'), 'psh-display h5 mb-3'),
+                            $check_list(array(
+                                lang('Ring at the gate and say the name you booked with.'),
+                                lang('Your child is welcome, and so are brothers and sisters.'),
+                                lang('Something we should know, such as step-free access? Write it in the booking\'s note.'),
+                            ), 'list-unstyled small text-body-secondary mb-3'),
+                            $link(lang('How to get here'), '{{page:contact}}#getting-here', 'small fw-semibold'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('sh-book-online', lang('school tour, open day, visit, free time, book online, admissions office')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)))),
     ), false),
 );
 
@@ -532,6 +588,15 @@ $ad_list = function ($page_key, $form_key, $mode, $empty) use ($widget_root, $el
 $ad_missing = lang('This application could not be found, or it is not yours to see.');
 
 $admission_widgets = array(
+
+    // The school tour's free times, from Settings › Bookings: the booking
+    // widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The admission application: the fields are the page's form. The
     // programme starts with what a link sends (?programme=). The Status is

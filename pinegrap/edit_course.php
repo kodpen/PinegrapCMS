@@ -222,7 +222,7 @@ $course_folders = pg_course_folder_options();
 // course can still be saved while its summary names that problem.
 if ($course !== null) {
     $course_stored_folder = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $course['folder_id'] . "'");
-    $course_folders = pg_course_folder_choices($course_folders, (int) $course['folder_id'], ($course_stored_folder === null) ? null : (string) $course_stored_folder);
+    $course_folders = pg_course_folder_choices($course_folders, (int) $course['folder_id'], ($course_stored_folder === null) ? null : pg_row_own_name((string) $course_stored_folder, $course['folder_id']));
 }
 $course_pages = pg_course_folder_pages(array_keys($course_folders), array_merge(array_column($course_lessons, 'page_id'), array($course_values['classroom_page_id'])));
 // A quiz a lesson already asks stays on offer even when its form is no

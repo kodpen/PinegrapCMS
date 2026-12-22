@@ -582,7 +582,10 @@ $header = function () use ($el, $link, $icon, $span, $attr, $brand) {
 // The footer, on a dark band: the pharmacy in a sentence and its profiles,
 // the services, the customers' pages, the pharmacy's pages and how to reach
 // it with the opening hours; at the bottom the year and the site's name.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $services, $pharmacy, $opening_hours, $attr, $brand, $tel) {
+// The favourites and the parcel's page are listed only while the shop is on.
+$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($shop_on, $track_url, $el, $para, $link, $icon, $span, $heading, $services, $pharmacy, $opening_hours, $attr, $brand, $tel) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -629,7 +632,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Customer Links'), array(
                     $heading('h2', lang('For Customers'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Send a Prescription'), '{{page:prescription}}', $plain),
                         $link(lang('My Prescriptions'), '{{page:my_prescriptions}}', $plain),
                         $link(lang('Book a Vaccination or Check'), '{{page:book_online}}', $plain),
@@ -637,7 +640,10 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                         $link(lang('My Questions'), '{{page:my_questions}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ), $shop_on ? array(
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array())),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Pharmacy'), 'h6 text-uppercase small fw-bold mb-3'),

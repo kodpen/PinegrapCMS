@@ -13,7 +13,7 @@
  * question to the pharmacist the customer follows from their account,
  * with the status and the pharmacists' answers; health products in the
  * shop when the shop is on, never prescription medicine, each product with
- * its reviews and stars; a contact page
+ * its reviews and stars, and the visitor's favourites; a contact page
  * whose messages become conversations, Health Advice (the blog) filtered
  * by health topic with its post page, a newsletter, the sign-in and
  * account pages, a staff area (the new pharmacist form, the prescription
@@ -35,7 +35,8 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the health
  * products ('catalog', _pg_tpl_catalog()). Only the shop pages need the
- * shop, and the shared parts never link them.
+ * shop; the footer links Favourites and the parcel's page only while the
+ * shop is on.
  *
  * A pharmacist is a record of the Pharmacists form, a collection: the
  * staff add one on the new pharmacist page and the lists show it at once,
@@ -213,7 +214,7 @@ $pharmacy_css = implode("\n", array(
 
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.1.2',
+    'version'     => '2.2.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the pharmacists, the places and the contact page are, the
     // map of the getting here page, and the shop the health products and
@@ -258,7 +259,7 @@ return array(
         lang('Services with a page each, health checks with their prices, the duty nights with the way to the pharmacy on duty, and the pharmacy\'s places on a map.'),
         lang('Pharmacists with a page each, filtered by service, and vaccinations and health checks booked at a free time.'),
         lang('Prescription requests and questions to the pharmacist followed from the account, with the status and the answers.'),
-        lang('Health products in the shop, each with its customers\' reviews and stars, Health Advice by topic, a newsletter, an inbox, a staff area and a help page.'),
+        lang('Health products in the shop, each with its customers\' reviews and stars, a favourites page, Health Advice by topic, a newsletter, an inbox, a staff area and a help page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

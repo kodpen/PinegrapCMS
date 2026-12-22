@@ -71,8 +71,12 @@
      * @param {Object|null} plan the plan opened, null for a new one
      * @param {Object} hooks range(): the drawer's first and last day;
      *                       saveAll(): saves the plan and its steps, resolving
-     *                       with the roadmap; reopen(planId): draws the drawer again
-     * @return {Object} node, save(planId)
+     *                       with the roadmap; reopen(planId): draws the drawer
+     *                       again; changed(): the steps were drawn (read, added,
+     *                       removed)
+     * @return {Object} node, redraw(), save(planId), filled(): it has a step
+     *                  with a title, removed(): the ids of the saved steps when
+     *                  every step was removed here, else none
      */
     function section(h, s, plan, hooks) {
         var el = h.el;
@@ -80,6 +84,8 @@
         var part = h.form;
         var editable = !plan || plan.mine !== false;
         var steps = [];
+        // The ids read last: a save removes no step another tab added since.
+        var known = [];
         var root = el('section', 'ws-roadmap');
         var head = el('div', 'ws-roadmap-head');
         var count = el('span', 'pg-text-meta pg-tabular');
@@ -133,14 +139,17 @@
         keep.appendChild(document.createTextNode(s('template_save')));
         keep.addEventListener('click', function () {
             keep.disabled = true;
-            h.api('ws_roadmap_templates', {}).then(function (result) {
+            h.api('ws_roadmap_templates', { mine: 1 }).then(function (result) {
                 var mine = (result.templates || []).filter(function (one) { return one.mine; });
 
-                keep.disabled = false;
-
+                // Shut until the template is saved: a second press meanwhile
+                // would make a second one.
                 if (!mine.length) {
-                    keepAs(0).catch(function () {});
+                    keepAs(0).catch(function () {
+                        keep.disabled = false;
+                    });
                 } else {
+                    keep.disabled = false;
                     choose(mine);
                 }
             }).catch(function (error) {
@@ -285,11 +294,22 @@
 
         // ── the steps, one row each ──
 
+        // One press at a time: a second while the plan is saved would write a
+        // new step twice and open a second task.
+        var making = false;
+
         function makeTask(index) {
+            if (making) {
+                return;
+            }
+
+            making = true;
             // A step with no title is not kept, so the saved list is shorter.
             var kept = steps.slice(0, index).filter(function (step) { return step.title.trim() !== ''; }).length;
 
             hooks.saveAll().then(function (roadmap) {
+                making = false;
+
                 var step = roadmap && roadmap.steps[kept];
 
                 if (!step) {
@@ -306,7 +326,10 @@
                         hooks.reopen(roadmap.plan_id);
                     }).catch(h.fail);
                 });
-            }).catch(h.fail);
+            }).catch(function (error) {
+                making = false;
+                h.fail(error);
+            });
         }
 
         function stepRow(step, index) {
@@ -359,13 +382,16 @@
                     steps = shiftFollowing(steps, index, before, day.value);
                     drawSteps();
 
-                    // The drawn date box, or the input itself before it is drawn.
-                    var again = list.querySelectorAll('.ws-roadmap-step')[index];
-                    var box = again && (again.querySelector('.pg-date-box') || again.querySelector('.ws-roadmap-day'));
+                    // The date box people use is drawn a moment after its
+                    // hidden field (pg_fields.js); that one takes no focus.
+                    window.setTimeout(function () {
+                        var again = list.querySelectorAll('.ws-roadmap-step')[index];
+                        var box = again && (again.querySelector('.pg-date-box') || again.querySelector('.ws-roadmap-day'));
 
-                    if (box) {
-                        box.focus();
-                    }
+                        if (box) {
+                            box.focus();
+                        }
+                    }, 0);
 
                     return;
                 }
@@ -410,6 +436,13 @@
                 remove.addEventListener('click', function () {
                     steps.splice(index, 1);
                     drawSteps();
+
+                    // The keyboard stays in the list: the step that took this
+                    // one's place, else the one before, else Add a step.
+                    var tools = list.querySelectorAll('.ws-roadmap-tools');
+                    var next = tools[Math.min(index, tools.length - 1)];
+
+                    (next ? next.children[next.children.length - 1] : add).focus();
                 });
                 tools.appendChild(remove);
             }
@@ -435,18 +468,42 @@
 
             drawBar();
             drawFoot();
+
+            if (hooks.changed) {
+                hooks.changed();
+            }
+        }
+
+        function filled() {
+            return steps.some(function (step) { return step.title.trim() !== ''; });
         }
 
         function take(roadmap) {
             steps = (roadmap && roadmap.steps) || [];
+            known = steps.map(function (step) { return step.id; }).filter(Boolean);
             editable = editable && !!(roadmap ? roadmap.can_edit : true);
             drawSteps();
         }
 
+        // The list a save sends is the roadmap: until the plan's steps are
+        // read none is added or drawn, a save waits for them, and one after a
+        // failed read leaves them as they are.
+        var read = Promise.resolve(true);
+
         if (plan && plan.id) {
-            h.api('ws_personal_plan_roadmap', { plan_id: plan.id }).then(function (result) {
+            add.disabled = true;
+            bar.classList.add('d-none');
+            drawFoot();
+            read = h.api('ws_personal_plan_roadmap', { plan_id: plan.id }).then(function (result) {
+                add.disabled = false;
                 take(result.roadmap);
-            }).catch(h.fail);
+
+                return true;
+            }).catch(function (error) {
+                h.fail(error);
+
+                return false;
+            });
         } else if (hooks.steps) {
             take({ can_edit: true, steps: hooks.steps.map(function (step) {
                 return { id: 0, title: step.title, day: step.day, done: false, follows: false, task_id: 0 };
@@ -459,20 +516,25 @@
             node: root,
             // The bar follows the drawer's days.
             redraw: drawBar,
+            filled: filled,
+            removed: function () { return filled() ? [] : known; },
             save: function (planId) {
-                if (!editable) {
-                    return Promise.resolve(null);
-                }
+                return read.then(function (done) {
+                    if (!editable || !done) {
+                        return null;
+                    }
 
-                return h.api('ws_personal_plan_steps_save', {
-                    plan_id: planId,
-                    steps: steps.map(function (step) {
-                        return { id: step.id, title: step.title, day: step.day, done: step.done ? 1 : 0 };
-                    })
-                }).then(function (result) {
-                    take(result.roadmap);
+                    return h.api('ws_personal_plan_steps_save', {
+                        plan_id: planId,
+                        known: known,
+                        steps: steps.map(function (step) {
+                            return { id: step.id, title: step.title, day: step.day, done: step.done ? 1 : 0 };
+                        })
+                    }).then(function (result) {
+                        take(result.roadmap);
 
-                    return result.roadmap;
+                        return result.roadmap;
+                    });
                 });
             }
         };

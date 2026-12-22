@@ -56,7 +56,6 @@ function _test_bk_load()
 		'figures'           => $figures,
 		'testimonials'      => $testimonials,
 		'money'             => $money,
-		'from_price'        => $from_price,
 		'lists'             => array(
 			'occasion_choices'     => $occasion_choices,
 			'cake_choices'         => $cake_choices,
@@ -116,7 +115,7 @@ function _test_bk_page_keys()
 		'wholesale_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'email_enquiry_new', 'email_enquiry_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
-		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
+		'my_account', 'staff', 'blog_new', 'place_entry', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
 	), _test_bk_shop_keys());
 }
@@ -124,7 +123,7 @@ function _test_bk_page_keys()
 // The pages that exist only with the shop.
 function _test_bk_shop_keys()
 {
-	return array('shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('shop', 'product', 'favourites', 'cart', 'checkout', 'order', 'email_order');
 }
 
 // A price table: a positive figure per currency, USD always among them.
@@ -201,8 +200,8 @@ function test_bakery_data_hangs_together()
 	}
 }
 
-// A bake shows one amount: the base currency's figure, the USD figure for
-// a currency the table does not list; a cake says "From" it.
+// A price shows one amount: the base currency's figure, the USD figure for
+// a currency the table does not list.
 function test_bakery_price_is_written_as_the_shop_writes_it()
 {
 	$d = _test_bk_load();
@@ -211,9 +210,6 @@ function test_bakery_price_is_written_as_the_shop_writes_it()
 	$prices = $d['bakes']['sourdough']['price'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	$cake = $d['cakes']['drip']['price'];
-	$amount = isset($cake[$base]) ? $cake[$base] : $cake['USD'];
-	pg_assert_same(sprintf(lang('From %s'), pg_money_text($amount, $symbol)), call_user_func($d['from_price'], $cake), 'the From line');
 }
 
 function test_bakery_page_links_name_template_pages()
@@ -225,11 +221,14 @@ function test_bakery_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes but the footer's Favourites, which is written
+// only while the shop is on, and the menu marks the current page itself.
 function test_bakery_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_bk_trees());
-	foreach (_test_bk_shop_keys() as $key) {
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	pg_assert_same($shop_on, strpos($json, '{{page:favourites}}') !== false, 'the footer links the favourites only with the shop on');
+	foreach (array_diff(_test_bk_shop_keys(), array('favourites')) as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_bk_load();

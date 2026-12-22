@@ -1,0 +1,223 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The panel's own requests (the bell, the left menu's lists) refused for a
+ * stale form token renew it once and are sent again. The page's one holder
+ * of the token (keeper() of assets/js/pg_token_retry.js) and
+ * pg_token_ajax() of assets/js/backend.src.js run in Node; which callers go
+ * through them, and that the server refuses before it works, is pinned in
+ * source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function panel_token_retry_source($path)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+}
+
+// One top level function of a script, from its line to the closing brace.
+function panel_token_retry_function($source, $name)
+{
+	$start = strpos($source, "\nfunction " . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\n}", $start);
+
+	return substr($source, $start, $end - $start + 2);
+}
+
+// Runs $script with the module as R and answers its JSON; null without Node.
+function panel_token_retry_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgptoken');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'var R = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_token_retry.js') . ');' . "\n"
+		// A fake api.php that answers a refusal as a body, as the real one
+		// does: the session's token, the tokens sent, the work done.
+		. 'function server(o) {' . "\n"
+		. '  var s = { session: "new", page: o.page || "old", signedIn: o.signedIn !== false, sent: [], renewals: 0, worked: 0 };' . "\n"
+		. '  s.ask = function () { s.sent.push(s.page);'
+		. ' if (s.page !== s.session) { return Promise.resolve({ status: "error", code: "token", message: "stale" }); }'
+		. ' s.worked++; return Promise.resolve({ status: "success", data: "list" }); };' . "\n"
+		. '  s.keeper = R.keeper(function () { s.renewals++;'
+		. ' if (o.offline) { return Promise.reject(new Error("network")); }'
+		. ' if (!s.signedIn) { return Promise.resolve({ status: "error", code: "session", message: "ended" }); }'
+		. ' return Promise.resolve({ status: "success", data: { token: (o.answer !== undefined) ? o.answer : s.session } }); });' . "\n"
+		. '  s.keeper.hold(function (t) { s.page = t; });' . "\n"
+		. '  return s; }' . "\n"
+		. 'function run(s) { return s.keeper.ask(s.ask).then(function (a) {'
+		. ' return { status: a.status, message: a.message || "", sent: s.sent, renewals: s.renewals, worked: s.worked }; }); }' . "\n"
+		. $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+function test_panel_token_retry_rule()
+{
+	$r = panel_token_retry_node(
+		'Promise.all(['
+		. ' run(server({ page: "new" })),'
+		. ' run(server({})),'
+		. ' run(server({ signedIn: false })),'
+		. ' run(server({ answer: "still-wrong" })),'
+		. ' run(server({ answer: "" })),'
+		. ' run(server({ offline: true }))'
+		. ']).then(function (all) { console.log(JSON.stringify(all)); });'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	list($fresh, $stale, $signedOut, $stillStale, $noToken, $offline) = $r;
+
+	pg_assert_same(array('status' => 'success', 'message' => '', 'sent' => array('new'), 'renewals' => 0, 'worked' => 1), $fresh, 'a good token: one request, no renewal');
+	pg_assert_same(array('status' => 'success', 'message' => '', 'sent' => array('old', 'new'), 'renewals' => 1, 'worked' => 1), $stale, 'a stale token: renewed, sent again, the work done once');
+	pg_assert_same(array('status' => 'error', 'message' => 'ended', 'sent' => array('old'), 'renewals' => 1, 'worked' => 0), $signedOut, 'the sign-in ended: its own sentence');
+	pg_assert_same(array('status' => 'error', 'message' => 'stale', 'sent' => array('old', 'still-wrong'), 'renewals' => 1, 'worked' => 0), $stillStale, 'sent again only once, the refusal shown');
+	pg_assert_same(array('status' => 'error', 'message' => 'stale', 'sent' => array('old'), 'renewals' => 1, 'worked' => 0), $noToken, 'a renewal without a token: the first refusal');
+	pg_assert_same(array('status' => 'error', 'message' => 'stale', 'sent' => array('old'), 'renewals' => 1, 'worked' => 0), $offline, 'a renewal that did not reach the server: the first refusal');
+}
+
+// Any other refusal is the caller's to read, and is not sent again.
+function test_panel_token_retry_other_refusals_pass()
+{
+	$r = panel_token_retry_node(
+		'var s = server({}); var n = 0;' . "\n"
+		. 's.keeper.ask(function () { n++; return Promise.resolve({ status: "error", code: "session", message: "ended" }); }).then(function (a) {' . "\n"
+		. '  return s.keeper.ask(function () { n++; return Promise.reject(new Error("down")); }).catch(function (e) {' . "\n"
+		. '    console.log(JSON.stringify({ first: a.message, second: e.message, n: n, renewals: s.renewals })); }); });'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('first' => 'ended', 'second' => 'down', 'n' => 2, 'renewals' => 0), $r, 'an ended sign-in and a lost connection');
+}
+
+// One renewal serves requests refused together, a request that answers with
+// a body and one that rejects alike, and every holder of the token.
+function test_panel_token_retry_one_renewal_one_token()
+{
+	$r = panel_token_retry_node(
+		'var s = server({}); var workspace = "old"; var late = "old";' . "\n"
+		. 's.keeper.hold(function (t) { workspace = t; });' . "\n"
+		. 'function rejecting() { if (workspace !== "new") { var e = new Error("stale"); e.code = "token"; return Promise.reject(e); } return Promise.resolve("data"); }' . "\n"
+		. 'Promise.all([s.keeper.ask(s.ask), s.keeper.ask(s.ask), s.keeper.send(rejecting)]).then(function (all) {' . "\n"
+		. '  s.keeper.hold(function (t) { late = t; });' . "\n"
+		. '  console.log(JSON.stringify({ all: [all[0].status, all[1].status, all[2]], renewals: s.renewals, page: s.page, workspace: workspace, late: late })); });'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('all' => array('success', 'success', 'data'), 'renewals' => 1, 'page' => 'new', 'workspace' => 'new', 'late' => 'new'), $r, 'one renewal, one token everywhere, a later holder included');
+}
+
+// pg_token_ajax() reads the page's token as each request leaves, and tells
+// its caller once.
+function test_panel_token_retry_ajax()
+{
+	$fn = panel_token_retry_function(panel_token_retry_source('assets/js/backend.src.js'), 'pg_token_ajax');
+	pg_assert_true($fn !== '', 'pg_token_ajax() found');
+
+	$r = panel_token_retry_node(
+		'var software_token = "old", bodies = [], told = [];' . "\n"
+		. 'function pg_api_url() { return "api.php"; }' . "\n"
+		. 'function deferred() { var d = [], f = [], o = { done: function (c) { d.push(c); return o; }, fail: function (c) { f.push(c); return o; }, promise: function () { return o; },'
+		. ' resolve: function (v) { d.forEach(function (c) { c(v); }); }, reject: function (v) { f.forEach(function (c) { c(v); }); } }; return o; }' . "\n"
+		. 'var $ = { extend: Object.assign, Deferred: deferred, ajax: function (o) { var d = deferred(), b = JSON.parse(o.data); bodies.push(b);'
+		. ' setTimeout(function () { if (b.action === "down") { d.reject({ status: 500 }); } else { d.resolve((b.token === "new") ? { status: "success" } : { status: "error", code: "token" }); } }, 0); return d; } };' . "\n"
+		. 'var window = { pgPanelToken: R.keeper(function () { return Promise.resolve({ status: "success", data: { token: "new" } }); }) };' . "\n"
+		. 'window.pgPanelToken.hold(function (t) { software_token = t; });' . "\n"
+		. $fn . "\n"
+		. 'pg_token_ajax({ action: "list", id: 7 }).done(function (a) { told.push(a.status); });' . "\n"
+		. 'pg_token_ajax({ action: "down" }).fail(function (x) { told.push(x.status); });' . "\n"
+		. 'setTimeout(function () { console.log(JSON.stringify({ bodies: bodies, told: told })); }, 100);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(
+		array('action' => 'list', 'id' => 7, 'token' => 'old'),
+		array('action' => 'down', 'token' => 'old'),
+		array('action' => 'list', 'id' => 7, 'token' => 'new'),
+	), $r['bodies'] ?? null, 'the same request with the renewed token; a failed one is not repeated');
+	pg_assert_same(array(500, 'success'), $r['told'] ?? null, 'each caller told once');
+}
+
+function test_panel_token_retry_callers()
+{
+	$js = panel_token_retry_source('assets/js/backend.src.js');
+
+	foreach (array('get_notifications', 'edit_notification', 'remove_all_notifications', 'pg_push_send') as $name) {
+		$fn = panel_token_retry_function($js, $name);
+		pg_assert_contains('pg_token_ajax(', $fn, $name . '() renews');
+		pg_assert_false(strpos($fn, '$.ajax(') !== false, $name . '() sends no request past the renewal');
+	}
+
+	pg_assert_contains("window.pgPanelToken.ask(", panel_token_retry_source('assets/js/workspace_side.js'), 'the Workspace list of the menu');
+	pg_assert_contains("window.pgPanelToken.ask(", panel_token_retry_source('assets/js/explorer_side.js'), 'the explorer tree of the menu');
+}
+
+// The rule comes before every script that uses it, once on a page.
+function test_panel_token_retry_bundle()
+{
+	$bundles = pg_js_bundles();
+	$rule = 'assets/js/pg_token_retry.js';
+
+	pg_assert_same($rule, $bundles['assets/js/backend.min.js'][0], 'first in the panel\'s bundle');
+	pg_assert_false(in_array($rule, $bundles['assets/js/workspace.min.js'], true), 'not a second time in the Workspace\'s');
+}
+
+// The token is refused before the bell's actions do any work, so a request
+// sent again never ran before.
+function test_panel_token_retry_server_refuses_first()
+{
+	$source = panel_token_retry_source('includes/panel/notifications.php');
+
+	foreach (array('edit_notifications', 'get_notifications', 'remove_notifications') as $action) {
+		$fn = panel_token_retry_function($source, 'pg_panel_' . $action);
+		$token = strpos($fn, 'validate_token();');
+		pg_assert_true($token !== false, $action . ' checks the token');
+		pg_assert_false(strpos(substr($fn, 0, (int) $token), 'db(') !== false, $action . ': no database work before it');
+	}
+}

@@ -4134,11 +4134,20 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'erp_lines':
                 return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate; a line with a product_id takes the product\'s name and VAT rate when they are left out, any other needs description and tax_rate)';
             case 'variants':
-                return ' (a JSON list of variant objects, one product each: name (its SKU), short_description, gtin, attributes (a list of {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock))';
+                return ' (a JSON list of variant objects, one product each: name (its Product ID / SKU), short_description (its Product Name), gtin, attributes (a list of {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock))';
             case 'price_rules':
                 return ' (a JSON list of {attribute_id, mode (set, multiply or adjust), options: a list of {option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
+            // A product's own kinds, as product_reach.php reads them.
+            case 'images':
+                return ' (a JSON list of file names, the main picture first, at most ' . (int) $field[1][0] . ': the whole list, [] for none)';
+            case 'options':
+                return ' (a JSON list of {attribute_id, option_id}, one per attribute: the whole list, [] for none)';
+            case 'market_prices':
+                return ' (a JSON object of market id => minor units, only the markets to change; null takes a market\'s own price off)';
+            case 'address':
+                return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
@@ -4195,6 +4204,12 @@ function ws_ai_changes_guide($asker, $channel_id)
                 . ws_ai_variant_attributes_guide();
         }
 
+        // Which of its two names is which, its pictures, and what waits
+        // until it is made (product_reach.php).
+        if (($key === 'product') || ($key === 'product_new')) {
+            $line .= '. ' . ws_pr_guide($key, $type['fields']);
+        }
+
         // What a kind of a module of its own says of itself.
         if (!empty($type['guide'])) {
             $line .= '. ' . $type['guide'];
@@ -4218,7 +4233,6 @@ function ws_ai_changes_guide($asker, $channel_id)
 
     return "Records whose changes you may propose (type (actions): fields):\n" . implode("\n", $lines) . "\n"
         . 'action is update when left out; create takes id 0, delete and invoice no field. The stock of a product is changed with type stock, field quantity and the product\'s id. A channel change takes the id of this channel and the whole summary as it should read. '
-        . 'Asked to rename a product, change name and short_description both where both hold the old name. '
         . 'A deleted product, product group, page or file goes to the Recycle Bin; a deleted contact, offer or calendar event is gone for good.';
 }
 
@@ -5316,7 +5330,7 @@ function ws_ai_tools($row)
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty...), or many new products at once (action create with rows). The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => ws_bulk_types()),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'create (type product): a JSON list of objects, one per new product, of the fields a new product takes (name, short_description, price in minor units...); at most ' . WS_BULK_CREATE_MAX . '.'),
+                'rows'        => array('type' => 'string', 'description' => 'create (type product): a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, short_description: the Product Name, price in minor units, images...); at most ' . WS_BULK_CREATE_MAX . '.'),
                 'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
                 'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
                 'search'      => array('type' => 'string', 'description' => 'For scope search: a word of the name.'),

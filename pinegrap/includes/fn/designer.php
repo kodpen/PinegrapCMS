@@ -9272,6 +9272,9 @@ function pg_design_template_relink($value, $map)
 // own catalog, by its key), {{product_group_path:<key>}} that group's
 // address on a catalog page, {{product_group_image:<key>}} its picture,
 // {{contact_group:<key>}} the id of a contact group the template made,
+// {{ad_region:<key>}} the name of its sample ad region (the ad widget names a
+// region by its name), {{queue_place:<key>}} the number of its sample queue
+// place, for queue.php?place=,
 // {{site_name}}, {{year}}.
 // {{tab:<key>}} may also be the page a link to another page opens
 // (props._bindParams.href.page_id in a widget tree); Publish resolves it
@@ -9302,6 +9305,9 @@ function _pg_tpl_fill($node, $vars)
     // its id as a number, 0 when the site has none (no shop).
     if (preg_match('/^\{\{product:([a-z0-9_-]+)\}\}$/', $node, $pm)) {
         return isset($vars['products'][$pm[1]]) ? (int)$vars['products'][$pm[1]] : 0;
+    }
+    if (preg_match('/^\{\{queue_place:([a-z0-9_-]+)\}\}$/', $node, $qm)) {
+        return isset($vars['queue_places'][$qm[1]]) ? (int)$vars['queue_places'][$qm[1]] : 0;
     }
     return preg_replace_callback('/\{\{([a-z_]+)(?::([a-z0-9_-]+))?\}\}/', function ($m) use ($vars) {
         $key = isset($m[2]) ? $m[2] : '';
@@ -9339,6 +9345,12 @@ function _pg_tpl_fill($node, $vars)
         }
         if ($m[1] === 'product') {
             return isset($vars['products'][$key]) ? (string)(int)$vars['products'][$key] : '0';
+        }
+        if ($m[1] === 'ad_region') {
+            return isset($vars['ad_regions'][$key]) ? (string)$vars['ad_regions'][$key] : '';
+        }
+        if ($m[1] === 'queue_place') {
+            return isset($vars['queue_places'][$key]) ? (string)(int)$vars['queue_places'][$key] : '0';
         }
         return isset($vars[$m[1]]) ? $vars[$m[1]] : $m[0];
     }, $node);
@@ -9425,6 +9437,10 @@ function _pg_tpl_catalog_file($tpl_id, $source, $folder_id, $user_id)
  * catalog lists them, not shipped and not taxed (_pg_tpl_fee_product()).
  * One already on the site with the template's SKU is used as it is.
  *
+ * A product with 'bundle' is made once every other product is, so its
+ * contents may be listed after it (_pg_tpl_bundle()); contents that cannot
+ * be in a bundle make no product.
+ *
  * Returns array('groups' => key => id, 'paths' => key => address name,
  * 'images' => key => picture address, 'products' => fee key => id). Empty
  * without the shop: $shop is true when it is on, or when Publish of this
@@ -9472,6 +9488,56 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         $zone_ids[] = (int)$zone['id'];
     }
 
+    // One product of a group, at its place in it: found again by its SKU, else
+    // made. A bundle is one made with its contents (_pg_tpl_bundle()).
+    $add = function ($p, $sku, $gid, $n) use ($tpl, $user_id, $folders, $folder_id, $currency, $details, $zone_ids, $today) {
+        $pid = (int)db_value("SELECT id FROM products WHERE name = '" . e($sku) . "' ORDER BY id LIMIT 1");
+        if ($pid <= 0) {
+            $bundle = isset($p['bundle']) ? _pg_tpl_bundle($p['bundle']) : null;
+            if (isset($p['bundle']) && $bundle === null) return;
+            $prices = (isset($p['price']) && is_array($p['price'])) ? $p['price'] : array();
+            $price  = isset($prices[$currency]) ? $prices[$currency] : (isset($prices['USD']) ? $prices['USD'] : 0);
+            $label  = isset($p['title']) ? (string)$p['title'] : $sku;
+            $text   = isset($p['description']) ? (string)$p['description'] : '';
+            // A product nobody ships (a ticket, a download) says
+            // 'shippable' => false: no shipping step, no zones. A gift
+            // says 'donation' => true (_pg_tpl_product_kind()).
+            $kind   = _pg_tpl_product_kind($p);
+            $ships  = $kind['shippable'] === '1';
+            $product = array(
+                'name' => $sku, 'enabled' => '1', 'price' => (int)round((float)$price * 100), 'taxable' => $kind['taxable'], 'shippable' => $kind['shippable'],
+                'free_shipping' => '0', 'title' => '', 'short_description' => mb_substr($label, 0, 255), 'meta_description' => mb_substr($text, 0, 255),
+                'brand' => '', 'gtin' => '', 'mpn' => '', 'keywords' => isset($p['keywords']) ? (string)$p['keywords'] : '',
+                'weight' => 0, 'length' => 0, 'width' => 0, 'height' => 0, 'inventory' => '0', 'inventory_quantity' => 0,
+                'user' => (int)$user_id, 'full_description' => ($text !== '') ? '<p>' . h($text) . '</p>' : '', 'meta_keywords' => '',
+                'notes' => '', 'details' => $details, 'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '',
+                'order_receipt_message' => '', 'add_comment_message' => '', 'gift_card_email_body' => '',
+                'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
+            );
+            if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
+            $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),
+                _pg_tpl_ticket_columns($p, function_exists('pg_event_tickets_product_mark_ready') && pg_event_tickets_product_mark_ready()));
+            if ($bundle !== null) {
+                $product = array_merge($product, $bundle['columns']);
+                $product['price'] = pg_bundle_price($bundle['columns']['bundle_pricing'], $product['price'], $bundle['items'], $bundle['columns']['bundle_discount_bp']);
+            }
+            $ships = $product['shippable'] === '1';
+            $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
+            $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
+            if ($pid <= 0) return;
+            if ($bundle !== null) {
+                pg_bundle_items_save($pid, $bundle['items']);
+                pg_bundle_refresh($pid);
+            }
+        }
+        if ((int)db_value("SELECT COUNT(*) FROM products_groups_xref WHERE product = '$pid' AND product_group = '$gid'") === 0) {
+            db("INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
+                VALUES ('$pid', '$gid', '$n', '" . (!empty($p['featured']) ? 1 : 0) . "', '" . (!empty($p['featured']) ? $n : 0) . "',
+                        '" . (!empty($p['new']) ? $today : '0000-00-00') . "')");
+        }
+    };
+
+    $bundles = array();
     foreach ($def['groups'] as $key => $g) {
         $key   = (string)$key;
         $title = isset($g['title']) ? trim((string)$g['title']) : '';
@@ -9515,39 +9581,10 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
             $sku = isset($p['sku']) ? trim((string)$p['sku']) : '';
             if ($sku === '') continue;
             $n++;
-            $pid = (int)db_value("SELECT id FROM products WHERE name = '" . e($sku) . "' ORDER BY id LIMIT 1");
-            if ($pid <= 0) {
-                $prices = (isset($p['price']) && is_array($p['price'])) ? $p['price'] : array();
-                $price  = isset($prices[$currency]) ? $prices[$currency] : (isset($prices['USD']) ? $prices['USD'] : 0);
-                $label  = isset($p['title']) ? (string)$p['title'] : $sku;
-                $text   = isset($p['description']) ? (string)$p['description'] : '';
-                // A product nobody ships (a ticket, a download) says
-                // 'shippable' => false: no shipping step, no zones. A gift
-                // says 'donation' => true (_pg_tpl_product_kind()).
-                $kind   = _pg_tpl_product_kind($p);
-                $ships  = $kind['shippable'] === '1';
-                $product = array(
-                    'name' => $sku, 'enabled' => '1', 'price' => (int)round((float)$price * 100), 'taxable' => $kind['taxable'], 'shippable' => $kind['shippable'],
-                    'free_shipping' => '0', 'title' => '', 'short_description' => mb_substr($label, 0, 255), 'meta_description' => mb_substr($text, 0, 255),
-                    'brand' => '', 'gtin' => '', 'mpn' => '', 'keywords' => isset($p['keywords']) ? (string)$p['keywords'] : '',
-                    'weight' => 0, 'length' => 0, 'width' => 0, 'height' => 0, 'inventory' => '0', 'inventory_quantity' => 0,
-                    'user' => (int)$user_id, 'full_description' => ($text !== '') ? '<p>' . h($text) . '</p>' : '', 'meta_keywords' => '',
-                    'notes' => '', 'details' => $details, 'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '',
-                    'order_receipt_message' => '', 'add_comment_message' => '', 'gift_card_email_body' => '',
-                    'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
-                );
-                if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),
-                    _pg_tpl_ticket_columns($p, function_exists('pg_event_tickets_product_mark_ready') && pg_event_tickets_product_mark_ready()));
-                $ships = $product['shippable'] === '1';
-                $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
-                $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
-                if ($pid <= 0) continue;
-            }
-            if ((int)db_value("SELECT COUNT(*) FROM products_groups_xref WHERE product = '$pid' AND product_group = '$gid'") === 0) {
-                db("INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
-                    VALUES ('$pid', '$gid', '$n', '" . (!empty($p['featured']) ? 1 : 0) . "', '" . (!empty($p['featured']) ? $n : 0) . "',
-                            '" . (!empty($p['new']) ? $today : '0000-00-00') . "')");
+            if (isset($p['bundle'])) {
+                $bundles[] = array($p, $sku, $gid, $n);
+            } else {
+                $add($p, $sku, $gid, $n);
             }
         }
     }
@@ -9564,7 +9601,48 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         }
         if ($pid > 0) $out['products'][$key] = $pid;
     }
+
+    foreach ($bundles as $b) $add($b[0], $b[1], $b[2], $b[3]);
     return $out;
+}
+
+// A template product's bundle: 'bundle' => array('items' => SKU => quantity,
+// 'pricing' => 'fixed' (the product's own price) or 'sum', 'discount' => the
+// percent off the sum), as the Bundle card of Edit Product stores it. Returns
+// array('columns' => products columns, 'items' => rows with product_id,
+// quantity and price); null when the site has no bundles yet or one of the
+// contents cannot be used: a SKU not on the site, a bundle, a subscription
+// (pg_bundle_items_refusal()).
+function _pg_tpl_bundle($def)
+{
+    if (!pg_bundles_ready() || !is_array($def) || empty($def['items']) || !is_array($def['items'])) return null;
+    $items = array();
+    foreach ($def['items'] as $sku => $quantity) {
+        $items[] = array(
+            'product_id' => (int)db_value("SELECT id FROM products WHERE name = '" . e(trim((string)$sku)) . "' ORDER BY id LIMIT 1"),
+            'quantity'   => (int)$quantity,
+        );
+    }
+    // Shorter when a SKU is unknown or a quantity is not one.
+    $clean = pg_bundle_items_normalize($items);
+    if (count($clean) !== count($items)) return null;
+    $refusal = pg_bundle_items_refusal(0, $clean);
+    if ($refusal['problem'] !== '') return null;
+
+    $prices = array();
+    foreach (db_items("SELECT id, price FROM products WHERE id IN (" . implode(',', array_column($clean, 'product_id')) . ")") as $row) {
+        $prices[(int)$row['id']] = (int)$row['price'];
+    }
+    foreach ($clean as $i => $item) $clean[$i]['price'] = $prices[$item['product_id']];
+    $sum = isset($def['pricing']) && $def['pricing'] === 'sum';
+    return array(
+        'columns' => array(
+            'bundle'             => 1,
+            'bundle_pricing'     => $sum ? 'sum' : 'fixed',
+            'bundle_discount_bp' => $sum ? pg_bundle_discount_bp_from_input(isset($def['discount']) ? $def['discount'] : '') : 0,
+        ),
+        'items' => $clean,
+    );
 }
 
 // The products row of a template's fee product ('fees' in its catalog):
@@ -9700,6 +9778,130 @@ function _pg_tpl_contact_groups($tpl, $user_id)
         if ($id > 0) $out[(string)$key] = $id;
     }
     return $out;
+}
+
+// Whether a module is on, or Publish of this template switches it on for
+// this user (the template's `features`).
+function _pg_tpl_feature_met($tpl, $name, $user)
+{
+    if (!pg_design_template_feature_available($name)) return false;
+    return pg_design_template_feature_on($name)
+        || (pg_design_template_publish_may($user) && in_array($name, pg_design_template_features($tpl), true));
+}
+
+// The template's sample ad regions ('ad_regions' in the template file), for
+// {{ad_region:<key>}}: key => 'name' (English letters, digits and dashes, as
+// the ad region screen takes it), 'behavior' (the screen's fields by their
+// names; static, slide and continuous unless given) and 'ads', each with
+// 'name', 'content', 'caption' (HTML, placeholders filled) and 'label'. A
+// region of that name already on the site is used as it is, its ads left
+// alone; an ad whose name is taken is not made. Made for a user who may add
+// an ad region (a designer) while ads are on or switched on by Publish.
+// Returns key => name.
+function _pg_tpl_ad_regions($tpl, $user, $vars)
+{
+    $out  = array();
+    $defs = (isset($tpl['ad_regions']) && is_array($tpl['ad_regions'])) ? $tpl['ad_regions'] : array();
+    if (!$defs || !isset($user['role']) || (int)$user['role'] > 1 || !_pg_tpl_feature_met($tpl, 'ads', $user)) return $out;
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_region_form.php');
+    // The ads hold HTML: a text filled into them is escaped.
+    $vars['site_name'] = h(isset($vars['site_name']) ? (string)$vars['site_name'] : '');
+    $free = function () { return false; };
+
+    foreach ($defs as $key => $r) {
+        $name  = isset($r['name']) ? (string)$r['name'] : '';
+        $found = (string)db_value("SELECT name FROM ad_regions WHERE name = '" . e($name) . "' ORDER BY id LIMIT 1");
+        if ($found !== '') {
+            $out[(string)$key] = $found;
+            continue;
+        }
+        $behavior = array_merge(
+            array('display_type' => 'static', 'transition_type' => 'slide', 'slideshow_continuous' => '1'),
+            (isset($r['behavior']) && is_array($r['behavior'])) ? $r['behavior'] : array());
+        if (pg_ad_region_name_error($name, null, $free) !== '' || pg_ad_region_behavior_errors($behavior)) continue;
+        $region_id = pg_ad_region_save(0, $name, pg_ad_region_behavior_values($behavior), (int)$user['id']);
+        if ($region_id <= 0) continue;
+        $out[(string)$key] = $name;
+
+        $n = 0;
+        foreach ((isset($r['ads']) && is_array($r['ads'])) ? $r['ads'] : array() as $ad) {
+            $ad_name = isset($ad['name']) ? trim((string)$ad['name']) : '';
+            if ($ad_name === '' || pg_name_too_long($ad_name, 100) || pg_ad_name_in_use('ads', $ad_name, null) !== false) continue;
+            pg_ad_save(0, array(
+                'name'         => $ad_name,
+                'content'      => prepare_rich_text_editor_content_for_input((string)_pg_tpl_fill(isset($ad['content']) ? (string)$ad['content'] : '', $vars)),
+                'caption'      => prepare_rich_text_editor_content_for_input((string)_pg_tpl_fill(isset($ad['caption']) ? (string)$ad['caption'] : '', $vars)),
+                'ad_region_id' => $region_id,
+                'label'        => mb_substr(isset($ad['label']) ? (string)$ad['label'] : '', 0, 255),
+                'sort_order'   => ++$n,
+            ), (int)$user['id']);
+        }
+    }
+    return $out;
+}
+
+// The template's sample walk-in queue places ('queue_places' in the template
+// file), for {{queue_place:<key>}}: key => 'name', 'address', 'services'
+// (each 'name', 'letter', 'minutes'; a service without a letter of its own
+// gets the next free one), 'hours' (ISO weekday => list of from and to) and
+// 'desks' (names; each serves every service). A place of that name already
+// on the site is used as it is. A new one is closed until somebody opens
+// the queue. Made for a user who may add a place (a manager) while Calendars
+// is on or switched on by Publish. Returns key => id.
+function _pg_tpl_queue_places($tpl, $user)
+{
+    $out  = array();
+    $defs = (isset($tpl['queue_places']) && is_array($tpl['queue_places'])) ? $tpl['queue_places'] : array();
+    if (!$defs || !isset($user['role']) || (int)$user['role'] > 2 || !pg_waiting_ready() || !_pg_tpl_feature_met($tpl, 'calendars', $user)) return $out;
+
+    foreach ($defs as $key => $p) {
+        $name = pg_waiting_text(isset($p['name']) ? $p['name'] : '', 150);
+        if ($name === '') continue;
+        $id = (int)db_value("SELECT id FROM waiting_places WHERE name = '" . e($name) . "' ORDER BY id LIMIT 1");
+        if ($id > 0) {
+            $out[(string)$key] = $id;
+            continue;
+        }
+        $services = array();
+        foreach (pg_waiting_services_clean(isset($p['services']) ? $p['services'] : array()) as $service) {
+            if ($service['letter'] === '' || in_array($service['letter'], array_column($services, 'letter'), true)) {
+                $service['letter'] = pg_waiting_free_letter($services);
+            }
+            $services[] = $service;
+        }
+        if (!$services) continue;
+        $id = pg_waiting_place_create($name, $services[0]['name'], (int)$user['id']);
+        if ($id <= 0) continue;
+        $out[(string)$key] = $id;
+
+        $place = pg_waiting_place_get($id);
+        $place['address']  = pg_waiting_text(isset($p['address']) ? $p['address'] : '', 255);
+        $place['services'] = $services;
+        $place['hours']    = pg_booking_hours_clean(isset($p['hours']) ? $p['hours'] : array());
+        $place['settings']['key_top']['s'] = pg_waiting_key_top($services, 's');
+        pg_waiting_place_save($id, $place);
+        foreach ((isset($p['desks']) && is_array($p['desks'])) ? $p['desks'] : array() as $desk) {
+            $desk = pg_waiting_text($desk, 100);
+            if ($desk !== '') pg_waiting_desk_add($id, $desk, array_column($services, 'key'));
+        }
+    }
+    return $out;
+}
+
+// A template tree without its links to a queue place that was not made: a
+// node whose href holds {{queue_place:<key>}} for a key not in $places goes
+// with what it holds, since queue.php has no page for it. Pure.
+function _pg_tpl_drop_queue_links($node, $places)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return $node;
+    $children = array();
+    foreach ($node['children'] as $child) {
+        $href = (isset($child['props']['href']) && is_string($child['props']['href'])) ? $child['props']['href'] : '';
+        if (preg_match('/\{\{queue_place:([a-z0-9_-]+)\}\}/', $href, $m) && !isset($places[$m[1]])) continue;
+        $children[] = _pg_tpl_drop_queue_links($child, $places);
+    }
+    $node['children'] = $children;
+    return $node;
 }
 
 // Whether a template part that names a requirement belongs on this site:
@@ -10159,6 +10361,14 @@ function pg_design_template_prepare_from($tpl, $user)
     foreach ((isset($tpl['tab_links']) && is_array($tpl['tab_links'])) ? $tpl['tab_links'] : array() as $key => $tab) {
         if (!isset($names[$key]) && is_string($tab) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $tab)) $vars['tabs'][(string)$key] = $tab;
     }
+    // The sample queue places, then the sample ad regions, whose ads may
+    // link to the pages and the places. A link to a place not made goes.
+    $vars['queue_places'] = _pg_tpl_queue_places($tpl, $user);
+    $vars['ad_regions'] = _pg_tpl_ad_regions($tpl, $user, $vars);
+    foreach ($tpl_pages as $i => $p) $tpl_pages[$i]['tree'] = _pg_tpl_drop_queue_links($p['tree'], $vars['queue_places']);
+    foreach ($tpl_widgets as $wkey => $w) {
+        if (isset($w['tree'])) $tpl_widgets[$wkey]['tree'] = _pg_tpl_drop_queue_links($w['tree'], $vars['queue_places']);
+    }
 
     // System widgets, named after the page that places them (a widget of no
     // one page, like the header's login region, after the template).
@@ -10209,6 +10419,9 @@ function pg_design_template_prepare_from($tpl, $user)
     $shared_out = array();
     $shared_used = array();
     $tpl_shared = (isset($tpl['shared']) && is_array($tpl['shared'])) ? $tpl['shared'] : array();
+    foreach ($tpl_shared as $skey => $sdef) {
+        if (isset($sdef['tree'])) $tpl_shared[$skey]['tree'] = _pg_tpl_drop_queue_links($sdef['tree'], $vars['queue_places']);
+    }
     $collect_shared = function ($node, $depth = 0) use (&$collect_shared, &$shared_used, $tpl_shared) {
         if (!is_array($node) || $depth > 80) return;
         if (isset($node['type']) && $node['type'] === 'shared_ref' && isset($node['props']['templateShared'])) {

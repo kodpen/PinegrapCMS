@@ -214,7 +214,7 @@ function ws_talk_design_card($design, $name, $doc, $version, $base, $site)
 
     return array(
         'file_id' => $file_id,
-        'name'    => (string) $name,
+        'name'    => pg_row_own_name((string) $name, $file_id),
         // The version in the address: an edit draws the picture anew.
         'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)) . '?v=' . (int) $version,
         'size'    => ($scenes > 1) ? $size . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => array($scenes))) : $size,

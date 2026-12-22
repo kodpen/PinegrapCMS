@@ -41,7 +41,11 @@ function object_storage_workspace_test_allowed()
 		'includes/workspace/changes.php' => array("\$path = FILE_DIRECTORY_PATH . '/' . \$record['name'];"),
 		// A deleted comment's file removed, as DELETE /comments/{id} does.
 		'includes/workspace/assist_upkeep.php' => array("@unlink(FILE_DIRECTORY_PATH . '/' . basename(\$file_name));"),
-		'includes/erp/archive.php'       => array("\$rows[\$key]['path'] = FILE_DIRECTORY_PATH . '/' . \$row['name'];"),
+		'includes/erp/archive.php'       => array(
+			"\$rows[\$key]['path'] = FILE_DIRECTORY_PATH . '/' . \$row['name'];",
+			// An invoice's PDF let go because its content was corrected.
+			"@unlink(FILE_DIRECTORY_PATH . '/' . basename((string) \$row['name']));",
+		),
 	);
 }
 

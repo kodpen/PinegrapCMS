@@ -20,7 +20,10 @@
  *
  * Money is integer minor units in the order's own currency (the unit of
  * orders.total); a figure read in another currency is converted before it is
- * written, and a rate is applied only with erp_apply_rate() (money.php).
+ * written, and a rate is applied only with erp_apply_rate() (money.php). A
+ * product's cost and a rate's fixed part are kept in the base currency, so an
+ * order charged in another one (orders.charged_currency) takes them at its own
+ * rate; the readers bring its figures back (erp_order_profit_in_base()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -34,6 +37,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 
 /** Orders computed per database read in the pass. */
 const ERP_ORDER_PROFIT_BATCH = 100;
@@ -47,6 +51,13 @@ const ERP_ORDER_PROFIT_CURSOR = 'erp_order_profit_cursor';
  * checkout) replaces the amount.
  */
 const ERP_ORDER_PROFIT_GATEWAY_REF = 'gateway';
+
+/**
+ * The first character of a charged-currency order's basis, which no md5 has:
+ * it tells that the order's kept product rows are in its own currency. Those
+ * written before its charged currency was filled are in the base one.
+ */
+const ERP_ORDER_PROFIT_CHARGED_BASIS = 'c';
 
 /**
  * The kinds of cost an order has.
@@ -150,7 +161,62 @@ function erp_order_profit_basis($order)
         $parts[] = (string) ($order[$key] ?? '');
     }
 
-    return md5(implode('|', $parts));
+    $rate = pg_order_card_rate($order, erp_base_currency());
+
+    if ($rate === 1.0) {
+        return md5(implode('|', $parts));
+    }
+
+    $parts[] = (string) $order['charged_currency'];
+    $parts[] = (string) $rate;
+
+    return ERP_ORDER_PROFIT_CHARGED_BASIS . substr(md5(implode('|', $parts)), 1);
+}
+
+/**
+ * A base-currency cost in the order's own currency. Pure.
+ *
+ * @param int        $amount  base minor units
+ * @param float|null $rate    pg_order_card_rate(): base units per unit of the
+ *                            order's currency, 1.0 for a base order, null when not known
+ * @return int|null  null when the rate is not known
+ */
+function erp_order_profit_from_base($amount, $rate)
+{
+    if ($rate === null) {
+        return null;
+    }
+
+    return ($rate === 1.0) ? (int) $amount : erp_to_base((int) $amount, 1 / $rate);
+}
+
+/**
+ * A profit row's figures in the base currency: what every reader shows and
+ * adds up. An order charged in another currency keeps them in its own; one
+ * whose rate is not known counts 0, as its total does in the store's other
+ * sums. The net profit is the converted revenue less the converted costs, so
+ * the figures add up on every screen; the margin is a ratio and stays. Pure.
+ *
+ * @param array       $row   erp_order_profit row with charged_currency and
+ *                           charged_rate (pg_order_card_rate_select_sql())
+ * @param string|null $base  BASE_CURRENCY_CODE when omitted
+ * @return array
+ */
+function erp_order_profit_in_base($row, $base = null)
+{
+    if (pg_order_card_rate($row, $base) === 1.0) {
+        return $row;
+    }
+
+    $row['revenue'] = pg_order_base_amount((int) $row['revenue'], $row, $base);
+    $row['net'] = $row['revenue'];
+
+    foreach (erp_order_profit_kinds() as $kind) {
+        $row['cost_' . $kind] = pg_order_base_amount((int) $row['cost_' . $kind], $row, $base);
+        $row['net'] -= $row['cost_' . $kind];
+    }
+
+    return $row;
 }
 
 /**
@@ -188,13 +254,21 @@ function erp_order_profit_line_gross($item)
  * rewrites it. A plain line with no average takes the buy price of the
  * supplier feed that carries the product (source supplier), kept the same
  * way; it makes the order an estimate. A line with no cost known adds no row
- * and the order is incomplete.
+ * and the order is incomplete. The costs are read in the base currency and
+ * each row is written in the order's own (rate); a kept row is in it already.
+ * Without the order's rate no cost can be told.
  *
  * @param array $input  see erp_order_profit_compute()
  * @return array ['rows' => array, 'incomplete' => bool]
  */
 function erp_order_profit_product_rows($input)
 {
+    $rate = array_key_exists('rate', $input) ? $input['rate'] : 1.0;
+
+    if ($rate === null) {
+        return array('rows' => array(), 'incomplete' => true);
+    }
+
     $invoice_id = (int) ($input['order']['erp_invoice_id'] ?? 0);
     $moves = (array) ($input['invoice_moves'] ?? array());
 
@@ -213,7 +287,8 @@ function erp_order_profit_product_rows($input)
 
         if ($costed) {
             return array(
-                'rows' => array(array('kind' => 'product', 'source' => 'invoice', 'ref' => 'invoice:' . $invoice_id, 'amount' => $total)),
+                'rows' => array(array('kind' => 'product', 'source' => 'invoice', 'ref' => 'invoice:' . $invoice_id,
+                    'amount' => erp_order_profit_from_base($total, $rate))),
                 'incomplete' => false,
             );
         }
@@ -273,7 +348,7 @@ function erp_order_profit_product_rows($input)
             }
 
             $rows[] = array('kind' => 'product', 'source' => $from_snapshot ? 'bundle' : 'average', 'ref' => $ref,
-                'amount' => (int) erp_line_total($unit, $quantity));
+                'amount' => erp_order_profit_from_base(erp_line_total($unit, $quantity), $rate));
             continue;
         }
 
@@ -283,7 +358,8 @@ function erp_order_profit_product_rows($input)
             $buy = (int) ($suppliers[$product_id] ?? 0);
 
             if ($buy > 0) {
-                $rows[] = array('kind' => 'product', 'source' => 'supplier', 'ref' => $ref, 'amount' => (int) erp_line_total($buy, $quantity));
+                $rows[] = array('kind' => 'product', 'source' => 'supplier', 'ref' => $ref,
+                    'amount' => erp_order_profit_from_base(erp_line_total($buy, $quantity), $rate));
                 continue;
             }
 
@@ -291,7 +367,8 @@ function erp_order_profit_product_rows($input)
             continue;
         }
 
-        $rows[] = array('kind' => 'product', 'source' => 'average', 'ref' => $ref, 'amount' => (int) erp_line_total($average, $quantity));
+        $rows[] = array('kind' => 'product', 'source' => 'average', 'ref' => $ref,
+            'amount' => erp_order_profit_from_base(erp_line_total($average, $quantity), $rate));
     }
 
     return array('rows' => $rows, 'incomplete' => $incomplete);
@@ -376,20 +453,43 @@ function erp_order_profit_break_even($group, $target = null)
  *   shipping_costs   shipping method id => its recipients' shipping_cost added up
  *   marketplace      null, or account_id and commission (product_id => percent or null)
  *   recorded         cost rows written by others: kind, source, ref, amount
+ *   rate             pg_order_card_rate(): base units per unit of the order's currency;
+ *                    1.0 when left out, null when not known
  * @return array ['costs' => rows the pass writes, 'profit' => the erp_order_profit figures]
  */
 function erp_order_profit_compute($input)
 {
     $order = (array) $input['order'];
     $rates = (array) ($input['rates'] ?? array());
+    $rate = array_key_exists('rate', $input) ? $input['rate'] : 1.0;
+
+    // A rate's fixed part is typed in the base currency.
+    if ($rate !== 1.0) {
+        foreach ($rates as $kind => $by_key) {
+            foreach ($by_key as $key => $typed) {
+                $rates[$kind][$key]['fixed'] = (int) erp_order_profit_from_base((int) ($typed['fixed'] ?? 0), $rate);
+            }
+        }
+    }
+
     $recorded = (array) ($input['recorded'] ?? array());
     $marketplace = $input['marketplace'] ?? null;
 
     $real = array();
+    $deducted = 0;
 
     foreach ($recorded as $row) {
         $real[(string) $row['kind']] = true;
+
+        if ((string) $row['kind'] === 'marketplace') {
+            $deducted += (int) $row['amount'];
+        }
     }
+
+    // Deductions below zero are commission given back on a sale whose own
+    // record was never read (older than the first read, or no rate on its
+    // day): they come off the estimate instead of replacing it.
+    $sale_unread = ($deducted < 0);
 
     $product = erp_order_profit_product_rows($input);
     $costs = $product['rows'];
@@ -452,7 +552,7 @@ function erp_order_profit_compute($input)
     // Marketplace, until its own deductions are read: the listing's
     // commission rate on each line, else the rate typed for the account,
     // added up; an estimate when any line took the listing's rate.
-    if (is_array($marketplace) && empty($real['marketplace'])) {
+    if (is_array($marketplace) && (empty($real['marketplace']) || $sale_unread)) {
         $account = (string) (int) ($marketplace['account_id'] ?? 0);
         $commission = (array) ($marketplace['commission'] ?? array());
         $amount = 0;
@@ -479,7 +579,7 @@ function erp_order_profit_compute($input)
     }
 
     $by_kind = array_fill_keys(erp_order_profit_kinds(), 0);
-    $estimate = false;
+    $estimate = $sale_unread;
 
     foreach (array_merge($costs, $recorded) as $row) {
         $kind = in_array($row['kind'], erp_order_profit_kinds(), true) ? $row['kind'] : 'other';
@@ -488,6 +588,10 @@ function erp_order_profit_compute($input)
         if (in_array($row['source'], array('rate', 'estimate', 'supplier'), true)) {
             $estimate = true;
         }
+    }
+
+    if ($sale_unread) {
+        $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
     $revenue = erp_order_profit_revenue($order);
@@ -585,10 +689,13 @@ function erp_order_profit_input($order, $rates)
     $kept = array();
     $kept_sources = array();
     $recorded = array();
+    $rate = pg_order_card_rate($order, erp_base_currency());
+    $keep = ($rate === 1.0) || (strpos((string) db_value("SELECT basis FROM erp_order_profit
+        WHERE order_id = '" . $order_id . "' LIMIT 1"), ERP_ORDER_PROFIT_CHARGED_BASIS) === 0);
 
     foreach ((array) db_items("SELECT kind, source, source_ref, amount FROM erp_order_costs WHERE order_id = '" . $order_id . "'") as $row) {
         if (in_array((string) $row['source'], erp_order_profit_pass_sources(), true)) {
-            if (((string) $row['kind'] === 'product') && in_array((string) $row['source'], erp_order_profit_kept_sources(), true)) {
+            if ($keep && ((string) $row['kind'] === 'product') && in_array((string) $row['source'], erp_order_profit_kept_sources(), true)) {
                 $kept[(string) $row['source_ref']] = (int) $row['amount'];
                 $kept_sources[(string) $row['source_ref']] = (string) $row['source'];
             }
@@ -669,6 +776,7 @@ function erp_order_profit_input($order, $rates)
         'shipping_costs' => $shipping_costs,
         'marketplace' => $marketplace,
         'recorded' => $recorded,
+        'rate' => $rate,
     );
 }
 
@@ -868,7 +976,8 @@ function erp_order_profit_forget($order_id)
 function erp_order_profit_order_columns()
 {
     return "orders.id, orders.status, orders.order_date, orders.total, orders.gift_card_discount, orders.tax,
-        orders.refunded_amount, orders.shipping, orders.payment_method, orders.erp_invoice_id";
+        orders.refunded_amount, orders.shipping, orders.payment_method, orders.erp_invoice_id"
+        . pg_order_card_rate_select_sql();
 }
 
 /**
@@ -979,14 +1088,51 @@ function erp_order_profit_run($time_left, $enabled = null)
 }
 
 /**
- * A payment service's fee in the order's own currency (the store's base), in
- * minor units: as answered when it is in that currency; otherwise converted
- * with erp_to_base() at the rate the service converted the payment at, else
- * at the day's rate. Null when it cannot be converted or is not a fee.
+ * The currency an order's figures are in and its rate.
+ *
+ * @param int $order_id
+ * @return array ['currency' => code, 'rate' => float|null] (pg_order_card_rate())
+ */
+function erp_order_profit_unit($order_id)
+{
+    $base = erp_base_currency();
+    $order = pg_order_charged_ready()
+        ? db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1")
+        : null;
+    $order = is_array($order) ? $order : array();
+
+    return array('currency' => pg_order_amount_currency($order, $base), 'rate' => pg_order_card_rate($order, $base));
+}
+
+/**
+ * Units of an order's currency per unit of another on a day, both through the
+ * base currency.
+ *
+ * @param string     $code
+ * @param string     $date        Y-m-d
+ * @param float|null $order_rate  pg_order_card_rate()
+ * @return float  0 when a rate is missing
+ */
+function erp_order_profit_day_rate($code, $date, $order_rate)
+{
+    if ($order_rate === null) {
+        return 0.0;
+    }
+
+    $rate = erp_fx_rate_for($code, $date);
+
+    return is_array($rate) ? ((float) $rate['rate']) / $order_rate : 0.0;
+}
+
+/**
+ * A payment service's fee in the order's own currency, in minor units: as
+ * answered when it is in that currency; otherwise converted with
+ * erp_to_base() at the rate the service converted the payment at, else at the
+ * day's rate. Null when it cannot be converted or is not a fee.
  *
  * @param array  $fee            pg_payment_answer(): fee, fee_currency, fee_rate
  * @param string $base_currency  the order's currency
- * @param float  $day_rate       base units per unit of fee_currency on the day; 0 when none
+ * @param float  $day_rate       units of it per unit of fee_currency on the day; 0 when none
  * @return int|null
  */
 function erp_order_profit_fee_amount($fee, $base_currency, $day_rate)
@@ -1041,20 +1187,19 @@ function erp_order_profit_record_fee($order_id, $fee, $enabled = null)
         return false;
     }
 
-    $base = erp_base_currency();
+    $unit = erp_order_profit_unit($order_id);
     $currency = strtoupper(trim((string) ($fee['fee_currency'] ?? '')));
     $day_rate = 0.0;
 
-    if (($currency !== '') && ($currency !== $base) && !((float) ($fee['fee_rate'] ?? 0) > 0)) {
-        $rate = erp_fx_rate_for($currency, date('Y-m-d'));
-        $day_rate = is_array($rate) ? (float) $rate['rate'] : 0.0;
+    if (($currency !== '') && ($currency !== $unit['currency']) && !((float) ($fee['fee_rate'] ?? 0) > 0)) {
+        $day_rate = erp_order_profit_day_rate($currency, date('Y-m-d'), $unit['rate']);
     }
 
-    $amount = erp_order_profit_fee_amount($fee, $base, $day_rate);
+    $amount = erp_order_profit_fee_amount($fee, $unit['currency'], $day_rate);
 
     if ($amount === null) {
         log_activity(pg_log_lang(array('string' => 'The payment fee of order #{var:1} ({var:2} minor units of {var:3}) could not be converted into {var:4}: no exchange rate. The typed rate stays.',
-            'vars' => array($order_id, $fee['fee'], $currency, $base))));
+            'vars' => array($order_id, $fee['fee'], $currency, $unit['currency']))));
 
         return false;
     }
@@ -1142,13 +1287,10 @@ function erp_order_profit_label_record($order_id, $label_id, $price, $now)
         return false;
     }
 
-    $currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
-    $rate = null;
-
-    if (($currency !== '') && (strtoupper((string) $price['currency']) !== strtoupper($currency)) && function_exists('pg_currency_rate')) {
-        $found = pg_currency_rate((string) $price['currency'], date('Y-m-d', (int) $now), $currency);
-        $rate = is_array($found) ? (float) $found['rate'] : null;
-    }
+    $unit = erp_order_profit_unit($order_id);
+    $currency = $unit['currency'];
+    $code = strtoupper((string) $price['currency']);
+    $rate = ($code !== $currency) ? erp_order_profit_day_rate($code, date('Y-m-d', (int) $now), $unit['rate']) : null;
 
     $amount = erp_order_profit_label_amount($price, $currency, $rate);
 

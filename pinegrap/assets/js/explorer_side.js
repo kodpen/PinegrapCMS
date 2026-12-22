@@ -250,21 +250,27 @@
     Tree.prototype.post = function (nodeIds, shortcutIds) {
         var self = this;
 
-        return fetch(this.api, {
-            method: 'POST',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'explorer_side',
-                token: (typeof window.software_token !== 'undefined') ? window.software_token : '',
-                area: this.area,
-                node_ids: nodeIds,
-                shortcut_ids: shortcutIds || []
-            })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (json) {
+        // Sent again once when the page's token had gone stale
+        // (window.pgPanelToken, backend.src.js).
+        var once = function () {
+            return fetch(self.api, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'explorer_side',
+                    token: (typeof window.software_token !== 'undefined') ? window.software_token : '',
+                    area: self.area,
+                    node_ids: nodeIds,
+                    shortcut_ids: shortcutIds || []
+                })
+            }).then(function (response) {
+                return response.json();
+            });
+        };
+
+        return (window.pgPanelToken ? window.pgPanelToken.ask(once) : once()).then(function (json) {
             if (!json || (json.status !== 'success') || !Array.isArray(json.nodes)) {
                 throw serverError((json && json.message) ? String(json.message) : '');
             }

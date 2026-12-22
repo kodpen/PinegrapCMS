@@ -208,7 +208,7 @@ function test_restaurant_chefs_table_on_the_booking_widget()
 function test_restaurant_reservation_links_ids_and_classes()
 {
 	$known = array_flip(array(
-		'home', 'tasting', 'wine', 'about', 'faq', 'location', 'menu', 'dish', 'dish_new', 'events', 'event', 'event_new',
+		'home', 'tasting', 'wine', 'about', 'faq', 'location', 'menu', 'dish', 'dish_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new',
 		'reserve', 'reservation_view', 'my_reservations', 'book_online', 'private_dining', 'private_enquiry', 'privacy', 'contact', 'blog',
 		'newsletter', 'my_account', 'staff', 'staff_reservations', 'staff_enquiries', 'blog_new', 'inbox', 'forgot_password',
 		'email_reply', 'email_reservation_new', 'email_reservation_received',

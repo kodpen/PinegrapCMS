@@ -376,7 +376,7 @@ if (!$_POST) {
         $accent_color = get_dominant_area_color(FILE_DIRECTORY_PATH . '/' . $contact_image);
         $output_contact_image = '
         <div class="col-auto overflow-hidden pg-print-none rounded-circle bg-1 border border-2" style="width:50px;height:50px;background-color:' . h($accent_color) . ';">
-            <img class="lazy object-fit-contain w-100 h-100" alt="" src="' . OUTPUT_PATH . SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . PATH . h($contact_image) . '" />
+            <img class="lazy object-fit-contain w-100 h-100" alt="" src="' . OUTPUT_PATH . SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_contact_image_address($contact_image)) . '" />
         </div>';
     } elseif ((trim((string) $contact_first_name) === '') && (trim((string) $contact_last_name) === '')) {
         // No name to draw letters from: the look's icon, named for a screen

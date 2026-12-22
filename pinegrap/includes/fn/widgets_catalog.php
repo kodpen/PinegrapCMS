@@ -491,6 +491,10 @@ function pg_sw_feature_setting_links($may_open)
 function _pg_catalog_binding_disabled($node, $context)
 {
     if (!is_array($node)) return false;
+    $paging_off = isset($context['paging_ui_enabled']) && !$context['paging_ui_enabled'];
+    // The designed page links (pg_sw_list_paging_rows()) carry no binding.
+    if ($paging_off && isset($node['type'], $node['props']['source'])
+        && $node['type'] === 'loop_area' && $node['props']['source'] === 'paging.pages') return true;
     $b = (isset($node['props']['_bindings']) && is_array($node['props']['_bindings']))
             ? $node['props']['_bindings'] : array();
     if (!$b) return false;
@@ -510,6 +514,12 @@ function _pg_catalog_binding_disabled($node, $context)
     if (!$filters_on) {
         if ($action === 'open_filters' || $action === 'clear_filters') return true;
         if ($section === 'filters_offcanvas' || $section === 'attribute_filters') return true;
+    }
+    if ($paging_off) {
+        $flag = isset($b['eo_visible_if']) ? (string)$b['eo_visible_if'] : '';
+        $href = isset($b['href']) ? (string)$b['href'] : '';
+        if (in_array($flag, array('has_prev_page', 'has_next_page', 'has_more_pages'), true)) return true;
+        if ($href === '__prev_page_url' || $href === '__next_page_url') return true;
     }
     // The filter chip parts are not dropped: they draw nothing while no
     // filter is active.
@@ -1176,7 +1186,9 @@ function _pg_catalog_card_templates($nodes)
 
 /**
  * A listing row's own flags, read from its values: a picture, a short
- * description, a price (a classic catalog layout's conditions on the item).
+ * description, a price (a classic catalog layout's conditions on the item),
+ * and whether it is featured: a product as __featured gives it, in the group
+ * it is listed from, a group by its own setting.
  *
  * @param array $values the row's token values (before escaping)
  * @return array
@@ -1187,8 +1199,23 @@ function pg_catalog_row_flags($values)
         'catalog_item_has_image'             => (string)($values['__image_url'] ?? '') !== '',
         'catalog_item_has_short_description' => (string)($values['__short_description'] ?? '') !== '',
         'catalog_item_has_price'             => (string)($values['__price_formatted'] ?? '') !== '',
+        'catalog_item_is_featured'           => (string)($values['__featured'] ?? '') === '1',
     );
     return $catalog_row_flags;
+}
+
+/**
+ * Whether the listing is paged: its "Pagination" setting (`pagination`), on
+ * unless it was switched off. Off, the listing shows its first page only and
+ * prints no page links; the page number in the address belongs to another
+ * list. Twin: _swCatalogPagingOn() in style_designer.src.js.
+ *
+ * @param mixed $cfg the widget's settings
+ * @return bool
+ */
+function pg_catalog_paging_on($cfg)
+{
+    return !(is_array($cfg) && isset($cfg['pagination']) && in_array($cfg['pagination'], array(false, 0, '0'), true));
 }
 
 /**
@@ -1699,7 +1726,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $page_param     = pg_sw_list_page_param($cfg);
     $offset_records = pg_sw_list_offset($cfg);
     $query_param    = 'query';
-    $current_page   = isset($_GET[$page_param]) ? max(1, (int)$_GET[$page_param]) : 1;
+    $paging_on      = pg_catalog_paging_on($cfg);
+    $current_page   = ($paging_on && isset($_GET[$page_param])) ? max(1, (int)$_GET[$page_param]) : 1;
     // One value only (?query[]=x is no search), cut at 100 characters, not
     // bytes: a cut inside a multi-byte letter left invalid UTF-8, which h()
     // prints as nothing, so the search box came back empty.
@@ -1902,6 +1930,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // dropped from the output entirely (see _pg_catalog_binding_disabled).
         'search_ui_enabled'    => $search_enabled,
         'filters_ui_enabled'   => ($price_filter_enabled || $stock_filter_enabled || $attr_filter_enabled),
+        'paging_ui_enabled'    => $paging_on,
         // The favourite heart: left out without the wishlist table, drawn
         // as designed in the editor's Preview (_pg_catalog_wishlist_heart()).
         'wishlist_ready'       => pg_wishlist_ready(),
@@ -2194,6 +2223,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Pagination math — guarded for the $no_products case so we don't end up
     // with $total_pages=0 + $current_page>0 producing negative offsets.
     $total_pages = $no_products ? 0 : (int)ceil($total_records / $items_per_page);
+    if (!$paging_on) $total_pages = min(1, $total_pages);
     // A page past the last one shows the last; with no pages it is page 1,
     // so an empty listing asked for ?page_number=5 links no page 4.
     $current_page = pg_sw_list_current_page($current_page, $total_pages);

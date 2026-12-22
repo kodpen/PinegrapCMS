@@ -39,7 +39,7 @@ function ws_ai_content_scopes()
         'menu_item'  => array('read' => 'pages:read', 'write' => 'pages:write'),
         'short_link' => array('read' => 'pages:read', 'write' => 'pages:write'),
         'folder'     => array('read' => 'pages:read', 'write' => 'pages:write'),
-    ) + ws_ai_agenda_scopes() + ws_ai_campaign_scopes();
+    ) + ws_ai_agenda_scopes() + ws_ai_campaign_scopes() + ws_ai_cm_scopes();
 }
 
 /**
@@ -118,7 +118,7 @@ function ws_ai_content_kinds()
             'create_reversible' => true,
             'guide'    => 'A new folder names its parent_id and inherits its access; its access and place are changed in the file manager. update renames it. delete only an empty one: no folder, page or file in it and no draft published back into it',
         ),
-    ) + ws_ai_agenda_kinds() + ws_ai_campaign_kinds();
+    ) + ws_ai_agenda_kinds() + ws_ai_campaign_kinds() + ws_ai_cm_kinds();
 }
 
 /* ---------------------------------------------------------------------------
@@ -337,6 +337,14 @@ function ws_ai_content_allowed($viewer, $type, $record_id = 0)
 
     if ($campaign !== null) {
         return $campaign;
+    }
+
+    // A glossary term, a translation update, a group's members
+    // (ai_content_more_kinds.php).
+    $more = ws_ai_cm_allowed($viewer, $type, $record_id);
+
+    if ($more !== null) {
+        return $more;
     }
 
     $role = (int) ($viewer['role'] ?? 9);
@@ -634,7 +642,7 @@ function ws_ai_content_record_of($type, $row)
         $row['__new_window'] = ((string) ($row['link_target'] ?? '') === 'New Window') ? 1 : 0;
     }
 
-    return $row;
+    return ws_ai_cm_record_of($type, $row);
 }
 
 /* ---------------------------------------------------------------------------
@@ -924,7 +932,7 @@ function ws_ai_content_read_kinds()
         'menu_item'  => array('label' => 'Menu items', 'scope' => 'pages:read'),
         'short_link' => array('label' => 'Short links', 'scope' => 'pages:read'),
         'folder'     => array('label' => 'Folders', 'scope' => 'pages:read'),
-    ) + ws_ai_agenda_read_kinds() + ws_ai_campaign_read_kinds();
+    ) + ws_ai_agenda_read_kinds() + ws_ai_campaign_read_kinds() + ws_ai_cm_read_kinds();
 }
 
 /**
@@ -932,7 +940,8 @@ function ws_ai_content_read_kinds()
  * the user role (their menus), short links and folders from the manager
  * role up (a folder of their own is read through the file manager); a
  * calendar or a booking as ws_ai_agenda_read_right() says, a contact group
- * or an event location as ws_ai_campaign_read_right() does.
+ * or an event location as ws_ai_campaign_read_right() does, a glossary term
+ * from the manager role up.
  *
  * @param array  $viewer
  * @param string $kind
@@ -1009,6 +1018,8 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $rows = ws_ai_agenda_rows($viewer, $kind, $try, (int) $id, WS_AI_CONTENT_MAX);
     } elseif (isset(ws_ai_campaign_read_kinds()[$kind])) {
         $rows = ws_ai_campaign_rows($viewer, $kind, $try, (int) $id, WS_AI_CONTENT_MAX);
+    } elseif ($kind === 'glossary_term') {
+        $rows = ws_ai_cm_rows($try, (int) $id, WS_AI_CONTENT_MAX);
     } elseif ($kind === 'menu_item') {
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
@@ -1043,6 +1054,11 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
 
         $out[] = $line;
         ws_ai_seen_record($state, $kind, (int) $row['id']);
+
+        // A group's members are changed under the group's own id.
+        if ($kind === 'contact_group') {
+            ws_ai_seen_record($state, 'group_members', (int) $row['id']);
+        }
     }
 
     return $out;
@@ -1098,3 +1114,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_agenda_kinds.php');
 
 // The campaigns, contact groups and event locations proposed the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_campaign_kinds.php');
+
+// The glossary terms, translation updates and contact group members proposed
+// the same way.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_more_kinds.php');

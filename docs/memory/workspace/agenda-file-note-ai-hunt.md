@@ -15,7 +15,7 @@ description: Bug hunt of Pinegrap AI's calendar, booking, comment, submission, f
 - PR #17539.
 
 ## What was fixed after it?
-- Changes that could not be proposed, and cards and decisions that showed too much or too little of a record (#17542, #17543, #17544): PR #17566, `workspace-change-moves.md`. A taken back new record's answer and a user's own folder or menu item among newer ones (#17545, #17546): PR #17568.
+- Changes that could not be proposed, and cards and decisions that showed too much or too little of a record (#17542, #17543, #17544): PR #17566, `workspace-change-moves.md`. A taken back new record's answer (#17545) and the 25 limit on a person's own folders and menu items (#17546; a user role still has no `pages:read`): PR #17568.
 
 ## What was left?
 - A booking made or moved here writes the audit trail but no Site Log line, which `edit_booking.php` writes.

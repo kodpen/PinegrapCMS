@@ -995,6 +995,8 @@ function pg_sw_raw_token_keys()
         // Ad Region widget: the ad's own markup.
         '__ad_content_html',
         '__ad_caption_html',
+        // Data widget: the mark of a chart's series (widgets_lists_data.php).
+        '__series_mark_html',
     ));
 
     return $keys;
@@ -4560,7 +4562,7 @@ function pg_ai_summary_inject($content)
 //   ^^last_name^^                — contacts.last_name
 //   ^^registered_date_and_time^^ — user.user_timestamp, with the same optional
 //                                  %%format%% suffix the form widgets take
-//   ^^avatar_url^^               — contacts.image URL (or empty)
+//   ^^avatar_url^^               — address of the contact's picture (or empty)
 //   ^^member_id^^                — contacts.member_id
 //   ^^member^^                   — "1" if active member, "0" otherwise
 //   ^^not_logged_in^^            — empty when logged in, cfg message when not
@@ -4708,9 +4710,13 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 contacts.first_name,
                 contacts.last_name,
                 contacts.image    AS avatar_image,
+                contacts.file_id  AS avatar_file_id,
+                files.name        AS avatar_file_name,
+                files.timestamp   AS avatar_file_timestamp,
                 contacts.member_id
              FROM user
              LEFT JOIN contacts ON contacts.id = user.user_contact
+             LEFT JOIN files ON files.id = contacts.file_id
              WHERE user.user_id = '" . e($uid) . "'
              LIMIT 1"
         );
@@ -4723,10 +4729,15 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $ln = ($user_row && isset($user_row['last_name']))  ? trim((string)$user_row['last_name'])  : '';
     $full_name = trim($fn . ' ' . $ln);
 
-    // Avatar: contacts.image stores the filename relative to the site root.
+    // Avatar: the contact's file, else the address or bare file name in
+    // contacts.image, which counts only without a file id.
     $avatar_url = '';
-    if ($user_row && !empty($user_row['avatar_image'])) {
-        $avatar_url = $output_base . $user_row['avatar_image'];
+    if (!empty($user_row['avatar_file_id'])) {
+        if ((string) $user_row['avatar_file_name'] !== '') {
+            $avatar_url = pg_file_stamped_address($output_base, $user_row['avatar_file_name'], $user_row['avatar_file_timestamp']);
+        }
+    } elseif (!empty($user_row['avatar_image'])) {
+        $avatar_url = pg_contact_image_address($user_row['avatar_image'], $output_base);
     }
 
     // The registration date keeps its MySQL shape so the format suffix can work

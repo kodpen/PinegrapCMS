@@ -16,6 +16,7 @@ description: In the panel a product's short_description is "Product Name" (Turki
 
 ## Which other screens say it?
 - Products list (`pg_product_list_labels()`), the variant set list, Duplicate Products (column, sort and the Duplicate Options note), the two barcode inventory screens, Find and Replace's products table.
+- The Workspace: a product's change card, record drawer, new product drawer and bulk card, and what the assistants are told (`workspace/assistant-product-guide.md`).
 - Catalog Manager (`view_folders.php`): `L.product_name` for a product's preview row and the "Edit here" menu and box; a product group's preview row keeps `L.short_description`.
 
 ## What stays "Short Description"?

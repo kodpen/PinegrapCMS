@@ -7,6 +7,7 @@ description: Marketplace deductions on an order's profit (#10657): Trendyol sett
 - `includes/erp/order_profit_deductions.php`, run first by `erp_order_profit_job.php` (then the profit pass computes the marked orders in the same run). A connector that answers the `deductions` capability is read; Trendyol only (`mp_trendyol_deductions()`, facts in `commerce/trendyol-finance-facts.md`).
 - One `erp_order_costs` row per finance record: kind and source `marketplace`, `source_ref` `settlement:<their record id>`, amount = the record's commission (sale and discount cancel +, return and seller discount −). A record read again updates its own row; nothing piles up.
 - Any `marketplace` row on an order replaces the listing's commission estimate of that kind (`erp_order_profit_compute()`); the order turns `final` when nothing else is a rate.
+- Rows below zero in all are a return read without its sale (sold before the first read, or no rate that day): they come off the estimate, which stays; the kind is never below 0 and the order stays `estimate`. Before #17658 it was a negative cost and the order read `final`.
 
 ## How is a record matched to an order?
 - By `shipmentPackageId` = `marketplace_order_map.remote_package_id` of the same account (status `imported`); without it by `orderNumber` = `remote_order_id` only when one package of the account carries it.

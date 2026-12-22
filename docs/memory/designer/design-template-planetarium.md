@@ -5,8 +5,8 @@ description: Planetarium template (pinegrap-planetarium): dome shows and telesco
 
 ## What does it ship?
 - Public pages (`home` opening on the dark `planetarium-tonight` section, then `home_shows`, `home_nights`, the moon strip, `home_posts`; `tonight`, `visit`, `tickets`, `memberships`, `observatory`, `faq`); `shows`, `show`, `show_new`; `nights`, `night`, `night_new`; school visits (`visit_request`, `visit_view`, `my_visits`, `staff_visits`, `privacy`) with their e-mails; shop pages; standard pages with News; account and staff pages. All keys: `_test_planetarium_page_keys()`.
-- Since 1.1.0 also `calendar`, `calendar_event` and the home's `google_reviews` before `home_posts` ([[design-template-planetarium-refresh]]).
-- Shared: account_bar, notice, header, footer, staff_bar, email_header/footer. Contact group `newsletter` (Planetarium Newsletter). Folders root, public, registration, private. Built in #8172 (blocks), #8216, #8249, #8263, #8277, #8285, #8294, #8304, #8305, #8319 and the assembly.
+- Since 1.1.0 also `calendar`, `calendar_event` and the home's `google_reviews` ([[design-template-planetarium-refresh]]); since 1.2.0 a map, gifts and listings ([[design-template-planetarium-gifts-map]]).
+- Shared: account_bar, notice, header, footer, staff_bar, email_header/footer. Contact group `newsletter` (Planetarium Newsletter). Folders root, public, registration, private.
 
 ## Why a main file plus a folder?
 - `pinegrap-planetarium.php` includes `parts.php`, `cards.php`, `pages_public.php`, `shows.php`, `nights.php`, `mail.php`, `visits.php`, `shop.php`, `standard.php`, `account.php` in one scope, each return kept as `$…_part`.
@@ -16,7 +16,7 @@ description: Planetarium template (pinegrap-planetarium): dome shows and telesco
 - Dome shows and telescope nights are collections dated from the day the template opens (`$show_on`), listed from today on; shows filter by `?audience=` ([[collection-lists]]). A night's status (On, Called Off, Moved) is an office field the staff set on the day, never a weather feed.
 - Tonight's sky, the objects and the moon phases are words in the `planetarium-` blocks ([[designer-blocks-planetarium]]); their `pg-sky-` rules ship in the template's User Styles with the `ppm-` rules.
 - A school visit is a request, never a booking: `?visit=`, `?grade=`, date `min_date` today, office-only status, messages as comments, `submitter_only` view.
-- Tickets (`PLM-TICKET-`) and memberships (`PLM-MEMBER-`) are words on the public pages and products with the shop on, `shippable => false`; only shop pages and `address_book` need the shop.
+- Tickets (`PLM-TICKET-`) and memberships (`PLM-MEMBER-`) are products, `shippable => false`, which the public pages list; only shop pages, listings and `address_book` need the shop.
 - Not built: seat maps, live weather, computed moon phases, a telescope camera, member pricing in the cart, push alerts.
 
 ## What is the ppm- look?

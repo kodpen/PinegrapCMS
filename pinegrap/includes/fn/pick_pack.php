@@ -158,12 +158,32 @@ function pg_pick_sort_lines(array $lines)
 }
 
 /**
+ * The moment an order became the shop's to send, which its ship-by day is
+ * counted from: when it was paid, or, for an unpaid cash-on-delivery order,
+ * when it was placed. 0 while the order waits for its payment.
+ *
+ * @param int  $paid_at    orders.paid_at
+ * @param int  $order_date orders.order_date
+ * @param bool $cod        pg_order_is_cod()
+ * @return int unix time
+ */
+function pg_pick_payable_from($paid_at, $order_date, $cod)
+{
+    if ((int) $paid_at > 0) {
+        return (int) $paid_at;
+    }
+
+    return $cod ? max(0, (int) $order_date) : 0;
+}
+
+/**
  * The ship-by day of an address: its own ship date when set, else the paid
- * day plus the shipping method's handling days. Both are the start of a
- * day in the site's time zone.
+ * day (pg_pick_payable_from()) plus the shipping method's handling days.
+ * Both are the start of a day in the site's time zone.
  *
  * @param int $ship_date     the address's ship_date, 0 when none
- * @param int $paid_at       when the order was paid
+ * @param int $paid_at       when the order was paid; an unpaid
+ *                           cash-on-delivery order's order date
  * @param int $handling_days the method's handling days
  * @return int unix time of the day's start, 0 when neither is known
  */
@@ -186,12 +206,14 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
 }
 
 /**
- * Whether an address may join a wave by the rule: paid, not cancelled, not
+ * Whether an address may join a wave by the rule: paid (or paid at the
+ * door, cash on delivery), not cancelled, not
  * shipped, no checked pack yet, in no other open wave, and through every
  * filter the rule sets. A filter left empty (or 0) lets every address
  * through.
  *
- * @param array $address 'status' (orders.status), 'paid' (bool), 'shipped'
+ * @param array $address 'status' (orders.status), 'paid' (bool,
+ *                       true for cash on delivery too), 'shipped'
  *                       (bool, a tracking number or a shipped unit), 'packed'
  *                       (bool, a packed pack), 'in_wave' (bool, in an open
  *                       wave), 'carrier', 'marketplace', 'location_id',
@@ -1101,7 +1123,7 @@ function pg_pack_count_fixes($on, $found, array $missing, array $tracked)
 }
 
 /**
- * The units of a product that paid orders waiting to be sent hold at a
+ * The units of a product that orders waiting to be sent hold at a
  * location: a short pick's count is the shelf less these. Each other
  * address counts what its lines took from the stock; the short pack's own
  * address counts only its units not yet scanned and not missing, as those
@@ -1186,7 +1208,7 @@ function pg_pack_week_start($today)
 /**
  * The Packing card's figures, from the pack records alone.
  *
- * Waiting: addresses paid and not packed (a short one waits too); oldest:
+ * Waiting: addresses to send and not packed (a short one waits too); oldest:
  * the earliest known ship-by day among them; due: those whose ship-by day is
  * today or before. Packed today and the packers' week: packs closed packed
  * from $week_start on. Units an hour counts each pack's time from its first

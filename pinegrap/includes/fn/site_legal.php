@@ -26,31 +26,43 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Site pages the "It is at" picker lists at most.
+// Site pages the legal check reads by name order, and reads again by the
+// items' words on a site that has more.
 define('PG_SITE_LEGAL_PICK', 500);
 
 /**
  * The legal items in the order the plan screen lists them. 'for' is 'data'
  * (a site that collects personal data) or 'shop'; 'page' is false for a
  * setting with no page of its own (the legal documents switch); 'words'
- * are folded address parts a site page's name is recognised by; 'setting'
- * names the setting that points at the page (the KVKK page, the checkout's
- * Terms Page): such a row is found only through that setting, and a page
- * recognised by its name is offered as the answer. Pure.
+ * are folded address parts the site's pages are searched by; 'is' is the
+ * pattern a page's whole folded name is recognised by ("best-sellers" holds
+ * a word of the seller's details and is no such page), 'maybe' one of names
+ * that say it on some sites only ("cookies"), offered as the answer and
+ * never taken as found; 'setting' names the setting that points at the page
+ * (the KVKK page, the checkout's Terms Page): such a row is found only
+ * through that setting, and a page recognised by its name is offered as the
+ * answer. Pure.
  *
- * @return array key => for, page, setting, words
+ * @return array key => for, page, setting, words, is, maybe
  */
 function pg_site_legal_items()
 {
     return array(
-        'kvkk'          => array('for' => 'data', 'page' => true, 'setting' => 'kvkk', 'words' => array('kvkk', 'aydinlatma', 'personal-data')),
-        'privacy'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('privacy', 'gizlilik')),
-        'cookies'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('cookie', 'cerez')),
-        'documents'     => array('for' => 'shop', 'page' => false, 'setting' => 'documents', 'words' => array()),
-        'returns'       => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('iade', 'cayma', 'return', 'withdrawal', 'refund')),
-        'terms'         => array('for' => 'shop', 'page' => true, 'setting' => 'terms', 'words' => array('terms', 'kosullar', 'satis-sozlesmesi')),
-        'seller'        => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('satici', 'seller', 'kunye', 'imprint', 'sirket-bilgileri', 'company-information')),
-        'accessibility' => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('erisilebilirlik', 'accessibility')),
+        'kvkk'          => array('for' => 'data', 'page' => true, 'setting' => 'kvkk', 'words' => array('kvkk', 'aydinlatma', 'personal-data', 'kisisel-veri'),
+            'is' => '/kvkk|(^|-)aydinlatma-?(metn|bilg|yukum|beyan|bildir|politika)|(^|-)personal-?data-|(^|-)kisisel-?veri/', 'maybe' => '/^personal-data$/'),
+        'privacy'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('privacy', 'gizlili'),
+            'is' => '/(^|-)(data|veri)?(privacy|gizlili[kg])/', 'maybe' => ''),
+        'cookies'       => array('for' => 'data', 'page' => true, 'setting' => '', 'words' => array('cookie', 'cerez'),
+            'is' => '/(^|-)cookies?-?(policy|policies|notice|statement|declaration|information|info|settings|preferences|consent|use$|usage)|(^|-)cerez(ler)?-?(politika|bildirim|bilgi|aydinlatma|metn|ayar|tercih|onay|riza|kullanim)|(privacy|gizlilik).*-(cookies?|cerez)|(^|-)(cookies?-and-privacy|cerez-ve-gizlilik)/', 'maybe' => '/^(cookies?|cerez(ler)?)$/'),
+        'documents'     => array('for' => 'shop', 'page' => false, 'setting' => 'documents', 'words' => array(), 'is' => '', 'maybe' => ''),
+        'returns'       => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('iade', 'cayma', 'return', 'withdrawal', 'refund'),
+            'is' => '/(^|-)(iade(ler|si)?|cayma|(?<!tax-)refunds?)(-|$)|(?<!my-)(?<!tax-)\b(returns)(-|$)|(^|-)(return|refund|withdrawal)s?-?(policy|policies|conditions|terms|information|form|and)|(^|-)right-of-withdrawal|^withdrawal$/', 'maybe' => ''),
+        'terms'         => array('for' => 'shop', 'page' => true, 'setting' => 'terms', 'words' => array('terms', 'kosul', 'sartlar', 'satis-sozlesme'),
+            'is' => '/^terms|(?<!affiliate)-terms(-|$)|^(satis|kullanim|hizmet|uyelik|genel)?-?(sart|kosul)lar|(^|-)(satis|kullanim|hizmet|uyelik)-(sart|kosul)|satis-?sozlesme/', 'maybe' => ''),
+        'seller'        => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('satici', 'seller', 'kunye', 'imprint', 'impressum', 'sirket', 'firma', 'company'),
+            'is' => '/(^|-)(seller|company)-?(information|info|details|identity)|(^|-)about-the-seller|(^|-)(satici|sirket|firma)-?(bilgi|unvan|kimlik)|(^|-)(kunye|imprint|impressum)(-|$)/', 'maybe' => ''),
+        'accessibility' => array('for' => 'shop', 'page' => true, 'setting' => '', 'words' => array('erisilebilirlik', 'accessibility'),
+            'is' => '/(^|-)(accessibility|erisilebilirlik)/', 'maybe' => ''),
     );
 }
 
@@ -92,21 +104,22 @@ function pg_site_legal_needs($parts)
 }
 
 /**
- * The first site page recognised as an item by a word of its name folded
- * as an address; 0 for none. Pure.
+ * The first site page whose name, folded as an address, says the item: by
+ * the pattern, or as the item's own address in the panel's language (the
+ * name a page made here gets, "-2" when it was taken); 0 for none. Pure.
  *
- * @param array $words the item's words
- * @param array $pages page id => page name
+ * @param string $is    the item's 'is' or 'maybe' pattern, '' for none
+ * @param string $own   the item's own address, '' for none
+ * @param array  $pages page id => page name
  * @return int
  */
-function pg_site_legal_match($words, $pages)
+function pg_site_legal_match($is, $own, $pages)
 {
     foreach ($pages as $id => $name) {
         $folded = pg_site_plan_address($name);
-        foreach ($words as $word) {
-            if ($word !== '' && strpos($folded, $word) !== false) {
-                return (int) $id;
-            }
+
+        if (($is !== '' && preg_match($is, $folded)) || ($own !== '' && preg_replace('/-\d+$/', '', $folded) === $own)) {
+            return (int) $id;
         }
     }
 
@@ -117,7 +130,7 @@ function pg_site_legal_match($words, $pages)
  * The legal rows of the plan screen. Each row: key, name, status ('found',
  * 'missing' or 'none' for not needed), page (id and name of the page found,
  * null otherwise), suggest (a page recognised by its name for a row found
- * only through a setting, 0 for none) and the answers a missing row may
+ * only through a setting, or one that may be it, 0 for none) and the answers a missing row may
  * take: 'make' (made in this design; for the documents, switched on),
  * 'page' (it is at a page of the site; never for a setting) and 'later'.
  * Pure.
@@ -138,15 +151,17 @@ function pg_site_legal_rows($needs, $site)
         if (!empty($needs[$item['for']])) {
             $found = 0;
             $row['status'] = 'missing';
+            $own = $item['page'] ? pg_site_plan_address($names[$key]) : '';
 
             if ($item['setting'] === 'documents') {
                 $row['status'] = !empty($site['documents']) ? 'found' : 'missing';
             } elseif ($item['setting'] !== '') {
                 $id = isset($site[$item['setting']]) ? (int) $site[$item['setting']] : 0;
                 $found = isset($pages[$id]) ? $id : 0;
-                $row['suggest'] = $found ? 0 : pg_site_legal_match($item['words'], $pages);
+                $row['suggest'] = $found ? 0 : (pg_site_legal_match($item['is'], $own, $pages) ?: pg_site_legal_match($item['maybe'], '', $pages));
             } else {
-                $found = pg_site_legal_match($item['words'], $pages);
+                $found = pg_site_legal_match($item['is'], $own, $pages);
+                $row['suggest'] = $found ? 0 : pg_site_legal_match($item['maybe'], '', $pages);
             }
             if ($found) {
                 $row['status'] = 'found';
@@ -164,30 +179,91 @@ function pg_site_legal_rows($needs, $site)
 }
 
 /**
+ * The query for the first checkout page of a settings table that is on the
+ * site, or for the Terms Page of the first one that has a live Terms Page.
+ * Pure.
+ *
+ * @param string $table express_order_pages or order_preview_pages
+ * @param bool   $terms the Terms Page's id instead of the checkout page's
+ * @param int[]  $bin   pg_recycle_bin_folder_ids()
+ * @return string
+ */
+function pg_site_legal_checkout_sql($table, $terms, $bin)
+{
+    return 'SELECT ' . ($terms ? 't.terms_page_id' : 't.page_id') . ' FROM ' . $table . ' t JOIN page c ON c.page_id = t.page_id'
+        . ($terms ? ' JOIN page p ON p.page_id = t.terms_page_id' : '')
+        . " WHERE c.page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'c.page_folder')
+        . ($terms ? ' AND t.terms_page_id > 0' . pg_designer_not_binned_sql_for($bin, 'p.page_folder') : '')
+        . ' ORDER BY t.page_id LIMIT 1';
+}
+
+/**
+ * The query for the site's pages the check reads: the first by name, or,
+ * with $set, the pages of these ids and then the pages whose name holds an
+ * item's word or its name in the panel's language. Pure but for lang().
+ *
+ * @param int[]      $bin pg_recycle_bin_folder_ids()
+ * @param int[]|null $set the pages the settings name
+ * @return string
+ */
+function pg_site_legal_pages_sql($bin, $set = null)
+{
+    $where = "page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'page_folder');
+    $order = 'page_name';
+
+    if (is_array($set)) {
+        $ids = implode(',', array_map('intval', array_merge(array(0), $set)));
+        $names = pg_site_legal_names();
+        $like = array();
+
+        foreach (pg_site_legal_items() as $key => $item) {
+            foreach ($item['page'] ? array_merge($item['words'], array(pg_site_plan_address($names[$key]))) : array() as $word) {
+                $like[$word] = "page_name LIKE '%" . e(str_replace('-', '%', $word)) . "%'";
+            }
+        }
+
+        $where .= " AND (page_id IN ($ids) OR " . implode(' OR ', $like) . ')';
+        $order = "page_id IN ($ids) DESC, page_name";
+    }
+
+    return "SELECT page_id, page_name FROM page WHERE $where ORDER BY $order LIMIT " . PG_SITE_LEGAL_PICK;
+}
+
+/**
  * What the site holds for the check: its pages by id (name order, at most
- * PG_SITE_LEGAL_PICK), the KVKK notice page, the first checkout page's
+ * PG_SITE_LEGAL_PICK; on a site that has more, besides these the pages the
+ * settings name and those named after an item), the KVKK notice page, the first checkout page's
  * Terms Page (express order, then order preview) and the legal documents
- * switch.
+ * switch. A page in the Recycle Bin is not on the site: it is no answer,
+ * and neither is a checkout page's row whose page is gone or there.
  *
  * @return array pages, kvkk, terms, documents
  */
 function pg_site_legal_site()
 {
     $pages = array();
-
-    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_name <> '' ORDER BY page_name LIMIT " . PG_SITE_LEGAL_PICK) as $row) {
-        $pages[(int) $row['page_id']] = (string) $row['page_name'];
-    }
-
+    $bin = pg_recycle_bin_folder_ids();
     $terms = 0;
 
     foreach (array('express_order_pages', 'order_preview_pages') as $table) {
-        $terms = $terms ?: (int) db_value("SELECT terms_page_id FROM $table WHERE terms_page_id > 0 ORDER BY page_id LIMIT 1");
+        $terms = $terms ?: (int) db_value(pg_site_legal_checkout_sql($table, true, $bin));
+    }
+
+    $kvkk = defined('ECOMMERCE_KVKK_PAGE_ID') ? (int) ECOMMERCE_KVKK_PAGE_ID : 0;
+    $rows = db_items(pg_site_legal_pages_sql($bin));
+    $rows = is_array($rows) ? $rows : array();
+    $more = count($rows) >= PG_SITE_LEGAL_PICK ? db_items(pg_site_legal_pages_sql($bin, array($kvkk, $terms))) : array();
+
+    foreach (array_merge($rows, is_array($more) ? $more : array()) as $row) {
+        $pages[(int) $row['page_id']] = (string) $row['page_name'];
+    }
+    if ($more) {
+        uasort($pages, 'strcasecmp');
     }
 
     return array(
         'pages'     => $pages,
-        'kvkk'      => defined('ECOMMERCE_KVKK_PAGE_ID') ? (int) ECOMMERCE_KVKK_PAGE_ID : 0,
+        'kvkk'      => $kvkk,
         'terms'     => $terms,
         'documents' => defined('ECOMMERCE_LEGAL_DOCUMENTS') && ECOMMERCE_LEGAL_DOCUMENTS,
     );
@@ -344,12 +420,14 @@ function pg_site_legal_page($key, $seller = null)
  * The plan's kept legal rows (pg_site_plan.legal, legalPlan() in
  * assets/js/designer_describe.js) that ask the run for something: a
  * missing row answered "Make it in this design" (for the documents row:
- * "Switch it on"), "It is at…" with its page, or "Later". A found row,
- * an unknown key or answer and a second row of a key are dropped. Pure
- * but for the address fold of site_plan.php.
+ * "Switch it on"), "It is at…" with its page, or "Later"; and the found
+ * Terms Page (answer 'found'), which a checkout page the design makes needs
+ * too (pg_site_legal_set_rows()). Any other found row, an unknown key or
+ * answer and a second row of a key are dropped. Pure but for the address
+ * fold of site_plan.php.
  *
  * @param mixed $legal the plan's rows
- * @return array key => answer (make, page, later), page (int), name, address
+ * @return array key => answer (make, page, later, found), page (int), name, address
  */
 function pg_site_legal_plan($legal)
 {
@@ -360,14 +438,16 @@ function pg_site_legal_plan($legal)
     foreach (is_array($legal) ? $legal : array() as $r) {
         $key = (is_array($r) && isset($r['key']) && is_string($r['key'])) ? $r['key'] : '';
 
-        if (!isset($items[$key]) || isset($out[$key]) || !isset($r['status']) || $r['status'] !== 'missing') {
+        $found = $key === 'terms' && isset($r['status']) && $r['status'] === 'found';
+
+        if (!isset($items[$key]) || isset($out[$key]) || !isset($r['status']) || ($r['status'] !== 'missing' && !$found)) {
             continue;
         }
 
-        $answer = (isset($r['answer']) && is_string($r['answer'])) ? $r['answer'] : '';
+        $answer = $found ? 'found' : ((isset($r['answer']) && is_string($r['answer'])) ? $r['answer'] : '');
         $row = array('answer' => $answer, 'page' => 0, 'name' => '', 'address' => '');
 
-        if ($answer === 'page') {
+        if ($answer === 'page' || $answer === 'found') {
             $row['page'] = (isset($r['page']) && is_numeric($r['page'])) ? max(0, (int) $r['page']) : 0;
 
             if (!$items[$key]['page'] || !$row['page']) {
@@ -475,7 +555,8 @@ function pg_site_legal_documents_setup($run)
  * page and the checkout's Terms Page, for a page made in this design (its
  * draft tab, `tab:<tab key>`, until the save gives it an id) or chosen on
  * the plan screen (its id). The Terms Page goes on the kit's checkout page
- * (`on`, its tab) when the kit makes one. Pure.
+ * (`on`, its tab) when the kit makes one; so does the Terms Page the site's
+ * checkout already has, which is each checkout page's own setting. Pure.
  *
  * @param array $rows pg_site_legal_plan()
  * @param array $tabs the kit's page key => its draft tab key
@@ -489,7 +570,7 @@ function pg_site_legal_set_rows($rows, $tabs)
         $row = (is_array($rows) && isset($rows[$key])) ? $rows[$key] : null;
         $page = '';
 
-        if ($row && ($row['answer'] === 'page') && ($row['page'] > 0)) {
+        if ($row && ($row['page'] > 0) && (($row['answer'] === 'page') || (($row['answer'] === 'found') && !empty($tabs['checkout'])))) {
             $page = (string) (int) $row['page'];
         } elseif ($row && ($row['answer'] === 'make') && !empty($tabs['legal_' . $key])) {
             $page = 'tab:' . $tabs['legal_' . $key];
@@ -608,14 +689,18 @@ function pg_site_legal_later_left($keys, $rows)
 /**
  * What the set-up writes for the rows: the KVKK notice page on `config`,
  * the Terms Page on the checkout page's row, and the items the editor
- * shows. A row whose page is gone, or a Terms Page with no checkout page,
- * writes nothing. Pure but for lang().
+ * shows. A row whose page is gone or in the Recycle Bin, or a Terms Page with no checkout page,
+ * writes nothing. A setting that points at another page of the site by now
+ * (set since the plan was made) keeps it, and its item says so. The items
+ * of the writes come first, in their order. Pure but for lang().
  *
  * @param array    $set   pg_site_legal_set_clean()
  * @param string[] $later the later rows' keys
  * @param array    $site  pages (id => name, the rows' pages), kvkk_column
  *                        (bool), kvkk_on (the notice switch), checkout
- *                        (table, id, or null)
+ *                        (table, id, or null), now (kvkk and terms: the
+ *                        name of the page the setting points at now, ''
+ *                        for none or the row's own)
  * @return array writes (SQL), items (key, label, line, tone)
  */
 function pg_site_legal_settings_plan($set, $later, $site)
@@ -623,11 +708,19 @@ function pg_site_legal_settings_plan($set, $later, $site)
     $names = pg_site_legal_names();
     $pages = (isset($site['pages']) && is_array($site['pages'])) ? $site['pages'] : array();
     $out = array('writes' => array(), 'items' => array());
+    $kept = array();
 
     foreach ($set as $r) {
+        $now = isset($site['now'][$r['key']]) ? (string) $site['now'][$r['key']] : '';
         $page = isset($pages[$r['page']]) ? (string) $pages[$r['page']] : '';
 
         if ($page === '') {
+            continue;
+        }
+
+        if ($now !== '') {
+            $kept[] = array('key' => $r['key'], 'label' => ($r['key'] === 'kvkk') ? lang('KVKK Notice Page') : lang('Terms Page'),
+                'line' => lang(array('string' => 'Another page was chosen in the meantime, so {var:1} is kept.', 'vars' => array('/' . $now))), 'tone' => 'warning');
             continue;
         }
 
@@ -653,6 +746,8 @@ function pg_site_legal_settings_plan($set, $later, $site)
         $out['items'][] = array('key' => 'terms', 'label' => lang('Terms Page'), 'line' => '/' . $page, 'tone' => '');
     }
 
+    $out['items'] = array_merge($out['items'], $kept);
+
     foreach ($later as $key) {
         if (isset($names[$key])) {
             $out['items'][] = array('key' => 'later_' . $key, 'label' => $names[$key], 'line' => lang('Left for later: the set-up card on the dashboard keeps it.'), 'tone' => 'warning');
@@ -673,16 +768,23 @@ function pg_site_legal_settings_plan($set, $later, $site)
  */
 function pg_site_legal_settings_setup($set, $later)
 {
-    $site = array('pages' => array(), 'checkout' => null,
+    $live = function ($id) {
+        return ($id > 0 && !pg_recycle_page_binned($id)) ? (string) get_page_name($id) : '';
+    };
+    $site = array('pages' => array(), 'checkout' => null, 'now' => array(),
         'kvkk_column' => pg_schema_has('config', 'ecommerce_kvkk_page_id'),
         'kvkk_on' => function_exists('pg_legal_kvkk_enabled') && pg_legal_kvkk_enabled());
 
     foreach ($set as $r) {
-        $site['pages'][$r['page']] = (string) get_page_name($r['page']);
+        $site['pages'][$r['page']] = $live($r['page']);
+        $now = ($r['key'] === 'kvkk' && defined('ECOMMERCE_KVKK_PAGE_ID')) ? (int) ECOMMERCE_KVKK_PAGE_ID : 0;
 
         if ($r['key'] === 'terms' && $site['pages'][$r['page']] !== '') {
             $site['checkout'] = pg_site_legal_checkout_page($r['on']);
+            $now = $site['checkout'] ? (int) db_value("SELECT terms_page_id FROM " . $site['checkout']['table'] . " WHERE page_id = '" . (int) $site['checkout']['id'] . "'") : 0;
         }
+
+        $site['now'][$r['key']] = ($now === (int) $r['page']) ? '' : $live($now);
     }
 
     $plan = pg_site_legal_settings_plan($set, $later, $site);
@@ -706,7 +808,7 @@ function pg_site_legal_settings_setup($set, $later)
 /**
  * The checkout page a Terms Page is written to: the kit's own (an express
  * order page whose row is added if its first draw has not come yet), else
- * the site's first checkout page (express order, then order preview).
+ * the first checkout page on the site (express order, then order preview).
  *
  * @param int $on the kit's checkout page, 0 for none
  * @return array|null table, id
@@ -715,7 +817,7 @@ function pg_site_legal_checkout_page($on)
 {
     $on = (int) $on;
 
-    if ($on > 0 && (string) get_page_name($on) !== '') {
+    if ($on > 0 && (string) get_page_name($on) !== '' && !pg_recycle_page_binned($on)) {
         if ((int) db_value("SELECT COUNT(*) FROM order_preview_pages WHERE page_id = '" . $on . "'")) {
             return array('table' => 'order_preview_pages', 'id' => $on);
         }
@@ -727,7 +829,7 @@ function pg_site_legal_checkout_page($on)
     }
 
     foreach (array('express_order_pages', 'order_preview_pages') as $table) {
-        $id = (int) db_value("SELECT page_id FROM $table ORDER BY page_id LIMIT 1");
+        $id = (int) db_value(pg_site_legal_checkout_sql($table, false, pg_recycle_bin_folder_ids()));
 
         if ($id > 0) {
             return array('table' => $table, 'id' => $id);

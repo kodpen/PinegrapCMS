@@ -9225,6 +9225,11 @@ const StyleDesigner = (function () {
         // A faded wrapper already says it; its children are not faded twice.
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off { opacity:1; filter:none; }',
         '.sd-wrap.sd-binding-off .sd-wrap.sd-binding-off > .sd-chip-row > .sd-chip-off { display:none; }',
+        // A pagination's items sit in wrappers without a box (display:contents),
+        // which opacity does not reach: the item itself is faded.
+        '.pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }',
+        '.pagination > .sd-wrap.sd-binding-off.sd-selected > ' + _SD_FX_EL + ' { opacity:.75; filter:none; }',
+        '.sd-wrap.sd-binding-off .pagination > .sd-wrap.sd-binding-off > ' + _SD_FX_EL + ' { opacity:1; filter:none; }',
         // The chip row (_sdChipRow()): a value condition, a form field's
         // "Shown when" and a switched-off feature, in the flow at the top of
         // the wrapper. It wraps, and a chip that does not fit ends in "…"
@@ -15275,6 +15280,7 @@ const StyleDesigner = (function () {
     // Sections whose element keeps the children the designer put in it: the
     // recipient picker is only a marker (_apply_catalog_item_view_bindings()),
     // the watcher list adds its rows before them (widgets_comments.php).
+    // A Data widget's part keeps an opened chart (_sdDataViewKeepsChildren()).
     // Every other section's children give way to what the server draws.
     var _SD_SECTION_KEEPS_CHILDREN = { recipient_picker: 1, comment_watchers: 1, form_step_nav: 1, password_rules: 1, guest: 1 };
 
@@ -15888,6 +15894,9 @@ const StyleDesigner = (function () {
     // system widget; every other regionType returns false.
     function _sdCatalogBindingDisabled(node, cfg) {
         if (!node || !cfg) return false;
+        var pagingOff = cfg.regionType === 'catalog_listing' && !_swCatalogPagingOn(cfg);
+        // The designed page links carry no binding.
+        if (pagingOff && node.type === 'loop_area' && node.props && node.props.source === 'paging.pages') return true;
         var b = (node.props && node.props._bindings) || null;
         if (!b) return false;
         // Product page: the Checkout Options table while no payment method
@@ -15913,7 +15922,17 @@ const StyleDesigner = (function () {
             if (action === 'open_filters' || action === 'clear_filters') return true;
             if (section === 'filters_offcanvas' || section === 'attribute_filters') return true;
         }
+        if (pagingOff) {
+            if (['has_prev_page', 'has_next_page', 'has_more_pages'].indexOf(b.eo_visible_if || '') !== -1) return true;
+            if (b.href === '__prev_page_url' || b.href === '__next_page_url') return true;
+        }
         return false;
+    }
+
+    // Whether a catalog listing is paged (pg_catalog_paging_on()): on
+    // unless its "Pagination" setting was switched off.
+    function _swCatalogPagingOn(cfg) {
+        return !(cfg && [false, 0, '0'].indexOf(cfg.pagination) !== -1);
     }
 
     // Mirror of the member widget renderers (widgets.php, _render_system_widget_
@@ -17002,6 +17021,8 @@ const StyleDesigner = (function () {
         var loopEl = inner.querySelector('.sd-loop-area');
         if (!loop || !Array.isArray(loop.children) || !loop.children.length || !loopEl) return;
         var samples = (kind === 'comments_recent') ? _sdCommentsRecentSamples(cfg, thread) : _sdCommentSamples(cfg, thread);
+        // The card and its samples are no more than the list shows.
+        if (kind === 'comments_recent' && parseInt(cfg.recent_limit, 10) === 3) samples = samples.slice(0, 2);
         samples.forEach(function (sample) {
             _sdCommentSample = sample;
             try {
@@ -17176,6 +17197,9 @@ const StyleDesigner = (function () {
             { __pager_number: '3' },
             { __pager_number: '', __pager_url: '', __pager_is_gap: '1' },
             { __pager_number: '9' }
+        ],
+        'data.series': [
+            { __series_name: _sdT('Series') + ' 2', __series_mark_html: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false"><rect width="16" height="16" fill="#6c757d"/></svg>' }
         ]
     };
 
@@ -17228,7 +17252,9 @@ const StyleDesigner = (function () {
         var src = SW_LIST_SOURCES[node.props.source];
         if (!src || _sdListBand(node).off) return [];
         var name = node.props.source;
-        var rows = _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo()]
+        // A chart's legend: the series read after the card's, else samples.
+        var series = (name === 'data.series') ? _sdDataViewSeriesRows(node) : null;
+        var rows = series ? series.slice(1) : _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo()]
             : (_SD_ONE_ROW_LISTS[name] ? [] : (SD_LIST_SAMPLE_ROWS[name] || [{}, {}]));
         var limit = parseInt(node.props.limit, 10);
         return (limit > 0) ? rows.slice(0, limit - 1) : rows;
@@ -17554,7 +17580,8 @@ const StyleDesigner = (function () {
                 // Preview markup has to be parsed, not escaped — otherwise
                 // the designer reads "&lt;span class=…&gt;" on the canvas.
                 // Safe: every string in _SD_HTML_PREVIEW_TOKENS is authored
-                // here, never sourced from the tree or the server.
+                // here, never sourced from the tree or the server (a
+                // series' mark is rebuilt, _sdDataViewSeriesMark()).
                 innerEl.insertAdjacentHTML('beforeend', _semText);
             } else {
                 innerEl.appendChild(doc.createTextNode(_semText));
@@ -17657,7 +17684,7 @@ const StyleDesigner = (function () {
         if (_sysWidgetRenderCfg && _sdCatalogBindingDisabled(node, _sysWidgetRenderCfg)) {
             wrapper.classList.add('sd-binding-off');
             wrapper.setAttribute('data-sd-binding-off', '1');
-            wrapper.setAttribute('data-sd-off-reason', (node.props._bindings.section === 'payment_methods')
+            wrapper.setAttribute('data-sd-off-reason', (node.props._bindings && node.props._bindings.section === 'payment_methods')
                 ? _sdT('Off — no payment method is switched on in the store settings')
                 : _sdT('Off — turn it on in the settings panel'));
         }
@@ -18259,6 +18286,7 @@ const StyleDesigner = (function () {
                     calendar_picker:      _sdT('Calendar and view picker (filled by the backend)'),
                     // Data widget: the chart or table is drawn here.
                     data_view:            _sdT('Data view (filled from the chosen Data table)'),
+                    data_chart:           _sdT('Drawing of the chart (filled from the chosen Data table)'),
                     month_grid:           _sdT('Month grid (filled by the backend — the events of each day)'),
                     reserve_form:         _sdT('Reserve button (filled by the backend — hidden when reservations are closed)'),
                     order_history:        _sdT('Order history (filled by the backend — the member\'s orders, each linking to the order page)'),
@@ -18293,8 +18321,11 @@ const StyleDesigner = (function () {
                 var _hasChildren = node.children && node.children.length > 0;
                 var _hint = doc.createElement('div');
                 _hint.className = 'sd-section-binding-hint';
-                if (_hasChildren && (_SD_SECTION_KEEPS_CHILDREN[_sec] || _SD_BOOKING_KEEPS_CHILDREN[_sec])) {
+                if (_hasChildren && (_SD_SECTION_KEEPS_CHILDREN[_sec] || _SD_BOOKING_KEEPS_CHILDREN[_sec] || (_sec === 'data_view' && _sdDataViewKeepsChildren(node)))) {
                     // The page draws these children: no fault to warn of.
+                    _hint = null;
+                } else if (_sec === 'data_chart' && _sdDataViewCfgAt(node)) {
+                    // The drawing itself stands here (_sdAppendDataView()).
                     _hint = null;
                 } else if (_hasChildren) {
                     _hint.title = _sdT('The child elements here are replaced with BACKEND HTML at render time');
@@ -19326,6 +19357,8 @@ const StyleDesigner = (function () {
     // Preview only: never saved to the tree, never sent to the server.
     /* @pg-site-output */
     var _SD_HTML_PREVIEW_TOKENS = {
+        // A chart series' mark in its legend, before the series are read.
+        '__series_mark_html': function () { return _sdDataViewSeriesMark('#0d6efd', ''); },
         // The sample product's price block: an offer lowers it (_sdPriceBlockHtml()).
         '__price_block_html': function () { return _sdPriceBlockHtml(500, 450); },
         // The comment's text and the store's reply, as the page draws them
@@ -20009,13 +20042,13 @@ const StyleDesigner = (function () {
     // there. Canvas-only DOM, inert, never in the tree JSON. The answers are
     // asked again with the panel's table list and when the window gets the
     // focus back, so Site access saved in another tab or a new row shows.
-    var _sdDataViewCache = {};    // sid -> { key, html, pending }
+    var _sdDataViewCache = {};    // sid -> { key, html, chart, cfgJson, tree, pending }
     var _sdDataViewTimers = {};
 
     function _sdDataViewStale() {
         Object.keys(_sdDataViewCache).forEach(function (sid) {
             var entry = _sdDataViewCache[sid];
-            if (entry && entry.key && !entry.pending) _sdDataViewFetch(parseInt(sid, 10), entry.key, entry.key);
+            if (entry && entry.key && !entry.pending) _sdDataViewFetch(parseInt(sid, 10), entry.cfgJson, entry.key, entry.tree);
         });
         Object.keys(_sdDataViewRowCache).forEach(function (key) {
             var entry = _sdDataViewRowCache[key];
@@ -20027,26 +20060,34 @@ const StyleDesigner = (function () {
         if (Object.keys(_sdDataViewCache).length || Object.keys(_sdDataViewRowCache).length) _sdDataViewStale();
     });
 
-    function _sdDataViewFetch(sid, cfgJson, key) {
-        var entry = _sdDataViewCache[sid] || (_sdDataViewCache[sid] = { key: '', html: '' });
+    // `tree`: the layout the view is read in, an opened chart's probe
+    // (_sdDataViewChartProbe()); none for the view as one piece.
+    function _sdDataViewFetch(sid, cfgJson, key, tree) {
+        var entry = _sdDataViewCache[sid] || (_sdDataViewCache[sid] = { key: '', html: '', chart: null });
         entry.pending = key;
+        entry.cfgJson = cfgJson;
+        entry.tree = tree || null;
         clearTimeout(_sdDataViewTimers[sid]);
         _sdDataViewTimers[sid] = setTimeout(function () {
             var page = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
             _pgApiPost('preview_widgets', {
                 page_id: (page && page.page_id) ? parseInt(page.page_id, 10) : 0,
                 canvas: true,
-                widgets: [{ id: sid, tree_json: JSON.stringify({ type: 'root', props: {}, children: [] }), system_region_config: cfgJson }]
+                widgets: [{ id: sid, tree_json: JSON.stringify(tree || { type: 'root', props: {}, children: [] }), system_region_config: cfgJson }]
             }).then(function (res) {
                 if (entry.pending !== key) return;
+                // Under a new key the canvas shows the sample until now,
+                // so it is drawn again even when the answer is the same.
+                var before = entry.key;
                 entry.key = key;
                 var html = (res && res.status === 'success' && res.html && typeof res.html[sid] === 'string') ? res.html[sid] : '';
-                var same = html === entry.html;
+                var same = html === entry.html && before === key;
                 entry.html = html;
+                entry.chart = tree ? _sdDataViewChartRead(html) : null;
                 entry.pending = null;
                 if (!same && typeof renderCanvas === 'function') renderCanvas();
             }).catch(function () {
-                if (entry.pending === key) { entry.key = key; entry.html = ''; entry.pending = null; }
+                if (entry.pending === key) { entry.key = key; entry.html = ''; entry.chart = null; entry.pending = null; }
             });
         }, 400);
     }
@@ -20061,17 +20102,196 @@ const StyleDesigner = (function () {
                 esc(_sdT('Only JSON: the rows are added to the page\'s source for tools to read; nothing is drawn here.'));
             return note;
         }
+        var fig = doc.createElement('figure');
+        fig.className = 'pg-data-view mb-0';
+        fig.innerHTML = _sdDataViewSampleSvg() + '<figcaption class="text-body-secondary small mt-2">' +
+            esc(_sdT('Sample chart: the chosen Data table is drawn here as the site shows it.')) + '</figcaption>';
+        return fig;
+    }
+
+    /* @pg-site-output */
+    function _sdDataViewSampleSvg() {
         var bars = [[40, 120], [130, 70], [220, 150], [310, 100]];
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" class="d-block w-100 h-auto" aria-hidden="true">';
         bars.forEach(function (b) {
             svg += '<rect x="' + b[0] + '" y="' + (190 - b[1]) + '" width="60" height="' + b[1] + '" rx="3" fill="#0d6efd" fill-opacity=".35"/>';
         });
-        svg += '<line x1="20" y1="190" x2="390" y2="190" stroke="#6c757d" stroke-width="1"/></svg>';
-        var fig = doc.createElement('figure');
-        fig.className = 'pg-data-view mb-0';
-        fig.innerHTML = svg + '<figcaption class="text-body-secondary small mt-2">' +
-            esc(_sdT('Sample chart: the chosen Data table is drawn here as the site shows it.')) + '</figcaption>';
-        return fig;
+        return svg + '<line x1="20" y1="190" x2="390" y2="190" stroke="#6c757d" stroke-width="1"/></svg>';
+    }
+
+    // ── An opened chart on the canvas ────────────────────────────────────
+    // The heading, the legend and the empty words are the layout's own
+    // elements, and the drawing stands in the part bound as section
+    // 'data_chart'. What they show is read by drawing a probe layout through
+    // preview_widgets, as designed rows are (_sdDataViewProbeTree()), so the
+    // server fills them as the site does. Canvas only; never in the tree.
+
+    // A series' mark, as pg_sw_list_data_rows() writes it.
+    /* @pg-site-output */
+    function _sdDataViewSeriesMark(hex, css) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">' +
+            '<rect width="16" height="16" fill="' + esc(hex) + '"' + (css ? ' style="' + esc(css) + '"' : '') + '/></svg>';
+    }
+
+    // The settings of the Data widget `node` stands in, null outside one.
+    function _sdDataViewCfgAt(node) {
+        var cfg = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.regionType === 'data_view') ? _sysWidgetRenderCfg : (node ? _sdSystemWidgetCfgOf(node) : null);
+        return (cfg && cfg.regionType === 'data_view') ? cfg : null;
+    }
+
+    // Whether a layout holds the part an opened chart is drawn in.
+    function _sdDataViewHasChart(layout) {
+        if (!layout) return false;
+        if (layout.props && layout.props._bindings && layout.props._bindings.section === 'data_chart') return true;
+        return (layout.children || []).some(_sdDataViewHasChart);
+    }
+
+    // Whether the layout draws the widget's chart as its own elements, as
+    // the site asks it (pg_data_view_widget_chart_open()). Pure.
+    function _sdDataViewChartOpen(layout, cfg) {
+        var show = (cfg && cfg.show) || 'chart';
+        return ['table', 'json', 'rows'].indexOf(show) === -1 && _sdDataViewHasChart(layout);
+    }
+
+    // Whether the children of the widget's part are the opened chart's: the
+    // canvas draws them, or puts them away while the view is shown as
+    // something else, and warns of nothing.
+    function _sdDataViewKeepsChildren(node) {
+        return !!_sdDataViewCfgAt(node) && _sdDataViewHasChart(node);
+    }
+
+    // The layout an opened chart is read in: whether it has rows, its
+    // heading, one row per series and its drawing alone. Pure.
+    /* @pg-site-output */
+    function _sdDataViewChartProbe() {
+        var span = function (cls, bindings, kids) {
+            var p = { tag: 'span', cssClass: cls };
+            if (bindings) p._bindings = bindings;
+            return { type: 'semantic', props: p, children: kids || [] };
+        };
+        return { type: 'root', props: {}, children: [
+            span('pg-dv-probe-rows', { eo_visible_if: 'has_data_rows' }),
+            span('pg-dv-probe-none', { eo_visible_if: 'no_data_rows' }),
+            span('pg-dv-probe-heading', { text: '__data_heading' }),
+            { type: 'loop_area', props: { source: 'data.series' }, children: [
+                span('pg-dv-probe-row', null, [
+                    span('pg-dv-probe-name', { text: '__series_name' }),
+                    span('pg-dv-probe-mark', { text: '__series_mark_html' })
+                ])
+            ] },
+            { type: 'semantic', props: { tag: 'div', cssClass: 'pg-dv-probe-chart', _bindings: { section: 'data_chart' } }, children: [] }
+        ] };
+    }
+
+    // The answer of the probe: ok when the view was read, whether it is
+    // empty, the heading, the series, the drawing, and what the server drew
+    // besides ("On the site: …", or the staff line of a closed table).
+    function _sdDataViewChartRead(html) {
+        var tpl = document.createElement('template');
+        tpl.innerHTML = String(html || '');
+        tpl.content.querySelectorAll('script').forEach(function (s) { s.remove(); });
+        var take = function (cls) {
+            var el = tpl.content.querySelector('.pg-dv-probe-' + cls);
+            if (el) el.remove();
+            return el;
+        };
+        var out = { series: [] };
+        out.empty = !!take('none');
+        out.ok = !!take('rows') || out.empty;
+        var heading = take('heading'), chart = take('chart');
+        out.heading = heading ? heading.textContent.trim() : '';
+        out.svg = chart ? chart.innerHTML : '';
+        tpl.content.querySelectorAll('.pg-dv-probe-row').forEach(function (r) {
+            var name = r.querySelector('.pg-dv-probe-name'), rect = r.querySelector('.pg-dv-probe-mark rect');
+            out.series.push({
+                __series_name: name ? name.textContent.trim() : '',
+                __series_mark_html: _sdDataViewSeriesMark((rect && rect.getAttribute('fill')) || 'currentColor', (rect && rect.getAttribute('style')) || '')
+            });
+            r.remove();
+        });
+        out.rest = tpl.innerHTML.trim();
+        return out;
+    }
+
+    // What an opened chart around `node` was read as; null before the
+    // answer, and when the view was not read.
+    function _sdDataViewChartOf(node) {
+        var sid = parseInt(_sdValueSidOf(node), 10) || 0;
+        var entry = sid ? _sdDataViewCache[sid] : null;
+        var cached = sid ? _sharedCache[sid] : null;
+        if (!entry || !entry.chart || !entry.chart.ok || !cached) return null;
+        return (entry.key === _sdDataViewChartKey(cached.system_region_config || '')) ? entry.chart : null;
+    }
+
+    function _sdDataViewChartKey(cfgJson) {
+        return 'chart|' + cfgJson;
+    }
+
+    // The legend's rows as read; null leaves the samples standing (before
+    // the answer, or with no series: the list's band says why).
+    function _sdDataViewSeriesRows(node) {
+        var read = _sdDataViewChartOf(node);
+        return (read && read.series.length) ? read.series : null;
+    }
+
+    // An opened chart's token on the canvas: the heading as read (the title
+    // set before the answer) and the first series; null leaves the token to
+    // the canvas's own sample.
+    function _sdDataViewChartValue(token, node, cfg) {
+        if ((cfg.show || 'chart') !== 'chart') return token === '__data_heading' ? '' : null;
+        if (token === '__data_heading' || token === '__data_title') {
+            var read = _sdDataViewChartOf(node);
+            var set = (read && read.heading) || String(cfg.title || '');
+            if (set || token === '__data_heading') return set;
+            var table = _sdDataViewTableOf(cfg.table);
+            return (table && table.name) ? String(table.name) : null;
+        }
+        var rows = _sdDataViewSeriesRows(node);
+        return (rows && Object.prototype.hasOwnProperty.call(rows[0], token)) ? rows[0][token] : null;
+    }
+
+    // The drawing put into its part, a sample until it is read and while
+    // the table has no rows, and what the server drew besides under the
+    // layout. Asked again when the settings change.
+    /* @pg-site-output */
+    function _sdDataViewChartAppend(doc, inner, sid, cached, cfg) {
+        var chart = null;
+        if (parseInt(cfg.table, 10) > 0 && sid > 0) {
+            var cfgJson = cached.system_region_config || JSON.stringify(cfg);
+            var key = _sdDataViewChartKey(cfgJson);
+            var entry = _sdDataViewCache[sid];
+            if (!entry || (entry.key !== key && entry.pending !== key)) _sdDataViewFetch(sid, cfgJson, key, _sdDataViewChartProbe());
+            entry = _sdDataViewCache[sid];
+            if (entry && entry.key === key) chart = entry.chart;
+        }
+        var ghost = function (html) {
+            var box = doc.createElement('div');
+            box.className = 'sd-ghost sd-data-view-ghost';
+            box.setAttribute('aria-hidden', 'true');
+            box.setAttribute('inert', '');
+            var tpl = doc.createElement('template');
+            tpl.innerHTML = html;
+            box.appendChild(tpl.content);
+            return box;
+        };
+        _sdDataViewSectionEls(inner, cached.tree, 'data_chart').slice(0, 1).forEach(function (el) {
+            el.appendChild(ghost((chart && chart.svg) || _sdDataViewSampleSvg()));
+        });
+        if (chart && chart.rest) inner.appendChild(ghost(chart.rest));
+    }
+
+    // The canvas elements of a layout's parts bound to `section`, in order.
+    function _sdDataViewSectionEls(inner, layout, section) {
+        var out = [];
+        (function walk(n) {
+            if (!n) return;
+            if (n.props && n.props._bindings && n.props._bindings.section === section) {
+                var el = inner.querySelector('[data-sd-id="' + n._id + '"]');
+                if (el) out.push(_sdWrapEl(el) || el);
+            }
+            (n.children || []).forEach(walk);
+        })(layout);
+        return out;
     }
 
     // ── Designed Data rows on the canvas ─────────────────────────────────
@@ -20210,15 +20430,19 @@ const StyleDesigner = (function () {
         return _sdDataViewLoopRows(_sdDataViewOpenColumns(cfg), (answer && answer.ok) ? answer.rows : null, count).copies;
     }
 
-    // A designed Data row's token on the card: the first row read, a
+    // A Data widget's token on the canvas. Shown as a chart:
+    // _sdDataViewChartValue(). A designed row's token on the card: the first row read, a
     // sample by the column's type before it, the column's name for a
     // heading, the title read (else the one set, else the table's name).
     // null leaves the token to the canvas's own placeholder.
     function _sdDataViewCardValue(token, node) {
         var cfg = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.regionType === 'data_view') ? _sysWidgetRenderCfg : (node ? _sdSystemWidgetCfgOf(node) : null);
-        if (!cfg || cfg.regionType !== 'data_view' || cfg.show !== 'rows') return null;
+        if (!cfg || cfg.regionType !== 'data_view') return null;
+        if (cfg.show !== 'rows') return _sdDataViewChartValue(token, node, cfg);
         var cols = _sdDataViewOpenColumns(cfg);
         var answer = _sdDataViewRowsOf(cfg);
+        // The heading of a chart: designed rows have none.
+        if (token === '__data_heading') return '';
         var read = (answer && answer.ok) ? answer : null;
         if (token === '__data_title') {
             if (read && read.title) return read.title;
@@ -20283,6 +20507,15 @@ const StyleDesigner = (function () {
         })(cached.tree);
         // Designed rows with a main loop: the layout itself is the view.
         if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) { _sdDataViewRowsAppend(doc, inner, sid, cached.tree, cfg); return; }
+        // A chart opened into elements is the layout itself.
+        if (_sdDataViewChartOpen(cached.tree, cfg)) { _sdDataViewChartAppend(doc, inner, sid, cached, cfg); return; }
+        // Shown as something else, an opened chart's parts print nothing:
+        // the canvas puts them away, and they are back with the chart.
+        if (_sdDataViewHasChart(cached.tree)) {
+            _sdDataViewSectionEls(inner, cached.tree, 'data_chart').concat(_sdDataViewSectionEls(inner, cached.tree, 'data_view').reduce(function (all, x) {
+                return all.concat(Array.prototype.slice.call(x.children));
+            }, [])).forEach(function (x) { x.style.setProperty('display', 'none', 'important'); });
+        }
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
         var table = parseInt(cfg.table, 10) || 0;
@@ -20506,6 +20739,72 @@ const StyleDesigner = (function () {
         ]);
     }
 
+    // A chart's legend: the list data.series, one row a series.
+    /* @pg-site-output */
+    function _sdDataViewLegendList(bs) {
+        return createNode('semantic', { tag: 'ul', cssClass: bs ? 'list-inline small mb-2' : '', customName: _sdT('Chart legend'), _bindings: { eo_visible_if: 'has_data_series' } }, [
+            createNode('loop_area', { source: 'data.series' }, [
+                createNode('semantic', { tag: 'li', cssClass: bs ? 'list-inline-item me-3' : '', customName: _sdT('Series') }, [
+                    createNode('semantic', { tag: 'span', cssClass: bs ? 'me-1' : '', text: '', customName: _sdT('Series mark'), _bindings: { text: '__series_mark_html' } }),
+                    createNode('semantic', { tag: 'span', cssClass: '', text: _sdT('Series'), customName: _sdT('Series name'), _bindings: { text: '__series_name' } })
+                ])
+            ])
+        ]);
+    }
+
+    // A chart as elements, what the server draws as one piece: the figure
+    // with its heading, its legend where the settings have it ('legendAt';
+    // none while 'legend' is off), its drawing and the empty words. The
+    // drawing keeps the axis words: they are the table's data.
+    /* @pg-site-output */
+    function _sdDataViewChartFigure(cfg) {
+        var bs = _sdUsesBootstrap();
+        var legend = cfg ? cfg.legend : undefined;
+        var off = legend !== undefined && legend !== null && !legend;
+        var drawing = createNode('semantic', { tag: 'div', cssClass: 'pg-data-view-chart', customName: _sdT('Drawing of the chart'), _bindings: { section: 'data_chart' } });
+        var list = off ? [] : [_sdDataViewLegendList(bs)];
+        var middle = (cfg && cfg.legendAt === 'bottom') ? [drawing].concat(list) : list.concat([drawing]);
+        return createNode('semantic', { tag: 'figure', cssClass: bs ? 'pg-data-view mb-0' : 'pg-data-view', customName: _sdT('Data chart') }, [
+            createNode('semantic', { tag: 'figcaption', cssClass: (bs ? 'h5 mb-2 ' : '') + 'pg-hide-if-empty', text: _sdT('Title'), customName: _sdT('Heading'), _bindings: { text: '__data_heading' } })
+        ].concat(middle, [
+            createNode('semantic', { tag: 'p', cssClass: bs ? 'text-body-secondary small mb-0' : '', text: _sdT('No rows to show.'), customName: _sdT('No rows'), _bindings: { eo_visible_if: 'no_data_rows' } })
+        ]));
+    }
+
+    // The layout of a new chart: the widget's part around the chart opened.
+    function _sdDataViewChartTree(cfg) {
+        var layout = _sdDataViewPlaceTree();
+        layout.children[0].children = [_sdDataViewChartFigure(cfg)];
+        return layout;
+    }
+
+    // Whether the panel offers "Convert to design elements" on `node`: the
+    // widget's part while its chart is drawn in one piece.
+    function _sdDataViewOpens(node, cfg) {
+        var b = (node && node.props && node.props._bindings) || {};
+        return b.section === 'data_view' && !!cfg && (cfg.show || 'chart') === 'chart' && !_sdDataViewHasChart(node);
+    }
+
+    function _sdDataViewOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-dv-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts the chart\'s heading, its legend and its empty words here as elements you design. The drawing stays one element, sized as a picture.')) +
+            '</div>';
+    }
+
+    // The widget's part `node`, in place, holding its chart as elements.
+    // Returns the node, or null when it does not open.
+    function _sdDataViewSectionToTree(node) {
+        var cfg = _sdSystemWidgetCfgOf(node);
+        if (!_sdDataViewOpens(node, cfg)) return null;
+        node.children = [_sdDataViewChartFigure(cfg)];
+        _backfillIds(node);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
+    }
+
     // A Data widget's layout replaced as one undo step that also writes its
     // settings back (the step's cfgStep, _sdCommentsCfgStep()): `before`
     // and `after` are the settings keys it changes; null for a layout
@@ -20564,7 +20863,12 @@ const StyleDesigner = (function () {
     // inside the main loop the row's open columns first, then (anywhere)
     // the column headings and the view's own values. `table` null (not read
     // yet, not offered) leaves the view's values alone. Pure.
-    function _sdDataViewBindGroups(table, inLoop) {
+    // `chart`: a widget shown as a chart, whose parts read its heading (the
+    // title set, else empty) and no column.
+    function _sdDataViewBindGroups(table, inLoop, chart) {
+        if (chart) {
+            return [{ label: _sdT('This view'), tokens: [['__data_heading', _sdT('Heading of the chart (empty without a title)')], ['__data_title', _sdT('Title')], ['__data_more_rows', _sdT('More rows')]] }];
+        }
         var cols = (table && table.state === 'open' && Array.isArray(table.columns)) ? table.columns : [];
         var groups = [];
         if (inLoop && cols.length) {
@@ -20592,6 +20896,7 @@ const StyleDesigner = (function () {
     // table at hand opens reads as closed.
     function _sdDataViewTokenLabel(token) {
         if (token === '__data_title') return _sdT('Title');
+        if (token === '__data_heading') return _sdT('Heading of the chart (empty without a title)');
         if (token === '__data_more_rows') return _sdT('More rows');
         var c = _sdDataViewColumnOf(token);
         if (!c) return '';
@@ -21571,7 +21876,7 @@ const StyleDesigner = (function () {
             return _sdListSample[fieldName];
         }
         // A designed Data row's value: the first row read, else a sample.
-        if (fieldName && String(fieldName).indexOf('__data_') === 0 && !_sdCommentSample) {
+        if (fieldName && /^__(data|series)_/.test(String(fieldName)) && !_sdCommentSample) {
             var _dv = _sdDataViewCardValue(fieldName, node);
             if (_dv !== null) return _dv;
         }
@@ -29665,8 +29970,9 @@ const StyleDesigner = (function () {
     }
     // Sections a widget's layout cannot do without. The Data widget's view
     // is drawn into its part: deleted, the canvas showed an empty layout
-    // with nothing saying why (the site puts the view after the layout).
-    var _SD_REQUIRED_SECTIONS = { data_view: 1 };
+    // with nothing saying why (the site puts the view after the layout). An
+    // opened chart is drawn into its own part, likewise.
+    var _SD_REQUIRED_SECTIONS = { data_view: 1, data_chart: 1 };
     // True when the node, or anything inside it, is a required section part.
     function _sdRequiredSectionIn(node) {
         if (!node) return false;
@@ -32214,7 +32520,8 @@ const StyleDesigner = (function () {
                 { label: _sdT('Sub-items of a menu item'), type: 'loop_area', icon: 'bi-diagram-3', extra: { listSource: 'menu.children' } },
                 { label: _sdT('Entries of a folder'), type: 'loop_area', icon: 'bi-folder2', extra: { listSource: 'folder_view.children' } },
                 { label: _sdT('Passkeys of the member'), type: 'loop_area', icon: 'bi-fingerprint', extra: { listSource: 'security.passkeys' } },
-                { label: _sdT('Page links'), type: 'loop_area', icon: 'bi-three-dots', extra: { listSource: 'paging.pages' } }
+                { label: _sdT('Page links'), type: 'loop_area', icon: 'bi-three-dots', extra: { listSource: 'paging.pages' } },
+                { label: _sdT('Series of the chart'), type: 'loop_area', icon: 'bi-bar-chart-line', extra: { listSource: 'data.series' } }
             ]},
             { title: _sdT('Regions'), icon: 'bi-puzzle', items: Object.keys(regionLabels).map(function(k) {
                 return { label: regionLabels[k], type: 'region', icon: regionIcons[k] || 'bi-box', extra: { regionType: k },
@@ -44829,7 +45136,7 @@ const StyleDesigner = (function () {
         var show = word('recent_show', ['published', 'mine', 'pending'], 'published');
         var order = word('recent_order', ['newest', 'oldest'], 'newest');
         var limit = (typeof cfg.recent_limit === 'number' || /^\d+$/.test(String(cfg.recent_limit))) ? String(parseInt(cfg.recent_limit, 10)) : '';
-        if (['5', '10', '20', '50'].indexOf(limit) === -1) limit = '5';
+        if (['3', '4', '5', '6', '10', '20', '50'].indexOf(limit) === -1) limit = '5';
         var choice = function (key, opts, current) {
             return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="choice" data-sw-cfg-choices="' +
                 opts.map(function (o) { return o[0]; }).join(',') + '">' +
@@ -44929,7 +45236,7 @@ const StyleDesigner = (function () {
             ((show !== 'published')
                 ? row(_sdT('Comment order'), choice('recent_order', [['newest', _sdT('Newest first')], ['oldest', _sdT('Oldest first')]], order))
                 : '') +
-            row(_sdT('Number of comments'), choice('recent_limit', [['5', '5'], ['10', '10'], ['20', '20'], ['50', '50']], limit))
+            row(_sdT('Number of comments'), choice('recent_limit', [['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['10', '10'], ['20', '20'], ['50', '50']], limit))
         );
     }
 
@@ -45153,7 +45460,8 @@ const StyleDesigner = (function () {
             'security.passkeys':  _sdT('One row for every passkey of the signed-in member, oldest first. Put a form holding a Rename or Remove button in the row: the button carries its passkey.'),
             'menu.children':      _sdT('One row for every item under the menu item of the row it stands in, as the visitor may see them; outside the loop the top-level items. Put another list inside its row for the level below. The items are edited under Menus.'),
             'folder_view.children': _sdT('One row for every entry of the folder of the row it stands in, as the visitor may see them: its folders, then its pages, then its files; outside the loop the entries of the page\'s folder. Put another list inside a folder\'s row for the level below.'),
-            'paging.pages':       _sdT('One row for every page link the list shows: the first and the last page, two pages either side of the page shown, a gap between them. With this list in the widget its built-in pagination is not added. Conditions on "Page address" and "The page shown" tell a link, the current page and a gap apart.')
+            'paging.pages':       _sdT('One row for every page link the list shows: the first and the last page, two pages either side of the page shown, a gap between them. With this list in the widget its built-in pagination is not added. Conditions on "Page address" and "The page shown" tell a link, the current page and a gap apart.'),
+            'data.series':        _sdT('One row for every series of the chart, in the order drawn: its name and its mark in the colour the drawing gives it. A chart of one series and a donut have none.')
         };
         if (about[p.source]) html += note(about[p.source], false);
         html += note(_sdT('A list without rows draws nothing. The canvas shows its row once.'), false);
@@ -45883,6 +46191,14 @@ const StyleDesigner = (function () {
                         '<input type="number" class="form-control form-control-sm" id="sd-sw-max-results" data-sw-id="' + sid + '" min="1" value="' + _maxResVal + '" placeholder="' + esc(_sdT('Unlimited')) + '">' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Leave it empty for no limit. Paging happens within this ceiling.')) + '</div>'
                     ) +
+                    // The catalog listing's page links (pg_catalog_paging_on()).
+                    (_isCatalogListing ? row(_sdT('Pagination'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="pagination" data-sw-cfg-kind="bool"' + (_swCatalogPagingOn(_cfg) ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Switched off, only the first page of products is listed, without page links.')) + '</div>'
+                    ) : '') +
                     // Offset and the list's own page parameter
                     // (pg_sw_list_offset(), pg_sw_list_page_param()).
                     ((_isFormListView || _isCatalogListing) ? row(_sdT('Skip the first records'),
@@ -50959,7 +51275,7 @@ const StyleDesigner = (function () {
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
         '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
         '__line_stock_html', '__line_forms_html',
-        '__ad_content_html', '__ad_caption_html'
+        '__ad_content_html', '__ad_caption_html', '__series_mark_html'
     ];
     // Twin of pg_sw_attr_name_ok().
     function _sdAttrBindNameOk(name) {
@@ -53621,6 +53937,7 @@ const StyleDesigner = (function () {
     function _sdSectionOpenRow(kind, section, node) {
         if (kind === 'custom_form' && section === 'form_step') return _sdFormStepNavRow(node);
         if (_sdMemberOpens(kind, section, node)) return _sdMemberOpenRow();
+        if (kind === 'data_view') return _sdDataViewOpens(node, _sdSystemWidgetCfgOf(node)) ? _sdDataViewOpenRow() : '';
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
@@ -57171,6 +57488,7 @@ const StyleDesigner = (function () {
             ['catalog_item_has_image',             _sdT('Row: the product or group has a picture')],
             ['catalog_item_has_short_description', _sdT('Row: the product or group has a short description')],
             ['catalog_item_has_price',             _sdT('Row: the product or group has a price')],
+            ['catalog_item_is_featured',           _sdT('Row: the product or group is featured')],
             // Outside the card only (the listing's surround).
             ['has_items',      _sdT('A group or product is listed')],
             ['no_items',       _sdT('No group or product is listed')],
@@ -57391,7 +57709,8 @@ const StyleDesigner = (function () {
         ],
         data_view: [
             ['has_data_rows', _sdT('The Data table has a row to show')],
-            ['no_data_rows',  _sdT('The Data table has no row to show')]
+            ['no_data_rows',  _sdT('The Data table has no row to show')],
+            ['has_data_series', _sdT('The chart has several series: a legend to show')]
         ],
         ad_region: [
             ['has_ads',         _sdT('The region has an ad to show')],
@@ -58681,7 +59000,10 @@ const StyleDesigner = (function () {
         if (regionType === 'data_view') {
             var dvCfgB = _sdSystemWidgetCfgOf(node) || {};
             var dvInLoop = _swInMainLoop(node);
-            var dvGroups = _sdDataViewBindGroups(_sdDataViewTableOf(dvCfgB.table), dvInLoop).concat(dvInLoop ? SW_LOOP_POSITION_TOKEN_GROUPS : []);
+            var dvGroups = _sdDataViewBindGroups(_sdDataViewTableOf(dvCfgB.table), dvInLoop, (dvCfgB.show || 'chart') === 'chart').concat(dvInLoop ? SW_LOOP_POSITION_TOKEN_GROUPS : []);
+            // Inside the legend, its series' values first.
+            var dvListRow = _sdListRowOptions(node).map(function (o) { return [o.token, o.label]; });
+            if (dvListRow.length) dvGroups.unshift({ label: _sdT('Row of the list'), tokens: dvListRow });
             var dvFlat = [];
             dvGroups.forEach(function (g) { g.tokens.forEach(function (t) { dvFlat.push(t[0]); }); });
             var rowsHtmlDV = '';
@@ -60396,6 +60718,10 @@ const StyleDesigner = (function () {
                     '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The backend fills this container with the ready-made HTML of the chosen system section. The element\'s own style and class settings are kept.') + '</div>' +
                     _sdSectionOpenRow(_semSwRegion, _curSection, n)
                 );
+            } else if (_semSwRegion === 'data_view') {
+                // The Data widget's part has no section to choose, only
+                // its chart to open.
+                sectionBindRow = _sdSectionOpenRow(_semSwRegion, _curSection, n);
             }
         }
 
@@ -67269,6 +67595,20 @@ const StyleDesigner = (function () {
                 if (!selectedNode) return;
                 saveState();
                 var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode);
+                if (!node) return;
+                selectedNodes = [];
+                if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
+                render();
+                renderProperties();
+            });
+        });
+
+        // A Data widget's chart opened (_sdDataViewSectionToTree()).
+        document.querySelectorAll('#sd-properties [data-sd-dv-open]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                if (!selectedNode || !_sdDataViewOpens(selectedNode, _sdSystemWidgetCfgOf(selectedNode))) return;
+                saveState();
+                var node = _sdDataViewSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -76324,11 +76664,23 @@ const StyleDesigner = (function () {
                 ['__folder_item_is_design',   _sdT('The file is a design file (1 or empty)')],
                 ['__folder_item_access',      _sdT('Access of the folder (public, private, guest, registration or membership)')]
             ]
+        },
+        // The Data widget's source (pg_sw_list_data_sources()): the series
+        // of the chart it shows, the chart's legend.
+        'data.series': {
+            label: _sdT('Series of the chart'),
+            arg: '', argRequired: false,
+            kinds: ['data_view'],
+            rows: [
+                ['__series_name',      _sdT('Series name')],
+                ['__series_mark_html', _sdT('Series mark')]
+            ]
         }
     };
 
     // What the canvas shows for a list row's value: one sample row.
     var _SD_LIST_ROW_PREVIEWS = {
+        __series_name:         _sdT('Series'),
         __offer_code:          'WELCOME10',
         __offer_text:          _sdT('10% off your first order'),
         __offer_action_url:    '#',
@@ -76672,6 +77024,7 @@ const StyleDesigner = (function () {
         if (source === 'catalog.crumbs') return _sdPartCatalogCrumbs(false)[0];
         if (source === 'catalog.active_filters') return _sdPartCatalogActiveFilters()[0];
         if (source.indexOf('calendar.') === 0) return _sdCalendarListStarter(source, bs);
+        if (source === 'data.series') return _sdDataViewLegendList(bs);
         // A booking list as the bookings part draws it (_sdAccountPart()).
         if (source === 'account.upcoming_bookings') return _sdAccountPart('bookings')[1];
         if (source === 'account.past_bookings') return _sdAccountPart('bookings')[3];
@@ -77348,6 +77701,12 @@ const StyleDesigner = (function () {
         var kind = _sdListWidgetKind(_sdValueSidOf(node));
         if (_sdKindLists(kind).indexOf(spec.source) === -1) return { off: true, text: _sdT('{var}: this widget draws no such list', src.label) };
         if (_sdListNeedsMainLoop(kind, spec.source) && !_sdInMainLoopAt(node)) return { off: true, text: _sdT('{var}: outside the record, no record fills it', src.label) };
+        if (spec.source === 'data.series') {
+            var dvCfg = _sdDataViewCfgAt(node) || {};
+            if (dvCfg.show === 'rows' || dvCfg.show === 'table' || dvCfg.show === 'json') return { off: true, text: _sdT('{var}: the widget is not shown as a chart, nothing is drawn', src.label) };
+            var dvRead = _sdDataViewChartOf(node);
+            if (dvRead && !dvRead.series.length) return { off: true, text: _sdT('{var}: one series, a donut or no rows, nothing is drawn', src.label) };
+        }
         if (kind === 'calendar_view' && _sdInMainLoopAt(node)) return { off: true, text: _sdT('{var}: inside the event loop, nothing is drawn', src.label) };
         if ((kind === 'order_view' || kind === 'shopping_cart' || kind === 'express_order') && _sdInMainLoopAt(node) && !_sdOrderItemListKey(spec.source)) return { off: true, text: _sdT('{var}: inside the item loop, nothing is drawn', src.label) };
         if (_sdOrderListKeyless(spec.source, node)) {
@@ -77481,7 +77840,7 @@ const StyleDesigner = (function () {
             // Designed rows: the row's columns inside the main loop, the
             // headings and the view's values anywhere (_sdDataViewBindGroups()).
             var dvCfg = _sdSystemWidgetCfgOf(node) || {};
-            _sdDataViewBindGroups(_sdDataViewTableOf(dvCfg.table), _swInMainLoop(node)).forEach(function (g) {
+            _sdDataViewBindGroups(_sdDataViewTableOf(dvCfg.table), _swInMainLoop(node), (dvCfg.show || 'chart') === 'chart').forEach(function (g) {
                 g.tokens.forEach(function (t) { out.push({ token: t[0], label: t[1] }); });
             });
         } else {
@@ -82045,11 +82404,13 @@ const StyleDesigner = (function () {
             case 'data_view': {
                 // Designed rows: the designed table starter, three sample
                 // columns until a table is chosen (opts.dataColumns), node
-                // for node pg_data_view_rows_default_tree(). A chart or a
-                // ready table (opts.dataView, the stored description) has
-                // one part the server draws the view into.
+                // for node pg_data_view_rows_default_tree(). A chart
+                // (opts.dataView, the stored description) is its elements
+                // around the drawing; a ready table has one part the
+                // server draws it into.
                 var dvShow = (opts.dataView && opts.dataView.show) || 'rows';
-                if (dvShow === 'chart' || dvShow === 'table') return _sdDataViewPlaceTree();
+                if (dvShow === 'chart') return _sdDataViewChartTree(opts.dataView);
+                if (dvShow === 'table') return _sdDataViewPlaceTree();
                 return _sdDataViewRowsTree(Array.isArray(opts.dataColumns) ? opts.dataColumns : null);
             }
 
@@ -104463,7 +104824,9 @@ const StyleDesigner = (function () {
             'l:security.passkeys': { v: 'l-passkeys', k: 'passkeys security sign in member list repeat loop',
                                     d: _sdT('Repeats its row for each passkey of the signed-in member, with a way to remove it.') },
             'l:paging.pages': { v: 'l-pages', k: 'paging pages pagination page links list repeat loop',
-                                    d: _sdT('Repeats its row for each page number of a list spread over several pages.') }
+                                    d: _sdT('Repeats its row for each page number of a list spread over several pages.') },
+            'l:data.series': { v: 'l-series', k: 'chart series legend data list repeat loop',
+                                    d: _sdT('Repeats its row for each series of the Data widget\'s chart: its legend.') }
         };
         return _sdPalInfoMap;
     }
@@ -105393,6 +105756,13 @@ const StyleDesigner = (function () {
                     var on = i === 0;
                     return R(x + .5, 43.5, 24, 24, on ? P : W, 0, on ? P : B) + Tx(x + 12.5, 59, String(i + 1), 10, on ? W : P, 'middle');
                 }, 5);
+            },
+            'l-series': function () {
+                return R(0, 0, 200, 110, W) + Cols(24, 50, 56, 12, 3, function (x, i) {
+                    return R(x, 20, 9, 9, [P, S, D][i]) + L(x + 14, 22, 26);
+                }, 3) + Pa('M24 96h152', B, 1.2) + Cols(30, 24, 38, 12, 3, function (x, i) {
+                    return R(x, 56 + i * 8, 10, 40 - i * 8, P) + R(x + 12, 66 - i * 6, 10, 30 + i * 6, S);
+                }, 4);
             }
         };
         if (!draw[key]) return '';
@@ -109087,6 +109457,8 @@ const StyleDesigner = (function () {
             _sdCurveNums: _sdCurveNums,
             _sdCurveSign: _sdCurveSign,
             _sdCustomStyleClassLists: _sdCustomStyleClassLists,
+            _sdDataViewChartTree: _sdDataViewChartTree,
+            _sdDataViewHasChart: _sdDataViewHasChart,
             _sdDataViewPlaceTree: _sdDataViewPlaceTree,
             _sdDataViewRowsTree: _sdDataViewRowsTree,
             _sdDataViewSampleText: _sdDataViewSampleText,

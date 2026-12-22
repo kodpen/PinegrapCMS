@@ -49,6 +49,9 @@
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
+- features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
+- features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
+- features-merged.md: Plan (owner 2026-12-22): the merging steps the six censuses of plan merge-candidates-census give: one search window and one list of record kinds, one task row, one file reader; SM, TM, FD steps
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
@@ -68,11 +71,11 @@
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
+- merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
-- panel-language-french.md: Plan (owner 2026-12-22): French as a panel language: a terms file (FR0), eight translating steps by shard (FR1-FR8) side by side, the step that offers it (FR9)
 - panel-language-german-top-up.md: Plan (2026-12-22): the German panel pack lacks 8,125 of 88,077 keys added since it was offered; one top-up step (DE10) before 2026.11.0 ships
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
@@ -81,10 +84,13 @@
 - pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
 - pinegrap-ai-claude-parity-steps-6.md: Steps PP20, PP4f and PP4g of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
 - pinegrap-ai-claude-parity-steps-7.md: Steps PP5e-PP5g of the plan pinegrap-ai-claude-parity: the Workspace writes the register still names after PP5c, cut by family into files, a task's rest, and notes with plans
+- pinegrap-ai-claude-parity-steps-8.md: Step PP21 of the plan pinegrap-ai-claude-parity: the assistant says how much of the day's AI tokens is left (the licence's counter), read from the figure the site keeps
+- pinegrap-ai-claude-parity-steps-9.md: Step PP22 of the plan pinegrap-ai-claude-parity: the assistant drafts a Send feedback message as a card under its answer, and the person sends it to Kodpen
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
-- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
+- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP22
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
+- pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
@@ -110,7 +116,7 @@
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round.md: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
-- template-shop-parts.md: Plan (2026-12-22): shop parts the templates lacked: a featured flag on a listing card, bundles in the catalog key, the reference line in product page starters; steps SP1-SP5
+- template-shop-parts.md: Plan (2026-12-22): parts the templates lacked: featured flag on a listing card, bundles in the catalog key, reference line in starters, sample ad region and queue place, two options; SP1-SP7
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

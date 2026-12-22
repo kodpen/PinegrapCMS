@@ -11,8 +11,10 @@
  * Every figure comes from parts.php ($florist, $bouquets, $occasions,
  * $sizes, $plans, $event_services, $zones, $slots, $seasons, $care,
  * $why_us, $figures, $testimonials), so a change made there reaches every
- * page here. No page here links a shop page: the template stands on a site
- * without the shop, and every bouquet is ordered through the order request.
+ * page here. The bouquets and the renewing subscriptions are the shop's own
+ * products, listed on the home, the bouquets and the subscriptions page while
+ * the shop is on (shop.php); without it each page keeps its words and its
+ * request, and no page here links a shop page.
  *
  * The home, the occasions, the subscriptions and the delivery page are
  * drawn as the designer's blocks draw them (Florist: Bouquet Hero, Card
@@ -211,7 +213,7 @@ $subscription_band = function ($header, $props = array()) use ($el, $span, $icon
         array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'stagger' => 120, 'distance' => 40));
     $children[] = $el('div', 'd-flex align-items-center justify-content-center gap-2 mt-4 small text-body-secondary text-center', lang('Note'), array(
         $icon('bi-info-circle'),
-        $span(lang('Subscriptions run for three months; we write before the end and you choose whether to go on.'), '', lang('Text')),
+        $span(lang('A subscription you ask us for runs for three months; we write before the end and you choose whether to go on.'), '', lang('Text')),
     ));
     return $el('section', 'py-5', lang('Florist Flower Subscription'), array($container($children)), $props);
 };
@@ -333,12 +335,6 @@ $zones_band = function () use ($el, $heading, $para, $span, $icon, $attr, $conta
 // The cards of the shared data, in their order.
 $why_tiles = array();
 foreach ($why_us as $w) $why_tiles[] = $feature_tile($w['icon'], $w['title'], $w['text']);
-$bouquet_cols = array();
-$featured_bouquet_cols = array();
-foreach ($bouquets as $key => $b) {
-    $bouquet_cols[] = $bouquet_card($key);
-    if ($b['featured']) $featured_bouquet_cols[] = $bouquet_card($key);
-}
 $occasion_cols = array();
 foreach (array_keys($occasions) as $key) $occasion_cols[] = $occasion_card($key);
 $event_cols = array();
@@ -358,15 +354,24 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Hand-tied bouquets delivered today, flower subscriptions and wedding flowers from a local florist.'),
     'tree'             => $page(array(
-        // The way in (Florist: Bouquet Hero), then the bouquets made this
-        // morning, the subscriptions (Florist: Flower Subscription) and the
+        // The way in (Florist: Bouquet Hero), why customers choose the
+        // florist, then the bouquets made this morning, the subscriptions (Florist: Flower Subscription) and the
         // card message (Florist: Card Message).
         $hero(),
+
+        $el('section', 'py-5', lang('Why Choose Us'), array(
+            $container(array(
+                $header_in(lang('Why customers choose us'), lang('Fresh, local and by hand'), lang('About Us'), '{{page:about}}'),
+                $rise($row($why_tiles, '4')),
+            )),
+        ), $searchable('fl-why-us', lang('fresh, same day, hand written card, guarantee, replacement'))),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Bouquets'), array(
             $container(array(
                 $header_in(lang('Made this morning'), lang('Our favourite bouquets'), lang('All bouquets'), '{{page:bouquets}}'),
-                $rise($row($featured_bouquet_cols, '4')),
+                $para(lang('Arranged by hand from the best stems of the morning. Choose one, or tell us what you have in mind and we arrange it for you.'), 'lead text-body-secondary mb-4'),
+                $rise($el('div', 'mb-4', lang('Favourite Bouquets'), array($widget('home_bouquets')))),
+                $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary px-4'),
             )),
         )),
 
@@ -385,17 +390,10 @@ $public_pages[] = array(
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Why Choose Us'), array(
-            $container(array(
-                $header_in(lang('Why customers choose us'), lang('Fresh, local and by hand'), lang('About Us'), '{{page:about}}'),
-                $rise($row($why_tiles, '4')),
-            )),
-        ), $searchable('fl-why-us', lang('fresh, same day, hand written card, guarantee, replacement'))),
-
         // What customers say: sample words for the florist to replace, and
         // beside them its own Google reviews, which show once Google
         // Reviews is set up under Site Settings.
-        $el('section', 'py-5', lang('Testimonials'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
                 $header_in(lang('Kind words'), lang('What customers say')),
                 $rise($row($testimonial_cols, '4')),
@@ -403,7 +401,7 @@ $public_pages[] = array(
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('From the Journal'), array(
+        $el('section', 'py-5', lang('From the Journal'), array(
             $container(array(
                 $header_in(lang('Flower Journal'), lang('Ideas and advice'), lang('All articles'), '{{page:blog}}'),
                 $widget('home_posts'),
@@ -434,7 +432,9 @@ $public_pages[] = array(
         $page_header(lang('Bouquets'), lang('Every bouquet is arranged by hand on the day it leaves, with the freshest stems of the morning.')),
         $el('section', 'py-5', lang('Bouquets'), array(
             $container(array(
-                $rise($row($bouquet_cols, '4')),
+                $para(lang('Choose a bouquet, or send an order request for a deluxe or grand size, a card message or a special wish.'), 'lead text-body-secondary mb-4'),
+                $rise($el('div', 'mb-4', lang('Bouquets'), array($widget('bouquet_catalog')))),
+                $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary px-4'),
                 $para(lang('Prices are for the regular size; the stems may change with the season, the look and colours stay.'), 'small text-body-secondary mt-4 mb-0'),
             )),
         ), $searchable('fl-bouquets', lang('flowers, roses, bunch, arrangement, price'))),
@@ -473,8 +473,8 @@ $public_pages[] = array(
 );
 
 // ── Subscriptions ───────────────────────────────────────────────────────
-// The plans (Florist: Flower Subscription), how a subscription goes and a
-// word for offices.
+// The plans (Florist: Flower Subscription), the renewing subscriptions the
+// shop sells, how a subscription goes and a word for offices.
 
 $public_pages[] = array(
     'key'              => 'subscriptions',
@@ -485,6 +485,8 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Flower Subscriptions'), lang('Fresh flowers on your table without a thought: choose how often, we choose the flowers.')),
         $subscription_band(null, $searchable('fl-plans', lang('subscription, weekly flowers, monthly flowers, price, plan'))),
+        // A section of its own, heading and all: left out without the shop.
+        $widget('renewing_subscriptions'),
         $steps_band('fl-subscription-steps', lang('Step by step'), lang('How a subscription works'), array(
             array(lang('Choose a plan'), lang('Weekly, every two weeks or monthly, for you or as a gift.')),
             array(lang('Tell us the day'), lang('Pick the weekday and the time; we deliver free in our areas.')),

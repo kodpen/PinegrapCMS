@@ -15,6 +15,7 @@ module: site_icon
 
 ## How does manifest_icon.php draw a size?
 - Imagick, else GD with the reader `pg_app_icon_gd_loader()` names (JPEG, PNG, GIF, WebP, BMP, and AVIF where PHP has it); a picture neither can read gives the shipped icon.
+- A photo with an EXIF orientation is turned before it is fitted, in both libraries (`pg_image_apply_imagick_orientation()`, `pg_image_apply_gd_orientation()`): a phone photo chosen as the icon was drawn on its side (found with #17554). The cache name ends in `|upright`, so icons drawn before are drawn again. GD asks `pg_image_ensure_memory()` first; a picture too large gives the shipped icon.
 - It draws into a copy of its own and moves it into `data/temp/app_icon/` when complete, so no request sends a half-written icon (cached a week).
 
 ## How is it tested?

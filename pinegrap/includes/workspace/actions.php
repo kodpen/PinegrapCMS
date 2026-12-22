@@ -3745,7 +3745,7 @@ function ws_handle_action($action, $request)
             ));
 
             return $result['ok']
-                ? ws_action_ok(array('approvals' => ws_task_approvals_detail($viewer, ws_task($task['id']))))
+                ? ws_action_ok(array('approvals' => ws_task_approvals_detail($viewer, ws_task($task['id'])), 'unsent' => implode(', ', $result['unsent'])))
                 : ws_action_error($result['error'], $result['field']);
 
         case 'ws_approval_guest_resend':
@@ -4318,6 +4318,14 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
+            // Sent for a task: refused before it is posted when the task
+            // could not take its tag (ws_task_files.php).
+            $task_refusal = ws_task_file_send_refusal($viewer, $request);
+
+            if ($task_refusal !== '') {
+                return ws_action_error($task_refusal);
+            }
+
             // The message it answers (a voice reply): one the API's upload
             // would take (ws_message_parent_check()). Any other - deleted or
             // cleared away while the recording ran - is left out and the
@@ -4419,6 +4427,14 @@ function ws_handle_action($action, $request)
 
             if (!is_array($channel)) {
                 return ws_action_error($channel);
+            }
+
+            // Sent for a task: refused before it is posted when the task
+            // could not take its tag (ws_task_files.php).
+            $task_refusal = ws_task_file_send_refusal($viewer, $request);
+
+            if ($task_refusal !== '') {
+                return ws_action_error($task_refusal);
             }
 
             // group: the message of a file sent before it in the same send,
@@ -6017,6 +6033,24 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
+            // Files just posted for the task: their tags go at the end of the
+            // description as it is stored now, so words somebody changed
+            // while the files were on their way stay.
+            if ($current && isset($request['add_files'])) {
+                $fields = array('description' => ws_task_files_tagged($current['description'], $request['add_files']));
+
+                if (mb_strlen($fields['description']) > 8000) {
+                    return ws_action_error(lang('The description is full: the file\'s tag does not fit.'), 'description');
+                }
+            }
+
+            // Files whose tags were taken out of the description leave the
+            // records the form still holds.
+            if ($current && !empty($request['files_out']) && isset($fields['refs']) && ws_task_work_ready()) {
+                $fields['refs'] = ws_task_refs_without_files($fields['refs'], $request['files_out'], (array) db_values("SELECT body FROM ws_task_notes
+                    WHERE task_id = '" . $task_id . "' AND deleted_at = 0 AND body LIKE '%<#file:%'"));
+            }
+
             // The repeat is checked before anything is written, and set once
             // the task is saved (ws_recurrence_save()).
             $recurrence = (array_key_exists('recurrence', $request) && function_exists('ws_recurrence_validate'))
@@ -6653,7 +6687,7 @@ function ws_handle_action($action, $request)
             return $roadmap ? ws_action_ok(array('roadmap' => $roadmap)) : ws_action_error(lang('This plan cannot be found.'));
 
         case 'ws_personal_plan_steps_save':
-            $result = ws_personal_plan_steps_save($viewer, (int) ($request['plan_id'] ?? 0), $request['steps'] ?? array());
+            $result = ws_personal_plan_steps_save($viewer, (int) ($request['plan_id'] ?? 0), $request['steps'] ?? array(), isset($request['known']) ? (array) $request['known'] : null);
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array('roadmap' => $result['roadmap']));
 
@@ -6683,7 +6717,7 @@ function ws_handle_action($action, $request)
 
         // The team's roadmap templates (roadmap_templates.php).
         case 'ws_roadmap_templates':
-            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer)));
+            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer, !empty($request['mine']))));
 
         case 'ws_roadmap_template_save':
             $result = ws_roadmap_template_save($viewer, (int) ($request['plan_id'] ?? 0), (int) ($request['template_id'] ?? 0));

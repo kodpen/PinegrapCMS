@@ -6,9 +6,10 @@
  * and out, My Account and its pages, the staff directory, the staff area
  * (the way to the cake orders, the class place requests, the wholesale
  * enquiries and the new baking classes, the Journal's article form with
- * its first articles, the directory's form), the account e-mails, and the widgets that draw them (the account bar's
- * login region and My Account included). Included after parts.php and
- * mail.php in the same scope; returns array('pages' => ..., 'widgets' => ...).
+ * its first articles, the map's places, the directory's form), the account
+ * e-mails, and the widgets that draw them (the account bar's login region
+ * and My Account included). Included after parts.php and mail.php in the
+ * same scope; returns array('pages' => ..., 'widgets' => ...).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The control panel's address for the staff area's button, and whether the
-// shop is on (the address book is a shop page).
+// shop is on (the address book and the favourites are shop pages).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
 $shop      = defined('ECOMMERCE') && ECOMMERCE;
 
@@ -133,6 +134,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-mortarboard', lang('Class Place Requests'), lang('Every request for a place in a baking class. Open one to confirm the place or offer another day.'), '{{page:staff_bookings}}'),
                     $staff_shortcut('bi-truck', lang('Wholesale Enquiries'), lang('Every wholesale enquiry from a café, a restaurant or a shop. Open one to arrange samples or open the account.'), '{{page:staff_enquiries}}'),
                     $staff_shortcut('bi-calendar-plus', lang('New Baking Class'), lang('Add a baking class with its level, length, places and price; it appears on the baking classes page at once.'), '{{page:class_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Each place is a card on the visit page, and a marker once the map is on.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the Journal; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory members see.'), '{{page:staff_entry}}'),
@@ -235,6 +237,16 @@ $account_pages[] = $staff_form_page('blog_new', lang('new-article'), lang('New A
         // The cover is the articles' share image (pg_cf_share_image_field_id()).
         'share_image_field'    => 'cover_image',
     ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the visit page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Bakery Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the visit page.'),
+        'confirmation_page_id' => '{{tab:visit}}',
+        'sample_records'       => $bakery['places'],
+    ));
 $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang('Add to the Staff Directory'),
     lang('Signed-in members see the directory from their account.'), 'staff_form',
     array(
@@ -305,7 +317,10 @@ $account_links = array(
 );
 $account_links[] = $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}');
 $account_links[] = $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url');
-if ($shop) $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+if ($shop) {
+    $account_links[] = $account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
+    $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+}
 $account_links[] = $account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $account_links[] = $account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
 $account_links[] = $account_link('bi-person-lines-fill', lang('Staff Directory'), '{{page:staff_directory}}');
@@ -561,6 +576,28 @@ $account_widgets = array(
             $field('bky-post-cover', lang('Cover Image'), pg_cf_with_role($file('bky-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('bky-post-content', lang('Content'), $textarea('bky-post-content', 'content', 14)),
             $submit(lang('Publish')),
+            $loop(array()),
+        )),
+    ),
+
+    // The staff's form for a place of the visit page's map.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('bky-place-name', lang('Name'), $input('bky-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('bky-place-phone', lang('Phone'), $input('bky-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('bky-place-address', lang('Address'), $input('bky-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('bky-place-hours', lang('Hours'), $input('bky-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('bky-place-lat', lang('Latitude'), $input('bky-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('bky-place-lng', lang('Longitude'), $input('bky-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('bky-place-way', lang('How to get here'), $textarea('bky-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
             $loop(array()),
         )),
     ),

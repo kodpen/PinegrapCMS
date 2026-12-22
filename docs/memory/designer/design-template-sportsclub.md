@@ -6,7 +6,7 @@ description: Sports Club template (pinegrap-sportsclub): teams as data, players,
 ## What does it ship?
 - Home (`home_fixtures`, `home_results`, `home_events`, `home_posts`, `google_reviews`), `teams` and one `team_<key>` per team, `club`, `ground`, `academy`, `sponsors`, `faq`; `squad` (`?team=`), `player`, `player_new`.
 - `fixtures` and `results` (`?team=`), `match`, `match_new`; `academy_register` (`?team=`), `registration_view`, `my_registrations` (lists trials too), `staff_registrations`; `trial` (`?team=`, `?position=`), `trial_view`, `staff_trials`; `privacy`, `email_reply`; `events` (`?kind=`), `event`, `event_new`; `sponsor_enquiry` (`?package=`), `staff_sponsors`; the shop pages and `members`; the standard pages with Club News, account and staff pages. The full list is `_test_sp_page_keys()`.
-- Catalog: Kit (shipped), Season Tickets (`shippable => false`), Memberships (`membership_days`, open the `members` folder, access `membership`). Only the shop pages and `address_book` carry `requires => ecommerce`; shared parts and record pages never link them.
+- Catalog: Kit (shipped), Season Tickets (`shippable => false`), Memberships (`membership_days`, open the `members` folder, access `membership`). Only the shop pages and `address_book` carry `requires => ecommerce`; the footer links Club Kit with the shop on.
 - Shared: account_bar, notice, header, footer, staff_bar, join_band, email_header/footer. Order 113, icon `bi-trophy`, palette and look: [[design-template-sportsclub-theme]]. Contact group `newsletter`.
 
 ## Why a main file plus a folder?
@@ -17,7 +17,7 @@ description: Sports Club template (pinegrap-sportsclub): teams as data, players,
 - Teams are fixed data; players a collection (team, position, shirt number, photo, office `featured`).
 - Matches: pick lists, a date written from today on opening (`$match_on()`), score as words, report; `fixtures` from today, `results` before.
 - An academy registration and a trial request are requests, never enrolments: `_cf.url_param` choices, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view, My Registrations and the staff lists. The sponsorship enquiry has the staff list only.
-- Not built: league tables, live scores, player statistics, seat maps, match-day ticket sales, fee payments. 2.1.0's `book_online`, `calendar`, reviews: [[design-template-sportsclub-refresh]].
+- Not built: league tables, live scores, player statistics, seat maps, match-day ticket sales, fee payments. 2.1.0: [[design-template-sportsclub-refresh]]; 2.2.0: [[design-template-sportsclub-map-favourites]].
 
 ## What is the psp- look?
 - `psp-brand`, `psp-display` (condensed capitals), `psp-eyebrow`, `psp-score` (tabular figures for scores and shirt numbers), `psp-crest`, `psp-lift` (still under reduced motion); Barlow Condensed headings, Inter body. Field ids `sp-`. No fixed date in the sample; no `opacity-*` on text.

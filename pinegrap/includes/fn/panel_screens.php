@@ -22,9 +22,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // pg_panel_search_chip_gates() over the viewer's rights, the ones that need
 // a query read once and only for role 3, plus content_review (the Content
 // review screen is set up and the viewer opens folders). The search box and
-// the guide's panel topic (includes/fn/agent_guide_panel.php) read it.
+// the guide's panel topic (includes/fn/agent_guide_panel.php) read it. A
+// user with no role opens nothing, not even the help: read as a number, a
+// missing role would be 0, the administrator's.
 function pg_panel_search_viewer_gates($user)
 {
+    if (!is_numeric($user['role'] ?? null)) {
+        return array_fill_keys(array_keys(pg_panel_search_chip_gates(array())), false) + array('content_review' => false);
+    }
+
     $role = (int) $user['role'];
 
     $gate = pg_panel_search_chip_gates(array(

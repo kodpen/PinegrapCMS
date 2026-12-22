@@ -32,6 +32,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_FORWARD_MAX', 20);
 
 /**
+ * The most copies one forward carries, those of a forward sent on included:
+ * 20 chosen, one of them a full forward with words of its own.
+ */
+define('WS_FORWARD_COPIES_MAX', 40);
+
+/**
  * Has the database the answers to several and the forwards (2026.4.5,
  * 5.87)?
  *
@@ -132,6 +138,67 @@ function ws_forward_pick($viewer, $message_ids)
 }
 
 /**
+ * The copies a forward of these messages carries, in their order, each as a
+ * ws_message_forwards row: the message itself when it has words or a file,
+ * then the copies it carries when it is a forward too, as they are kept
+ * there. Without them a forward sent on arrived with nothing in it. Pure.
+ *
+ * @param array[] $rows    ws_messages rows (ws_forward_pick())
+ * @param array[] $carried message id => its ws_message_forwards rows
+ * @return array[] source_message_id, source_channel_id, source_sender_kind,
+ *                 source_sender_id, source_created_at, body, file_name
+ */
+function ws_forward_copies($rows, $carried)
+{
+    $keys = array_flip(array('source_message_id', 'source_channel_id', 'source_sender_kind', 'source_sender_id', 'source_created_at', 'body', 'file_name'));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $inner = (array) ($carried[(int) $row['id']] ?? array());
+
+        if (empty($inner) || (trim((string) $row['body']) !== '') || ((string) $row['file_name'] !== '')) {
+            $out[] = array(
+                'source_message_id'  => (int) $row['id'],
+                'source_channel_id'  => (int) $row['channel_id'],
+                'source_sender_kind' => (string) $row['sender_kind'],
+                'source_sender_id'   => (int) $row['sender_id'],
+                'source_created_at'  => (int) $row['created_at'],
+                'body'               => (string) $row['body'],
+                'file_name'          => (string) $row['file_name'],
+            );
+        }
+
+        foreach ($inner as $copy) {
+            $out[] = array_intersect_key($copy, $keys);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The copies each of these messages carries, as they are kept.
+ *
+ * @param array[] $rows ws_messages rows
+ * @return array[] message id => ws_message_forwards rows, in their order
+ */
+function ws_forward_carried($rows)
+{
+    $ids = array_map(function ($row) { return (int) $row['id']; }, (array) $rows);
+    $out = array();
+
+    if (empty($ids)) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_message_forwards WHERE message_id IN (" . implode(',', $ids) . ") ORDER BY message_id, position") as $row) {
+        $out[(int) $row['message_id']][] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * Keeps the other messages an answer answers.
  *
  * @param int   $message_id
@@ -153,6 +220,23 @@ function ws_message_quotes_store($message_id, $quoted_ids)
         db("INSERT IGNORE INTO ws_message_quotes (message_id, quoted_id, position)
             VALUES ('" . (int) $message_id . "', '" . $quoted_id . "', '" . (++$position) . "')");
     }
+}
+
+/**
+ * A message deleted for everyone takes what it carried with it: the copies
+ * of a forward, which hold other people's words in full, and the list of the
+ * messages an answer answered. ws_message_delete() empties its text only.
+ *
+ * @param int $message_id
+ */
+function ws_forward_message_deleted($message_id)
+{
+    if (!ws_forwards_ready()) {
+        return;
+    }
+
+    db("DELETE FROM ws_message_forwards WHERE message_id = '" . (int) $message_id . "'");
+    db("DELETE FROM ws_message_quotes WHERE message_id = '" . (int) $message_id . "'");
 }
 
 /**
@@ -182,12 +266,14 @@ function ws_message_quotes_map($viewer, $message_ids)
     }
 
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $links));
+    $answers = ws_forward_answers(array_column($links, 'quoted_id'));
     $out = array();
 
     foreach ($links as $row) {
         $deleted = ($row['body'] === null) || ((int) $row['deleted_at'] > 0);
-        $sender = ws_forward_sender($row['sender_kind'], $row['sender_id'], $people);
-        $text = $deleted ? '' : ws_plain_excerpt($viewer, (string) $row['body'], 90);
+        $words = ws_forward_words($answers, $row['quoted_id'], $row['sender_kind'], $row['sender_id'], $row['body'], $people);
+        $sender = $words['sender'];
+        $text = $deleted ? '' : ws_plain_excerpt($viewer, $words['text'], 90);
 
         $out[(int) $row['message_id']][] = array(
             'id'      => (int) $row['quoted_id'],
@@ -219,6 +305,16 @@ function ws_forward_send_options($count, $options)
 }
 
 /**
+ * What a forward of too many copies is refused with.
+ *
+ * @return string
+ */
+function ws_forward_copies_refusal()
+{
+    return lang(array('string' => 'A forward carries at most {var:1} messages, with the ones inside forwarded messages counted.', 'vars' => WS_FORWARD_COPIES_MAX));
+}
+
+/**
  * Everything a forward to a channel is checked against before anything is
  * written, shared by the panel and the external API (its dry run included):
  * the messages, the channel they go to and the words above them.
@@ -228,12 +324,12 @@ function ws_forward_send_options($count, $options)
  * @param array  $target  the channel it goes to
  * @param string $comment
  * @param array  $options app_id: the application it is written as, 0 for the person
- * @return array ok, error, field (message_ids | channel | text), rows, channel (the one they come from)
+ * @return array ok, error, field (message_ids | channel | text), rows, copies (ws_forward_copies()), channel (the one they come from)
  */
 function ws_forward_to_channel_check($viewer, $message_ids, $target, $comment = '', $options = array())
 {
     $fail = function ($error, $field) {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'rows' => array(), 'channel' => null);
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'rows' => array(), 'copies' => array(), 'channel' => null);
     };
 
     if (!ws_forwards_ready()) {
@@ -244,6 +340,12 @@ function ws_forward_to_channel_check($viewer, $message_ids, $target, $comment = 
 
     if (!$picked['ok']) {
         return $fail($picked['error'], 'message_ids');
+    }
+
+    $copies = ws_forward_copies($picked['rows'], ws_forward_carried($picked['rows']));
+
+    if (count($copies) > WS_FORWARD_COPIES_MAX) {
+        return $fail(ws_forward_copies_refusal(), 'message_ids');
     }
 
     if (!is_array($target) || !ws_can_post_channel($viewer, $target) || ((int) $target['archived_at'] > 0)) {
@@ -261,13 +363,13 @@ function ws_forward_to_channel_check($viewer, $message_ids, $target, $comment = 
         return $fail(lang('Messages cannot be forwarded into a room with a guest.'), 'channel');
     }
 
-    $checked = ws_message_send_check($viewer, $target, (string) $comment, ws_forward_send_options(count($picked['rows']), $options));
+    $checked = ws_message_send_check($viewer, $target, (string) $comment, ws_forward_send_options(count($copies), $options));
 
     if (!$checked['ok']) {
         return $fail($checked['error'], 'text');
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'rows' => $picked['rows'], 'channel' => $picked['channel']);
+    return array('ok' => true, 'error' => '', 'field' => '', 'rows' => $picked['rows'], 'copies' => $copies, 'channel' => $picked['channel']);
 }
 
 /**
@@ -289,7 +391,7 @@ function ws_forward_to_channel($viewer, $message_ids, $target, $comment = '', $o
         return array('ok' => false, 'error' => $picked['error'], 'message_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $target, (string) $comment, ws_forward_send_options(count($picked['rows']), $options));
+    $sent = ws_message_send($viewer, $target, (string) $comment, ws_forward_send_options(count($picked['copies']), $options));
 
     if (!$sent['ok']) {
         return array('ok' => false, 'error' => $sent['error'], 'message_id' => 0);
@@ -297,12 +399,12 @@ function ws_forward_to_channel($viewer, $message_ids, $target, $comment = '', $o
 
     $position = 0;
 
-    foreach ($picked['rows'] as $row) {
+    foreach ($picked['copies'] as $copy) {
         db("INSERT INTO ws_message_forwards (message_id, position, source_message_id, source_channel_id, source_sender_kind, source_sender_id,
                 source_created_at, body, file_name)
-            VALUES ('" . (int) $sent['message_id'] . "', '" . (++$position) . "', '" . (int) $row['id'] . "', '" . (int) $row['channel_id'] . "',
-                '" . e($row['sender_kind']) . "', '" . (int) $row['sender_id'] . "', '" . (int) $row['created_at'] . "',
-                '" . e((string) $row['body']) . "', '" . e((string) $row['file_name']) . "')");
+            VALUES ('" . (int) $sent['message_id'] . "', '" . (++$position) . "', '" . (int) $copy['source_message_id'] . "', '" . (int) $copy['source_channel_id'] . "',
+                '" . e($copy['source_sender_kind']) . "', '" . (int) $copy['source_sender_id'] . "', '" . (int) $copy['source_created_at'] . "',
+                '" . e((string) $copy['body']) . "', '" . e((string) $copy['file_name']) . "')");
     }
 
     // A message that carries the forwards: its cards come with it, so the
@@ -332,13 +434,13 @@ function ws_forward_to_channel($viewer, $message_ids, $target, $comment = '', $o
  * @param int[]  $message_ids
  * @param int    $note_id 0 for a new note
  * @param string $comment
- * @return array ok, error, field (message_ids | note_id | ''), rows, channel
+ * @return array ok, error, field (message_ids | note_id | ''), rows, copies, channel
  *               (the one they come from), data (for ws_note_save()), conflict
  */
 function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment = '')
 {
     $fail = function ($error, $field, $conflict = false) {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'rows' => array(), 'channel' => null, 'data' => array(), 'conflict' => $conflict);
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'rows' => array(), 'copies' => array(), 'channel' => null, 'data' => array(), 'conflict' => $conflict);
     };
 
     if (!function_exists('ws_note_save') || !ws_notes_ready()) {
@@ -351,20 +453,38 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
         return $fail($picked['error'], 'message_ids');
     }
 
-    $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $picked['rows']));
+    $copies = ws_forward_copies($picked['rows'], ws_forwards_ready() ? ws_forward_carried($picked['rows']) : array());
+
+    if (count($copies) > WS_FORWARD_COPIES_MAX) {
+        return $fail(ws_forward_copies_refusal(), 'message_ids');
+    }
+
+    $people = ws_people(array_map(function ($copy) { return ($copy['source_sender_kind'] === 'user') ? (int) $copy['source_sender_id'] : 0; }, $copies));
+    $answers = ws_forward_answers(array_column($copies, 'source_message_id'));
+    $places = array((int) $picked['channel']['id'] => ' · ' . ws_forward_place($picked['channel']));
     $parts = array();
 
     if (trim((string) $comment) !== '') {
         $parts[] = trim((string) $comment);
     }
 
-    foreach ($picked['rows'] as $row) {
-        $sender = ws_forward_sender($row['sender_kind'], $row['sender_id'], $people);
-        $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . date('d.m.Y H:i', (int) $row['created_at']) . ' · #' . $picked['channel']['name'];
-        $text = trim((string) $row['body']);
+    foreach ($copies as $copy) {
+        $place = (int) $copy['source_channel_id'];
 
-        if ((string) $row['file_name'] !== '') {
-            $text .= (($text !== '') ? "\n" : '') . '📎 ' . $row['file_name'];
+        // A copy a forward brought from a channel the person cannot open
+        // goes without its name.
+        if (!isset($places[$place])) {
+            $channel = ws_channel($place);
+            $places[$place] = ($channel && ws_can_read_channel($viewer, $channel)) ? ' · ' . ws_forward_place($channel) : '';
+        }
+
+        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        $sender = $words['sender'];
+        $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . date('d.m.Y H:i', (int) $copy['source_created_at']) . $places[$place];
+        $text = trim($words['text']);
+
+        if ((string) $copy['file_name'] !== '') {
+            $text .= (($text !== '') ? "\n" : '') . '📎 ' . $copy['file_name'];
         }
 
         $parts[] = $head . "\n" . $text;
@@ -384,7 +504,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
         $data = array('note_id' => $note_id, 'body' => (($body !== '') ? $body . "\n\n---\n\n" : '') . $block);
     } else {
         $data = array(
-            'title' => lang(array('string' => 'From #{var:1}', 'vars' => $picked['channel']['name'])),
+            'title' => ws_forward_note_title($picked['channel']),
             'body'  => $block,
         );
     }
@@ -395,7 +515,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
         return $fail($checked['error'], 'note_id', !empty($checked['conflict']));
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'rows' => $picked['rows'], 'channel' => $picked['channel'], 'data' => $data, 'conflict' => false);
+    return array('ok' => true, 'error' => '', 'field' => '', 'rows' => $picked['rows'], 'copies' => $copies, 'channel' => $picked['channel'], 'data' => $data, 'conflict' => false);
 }
 
 /**
@@ -461,6 +581,7 @@ function ws_message_forwards_map($viewer, $message_ids)
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
+    $answers = ws_forward_answers(array_column($rows, 'source_message_id'));
     $readable = array();
     $out = array();
 
@@ -473,19 +594,19 @@ function ws_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id];
-        $sender = ws_forward_sender($row['source_sender_kind'], $row['source_sender_id'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
         $open = $channel && ((int) db_value("SELECT deleted_at FROM ws_messages WHERE id = '" . (int) $row['source_message_id'] . "'") === 0);
 
         $out[(int) $row['message_id']][] = array(
             'source_id' => (int) $row['source_message_id'],
             'channel'   => $channel ? array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'kind' => (string) $channel['kind']) : null,
             'can_open'  => $open,
-            'sender'    => $sender,
+            'sender'    => $words['sender'],
             'time'      => ws_time_label($row['source_created_at']),
             // A guest's words with the few marks a guest may use, as the
             // panel draws them where they were written (messages.php).
             'html'      => (($row['source_sender_kind'] === 'guest') && function_exists('ws_guest_render'))
-                ? ws_guest_render((string) $row['body']) : ws_render_body((string) $row['body'], $refs),
+                ? ws_guest_render((string) $row['body']) : ws_render_body($words['text'], $refs),
             'file_name' => (string) $row['file_name'],
         );
     }
@@ -516,6 +637,80 @@ function ws_forward_sender($kind, $id, $people)
 }
 
 /**
+ * How a note names where a message it takes was written: a channel's #name;
+ * a direct message and a talk with an assistant have no name of their own
+ * and are named by their kind. Pure but for lang().
+ *
+ * @param array $channel ws_channels row
+ * @return string
+ */
+function ws_forward_place($channel)
+{
+    switch ((string) ($channel['kind'] ?? '')) {
+        case 'direct':
+            return lang('Direct message');
+
+        case 'assistant':
+            return lang('Talk with an assistant');
+    }
+
+    return '#' . $channel['name'];
+}
+
+/**
+ * The title of a new note made of forwarded messages. Pure but for lang().
+ *
+ * @param array $channel the ws_channels row they come from
+ * @return string
+ */
+function ws_forward_note_title($channel)
+{
+    switch ((string) ($channel['kind'] ?? '')) {
+        case 'direct':
+            return lang('From a direct message');
+
+        case 'assistant':
+            return lang('From a talk with an assistant');
+    }
+
+    return lang(array('string' => 'From #{var:1}', 'vars' => $channel['name']));
+}
+
+/**
+ * Who wrote a message that was forwarded or quoted, with its words as the
+ * channel shows them. An MCP agent's answer is kept in the name of the
+ * person who asked, under a line naming the tool: it reads as the agent's,
+ * without that line, as in its channel (mcp_agent.php).
+ *
+ * @param array[] $answers ws_forward_answers()
+ * @param int     $id      the source message
+ * @param string  $kind    user | app | guest
+ * @param int     $sender_id
+ * @param string  $body
+ * @param array   $people  ws_people() of the people among them
+ * @return array sender (array or null), text
+ */
+function ws_forward_words($answers, $id, $kind, $sender_id, $body, $people)
+{
+    if (($kind === 'user') && isset($answers[(int) $id])) {
+        return ws_mcp_agent_answer_view($answers[(int) $id], (string) $body);
+    }
+
+    return array('sender' => ws_forward_sender($kind, $sender_id, $people), 'text' => (string) $body);
+}
+
+/**
+ * Which of these messages are MCP agents' answers, for ws_forward_words().
+ *
+ * @param int[] $message_ids
+ * @return array[] message id => the request it answers
+ */
+function ws_forward_answers($message_ids)
+{
+    return function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($message_ids) : array();
+}
+
+/**
  * The words the screen needs for choosing messages together.
  *
  * @return array
@@ -538,6 +733,7 @@ function ws_forward_js_strings()
         'fwd_to'           => lang('To the channel'),
         'fwd_comment'      => lang('A few words above them (optional)'),
         'fwd_private'      => lang('These messages are from a private channel. Whoever reads the channel you forward them to reads them too.'),
+        'fwd_private_talk' => lang('Others cannot read these messages where they were written. Whoever reads the channel you forward them to reads them too.'),
         'fwd_sent'         => lang('The messages are forwarded.'),
         'fwd_note_title'   => lang('Into a note'),
         'fwd_note_new'     => lang('A new note'),
@@ -545,6 +741,8 @@ function ws_forward_js_strings()
         'fwd_note_done'    => lang('The messages are in the note.'),
         'fwd_open_note'    => lang('Open the note'),
         'fwd_from'         => ws_js_template('Forwarded from #{var:1}', 1),
+        'fwd_from_direct'  => lang('Forwarded from a direct message'),
+        'fwd_from_talk'    => lang('Forwarded from a talk with an assistant'),
         'fwd_from_hidden'  => lang('Forwarded from a channel you cannot open'),
         'fwd_open'         => lang('Open the original'),
         'fwd_file'         => lang('The file stays in the channel it was sent in.'),

@@ -14,7 +14,7 @@ module: pick_waves
 - CSRF: Make, Delete and Close go through `validate_token_field()`; the tick's `ajax=1` post checks the session token with `hash_equals()`. The preview is a read-only GET.
 - Escaping: every name, code, shelf, option, order number and wave name passes `h()`; the wave heading escapes the staff name. No untranslated text.
 - One open wave per address: Make runs under `GET_LOCK`, and `in_wave` reads open waves only; a repeat click on "Make the wave" finds nothing left and makes no second wave.
-- Cancelled orders leave the wave before its list, print or API read (`pg_pick_wave_fresh()`); an order not complete/exported or unpaid never waits.
+- Cancelled orders leave the wave before its list, print or API read (`pg_pick_wave_fresh()`); an order not complete/exported, or still waiting for its payment (`cash-on-delivery-pick-pack.md`), never waits.
 - A tick stores keys, not stock: a repeat or reload changes no stock. A closed wave refuses a tick.
 - Array or missing `id` finds no wave (404), no PHP 8 warning; print view is light, escapes all, skips cancelled orders.
 - A failed query inside `db()` stops the request (`pg_db_run()`), so the Make inserts need no `false` check.

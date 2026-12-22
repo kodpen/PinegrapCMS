@@ -6184,7 +6184,9 @@ body.toolbar {
   color: var(--pg-on-accent-fill);
   background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
 }
-.pg-assistant-me a {
+/* The card of a lone record tag stands on its own surface and keeps its
+   own ink. */
+.pg-assistant-me a:not(.ws-tag-card-head) {
   color: inherit;
 }
 /* The file a line carries, by name, under its words. */
@@ -6655,8 +6657,11 @@ body.toolbar {
 }
 /* Under an answer (pg_assistant_cards.js): the work list, a proposal's
    card, the link buttons; and the writing box's assistant picker. */
+/* minmax(0, 1fr): the one column is as wide as the box, never as its
+   longest unbroken name. */
 .pg-assistant-steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   padding: 8px 10px;
@@ -6718,6 +6723,7 @@ body.toolbar {
 }
 .pg-assistant-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin-top: 10px;
   padding: 12px;
@@ -6730,6 +6736,10 @@ body.toolbar {
   margin-bottom: 4px;
   font-size: var(--pg-text-2);
   font-weight: var(--pg-weight-strong);
+  overflow-wrap: anywhere;
+}
+.pg-assistant-card-title > span {
+  min-width: 0;
 }
 .pg-assistant-card-row {
   overflow-wrap: anywhere;
@@ -6857,6 +6867,23 @@ body.toolbar {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
+}
+/* A record's name longer than the line is cut; the title holds it whole,
+   and with the keyboard's focus it wraps in place. */
+.pg-assistant-links > .pg-button {
+  max-width: 100%;
+}
+.pg-assistant-links > .pg-button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+.pg-assistant-links > .pg-button:focus-visible {
+  height: auto;
+  min-height: 28px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pg-assistant-compare td,
 .pg-assistant-compare th {
@@ -20979,8 +21006,19 @@ html[data-bs-theme="dark"] .ws-hl {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A line through the words around a tag does not reach into its box. */
+del .ws-chip > span {
+  text-decoration: line-through;
+}
 a.ws-chip:hover {
   background: color-mix(in srgb, var(--pg-primary) 22%, transparent);
+}
+/* A name cut at the line's end is read whole with the keyboard's focus:
+   it wraps in place. The radius is the pill's on one line. */
+a.ws-chip:focus-visible {
+  border-radius: .75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ws-chip-user,
 .ws-chip-dept {
@@ -29987,9 +30025,19 @@ button.ws-cal-more {
   gap: 8px;
   margin-top: 8px;
 }
-.ws-roadmap-keep .form-control {
+.ws-roadmap-keep .pg-input {
   flex: 1 1 auto;
   min-width: 0;
+}
+/* On a phone the select has a row of its own, or the title of the template
+   to be replaced is cut away beside the two buttons. */
+@media (max-width: 575.98px) {
+  .ws-roadmap-keep {
+    flex-wrap: wrap;
+  }
+  .ws-roadmap-keep .pg-input {
+    flex-basis: 100%;
+  }
 }
 .ws-roadmap-count {
   margin-left: 4px;
@@ -35040,7 +35088,7 @@ a.ws-form-card-head:hover span {
     margin-top: .15rem;
     padding: .5rem .7rem .5rem calc(.7rem + 2px);
     border: 1px solid var(--pg-border-color);
-    border-radius: var(--ws-radius-sm);
+    border-radius: var(--ws-radius-sm, var(--pg-radius-sm));
     background: var(--pg-bg-body);
     font-size: .8125rem;
 }
@@ -35071,6 +35119,11 @@ a.ws-form-card-head:hover span {
 }
 a.ws-tag-card-head:hover span {
     text-decoration: underline;
+}
+/* A cut name is read whole with the keyboard's focus. */
+a.ws-tag-card-head:focus-visible span {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 .ws-tag-card-status {
     flex-shrink: 0;

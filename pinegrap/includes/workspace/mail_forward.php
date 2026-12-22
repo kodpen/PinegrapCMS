@@ -240,7 +240,7 @@ function ws_mail_forward_files_of($rows)
         if ($file) {
             $out[] = array(
                 'id'   => (int) $file['id'],
-                'name' => ((string) $row['file_name'] !== '') ? (string) $row['file_name'] : (string) $file['name'],
+                'name' => ((string) $row['file_name'] !== '') ? (string) $row['file_name'] : pg_row_own_name((string) $file['name'], (int) $file['id']),
                 'size' => (int) $file['size'],
             );
         }

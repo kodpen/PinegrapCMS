@@ -161,6 +161,7 @@ function test_workspace_ai_site_records_campaign_line()
 	pg_assert_same('campaign', $line['type']);
 	pg_assert_same('manual', $line['campaign_type']);
 	pg_assert_true(!isset($line['bcc']) && !isset($line['from_email']), 'a search line is short');
+	pg_assert_same('spring', ws_record_site_campaign_line(array('page_id' => 12, 'page_name' => 'pgbin_12_spring'), false)['page_name'], 'a page in the Recycle Bin, under its own name');
 	pg_assert_true(!isset(ws_record_site_campaign_line(array('bcc' => 'x@example.com'), false)['bcc']), 'no bcc address');
 }
 

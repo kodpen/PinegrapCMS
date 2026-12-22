@@ -1178,13 +1178,13 @@ function erp_api_invoices_document($params)
 {
     $row = erp_api_invoice_row((int) $params['id']);
 
-    $html = erp_invoice_html((int) $row['id']);
-
-    if ($html === false) {
-        api_fail_not_found(lang('Invoice'));
+    // The supplier's document is the invoice: the sales layout would show the
+    // store as its seller (get_erp_invoice_pdf.php).
+    if (!erp_archive_keeps_rendering((string) $row['direction'])) {
+        api_fail(404, 'not_found', lang('A purchase invoice has no document of the store\'s own; the supplier\'s document is the invoice.'));
     }
 
-    $pdf = erp_invoice_pdf($html);
+    $pdf = erp_archive_pdf('invoice', (int) $row['id'], (string) $row['status']);
 
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
@@ -1793,19 +1793,13 @@ function erp_api_waybill_answer($waybill_id, $status = 200)
 
 function erp_api_waybills_document($params)
 {
-    $row = db_item("SELECT id, full_number FROM erp_waybills WHERE id = '" . (int) $params['id'] . "' AND status <> 'draft' LIMIT 1");
+    $row = db_item("SELECT id, full_number, status FROM erp_waybills WHERE id = '" . (int) $params['id'] . "' AND status <> 'draft' LIMIT 1");
 
     if (!is_array($row)) {
         api_fail_not_found(lang('Delivery Note'));
     }
 
-    $html = erp_waybill_html((int) $row['id']);
-
-    if ($html === false) {
-        api_fail_not_found(lang('Delivery Note'));
-    }
-
-    $pdf = erp_invoice_pdf($html);
+    $pdf = erp_archive_pdf('waybill', (int) $row['id'], (string) $row['status']);
 
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
@@ -2707,7 +2701,7 @@ function erp_api_quote_signature_present($quote, $signature)
     return array(
         'signer_name' => (string) $signature['signer_name'],
         'signed_at' => api_time($signature['signed_at']),
-        'document_changed' => (erp_signature_document_matches($signature, erp_signature_document_hash_quote($quote)) === false),
+        'document_changed' => (erp_signature_document_matches($signature, $quote) === false),
         'seal_valid' => erp_signature_verify($signature),
     );
 }

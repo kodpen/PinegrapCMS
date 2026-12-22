@@ -6,12 +6,14 @@
  * (the Kit, Season Tickets and Membership groups, a product for each item
  * of $kit, $season_tickets and $memberships), the kit shop, the season
  * tickets and the membership pages, the product page with its reviews and
- * stars, the cart, checkout and order pages, the order receipt e-mail, and the members' page in the membership
- * folder. Included after parts.php and mail.php in the same scope; returns
+ * stars, the Favourites page of the kit kept with the hearts, the cart,
+ * checkout and order pages, the order receipt e-mail, and the members'
+ * page in the membership folder. Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every shop page and widget needs the shop: the shared parts never link
- * them, so a site without the shop has none of them and no dead link.
+ * Every shop page and widget needs the shop: the footer links the kit shop
+ * and Favourites only while it is on, so a site without the shop has none of
+ * them and no dead link.
  *
  * Kit is shipped. A season ticket is not (shippable => false): the cart
  * goes to checkout without a shipping step and the ticket is the order. A
@@ -182,6 +184,14 @@ $shop_pages[] = array_merge($sh_page('product', lang('product-detail'), lang('Pr
         ), array('id' => 'reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     ), false),
 ));
+// Favourites: the kit saved with the hearts of the kit shop and the product
+// page. Every visitor can open it: one who is not signed in keeps the list
+// in this browser until they sign in, and the footer's link is their way in.
+$shop_pages[] = array_merge($sh_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array(
+    'tree' => $page(array(
+        $el('section', '', lang('Favourites'), array($widget('wishlist')), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+));
 $shop_pages[] = $sh_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $sh_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $sh_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -256,11 +266,26 @@ $sh_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
+// The heart in the corner of a kit card, above the card's stretched link:
+// the listing marks it with the card's product and draws it hidden, the
+// page's script shows it, filled for kit the visitor saved.
+$sh_heart = function () use ($el, $span, $attr, $sh_button) {
+    $node = $sh_button('', 'primary', 'position-absolute top-0 end-0 m-4 z-2',
+        array('btnType' => 'button', 'size' => 'sm', 'outline' => true, 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
+    $node['children'] = array(
+        $el('i', 'bi bi-heart', '', array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $span(lang('Add to favourites'), 'visually-hidden', lang('Screen Reader Text')),
+    );
+    return $node;
+};
+
 // A product's card of a listing: its icon, its name (the link to its
-// page), its price and Add to cart. $title and $price are the sample.
-$sh_card = function ($icon_name, $title, $price) use ($el, $link, $span, $col, $bind, $icon_tile, $sh_button) {
+// page), its price, the reference price line a reduced price asks for, and
+// Add to cart; $heart adds the favourite heart. $title and $price are the
+// sample.
+$sh_card = function ($icon_name, $title, $price, $heart = false) use ($el, $link, $span, $col, $bind, $icon_tile, $sh_button, $sh_heart) {
     return $col(array(
-        $el('article', 'card h-100 shadow-sm psp-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Product Card'), array_merge($heart ? array($sh_heart()) : array(), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $el('h3', 'psp-display h5 mb-2 position-static', lang('Product Name'), array(
@@ -268,12 +293,18 @@ $sh_card = function ($icon_name, $title, $price) use ($el, $link, $span, $col, $
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $sh_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
-        )),
+        ))),
     ), '6', '4');
 };
 
@@ -310,7 +341,7 @@ $sh_total_row = function ($name, $label, $token, $flag = '', $class = '', $style
 
 $shop_widgets = array(
     'kit_catalog'           => $sh_listing('kit_shop', 'kit', lang('No kit on sale right now. Ask at the clubhouse on a match day.'),
-        $sh_card($kit['home']['icon'], $kit['home']['title'], $money($kit['home']['price']))),
+        $sh_card($kit['home']['icon'], $kit['home']['title'], $money($kit['home']['price']), true)),
     'season_ticket_catalog' => $sh_listing('season_tickets', 'season_tickets', lang('No season tickets on sale right now. Pay at the gate on the day.'),
         $sh_card('bi-ticket-perforated', $season_tickets['adult']['title'], $season_price($season_tickets['adult']['price']))),
     'membership_catalog'    => $sh_listing('membership', 'memberships', lang('No memberships on sale right now. Ask the club how to join.'),
@@ -369,6 +400,19 @@ $shop_widgets = array(
             'reply'     => true,
             'watch'     => false,
         )),
+    ),
+    // The visitor's saved kit, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:kit_shop}}',
+        ),
+        'tree'     => 'starter',
     ),
     'cart' => array(
         'page'     => 'cart',

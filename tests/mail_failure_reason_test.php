@@ -75,7 +75,7 @@ function test_mail_failure_marked_on_the_named_field()
 {
 	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	pg_assert_true(strpos($invoice, "mark_error('mail_to', h(\$sent['error']))") === false, 'edit_erp_invoice.php marks every failure on To');
-	pg_assert_true(strpos($invoice, "mark_error(\$sent['field'], h(\$sent['error']))") !== false, 'edit_erp_invoice.php uses the field the sender names');
+	pg_assert_true(strpos($invoice, "'field' => (string) (\$sent['field'] ?? '')") !== false, 'edit_erp_invoice.php uses the field the sender names');
 
 	$letter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_reconciliation.php');
 	pg_assert_true(strpos($letter, "mark_error('to', \$result['error'])") === false, 'erp_reconciliation.php marks every failure on To, unescaped');

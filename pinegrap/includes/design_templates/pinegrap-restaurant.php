@@ -42,7 +42,9 @@
  * The getting-here page shows the restaurant's places (the Restaurant
  * Places collection) as cards with a search box, on a map once the Maps
  * feature is on. Publish switches on what the template needs ('features'):
- * the forms, the shop and the map.
+ * the forms, the shop, the map and the calendars. The events calendar shows
+ * the site's Calendars by the month; Publish puts the sample events there
+ * while the site has none to come ('events').
  *
  * A dish and an event are records of the Menu and Events forms,
  * collections: the staff add one on the new dish or new event page and
@@ -231,11 +233,19 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '2.0.2',
+    'version'     => '2.1.0',
     // Switched on at the first Publish where they are off: the forms the
     // reservation, private dining and contact pages are, the shop the gift
-    // cards are sold in, and the map of the getting-here page.
-    'features'    => array('forms', 'commerce', 'maps'),
+    // cards are sold in, the map of the getting-here page and the calendars
+    // the events calendar shows.
+    'features'    => array('forms', 'commerce', 'maps', 'calendars'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): the events page's own,
+    // on the same days.
+    'events'      => array(
+        'calendar' => lang('Restaurant Events'),
+        'items'    => $calendar_events,
+    ),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -276,6 +286,7 @@ return array(
         lang('Tasting menus, the wine list, events, and private dining enquiries followed from the account.'),
         lang('Gift vouchers with the shop on, the Kitchen Journal, a newsletter, an inbox, a staff area and a guest help.'),
         lang('Gift cards sent by e-mail with their code, guest reviews with stars on each voucher, and the restaurant on a map on the getting-here page.'),
+        lang('A calendar of the month with a page per event, opened with sample events.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

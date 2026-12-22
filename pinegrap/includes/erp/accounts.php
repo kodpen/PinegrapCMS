@@ -993,7 +993,8 @@ function erp_account_data_from_contact($contact_id)
 /**
  * A contact as the account screen shows it: who they are, how to reach them,
  * the panel user behind them if any, how many orders they have placed, and
- * which account they are linked to.
+ * which account they are linked to. 'picture' is the whole address of their
+ * picture, '' when there is none.
  *
  * @param int $contact_id
  * @return array|null  null when the contact does not exist
@@ -1007,7 +1008,7 @@ function erp_contact_summary($contact_id)
     }
 
     $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
-            business_city, business_state, business_country, erp_account_id, image
+            business_city, business_state, business_country, erp_account_id, image, file_id
         FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
 
     if (!is_array($contact)) {
@@ -1025,6 +1026,12 @@ function erp_contact_summary($contact_id)
     // trusts; contacts.erp_account_id is a mirror kept for the contact screen.
     $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1");
 
+    // As Edit Contact draws it: the file first ('' when it was deleted in the
+    // File Manager), and the stored address only without a file id.
+    $picture = ((int) $contact['file_id'] > 0)
+        ? pg_contact_picture_address($contact['file_id'])
+        : pg_contact_image_address(trim((string) $contact['image']));
+
     return array(
         'id' => $contact_id,
         'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . $contact_id)),
@@ -1040,7 +1047,7 @@ function erp_contact_summary($contact_id)
         'user_role' => is_array($user) ? (int) $user['user_role'] : 3,
         'orders' => (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'"),
         'account_id' => $account_id,
-        'image' => trim((string) ($contact['image'] ?? '')),
+        'picture' => $picture,
     );
 }
 

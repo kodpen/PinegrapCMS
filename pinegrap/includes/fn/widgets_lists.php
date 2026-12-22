@@ -87,7 +87,7 @@ function pg_sw_list_sources()
         ),
     ) + pg_sw_list_tree_sources() + pg_sw_list_product_sources() + pg_sw_list_crumb_sources() + pg_sw_list_active_filter_sources() + pg_sw_list_calendar_sources() + pg_sw_list_order_sources()
         + pg_sw_list_cart_sources() + pg_sw_list_checkout_sources() + pg_sw_list_menu_sources() + pg_sw_list_security_sources()
-        + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources();
+        + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
 }
 
 // The sources a widget kind offers (source => descriptor): the form record
@@ -105,8 +105,8 @@ function pg_sw_list_sources()
 // the folder view (widgets_folder_view.php), the member's passkeys in the
 // account security widget (widgets_account.php), and in the form list the
 // page links too, as in the catalog listing, the search results and the
-// comments widget (widgets_lists_paging.php), each kind publishing its
-// data; none in any other kind.
+// comments widget (widgets_lists_paging.php), the series of a chart in
+// the Data widget (widgets_lists_data.php), each kind publishing its data; none in any other kind.
 function pg_sw_kind_lists($kind)
 {
     $families = array('form_list_view' => array('form_record', 'paging'), 'form_item_view' => 'form_record',
@@ -114,7 +114,7 @@ function pg_sw_kind_lists($kind)
                       'order_view' => 'order', 'my_account' => 'account', 'cart_link' => 'cart', 'shopping_cart' => 'cart',
                       'express_order' => array('cart', 'checkout'), 'order_preview' => 'checkout',
                       'menu_region' => 'menu', 'folder_view' => 'folder_view', 'account_security' => 'security', 'search_results' => 'paging',
-                      'comments' => 'paging');
+                      'comments' => 'paging', 'data_view' => 'data');
     $except   = array('catalog_listing' => array('product.related' => true, 'product.quantity_prices' => true), 'cart_link' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
                           'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true),
                       'express_order' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
@@ -392,7 +392,7 @@ function pg_sw_list_wanted($family)
 // pg_sw_list_order_rows() and pg_sw_list_account_rows() build them,
 // 'security' as pg_sw_list_passkey_rows() does, 'paging' as
 // pg_sw_list_paging_rows() does, 'checkout' as pg_sw_list_checkout_rows()
-// does. Every
+// does, 'data' as pg_sw_list_data_rows() does. Every
 // family but form_record publishes its rows so.
 function pg_sw_list_publish($family, $data_rows, $options = array())
 {

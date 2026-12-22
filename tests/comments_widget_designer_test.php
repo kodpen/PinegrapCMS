@@ -2124,7 +2124,7 @@ function _pgTreeOf(p) { return p.tree; }
 var _allPagesCache = null;
 var out = {};
 out.published = _sdCommentsRecentSect(5, { regionType: 'comments', mode: 'recent', recent_show: 'published', recent_page_ids: ['tab:topic', 99] });
-out.mine = _sdCommentsRecentSect(5, { regionType: 'comments', mode: 'recent', recent_show: 'mine', recent_page_ids: [] });
+out.mine = _sdCommentsRecentSect(5, { regionType: 'comments', mode: 'recent', recent_show: 'mine', recent_limit: '3', recent_page_ids: [] });
 out.full = _sdCommentsRecentSect(5, { regionType: 'comments', mode: 'recent', recent_page_ids: [93, 94, 95, 96, 97] });
 out.sources = _sdCommentsRecentSources({ recent_page_ids: ['tab:topic'] }).map(function (s) { return [s.ref, s.kind, s.checked]; });
 process.stdout.write(JSON.stringify(out));
@@ -2141,6 +2141,9 @@ JS;
 	pg_assert_contains('data-row="Shows"', $published, 'what it shows');
 	pg_assert_contains('data-sw-cfg="recent_show"', $published, 'written by the generic handler');
 	pg_assert_contains('data-row="Number of comments"', $published, 'how many');
+	pg_assert_contains('data-sw-cfg-choices="3,4,5,6,10,20,50"', $published, 'the numbers the site takes');
+	pg_assert_contains('<option value="5" selected>', $published, 'five when nothing is chosen');
+	pg_assert_contains('<option value="3" selected>', $res['mine'], 'a chosen three');
 	pg_assert_false(strpos($published, 'data-row="Comment order"'), 'published is always newest first');
 	pg_assert_contains('data-row="Comment order"', $res['mine'], 'the order for mine');
 	pg_assert_false(strpos($published, 'data-row="Order"'), 'not the shop\'s "Order"');

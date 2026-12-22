@@ -259,6 +259,33 @@ function test_widget_starters_place_only_known_values()
 	}
 }
 
+// Every product page starter draws the reference price line right under the
+// price: the label, then the amount, in a box that goes when both are empty.
+// Neither carries a condition of its own, so the variant script finds them.
+function test_widget_starters_product_reference_price()
+{
+	foreach (pg_sw_starter_layouts('catalog_item_view') as $item) {
+		$where = 'catalog_item_view/' . $item['key'];
+		$lines = 0;
+
+		foreach (widget_starters_test_placed($item) as $box) {
+			$kids = $box['children'];
+			if (count($kids) !== 2 || !isset($kids[0]['props']['_bindings']['text']) || $kids[0]['props']['_bindings']['text'] !== '__price_formatted') {
+				continue;
+			}
+			$lines++;
+			$line = $kids[1];
+			pg_assert_contains('pg-hide-if-empty', $line['props']['cssClass'], $where . ': the line goes when empty');
+			pg_assert_same(2, count($line['children']), $where . ': the label and the amount, nothing else');
+			pg_assert_same(array('text' => '__reference_label'), $line['children'][0]['props']['_bindings'], $where . ': the label first');
+			pg_assert_same(array('text' => '__reference_price'), $line['children'][1]['props']['_bindings'], $where . ': then the amount');
+		}
+
+		pg_assert_same(1, $lines, $where . ': one line, under the price');
+		pg_assert_same(1, substr_count(json_encode($item['body']), '"__reference_price"'), $where . ': and nowhere else');
+	}
+}
+
 function test_widget_starters_are_style_neutral()
 {
 	$types = array('semantic', 'content', 'component', 'col', 'row', 'container');

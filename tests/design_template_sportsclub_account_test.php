@@ -79,7 +79,7 @@ function test_sportsclub_account_pages_load()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
+		'staff', 'place_entry', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
 	$known = array_flip(_test_sp_page_keys());
 	foreach ($keys as $key) {
 		if (strpos($key, 'email_') !== 0) pg_assert_true(isset($known[$key]), "$key is a page of the plan");
@@ -87,7 +87,7 @@ function test_sportsclub_account_pages_load()
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', _test_spa_page($key)['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'place_entry', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		$p = _test_spa_page($key);
 		pg_assert_same('private', $p['folder'], "$key: private");
 		pg_assert_same(true, $p['noindex'], "$key: noindex");
@@ -157,7 +157,7 @@ function test_sportsclub_account_emails_and_menus()
 
 	// The staff area leads to every request list and the staff's forms.
 	$staff = json_encode(_test_spa_page('staff')['tree']);
-	foreach (array('staff_registrations', 'staff_trials', 'staff_sponsors', 'match_new', 'player_new', 'event_new', 'blog_new', 'staff_entry', 'inbox') as $key) {
+	foreach (array('staff_registrations', 'staff_trials', 'staff_sponsors', 'match_new', 'player_new', 'event_new', 'blog_new', 'place_entry', 'staff_entry', 'inbox') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area: $key");
 	}
 

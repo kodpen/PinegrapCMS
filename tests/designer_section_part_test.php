@@ -63,7 +63,7 @@ function designer_section_part_run($script)
 	}
 
 	$head = "var _SD_SECTION_KEEPS_CHILDREN = { recipient_picker: 1 };\nvar _SD_BOOKING_KEEPS_CHILDREN = { booking_form: 1 };\n"
-		. "var _SD_REQUIRED_SECTIONS = { data_view: 1 };\n";
+		. "var _SD_REQUIRED_SECTIONS = { data_view: 1, data_chart: 1 };\n";
 	file_put_contents($file, $head . $filled . "\n" . $required . "\nvar out = null;\n" . $script . "\nconsole.log(JSON.stringify(out));\n");
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);

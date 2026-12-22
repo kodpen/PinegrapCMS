@@ -13,8 +13,8 @@ description: The task menu's "Select a cover…": its Add / Select menu, the cov
 - The paperclip's picker (`window.pgPicker`, kind `channel_file`), printed in the channels, flows and mail modes only, so My Tasks offers no file manager. Same closed folders and refused files (`ui/picker-site-lists.md`); a file that is not a picture by name is refused with "Choose a picture: jpg, png, gif, webp or avif.".
 
 ## How is the picture added and chosen?
-- An upload goes as the drawer's "Add a file" (`ws_attach` with the task's tag); a picked file as the paperclip's (`ws_library_attach`, a copy posted into the task's channel; its answer carries the copy's `file_id`). Both then `ws_task_save` with only `description` (the tag appended; a clash asks as the drawer does), then `ws_task_cover`, unless the new picture already shows (a press on the cover shown would take it off). One path: `addAndCover()` in `workspace_task_cover.js`.
-- "No cover" presses the cover shown again: `ws_task_cover_pressed()` stores -1. No route or column was added.
+- An upload goes as the drawer's "Add a file" (`ws_attach` with the task's tag); a picked file as the paperclip's (`ws_library_attach`, a copy posted into the task's channel; its answer carries the copy's `file_id`). Both then `ws_task_save` with `add_files` (the ids; the store tags them, `workspace-task-files-adding.md`; a clash asks as the drawer does), then `ws_task_cover`. One path: `addAndCover()` in `workspace_task_cover.js`.
+- "No cover" stores -1, whatever cover shows by then. No route or column was added.
 
 ## What does the toast say?
 - "Cover added to T-139", "Cover changed", "Cover removed"; while "Show covers" is off (`html.ws-covers-off`) it adds "Covers are hidden: Filter › Show covers".

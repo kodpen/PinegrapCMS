@@ -130,3 +130,98 @@ function test_app_icon_cache_written_whole()
 	pg_assert_contains('pg_app_icon_render($source, $cache_temporary, $size, $maskable)', $php);
 	pg_assert_contains('@rename($cache_temporary, $cache_file)', $php);
 }
+
+// The functions of manifest_icon.php that draw, taken out of the file: it
+// answers a request as soon as it is loaded.
+function site_identity_test_load_icon_drawing()
+{
+	if (function_exists('pg_app_icon_render')) {
+		return;
+	}
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+
+	foreach (array('pg_app_icon_render', 'pg_app_icon_background', 'pg_app_icon_gd_colour') as $name) {
+		$start = strpos($php, "\nfunction " . $name . '(');
+		eval(substr($php, $start, strpos($php, "\n}\n", $start) + 3 - $start));
+	}
+}
+
+// A phone photo chosen as the Application Icon: stored on its side with an
+// EXIF orientation, which the PNG drawn from it does not carry.
+function test_app_icon_of_a_phone_photo_is_drawn_upright()
+{
+	if (!function_exists('imagecreatetruecolor') || !function_exists('imagejpeg')) {
+		pg_assert_true(true, 'no GD here');
+		return;
+	}
+
+	site_identity_test_load_icon_drawing();
+
+	$image = imagecreatetruecolor(120, 60);
+	imagefill($image, 0, 0, imagecolorallocate($image, 0, 0, 255));
+	imagefilledrectangle($image, 0, 0, 59, 59, imagecolorallocate($image, 255, 0, 0));
+	ob_start();
+	imagejpeg($image, null, 95);
+	$jpeg = (string) ob_get_clean();
+	pg_image_destroy($image);
+
+	$exif = "Exif\x00\x00" . 'II' . pack('v', 42) . pack('V', 8) . pack('v', 1)
+		. pack('v', 0x0112) . pack('v', 3) . pack('V', 1) . pack('v', 6) . pack('v', 0) . pack('V', 0);
+	$tagged = substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2);
+
+	// The points looked at: left, top, right and bottom, near the edge.
+	$points = array(array(4, 48), array(48, 4), array(91, 48), array(48, 91));
+	$cases = array(
+		array($jpeg, array('red', 'white', 'blue', 'white'), 'no tag: wide, as stored'),
+		array($tagged, array('white', 'red', 'white', 'blue'), 'orientation 6: tall, its left side on top'),
+	);
+
+	foreach ($cases as $case) {
+		$source = tempnam(sys_get_temp_dir(), 'pgicon');
+		$target = $source . '.png';
+		file_put_contents($source, $case[0]);
+
+		try {
+			pg_assert_true(pg_app_icon_render($source, $target, 96, false), $case[2] . ': drawn');
+			$icon = imagecreatefrompng($target);
+			$seen = array();
+
+			foreach ($points as $at) {
+				$color = imagecolorsforindex($icon, imagecolorat($icon, $at[0], $at[1]));
+				$seen[] = ($color['green'] > 200) ? 'white' : (($color['red'] > $color['blue']) ? 'red' : 'blue');
+			}
+
+			pg_image_destroy($icon);
+			pg_assert_same($case[1], $seen, $case[2]);
+		} finally {
+			@unlink($source);
+			@unlink($target);
+		}
+	}
+}
+
+// Both libraries turn the picture before its size is asked, the memory of
+// the turned copy is asked for first, and an icon drawn on its side before
+// is not found in the cache again.
+function test_app_icon_orientation_in_both_libraries()
+{
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	$order = array(
+		'pg_image_apply_imagick_orientation($image);',
+		'$image->thumbnailImage(',
+		'pg_image_ensure_memory((int) $details[0], (int) $details[1])',
+		'$image = @$loader($source);',
+		'pg_image_apply_gd_orientation($image, $source);',
+		'$width = imagesx($image);',
+	);
+	$at = 0;
+
+	foreach ($order as $line) {
+		$found = strpos($php, $line, $at);
+		pg_assert_true($found !== false, 'in this order: ' . $line);
+		$at = (int) $found;
+	}
+
+	pg_assert_contains(". '|upright')", $php, 'the cache name');
+}

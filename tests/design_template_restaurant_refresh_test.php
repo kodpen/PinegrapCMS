@@ -33,7 +33,7 @@ function test_restaurant_refresh_version_and_features()
 {
 	$tpl = _test_rt_asm_tpl();
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised');
-	pg_assert_same(array('forms', 'commerce', 'maps'), $tpl['features'], 'the forms, the shop and the map');
+	pg_assert_same(array('forms', 'commerce', 'maps', 'calendars'), $tpl['features'], 'the forms, the shop, the map and the calendars');
 	pg_assert_contains('.pg-map-list', $tpl['assets']['css'], 'the map block\'s rules come with the template');
 }
 
@@ -124,4 +124,45 @@ function test_restaurant_refresh_map()
 	}
 	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links Add a Place');
 	pg_assert_contains('{{page:location}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the getting-here page');
+}
+
+// The calendar of the month (every calendar of the site) and its event
+// page, linked from the events page and the footer; Publish makes the events
+// page's own events in it, on the same days.
+function test_restaurant_refresh_calendar()
+{
+	$tpl = _test_rt_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
+	$cal = $tpl['widgets']['calendar'];
+	pg_assert_same('calendar_view', $cal['config']['regionType']);
+	pg_assert_false(isset($cal['config']['calendar_ids']), 'every calendar of the site');
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id']);
+	pg_assert_same('calendar_event_view', $tpl['widgets']['calendar_event']['config']['regionType']);
+	foreach (array('calendar', 'calendar_event') as $key) {
+		$page = json_encode(_test_rtr_page($key)['tree']);
+		pg_assert_contains('"templateWidget":"' . $key . '"', $page, "the $key page places its widget");
+		pg_assert_contains('"_fx"', $page, "the $key page moves on view");
+	}
+	pg_assert_contains('{{page:calendar}}', json_encode(_test_rtr_page('events')['tree']), 'the events page links the month');
+	pg_assert_contains('{{page:calendar}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the month');
+
+	$days = array();
+	foreach (pg_design_template_events($tpl)['items'] as $e) {
+		$days[$e['name']] = date('Y-m-d', pg_calendar_days_later($e['day'], time())) . ' ' . $e['start'];
+	}
+	$records = _test_rtr_page('event_new')['form']['sample_records'];
+	pg_assert_same(count($records), count($days), 'every event of the events page is in the calendar');
+	foreach ($records as $r) {
+		pg_assert_same($r['event_date'] . ' ' . $r['event_time'], $days[$r['title']] ?? '', $r['title'] . ': one date on both pages');
+	}
+}
+
+// A voucher's card says the lowest price of the last days under a reduced
+// price; without one the line is left out.
+function test_restaurant_refresh_reference_price()
+{
+	$json = json_encode(_test_rt_asm_tpl()['widgets']['voucher_catalog']['tree']);
+	foreach (array('pg-hide-if-empty', '"__price_formatted"', '"__reference_label"', '"__reference_price"') as $part) {
+		pg_assert_contains($part, $json, "the voucher card has $part");
+	}
 }

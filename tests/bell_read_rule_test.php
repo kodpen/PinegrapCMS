@@ -130,7 +130,7 @@ function test_bell_read_rule_the_script_reads_on_open()
 
 	$open = bell_read_rule_js_function('pg_bell_open_row');
 	pg_assert_contains("edit_notification(notification_id, 'mark_read'", $open, 'opening a row reads it first');
-	pg_assert_contains('complete: function', bell_read_rule_js_function('edit_notification'), 'the page opens once the read is answered, either way');
+	pg_assert_contains('}).always(function () {', bell_read_rule_js_function('edit_notification'), 'the page opens once the read is answered, either way');
 
 	$js = bell_read_rule_source('assets/js/backend.src.js');
 	pg_assert_contains("pg_bell_open_row(\$(this), function () {", $js, 'the row link opens through the read');

@@ -381,6 +381,19 @@ $event_on = function ($weekday, $weeks = 0) {
     while ((int)date('N', $ts) !== (int)$weekday) $ts = strtotime('+1 day', $ts);
     return date('Y-m-d', strtotime('+' . (int)$weeks . ' week', $ts));
 };
+// The same events for the calendar Publish makes ('events' in
+// pinegrap-restaurant.php), counted in days from today, so the calendar and
+// the events page show one date.
+$calendar_events = array();
+foreach ($events as $e) {
+    $calendar_events[] = array(
+        'name'        => $e['title'],
+        'day'         => (int)round((strtotime($event_on($e['weekday'], $e['weeks']) . ' 12:00') - strtotime('today 12:00')) / 86400),
+        'start'       => $e['time'],
+        'minutes'     => 180,
+        'description' => $e['text'],
+    );
+}
 
 // The gift vouchers the shop sells (with the shop), with their prices.
 // The SKUs name the template, so the products are its own. The two amounts
@@ -712,6 +725,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $restauran
                     $list(array(
                         $link(lang('Our Story'), '{{page:about}}', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
+                        $link(lang('Events Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Kitchen Journal'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Getting Here'), '{{page:location}}', $plain),

@@ -21,10 +21,9 @@ module: design_template_likeness
 - The minimum of 2 keeps a short page (News has 3 sentences, Forum 4 runs) from failing on one chance match.
 
 ## Which pairs are on the list?
-- Taken again in TG7 with the three profiles, the one time it could grow; `_test_dtl_known_pairs_start()` is now 3:
+- Taken again in TG7 with the three profiles, the one time it could grow; `_test_dtl_known_pairs_start()` is now 2:
 - `pinegrap-charity|pinegrap-market`: signature profile, 4 runs, 0.36 (joined 0.21).
 - `pinegrap-courses|pinegrap-realestate`: home profile, 3 runs, 0.43 (joined 0.23).
-- `pinegrap-ferry|pinegrap-florist`: home profile, 2 runs, 0.40 (joined 0.15).
 - No pair shares sentences past the limit. The list is `_test_dtl_known_pairs()` in the test; it may only shrink, and the test refuses more pairs than its start count.
 
 ## How does a pair leave the list?

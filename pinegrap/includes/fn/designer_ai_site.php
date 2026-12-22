@@ -119,11 +119,8 @@ function pg_design_ai_site_any($ops)
 function pg_design_ai_site_address($text)
 {
     $text = is_scalar($text) ? mb_strtolower(trim((string) $text), 'UTF-8') : '';
-    $text = strtr(str_replace("i\xCC\x87", 'i', $text), array(
-        'ı' => 'i', 'ğ' => 'g', 'ü' => 'u', 'ş' => 's', 'ö' => 'o', 'ç' => 'c', 'â' => 'a', 'î' => 'i', 'û' => 'u',
-        'á' => 'a', 'à' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ó' => 'o',
-        'ú' => 'u', 'ñ' => 'n', 'ß' => 'ss',
-    ));
+    $text = strtr(str_replace("i\xCC\x87", 'i', $text), array('ș' => 's', 'ț' => 't', 'đ' => 'd'));
+    $text = strtolower(pg_ascii_file_name($text));
     $text = trim((string) preg_replace('/[^a-z0-9]+/', '-', $text), '-');
 
     return rtrim(substr($text, 0, 60), '-');
@@ -247,6 +244,10 @@ function pg_design_ai_site_check($op, $commerce)
             return $fail('title: the page\'s title.');
         }
 
+        if ($type === 'standard' && $address === '') {
+            return $fail('address: the page\'s address, in Latin letters.');
+        }
+
         // A kit page keeps the folder it works from (a sign-in page open
         // to everyone, a staff page to staff).
         if ($type !== 'standard' && isset($op['access']) && ($access !== 'public')) {
@@ -318,7 +319,7 @@ function pg_design_ai_site_check($op, $commerce)
             }
         }
 
-        $fields[] = array('label' => $label, 'type' => $type, 'name' => $field_name, 'required' => !empty($f['required']), 'options' => $options);
+        $fields[] = array('label' => $label, 'type' => $type, 'name' => $field_name, 'required' => is_scalar($f['required'] ?? null) && pg_design_ai_flag($f['required']), 'options' => $options);
     }
 
     $submit = _pg_dai_site_words($op['submit'] ?? '', 40);
@@ -793,6 +794,189 @@ function pg_design_ai_site_named_pages($config, $saved)
     return $out;
 }
 
+// Whether an addition is its own each time (a folder, a form, a plain page)
+// rather than pages of the kit or of a capability.
+function pg_design_ai_site_own($add)
+{
+    return ($add['kind'] === 'folder') || ($add['kind'] === 'form') || (($add['kind'] === 'page') && ($add['type'] === 'standard'));
+}
+
+/**
+ * The pages an addition is not made beside and its settings and links
+ * reach: those the design has open and those the site has saved, an open
+ * one first. A kit page asked for by its type is added beside a saved one
+ * of its kind. A plain page and a form are their own each time, so what is
+ * there says nothing about them. Pure.
+ *
+ * @param array $add   pg_design_ai_site_check()'s add
+ * @param array $open  the design's tabs, as the Studio sends them (key, tab, name)
+ * @param array $saved the same of the site (pg_design_ai_site_saved_pages())
+ * @return array for pg_design_ai_site_link_held()
+ */
+function pg_design_ai_site_held($add, $open, $saved)
+{
+    if (pg_design_ai_site_own($add)) {
+        return array();
+    }
+
+    if ($add['kind'] === 'page') {
+        $saved = array_filter($saved, function ($p) use ($add) {
+            return (string) $p['key'] !== $add['type'];
+        });
+    }
+
+    return array_merge(array_values($saved), $open);
+}
+
+/**
+ * The answer when what the design and the site have leaves nothing of an
+ * addition to add, with the note the person reads; null when pages are
+ * left. Pages of no widget are told apart by nothing on the site: beside a
+ * capability's own pages they are not added alone. Pure but for lang().
+ *
+ * @param array  $tpl  the template, after pg_design_ai_site_link_held()
+ * @param string $kind the addition's kind
+ * @return array|null
+ */
+function pg_design_ai_site_nothing($tpl, $kind)
+{
+    if ($tpl['pages'] && (($kind !== 'capability') || $tpl['widgets'])) {
+        return null;
+    }
+
+    return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),
+        'note' => lang('The site has these pages already; nothing was added.'));
+}
+
+/**
+ * The folder of the site the kit's pages stand in, found again: the first
+ * named as the kit's root folder is, numbered or not (site, site-2), that
+ * holds one of the kit's own folders, told by its name and its access. A
+ * folder of that name without one of them is the person's own. Pure.
+ *
+ * @param array $defs  the template's folders ('root' and those inside it)
+ * @param array $roots the site's folders of that name: {id, name, access,
+ *                     children: the same}
+ * @return array id (0: none), name, found (key => {id, name}), missing
+ *               (key => the name to make it under)
+ */
+function pg_design_ai_site_kit_home($defs, $roots)
+{
+    foreach ($roots as $root) {
+        if (!preg_match('/^' . preg_quote((string) ($defs['root']['name'] ?? ''), '/') . '(?:-\d+)?$/iu', (string) $root['name'])) {
+            continue;
+        }
+
+        $found = array();
+        $missing = array();
+
+        foreach ($defs as $key => $def) {
+            if (($def['parent'] ?? '') !== 'root') {
+                continue;
+            }
+
+            $names = array();
+
+            foreach ($root['children'] as $child) {
+                $name = mb_strtolower((string) $child['name'], 'UTF-8');
+                $names[$name] = true;
+
+                if (!isset($found[$key]) && ((string) $child['access'] === pg_dtc_folder_access($def['access'] ?? ''))
+                    && preg_match('/^' . preg_quote(mb_strtolower((string) $def['name'], 'UTF-8'), '/') . '(?:-\d+)?$/u', $name)) {
+                    $found[$key] = array('id' => (int) $child['id'], 'name' => (string) $child['name']);
+                }
+            }
+
+            if (!isset($found[$key])) {
+                $missing[$key] = (string) $def['name'];
+
+                for ($n = 2; isset($names[mb_strtolower($missing[$key], 'UTF-8')]); $n++) {
+                    $missing[$key] = $def['name'] . '-' . $n;
+                }
+            }
+        }
+
+        if ($found) {
+            return array('id' => (int) $root['id'], 'name' => (string) $root['name'], 'found' => $found, 'missing' => $missing);
+        }
+    }
+
+    return array('id' => 0, 'name' => '', 'found' => array(), 'missing' => array());
+}
+
+// The folders right under the site's root whose name starts with $name, each
+// with the folders in it, for pg_design_ai_site_kit_home().
+function _pg_dai_site_root_folders($name)
+{
+    $root = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+    $read = function ($parent, $where = '') {
+        return db_items("SELECT folder_id AS id, folder_name AS name, folder_access_control_type AS access FROM folder
+            WHERE folder_parent = '" . (int) $parent . "'" . $where . " ORDER BY folder_id");
+    };
+    $out = array();
+
+    foreach ((($root > 0) && ($name !== '')) ? (array) $read($root, " AND folder_name LIKE '" . e(escape_like($name)) . "%'") : array() as $folder) {
+        $out[] = $folder + array('children' => (array) $read($folder['id']));
+    }
+
+    return $out;
+}
+
+// A folder made in another, as _pg_tpl_folders() makes a template's; its id.
+function _pg_dai_site_folder_make($name, $parent, $access, $user_id)
+{
+    $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . (int) $parent . "' LIMIT 1") + 1;
+    db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type, folder_archived, folder_timestamp, folder_user)
+        VALUES ('" . e(mb_substr($name, 0, 100)) . "', '" . (int) $parent . "', '$level', '0', '" . e($access) . "', '0', UNIX_TIMESTAMP(), '" . (int) $user_id . "')");
+
+    return (int) mysqli_insert_id(db::$con);
+}
+
+/**
+ * The answer to an add_folder whose name a folder right under the site's
+ * root has: that folder when it opens to the same people, else an error;
+ * null when there is none. A folder that is there is never changed, so
+ * what it holds stays as closed as it was. Pure but for lang().
+ *
+ * @param array      $add    pg_design_ai_site_check()'s add
+ * @param array|null $folder {id, name, access, binned: it is the Recycle Bin}
+ * @return array|null
+ */
+function pg_design_ai_site_folder_there($add, $folder)
+{
+    if (!$folder) {
+        return null;
+    }
+
+    if (!empty($folder['binned']) || ((string) $folder['access'] !== $add['access'])) {
+        return array('ok' => false, 'error' => lang(array('string' => 'The site has a folder “{var:1}” open to other people; it was not changed. Give the new folder another name.', 'vars' => array((string) $folder['name']))));
+    }
+
+    return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'home_key' => '', 'email_pages' => array(),
+        'folders' => array(array('key' => 'folder', 'folder_id' => (int) $folder['id'], 'label' => (string) $folder['name'])),
+        'note' => lang('The site has this folder already; nothing was added.'));
+}
+
+// The folder of a name right under the site's root, for
+// pg_design_ai_site_folder_there(); one with no access of its own has the
+// root's. Null when there is none.
+function _pg_dai_site_root_folder($name)
+{
+    $folder = db_item("SELECT f.folder_id AS id, f.folder_name AS name, r.folder_access_control_type AS root_access, f.folder_access_control_type AS access
+        FROM folder AS f JOIN folder AS r ON r.folder_id = f.folder_parent
+        WHERE r.folder_id = (SELECT MIN(folder_id) FROM folder WHERE folder_parent = '0') AND f.folder_name = '" . e($name) . "' ORDER BY f.folder_id LIMIT 1");
+
+    if (!is_array($folder)) {
+        return null;
+    }
+
+    if ((string) $folder['access'] === '') {
+        $folder['access'] = $folder['root_access'];
+    }
+
+    return $folder + array('binned' => pg_folder_binned((int) $folder['id']));
+}
+
 /**
  * An addition opened for the Studio at Apply: checked again (what the
  * browser sends is not trusted), cut as a template and opened the way a
@@ -834,13 +1018,8 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $kind = $check['add']['kind'];
-    $held = (is_array($add) && is_array($add['held'] ?? null)) ? $add['held'] : array();
-
-    // A part or a capability is not added beside the site's own: its saved
-    // pages count as the open tabs do.
-    if (($kind === 'part') || ($kind === 'capability')) {
-        $held = array_merge(pg_design_ai_site_saved_pages(array('id' => pg_site_kit_source_id()) + $src), $held);
-    }
+    $held = pg_design_ai_site_held($check['add'], is_array($add['held'] ?? null) ? $add['held'] : array(),
+        pg_design_ai_site_own($check['add']) ? array() : pg_design_ai_site_saved_pages(array('id' => pg_site_kit_source_id()) + $src));
 
     if ($kind === 'capability') {
         $cap = $check['add']['capability'];
@@ -860,54 +1039,47 @@ function pg_design_ai_site_prepare($add, $user)
         $tpl = pg_design_ai_site_template($check['add'], $src);
     }
 
-    // What the design has open already is not added again.
-    if ($kind !== 'folder') {
+    if ($kind === 'folder') {
+        $there = pg_design_ai_site_folder_there($check['add'], _pg_dai_site_root_folder($check['add']['name']));
+
+        if ($there !== null) {
+            return $there;
+        }
+    } else {
+        // What the design has open already is not added again.
         $tpl = pg_design_ai_site_link_held($tpl, $held);
 
-        // Pages of no widget are told apart by nothing on the site: beside
-        // the capability's own pages they are not added alone.
-        if (($kind === 'capability') && !$tpl['widgets']) {
-            $tpl['pages'] = array();
-        }
+        $nothing = pg_design_ai_site_nothing($tpl, $kind);
 
-        if (!$tpl['pages']) {
-            return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),
-                'note' => ($kind === 'capability') ? lang('The site has these pages already; nothing was added.') : '');
+        if ($nothing !== null) {
+            return $nothing;
         }
     }
 
-    // The kit's folders found again: the root folder "site" under the
-    // site's root, and its child of each access.
+    // The kit's folders found again, and the ones it lacks made in it.
+    $kit = pg_design_ai_site_kit_home(array_merge(pg_site_kit_template($src, array())['folders'], $tpl['folders']),
+        ($kind === 'folder') ? array() : _pg_dai_site_root_folders($tpl['folders']['root']['name'] ?? ''));
     $found = array();
     $found_names = array();
-    $tpl_root_name = isset($tpl['folders']['root']['name']) ? (string) $tpl['folders']['root']['name'] : '';
-    $root = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    $site = ($root > 0 && $tpl_root_name !== '')
-        ? (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '$root' AND folder_name = '" . e($tpl_root_name) . "' ORDER BY folder_id LIMIT 1") : 0;
 
-    if ($site > 0) {
-        foreach ($tpl['folders'] as $key => $def) {
-            if (($def['parent'] ?? '') !== 'root') {
-                continue;
-            }
+    if ($kit['id'] > 0) {
+        foreach (array_intersect_key($kit['missing'], $tpl['folders']) as $key => $name) {
+            $kit['found'][$key] = array('id' => _pg_dai_site_folder_make($name, $kit['id'], pg_dtc_folder_access($tpl['folders'][$key]['access'] ?? ''), (int) $user['id']), 'name' => $name);
+        }
 
-            $fid = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '$site' AND folder_name = '" . e((string) $def['name']) . "'
-                AND folder_access_control_type = '" . e(pg_dtc_folder_access($def['access'] ?? '')) . "' ORDER BY folder_id LIMIT 1");
-
-            if ($fid > 0) {
-                $found[(string) $key] = $fid;
-                $found_names[(string) $key] = (string) $def['name'];
+        foreach (array_intersect_key($kit['found'], $tpl['folders']) as $key => $one) {
+            if ($one['id'] > 0) {
+                $found[$key] = $one['id'];
+                $found_names[$key] = $one['name'];
             }
         }
 
-        if ($found) {
-            $tpl['pages'] = pg_design_ai_site_link_folders($tpl['pages'], $found);
-            $tpl['widgets'] = pg_design_ai_site_link_folders($tpl['widgets'], $found);
-            $tpl['folders'] = array_diff_key($tpl['folders'], $found);
+        $tpl['pages'] = pg_design_ai_site_link_folders($tpl['pages'], $found);
+        $tpl['widgets'] = pg_design_ai_site_link_folders($tpl['widgets'], $found);
+        $tpl['folders'] = array_diff_key($tpl['folders'], $found);
 
-            if (count($tpl['folders']) === 1 && isset($tpl['folders']['root'])) {
-                $tpl['folders'] = array();
-            }
+        if (count($tpl['folders']) === 1 && isset($tpl['folders']['root'])) {
+            $tpl['folders'] = array();
         }
     }
 
@@ -932,10 +1104,8 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     // The folders taken again are listed in the page settings too.
-    $site_name = (string) $tpl_root_name;
-
     foreach ($found as $key => $fid) {
-        $tp['folders'][] = array('key' => $key, 'folder_id' => $fid, 'label' => $site_name . ' › ' . (string) $found_names[$key]);
+        $tp['folders'][] = array('key' => $key, 'folder_id' => $fid, 'label' => $kit['name'] . ' › ' . (string) $found_names[$key]);
     }
 
     $tp['home_key'] = '';

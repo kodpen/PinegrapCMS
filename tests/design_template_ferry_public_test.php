@@ -119,11 +119,11 @@ function test_ferry_public_links_name_template_pages()
 }
 
 // The home places the latest travel notices, the Google reviews and the
-// news, the widgets the notice and standard parts define; this part
-// defines none.
+// news, the widgets the notice and standard parts define; the ports page
+// places the list its map reads, the one widget this part defines.
 function test_ferry_public_home_widgets()
 {
-	pg_assert_same(array(), _test_fyp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('ferry_places'), array_keys(_test_fyp_load()['part']['widgets']), 'its one widget');
 	$widgets = array();
 	foreach (_test_fyp_pages() as $key => $p) {
 		$nodes = array();
@@ -132,7 +132,7 @@ function test_ferry_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_notices', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_notices', 'google_reviews', 'home_posts'), 'ports' => array('ferry_places')), $widgets, 'the home and the ports page place widgets');
 }
 
 // A route's page opens the booking request and the notice list with the
@@ -242,7 +242,8 @@ function test_ferry_public_ids_and_classes()
 // timetable a year later.
 function test_ferry_public_no_fixed_dates()
 {
-	$json = json_encode(_test_fyp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The map's drawing names the SVG namespace, whose address holds a year.
+	$json = str_replace('www.w3.org/2000/svg', '', json_encode(_test_fyp_pages(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December|Easter)\b/', $json), 'no month in the sample');
 }

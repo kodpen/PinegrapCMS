@@ -17,8 +17,7 @@ description: Restaurant template (pinegrap-restaurant): menu and events as colle
 - Events: a collection; dates counted from the day the template opens (`$event_on`), a card books through `reserve?event=…`.
 - A reservation and a private dining enquiry are requests, never a confirmed table: date with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view, the account's and staff's lists.
 - The chef's table: `book_online` places the booking widget (`'tree' => 'starter'`) beside a link to `reserve` ([[booking-templates]]).
-- Not built: live availability, deposits, food ordering. 1.1.0: [[design-template-restaurant-gift-cards-map]].
-- 2.0.0: [[design-template-restaurant-pages]].
+- Not built: live tables, deposits, ordering. [[design-template-restaurant-gift-cards-map]], [[design-template-restaurant-pages]], [[design-template-restaurant-calendar]].
 
 ## What is the prt- look?
 - `prt-brand`, `prt-display`, `prt-eyebrow`, `prt-lift`, `prt-price` (tabular figures), `prt-quote`; Cormorant Garamond headings, Jost body. Field ids `rt-`. No fixed date in the sample; no `opacity-*` on text.

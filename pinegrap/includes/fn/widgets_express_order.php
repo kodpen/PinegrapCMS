@@ -336,11 +336,12 @@ function _eo_restore_cart_from_reference_code()
         // no account for a guest. Opening the link again in the same session
         // writes nothing, and a builder who completes the cart in their own
         // session gets it back through initialize_order()'s rebinding.
-        pg_cart_link_take_over($new_oid);
+        $own_cart = pg_cart_link_take_over($new_oid);
 
         // The billing details on the row are whoever filled the cart before;
-        // the checkout widgets would prefill them for the opener.
-        pg_cart_link_reset_billing($new_oid);
+        // the checkout widgets would prefill them for the opener. The gift
+        // cards that person applied come off too.
+        pg_cart_link_reset_billing($new_oid, $own_cart);
 
         // The visit that opened the link, as on the classic pages.
         pg_cart_link_record_visit($new_oid);

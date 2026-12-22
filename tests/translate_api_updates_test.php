@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 
 // The function's source with its comments taken out.
@@ -49,25 +50,25 @@ function translate_api_updates_test_routes()
 
 // A server engine or Claude's queue that is ready starts an update; "By
 // hand", the CSV import, a browser engine and an engine not ready do not.
-function test_translate_api_update_refusal()
+function test_pg_tr_update_refusal()
 {
-	pg_assert_same(null, translate_api_update_refusal('google', array('kind' => 'server', 'ready' => true)));
-	pg_assert_same(null, translate_api_update_refusal('claude', array('kind' => 'queue', 'ready' => true)));
+	pg_assert_same(null, pg_tr_update_refusal('google', array('kind' => 'server', 'ready' => true)));
+	pg_assert_same(null, pg_tr_update_refusal('claude', array('kind' => 'queue', 'ready' => true)));
 
 	foreach (array('manual', 'import') as $engine) {
-		$refusal = translate_api_update_refusal($engine, array('kind' => 'panel', 'ready' => true));
+		$refusal = pg_tr_update_refusal($engine, array('kind' => 'panel', 'ready' => true));
 		pg_assert_same('translated_by_hand', $refusal[0], $engine);
 	}
 
 	foreach (array('chrome', 'chrome_ai') as $engine) {
-		$refusal = translate_api_update_refusal($engine, array('kind' => 'browser', 'ready' => true));
+		$refusal = pg_tr_update_refusal($engine, array('kind' => 'browser', 'ready' => true));
 		pg_assert_same('engine_in_browser', $refusal[0], $engine);
 	}
 
-	$refusal = translate_api_update_refusal('google', array('kind' => 'server', 'ready' => false, 'reason' => 'No key.'));
+	$refusal = pg_tr_update_refusal('google', array('kind' => 'server', 'ready' => false, 'reason' => 'No key.'));
 	pg_assert_same(array('engine_not_ready', 'No key.'), $refusal);
 
-	$refusal = translate_api_update_refusal('gone', null);
+	$refusal = pg_tr_update_refusal('gone', null);
 	pg_assert_same('engine_not_ready', $refusal[0], 'an engine not known');
 }
 
@@ -86,7 +87,7 @@ function test_translate_api_update_routes()
 	$stop = strpos($code, 'api_dry_run_stop(');
 
 	pg_assert_true($stop !== false, 'the start stops a rehearsal');
-	pg_assert_true(strpos($code, 'translate_api_update_refusal(') < $stop, 'the engine is checked before the stop');
+	pg_assert_true(strpos($code, 'pg_tr_update_refusal(') < $stop, 'the engine is checked before the stop');
 	pg_assert_true(strpos($code, "'update_running'") < $stop, 'an open update of the scope is checked before the stop');
 	pg_assert_true($stop < strpos($code, 'pg_tr_update('), 'nothing is read off the pages or sent in a rehearsal');
 }
@@ -105,7 +106,7 @@ function test_translate_api_glossary_delete()
 	$code = translate_api_updates_test_source('translate_api_glossary_delete');
 
 	pg_assert_true(strpos($code, 'api_fail_not_found(') < strpos($code, 'api_dry_run_stop('), 'a missing term is 404 in a rehearsal too');
-	pg_assert_true(strpos($code, 'api_dry_run_stop(') < strpos($code, 'DELETE FROM translation_glossary'), 'the rehearsal stops before the delete');
+	pg_assert_true(strpos($code, 'api_dry_run_stop(') < strpos($code, 'pg_tr_glossary_delete('), 'the rehearsal stops before the delete');
 }
 
 // The strings listing and the start take every group of the Translations

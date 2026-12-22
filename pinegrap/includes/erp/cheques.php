@@ -840,6 +840,11 @@ function erp_cheque_step($id, $step, $options, $user_id)
         return (mysqli_affected_rows(db::$con) === 1) ? array('success' => true, 'error' => '') : $fail(lang('It cannot take that step from where it is now.'));
     }
 
+    // What a bounce opens again, read before the transaction as
+    // erp_receipt_cancel() reads it.
+    $opened = (($step === 'bounce') && ((int) $cheque['open_cash_id'] > 0)) ? erp_receipt((int) $cheque['open_cash_id']) : null;
+    $invoice_ids = is_array($opened) ? array_column(erp_txn_settlements((int) $opened['ledger_id']), 'invoice_id') : array();
+
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));
     }
@@ -850,6 +855,15 @@ function erp_cheque_step($id, $step, $options, $user_id)
     if (!is_array($claimed)) {
         erp_tx_rollback();
         return $fail(lang('It cannot take that step from where it is now.'));
+    }
+
+    // The tills, then the invoices, before the money is posted to the account
+    // (erp_lock_rows()).
+    if (!erp_lock_rows('erp_cash_accounts', array((int) $cheque['portfolio_till_id'], $bank_till))
+        || !erp_lock_rows('erp_invoices', $invoice_ids)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     $close_id = 0;
@@ -938,9 +952,8 @@ function erp_cheque_step($id, $step, $options, $user_id)
         // A bounced cheque never paid what its receipt closed: the invoices
         // ask for their money again, as when a receipt is cancelled, so the
         // returned debt shows on open invoices, aging and overdue lists.
-        if (($step === 'bounce') && ((int) $cheque['open_cash_id'] > 0)) {
-            $opened = erp_receipt((int) $cheque['open_cash_id']);
-            $unsettled = is_array($opened) ? erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id) : array();
+        if (is_array($opened)) {
+            $unsettled = erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id);
 
             if ($unsettled === false) {
                 $error = erp_db_error();

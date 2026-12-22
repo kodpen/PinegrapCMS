@@ -729,6 +729,33 @@ function ws_bulk_new_value($spec, $field, $record)
 }
 
 /**
+ * A row of the card's sample for a new product: the name customers see
+ * over the merchant's code and the price, each under the panel's label, so
+ * a row whose two names are the wrong way round is seen before it is
+ * applied. A row with no Product Name is known by its code, as the shop
+ * shows it. Pure but for lang().
+ *
+ * @param array  $values the row, field => value
+ * @param string $price  its price as shown, '' for none
+ * @return array label, from, to
+ */
+function ws_bulk_create_sample_row($values, $price)
+{
+    $title = trim((string) ($values['short_description'] ?? ''));
+    $code = lang('Product ID / SKU') . ': ' . (string) ($values['name'] ?? '');
+
+    if ($title === '') {
+        return array('label' => $code, 'from' => '', 'to' => $price);
+    }
+
+    return array(
+        'label' => lang('Product Name') . ': ' . $title,
+        'from'  => '',
+        'to'    => $code . (($price !== '') ? ' · ' . $price : ''),
+    );
+}
+
+/**
  * A few of the records, before and after, for the card.
  *
  * @param array $asker
@@ -742,14 +769,10 @@ function ws_bulk_sample($asker, $spec, $ids)
     $field = ($spec['action'] === 'update') ? ws_change_field($types[$spec['type']], $spec['field']) : null;
     $out = array();
 
-    // New records: the first rows by name, with their price.
+    // New products: the first rows, each of the two names under its label.
     if ($spec['action'] === 'create') {
         foreach (array_slice((array) ($spec['rows'] ?? array()), 0, WS_BULK_SAMPLE) as $values) {
-            $out[] = array(
-                'label' => (string) ($values['name'] ?? ''),
-                'from'  => '',
-                'to'    => isset($values['price']) ? ws_change_show($spec['type'], 'price', $values['price'], 80) : '',
-            );
+            $out[] = ws_bulk_create_sample_row($values, isset($values['price']) ? ws_change_show($spec['type'], 'price', $values['price'], 80) : '');
         }
 
         return $out;
@@ -1443,7 +1466,7 @@ function ws_bulk_guide($asker)
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its code, unique) and usually short_description and price in minor units; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
+        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, and the same choice is offered when no picture is named; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 

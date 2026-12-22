@@ -161,9 +161,10 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
             : lang(array('string' => 'Dismissed by {var:1}.', 'vars' => array($decider)));
     }
 
+    $page_name = pg_row_own_name((string) $row['page_name'], $row['page_id']);
     $page_link = ((int) $row['page_style'] > 0)
-        ? '<a href="edit_system_style.php?id=' . (int) $row['page_style'] . '&amp;page=' . (int) $row['page_id'] . '">' . h((string) $row['page_name']) . '</a>'
-        : h($page_gone ? lang('Deleted page') : (string) $row['page_name']);
+        ? '<a href="edit_system_style.php?id=' . (int) $row['page_style'] . '&amp;page=' . (int) $row['page_id'] . '">' . h($page_name) . '</a>'
+        : h($page_gone ? lang('Deleted page') : $page_name);
 
     $rows_html .= '<div class="pg-list-row is-read"><span class="pg-initials" aria-hidden="true">' . h(mb_strtoupper(mb_substr($editor, 0, 2))) . '</span><div class="pg-list-row-main">'
         . '<div class="pg-list-row-title text-break">' . $page_link . ' <span class="pg-list-row-title-verb">' . h(lang(array('string' => 'by {var:1}', 'vars' => array($editor)))) . '</span></div>'

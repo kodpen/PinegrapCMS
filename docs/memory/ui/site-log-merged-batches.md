@@ -25,12 +25,15 @@ module: site_log_merged
 - The files are read whole for each batch (the php.ini log: its last 10 MB). The rows request raises its memory limit to 512 MB, as the screen does.
 - An entry's id is a whole number above every `log_id` (`pg_site_log_error_first_id()`), so a selection can name it; it counts from the start of the range, not a key to store.
 
+## Where does View All start?
+- At the older of the log table's first row and the first entry of each file (`pg_site_log_error_oldest()`, read from the start of the file; the php.ini log from its last 10 MB).
+
 ## What do the type buttons and the search do?
 - All, Site Log, Error Log and Warning send `type` with the rows request; the count beside the title follows.
 - The search reads all a row shows (`pg_site_log_merged_text()`: relative time, badge, user label, message, its buttons, IP address) by the rule of `pgListTurkishMatch()`, as the browser did on the whole page. A change to the row's cells changes that function too: `tests/site_log_merged_test.php` compares the two.
 
 ## What about "Export this view to Excel"?
-- It failed here before ("The Excel file could not be written."): the screen never answered a printed list's ticket. Now the server list's action writes it, picked rows included (`pg_list_view_export_scope()` hands them over as the source's `selection`).
+- It failed here before ("The Excel file could not be written."): the screen never answered a printed list's ticket. Now the server list's action writes it, picked rows included (`pg_list_view_export_scope()` hands them over as the source's `selection`), whatever type button is pressed; "Select all" stops at its moment.
 
 ## What would the problem report have had to hold?
 - The size of the answer or the peak memory beside the time: 16 s with 36 queries looks like a slow database, 52 MB does not. `perf_log` has both the memory and the query count of a slow request; the report sends neither.

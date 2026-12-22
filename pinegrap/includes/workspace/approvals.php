@@ -251,7 +251,8 @@ function ws_approval_people($approval_id)
  *                      form, or the API in the person's own session)
  * @param int   $app_id an application asking for its owner (0 = the person)
  * @param bool  $strict false drops the people who may not be asked rather than refusing (a scheduled action)
- * @return array ok, error, field, message_id, approval_id
+ * @return array ok, error, field, message_id, approval_id, unsent (the names of
+ *               the people outside the team no link went to)
  */
 function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = true)
 {
@@ -320,11 +321,14 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
     }
 
     // People outside the team get their links by e-mail (approval_guests.php).
+    $links = array();
+
     if (!empty($checked['guests'])) {
         $approval = ws_approval($approval_id);
 
         foreach ($checked['guests'] as $guest) {
-            ws_approval_guest_add($viewer, $approval, $guest);
+            $link = ws_approval_guest_add($viewer, $approval, $guest);
+            $links[] = array('name' => (string) $guest['name'], 'sent' => $link['sent']);
         }
     }
 
@@ -362,7 +366,8 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
     // it shows is written; an agent asked to approve is not asked again.
     ws_message_ask_noted($viewer, $channel, $sent['message_id'], $body, ws_message_by_app($app_id), $asked);
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'approval_id' => $approval_id);
+    return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'approval_id' => $approval_id,
+        'unsent' => empty($links) ? array() : ws_approval_guests_unsent($links));
 }
 
 /**

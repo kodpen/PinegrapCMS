@@ -47,7 +47,7 @@ function test_museum_refresh_features_and_version()
 {
 	$tpl = _test_mz_asm_tpl();
 	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'version raised');
-	pg_assert_same(array('forms', 'calendars', 'commerce', 'tickets'), pg_design_template_features($tpl), 'the features Publish switches on');
+	pg_assert_same(array('forms', 'calendars', 'commerce', 'tickets', 'maps'), pg_design_template_features($tpl), 'the features Publish switches on');
 }
 
 function test_museum_refresh_catalog_products()

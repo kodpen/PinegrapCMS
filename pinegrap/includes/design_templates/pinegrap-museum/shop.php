@@ -11,14 +11,15 @@
  * Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the visit and support pages say the
- * prices as words), so a site without the shop has none of them and no
- * dead link.
+ * Every page and widget here needs the shop, which Publish switches on:
+ * the shared parts never link them, so a site without the shop has none of
+ * them and no dead link. The visit page lists the tickets and the support
+ * page the memberships with this file's listings, so a price changed in the
+ * catalog changes there too.
  *
  * The prices are parts.php's own ($admission_prices, $tier_prices): the
- * cards write them with $money(), the products are made from the same
- * figures, so the page and the cart show one amount. A ticket is shown at
+ * products are made from them, and a card's sample writes them with
+ * $money(). A ticket is shown at
  * the desk from the receipt and a membership card is sent by e-mail:
  * nothing is shipped, so the checkout asks for no delivery address.
  *
@@ -292,8 +293,9 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 };
 
 // A product's card of a listing: an icon, its name (the link to its
-// page), the sample's words, its price and Add to cart.
-$shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
+// page), its description, its price, the reference price line a reduced
+// price asks for, and Add to cart.
+$shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
         $el('article', 'card h-100 shadow-sm pmz-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
@@ -302,9 +304,15 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($who, 'small text-body-secondary mb-0'),
+                $el('p', 'small text-body-secondary mb-0', lang('Description'), array(), array('text' => $who, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pmz-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'pmz-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -352,6 +360,11 @@ $shop_widgets = array(
     'ticket_catalog'     => $shop_listing('tickets', lang('ticket-catalog'), 'admission', lang('No tickets on sale online right now: buy them at the desk.'),
         $shop_card('bi-ticket-perforated', $admission['adult']['title'], $admission['adult']['who'], $money($admission_prices['adult']), '4')),
     'membership_catalog' => $shop_listing('membership', lang('membership-catalog'), 'membership', lang('No memberships on sale online right now: ask at the desk.'),
+        $shop_card('bi-person-heart', $tiers['joint']['title'], $tiers['joint']['who'], $money($tier_prices['joint']), '3')),
+    // The same groups on the visit and the support page.
+    'visit_tickets'       => $shop_listing('visit', lang('visit-tickets'), 'admission', lang('No tickets on sale online right now: buy them at the desk.'),
+        $shop_card('bi-ticket-perforated', $admission['adult']['title'], $admission['adult']['who'], $money($admission_prices['adult']), '4')),
+    'support_memberships' => $shop_listing('support', lang('support-memberships'), 'membership', lang('No memberships on sale online right now: ask at the desk.'),
         $shop_card('bi-person-heart', $tiers['joint']['title'], $tiers['joint']['who'], $money($tier_prices['joint']), '3')),
     // The gift, one card a row: the amount is typed in the cart.
     'gift_catalog'       => $shop_listing('donate', lang('gift-catalog'), 'gifts', lang('Gifts cannot be made online right now: write to us and we will tell you how to give.'),

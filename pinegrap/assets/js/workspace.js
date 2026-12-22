@@ -41,6 +41,14 @@
         return;
     }
 
+    // The page's one token (assets/js/backend.src.js): a renewal made for
+    // any request of the page, the bell's too, reaches this copy.
+    if (window.pgPanelToken) {
+        window.pgPanelToken.hold(function (token) {
+            CFG.token = token;
+        });
+    }
+
     var S = CFG.strings || {};
     var BOOT = null;
 
@@ -1268,36 +1276,22 @@
         return emptyScreen({ tone: 'gray', icon: 'bi-funnel', title: t('bar_found_none'), text: text, action: { label: t('bar_clear'), icon: 'bi-x-lg', onClick: onClear } });
     }
 
-    // One renewal of the page's form token at a time, shared by every
-    // request refused for it (assets/js/workspace_token_retry.js).
-    var renewToken = null;
-
     // options.keepalive: the request is finished even when the page is left
     // meanwhile (a save as the page closes); browsers refuse such a body over
     // 64 KiB. A request refused for a stale token (the person signed in again
     // by the remember-me cookie since the page was drawn) is sent once more
-    // with the session's current token; a refusal of the session itself
+    // with the session's current token (assets/js/pg_token_retry.js); a refusal of the session itself
     // reaches the caller, which keeps what was typed.
     function api(action, data, options) {
-        var retry = window.PGWsTokenRetry;
+        var panelToken = window.pgPanelToken;
 
-        if (!retry) {
+        if (!panelToken) {
             return apiOnce(action, data, options);
         }
 
-        if (!renewToken) {
-            renewToken = retry.renewer(function () {
-                return apiOnce('session_token').then(function (answer) {
-                    return answer.token;
-                });
-            }, function (token) {
-                CFG.token = token;
-            });
-        }
-
-        return retry.send(function () {
+        return panelToken.send(function () {
             return apiOnce(action, data, options);
-        }, renewToken);
+        });
     }
 
     // One request with the token the page holds now.
@@ -13786,17 +13780,33 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
+                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
-                line.appendChild(document.createTextNode(self.plain(message.html) || (message.file ? message.file.name : '')));
-                list.appendChild(line);
+                line.appendChild(document.createTextNode(words));
+
+                if (words || !(message.forwards || []).length) {
+                    list.appendChild(line);
+                }
+
+                // A forward sent on brings the copies it carries.
+                (message.forwards || []).forEach(function (card) {
+                    var copy = el('div', 'ws-fwd-preview-line');
+                    copy.appendChild(icon('bi-forward', 'me-1'));
+                    copy.appendChild(el('b', 'me-1', (card.sender ? card.sender.name : '') + ':'));
+                    copy.appendChild(document.createTextNode(self.plain(card.html) || card.file_name || ''));
+                    list.appendChild(copy);
+                });
             });
 
             body.appendChild(list);
             body.appendChild(formRow(t('fwd_to'), target));
             body.appendChild(formRow(t('fwd_comment'), comment));
 
-            if (source && source.kind === 'private') {
-                body.appendChild(el('div', 'alert theme-warning small py-3', t('fwd_private')));
+            var caution = forwardCaution(source, BOOT.channels);
+
+            if (caution) {
+                body.appendChild(el('div', 'alert theme-warning small py-3', t(caution)));
             }
 
             var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
@@ -13903,7 +13913,7 @@
                 var head = el('div', 'ws-fwd-head');
 
                 head.appendChild(icon('bi-forward', 'me-1'));
-                head.appendChild(document.createTextNode(card.channel ? t('fwd_from', card.channel.name) : t('fwd_from_hidden')));
+                head.appendChild(document.createTextNode(forwardedFrom(card.channel)));
 
                 if (card.can_open) {
                     var open = button('pg-button pg-button-ghost pg-button-sm ms-auto', t('fwd_open'), 'bi-box-arrow-up-right');
@@ -31760,6 +31770,69 @@
         return box;
     }
 
+    // A typed figure as a plain number ("1250.5"), '' for an empty box, null
+    // when it cannot be read. The decimal mark is a comma or a point, the
+    // other one groups thousands; a lone mark with three digits after it
+    // groups them in an amount or a whole number, as /price and /stock read
+    // it, and is the decimal mark of a measure (0,125). Pure.
+    function typedNumber(text, kind) {
+        text = String(text === null || text === undefined ? '' : text).trim();
+
+        if (text === '') {
+            return '';
+        }
+
+        if (!/^\d[\d.,]*$/.test(text)) {
+            return null;
+        }
+
+        var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
+        var mark = (at === -1) ? '' : text.charAt(at);
+        var whole = text;
+        var rest = '';
+
+        if (mark) {
+            var alone = text.indexOf(',') === -1 || text.indexOf('.') === -1;
+            var many = text.indexOf(mark) !== at;
+            var groups = alone && (many || (kind !== 'decimal' && /^[1-9]\d{0,2}.\d{3}$/.test(text)));
+
+            if (!groups) {
+                whole = text.slice(0, at);
+                rest = text.slice(at + 1);
+
+                if (many || !/^\d+$/.test(rest) || kind === 'int' || (kind === 'money' && rest.length > 2)) {
+                    return null;
+                }
+            }
+
+            if (/[.,]/.test(whole)) {
+                if (!/^[1-9]\d{0,2}([.,]\d{3})+$/.test(whole)) {
+                    return null;
+                }
+
+                whole = whole.replace(/[.,]/g, '');
+            }
+        }
+
+        return whole + (rest ? '.' + rest : '');
+    }
+
+    // Of a drawer's boxes, what the person is told about the first one that
+    // cannot be read, with the focus put in it; '' when all of them can.
+    function unreadField(inputs, metas, rows) {
+        var name = Object.keys(inputs).filter(function (key) {
+            return !(rows && rows[key].classList.contains('d-none')) && inputs[key].unread && inputs[key].unread();
+        })[0];
+
+        if (!name) {
+            return '';
+        }
+
+        inputs[name].focus();
+
+        return t('qe_unread', metas[name].label);
+    }
+
     // A value of a field, by the kind of value the field holds.
     function saValueInput(meta, value) {
         var input;
@@ -31798,16 +31871,20 @@
             if (meta.kind === 'date' || meta.kind === 'datetime') {
                 pgDateField(input, (meta.kind === 'date') ? 'date' : 'datetime-local');
             } else {
-                input.type = (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') ? 'number'
-                    : ((meta.kind === 'email') ? 'email' : 'text');
+                input.type = (meta.kind === 'email') ? 'email' : 'text';
+            }
+
+            // A figure is typed in a text box: a number box drops the comma in
+            // a browser whose language writes a point, and 12,50 became 1250.
+            if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
+                input.inputMode = (meta.kind === 'int') ? 'numeric' : 'decimal';
+                input.autocomplete = 'off';
             }
 
             if (meta.kind === 'money') {
-                input.step = '0.01';
                 input.placeholder = t('sa_money_help');
                 input.value = (value !== undefined && value !== null && value !== '') ? (parseInt(value, 10) / 100).toFixed(2) : '';
             } else if (meta.kind === 'decimal') {
-                input.step = (limit && limit.decimals) ? String(Math.pow(10, -limit.decimals)) : 'any';
                 input.placeholder = t('qe_decimal_help');
                 input.value = (value === undefined || value === null) ? '' : String(value);
             } else if (meta.kind === 'datetime') {
@@ -31830,21 +31907,13 @@
             if (limit.max_length && input.tagName !== 'SELECT') {
                 input.maxLength = limit.max_length;
             }
-
-            if (meta.kind === 'int' || meta.kind === 'decimal') {
-                if (limit.min !== undefined && limit.min !== null) { input.min = String(limit.min); }
-                if (limit.max !== undefined && limit.max !== null) { input.max = String(limit.max); }
-            }
-
-            if (meta.kind === 'money' && limit.max) {
-                input.max = (limit.max / 100).toFixed(2);
-            }
         }
 
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                return input.value === '' ? '' : Math.round(parseFloat(String(input.value).replace(',', '.')) * 100);
+                var units = typedNumber(input.value, 'money');
+                return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
             if (meta.kind === 'bool') {
@@ -31852,14 +31921,25 @@
             }
 
             if (meta.kind === 'int') {
-                return input.value === '' ? '' : parseInt(input.value, 10);
+                var whole = typedNumber(input.value, 'int');
+                return whole ? parseInt(whole, 10) : '';
             }
 
             if (meta.kind === 'decimal') {
-                return String(input.value).replace(',', '.');
+                return typedNumber(input.value, 'decimal') || '';
             }
 
             return input.value;
+        };
+
+        // Does the box hold something read() cannot give: a figure that is
+        // no number, a date typed half? Its value would read as empty.
+        input.unread = function () {
+            if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
+                return typedNumber(input.value, meta.kind) === null;
+            }
+
+            return !!(input.validity && input.validity.badInput);
         };
 
         return input;
@@ -35290,6 +35370,53 @@
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
     }
 
+    // The channel a save in the drawer names and may leave its decision in: 0
+    // for a direct message or a talk with an assistant, which take messages
+    // only and refused the whole save, and where the person may not write.
+    // Pure.
+    function decisionChannelId(channel) {
+        if (!channel || !channel.can_post || channel.kind === 'direct' || channel.kind === 'assistant') {
+            return 0;
+        }
+
+        return channel.id || 0;
+    }
+
+    // The caution the Forward window gives before messages leave where few
+    // read them: a private channel or a discussion of one, a direct message,
+    // a talk with an assistant; '' for the rest. Pure.
+    function forwardCaution(source, channels) {
+        if (!source) {
+            return '';
+        }
+
+        if (source.kind === 'direct' || source.kind === 'assistant') {
+            return 'fwd_private_talk';
+        }
+
+        if (source.kind === 'thread') {
+            var parent = (channels || []).filter(function (item) { return item.id === (source.thread || {}).channel_id; })[0];
+
+            return (parent && parent.kind === 'public') ? '' : 'fwd_private_talk';
+        }
+
+        return source.kind === 'private' ? 'fwd_private' : '';
+    }
+
+    // Where a forwarded copy was written, over its words; a direct message
+    // and a talk with an assistant carry no name. Pure but for t().
+    function forwardedFrom(channel) {
+        if (!channel) {
+            return t('fwd_from_hidden');
+        }
+
+        if (channel.kind === 'direct' || channel.kind === 'assistant') {
+            return t(channel.kind === 'direct' ? 'fwd_from_direct' : 'fwd_from_talk');
+        }
+
+        return t('fwd_from', channel.name);
+    }
+
     function quickEditSection(type, id, data, open, reopen) {
         var section = el('div', 'ws-record-section ws-qe');
         var head = el('div', 'd-flex align-items-center justify-content-between');
@@ -35397,7 +35524,7 @@
 
         // Kept in the channel the drawer was opened from, as a decision.
         var decision = null;
-        var channelId = (CFG.mode === 'channels' && app.channel && app.channel.id) ? app.channel.id : 0;
+        var channelId = decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
             var tick = el('div', 'form-field mt-1 mb-3');
@@ -35423,6 +35550,12 @@
             var changed = {};
             var from = {};
             var any = false;
+            var unread = unreadField(inputs, metas, rows);
+
+            if (unread) {
+                status.textContent = unread;
+                return;
+            }
 
             Object.keys(inputs).forEach(function (name) {
                 if (rows[name].classList.contains('d-none')) {
@@ -35623,7 +35756,7 @@
         // Kept in the channel the drawer was opened from, as a decision: the
         // card's composer when a /product card opened it, else the main view.
         var decision = null;
-        var channelId = (options.channelId > 0) ? options.channelId : ((CFG.mode === 'channels' && app.channel && app.channel.id) ? app.channel.id : 0);
+        var channelId = (options.channelId > 0) ? options.channelId : decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
             var tick = el('div', 'form-field mt-1 mb-3');
@@ -35648,6 +35781,12 @@
 
         save.addEventListener('click', function () {
             var fields = {};
+            var unread = unreadField(inputs, metas, null);
+
+            if (unread) {
+                status.textContent = unread;
+                return;
+            }
 
             Object.keys(inputs).forEach(function (name) {
                 var value = inputs[name].read();

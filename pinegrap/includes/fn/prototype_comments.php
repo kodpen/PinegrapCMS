@@ -1230,7 +1230,7 @@ function pg_proto_comments_list_of_style($style_id)
         $named = db_items("SELECT page_id, page_name FROM page WHERE page_id IN (" . implode(',', $ids) . ") ORDER BY page_name");
 
         foreach (is_array($named) ? $named : array() as $page) {
-            $pages[(int) $page['page_id']] = (string) $page['page_name'];
+            $pages[(int) $page['page_id']] = pg_row_own_name((string) $page['page_name'], $page['page_id']);
         }
     }
 
@@ -1381,7 +1381,7 @@ function pg_proto_comment_bell($link, $row)
 
     return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
         VALUES ('prototype_comment', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr($page, 0, 250, 'UTF-8'), $maker, (int) $row['id']));
+        array(mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250, 'UTF-8'), $maker, (int) $row['id']));
 }
 
 /**
@@ -1548,7 +1548,7 @@ function pg_proto_comment_task_open(array $user, $comment_id, $style_id)
         return $fail(lang('This page is no longer there.'));
     }
 
-    $opened = ws_followup_task_open($viewer, pg_proto_comment_task_input($row, $page_name, date('Y-m-d')), false);
+    $opened = ws_followup_task_open($viewer, pg_proto_comment_task_input($row, pg_row_own_name($page_name, $row['page_id']), date('Y-m-d')), false);
 
     return $opened['ok']
         ? array('ok' => true, 'error' => '', 'task_id' => (int) $opened['task_id'])

@@ -180,6 +180,15 @@ $ports = array(
         'points'      => array(lang('Terminal building with a booking desk'), lang('Taxis at every arrival'), lang('Island buses from the square'), lang('Shops a short walk away'))),
 );
 
+// The first records of the Ferry Ports collection, the map of the ports
+// page: each port at its coordinates, with the way to it.
+$port_places = array();
+foreach ($ports as $p) {
+    list($lat, $lon) = array_map('trim', explode(',', $p['coordinates']));
+    $port_places[] = array('name' => $p['title'], 'address' => $p['address'], 'hours' => $line['opening'], 'phone' => $line['phone'],
+        'latitude' => $lat, 'longitude' => $lon, 'getting_here' => $p['transport']);
+}
+
 // The seasons. Timetables change with them; the dates are words, since the
 // line sets the exact dates each year and writes them on the timetables page.
 $seasons = array(
@@ -1269,6 +1278,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_groups', lang('Group Enquiries')),
                 $item('notice_new', lang('New Travel Notice')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

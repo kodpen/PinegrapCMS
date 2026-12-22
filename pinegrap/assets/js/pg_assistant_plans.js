@@ -7,7 +7,8 @@
  * in the head menu of the panel's Assistant column (.pg-assistant-more) and
  * of the talk in the Workspace (.ws-head-assistant), and, while it is on,
  * the pill "Reading my plans" with Stop in the Context row of every place
- * that draws the talk.
+ * that draws the talk. mount() calls detach() before it draws a talk into a
+ * holder again, so the talk before it leaves nothing there.
  *
  * Off until the person turns it on; the session keeps it (api.php
  * assistant_talk_plans, includes/workspace/ai_own_plans.php), so nothing is
@@ -82,6 +83,7 @@
 
         if (!row) {
             row = el("div", "pg-assistant-context");
+            row.pgAssistantPlansOwn = true;
             row.hidden = true;
             holder.insertBefore(row, holder.firstChild);
         }
@@ -203,7 +205,7 @@
             });
         }
 
-        // The column draws another talk into the same holder: the newest wins.
+        // The newest talk drawn into a holder is its one (detach()).
         opts.holder.pgAssistantPlans = words;
         views.push({
             holder: opts.holder,
@@ -218,5 +220,21 @@
         draw();
     }
 
-    window.pgAssistantPlans = {attach: attach};
+    // The holder is about to be drawn again, perhaps with a talk that has no
+    // switch (Claude's): the talk before it follows the switch no more, and
+    // its pill goes, with the row made for it.
+    function detach(holder) {
+        var pill = holder.querySelector(".pg-assistant-reading-plans");
+        var row = holder.querySelector(".pg-assistant-context");
+
+        holder.pgAssistantPlans = null;
+        if (pill) {
+            pill.remove();
+        }
+        if (row && row.pgAssistantPlansOwn) {
+            row.remove();
+        }
+    }
+
+    window.pgAssistantPlans = {attach: attach, detach: detach};
 })();

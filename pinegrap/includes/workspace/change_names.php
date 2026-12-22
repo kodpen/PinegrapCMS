@@ -21,7 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Does an applied proposal's decision leave a kind's values out? A contact's
  * and a booking's are a customer's personal data (name, e-mail address,
- * phones), and the decision is read by every member of the channel, also
+ * phones), a current account's its tax number, phone and credit limit, and the decision is read by every member of the channel, also
  * those without the right to see them; ws_quick_create_save() names a
  * contact by its tag alone as well. Pure.
  *
@@ -30,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_change_decision_private($type)
 {
-    return in_array((string) $type, array('contact', 'booking'), true);
+    return in_array((string) $type, array('contact', 'booking', 'erp_account'), true);
 }
 
 /**
@@ -294,6 +294,8 @@ function ws_change_reader_name($viewer, $type, $id)
         case 'campaign':
         case 'contact_group':
         case 'event_location':
+        case 'glossary_term':
+        case 'group_members':
             $record = ws_change_allowed($viewer, $type, $id) ? ws_change_record($type, $id) : null;
             break;
     }

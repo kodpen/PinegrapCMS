@@ -44,6 +44,18 @@ if (!$_POST) {
         $oldest_timestamp = time();
     }
 
+    // Determine whether to include error_log entries (only for admins and if enabled in settings)
+    $include_error_logs = (defined('USER_ROLE') && (USER_ROLE < 1) && !empty($_SESSION['software']['settings']['view_log']['error_log']));
+
+    // "View All" and the year selects reach back to the files' oldest entry
+    // too: they can be older than the log table, which is emptied apart.
+    if ($include_error_logs) {
+        $oldest_error = pg_site_log_error_oldest($candidates);
+
+        if ($oldest_error !== null) {
+            $oldest_timestamp = min((int) $oldest_timestamp, $oldest_error);
+        }
+    }
 
     // if advanced filters value was passed in the query string
     if (isset($_REQUEST['advanced_filters']) == true) {
@@ -185,9 +197,6 @@ if (!$_POST) {
     $sort_columns = $list_sort['sort_columns'];
     $sort_default = $list_sort['sort_default'];
     $sort_levels = $list_sort['sort_levels'];
-
-    // Determine whether to include error_log entries (only for admins and if enabled in settings)
-    $include_error_logs = (defined('USER_ROLE') && (USER_ROLE < 1) && !empty($_SESSION['software']['settings']['view_log']['error_log']));
 
     // The list table driver (includes/fn/site_log_list.php) prints the first
     // rows and reads the next ones from its list_table_rows action

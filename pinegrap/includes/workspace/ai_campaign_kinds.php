@@ -97,7 +97,7 @@ function ws_ai_campaign_kinds()
                 'email_subscription' => array('bool', 0, lang('E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
             ),
-            'guide'    => 'A name unique among contact groups, whatever its case. email_subscription lets campaigns go to it; subscription_type open offers it to every contact on the e-mail preferences page, closed only to its members. A new one is made from the manager role up and starts empty; delete removes only an empty one. Members are put in on the contact screen',
+            'guide'    => 'A name unique among contact groups, whatever its case. email_subscription lets campaigns go to it; subscription_type open offers it to every contact on the e-mail preferences page, closed only to its members. A new one is made from the manager role up and starts empty; delete removes only an empty one. Its members are changed with type group_members',
         ),
     );
 
