@@ -491,13 +491,166 @@ function _pg_site_capability_band($node)
 }
 
 /**
+ * The words of a capability's template that name its trade, each with what
+ * the cut pages say instead: booking comes from the salon, and is asked for
+ * by every business that gives appointments. A text is met by the whole of
+ * it, a field's name and id too; '' takes out what says it. The template
+ * keeps its own words. Pure but for lang().
+ *
+ * @param string $cap a key of pg_site_capability_items()
+ * @return array the template's string => the string in its place, or ''
+ */
+function pg_site_capability_words($cap)
+{
+    if ($cap !== 'booking') {
+        return array();
+    }
+
+    return array(
+        lang('Treatment') => lang('Requested service'),
+        lang('Stylist')   => lang('Staff member'),
+        // The labels of the e-mails' lines.
+        lang('Treatment') . ': ' => lang('Requested service') . ': ',
+        lang('Stylist') . ': '   => lang('Staff member') . ': ',
+        'stylist'         => 'staff_member',
+        'sl-book-stylist' => 'sl-book-staff',
+        // The sample words of the bound service and notes.
+        lang('Cut & Blow-dry') => lang('Standard appointment'),
+        lang('I would like to go a little lighter, like the caramel balayage in the lookbook.')
+            => lang('I would like to know how long it takes and what I should bring.'),
+        lang('Book online: choose the service, a stylist and a time of day; we confirm your time by e-mail.')
+            => lang('Book online: choose the service, a staff member and a time of day; we confirm your time by e-mail.'),
+        lang('Choose the service, the stylist and one of the free times; the time is yours at once.')
+            => lang('Choose the service, the staff member and one of the free times; the time is yours at once.'),
+        lang('A first colour or lash tint needs a patch test 48 hours before.') => '',
+        lang('Come with clean, dry hair for colour, unless we say otherwise.')  => '',
+        lang('Choose a service, a stylist and a free time, and book your visit in a minute.')
+            => lang('Choose a service, a staff member and a free time, and book your visit in a minute.'),
+        lang('Choose a service, a stylist and one of the free times. The time is yours as soon as you confirm.')
+            => lang('Choose a service, a staff member and one of the free times. The time is yours as soon as you confirm.'),
+        lang('For a first colour, a bridal look or a package, send us a request and we will find the right time together.')
+            => lang('If you are not sure which service you need, send us a request and we will find the right time together.'),
+        lang('An allergy, the look you have in mind or a picture from the lookbook.')
+            => lang('What the visit is about, or anything that helps us prepare for it.'),
+        lang('I agree that the salon keeps these details to arrange my visits, as its privacy notice explains.')
+            => lang('I agree that my details are kept to arrange this appointment.'),
+    );
+}
+
+/**
+ * A page, a widget or a part of one with the words of
+ * pg_site_capability_words() in place. What said a text that goes, goes
+ * with whatever is left around it without a text (a list line's icon).
+ * Pure.
+ *
+ * @param mixed $value
+ * @param array $words pg_site_capability_words()
+ * @return mixed the value, or null when it goes
+ */
+function _pg_site_capability_reword($value, $words)
+{
+    if (is_string($value)) {
+        if (!isset($words[$value])) {
+            return $value;
+        }
+        return ($words[$value] === '') ? null : $words[$value];
+    }
+    if (!is_array($value)) {
+        return $value;
+    }
+    $out = array();
+    $lost = false;
+    foreach ($value as $key => $part) {
+        $new = _pg_site_capability_reword($part, $words);
+        if ($new === null && $part !== null) {
+            if ($key === 'text' || $key === 'props') {
+                return null;
+            }
+            $lost = true;
+            continue;
+        }
+        $out[$key] = $new;
+    }
+    if (!$lost) {
+        return $out;
+    }
+    if (!isset($value['type'])) {
+        // A list of nodes: closed up, or gone when none of it says anything.
+        $out = array_values($out);
+        return _pg_site_capability_says($out) ? $out : null;
+    }
+
+    return isset($out['children']) ? $out : null;
+}
+
+// Whether a list of nodes has a text in it. Pure.
+function _pg_site_capability_says($nodes)
+{
+    foreach ($nodes as $node) {
+        if (isset($node['props']['text']) && trim((string) $node['props']['text']) !== '') {
+            return true;
+        }
+        if (!empty($node['children']) && is_array($node['children']) && _pg_site_capability_says($node['children'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The booking form with answers no trade owns: the sample services Publish
+ * makes, and two staff members without a name. The first answer of each
+ * list ("Choose a service…", "No preference") stays. Pure but for lang().
+ *
+ * @param mixed $node a node of the form's tree
+ * @return mixed
+ */
+function _pg_site_capability_booking_answers($node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return $node;
+    }
+    $name = '';
+    if (isset($node['props']['tag']) && $node['props']['tag'] === 'select') {
+        foreach (isset($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $attr) {
+            if ($attr['name'] === 'name') {
+                $name = (string) $attr['value'];
+            }
+        }
+    }
+    $answers = array();
+    if ($name === 'service') {
+        $booking = pg_site_capability_booking();
+        $answers = array_column($booking['services'], 'name');
+    } elseif ($name === 'staff_member') {
+        $answers = array(lang('Staff member') . ' 1', lang('Staff member') . ' 2');
+    }
+    if ($answers && isset($node['children'][1])) {
+        $option = $node['children'][1];
+        $node['children'] = array($node['children'][0]);
+        foreach ($answers as $answer) {
+            $option['props']['text'] = $answer;
+            $option['props']['_attrs'] = array(array('name' => 'value', 'value' => $answer));
+            $node['children'][] = $option;
+        }
+        return $node;
+    }
+    $node['children'] = array_map('_pg_site_capability_booking_answers', $node['children']);
+
+    return $node;
+}
+
+/**
  * A capability cut out of its template, ready for
  * pg_design_template_prepare_from(): its pages, widgets, folders, forms
  * and e-mail pages, cut as the site kit is (pg_site_kit_cut()). A page
  * that only sells (tickets) goes while the shop is off. Of the template's
  * catalog and contact groups only what the pages name comes, and of its
  * features those the pages work with, for Publish to switch on; the shop
- * is never switched on by a capability. Pure.
+ * is never switched on by a capability. The words that name the template's
+ * trade give way to neutral ones (pg_site_capability_words()). Pure but for
+ * lang().
  *
  * @param string   $cap     a key of pg_site_capability_items()
  * @param array    $tpl     its template (pg_design_template())
@@ -575,6 +728,17 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
     }
 
     $out = array('id' => $items[$cap]['template']) + pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails);
+
+    $words = pg_site_capability_words($cap);
+    if ($words) {
+        $out['pages'] = _pg_site_capability_reword($out['pages'], $words);
+        $out['widgets'] = array_map(function ($w) use ($cap) {
+            if ($cap === 'booking' && pg_sw_widget_kind($w['config']) === 'custom_form' && is_array($w['tree'])) {
+                $w['tree'] = _pg_site_capability_booking_answers($w['tree']);
+            }
+            return $w;
+        }, _pg_site_capability_reword($out['widgets'], $words));
+    }
 
     // What the pages name, by its token.
     $json = (string) json_encode(array($out['pages'], $out['widgets']), JSON_UNESCAPED_SLASHES);
