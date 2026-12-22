@@ -198,7 +198,7 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Inbox Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                 $icon('bi-chat-left-text', 'text-primary'),
-                                $span(lang('A question for the agency?'), '', lang('Text')),
+                                $span(lang('A question for our team?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
                             $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),

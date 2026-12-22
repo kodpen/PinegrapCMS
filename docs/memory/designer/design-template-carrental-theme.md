@@ -20,6 +20,9 @@ description: Car Rental template 2.1.2: fonts and title weights only under its o
 ## What was opened?
 - Sandbox, every page but the e-mails drawn from the template file with the site's stylesheets and `data-pg-look` set, in nordic, royal, amber x modern-soft, layered, pill and no look x light, dark at 1440 px (1st palette, light, at 390 px), scanned with `pg_contrast.js` for contrast and for sideways scroll: clean. Read by eye: every public page in two looks, home and inner pages at 390 px.
 
+## What did 2.1.3 correct (#17763)?
+- The booking e-mails say "Araç rezervasyon talebi": keys of their own ("We received your car booking request", "A new car booking request", "Booking request not found"), since the shared ones read "randevu", an appointment. The figures 24/7 and 4.8 pass `lang()`. Test: `test_carrental_turkish_figures_and_booking_words`.
+
 ## Which tests cover it?
 - `tests/design_template_look_type_test.php` (weights, cards, titles, notes) and `tests/design_template_look_wins_test.php`.
 

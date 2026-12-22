@@ -377,3 +377,21 @@ function test_recruitment_turkish_words()
 		}
 	}
 }
+
+// The Turkish of the words other templates share: the agency is no estate
+// office, a candidate is not a flat to move into and "Service" is what the
+// agency does; a figure's thousands are written the Turkish way.
+function test_recruitment_turkish_words_of_the_agency()
+{
+	$map = pg_test_language_map('tr');
+	$wrong = array('/Emlak/u', '/taşınılabilir/u', '/^Servis$/u');
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/*.php') as $file) {
+		preg_match_all("/\\blang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", file_get_contents($file), $m);
+		foreach (array_unique($m[1]) as $key) {
+			$key = stripslashes($key);
+			foreach ($wrong as $w) pg_assert_false((bool)preg_match($w, $map[$key] ?? ''), basename($file) . ": '$key' reads '" . ($map[$key] ?? '') . "'");
+		}
+	}
+	pg_assert_same('2.400+', $map['2,400+'] ?? '', 'the figure in Turkish');
+	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/parts.php'), "lang('2,400+')") !== false, 'the figure is translated');
+}

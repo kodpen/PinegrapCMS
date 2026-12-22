@@ -179,6 +179,26 @@ function test_gallery_exhibitions_record_page()
 	}
 }
 
+// A past exhibition invites nobody to its opening and offers no viewing:
+// the viewing form lists only the exhibitions now on or coming.
+function test_gallery_exhibitions_past_page_invites_nobody()
+{
+	$d = _test_glx_load();
+	$nodes = array();
+	_test_gl_nodes($d['widgets']['exhibition_detail']['tree'], $nodes);
+	$seen = 0;
+	foreach ($nodes as $n) {
+		$props = $n['props'] ?? array();
+		$viewing = ($props['_bindings']['href'] ?? '') === '__page_link';
+		if (!$viewing && ($props['text'] ?? '') !== lang('You are invited')) continue;
+		$seen++;
+		pg_assert_same('status', $props['_bindings']['show_if'] ?? '', 'reads the state');
+		pg_assert_same(array('op' => 'neq', 'value' => $d['exhibition_statuses']['past']), $props['_bindParams']['show_if'] ?? null, 'not on a past exhibition');
+		if ($viewing) pg_assert_same('{{tab:viewing}}', $props['_bindParams']['href']['page_id'], 'the link stays');
+	}
+	pg_assert_same(2, $seen, 'the invitation and the button');
+}
+
 function test_gallery_exhibitions_links_classes_and_dates()
 {
 	$d = _test_glx_load();

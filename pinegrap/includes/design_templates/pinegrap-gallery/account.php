@@ -321,7 +321,7 @@ $account_link = function ($icon_name, $text, $href, $token = '', $flag = '') use
 // The visitor's account menu: the requests first.
 $account_links = array(
     $account_link('bi-envelope-paper', lang('My Enquiries'), '{{page:my_enquiries}}'),
-    $account_link('bi-calendar2-check', lang('My Viewings'), '{{page:my_viewings}}'),
+    $account_link('bi-calendar2-check', lang('My Private Viewings'), '{{page:my_viewings}}'),
     $account_link('bi-easel2', lang('Exhibitions'), '{{page:exhibitions}}'),
     $account_link('bi-image', lang('Works'), '{{page:works}}'),
     $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}'),
@@ -400,7 +400,7 @@ $account_widgets = array(
                     $login_divider(),
                     $login_item(lang('My Account'), '__my_account_url'),
                     $login_page_item(lang('My Enquiries'), '{{page:my_enquiries}}'),
-                    $login_page_item(lang('My Viewings'), '{{page:my_viewings}}'),
+                    $login_page_item(lang('My Private Viewings'), '{{page:my_viewings}}'),
                     $login_page_item(lang('Inbox'), '{{page:inbox}}'),
                     $login_item(lang('Edit my profile'), '__profile_url'),
                     $login_item(lang('Staff area'), '__staff_url', 'is_staff'),
@@ -445,7 +445,7 @@ $account_widgets = array(
                             )),
                         $account_card(lang('Viewings Card'), 'bi-calendar2-check', lang('Your private viewings'),
                             lang('See whether your visit is confirmed, or book a quiet hour with an exhibition.'), array(
-                                $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-outline-primary px-4'),
+                                $link(lang('My Private Viewings'), '{{page:my_viewings}}', 'btn btn-outline-primary px-4'),
                                 $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary px-4'),
                             )),
                         $heading('h2', lang('My Orders'), 'pgl-display h5 mb-3', $show_when('has_orders')),

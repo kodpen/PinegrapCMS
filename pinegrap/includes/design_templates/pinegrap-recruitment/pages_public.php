@@ -385,7 +385,7 @@ foreach ($sectors as $key => $s) {
 
 $public_pages[] = array(
     'key'              => 'cities',
-    'name'             => lang('cities'),
+    'name'             => lang('our-cities'),
     'folder'           => 'public',
     'title'            => lang('Cities'),
     'meta_description' => lang('Our offices and the jobs open in each city, with remote and hybrid roles as well.'),
