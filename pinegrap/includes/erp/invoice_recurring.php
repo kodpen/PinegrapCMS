@@ -20,8 +20,9 @@
  *
  * The run is the daily job (erp_invoice_recurring_job.php) and a visit to
  * the invoice list, the way repeating expenses run. A date inside a locked
- * period is skipped and said so; any other failure gives the date back so
- * the next run tries again.
+ * period is skipped and said so; any other failure leaves the date where it
+ * is, so the next run tries again. The date moves on in the transaction that
+ * writes its invoice (erp_invoice_recurring_write()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -463,7 +464,36 @@ function erp_invoice_recurrence_text($recurrence)
 }
 
 /**
- * Write every invoice that has come due.
+ * What a repeat says about the dates a run skipped in the locked period, ''
+ * when it skipped none.
+ *
+ * @param array $dates  Y-m-d
+ * @return string
+ */
+function erp_invoice_recurring_skipped_text($dates)
+{
+    if (empty($dates)) {
+        return '';
+    }
+
+    $shown = array();
+
+    foreach ($dates as $date) {
+        $shown[] = prepare_form_data_for_output($date, 'date', false);
+    }
+
+    return lang(array(
+        'string' => (count($shown) > 1)
+            ? '{var:1} were not written: the books are locked up to {var:2}.'
+            : '{var:1} was not written: the books are locked up to {var:2}.',
+        'vars' => array(implode(', ', $shown), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
+    ));
+}
+
+/**
+ * Write every invoice that has come due. Each date is written under the lock
+ * of its repeat (erp_invoice_recurring_write()), so two runs cannot write the
+ * same one.
  *
  * @param string|null $today  Y-m-d, today when null
  * @param int         $limit  Recurrences in one run
@@ -471,6 +501,8 @@ function erp_invoice_recurrence_text($recurrence)
  */
 function erp_invoice_recurring_run($today = null, $limit = 50)
 {
+    static $guarded = false;
+
     $result = array('written' => 0, 'skipped' => 0, 'errors' => array());
 
     if (!erp_invoice_recurring_ready()) {
@@ -479,73 +511,47 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
 
     $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) ? (string) $today : date('Y-m-d');
 
-    foreach ((array) db_items("SELECT r.*, s.status AS source_status FROM erp_invoice_recurrences r
-        LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
-        WHERE r.status = 'active' AND r.next_date > '0000-00-00' AND r.next_date <= '" . escape($today) . "'
-        ORDER BY r.next_date ASC, r.id ASC
+    // The e-mail and the kept PDF of an issued invoice are put off to the end
+    // of the request. A request that ends inside the transaction (a failed
+    // query, a time limit) would still read the invoice there on its own
+    // connection and mail one that is then undone, so the transaction is
+    // undone first. Registered before the first invoice, it runs before them.
+    if (!$guarded) {
+        $guarded = true;
+        register_shutdown_function(function () {
+            if (erp_tx_depth() > 0) {
+                erp_tx_rollback();
+            }
+        });
+    }
+
+    foreach ((array) db_items("SELECT id, next_date FROM erp_invoice_recurrences
+        WHERE status = 'active' AND next_date > '0000-00-00' AND next_date <= '" . escape($today) . "'
+        ORDER BY next_date ASC, id ASC
         LIMIT " . max(1, (int) $limit)) as $recurrence) {
 
-        // The invoice it repeats was cancelled since: stopped, and said so
-        // on the invoice and the repeats screen, instead of copying it on.
-        if (erp_invoice_recurring_source_stops($recurrence['source_status'] ?? null)) {
-            db("UPDATE erp_invoice_recurrences SET status = 'stopped', stopped_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP(),
-                    last_error = '" . escape(mb_substr(lang('Stopped: the invoice it repeats was cancelled.'), 0, 255)) . "'
-                WHERE id = '" . (int) $recurrence['id'] . "' AND status = 'active'");
-            $result['skipped']++;
-            continue;
-        }
+        $date = (string) $recurrence['next_date'];
+        $skipped = array();
 
-        for ($round = 0; ($round < 12) && ((string) $recurrence['next_date'] <= $today); $round++) {
-            $date = (string) $recurrence['next_date'];
-            $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
-            $ended = ((string) $recurrence['end_date'] !== '0000-00-00') && ($following > (string) $recurrence['end_date']);
+        for ($round = 0; ($round < 12) && ($date <= $today); $round++) {
+            $made = erp_invoice_recurring_write((int) $recurrence['id'], $date, $skipped);
 
-            // Claim this date: only the run that moves it on writes it.
-            db("UPDATE erp_invoice_recurrences SET next_date = '" . escape($following) . "', updated_at = UNIX_TIMESTAMP()"
-                . ($ended ? ", status = 'stopped', stopped_at = UNIX_TIMESTAMP()" : '') . "
-                WHERE id = '" . (int) $recurrence['id'] . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
-
-            if (mysqli_affected_rows(db::$con) !== 1) {
-                break;
-            }
-
-            $recurrence['next_date'] = $following;
-
-            if (($refusal = erp_lock_refusal($date)) !== '') {
+            if ($made['state'] === 'written') {
+                $result['written']++;
+            } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
-                db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(mb_substr(lang(array(
-                    'string' => '{var:1} was not written: the books are locked up to {var:2}.',
-                    'vars' => array(prepare_form_data_for_output($date, 'date', false), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
-                )), 0, 255)) . "' WHERE id = '" . (int) $recurrence['id'] . "'");
-            } else {
-                $saved = erp_invoice_recurring_write($recurrence, $date);
-
-                if ($saved['success']) {
-                    $result['written']++;
-                    db("UPDATE erp_invoice_recurrences SET occurrences = occurrences + 1, last_invoice_id = '" . (int) $saved['invoice_id'] . "', last_error = ''
-                        WHERE id = '" . (int) $recurrence['id'] . "'");
-                } else {
-                    // Given back its date, so the next run tries again once
-                    // whatever stood in the way (an account, a rate) is put right.
-                    $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $saved['error'];
-                    // Only while the date is still the one this run moved
-                    // it to: a run beside it that has written that later
-                    // date since would otherwise be wound back under it and
-                    // the later invoice written twice.
-                    db("UPDATE erp_invoice_recurrences SET next_date = '" . escape($date) . "', last_error = '" . escape(mb_substr((string) $saved['error'], 0, 255)) . "'"
-                        . ($ended ? ", status = 'active', stopped_at = 0" : '') . "
-                        WHERE id = '" . (int) $recurrence['id'] . "' AND next_date = '" . escape($following) . "'");
-
-                    if (mysqli_affected_rows(db::$con) !== 1) {
-                        db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(mb_substr((string) $saved['error'], 0, 255)) . "' WHERE id = '" . (int) $recurrence['id'] . "'");
-                    }
-                    break;
-                }
+                $skipped[] = $date;
+            } elseif ($made['state'] === 'stopped') {
+                $result['skipped']++;
+            } elseif ($made['state'] === 'failed') {
+                $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
             }
 
-            if ($ended) {
+            if ($made['next_date'] === '') {
                 break;
             }
+
+            $date = $made['next_date'];
         }
     }
 
@@ -553,18 +559,122 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
 }
 
 /**
- * Write one invoice of a recurrence, dated $date.
+ * Write the invoice of one due date of a repeat, or skip the date when it
+ * falls in a locked period. The repeat's row is locked and read again, its
+ * date moved on and the invoice written in one transaction: a run beside
+ * this one waits and then finds the date gone, a repeat stopped meanwhile
+ * writes nothing, and a run that ends half way leaves the date to the next
+ * one. What may only follow a kept invoice, the stock counts and the log
+ * line, comes after the commit.
+ *
+ * @param int    $id
+ * @param string $date     Y-m-d the repeat is due
+ * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
+ *                         on the repeat beside the invoice written after
+ * @return array ['state' => 'written' | 'skipped' | 'stopped' | 'failed' | 'gone',
+ *               'next_date' => string ('' when nothing more is to be written), 'error' => string]
+ */
+function erp_invoice_recurring_write($id, $date, $skipped = array())
+{
+    $answer = function ($state, $next_date = '', $error = '') {
+        return array('state' => $state, 'next_date' => $next_date, 'error' => $error);
+    };
+
+    if (!erp_tx_begin()) {
+        return $answer('failed', '', lang('Could not start a database transaction.'));
+    }
+
+    // Nothing is written on the row here: whoever holds it would be waited
+    // for a second time.
+    if (!erp_lock_rows('erp_invoice_recurrences', array((int) $id))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $answer('failed', '', $error);
+    }
+
+    $recurrence = db_item("SELECT * FROM erp_invoice_recurrences
+        WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'
+        LIMIT 1");
+
+    if (!is_array($recurrence) || empty($recurrence)) {
+        erp_tx_rollback();
+        return $answer('gone');
+    }
+
+    // The date stays where it is, so the next run tries again once whatever
+    // stood in the way (an account, a rate) is put right.
+    $fail = function ($error) use ($answer, $id, $date, $skipped) {
+        erp_tx_rollback();
+        db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(mb_substr(trim($error . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "', updated_at = UNIX_TIMESTAMP()
+            WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
+
+        return $answer('failed', '', $error);
+    };
+
+    // The invoice it repeats was cancelled since: stopped, and said so on
+    // the invoice and the repeats screen, instead of copying it on.
+    if (erp_invoice_recurring_source_stops(db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $recurrence['source_invoice_id'] . "'"))) {
+        db("UPDATE erp_invoice_recurrences SET status = 'stopped', stopped_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP(),
+                last_error = '" . escape(mb_substr(lang('Stopped: the invoice it repeats was cancelled.'), 0, 255)) . "'
+            WHERE id = '" . (int) $id . "'");
+
+        return erp_tx_commit() ? $answer('stopped') : $fail(lang('The repeat could not be saved.'));
+    }
+
+    $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
+    $ended = ((string) $recurrence['end_date'] !== '0000-00-00') && ($following > (string) $recurrence['end_date']);
+    $next_date = $ended ? '' : $following;
+    $moved = "next_date = '" . escape($following) . "', updated_at = UNIX_TIMESTAMP()"
+        . ($ended ? ", status = 'stopped', stopped_at = UNIX_TIMESTAMP()" : '');
+
+    if (erp_lock_refusal($date) !== '') {
+        $told = erp_invoice_recurring_skipped_text(array_merge($skipped, array($date)));
+        db("UPDATE erp_invoice_recurrences SET " . $moved . ", last_error = '" . escape(mb_substr($told, 0, 255)) . "'
+            WHERE id = '" . (int) $id . "'");
+
+        return erp_tx_commit() ? $answer('skipped', $next_date) : $fail(lang('The repeat could not be saved.'));
+    }
+
+    $saved = erp_invoice_recurring_make($recurrence, $date);
+
+    if (!$saved['success']) {
+        return $fail($saved['error']);
+    }
+
+    db("UPDATE erp_invoice_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_invoice_id = '" . (int) $saved['invoice_id'] . "',
+            last_error = '" . escape(mb_substr(erp_invoice_recurring_skipped_text($skipped), 0, 255)) . "'
+        WHERE id = '" . (int) $id . "'");
+
+    if (!erp_tx_commit()) {
+        return $fail(((string) $recurrence['mode'] === 'issue') ? lang('The invoice was not issued.') : lang('The draft could not be saved.'));
+    }
+
+    if ((string) $recurrence['mode'] === 'issue') {
+        erp_stock_apply_pending();
+    }
+
+    if (function_exists('log_activity')) {
+        log_activity($saved['log'], 'SYSTEM');
+    }
+
+    return $answer('written', $next_date);
+}
+
+/**
+ * Write one invoice of a recurrence, dated $date. Called inside the
+ * transaction of erp_invoice_recurring_write(), which writes the log line
+ * once the invoice is kept.
  *
  * @param array  $recurrence
  * @param string $date  Y-m-d
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string, 'log' => string]
  */
-function erp_invoice_recurring_write($recurrence, $date)
+function erp_invoice_recurring_make($recurrence, $date)
 {
     $data = json_decode((string) $recurrence['form_data'], true);
 
     if (!is_array($data)) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'));
+        return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'), 'log' => '');
     }
 
     $base = erp_base_currency();
@@ -587,20 +697,17 @@ function erp_invoice_recurring_write($recurrence, $date)
     }
 
     if ((string) $recurrence['mode'] === 'issue') {
-        $made = erp_invoice_create_manual($data);
-
-        if (!empty($made['success']) && function_exists('log_activity')) {
-            log_activity(lang(array('string' => 'erp invoice ({var:1}) was created', 'vars' => $made['full_number'])), 'SYSTEM');
-        }
-
-        return array('success' => !empty($made['success']), 'invoice_id' => (int) ($made['invoice_id'] ?? 0), 'error' => (string) ($made['error'] ?? ''));
+        $saved = erp_invoice_create_manual($data);
+        $log = array('string' => 'erp invoice ({var:1}) was created', 'vars' => (string) ($saved['full_number'] ?? ''));
+    } else {
+        $saved = erp_invoice_draft_save($data, 0);
+        $log = array('string' => 'erp invoice draft ({var:1}) was saved', 'vars' => (int) ($saved['invoice_id'] ?? 0));
     }
 
-    $saved = erp_invoice_draft_save($data, 0);
-
-    if (!empty($saved['success']) && function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'erp invoice draft ({var:1}) was saved', 'vars' => (int) $saved['invoice_id'])), 'SYSTEM');
-    }
-
-    return array('success' => !empty($saved['success']), 'invoice_id' => (int) ($saved['invoice_id'] ?? 0), 'error' => (string) ($saved['error'] ?? ''));
+    return array(
+        'success' => !empty($saved['success']),
+        'invoice_id' => (int) ($saved['invoice_id'] ?? 0),
+        'error' => (string) ($saved['error'] ?? ''),
+        'log' => lang($log),
+    );
 }

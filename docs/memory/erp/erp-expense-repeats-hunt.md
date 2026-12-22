@@ -25,7 +25,6 @@ description: Bug hunt of repeating expenses and the purchase order API (2026-12-
 - Purchase orders: paging, `late`, the status moves and their events (each guarded, announced once), quantities over what was ordered, the e-mail.
 
 ## What was left?
-- The repeating invoice run still commits its claim before it writes: issue #17704.
 - A date that waited (a till taken off) is passed over when the repeat is stopped and started again; the card says from which date it goes on.
 - Two order lines sent with one key: the first keeps it, the second becomes a new line.
 

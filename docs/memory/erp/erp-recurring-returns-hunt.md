@@ -10,7 +10,7 @@ description: Bug hunt of ERP repeating invoices and expenses and of return docum
 - Pure parts pinned in `tests/erp_invoice_recurring_test.php` (`erp_invoice_recurring_first_before_resume()`).
 
 ## What read clean?
-- Run claiming (`next_date` moved in the claiming update, conditional give-back), end date stop, the 12-date and 50-row caps, the period lock skip, the month-end and 29 February steps, the cancelled-source stop of invoices, the list-visit runs (not for the read-only accountant) and the jobs' gate.
+- The end date stop, the 12-date and 50-row caps, the period lock skip, the month-end and 29 February steps, the cancelled-source stop of invoices, the list-visit runs (not for the read-only accountant) and the jobs' gate.
 - `add_erp_return.php` and the API return: token, access gate, issued-only refusal, date checks, quantities re-read under `FOR UPDATE`, the parent's currency and rate with the rest of `grand_total_base`, the return series, the stock return shares (`erp_stock_return_moves()`), and a cancelled return giving its quantities back.
 
 ## What was left?

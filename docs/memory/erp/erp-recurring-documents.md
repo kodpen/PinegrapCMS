@@ -10,15 +10,14 @@ description: Repeating ERP expenses (4.96) and invoices (4.93): what may repeat,
 
 ## How does a run write them?
 - An expense always through `erp_expense_save()` (lock, VAT and till rules apply as for any expense). An invoice through `erp_invoice_draft_save()` (mode `draft`, the default) or `erp_invoice_create_manual()` (mode `issue`, takes the next number).
-- An expense date (`erp_expense_recurring_write()`): the repeat's row is read `FOR UPDATE`, its date moved on and the expense written in one transaction. A run that dies leaves the date to the next one; one beside it waits and finds the date gone (erp-expense-repeats-hunt.md).
-- An invoice date is claimed with `UPDATE … SET next_date = <next> WHERE id = … AND next_date = <date> AND status = 'active'`; only the run whose update hit the row writes it. The claim commits first; a failed write gives the date back, only while `next_date` is still the one this run moved it to.
-- A date in a locked period is skipped and the reason kept in `last_error`; an expense repeat names every skipped date. Any other failure leaves the date to the next run, with the reason.
+- A date moves on in the transaction that writes its document, under the lock of the repeat's row: an invoice in `erp_invoice_recurring_write()` (erp-recurring-invoice-run.md), an expense in `erp_expense_recurring_write()` (erp-expense-repeats-hunt.md). A run that dies leaves the date to the next one; one beside it waits and finds the date gone.
+- A date in a locked period is skipped and the reason kept in `last_error`, which names every skipped date. Any other failure leaves the date to the next run, with the reason.
 - Starting a repeat runs its "already repeats" look and the insert under `erp_start_lock()` (`GET_LOCK` per invoice or expense, in `expense_recurring.php`): a form sent twice started two active repeats, each writing every period. Typed first and end dates must be calendar days (`erp_recurring_date_ok()`, `tests/erp_expense_recurring_test.php`): 30.02 stored `0000-00-00` (never due, or no end).
 - One run: at most 50 recurrences, 12 dates each.
 - Runs: the daily jobs (`erp_expense_recurring_job.php`, `erp_invoice_recurring_job.php`) and a visit to the expense or invoice list by a user who may change things (not the read-only accountant).
 
 ## What follows an invoice a run issued?
-- Whatever the store does after any issue: e-document sending, the automatic e-mail (erp-invoice-mail.md). Test the issue mode on dev with automatic sending off.
+- The stock counts, the automatic e-mail (erp-invoice-mail.md), the kept PDF; no run sends an e-document. Test the issue mode on dev with automatic e-mail off.
 - A foreign-currency document takes the rate recorded for its day; a draft may wait for one, an issued invoice or an expense cannot be written without it.
 
 ## How is a recurrence stopped or restarted?
