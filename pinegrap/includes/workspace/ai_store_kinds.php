@@ -523,8 +523,9 @@ function ws_ai_store_cart_quote_refusal($action, $record, $values, $now)
  * What a return's move is made with, as its screen and POST /returns/{id}
  * make it: an approval without a carrier takes the one the screen suggests,
  * and one that names a carrier takes that carrier's latest return code, or
- * the customer's mail would name a carrier and no code to send with; an
- * empty carrier on a parcel sent back keeps the approval's. Pure.
+ * the customer's mail would name a carrier and no code to send with. The
+ * carrier is read by its key or its name (pg_return_carrier_with_code()); an
+ * empty one on a parcel sent back keeps the approval's. Pure.
  *
  * @param string $to
  * @param array  $values
@@ -548,12 +549,13 @@ function ws_ai_store_return_options($to, $values, $suggested, $codes)
 
     if ($to === 'approved') {
         if (isset($options['carrier'])) {
-            $options['carrier'] = pg_return_carrier($options['carrier']);
-            $options['carrier_code'] = (string) ($codes[$options['carrier']] ?? '');
+            $options = array_merge($options, pg_return_carrier_with_code($options['carrier'], $codes));
         } else {
             $options['carrier'] = (string) ($suggested['carrier'] ?? '');
             $options['carrier_code'] = (string) ($suggested['carrier_code'] ?? '');
         }
+    } elseif (isset($options['carrier'])) {
+        $options['carrier'] = pg_return_carrier($options['carrier']);
     }
 
     return $options;
