@@ -1060,6 +1060,7 @@
     "{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.": "Bu sipariş için {var:1} tahsil edildi ve müşteriye geri ödenmesi gerekiyor. Para gönderildiğinde hangi kasa veya bankadan çıktığını kaydedin.",
     "{var:1} came in this week, and the people who filled them in are waiting to hear back.": "Bu hafta {var:1} geldi; dolduranlar senden haber bekliyor.",
     "{var:1} campaign profile(s) still send as before, beside the flows.": "{var:1} kampanya profili akışların yanında eskisi gibi göndermeye devam ediyor.",
+    "{var:1} campaign profile(s) were left as they are because the file changes nothing in them.": "Dosya {var:1} kampanya profilinde bir şey değiştirmediği için bunlara dokunulmadı.",
     "{var:1} campaign(s) were deleted": "{var:1} kampanya silindi",
     "{var:1} can add rows and update every row.": "{var:1} satır ekler ve her satırı günceller.",
     "{var:1} can add rows and update their own rows.": "{var:1} satır ekler ve kendi satırlarını günceller.",
