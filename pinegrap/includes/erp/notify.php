@@ -1116,6 +1116,22 @@ function erp_overdue_snooze($invoice_id, $until)
 }
 
 /**
+ * The part of an UPDATE that starts an invoice's reminders again, after its
+ * due date has moved ahead (pure). A document is announced once and once
+ * more a month later; with the stamps of its old date it would pass its new
+ * one without a word to the store or the customer.
+ *
+ * @param bool $announced  erp_overdue_notify_schema_ready()
+ * @param bool $followups  erp_overdue_notify_followups_ready()
+ * @return string  starts with a comma; '' before the columns
+ */
+function erp_overdue_restart_sql($announced, $followups)
+{
+    return ($announced ? ', overdue_notified_at = 0' : '')
+        . ($followups ? ', overdue_second_notified_at = 0, customer_notified_at = 0' : '');
+}
+
+/**
  * Lets the reminders for one invoice resume.
  *
  * @param int $invoice_id
