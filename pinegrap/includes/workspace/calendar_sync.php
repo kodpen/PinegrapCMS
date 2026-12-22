@@ -78,6 +78,12 @@ define('WS_CALSYNC_PURPOSE', 'calendar_sync');
 /** The most pages of changes one run reads back. */
 define('WS_CALSYNC_READ_PAGES', 10);
 
+/**
+ * What is kept in place of a written event's hash when the service refused
+ * the event itself (ws_calsync_event_refused()). No body has this hash.
+ */
+define('WS_CALSYNC_REFUSED', 'refused');
+
 /** How long one read-back token is followed before a full read starts again, in seconds. */
 define('WS_CALSYNC_READ_ROUND', 2592000);
 
@@ -217,7 +223,9 @@ function ws_calsync_body_hash($body)
 /**
  * The calls one run makes: deletions of the ids written before and no longer
  * carried first, then the events new or changed since the last write, no
- * more than $limit together.
+ * more than $limit together. An event the service refused last time comes
+ * after all others and is not among those left: it is tried again at the
+ * person's next turn, not at every run of the job.
  *
  * @param array $bodies  event id => body, what the calendar should carry
  * @param array $written event id => body hash, what was written before
@@ -228,6 +236,7 @@ function ws_calsync_plan($bodies, $written, $limit)
 {
     $delete = array();
     $put = array();
+    $refused = array();
 
     foreach (array_keys($written) as $id) {
         if (!isset($bodies[$id])) {
@@ -236,7 +245,9 @@ function ws_calsync_plan($bodies, $written, $limit)
     }
 
     foreach ($bodies as $id => $body) {
-        if (!isset($written[$id]) || ((string) $written[$id] !== ws_calsync_body_hash($body))) {
+        if (isset($written[$id]) && ((string) $written[$id] === WS_CALSYNC_REFUSED)) {
+            $refused[$id] = $body;
+        } elseif (!isset($written[$id]) || ((string) $written[$id] !== ws_calsync_body_hash($body))) {
             $put[$id] = $body;
         }
     }
@@ -244,9 +255,9 @@ function ws_calsync_plan($bodies, $written, $limit)
     $limit = max(0, (int) $limit);
     $total = count($delete) + count($put);
     $delete = array_slice($delete, 0, $limit);
-    $put = array_slice($put, 0, $limit - count($delete), true);
+    $put = array_slice($put + $refused, 0, $limit - count($delete), true);
 
-    return array('put' => $put, 'delete' => $delete, 'left' => $total - count($delete) - count($put));
+    return array('put' => $put, 'delete' => $delete, 'left' => max(0, $total - count($delete) - count($put)));
 }
 
 /**
@@ -1322,7 +1333,7 @@ function ws_calsync_forget_plans_calendar($state)
  * @param int         $connection_id
  * @param string      $id       the derived id
  * @param string|null $calendar the calendar's id, the tasks one when null
- * @return array ok, error
+ * @return array ok, error, status
  */
 function ws_calsync_delete_event(&$state, $connection_id, $id, $calendar = null)
 {
@@ -1331,7 +1342,7 @@ function ws_calsync_delete_event(&$state, $connection_id, $id, $calendar = null)
     if ($state['provider'] === 'microsoft') {
         // Never made (a create that failed): nothing to delete.
         if (!isset($state['remote'][$id])) {
-            return array('ok' => true, 'error' => '');
+            return array('ok' => true, 'error' => '', 'status' => 0);
         }
 
         $done = ws_calsync_call('microsoft', $connection_id, 'DELETE', '/events/' . rawurlencode($state['remote'][$id]));
@@ -1343,10 +1354,10 @@ function ws_calsync_delete_event(&$state, $connection_id, $id, $calendar = null)
     if ($done['ok'] || in_array((int) $done['status'], array(404, 410), true)) {
         unset($state['remote'][$id]);
 
-        return array('ok' => true, 'error' => '');
+        return array('ok' => true, 'error' => '', 'status' => (int) $done['status']);
     }
 
-    return array('ok' => false, 'error' => ws_calsync_error($done));
+    return array('ok' => false, 'error' => ws_calsync_error($done), 'status' => (int) $done['status']);
 }
 
 /**
@@ -1357,7 +1368,7 @@ function ws_calsync_delete_event(&$state, $connection_id, $id, $calendar = null)
  * @param string      $id       the derived id
  * @param array       $body
  * @param string|null $calendar the calendar's id, the tasks one when null
- * @return array ok, error, gone (the calendar was deleted in the account)
+ * @return array ok, error, status, gone (the calendar was deleted in the account)
  */
 function ws_calsync_put_event(&$state, $connection_id, $id, $body, $calendar = null)
 {
@@ -1392,14 +1403,27 @@ function ws_calsync_put_event(&$state, $connection_id, $id, $body, $calendar = n
     }
 
     if ($done['ok']) {
-        return array('ok' => true, 'error' => '', 'gone' => false);
+        return array('ok' => true, 'error' => '', 'status' => (int) $done['status'], 'gone' => false);
     }
 
     // A create answered 404: the person deleted the site's calendar, and
     // writing stops until they turn it on again, which makes a new one.
-    return array('ok' => false, 'gone' => ((int) $done['status'] === 404), 'error' => ((int) $done['status'] === 404)
+    return array('ok' => false, 'status' => (int) $done['status'], 'gone' => ((int) $done['status'] === 404), 'error' => ((int) $done['status'] === 404)
         ? lang('The Workspace tasks calendar was deleted from your account. Turn writing on again to make a new one.')
         : ws_calsync_error($done));
+}
+
+/**
+ * Whether a refusal is about the one event sent (a value the service does
+ * not take, an id in conflict, too long) and not about the account, the
+ * calendar, the rate or the service. Pure.
+ *
+ * @param int $status
+ * @return bool
+ */
+function ws_calsync_event_refused($status)
+{
+    return in_array((int) $status, array(400, 409, 413, 422), true);
 }
 
 /**
@@ -1411,37 +1435,71 @@ function ws_calsync_put_event(&$state, $connection_id, $id, $body, $calendar = n
  * @param array  $plan     ws_calsync_plan()
  * @param string $calendar
  * @param string $key
- * @return array error, gone, written, deleted
+ * @return array ws_calsync_write_calls()
  */
 function ws_calsync_write(&$state, $connection_id, $plan, $calendar, $key)
 {
-    $done = array('error' => '', 'gone' => false, 'written' => 0, 'deleted' => 0);
+    return ws_calsync_write_calls($state, $plan, $key, function ($id) use (&$state, $connection_id, $calendar) {
+        return ws_calsync_delete_event($state, $connection_id, $id, $calendar);
+    }, function ($id, $body) use (&$state, $connection_id, $calendar) {
+        return ws_calsync_put_event($state, $connection_id, $id, $body, $calendar);
+    });
+}
+
+/**
+ * The calls of ws_calsync_write(), one after another. An event refused for
+ * itself is passed over, so it does not hold up those after it for good; any
+ * other failure ends the run.
+ *
+ * @param array    $state
+ * @param array    $plan   ws_calsync_plan()
+ * @param string   $key
+ * @param callable $delete id => ws_calsync_delete_event()
+ * @param callable $put    id, body => ws_calsync_put_event()
+ * @return array error (the first), stopped (the run was ended), gone, written, deleted
+ */
+function ws_calsync_write_calls(&$state, $plan, $key, callable $delete, callable $put)
+{
+    $done = array('error' => '', 'stopped' => false, 'gone' => false, 'written' => 0, 'deleted' => 0);
 
     foreach ($plan['delete'] as $id) {
-        $call = ws_calsync_delete_event($state, $connection_id, (string) $id, $calendar);
+        $call = $delete((string) $id);
 
-        if (!$call['ok']) {
-            $done['error'] = $call['error'];
+        if ($call['ok']) {
+            unset($state[$key][$id]);
+            $done['deleted']++;
+            continue;
+        }
+
+        $done['error'] = ($done['error'] !== '') ? $done['error'] : $call['error'];
+
+        if (!ws_calsync_event_refused($call['status'])) {
+            $done['stopped'] = true;
 
             return $done;
         }
-
-        unset($state[$key][$id]);
-        $done['deleted']++;
     }
 
     foreach ($plan['put'] as $id => $body) {
-        $call = ws_calsync_put_event($state, $connection_id, (string) $id, $body, $calendar);
+        $call = $put((string) $id, $body);
 
-        if (!$call['ok']) {
+        if ($call['ok']) {
+            $state[$key][$id] = ws_calsync_body_hash($body);
+            $done['written']++;
+            continue;
+        }
+
+        if (!ws_calsync_event_refused($call['status'])) {
+            // Why the run ended is said before a refusal of one event.
             $done['error'] = $call['error'];
+            $done['stopped'] = true;
             $done['gone'] = !empty($call['gone']);
 
             return $done;
         }
 
-        $state[$key][$id] = ws_calsync_body_hash($body);
-        $done['written']++;
+        $done['error'] = ($done['error'] !== '') ? $done['error'] : $call['error'];
+        $state[$key][$id] = WS_CALSYNC_REFUSED;
     }
 
     return $done;
@@ -1499,7 +1557,7 @@ function ws_calsync_sync_plans(&$state, $viewer, $connection_id, $limit, $since,
     $answer['error'] = $done['gone']
         ? lang('The Workspace plans calendar was deleted from your account. Switch writing your plans off and on again to make a new one.')
         : $done['error'];
-    $answer['left'] = ($answer['error'] === '') ? (int) $plan['left'] : 0;
+    $answer['left'] = $done['stopped'] ? 0 : (int) $plan['left'];
 
     // Switched off and emptied: the plans calendar goes too (best effort).
     if (!$state['plans'] && ($answer['error'] === '') && ($answer['left'] === 0) && !$state['plans_written']) {
@@ -1610,6 +1668,7 @@ function ws_calsync_sync_now($user_id)
     $until = date('Y-m-d', strtotime($today . ' 12:00:00 +' . WS_CALENDAR_FEED_AHEAD_DAYS . ' days'));
     $timezone = date_default_timezone_get();
     $error = '';
+    $stopped = false;
     $read = array('ok' => true, 'error' => '');
     $plan = array('put' => array(), 'delete' => array(), 'left' => 0);
 
@@ -1663,22 +1722,23 @@ function ws_calsync_sync_now($user_id)
         $plan = ws_calsync_plan($wanted['bodies'], $state['written'], WS_CALSYNC_WRITES_MAX);
         $done = ws_calsync_write($state, $account['id'], $plan, $state['calendar_id'], 'written');
         $error = $done['error'];
+        $stopped = $done['stopped'];
         $answer['written'] = $done['written'];
         $answer['deleted'] = $done['deleted'];
     }
 
-    $left = ($error === '') ? (int) $plan['left'] : 0;
+    $left = $stopped ? 0 : (int) $plan['left'];
 
     // The plans take the calls the tasks left over.
-    if ($error === '') {
+    if (!$stopped) {
         $plans = ws_calsync_sync_plans($state, $viewer, $account['id'], WS_CALSYNC_WRITES_MAX - count($plan['put']) - count($plan['delete']), $since, $until, $timezone);
-        $error = $plans['error'];
+        $error = ($error !== '') ? $error : $plans['error'];
         $answer['written'] += $plans['written'];
         $answer['deleted'] += $plans['deleted'];
         $left += $plans['left'];
     }
 
-    $state['left'] = ($error === '') ? $left : 0;
+    $state['left'] = $left;
 
     // A read that failed is said on the card once the writes went well.
     if (($error === '') && !$read['ok']) {

@@ -346,3 +346,56 @@ function test_workspace_calendar_sync_disabled_account_waits()
 	pg_assert_same('drop', ws_calsync_holder_step($user, true, false), 'disabled and off the team as well');
 	pg_assert_same('drop', ws_calsync_holder_step(null, false, false), 'a deleted account is forgotten');
 }
+
+// An event the service refuses for itself does not hold up the others: the
+// run goes on, and it is tried again behind everything else.
+function test_workspace_calendar_sync_refused_event_does_not_stop_the_rest()
+{
+	foreach (array(400, 409, 413, 422) as $status) {
+		pg_assert_true(ws_calsync_event_refused($status), $status . ' is about the one event');
+	}
+
+	foreach (array(0, 401, 403, 404, 429, 500, 503) as $status) {
+		pg_assert_false(ws_calsync_event_refused($status), $status . ' is about the account, the calendar or the service: the run ends');
+	}
+
+	$bodies = array();
+
+	foreach (array('ida', 'idb', 'idc') as $id) {
+		$bodies[$id] = ws_calsync_google_body(ws_calsync_test_item(array('uid' => $id)), 'UTC');
+	}
+
+	$state = array('written' => array());
+	$calls = array();
+	$call = function ($id) use (&$calls) {
+		$calls[] = $id;
+
+		return ($id === 'ida')
+			? array('ok' => false, 'status' => 400, 'gone' => false, 'error' => 'HTTP 400: Bad Request')
+			: array('ok' => true, 'status' => 200, 'gone' => false, 'error' => '');
+	};
+	$done = ws_calsync_write_calls($state, ws_calsync_plan($bodies, array(), 60), 'written', $call, $call);
+
+	pg_assert_same(array('ida', 'idb', 'idc'), $calls, 'the events after the refused one are written');
+	pg_assert_same(2, $done['written'], 'and counted');
+	pg_assert_false($done['stopped'], 'the run was not ended');
+	pg_assert_same('HTTP 400: Bad Request', $done['error'], 'the refusal is still said');
+
+	$plan = ws_calsync_plan($bodies + array('idd' => $bodies['idb']), $state['written'], 60);
+	pg_assert_same(array('idd', 'ida'), array_keys($plan['put']), 'the refused one is tried again, after the others');
+
+	$plan = ws_calsync_plan($bodies, $state['written'], 0);
+	pg_assert_same(0, $plan['left'], 'a refused event alone does not bring the job back at every run');
+	pg_assert_same(array('ida'), ws_calsync_plan(array(), array('ida' => $state['written']['ida']), 60)['delete'], 'a refused event no longer carried is deleted: an earlier write of it may stand');
+
+	$calls = array();
+	$state = array('written' => array());
+	$down = function ($id) use (&$calls) {
+		$calls[] = $id;
+
+		return array('ok' => false, 'status' => 503, 'gone' => false, 'error' => 'HTTP 503');
+	};
+	$done = ws_calsync_write_calls($state, ws_calsync_plan($bodies, array(), 60), 'written', $down, $down);
+	pg_assert_same(array('ida'), $calls, 'a service that is down is asked once');
+	pg_assert_true($done['stopped'], 'and the run ends');
+}
