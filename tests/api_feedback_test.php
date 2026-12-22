@@ -24,6 +24,11 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/feedback.php');
 
+// Without a connection db_q() answers false, as a failed query does.
+if (!class_exists('db')) {
+	eval('class db { public static $con; }');
+}
+
 // The presenter's helpers live in includes/api/response.php, which loads only
 // behind the API's own entry. A stand-in of the same shape.
 if (!function_exists('api_time')) {
@@ -194,4 +199,26 @@ function test_api_feedback_routes_declared()
 		pg_assert_same('GET', $routes[$id]['method']);
 		pg_assert_true(empty($routes[$id]['moves_money']));
 	}
+}
+
+// A read the database refused is an error, never an empty list or a month of
+// zeros: a client that syncs would take either as the truth.
+function test_api_feedback_failed_read_is_an_error()
+{
+	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/feedback.php');
+	$list = substr($file, strpos($file, 'function api_feedback_responses($params)'));
+	$list = substr($list, 0, strpos($list, 'function api_feedback_response_present('));
+	pg_assert_true(strpos($list, 'api_rows(') !== false, 'the list is read by the reader that answers 500');
+	pg_assert_true(strpos($list, 'db_q(') === false, 'not by the one that returns false');
+
+	$summary = substr($file, strpos($file, 'function api_feedback_summary($params)'));
+	$check = strpos($summary, "if (!\$report['read'])");
+	pg_assert_true($check !== false, 'the summary asks whether its figures were read');
+	pg_assert_true($check < strpos($summary, 'pg_feedback_report_fold($scope'), 'before it folds them');
+
+	$connection = db::$con;
+	db::$con = null;
+	$report = pg_feedback_report_read(array('kind' => PG_FEEDBACK_NPS, 'survey' => 0), '', 'service', array('2026-11'));
+	db::$con = $connection;
+	pg_assert_same(false, $report['read'], 'a report without its reads says so');
 }

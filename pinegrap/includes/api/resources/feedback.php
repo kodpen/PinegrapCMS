@@ -186,15 +186,9 @@ function api_feedback_responses($params) {
 
 	list($sql, $values) = api_feedback_responses_query($filters);
 
-	$rows = array();
-
-	$result = db_q($sql, $values);
-
-	while ($result && ($row = mysqli_fetch_assoc($result))) {
-
-		$rows[] = $row;
-
-	}
+	// api_rows() answers 500 when the read fails; an empty list would tell a
+	// client that it has every answer.
+	$rows = api_rows((string)pg_db_bind($sql, $values, 'escape'));
 
 	$next = null;
 
@@ -385,6 +379,12 @@ function api_feedback_summary($params) {
 		}
 
 		$report = pg_feedback_report_read($scope, $touchpoint, $group, $months);
+
+		if (!$report['read']) {
+
+			api_fail(500, 'server_error', lang('A system error occurred.'));
+
+		}
 
 		$fold = pg_feedback_report_fold($scope['kind'], $report['cells']);
 

@@ -554,7 +554,8 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string   $grouping
  * @param string[] $months
  * @return array cells (pg_feedback_report_fold()), whole (every send's
- *               cells, null when the grouping keeps every send), open
+ *               cells, null when the grouping keeps every send), open,
+ *               read (false when a query failed and the figures are not whole)
  */
 function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $months)
 {
@@ -563,6 +564,7 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
     $from = ' FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id WHERE ' . $where['sql'];
     $cells = array();
     $result = db_q('SELECT ' . $group['key'] . ' AS k, r.score AS s, (r.status = ' . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n' . $from . $group['where'] . ' GROUP BY k, s, a', $where['params']);
+    $read = (bool) $result;
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $cells[] = $row;
@@ -575,6 +577,7 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
     if ($group['where'] !== '') {
         $whole = array();
         $result = db_q("SELECT '' AS k, r.score AS s, (r.status = " . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n' . $from . ' GROUP BY s, a', $where['params']);
+        $read = $read && $result;
 
         while ($result && ($row = mysqli_fetch_assoc($result))) {
             $whole[] = $row;
@@ -583,7 +586,7 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
 
     $open = db_q('SELECT COUNT(*)' . $from . ' AND r.band = ' . PG_FEEDBACK_BAND_LOW . ' AND r.task_id <> 0 AND r.outcome = 0', $where['params']);
 
-    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0);
+    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0, 'read' => $read && $open);
 }
 
 /**
