@@ -286,6 +286,54 @@ function test_widget_starters_product_reference_price()
 	}
 }
 
+// Every product card starter draws the same line under its price, in one box
+// with it. The tile's text lies on a picture, so there the price and the line
+// keep the body colour: the muted one is too faint on the see-through label.
+function test_widget_starters_card_reference_price()
+{
+	foreach (pg_sw_starter_layouts('catalog_listing') as $item) {
+		$where = 'catalog_listing/' . $item['key'];
+		$lines = 0;
+
+		foreach (widget_starters_test_placed($item) as $box) {
+			$kids = $box['children'];
+			if (!isset($kids[0]['props']['_bindings']['text']) || $kids[0]['props']['_bindings']['text'] !== '__price_formatted') {
+				continue;
+			}
+			$lines++;
+			pg_assert_same(2, count($kids), $where . ': the price and the line, nothing else in the box');
+			$line    = $kids[1];
+			$classes = explode(' ', $line['props']['cssClass']);
+			pg_assert_true(in_array('pg-hide-if-empty', $classes, true), $where . ': the line goes when empty');
+			pg_assert_true(in_array('small', $classes, true), $where . ': small');
+			pg_assert_same($item['key'] !== 'tiles', in_array('text-body-secondary', $classes, true), $where . ': muted, except on a picture');
+			pg_assert_same(array('text' => '__reference_label'), $line['children'][0]['props']['_bindings'], $where . ': the label first');
+			pg_assert_same(array('text' => '__reference_price'), $line['children'][1]['props']['_bindings'], $where . ': then the amount');
+		}
+
+		pg_assert_same(1, $lines, $where . ': one line, under the price');
+		pg_assert_same(1, substr_count(json_encode($item['loop']), '"__reference_price"'), $where . ': and nowhere else');
+		if ($item['key'] === 'tiles') {
+			pg_assert_false(strpos(json_encode($item['loop']), 'text-body-secondary') !== false, $where . ': no muted text on the picture');
+		}
+	}
+}
+
+// A picture frame's shape is one Bootstrap has: another ratio class gives the
+// frame no height, and a card that is only a picture is not seen at all.
+function test_widget_starters_picture_ratios_exist()
+{
+	foreach (pg_sw_starter_kinds() as $kind) {
+		foreach (pg_sw_starter_layouts($kind) as $item) {
+			foreach (widget_starters_test_placed($item) as $node) {
+				$class = isset($node['props']['cssClass']) ? $node['props']['cssClass'] : '';
+				if (!preg_match('/\bratio-\S+/', $class, $m)) continue;
+				pg_assert_true(in_array($m[0], array('ratio-1x1', 'ratio-4x3', 'ratio-16x9', 'ratio-21x9'), true), $kind . '/' . $item['key'] . ': ' . $m[0] . ' is a ratio of Bootstrap');
+			}
+		}
+	}
+}
+
 function test_widget_starters_are_style_neutral()
 {
 	$types = array('semantic', 'content', 'component', 'col', 'row', 'container');
