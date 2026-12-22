@@ -849,7 +849,7 @@ function pg_consent_markup($content)
     }
 
     $output_policy = '';
-    $policy_url = defined('COOKIE_CONSENT_POLICY_URL') ? escape_url(trim((string) COOKIE_CONSENT_POLICY_URL)) : false;
+    $policy_url = defined('COOKIE_CONSENT_POLICY_URL') ? escape_url(pg_site_path_in_folder(trim((string) COOKIE_CONSENT_POLICY_URL), defined('PATH') ? PATH : '/')) : false;
 
     if ($policy_url !== false) {
         $output_policy = ' <a class="pg-cc-link" href="' . h($policy_url) . '">' . h(lang('Cookie policy')) . '</a>';
