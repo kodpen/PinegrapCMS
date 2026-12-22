@@ -17,6 +17,6 @@ module: image_editor
 
 ## What was left?
 - A picture that cannot be drawn (a foreign image, a base the server refuses) is tried again on every panel drawing while the Assistant tab shows, each time fetching the base again; no harm seen, only requests.
-- A line sent within about 300 ms of an edit still carries the picture drawn before it (drawn ahead by design).
+- A line sent within about 300 ms of an edit still carries the picture drawn before it (drawn ahead by design); after a scene opened it goes without one (#17729).
 
 Related: image-editor-assistant-picture.md, workspace/assistant-canvas-picture.md, workspace/assistant-talk-canvas.md
