@@ -259,7 +259,11 @@ function ws_wtable_screen_figure_text($figure, $group = true)
 function ws_wtable_screen_number_text($value)
 {
     if (is_float($value)) {
-        $text = rtrim(rtrim(number_format($value, 10, '.', ''), '0'), '.');
+        // A float holds 15 digits: past them 123456789012.34 would be written
+        // 123456789012.3399963379.
+        $whole = strlen(number_format(floor(abs($value)), 0, '.', ''));
+        $text = number_format($value, max(1, min(10, 15 - $whole)), '.', '');
+        $text = rtrim(rtrim($text, '0'), '.');
 
         return ($text === '-0') ? '0' : $text;
     }
@@ -806,7 +810,9 @@ function ws_wtable_export_cell($column, $value, $people = array(), $error = null
             return is_numeric($value) ? $value + 0 : (is_scalar($value) ? (string) $value : '');
 
         case 'date':
-            return (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/', $value)) ? array('date' => $value) : (is_scalar($value) ? (string) $value : '');
+            // Excel counts days from 1900 and has a 29 February in it: an
+            // older date has no number there and goes as text.
+            return (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/', $value) && ($value >= '1900-03-01')) ? array('date' => $value) : (is_scalar($value) ? (string) $value : '');
         case 'list':
             return ws_wtable_export_list_text(ws_wtable_screen_list_items($column, $value, false));
     }
@@ -840,8 +846,8 @@ function ws_wtable_export_list_text($items)
 
 /**
  * A table as the Excel download's heading and rows: one heading per column
- * (a money column's currency after its name), then every row in the
- * table's order. Pure.
+ * (a money column's currency after its name, unless another column is called
+ * just that), then every row in the table's order. Pure.
  *
  * @param array $columns column id => column (ws_wtable_columns())
  * @param array $rows    ws_wtable_rows()
@@ -851,10 +857,16 @@ function ws_wtable_export_list_text($items)
 function ws_wtable_export_sheet($columns, $rows, $people = array())
 {
     $headings = array();
+    $names = array();
+
+    foreach ($columns as $column) {
+        $names[mb_strtolower((string) $column['name'])] = true;
+    }
 
     foreach ($columns as $column) {
         $currency = (string) ($column['options']['currency'] ?? '');
-        $headings[] = (string) $column['name'] . ((($column['type'] === 'money') && ($currency !== '')) ? ' (' . $currency . ')' : '');
+        $heading = (string) $column['name'] . ((($column['type'] === 'money') && ($currency !== '')) ? ' (' . $currency . ')' : '');
+        $headings[] = isset($names[mb_strtolower($heading)]) ? (string) $column['name'] : $heading;
     }
 
     $lines = array();
@@ -904,6 +916,21 @@ function ws_wtable_export_file_name($name, $table_id, $format = 'xlsx')
 }
 
 /**
+ * A number as the CSV download writes it, with a dot. A lone dot before
+ * three digits groups thousands where the decimal mark is a comma, so 1.234
+ * is written 1.2340: no reader takes it for 1234. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function ws_wtable_export_figure($value)
+{
+    $text = ws_wtable_screen_number_text($value);
+
+    return preg_match('/^-?[1-9][0-9]{0,2}\.[0-9]{3}$/', $text) ? $text . '0' : $text;
+}
+
+/**
  * A sheet of ws_wtable_export_sheet() as a CSV file's bytes: a UTF-8 byte
  * order mark (Excel reads a file without one in the system's code page),
  * the heading line, then a line a row, every cell quoted for the importers'
@@ -926,7 +953,7 @@ function ws_wtable_export_csv($sheet)
             if (is_array($value)) {
                 $value = (string) ($value['date'] ?? '');
             } elseif (is_float($value)) {
-                $value = ws_wtable_screen_number_text($value);
+                $value = ws_wtable_export_figure($value);
             } elseif (!is_int($value)) {
                 $texts[] = $index;
             }

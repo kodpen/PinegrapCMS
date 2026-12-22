@@ -140,7 +140,7 @@ function test_workspace_file_card_preview_reads_the_sheet_shown()
 	pg_assert_same(array(array('Name', 'City'), array('Ada', 'London'), array('Alan', 'Wilmslow')), $read['table'], 'by its tabs');
 
 	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
-	pg_assert_contains('pg_products_import_to_csv($path, $file_name, $error, max(0, (int) $sheet))', $import, 'a workbook is read at the sheet asked');
+	pg_assert_contains('pg_products_import_to_csv($path, $file_name, $error, max(0, (int) $sheet), ', $import, 'a workbook is read at the sheet asked');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 	pg_assert_contains("ws_wtable_import_message_read(\$viewer, \$message_id, (int) \$field('sheet')", $screen, 'the import\'s own route reads a channel\'s file');
