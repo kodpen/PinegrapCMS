@@ -803,7 +803,7 @@ function test_record_files_designed_access_carries_media()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start  = strpos($source, 'function pg_record_file_designed_access(');
 	$body   = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
-	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false)', $body);
+	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false)', $body);
 	pg_assert_contains('SELECT page.page_name, form_fields.label, form_fields.type, form_fields.office_use_only, form_fields.rss_field', $body);
 	pg_assert_contains("\$media = isset(\$form[0]['rss_field']) && (string)\$form[0]['rss_field'] === 'media';", $body);
 	pg_assert_contains("'media'          => \$media,", $body, 'the facts carry it to the decision');
@@ -929,4 +929,98 @@ function test_record_files_filter_sql_closes_bad_shown_rows()
 	pg_assert_false($ok['closed'], 'a list leaves the valid one out');
 	pg_assert_same('', $ok['where']);
 	pg_assert_true(pg_record_file_filter_sql($rows('reference_code', 'is equal to'), $fields, true)['closed'], 'a record view reads no address');
+}
+
+// -- the visitor's own record ----------------------------------------------------
+
+function _record_files_own_facts($cfg, $override = array())
+{
+	return _record_files_facts(array('own' => true, 'cfg' => $cfg + array('custom_form_page_id' => 12)) + $override);
+}
+
+// The sender of a record sees it through a widget others do not: a record
+// view of the submitter or of signed-in visitors, a list filtered by the
+// viewer whose submitters count.
+function test_record_files_own_record_opens_private_widgets()
+{
+	foreach (array('public', 'submitter_only', 'logged_in') as $access) {
+		foreach (array('form_item_view', 'form_list_view') as $type) {
+			$cfg = array('regionType' => $type, 'access_control' => $access);
+			pg_assert_true(pg_record_file_view_grants(_record_files_own_facts($cfg)), $type . ' ' . $access);
+		}
+	}
+	pg_assert_true(pg_record_file_view_grants(_record_files_own_facts(array('regionType' => 'form_list_view', 'viewer_filter' => true))), 'submitters count unless switched off');
+	pg_assert_true(pg_record_file_view_grants(_record_files_own_facts(array('regionType' => 'form_list_view', 'viewer_filter' => 1, 'viewer_filter_submitter' => '1'))));
+	pg_assert_true(pg_record_file_view_grants(_record_files_own_facts(array('regionType' => 'form_item_view', 'viewer_filter' => true, 'viewer_filter_submitter' => false))), 'inert on a record view');
+}
+
+function test_record_files_own_record_keeps_the_rest_of_the_rule()
+{
+	$view = array('regionType' => 'form_item_view', 'access_control' => 'submitter_only');
+	pg_assert_false(pg_record_file_view_grants(_record_files_facts(array('cfg' => $view + array('custom_form_page_id' => 12)))), 'not the sender');
+	pg_assert_false(pg_record_file_view_grants(_record_files_own_facts(array('regionType' => 'form_item_view', 'access_control' => 'members'))), 'an unknown access');
+	pg_assert_false(pg_record_file_view_grants(_record_files_own_facts(array('regionType' => 'form_list_view', 'viewer_filter' => true, 'viewer_filter_submitter' => false))), 'a list of watched records only');
+	pg_assert_false(pg_record_file_view_grants(_record_files_own_facts(array('custom_form_page_id' => 13) + $view)), 'another form');
+	pg_assert_false(pg_record_file_view_grants(_record_files_own_facts($view, array('identifiers' => array('other')))), 'a field the widget does not print');
+	foreach (array('fail', 'closed') as $filters) {
+		pg_assert_false(pg_record_file_view_grants(_record_files_own_facts($view, array('filters' => $filters))), $filters);
+	}
+	foreach (array('binned' => true, 'draft' => true, 'viewable' => false) as $fact => $value) {
+		$page = array($fact => $value) + array('binned' => false, 'draft' => false, 'viewable' => true);
+		pg_assert_false(pg_record_file_view_grants(_record_files_own_facts($view, array('pages' => array($page)))), $fact);
+	}
+	pg_assert_false(pg_record_file_view_grants(_record_files_own_facts($view, array('pages' => array()))), 'on no page');
+}
+
+// The records a file opens for: those the visitor sent, by user id, in a
+// field not kept for office use, of a form whose page is in use.
+function test_record_files_own_records()
+{
+	$closed = array('binned' => array(5, 6), 'draft' => 9);
+	$row    = array('id' => '70', 'user_id' => '31', 'custom_form_page_id' => '12', 'folder_id' => '4', 'field_name' => 'photo', 'office_use_only' => '0');
+	pg_assert_same(array($row), pg_record_file_own_records(array($row), 31, $closed));
+	pg_assert_same(array(), pg_record_file_own_records(array($row), 32, $closed), 'another member');
+	pg_assert_same(array(), pg_record_file_own_records(array($row), 0, $closed), 'not signed in');
+
+	// A guest's request names no user, whatever e-mail address it holds.
+	foreach (array('0', '', null) as $guest) {
+		foreach (array(31, 0) as $visitor) {
+			pg_assert_same(array(), pg_record_file_own_records(array(array('user_id' => $guest, 'email' => 'member@example.com') + $row), $visitor, $closed));
+		}
+	}
+	$bad = array('office_use_only' => array('1', null, ''), 'folder_id' => array('5', '6', '9', null), 'field_name' => array('', null), 'id' => array('0', null), 'custom_form_page_id' => array('0', null));
+	foreach ($bad as $key => $values) {
+		foreach ($values as $value) {
+			pg_assert_same(array(), pg_record_file_own_records(array(array($key => $value) + $row), 31, $closed), $key . ' ' . json_encode($value));
+		}
+	}
+	$other = array('id' => '71', 'user_id' => '32') + $row;
+	pg_assert_same(array($row), pg_record_file_own_records(array($other, $row), 31, $closed), 'only the visitor\'s of two');
+}
+
+function test_record_files_own_access_fails_closed()
+{
+	_record_files_db_stub();
+	pg_assert_false(pg_record_file_own_access(0, 31));
+	pg_assert_false(pg_record_file_own_access(5, 0));
+	pg_assert_false(pg_record_file_own_access(5, 31), 'without a database');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$body   = substr($source, (int) strpos($source, 'function pg_record_file_own_access('));
+	pg_assert_contains('INNER JOIN forms ON form_data.form_id = forms.id', $body, 'a deleted record holds nothing');
+	pg_assert_contains("AND files.attachment = '1'", $body);
+}
+
+// get_file.php asks for the sender only where it would refuse a signed-in
+// visitor: the private folder's two refusals and the attachment's.
+function test_record_files_own_call_sites()
+{
+	$source  = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$check   = strpos($source, '$access_check = check_private_access($file[\'folder_id\']);');
+	$private = strpos($source, "if ((\$access_check['expired'] == true) || (\$access_check['access'] == false)) {\n                    \$own_record_file = get_file_own_record(\$file['id']);");
+	$refusal = strpos($source, "// If the user's private access to this folder has expired");
+	$last    = strpos($source, "if ((\$attachment_access == false) && (USER_LOGGED_IN == true) && get_file_own_record(\$file['id'])) {");
+	$deny    = strpos($source, '// If the visitor does not have access to the attachment, then deal with that.');
+	pg_assert_true($check !== false && $private !== false && $refusal !== false && $last !== false && $deny !== false);
+	pg_assert_true($check < $private && $private < $refusal && $refusal < $last && $last < $deny);
+	pg_assert_same(1, substr_count($source, 'return pg_record_file_own_access($file_id, (int) USER_ID);'));
 }
