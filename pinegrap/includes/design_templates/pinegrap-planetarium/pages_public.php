@@ -68,7 +68,7 @@ $dark_hours = array(
     array('icon' => 'bi-door-closed', 'label' => lang('Dome closes'), 'at' => '23:00'),
 );
 $cloud_cover = array(
-    array('icon' => 'bi-moon-stars', 'title' => lang('Clear')),
+    array('icon' => 'bi-moon-stars', 'title' => lang('Clear sky')),
     array('icon' => 'bi-cloud-moon', 'title' => lang('Mostly clear'), 'tonight' => true),
     array('icon' => 'bi-cloud', 'title' => lang('Partly cloudy')),
     array('icon' => 'bi-clouds', 'title' => lang('Mostly cloudy')),

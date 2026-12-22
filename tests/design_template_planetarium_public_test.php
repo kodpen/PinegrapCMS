@@ -332,3 +332,13 @@ function test_planetarium_map_search_box_keeps_its_distance()
 	pg_assert_true($box !== null, 'the search box is on a page');
 	pg_assert_contains('mb-2', json_encode($box), 'a distance under the search box');
 }
+
+// The cloud steps speak of the sky: "Clear" is the word of a button that
+// empties a field, and every language translates it that way.
+function test_planetarium_cloud_step_is_a_clear_sky()
+{
+	$pages = _test_plp_pages();
+	$json = json_encode(array($pages['home']['tree'], $pages['tonight']['tree']), JSON_UNESCAPED_UNICODE);
+	pg_assert_false(strpos($json, '"Clear"') !== false, 'no button word among the cloud steps');
+	pg_assert_contains('"Clear sky"', $json);
+}
