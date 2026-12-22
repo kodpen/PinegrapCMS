@@ -123,3 +123,18 @@ console.log(JSON.stringify([chat("irem", "İrem"), chat("sule", "Şule"), chat("
 		pg_assert_same(array(true, true, false, array(1, true), array(1, false), array(1, true), array(1, false)), $found);
 	}
 }
+
+function test_turkish_letters_assistant_row_search()
+{
+	$cells = array('1' => 'Cam Şişe', '2' => array('Yıldız', 'İZMİR'));
+
+	foreach (array('cam sise', 'ŞİŞE', 'YILDIZ', 'yildiz', 'izmir', 'İzmir') as $word) {
+		pg_assert_true(ws_record_ai_cells_hold($cells, $word), $word);
+	}
+
+	pg_assert_false(ws_record_ai_cells_hold($cells, 'kase'));
+
+	$columns = array(array('id' => 7, 'table_id' => 3, 'options' => json_encode(array('choices' => array(array('key' => 's1', 'label' => 'Hazır'))))));
+	pg_assert_same(1, count(ws_record_ai_status_like($columns, 'HAZIR')), 'a status label in capitals');
+	pg_assert_contains("ws_text_like_sql('cells', trim(\$try))", turkish_letters_test_source('includes/workspace/record_ai.php'));
+}
